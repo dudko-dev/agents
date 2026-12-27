@@ -344,7 +344,7 @@ export const App = ({
     return { plain, wide, inUse: across ? wide : plain }
   }, [all.loaded, listings, operator, connected, choices, across])
   // The roles as they would be with these models gone: a run asks when its provider says that a
-  // model Auto picked is retired (`use-app-agent.ts`).
+  // model Auto picked is retired or gated (`use-app-agent.ts`).
   const repick = useCallback(
     (gone: ReadonlySet<string>) => {
       const left = listings.map((l) => ({

@@ -397,6 +397,100 @@ test('a retired model Automatic picked is left for the next one: the run goes on
   await expect(roleModel(page, 'medium')).toHaveText(first)
 })
 
+/** Every message's content the app sent to the chat route. */
+const sentContents = (g: Gateway) =>
+  g.requests
+    .filter((r) => r.method === 'POST' && r.path === '/compat/chat/completions')
+    .flatMap((r) => (JSON.parse(r.body) as { messages: { content: unknown }[] }).messages)
+    .map((m) => m.content)
+
+test('a model behind a licence: Automatic goes on without it, never agreeing for the person', async ({
+  page,
+  baseURL,
+}) => {
+  const { g } = await open(page, baseURL!, WORKERS)
+  await fill(page, g)
+  await submit(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+
+  await openRoles(page)
+  const first = await roleModel(page, 'medium').innerText()
+  await toChat(page)
+
+  // Balanced's model asks for its licence to be accepted: 403, code 5016.
+  g.gated.add(first.replace('workers-ai/', ''))
+  await send(page, 'Say hello')
+  await expect(bubble(page)).toHaveText('Hello there.')
+  await expect(page.locator('.unavailable')).toHaveCount(0)
+  await expect(answer(page)).not.toContainText('hand-over')
+  await expect(answer(page)).not.toContainText('Model Agreement')
+  expect(askedModels(g).filter((m) => m === first)).toHaveLength(1)
+  // Accepting is the person's act.
+  expect(sentContents(g)).not.toContain('agree')
+  await openRoles(page)
+  await expect(roleModel(page, 'medium')).not.toHaveText(first)
+
+  // Picked by hand it is the person's model: refused in the gateway's words, and not replaced.
+  await page.locator('.tier[data-tier="smart"] select').selectOption(`cloudflare-gateway|${first}`)
+  await toChat(page)
+  await send(page, 'And once more')
+  await expect(answer(page)).toContainText('Model Agreement')
+  await expect(answer(page)).toContainText("you must submit the prompt 'agree'")
+  expect(sentContents(g)).not.toContain('agree')
+  await openRoles(page)
+  await expect(roleModel(page, 'smart')).toHaveText(first)
+})
+
+test('however many unusable models in a row, each role goes on with its own next pick', async ({
+  page,
+  baseURL,
+}) => {
+  // Automatic ranks Workers AI ids by the size they name: Smart the largest, Balanced the middle.
+  const retired = [
+    '@cf/meta/llama-3.3-70b-instruct-sd',
+    '@cf/meta/llama-3.1-8b-instruct',
+    '@cf/meta/llama-3.1-8b-instruct-fp8',
+    '@cf/meta/llama-3.1-8b-instruct-awq',
+  ]
+  const gated = [
+    '@cf/openai/gpt-oss-120b',
+    '@cf/meta/llama-3.2-11b-vision-instruct',
+    '@cf/google/gemma-3-12b-it',
+    '@cf/mistral/mistral-7b-instruct-v0.1',
+  ]
+  const nextSmart = '@cf/qwen/qwen3-30b-a3b-fp8'
+  const usable = '@cf/meta/llama-3.2-3b-instruct'
+  const { g } = await open(
+    page,
+    baseURL!,
+    [...gated, ...retired, nextSmart, usable].map((m) => `workers-ai/${m}`),
+  )
+  for (const m of retired) g.deprecated.add(m)
+  for (const m of gated) g.gated.add(m)
+  await fill(page, g)
+  await submit(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+
+  await send(page, 'Say hello')
+  await expect(bubble(page)).toHaveText('Hello there.')
+  await expect(page.locator('.unavailable')).toHaveCount(0)
+  await expect(answer(page)).not.toContainText('hand-over')
+  // The plan is Smart's: the largest, the next largest, then the next - Smart's picks, not
+  // Balanced's.
+  expect(askedModels(g).slice(0, 3)).toEqual(
+    [gated[0], retired[0], nextSmart].map((m) => `workers-ai/${m}`),
+  )
+  // Balanced went through every unusable one of its size, each asked once, to the one that answers.
+  for (const m of [...retired, ...gated])
+    expect(
+      askedModels(g).filter((a) => a === `workers-ai/${m}`),
+      m,
+    ).toHaveLength(1)
+  await openRoles(page)
+  await expect(roleModel(page, 'smart')).toHaveText(`workers-ai/${nextSmart}`)
+  await expect(roleModel(page, 'medium')).toHaveText(`workers-ai/${usable}`)
+})
+
 test('a tool call on a Workers AI model: every message goes with a string, as it takes them', async ({
   page,
   baseURL,

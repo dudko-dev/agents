@@ -1159,8 +1159,8 @@ can be any model of any connected provider:
   said under the answer, per role and provider, with the way to Models. Nothing is replaced or
   retried by the app (the core's escalation may still finish a light step on the Smart model, and
   the notice says what failed). One exception: a model Automatic picked on a
-  [Cloudflare AI Gateway](#cloudflare-ai-gateway) that is retired or does not exist is left for
-  the next pick.
+  [Cloudflare AI Gateway](#cloudflare-ai-gateway) that is retired, does not exist or asks for
+  its licence to be accepted is left for the next pick.
 
 ## Decisions
 
@@ -1326,17 +1326,21 @@ own server. An answer's length is capped by the app's output ceiling: Workers AI
 change the address or a secret, remove the provider and connect it again. The Flutter app has no
 such provider yet.
 
-The list names models that cannot be called, and the app deals with both kinds (seen on a
-gateway, 2026-12):
+The list names models that cannot be called, and the app deals with them (seen on a gateway,
+2026-12):
 
 - `workers-ai/` ids without the `@` of a Workers AI model (`workers-ai/bge-m3`,
   `workers-ai/llama-…`) answer 400, code 5007 "No such model": they are left out of the list and of
   the number it says.
-- Retired models stay listed and answer 410, code 5028. When a model that **Automatic** picked
-  answers 410, 5028 or 5007, the same call goes to the role's next pick, the run goes on, and the
-  app remembers the model on this device: Automatic leaves it out from then on, and Settings →
-  Models shows the new pick. Removing the provider forgets it. A model **you** picked is never
-  replaced: its refusal is said under the answer.
+- Retired models stay listed and answer 410, code 5028. Some ask for their licence to be accepted
+  first: 403, code 5016 "Model Agreement", with the prompt `agree` as the way to accept. **The app
+  never sends it** - accepting a licence is yours to do.
+- When a model that **Automatic** picked answers any of these (410, 5007, 5028, 5016), the same
+  call goes to the role's next pick, then the next, until one answers; the run goes on. The app
+  remembers the model on this device: Automatic leaves it out from then on, and Settings → Models
+  shows the new pick. Removing the provider forgets it - after you have accepted a licence, pick
+  that model yourself, or connect the gateway again. A model **you** picked is never replaced: its
+  refusal is said in the chat.
 
 A Workers AI model takes a message as a string only, so the app sends text that way. A picture
 attached to a model that reads none is refused by the gateway, and the answer says its sentence.

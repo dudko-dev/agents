@@ -7,7 +7,8 @@ import type { AddressInfo } from 'node:net'
  *
  * - `GET /compat/models`: ids prefixed by their provider; no Workers AI picture model among them;
  * - `POST /compat/chat/completions`: OpenAI's shape, streamed when asked; a `workers-ai/` model
- *   without `@` does not exist (400, 5007), a retired one answers 410 (5028), and a Workers AI
+ *   without `@` does not exist (400, 5007), a retired one answers 410 (5028), one behind a licence
+ *   403 (5016, "Model Agreement") until somebody sends the prompt `agree`, and a Workers AI
  *   model takes a message's content as a string only (400, `oneOf`);
  * - every other call of `/compat` is refused (400, `AiGatewayError` 2019);
  * - `POST /workers-ai/<model>`: JSON in; FLUX.1 schnell answers `result.image` (base64), another
@@ -61,6 +62,8 @@ export interface Gateway {
   audio: Uint8Array
   /** Workers AI models (`@cf/…`) that are retired: 410 on both routes. */
   deprecated: Set<string>
+  /** Workers AI models (`@cf/…`) behind a licence not accepted: 403, code 5016. */
+  gated: Set<string>
   /** The chats refused for a content that is not a string (a Workers AI model takes no parts). */
   refused: string[]
   close: () => Promise<void>
@@ -108,6 +111,7 @@ export const startGateway = async (options: GatewayOptions): Promise<Gateway> =>
     picture: new Uint8Array(),
     audio: new Uint8Array(),
     deprecated: new Set<string>(),
+    gated: new Set<string>(),
     refused: [] as string[],
   }
 
@@ -122,7 +126,12 @@ export const startGateway = async (options: GatewayOptions): Promise<Gateway> =>
 
   /** A refusal of Workers AI as `/compat` passes it on: the error at the top of the body. */
   const aiError = (res: ServerResponse, status: number, code: number, message: string) =>
-    json(res, status, { name: 'AiError', internalCode: code, message: `AiError: ${message}` })
+    json(res, status, {
+      name: 'AiError',
+      internalCode: code,
+      httpCode: status,
+      message: `AiError: ${message}`,
+    })
 
   const chat = (res: ServerResponse, body: Record<string, unknown>) => {
     const messages = (body.messages ?? []) as { role: string; content?: unknown }[]
@@ -133,6 +142,13 @@ export const startGateway = async (options: GatewayOptions): Promise<Gateway> =>
         return aiError(res, 400, 5007, `No such model: No such model ${model} or task`)
       if (state.deprecated.has(model))
         return aiError(res, 410, 5028, `Model has been deprecated: ${model} was deprecated`)
+      if (state.gated.has(model))
+        return aiError(
+          res,
+          403,
+          5016,
+          `Model Agreement: Prior to using this model, you must submit the prompt 'agree'. By submitting ‘agree’, you hereby agree to the ${model.split('/').pop()} Community License and Acceptable Use Policy`,
+        )
       const at = messages.findIndex((m) => typeof m.content !== 'string')
       if (at !== -1) {
         state.refused.push(JSON.stringify(messages[at]))

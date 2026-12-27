@@ -262,6 +262,75 @@ describe('a model that is gone, with a successor', () => {
     )
     assert.equal(asked, 0)
   })
+
+  const gated = {
+    provider: 'cloudflare-gateway' as const,
+    case: '',
+    statusCode: 403,
+    body: {
+      name: 'AiError',
+      internalCode: 5016,
+      httpCode: 403,
+      message:
+        "AiError: Model Agreement: Prior to using this model, you must submit the prompt 'agree'.",
+    },
+  }
+  /** As a model Auto picked, or one the person did, with what it reports. */
+  const run = async (
+    auto: boolean,
+    next: () => Promise<never | undefined>,
+    body: unknown = gated.body,
+  ) => {
+    const seen: [string, boolean][] = []
+    const refused: string[] = []
+    const one = watchModel(
+      failing(() => apiError({ ...gated, body })) as never,
+      'cloudflare-gateway',
+      'old',
+      (id, gone) => seen.push([id, gone]),
+      (r) => refused.push(r),
+      auto,
+    )
+    const model = auto ? withSuccessor(one, next) : one
+    const result = await generateText({ model, prompt: 'hi', maxRetries: 0 }).then(
+      (r) => r.text,
+      (err: unknown) => err,
+    )
+    return { result, seen, refused }
+  }
+
+  test('a licence not accepted (5016): Auto goes on with the next, as with a gone one', async () => {
+    const next = answering('new')
+    const { result, seen, refused } = await run(true, async () => next as never)
+    assert.equal(result, 'new')
+    assert.deepEqual([seen, refused], [[['old', true]], []])
+  })
+
+  test('with none to go on with, or picked by hand, it is refused in the gateway’s words', async () => {
+    for (const auto of [true, false]) {
+      const { result, seen, refused } = await run(auto, async () => undefined)
+      assert.ok(APICallError.isInstance(result), String(auto))
+      assert.equal(result.statusCode, 403)
+      assert.match(result.message, /^\[provider cloudflare-gateway 403\] \[said "AiError: Model Ag/)
+      // By hand: nothing marked, the key's refusal reported as before.
+      assert.deepEqual(seen, auto ? [['old', true]] : [])
+      assert.deepEqual(refused, auto ? [] : ['refused'])
+    }
+  })
+
+  test('a 403 without the code or the words is the key’s refusal: nothing is replaced', async () => {
+    let asked = 0
+    const { result, seen, refused } = await run(
+      true,
+      async () => {
+        asked++
+        return answering('new') as never
+      },
+      { error: [{ code: 2009, message: 'Unauthorized' }], name: 'AiGatewayError' },
+    )
+    assert.ok(APICallError.isInstance(result))
+    assert.deepEqual([asked, seen, refused], [0, [], ['refused']])
+  })
 })
 
 describe('what the chat says', () => {

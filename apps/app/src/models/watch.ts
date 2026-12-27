@@ -11,7 +11,12 @@ import {
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
 import { isOwnEndpoint, type ProviderId } from '../providers/types.ts'
-import { describeFailure, isModelGone, isModelUnavailable } from '../providers/unavailable.ts'
+import {
+  describeFailure,
+  isModelGated,
+  isModelGone,
+  isModelUnavailable,
+} from '../providers/unavailable.ts'
 import {
   isOutOfBalance,
   noImageMarker,
@@ -33,13 +38,26 @@ export class ModelUnavailableError extends Error {
   override readonly name = 'ModelUnavailableError'
   readonly provider: ProviderId
   readonly modelId: string
-  /** The provider said the model is retired or does not exist (`ProviderDef.isGone`). */
+  /**
+   * Auto leaves the model out from now on: the provider said it is retired or does not exist
+   * (`ProviderDef.isGone`), or, of a model Auto picked, that it waits for the person
+   * (`isGated`).
+   */
   readonly gone: boolean
-  constructor(provider: ProviderId, modelId: string, failure: string, gone = false) {
+  /** A gated model's refusal as it is shown when no successor takes the call. */
+  readonly otherwise: Error | undefined
+  constructor(
+    provider: ProviderId,
+    modelId: string,
+    failure: string,
+    gone = false,
+    otherwise?: Error,
+  ) {
     super(`The model ${modelId} is not available with this key [provider ${provider} ${failure}].`)
     this.provider = provider
     this.modelId = modelId
     this.gone = gone
+    this.otherwise = otherwise
   }
 }
 
@@ -107,7 +125,8 @@ export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | un
  * (`onUnavailable`, with whether the model is gone for good) and rethrown as
  * `ModelUnavailableError`; a refusal of the balance or the key
  * is reported (`onRefused`) and goes on as every other provider error; every other outcome
- * passes as it was.
+ * passes as it was. `auto`: a model Auto picked, with a successor to ask for (`withSuccessor`) -
+ * one that waits for the person (`ProviderDef.isGated`) is then left like a gone one.
  */
 export const watchModel = (
   model: LanguageModel,
@@ -115,36 +134,44 @@ export const watchModel = (
   modelId: string,
   onUnavailable: (modelId: string, gone: boolean) => void,
   onRefused?: (refusal: ModelRefusal) => void,
+  auto = false,
 ): LanguageModel => {
+  // Any other provider error: the same error for the SDK (its status and whether it may be
+  // retried), with the provider's text replaced by the marker - the run's error, shown and saved
+  // with the chat, never quotes the provider (`providers/user-error.ts`).
+  const marked = (err: APICallError, carried: boolean): APICallError => {
+    const marker = providerMarker(provider, err)
+    return new APICallError({
+      message: refusedForLength(err)
+        ? `${marker} ${CONTEXT_REFUSED}`
+        : refusedInput(err)
+          ? `${marker} ${INPUT_REFUSED}`
+          : refusedTools(err, carried)
+            ? `${marker} ${TOOLS_REFUSED}`
+            : marker,
+      url: err.url,
+      requestBodyValues: {},
+      ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
+      // An empty balance is not asked again (Kimi says it with a 429, which the SDK would retry).
+      isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
+    })
+  }
   const seen = (err: unknown, carried: boolean): unknown => {
-    if (isModelUnavailable(provider, err)) {
-      const gone = isModelGone(provider, err)
+    const gated = auto && APICallError.isInstance(err) && isModelGated(provider, err)
+    if (gated || isModelUnavailable(provider, err)) {
+      const gone = gated || isModelGone(provider, err)
       onUnavailable(modelId, gone)
-      return new ModelUnavailableError(provider, modelId, describeFailure(err), gone)
+      return new ModelUnavailableError(
+        provider,
+        modelId,
+        describeFailure(err),
+        gone,
+        gated ? marked(err as APICallError, carried) : undefined,
+      )
     }
     const refusal = refusalOf(provider, err)
     if (refusal) onRefused?.(refusal)
-    // Any other provider error: the same error for the SDK (its status and whether it may be
-    // retried), with the provider's text replaced by the marker - the run's error, shown and saved
-    // with the chat, never quotes the provider (`providers/user-error.ts`).
-    if (APICallError.isInstance(err)) {
-      const marker = providerMarker(provider, err)
-      return new APICallError({
-        message: refusedForLength(err)
-          ? `${marker} ${CONTEXT_REFUSED}`
-          : refusedInput(err)
-            ? `${marker} ${INPUT_REFUSED}`
-            : refusedTools(err, carried)
-              ? `${marker} ${TOOLS_REFUSED}`
-              : marker,
-        url: err.url,
-        requestBodyValues: {},
-        ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
-        // An empty balance is not asked again (Kimi says it with a 429, which the SDK would retry).
-        isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
-      })
-    }
-    return err
+    return APICallError.isInstance(err) ? marked(err, carried) : err
   }
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v4',
@@ -174,14 +201,14 @@ export const watchModel = (
 }
 
 /**
- * A model Auto picked, with a successor: when its provider says it is gone (`watchModel`'s
- * `ModelUnavailableError.gone`), the call - and every later one of this model - goes to the model
- * `next` gives, so the run goes on. With none (`next` gives undefined), the failure stands. Any
- * other failure passes as it was.
+ * A model Auto picked, with a successor: when its provider says it is gone or gated
+ * (`watchModel`'s `ModelUnavailableError.gone`), the call - and every later one of this model -
+ * goes to the model `next` gives, so the run goes on. With none (`next` gives undefined), the
+ * failure stands - a gated model's in the provider's words. Any other failure passes as it was.
  */
 export const withSuccessor = (
   model: LanguageModel,
-  next: () => Promise<LanguageModel | undefined>,
+  next: (failed: ModelUnavailableError) => Promise<LanguageModel | undefined>,
 ): LanguageModel => {
   // What `wrapLanguageModel` gives: the model as the SDK calls it.
   type Wrapped = ReturnType<typeof wrapLanguageModel>
@@ -190,12 +217,12 @@ export const withSuccessor = (
   const after = async (err: unknown): Promise<Wrapped> => {
     if (!(err instanceof ModelUnavailableError) || !err.gone) throw err
     // Asked once: calls that failed together share the answer.
-    asked ??= next().then(
+    asked ??= next(err).then(
       (m) => m as Wrapped | undefined,
       () => undefined,
     )
     successor = await asked
-    if (!successor) throw err
+    if (!successor) throw err.otherwise ?? err
     return successor
   }
   const middleware: LanguageModelMiddleware = {

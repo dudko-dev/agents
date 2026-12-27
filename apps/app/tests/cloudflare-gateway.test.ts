@@ -14,6 +14,7 @@ import {
   cloudflareGateway,
   gatewayFetch,
   gatewayHeadersOf,
+  gatewayModelGated,
   gatewayModelGone,
   gatewayModelUrl,
   gatewayRequestBody,
@@ -410,6 +411,27 @@ describe('a model that is gone', () => {
       [429, 'slow down'],
     ] as const)
       assert.equal(gatewayModelGone({ statusCode, body }), false, JSON.stringify(body))
+  })
+
+  test('a licence not accepted: 5016, or its words on a 403, never a bare 403', () => {
+    const words = 'AiError: Model Agreement: Prior to using this model, you must submit'
+    for (const [statusCode, body] of [
+      [403, { name: 'AiError', internalCode: 5016, httpCode: 403, message: words }],
+      [403, { errors: [{ code: 5016, message: words }] }],
+      [403, { errors: [{ message: words }] }],
+    ] as const) {
+      assert.ok(gatewayModelGated({ statusCode, body }), JSON.stringify(body))
+      assert.equal(gatewayModelGone({ statusCode, body }), false, JSON.stringify(body))
+    }
+    for (const [statusCode, body] of [
+      [403, 'Forbidden by Cloudflare Access'],
+      [403, undefined],
+      [403, { name: 'AiGatewayError', internalCode: 2009, error: [{ code: 2009 }] }],
+      [401, { name: 'AiGatewayError', internalCode: 2049, error: [{ code: 2049 }] }],
+      [400, { errors: [{ code: 8001, message: words }] }],
+      [410, { name: 'AiError', internalCode: 5028 }],
+    ] as const)
+      assert.equal(gatewayModelGated({ statusCode, body }), false, JSON.stringify(body))
   })
 })
 

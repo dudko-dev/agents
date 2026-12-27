@@ -85,6 +85,13 @@ export interface ProviderDef {
    */
   isGone?: (call: FailedCall) => boolean
   /**
+   * A model refused until the person does something outside the app (Workers AI's 5016: a licence
+   * to accept, which the app never does for them). Read where `isGone` is: unlike a gone model,
+   * only one that Auto picked is left for the next; picked by hand, it is refused as any call is,
+   * in the provider's words.
+   */
+  isGated?: (call: FailedCall) => boolean
+  /**
    * What a failed call means when its status alone does not say (`errors.ts` reads the status):
    * from the status and the code word of the provider's error body (`describeFailure`), as the
    * provider documents them - an empty balance behind a 400 or a 429, a content filter. Undefined:

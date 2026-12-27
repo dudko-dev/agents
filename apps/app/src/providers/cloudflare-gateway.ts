@@ -194,16 +194,34 @@ export const gatewayRequestBody = (args: Record<string, unknown>): Record<string
 }
 
 /**
- * A model that is gone for good, as Workers AI says it: retired (410, code 5028) or no such model
- * (5007) - at the top of the body on `/compat` (`internalCode`), in its `errors` on the native
- * route. `/compat/models` goes on listing such ids.
+ * The errors an answer of Workers AI or of the gateway holds: at the top of the body on `/compat`
+ * (`internalCode`, `message`), in its `errors` / `error` list on the native route (`code`).
  */
-export const gatewayModelGone = (call: FailedCall): boolean => {
-  const body = asObject(call.body)
-  const listed = [body.errors, body.error].flatMap((v) => (Array.isArray(v) ? v : []))
-  const codes = [body.internalCode, ...listed.map((e) => asObject(e).code)]
-  return call.statusCode === 410 || codes.some((c) => [5007, 5028].includes(Number(c)))
+const errorsOf = (body: unknown): { code: number; message: string }[] => {
+  const top = asObject(body)
+  const listed = [top.errors, top.error].flatMap((v) => (Array.isArray(v) ? v : []))
+  return [top, ...listed].map((raw) => {
+    const e = asObject(raw)
+    return { code: Number(e.internalCode ?? e.code), message: String(e.message ?? '') }
+  })
 }
+
+/**
+ * A model that is gone for good, as Workers AI says it: retired (410, code 5028) or no such model
+ * (5007). `/compat/models` goes on listing such ids.
+ */
+export const gatewayModelGone = (call: FailedCall): boolean =>
+  call.statusCode === 410 || errorsOf(call.body).some((e) => [5007, 5028].includes(e.code))
+
+/**
+ * A model behind a licence the account has not accepted (403, code 5016 "Model Agreement"). The
+ * answer asks for the prompt `agree`: accepting is the person's act, and the app never sends it.
+ * A 403 without the code or those words is the key's refusal, and stays one.
+ */
+export const gatewayModelGated = (call: FailedCall): boolean =>
+  errorsOf(call.body).some(
+    (e) => e.code === 5016 || (call.statusCode === 403 && /\bModel Agreement\b/.test(e.message)),
+  )
 
 /** The media adapters' code: a lazy chunk. */
 const media = () => import('./cloudflare-gateway-media.ts')
@@ -256,6 +274,7 @@ export const cloudflareGateway: ProviderDef = {
   // not have.
   isUnavailable: (call) => gatewayModelGone(call) || local.isUnavailable(call),
   isGone: gatewayModelGone,
+  isGated: gatewayModelGated,
   image: {
     onlyListed: true,
     is: (m) => m.image === true,

@@ -15,7 +15,7 @@ import {
 import { useAgent } from '@dudko.dev/agent-web-react'
 import { host } from '#app-host'
 import { getWorkspace, readBytes } from '../files/workspace.ts'
-import { TIERS } from '../models/families.ts'
+import { TIERS, type Tier } from '../models/families.ts'
 import { roleKey, type ProviderListing, type RolePicks } from '../models/rank.ts'
 import { modelsStore } from '../models/store.ts'
 import { runFacts } from '../models/roles.ts'
@@ -113,9 +113,6 @@ export const SANDBOX_LIMITS = {
  */
 export const MAX_IMAGES_PER_RUN = 4
 
-/** How many next picks in a row a call goes through when one after the other is gone. */
-const MAX_SUCCESSORS = 4
-
 /**
  * `media.fitReference`: a reference picture over the image provider's bounds is decoded, scaled
  * (4096 px at most on its longer side) and encoded in a Web Worker of its own - JPEG for a photo,
@@ -197,8 +194,8 @@ export const useAppAgent = (options: {
   listings: readonly ProviderListing[]
   /**
    * The roles as they would be with these models (`roleKey`s) gone: a run asks when its provider
-   * says that a model Auto picked is retired (`ProviderDef.isGone`), and goes on with the role's
-   * next pick. Absent: nothing is replaced.
+   * says that a model Auto picked is retired or gated (`ProviderDef.isGone`, `isGated`), and goes
+   * on with the role's next pick. Absent: nothing is replaced.
    */
   repick?: (gone: ReadonlySet<string>) => RolePicks | undefined
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
@@ -311,8 +308,8 @@ export const useAppAgent = (options: {
   const [ledger] = useState(createRunLedger)
   // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
   const unavailable = useRef(new Map<string, ModelFailure>())
-  // The models a run found gone (`ProviderDef.isGone`), by `roleKey`: written to their listings
-  // once no run goes, so that Auto's picks - and Settings - move on.
+  // The models a run found gone or gated (`ProviderDef.isGone`, `isGated`), by `roleKey`: written
+  // to their listings once no run goes, so that Auto's picks - and Settings - move on.
   const goneNow = useRef(new Map<string, { provider: ProviderId; id: string }>())
   const repick = useRef(options.repick)
   repick.current = options.repick
@@ -371,20 +368,23 @@ export const useAppAgent = (options: {
     const report = (failure: ModelFailure) =>
       unavailable.current.set(`${failure.provider}|${failure.id}|${failure.kind}`, failure)
     void (async () => {
-      // One model, watched. Where its provider can say a model is gone, one that Auto picked goes
-      // on with the role's next pick; what the person picked by hand (a role's model, the menu's
-      // one, the summariser) is never replaced - its error is shown.
+      // One model, watched. Where its provider can say a model is gone or gated, one that Auto
+      // picked goes on with the role's next pick; what the person picked by hand (a role's model,
+      // the menu's one, the summariser) is never replaced - its error is shown. No count bounds the
+      // next picks: every one tried is marked and none is asked twice, so they end with the models.
       const build = async (
         provider: ProviderId,
         id: string,
         credential: Credential,
-        hops = 0,
+        // Set on a successor: the role whose pick it takes over (Auto's, whoever else uses it).
+        takesOver?: Tier,
       ): Promise<LanguageModel> => {
         const name = roleKey({ provider, model: { id } })
         const roles = TIERS.filter((t) => roleKey(picks[t]) === name)
         const byHand =
-          roles.some((t) => picks[t].reason.code === 'override') ||
-          (summariserPick !== undefined && slotKey(summariserPick) === name)
+          takesOver === undefined &&
+          (roles.some((t) => picks[t].reason.code === 'override') ||
+            (summariserPick !== undefined && slotKey(summariserPick) === name))
         const replaceable = !byHand && PROVIDERS[provider].isGone !== undefined
         const unable = () => report({ provider, id, kind: 'unavailable' })
         const watched = watchModel(
@@ -397,22 +397,23 @@ export const useAppAgent = (options: {
             if (!gone || !replaceable) unable()
           },
           (refusal) => report({ provider, id, kind: refusal }),
+          replaceable,
         )
         if (!replaceable) return watched
-        return withSuccessor(watched, async () => {
-          // A helper's own model (in no role) goes on with Balanced's.
-          const next =
-            hops < MAX_SUCCESSORS
-              ? repick.current?.(new Set(goneNow.current.keys()))?.[roles[0] ?? 'medium']
-              : undefined
+        // A helper's own model (in no role) goes on with Balanced's.
+        const role = takesOver ?? roles[0] ?? 'medium'
+        return withSuccessor(watched, async (failed) => {
+          const next = repick.current?.(new Set(goneNow.current.keys()))?.[role]
           const own =
             next && !next.model.gone && !goneNow.current.has(roleKey(next))
               ? await getCredential(next.provider)
               : undefined
           const successor = own
-            ? await build(next!.provider, next!.model.id, own, hops + 1).catch(() => undefined)
+            ? await build(next!.provider, next!.model.id, own, role).catch(() => undefined)
             : undefined
-          if (!successor) unable()
+          // With none, a gated model is said as the refusal it is, in the provider's words.
+          if (!successor)
+            report({ provider, id, kind: failed.otherwise ? 'refused' : 'unavailable' })
           return successor
         })
       }
