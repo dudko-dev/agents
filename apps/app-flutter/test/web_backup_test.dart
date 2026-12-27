@@ -84,6 +84,27 @@ Future<Map<String, Object?>?> rolesOf(World w) async {
   return v is Map ? Map<String, Object?>.from(v) : null;
 }
 
+/// [name] restored into [w] with its keys, opened with the passphrase.
+Future<void> restoreWithKeys(World w, String name, {bool settings = true}) async {
+  final b = open(fixture(name));
+  final plain = await decryptKeys(
+    b.keys!.value,
+    webPassphrase,
+    b.manifest.id,
+    backupFormat: keysFormatFor(true),
+  );
+  final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+  await restoreBackup(
+    b,
+    RestoreChoice(
+      settings: settings,
+      keys: (keys: checked.keys, headers: checked.headers),
+      modelPatch: checked.model,
+    ),
+    w.io,
+  );
+}
+
 /// The web servers' records of the v3 fixture, as the web app keeps them.
 List<Map<String, Object?>> webServers() =>
     (jsonOf(entries(fixture('v3.zip'))[Entry.mcp]!)! as List).cast<Map<String, Object?>>();
@@ -292,7 +313,7 @@ void _tests() {
   });
 
   group('the choice of a server\'s models', () {
-    // The fixture's first server, as the web app keeps it (`ServerEntry.models`).
+    // The first server of `v3_choice.zip`, as the web app keeps it (`ServerEntry.models`).
     const use = {
       'use': 'selected',
       'groups': ['openai'],
@@ -303,23 +324,7 @@ void _tests() {
     for (final settings in [true, false]) {
       test('comes back with the server and its keys (the settings restored: $settings)', () async {
         final w = await world();
-        final b = open(fixture('v3_keys.zip'));
-        final plain = await decryptKeys(
-          b.keys!.value,
-          webPassphrase,
-          b.manifest.id,
-          backupFormat: keysFormatFor(true),
-        );
-        final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
-        await restoreBackup(
-          b,
-          RestoreChoice(
-            settings: settings,
-            keys: (keys: checked.keys, headers: checked.headers),
-            modelPatch: checked.model,
-          ),
-          w.io,
-        );
+        await restoreWithKeys(w, 'v3_choice.zip', settings: settings);
         final servers = ModelChoice.fromStored(await w.io.currentModel()).servers;
         expect(servers.first.models?.toJson(), use);
         expect(servers.last.models, isNull);
@@ -342,12 +347,32 @@ void _tests() {
           ).toStored(),
         );
         // No passphrase: the settings alone.
-        final r = await restoreBackup(open(fixture('v3.zip')), const RestoreChoice(), w.io);
+        final r = await restoreBackup(open(fixture('v3_choice.zip')), const RestoreChoice(), w.io);
         expect(r['settings']!.ok, isTrue);
         final server = ModelChoice.fromStored(await w.io.currentModel()).servers.single;
         expect(server.name, 'Here');
         expect(server.models?.toJson(), mine == null ? use : {'use': 'all'});
       }
+    });
+
+    test('a backup made before the choice carries none: the one made here stays', () async {
+      final w = await world();
+      await w.io.writeModel(
+        ModelChoice(
+          servers: [
+            const OwnServer(
+              id: 'srv00001',
+              name: 'Here',
+              url: 'https://llm.example.test/v1',
+              models: ModelUse.all(),
+            ),
+          ],
+        ).toStored(),
+      );
+      await restoreWithKeys(w, 'v3_keys.zip');
+      final servers = ModelChoice.fromStored(await w.io.currentModel()).servers;
+      expect(servers.first.models?.toJson(), {'use': 'all'});
+      expect(servers.last.models, isNull);
     });
   });
 
