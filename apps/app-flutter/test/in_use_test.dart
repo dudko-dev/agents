@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/app/controls.dart';
 import 'package:dudko_agent_app/app/listings.dart';
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/servers/in_use.dart';
@@ -12,7 +13,7 @@ import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sembast/sembast_memory.dart';
+import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'demo_app_test.dart'
     show Harness, chatOf, harness, openConnect, pumpApp, runTo, settle, tap, type;
@@ -389,6 +390,93 @@ void main() {
       // Kept: the choice is there on the next start.
       final again = await pumpApp(tester, h);
       expect(again.choice.servers.single.models!.toJson()['use'], 'selected');
+    });
+
+    testWidgets('guard: a model\'s row toggles wherever it is clicked, not on its switch alone', (
+      tester,
+    ) async {
+      final (_, _, app) = await connect(tester, ids: gatewayIds());
+      final provider = app.choice.servers.single.provider;
+      await tap(tester, find.byKey(ValueKey('choose-models-$provider')));
+      await tap(tester, find.byKey(const ValueKey('inuse-open-vendor-1')));
+      // (The head's note goes with the first model chosen: the row may then be above the fold.)
+      final row = find.byKey(const ValueKey('inuse-model-vendor-1/model-1'), skipOffstage: false);
+      Finder inRow(Finder matching) =>
+          find.descendant(of: row, matching: matching, skipOffstage: false);
+      // The middle of the row, then the name itself.
+      await tap(tester, row);
+      expect(count(tester), 'In use: 1 of 240');
+      await tap(tester, inRow(find.byType(Text, skipOffstage: false)));
+      expect(count(tester), 'In use: 0 of 240');
+      // The switch still toggles once, not once for itself and once more for the row.
+      await tap(tester, inRow(find.byType(AppSwitch, skipOffstage: false)));
+      expect(count(tester), 'In use: 1 of 240');
+    });
+
+    testWidgets('guard: a group\'s switch and its arrow are two controls, to a screen reader too', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final (_, _, app) = await connect(tester, ids: gatewayIds());
+      final provider = app.choice.servers.single.provider;
+      await tap(tester, find.byKey(ValueKey('choose-models-$provider')));
+      final switched = find.byKey(const ValueKey('use-group-vendor-1'));
+      final arrow = find.byKey(const ValueKey('inuse-open-vendor-1'));
+      final rows = find.byKey(const ValueKey('use-model-vendor-1/model-1'));
+
+      // Two nodes, each with its own name and its own action.
+      expect(tester.getSemantics(switched).id, isNot(tester.getSemantics(arrow).id));
+      expect(
+        tester.getSemantics(switched),
+        isSemantics(
+          label: 'Use every model of vendor-1 (0 of 40)',
+          hasToggledState: true,
+          isToggled: false,
+          hasExpandedState: false,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(arrow),
+        isSemantics(
+          label: 'vendor-1\n0 of 40',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+          hasToggledState: false,
+          hasTapAction: true,
+        ),
+      );
+      // What a screen reader's activation does (and a click on the web with semantics on).
+      tester.semantics.tap(find.semantics.byLabel('Use every model of vendor-1 (0 of 40)'));
+      await settle(tester);
+      expect(count(tester), 'In use: 40 of 240');
+      expect(rows, findsNothing, reason: 'the switch opens nothing');
+      tester.semantics.tap(find.semantics.byLabel('vendor-1\n40 of 40'));
+      await settle(tester);
+      expect(rows, findsOneWidget);
+      expect(count(tester), 'In use: 40 of 240', reason: 'the arrow switches nothing');
+      // A model's row is one control of its own, too.
+      expect(
+        find.semantics.byLabel('Use vendor-1/model-1'),
+        findsOne,
+        reason: 'one node, not the row and its switch',
+      );
+      tester.semantics.tap(find.semantics.byLabel('Use vendor-1/model-1'));
+      await settle(tester);
+      expect(count(tester), 'In use: 39 of 240');
+      tester.semantics.tap(find.semantics.byLabel('Use vendor-1/model-1'));
+      await settle(tester);
+      expect(count(tester), 'In use: 40 of 240');
+      semantics.dispose();
+
+      // And for a pointer: the switch switches, the name opens and closes.
+      await tap(tester, switched);
+      expect(count(tester), 'In use: 0 of 240');
+      expect(rows, findsOneWidget);
+      await tap(tester, arrow);
+      expect(rows, findsNothing);
+      expect(count(tester), 'In use: 0 of 240');
     });
 
     testWidgets('switched off after it answered: the model used before is not asked again', (
