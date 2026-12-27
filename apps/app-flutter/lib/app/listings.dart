@@ -13,6 +13,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../servers/in_use.dart';
 import '../servers/own_server.dart';
 import '../servers/server_edit.dart';
 import '../storage/records.dart' show Records;
@@ -36,10 +37,14 @@ class _BoundKeys implements CredentialStore {
 }
 
 class ModelListings extends ChangeNotifier {
-  ModelListings(this.records, {this.client});
+  ModelListings(this.records, {this.client, this.picked});
 
   /// `AppStorage.listings`: the `model_listings` namespace of the settings port, or sembast's store.
   final Records records;
+
+  /// The models the person picked by hand outside these choices (the settings': web search,
+  /// speech, pictures, search by meaning).
+  final Iterable<RoleModel> Function()? picked;
 
   /// The HTTP client of the listings (a test's; null: the platform's).
   final http.Client? client;
@@ -53,6 +58,7 @@ class ModelListings extends ChangeNotifier {
   final Map<String, ProviderError> _errors = {};
   Map<String, OwnServer> _servers = const {};
   final Map<String, (Listing?, Listing)> _withTyped = {};
+  final Map<String, ({Listing all, ModelUse? use, String hand, Listing used})> _inUse = {};
 
   /// What changed since: a cache of what is made from the listings and the choices holds while
   /// this is the same.
@@ -75,9 +81,46 @@ class ModelListings extends ChangeNotifier {
     revision++;
   }
 
-  /// A provider's listing, when one was read - or, for a server with a typed model, the list
-  /// that model is on.
+  /// The models of [provider] the app may use: all a cloud provider lists; of a server's, those
+  /// the person's choice allows (`usedModels` - the listing itself when that is all of them).
+  /// Everything that offers or picks a model reads this.
   Listing? of(String provider) {
+    final all = listed(provider);
+    final server = _servers[provider];
+    if (all == null || server == null) return all;
+    final hand = handOf(provider);
+    final key = (hand.toList()..sort()).join('\n');
+    // The same list while nothing changed: what is made of it is kept by the list.
+    final made = _inUse[provider];
+    if (made != null &&
+        identical(made.all, all) &&
+        identical(made.use, server.models) &&
+        made.hand == key) {
+      return made.used;
+    }
+    final models = usedModels(all.models, server.models, hand);
+    final used = identical(models, all.models)
+        ? all
+        : Listing(
+            provider: provider,
+            models: models,
+            fetchedAt: all.fetchedAt,
+            embeddingsUnread: all.embeddingsUnread,
+          );
+    _inUse[provider] = (all: all, use: server.models, hand: key, used: used);
+    return used;
+  }
+
+  /// The person's own picks of [provider]'s models (`handPicked`): a role, the chat's one model,
+  /// and the settings' ([picked]).
+  Set<String> handOf(String provider) => {
+    for (final c in [..._choices.values, ?_chatModel, ...?picked?.call()])
+      if (c.provider == provider && c.id.isNotEmpty) c.id,
+  };
+
+  /// Everything [provider] lists, when a listing was read - or, for a server with a typed model,
+  /// the list that model is on. What a server's choice is made from.
+  Listing? listed(String provider) {
     final read = _listings[provider];
     final server = _servers[provider];
     if (server == null || server.model.isEmpty) return read;
@@ -329,6 +372,8 @@ class ModelListings extends ChangeNotifier {
         if (e.value.provider != provider) e.key: e.value,
     };
     if (_chatModel?.provider == provider) _chatModel = null;
+    _inUse.remove(provider);
+    _withTyped.remove(provider);
     final tunings = {..._tunings}..removeWhere((key, _) => key.startsWith('$provider|'));
     final tuned = tunings.length != _tunings.length;
     _tunings = tunings;
@@ -341,6 +386,8 @@ class ModelListings extends ChangeNotifier {
   void clear() {
     _listings.clear();
     _errors.clear();
+    _inUse.clear();
+    _withTyped.clear();
     _choices = const {};
     _across = null;
     _chatModel = null;
@@ -349,18 +396,23 @@ class ModelListings extends ChangeNotifier {
   }
 }
 
-/// [server]'s listing with the model the person typed on it (listed or not, it can be picked).
+/// [server]'s listing with the model the person typed on it (listed or not, it can be picked, and
+/// it is a pick of theirs: `named`, always in use).
 Listing withTypedModel(OwnServer server, Listing? read) {
-  if (read != null && read.models.any((m) => m.id == server.model)) return read;
+  ModelInfo named(ModelInfo m) => ModelInfo.fromJson({...m.toJson(), 'named': true})!;
+  final listed = read?.models ?? const <ModelInfo>[];
+  final known = {for (final m in listed) m.id};
   return Listing(
     provider: server.provider,
     models: [
-      ...parseLocalModels({
-        'data': [
-          {'id': server.model},
-        ],
-      }, server.spec),
-      ...?read?.models,
+      if (!known.contains(server.model))
+        for (final m in parseLocalModels({
+          'data': [
+            {'id': server.model},
+          ],
+        }, server.spec))
+          if (!known.contains(m.id)) m.id == server.model ? named(m) : m,
+      for (final m in listed) m.id == server.model ? named(m) : m,
     ],
     fetchedAt: read?.fetchedAt ?? 0,
   );

@@ -4,7 +4,13 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
-import { cleanServerName, MAX_SERVER_NAME, MAX_SERVERS } from '../providers/servers.ts'
+import {
+  cleanServerName,
+  MAX_SERVER_NAME,
+  MAX_SERVERS,
+  parseModelUse,
+  type ModelUse,
+} from '../providers/servers.ts'
 import { SERVER_ID } from '../providers/types.ts'
 import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
 import { checkKeys, type CheckedKeys } from './read.ts'
@@ -274,6 +280,8 @@ interface FlutterServer {
   name: string
   /** As this app's credential keeps it: the address and the form, no secret. */
   form: Record<string, string>
+  /** Which of its models the app may use: kept in this app's settings entry of the server. */
+  models?: ModelUse
 }
 
 /** The Flutter model choice (`ModelChoice.toStored()`), read for what this mapping needs. */
@@ -301,9 +309,14 @@ const flutterServers = (value: unknown): FlutterServer[] | null => {
   if (!Array.isArray(value) || value.length > MAX_SERVERS) return null
   const out: FlutterServer[] = []
   for (const v of value) {
-    if (!isRecord(v) || !exactly(v, SERVER_FIELDS, SERVER_OPTIONAL)) return null
-    if (!Object.values(v).every((x) => typeof x === 'string' && x.length <= 2048)) return null
-    const r = v as Record<string, string>
+    if (!isRecord(v)) return null
+    // The choice of its models is the one field that is not a text.
+    const { models, ...fields } = v
+    if (!exactly(fields, SERVER_FIELDS, SERVER_OPTIONAL)) return null
+    if (!Object.values(fields).every((x) => typeof x === 'string' && x.length <= 2048)) return null
+    const use = parseModelUse(models)
+    if (models !== undefined && !use) return null
+    const r = fields as Record<string, string>
     const id = r.id!
     if (!SERVER_ID.test(id) || out.some((s) => s.id === id)) return null
     if (r.tools !== undefined && r.tools !== 'native') return null
@@ -320,7 +333,7 @@ const flutterServers = (value: unknown): FlutterServer[] | null => {
       const text = r[k]?.trim()
       if (text) form[k] = text
     }
-    out.push({ id, name: cleanServerName(r.name!) || id, form })
+    out.push({ id, name: cleanServerName(r.name!) || id, form, ...(use ? { models: use } : {}) })
   }
   return out
 }
@@ -379,7 +392,7 @@ export const flutterSettings = (
   // The chat's provider: the Flutter model choice.
   const model = flutterModel(models)
   if (model === null) return undefined
-  const servers: { id: string; name: string }[] = []
+  const servers: { id: string; name: string; models?: ModelUse }[] = []
   if (model) {
     // A server: only an address this app may call (`checkLocalUrl`, exactly as written) is a
     // server here - its secrets come back with it (`checkFlutterKeys`); another is left out, said.
@@ -396,7 +409,7 @@ export const flutterSettings = (
     for (const s of model.servers) {
       if (!callable(s.form.baseUrl!)) continue
       notes.servers.set(s.id, s.form)
-      servers.push({ id: s.id, name: s.name })
+      servers.push({ id: s.id, name: s.name, ...(s.models ? { models: s.models } : {}) })
       note(notes, 'server')
     }
     // The one "Your server" of an earlier version.

@@ -342,9 +342,19 @@ describe('a backup of the Flutter app', () => {
     const world = new World()
     const result = await restoreBackup(opened, { ...ALL, keys }, world.target())
     assert.equal(result.keys?.ok, true)
+    // The choice of a server's models comes with it.
     assert.deepEqual(world.settings.servers, [
       { id: 'main', name: 'Home' },
-      { id: 'gw1', name: 'Gateway' },
+      {
+        id: 'gw1',
+        name: 'Gateway',
+        models: {
+          use: 'selected',
+          groups: ['openai'],
+          models: ['together/model-7'],
+          except: ['openai/o1'],
+        },
+      },
     ])
     assert.equal(world.settings.roles.chat, 'local:gw1')
     assert.equal(

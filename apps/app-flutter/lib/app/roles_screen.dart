@@ -231,6 +231,7 @@ List<Widget> rolesScreen(
   required ValueChanged<bool> onAcross,
   required List<Widget> listingLines,
   required VoidCallback onContinue,
+  List<Widget> inUse = const [],
   TuneModel? onTune,
 }) {
   final look = DemoLook.read(context);
@@ -248,6 +249,7 @@ List<Widget> rolesScreen(
       style: look.text(size: 17, color: look.muted),
     ),
     ..._singleNote(input),
+    ...inUse,
     if (several)
       AcrossCard(
         key: const ValueKey('across'),
@@ -353,6 +355,7 @@ List<Widget> providerModelsScreen(
   required VoidCallback onRoles,
   required List<Widget> listingLines,
   required VoidCallback onContinue,
+  List<Widget> inUse = const [],
   TuneModel? onTune,
 }) {
   final look = DemoLook.read(context);
@@ -372,6 +375,7 @@ List<Widget> providerModelsScreen(
       style: look.text(size: 17, color: look.muted),
     ),
     ..._singleNote(input),
+    ...inUse,
     Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppButton(

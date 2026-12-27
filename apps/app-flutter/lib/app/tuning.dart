@@ -171,6 +171,7 @@ ModelInfo tuneModel(ModelInfo model, ModelTuning? t, {bool server = false}) {
     vision: model.vision,
     audio: model.audio,
     audioPrice: model.audioPrice,
+    named: model.named,
   );
 }
 

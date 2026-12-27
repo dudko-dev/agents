@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../settings/demo_settings.dart' show storableAddress, storableText;
+import 'in_use.dart' show ModelUse;
 import 'plain_http.dart';
 
 /// The most servers (the web's `MAX_SERVERS`).
@@ -40,6 +41,7 @@ class OwnServer {
     this.imageEdits = false,
     this.speechModel = '',
     this.model = '',
+    this.models,
   });
 
   /// `[a-z0-9]{1,24}`.
@@ -69,6 +71,10 @@ class OwnServer {
   /// lists none ('' : none typed).
   final String model;
 
+  /// Which of its listed models the app may use (`ServerEntry.models`); null: not chosen - all of
+  /// them when it lists 200 or fewer, only the person's own picks above that.
+  final ModelUse? models;
+
   /// `local:<id>`.
   String get provider => serverProvider(id);
 
@@ -92,18 +98,20 @@ class OwnServer {
     plainHttp: plainHttpServers,
   );
 
-  OwnServer copyWith({String? id, String? name, String? url, String? model}) => OwnServer(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    url: url ?? this.url,
-    nativeTools: nativeTools,
-    vision: vision,
-    window: window,
-    imageModel: imageModel,
-    imageEdits: imageEdits,
-    speechModel: speechModel,
-    model: model ?? this.model,
-  );
+  OwnServer copyWith({String? id, String? name, String? url, String? model, ModelUse? models}) =>
+      OwnServer(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        url: url ?? this.url,
+        nativeTools: nativeTools,
+        vision: vision,
+        window: window,
+        imageModel: imageModel,
+        imageEdits: imageEdits,
+        speechModel: speechModel,
+        model: model ?? this.model,
+        models: models ?? this.models,
+      );
 
   /// The web's field names, only what is not the default. Never a key, never a header.
   Map<String, Object?> toStored() => {
@@ -117,6 +125,7 @@ class OwnServer {
     if (imageEdits) 'imageEdits': 'yes',
     'speechModel': ?storableText(speechModel),
     'model': ?storableText(model),
+    'models': ?models?.toJson(),
   };
 
   static OwnServer? fromStored(Object? raw) {
@@ -141,6 +150,7 @@ class OwnServer {
       imageEdits: raw['imageEdits'] == 'yes',
       speechModel: text('speechModel'),
       model: text('model'),
+      models: ModelUse.parse(raw['models']),
     );
   }
 
@@ -197,7 +207,8 @@ String uniqueServerName(Iterable<OwnServer> servers, String id, String name) {
 }
 
 /// A backup's servers ([incoming]) beside the ones [here], which stay as they are: one with the
-/// same id and address is the same server; one whose id another address has here gets another id
+/// same id and address is the same server (and takes the backup's choice of its models when none
+/// was made here); one whose id another address has here gets another id
 /// (the same one at every restore of the backup). `ids`: the id each of the backup's has here; one
 /// over [maxServers] is not in it.
 ({List<OwnServer> servers, Map<String, String> ids}) mergeServers(
@@ -213,6 +224,9 @@ String uniqueServerName(Iterable<OwnServer> servers, String id, String name) {
       final there = servers.where((s) => s.id == id).firstOrNull;
       if (there != null) {
         if (there.url != server.url) continue;
+        if (there.models == null && server.models != null) {
+          servers[servers.indexOf(there)] = there.copyWith(models: server.models);
+        }
         ids[server.id] = id;
         break;
       }

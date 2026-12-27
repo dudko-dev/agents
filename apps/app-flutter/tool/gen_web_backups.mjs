@@ -151,8 +151,13 @@ const settingsV5 = {
     cheap: { provider: 'local:srv00001', id: 'llama-fake-8b' },
   },
   autoAcross: true,
+  // One server with a choice of which of its models are used.
   servers: [
-    { id: 'srv00001', name: 'Home' },
+    {
+      id: 'srv00001',
+      name: 'Home',
+      models: { use: 'selected', groups: ['openai'], models: ['together/model-7'], except: [] },
+    },
     { id: 'srv00002', name: 'Office' },
   ],
   skillsOff: ['notes-helper'],

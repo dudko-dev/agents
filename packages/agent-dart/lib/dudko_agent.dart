@@ -87,6 +87,7 @@ export 'src/models/choice.dart';
 export 'src/models/classify.dart';
 export 'src/models/families.dart';
 export 'src/models/fitness.dart';
+export 'src/models/order.dart' show localeCompare;
 export 'src/models/quick.dart';
 export 'src/models/rank.dart';
 export 'src/models/roles.dart';
