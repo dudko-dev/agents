@@ -183,7 +183,8 @@ test('a stopped turn stays: what was asked and said into it, what was done, afte
     sessionId: string
   }
   const pause = () => new Promise((r) => setTimeout(r, 10))
-  await pause()
+  // The run takes a steered message only once it has started: wait for that, not for a clock.
+  while (seen.length === 0) await pause()
   await post(`/sessions/${sessionId}/messages`, { text: 'and b.ts', steer: true })
   await new Promise((r) => setTimeout(r, 60))
   await post(`/sessions/${sessionId}/stop`, {})
