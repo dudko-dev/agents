@@ -16,9 +16,15 @@ import { useAgent } from '@dudko.dev/agent-web-react'
 import { host } from '#app-host'
 import { getWorkspace, readBytes } from '../files/workspace.ts'
 import { TIERS } from '../models/families.ts'
-import type { ProviderListing, RolePicks } from '../models/rank.ts'
+import { roleKey, type ProviderListing, type RolePicks } from '../models/rank.ts'
+import { modelsStore } from '../models/store.ts'
 import { runFacts } from '../models/roles.ts'
-import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
+import {
+  watchImageModel,
+  watchModel,
+  watchTranscriptionModel,
+  withSuccessor,
+} from '../models/watch.ts'
 import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
 import {
   DEVICE_DECISION_MODEL,
@@ -32,6 +38,7 @@ import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers
 import { mediaMakerOf, type MediaMaker } from '../models/maker.ts'
 import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
+import type { Credential } from '../providers/types.ts'
 import { getSessions } from '../state/stores.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
 import { FittingStore, overheadTokens } from './fit-history.ts'
@@ -105,6 +112,9 @@ export const SANDBOX_LIMITS = {
  * it had voice messages to transcribe.
  */
 export const MAX_IMAGES_PER_RUN = 4
+
+/** How many next picks in a row a call goes through when one after the other is gone. */
+const MAX_SUCCESSORS = 4
 
 /**
  * `media.fitReference`: a reference picture over the image provider's bounds is decoded, scaled
@@ -185,6 +195,12 @@ export const useAppAgent = (options: {
   picks: RolePicks | undefined
   /** What is known of the connected providers' models: the helpers' profiles come from it. */
   listings: readonly ProviderListing[]
+  /**
+   * The roles as they would be with these models (`roleKey`s) gone: a run asks when its provider
+   * says that a model Auto picked is retired (`ProviderDef.isGone`), and goes on with the role's
+   * next pick. Absent: nothing is replaced.
+   */
+  repick?: (gone: ReadonlySet<string>) => RolePicks | undefined
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
   /**
@@ -295,6 +311,11 @@ export const useAppAgent = (options: {
   const [ledger] = useState(createRunLedger)
   // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
   const unavailable = useRef(new Map<string, ModelFailure>())
+  // The models a run found gone (`ProviderDef.isGone`), by `roleKey`: written to their listings
+  // once no run goes, so that Auto's picks - and Settings - move on.
+  const goneNow = useRef(new Map<string, { provider: ProviderId; id: string }>())
+  const repick = useRef(options.repick)
+  repick.current = options.repick
   // The images a provider refused to make since the last `takeImageRefusals` (their markers).
   const imageRefusals = useRef<string[]>([])
   // The searches that did not run since the last `takeSearchFailures`.
@@ -350,18 +371,56 @@ export const useAppAgent = (options: {
     const report = (failure: ModelFailure) =>
       unavailable.current.set(`${failure.provider}|${failure.id}|${failure.kind}`, failure)
     void (async () => {
+      // One model, watched. Where its provider can say a model is gone, one that Auto picked goes
+      // on with the role's next pick; what the person picked by hand (a role's model, the menu's
+      // one, the summariser) is never replaced - its error is shown.
+      const build = async (
+        provider: ProviderId,
+        id: string,
+        credential: Credential,
+        hops = 0,
+      ): Promise<LanguageModel> => {
+        const name = roleKey({ provider, model: { id } })
+        const roles = TIERS.filter((t) => roleKey(picks[t]) === name)
+        const byHand =
+          roles.some((t) => picks[t].reason.code === 'override') ||
+          (summariserPick !== undefined && slotKey(summariserPick) === name)
+        const replaceable = !byHand && PROVIDERS[provider].isGone !== undefined
+        const unable = () => report({ provider, id, kind: 'unavailable' })
+        const watched = watchModel(
+          await buildModel(provider, id, credential),
+          provider,
+          id,
+          (_, gone) => {
+            if (gone) goneNow.current.set(name, { provider, id })
+            // With a successor to ask for, it is said only when there is none.
+            if (!gone || !replaceable) unable()
+          },
+          (refusal) => report({ provider, id, kind: refusal }),
+        )
+        if (!replaceable) return watched
+        return withSuccessor(watched, async () => {
+          // A helper's own model (in no role) goes on with Balanced's.
+          const next =
+            hops < MAX_SUCCESSORS
+              ? repick.current?.(new Set(goneNow.current.keys()))?.[roles[0] ?? 'medium']
+              : undefined
+          const own =
+            next && !next.model.gone && !goneNow.current.has(roleKey(next))
+              ? await getCredential(next.provider)
+              : undefined
+          const successor = own
+            ? await build(next!.provider, next!.model.id, own, hops + 1).catch(() => undefined)
+            : undefined
+          if (!successor) unable()
+          return successor
+        })
+      }
       // One object per distinct model, each built with ITS provider's credential (decrypted for
       // this build, not kept): a key reaches only its own provider.
       const models = await buildModels(slots, {
         credential: getCredential,
-        build: async (provider, id, credential) =>
-          watchModel(
-            await buildModel(provider, id, credential),
-            provider,
-            id,
-            () => report({ provider, id, kind: 'unavailable' }),
-            (refusal) => report({ provider, id, kind: refusal }),
-          ),
+        build: (provider, id, credential) => build(provider, id, credential),
       })
       // The image model, with its own provider's credential. One that cannot be built (the key
       // is gone) leaves the chat as it is, without the tool.
@@ -909,6 +968,21 @@ export const useAppAgent = (options: {
     // `pending` stands for `wanted`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, agent.isRunning])
+
+  // What the run found gone goes to the listings once no run goes: the picks move on then, and
+  // never under a run.
+  useEffect(() => {
+    if (agent.isRunning || goneNow.current.size === 0) return
+    const marks = [...goneNow.current.values()]
+    goneNow.current.clear()
+    for (const provider of new Set(marks.map((m) => m.provider)))
+      void modelsStore
+        .markGone(
+          provider,
+          marks.filter((m) => m.provider === provider).map((m) => m.id),
+        )
+        .catch(() => {})
+  }, [agent.isRunning])
 
   // A task's SQLite database lives as long as its run.
   useEffect(() => {

@@ -69,6 +69,8 @@ export default function ChatRoute(props: {
   listings: readonly ProviderListing[]
   /** What a run uses: the three roles (Auto), or one model in all three. */
   picks: RolePicks | undefined
+  /** The roles with these models gone (`use-app-agent.ts`). */
+  repick: (gone: ReadonlySet<string>) => RolePicks | undefined
   /** The listings are still being read: `picks` are not there yet. */
   listing: boolean
   /** The roles as Auto has them, and as Auto across providers has them (with several providers). */
@@ -210,6 +212,7 @@ export default function ChatRoute(props: {
     picks: props.memory && !kept.loaded ? undefined : props.picks,
     reading: props.listing || (props.memory && !kept.loaded),
     listings: props.listings,
+    repick: props.repick,
     image: props.image,
     transcription: props.voice.voiceMessages,
     search: props.search,

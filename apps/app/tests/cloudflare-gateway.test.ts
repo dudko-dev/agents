@@ -14,7 +14,9 @@ import {
   cloudflareGateway,
   gatewayFetch,
   gatewayHeadersOf,
+  gatewayModelGone,
   gatewayModelUrl,
+  gatewayRequestBody,
   workersModelOf,
 } from '../src/providers/cloudflare-gateway.ts'
 import {
@@ -222,6 +224,24 @@ describe('the headers', () => {
 })
 
 describe('the listing', () => {
+  test('a workers-ai id without the @ is left out: the route has no such model', () => {
+    const listed: string[] = LISTING.data.map((m: { id: string }) => m.id)
+    const dead = listed.filter((id) => /^workers-ai\/(?!@)/.test(id))
+    assert.ok(dead.length >= 3, 'the fixture has ids of both forms')
+    const ids = parseGatewayModels(LISTING).map((m) => m.id)
+    for (const id of dead) assert.ok(!ids.includes(id), id)
+    for (const id of ids.filter((i) => i.startsWith('workers-ai/')))
+      assert.ok(id.startsWith('workers-ai/@'), id)
+    // Counted out: what is listed is what the app says the gateway lists.
+    const others = listed.filter((id) => !dead.includes(id))
+    for (const id of others) assert.ok(ids.includes(id), id)
+    assert.equal(ids.length, new Set([...others, ...ids]).size)
+    // Another provider's ids, with no @ anywhere, stay.
+    assert.ok(ids.includes('openai/gpt-6-luna'))
+    // A listing of dead ids only is an empty one.
+    assert.deepEqual(parseGatewayModels({ data: [{ id: 'workers-ai/neurons' }] }), [])
+  })
+
   test('what the app calls natively is marked; the pictures it names none of are added', () => {
     const models = parseGatewayModels(LISTING)
     const of = (id: string) => models.find((m) => m.id === id)
@@ -343,6 +363,53 @@ describe('the listing', () => {
     )
     await assert.rejects(listGateway({ baseUrl: BASE }, answerless(true)), code('cf-cors'))
     await assert.rejects(listGateway({ baseUrl: BASE }, answerless(false)), code('cf-unreachable'))
+  })
+})
+
+describe('the chat request', () => {
+  const ask = (model: string, messages: unknown[]) =>
+    gatewayRequestBody({ model, stream: true, messages }) as { messages: unknown[] }
+  const text = (t: string) => ({ type: 'text', text: t })
+
+  test('parts that are text only go as one string; a picture stays a part', () => {
+    const picture = [text('What is this?'), { type: 'image_url', image_url: { url: 'data:,' } }]
+    const { messages } = ask('anthropic/claude-haiku-4.5', [
+      { role: 'system', content: 'Be brief.' },
+      { role: 'user', content: [text('One.'), text('Two.')] },
+      { role: 'user', content: picture },
+    ])
+    assert.deepEqual(messages, [
+      { role: 'system', content: 'Be brief.' },
+      { role: 'user', content: 'One.\n\nTwo.' },
+      { role: 'user', content: picture },
+    ])
+    assert.deepEqual(gatewayRequestBody({ model: 'x' }), { model: 'x' })
+  })
+
+  test('the null of a tool call is an empty string on a Workers AI model only', () => {
+    const call = { role: 'assistant', content: null, tool_calls: [{ id: 'a' }] }
+    assert.deepEqual(ask(`workers-ai/@cf/meta/llama-x`, [call]).messages, [
+      { ...call, content: '' },
+    ])
+    assert.deepEqual(ask('openai/gpt-6-luna', [call]).messages, [call])
+  })
+})
+
+describe('a model that is gone', () => {
+  const ai = (internalCode: number) => ({ name: 'AiError', internalCode, message: 'AiError: x' })
+  test('retired or no such model, on either route; other refusals are not', () => {
+    assert.ok(gatewayModelGone({ statusCode: 400, body: ai(5007) }))
+    assert.ok(gatewayModelGone({ statusCode: 410, body: ai(5028) }))
+    assert.ok(gatewayModelGone({ statusCode: 410, body: undefined }))
+    assert.ok(gatewayModelGone({ statusCode: 400, body: { errors: [{ code: 5007 }] } }))
+    for (const [statusCode, body] of [
+      [400, ai(8001)],
+      [400, { name: 'AiGatewayError', internalCode: 2008, error: [{ code: 2008 }] }],
+      [401, { name: 'AiGatewayError', internalCode: 2049, error: [{ code: 2049 }] }],
+      [404, { error: { code: 'model_not_found' } }],
+      [429, 'slow down'],
+    ] as const)
+      assert.equal(gatewayModelGone({ statusCode, body }), false, JSON.stringify(body))
   })
 })
 

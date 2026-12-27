@@ -11,7 +11,7 @@ import {
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
 import { isOwnEndpoint, type ProviderId } from '../providers/types.ts'
-import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
+import { describeFailure, isModelGone, isModelUnavailable } from '../providers/unavailable.ts'
 import {
   isOutOfBalance,
   noImageMarker,
@@ -33,10 +33,13 @@ export class ModelUnavailableError extends Error {
   override readonly name = 'ModelUnavailableError'
   readonly provider: ProviderId
   readonly modelId: string
-  constructor(provider: ProviderId, modelId: string, failure: string) {
+  /** The provider said the model is retired or does not exist (`ProviderDef.isGone`). */
+  readonly gone: boolean
+  constructor(provider: ProviderId, modelId: string, failure: string, gone = false) {
     super(`The model ${modelId} is not available with this key [provider ${provider} ${failure}].`)
     this.provider = provider
     this.modelId = modelId
+    this.gone = gone
   }
 }
 
@@ -101,7 +104,8 @@ export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | un
 
 /**
  * The model, watched: a call that fails because the key cannot use the model is reported
- * (`onUnavailable`) and rethrown as `ModelUnavailableError`; a refusal of the balance or the key
+ * (`onUnavailable`, with whether the model is gone for good) and rethrown as
+ * `ModelUnavailableError`; a refusal of the balance or the key
  * is reported (`onRefused`) and goes on as every other provider error; every other outcome
  * passes as it was.
  */
@@ -109,13 +113,14 @@ export const watchModel = (
   model: LanguageModel,
   provider: ProviderId,
   modelId: string,
-  onUnavailable: (modelId: string) => void,
+  onUnavailable: (modelId: string, gone: boolean) => void,
   onRefused?: (refusal: ModelRefusal) => void,
 ): LanguageModel => {
   const seen = (err: unknown, carried: boolean): unknown => {
     if (isModelUnavailable(provider, err)) {
-      onUnavailable(modelId)
-      return new ModelUnavailableError(provider, modelId, describeFailure(err))
+      const gone = isModelGone(provider, err)
+      onUnavailable(modelId, gone)
+      return new ModelUnavailableError(provider, modelId, describeFailure(err), gone)
     }
     const refusal = refusalOf(provider, err)
     if (refusal) onRefused?.(refusal)
@@ -166,6 +171,53 @@ export const watchModel = (
   // loaded with (`webLLMContextWindow`). The wrapper has none, and the core would assume 4,096.
   const config = (model as { config?: unknown }).config
   return config === undefined ? wrapped : Object.assign(wrapped, { config })
+}
+
+/**
+ * A model Auto picked, with a successor: when its provider says it is gone (`watchModel`'s
+ * `ModelUnavailableError.gone`), the call - and every later one of this model - goes to the model
+ * `next` gives, so the run goes on. With none (`next` gives undefined), the failure stands. Any
+ * other failure passes as it was.
+ */
+export const withSuccessor = (
+  model: LanguageModel,
+  next: () => Promise<LanguageModel | undefined>,
+): LanguageModel => {
+  // What `wrapLanguageModel` gives: the model as the SDK calls it.
+  type Wrapped = ReturnType<typeof wrapLanguageModel>
+  let asked: Promise<Wrapped | undefined> | undefined
+  let successor: Wrapped | undefined
+  const after = async (err: unknown): Promise<Wrapped> => {
+    if (!(err instanceof ModelUnavailableError) || !err.gone) throw err
+    // Asked once: calls that failed together share the answer.
+    asked ??= next().then(
+      (m) => m as Wrapped | undefined,
+      () => undefined,
+    )
+    successor = await asked
+    if (!successor) throw err
+    return successor
+  }
+  const middleware: LanguageModelMiddleware = {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate, params }) => {
+      if (successor) return successor.doGenerate(params)
+      try {
+        return await doGenerate()
+      } catch (err) {
+        return (await after(err)).doGenerate(params)
+      }
+    },
+    wrapStream: async ({ doStream, params }) => {
+      if (successor) return successor.doStream(params)
+      try {
+        return await doStream()
+      } catch (err) {
+        return (await after(err)).doStream(params)
+      }
+    },
+  }
+  return wrapLanguageModel({ model: model as Model, middleware })
 }
 
 /**

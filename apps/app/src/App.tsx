@@ -38,6 +38,7 @@ import {
   singleRolePicks,
   type RoleModel,
 } from './models/roles.ts'
+import { roleKey } from './models/rank.ts'
 import { modelsStore, useListings, useModels } from './models/store.ts'
 import { eligibleModels, pickTiers } from './models/tiers.ts'
 import {
@@ -342,6 +343,22 @@ export const App = ({
     const wide = connected.length > 1 ? at(true) : plain
     return { plain, wide, inUse: across ? wide : plain }
   }, [all.loaded, listings, operator, connected, choices, across])
+  // The roles as they would be with these models gone: a run asks when its provider says that a
+  // model Auto picked is retired (`use-app-agent.ts`).
+  const repick = useCallback(
+    (gone: ReadonlySet<string>) => {
+      const left = listings.map((l) => ({
+        ...l,
+        models: l.models.map((model) =>
+          gone.has(roleKey({ provider: l.provider, model }))
+            ? { ...model, gone: true as const }
+            : model,
+        ),
+      }))
+      return resolveRoles({ operator, connected, listings: left, choices, across }).picks
+    },
+    [listings, operator, connected, choices, across],
+  )
   // What answers in the chat: the three roles (Auto), or the one model chosen in the composer.
   const answering = useMemo(
     () => effectivePicks(roles.inUse.picks, singleRolePicks(listings, settings.chatModel)),
@@ -1020,6 +1037,7 @@ export const App = ({
         versions={connections.versions}
         listings={listings}
         picks={answering.picks}
+        repick={repick}
         listing={!all.loaded || all.entries.some((e) => e.refreshing && !e.record)}
         autoPicks={roles.plain.picks}
         acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}

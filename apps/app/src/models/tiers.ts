@@ -123,6 +123,13 @@ export const eligibleModels = (provider: ProviderId, models: readonly ModelInfo[
  * model that already has a role (`reused`). Undefined when nothing can drive the agent.
  */
 export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks | undefined => {
+  // A model a run found gone is not picked while another can drive the agent (with none, the
+  // picks are made of all, and a run says the model's error).
+  const live = models.filter((m) => !m.gone)
+  if (live.length < models.length) {
+    const picks = pickTiers(provider, live)
+    if (picks) return picks
+  }
   // A provider whose every chat model is one the lists hide (a server of small models only) is not
   // a dead end: Auto takes them, and the menu says why each is hidden (`fitness.ts`).
   const fit = eligibleModels(provider, models)

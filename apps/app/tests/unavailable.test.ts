@@ -6,7 +6,7 @@ import { describeUnavailable, notesOfChat } from '../src/agent/use-unavailable.t
 import { ProviderError } from '../src/providers/errors.ts'
 import { requestJson } from '../src/providers/http.ts'
 import { providerMarker, toUserError } from '../src/providers/user-error.ts'
-import { ModelUnavailableError, watchModel } from '../src/models/watch.ts'
+import { ModelUnavailableError, watchModel, withSuccessor } from '../src/models/watch.ts'
 import { providerPicks } from '../src/models/rank.ts'
 import { describeFailure, failedCallOf, isModelUnavailable } from '../src/providers/unavailable.ts'
 import {
@@ -189,6 +189,78 @@ describe('the watched model', () => {
     )
     assert.equal(inner.calls, 2)
     assert.deepEqual(seen, [])
+  })
+})
+
+describe('a model that is gone, with a successor', () => {
+  const retired = SHAPES.unavailable.find((s) => s.case.startsWith('Workers AI 5028 on /compat'))!
+  /** A model that answers its own name. */
+  const answering = (modelId: string) => ({
+    specificationVersion: 'v4' as const,
+    provider: 'cloudflare-gateway.chat',
+    modelId,
+    supportedUrls: {},
+    calls: 0,
+    async doGenerate() {
+      this.calls++
+      return {
+        content: [{ type: 'text' as const, text: modelId }],
+        finishReason: { unified: 'stop' as const, raw: 'stop' },
+        usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+        warnings: [],
+      }
+    },
+  })
+  const watched = (inner: unknown, seen: [string, boolean][]) =>
+    watchModel(inner as never, 'cloudflare-gateway', 'old', (id, gone) => seen.push([id, gone]))
+
+  test('the call goes on with the next model, and so does every later one', async () => {
+    const inner = failing(() => apiError(retired))
+    const next = answering('new')
+    const seen: [string, boolean][] = []
+    let asked = 0
+    const model = withSuccessor(watched(inner, seen), async () => {
+      asked++
+      return next as never
+    })
+    assert.equal((await generateText({ model, prompt: 'hi' })).text, 'new')
+    assert.equal((await generateText({ model, prompt: 'again' })).text, 'new')
+    assert.deepEqual([inner.calls, next.calls, asked], [1, 2, 1])
+    assert.deepEqual(seen, [['old', true]])
+  })
+
+  test('with no successor the failure stands; another failure never asks for one', async () => {
+    const seen: [string, boolean][] = []
+    const none = withSuccessor(
+      watched(
+        failing(() => apiError(retired)),
+        seen,
+      ),
+      async () => {
+        return undefined
+      },
+    )
+    await assert.rejects(
+      generateText({ model: none, prompt: 'hi' }),
+      (err: unknown) => err instanceof ModelUnavailableError && err.gone,
+    )
+    const unknown = SHAPES.unavailable.find((s) => s.case.startsWith('AiGatewayError 2008'))!
+    let asked = 0
+    const other = withSuccessor(
+      watched(
+        failing(() => apiError(unknown)),
+        seen,
+      ),
+      async () => {
+        asked++
+        return answering('new') as never
+      },
+    )
+    await assert.rejects(
+      generateText({ model: other, prompt: 'hi' }),
+      (err: unknown) => err instanceof ModelUnavailableError && !err.gone,
+    )
+    assert.equal(asked, 0)
   })
 })
 

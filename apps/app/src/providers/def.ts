@@ -78,6 +78,13 @@ export interface ProviderDef {
   /** Whether a failed call means "this model is not available to this key" (`unavailable.ts`). */
   isUnavailable: (call: FailedCall) => boolean
   /**
+   * Whether a failed call says the model is gone for good - retired, or no such model - though
+   * the provider's listing still names it. Such a model is not picked by Auto again, and a run
+   * on Auto's pick goes on with the next one (`models/watch.ts`, `agent/use-app-agent.ts`). A
+   * provider without it: nothing is replaced.
+   */
+  isGone?: (call: FailedCall) => boolean
+  /**
    * What a failed call means when its status alone does not say (`errors.ts` reads the status):
    * from the status and the code word of the provider's error body (`describeFailure`), as the
    * provider documents them - an empty balance behind a 400 or a 429, a content filter. Undefined:

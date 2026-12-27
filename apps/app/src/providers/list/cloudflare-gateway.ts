@@ -23,7 +23,9 @@ import {
  * `GET <gateway>/compat/models`: every model the gateway knows of, `<provider>/<model>` - a few
  * thousand, most of which it cannot serve (no key of that provider), so which of them are used is
  * the person's choice (`models/in-use.ts`). It names no Workers AI picture model: the built-in
- * ones and the one typed in the form are added. It says nothing of windows or tools.
+ * ones and the one typed in the form are added. It says nothing of windows or tools. It names
+ * `workers-ai/` ids without the `@` of a Workers AI model too, which the route does not know
+ * (400, 5007 "No such model"): they are left out (`servedId`).
  */
 
 /** The Deepgram voices the Workers AI route takes as JSON. */
@@ -45,6 +47,9 @@ const kindOfListed = (id: string): Partial<ModelInfo> => {
   return {}
 }
 
+/** A Workers AI model's id is `@cf/…` or `@hf/…`: a `workers-ai/` id without the `@` is none. */
+const servedId = (id: string): boolean => !/^workers-ai\/(?!@)/.test(id)
+
 /** The picture model typed in the form, as `@cf/…`; another kind of id is refused. */
 const typedPictureModel = (credential: Credential): string | undefined => {
   const typed = credential.imageModel?.trim()
@@ -62,7 +67,7 @@ export const parseGatewayModels = (body: unknown, credential: Credential = {}): 
     if (!one.success) continue
     const m = one.data
     const id = m.id ?? m.model ?? m.name
-    if (!id || byId.has(id)) continue
+    if (!id || byId.has(id) || !servedId(id)) continue
     const window = windowOf(m)
     byId.set(id, {
       id,

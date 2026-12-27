@@ -142,6 +142,11 @@ export interface ModelInfo {
   named?: true
   /** The app's pick before any other of its kind: the picture model typed in a gateway's form. */
   preferred?: true
+  /**
+   * A run found it gone though the listing names it (`ModelsRecord.gone`): Auto picks it only
+   * when there is no other; a choice of the person's may still name it.
+   */
+  gone?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
   /**

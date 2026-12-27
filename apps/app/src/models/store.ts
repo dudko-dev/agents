@@ -102,14 +102,26 @@ export const modelsStore = {
    */
   async putListing(provider: ProviderId, listing: Listing): Promise<void> {
     const before = (await getModels(provider)) ?? entries.get(provider)?.record
+    const listed = new Set(listing.models.map((m) => m.id))
+    const gone = before?.gone?.filter((id) => listed.has(id)) ?? []
     const record: ModelsRecord = {
       provider,
       listing: { ...keepEmbeddings(listing, before?.listing), schema: LISTING_SCHEMA },
       overrides: before?.overrides ?? {},
       ...(before?.imageModel ? { imageModel: before.imageModel } : {}),
+      ...(gone.length ? { gone } : {}),
     }
     await putModels(record)
     set(provider, { record, loaded: true, error: undefined })
+  },
+
+  /** A run found these listed models gone (`ProviderDef.isGone`): kept over the stored record. */
+  async markGone(provider: ProviderId, ids: readonly string[]): Promise<void> {
+    const record = (await getModels(provider)) ?? entries.get(provider)?.record
+    if (!record) return
+    const next: ModelsRecord = { ...record, gone: [...new Set([...(record.gone ?? []), ...ids])] }
+    set(provider, { record: next })
+    await putModels(next)
   },
 
   /** The person's image model for a provider (undefined: back to the app's pick), over the stored record. */
@@ -242,10 +254,14 @@ const viewOf = (record: ModelsRecord, now: InUse): ModelsRecord => {
   const cached = views.get(record)
   if (cached?.key === now.key) return cached.view
   const used = modelsInUse(now.settings, record)
+  const gone = new Set(record.gone)
+  const models = gone.size
+    ? used.map((m) => (gone.has(m.id) ? { ...m, gone: true as const } : m))
+    : used
   const view =
-    used === record.listing.models
+    models === record.listing.models
       ? record
-      : { ...record, listing: { ...record.listing, models: used } }
+      : { ...record, listing: { ...record.listing, models } }
   views.set(record, { key: now.key, view })
   return view
 }

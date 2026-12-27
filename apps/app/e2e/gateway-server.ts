@@ -6,7 +6,9 @@ import type { AddressInfo } from 'node:net'
  * does (shapes only, texts placeholders):
  *
  * - `GET /compat/models`: ids prefixed by their provider; no Workers AI picture model among them;
- * - `POST /compat/chat/completions`: OpenAI's shape, streamed when asked;
+ * - `POST /compat/chat/completions`: OpenAI's shape, streamed when asked; a `workers-ai/` model
+ *   without `@` does not exist (400, 5007), a retired one answers 410 (5028), and a Workers AI
+ *   model takes a message's content as a string only (400, `oneOf`);
  * - every other call of `/compat` is refused (400, `AiGatewayError` 2019);
  * - `POST /workers-ai/<model>`: JSON in; FLUX.1 schnell answers `result.image` (base64), another
  *   picture model the picture itself, Aura the MP3 itself, Whisper `result.text`; a raw body is
@@ -57,8 +59,10 @@ export interface Gateway {
   picture: Uint8Array
   /** What Aura answers with. */
   audio: Uint8Array
-  /** Models of the Workers AI route that answer 410. */
+  /** Workers AI models (`@cf/…`) that are retired: 410 on both routes. */
   deprecated: Set<string>
+  /** The chats refused for a content that is not a string (a Workers AI model takes no parts). */
+  refused: string[]
   close: () => Promise<void>
 }
 
@@ -104,6 +108,7 @@ export const startGateway = async (options: GatewayOptions): Promise<Gateway> =>
     picture: new Uint8Array(),
     audio: new Uint8Array(),
     deprecated: new Set<string>(),
+    refused: [] as string[],
   }
 
   const send = (res: ServerResponse, status: number, type: string, body: string | Buffer) => {
@@ -115,8 +120,30 @@ export const startGateway = async (options: GatewayOptions): Promise<Gateway> =>
   const workers = (res: ServerResponse, result: unknown) =>
     json(res, 200, { result, success: true, errors: [], messages: [] })
 
+  /** A refusal of Workers AI as `/compat` passes it on: the error at the top of the body. */
+  const aiError = (res: ServerResponse, status: number, code: number, message: string) =>
+    json(res, status, { name: 'AiError', internalCode: code, message: `AiError: ${message}` })
+
   const chat = (res: ServerResponse, body: Record<string, unknown>) => {
     const messages = (body.messages ?? []) as { role: string; content?: unknown }[]
+    const asked = String(body.model ?? '')
+    if (asked.startsWith('workers-ai/')) {
+      const model = asked.slice('workers-ai/'.length)
+      if (!model.startsWith('@'))
+        return aiError(res, 400, 5007, `No such model: No such model ${model} or task`)
+      if (state.deprecated.has(model))
+        return aiError(res, 410, 5028, `Model has been deprecated: ${model} was deprecated`)
+      const at = messages.findIndex((m) => typeof m.content !== 'string')
+      if (at !== -1) {
+        state.refused.push(JSON.stringify(messages[at]))
+        return aiError(
+          res,
+          400,
+          8001,
+          `Bad input: Error: oneOf at '/' not met, 0 matches: required properties at '/' are 'prompt', Type mismatch of '/messages/${at}/content'`,
+        )
+      }
+    }
     const of = (role: string) =>
       messages.filter((m) => m.role === role).map((m) => textOf(m.content))
     const system = of('system').join('\n')

@@ -1158,7 +1158,9 @@ can be any model of any connected provider:
 - A role whose provider fails - "not available to this key", no balance, the key refused - is
   said under the answer, per role and provider, with the way to Models. Nothing is replaced or
   retried by the app (the core's escalation may still finish a light step on the Smart model, and
-  the notice says what failed).
+  the notice says what failed). One exception: a model Automatic picked on a
+  [Cloudflare AI Gateway](#cloudflare-ai-gateway) that is retired or does not exist is left for
+  the next pick.
 
 ## Decisions
 
@@ -1323,6 +1325,21 @@ own server. An answer's length is capped by the app's output ceiling: Workers AI
 256 tokens when no limit is sent. The window of a model is not in the list and is assumed. To
 change the address or a secret, remove the provider and connect it again. The Flutter app has no
 such provider yet.
+
+The list names models that cannot be called, and the app deals with both kinds (seen on a
+gateway, 2026-12):
+
+- `workers-ai/` ids without the `@` of a Workers AI model (`workers-ai/bge-m3`,
+  `workers-ai/llama-…`) answer 400, code 5007 "No such model": they are left out of the list and of
+  the number it says.
+- Retired models stay listed and answer 410, code 5028. When a model that **Automatic** picked
+  answers 410, 5028 or 5007, the same call goes to the role's next pick, the run goes on, and the
+  app remembers the model on this device: Automatic leaves it out from then on, and Settings →
+  Models shows the new pick. Removing the provider forgets it. A model **you** picked is never
+  replaced: its refusal is said under the answer.
+
+A Workers AI model takes a message as a string only, so the app sends text that way. A picture
+attached to a model that reads none is refused by the gateway, and the answer says its sentence.
 
 This is not the "Cloudflare" provider below, which called Cloudflare's own endpoints.
 

@@ -12,6 +12,11 @@ export interface ModelsRecord {
   overrides: Partial<Record<Tier, string>>
   /** The person's own image model (absent: the app picks one from the listing). */
   imageModel?: string
+  /**
+   * Listed models a run found gone - retired, or no such model (`ProviderDef.isGone`): Auto
+   * leaves them out. Kept as long as the listing names them; a disconnected provider forgets them.
+   */
+  gone?: string[]
 }
 
 const DB = STORAGE.models

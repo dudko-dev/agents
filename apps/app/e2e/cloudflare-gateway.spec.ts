@@ -318,6 +318,104 @@ test('a typed picture model that answers the picture itself; a 410 is said in th
   )
 })
 
+/** A gateway of Workers AI models only, with two ids the route does not know (no `@`). */
+const WORKERS = [
+  'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  'workers-ai/@cf/openai/gpt-oss-120b',
+  'workers-ai/@cf/meta/llama-3.1-8b-instruct-fp8',
+  'workers-ai/@cf/qwen/qwen3-30b-a3b-fp8',
+  'workers-ai/llama-3.1-8b-instruct',
+  'workers-ai/llama-3-8b-instruct',
+]
+const roleModel = (page: Page, tier: 'smart' | 'medium') =>
+  page.locator(`.tier[data-tier="${tier}"] .tier__model`)
+/** Settings → Models → the "In use" card's Models: the roles, each with its chooser. */
+const openRoles = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Models' }).click()
+  await page.getByRole('button', { name: 'Models', exact: true }).first().click()
+}
+/** The models the chat route was asked for, in order. */
+const askedModels = (g: Gateway) =>
+  g.requests
+    .filter((r) => r.method === 'POST' && r.path === '/compat/chat/completions')
+    .map((r) => (JSON.parse(r.body) as { model: string }).model)
+
+test('a retired model Automatic picked is left for the next one: the run goes on, Settings shows it', async ({
+  page,
+  baseURL,
+}) => {
+  const { g } = await open(page, baseURL!, WORKERS)
+  await fill(page, g)
+  await submit(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+
+  await openRoles(page)
+  const first = await roleModel(page, 'medium').innerText()
+  expect(first).not.toBe(await roleModel(page, 'smart').innerText())
+  // The ids without the `@` are in no list: the route has no such model.
+  const offered = await page.locator('.tier[data-tier="smart"] select option').allTextContents()
+  expect(offered.join('\n')).toContain('workers-ai/@cf/')
+  expect(offered.join('\n')).not.toMatch(/workers-ai\/(?!@)/)
+  await toChat(page)
+
+  // Balanced's model is retired, as the gateway says it: 410, code 5028.
+  g.deprecated.add(first.replace('workers-ai/', ''))
+  await send(page, 'Say hello')
+  await expect(bubble(page)).toHaveText('Hello there.')
+  await expect(page.locator('.unavailable')).toHaveCount(0)
+  await expect(answer(page)).not.toContainText('hand-over')
+  // Asked once, refused, and the same call went to the next pick.
+  expect(askedModels(g).filter((m) => m === first)).toHaveLength(1)
+  const at = askedModels(g).indexOf(first)
+  expect(askedModels(g)[at + 1]).not.toBe(first)
+
+  await openRoles(page)
+  await expect(roleModel(page, 'medium')).not.toHaveText(first)
+  const second = await roleModel(page, 'medium').innerText()
+  // Kept on the device: after a reload the retired one is not picked, and not asked again.
+  await page.reload()
+  await openRoles(page)
+  await expect(roleModel(page, 'medium')).toHaveText(second)
+  await toChat(page)
+  const before = askedModels(g).length
+  await send(page, 'Say hello again')
+  await expect(bubble(page)).toHaveText('Hello there.')
+  expect(askedModels(g).slice(before)).not.toContain(first)
+
+  // Picked by hand it is the person's model: asked as chosen, and its refusal is said.
+  await openRoles(page)
+  await page.locator('.tier[data-tier="medium"] select').selectOption(`cloudflare-gateway|${first}`)
+  await toChat(page)
+  const chosen = askedModels(g).length
+  await send(page, 'And once more')
+  await expect(page.locator('.unavailable')).toContainText(
+    `${first} (Balanced) is not available with this key.`,
+  )
+  expect(askedModels(g).slice(chosen)).toContain(first)
+  await openRoles(page)
+  await expect(roleModel(page, 'medium')).toHaveText(first)
+})
+
+test('a tool call on a Workers AI model: every message goes with a string, as it takes them', async ({
+  page,
+  baseURL,
+}) => {
+  const { g } = await open(page, baseURL!, WORKERS)
+  await fill(page, g)
+  await submit(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+
+  await send(page, 'Make me a picture of a fox')
+  await expect(bubble(page)).toHaveText('Here is your fox.')
+  await expect(picture(page)).toBeVisible()
+  // The round after the call carried the call itself and its result, none of them refused.
+  expect(g.chats.some((c) => c.toolResults.length > 0)).toBe(true)
+  expect(g.refused).toEqual([])
+  await expect(answer(page)).not.toContainText('hand-over')
+  expect(natives(g).map((r) => r.path)).toEqual([`/workers-ai/${FLUX}`])
+})
+
 test('your own server at the same address is what it was: POST /images/generations, no native route', async ({
   page,
 }) => {
@@ -365,6 +463,12 @@ test('your own server at the same address is what it was: POST /images/generatio
     '/compat/images/generations',
   )
   expect(natives(g)).toHaveLength(0)
+  // Its chat, through tool rounds too, sends every message's content as a string.
+  const sent = g.requests
+    .filter((r) => r.method === 'POST' && r.path === '/compat/chat/completions')
+    .flatMap((r) => (JSON.parse(r.body) as { messages: { content: unknown }[] }).messages)
+  expect(sent.length).toBeGreaterThan(0)
+  for (const m of sent) expect(typeof m.content).toBe('string')
 })
 
 test('Cloudflare’s own host is said for what it is: a browser cannot call it', async ({ page }) => {

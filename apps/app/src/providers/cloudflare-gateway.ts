@@ -18,6 +18,7 @@ import {
   type Credential,
   type CredentialField,
 } from './types.ts'
+import type { FailedCall } from './unavailable.ts'
 
 /**
  * "Cloudflare AI Gateway": the person's own gateway, called straight from the page. Two routes
@@ -167,6 +168,43 @@ export const gatewayModelUrl = (credential: Credential, id: string): string => {
 const asObject = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
 
+/**
+ * A chat request as Workers AI takes it: a message's content is a string there, so parts that are
+ * text only are joined into one, and on a Workers AI model the `null` an assistant's tool call is
+ * sent with becomes ''. A content with a picture or a file goes as it is: a model that reads none
+ * refuses it in its own words.
+ */
+export const gatewayRequestBody = (args: Record<string, unknown>): Record<string, unknown> => {
+  if (!Array.isArray(args.messages)) return args
+  const workers = String(args.model ?? '').startsWith('workers-ai/')
+  return {
+    ...args,
+    messages: args.messages.map((raw) => {
+      const message = asObject(raw)
+      const { content } = message
+      if (workers && content === null) return { ...message, content: '' }
+      if (!Array.isArray(content)) return raw
+      const texts = content.map((part) => {
+        const p = asObject(part)
+        return p.type === 'text' && typeof p.text === 'string' ? p.text : undefined
+      })
+      return texts.includes(undefined) ? raw : { ...message, content: texts.join('\n\n') }
+    }),
+  }
+}
+
+/**
+ * A model that is gone for good, as Workers AI says it: retired (410, code 5028) or no such model
+ * (5007) - at the top of the body on `/compat` (`internalCode`), in its `errors` on the native
+ * route. `/compat/models` goes on listing such ids.
+ */
+export const gatewayModelGone = (call: FailedCall): boolean => {
+  const body = asObject(call.body)
+  const listed = [body.errors, body.error].flatMap((v) => (Array.isArray(v) ? v : []))
+  const codes = [body.internalCode, ...listed.map((e) => asObject(e).code)]
+  return call.statusCode === 410 || codes.some((c) => [5007, 5028].includes(Number(c)))
+}
+
 /** The media adapters' code: a lazy chunk. */
 const media = () => import('./cloudflare-gateway-media.ts')
 
@@ -206,6 +244,7 @@ export const cloudflareGateway: ProviderDef = {
       baseURL,
       fetch,
       includeUsage: true,
+      transformRequestBody: gatewayRequestBody,
     }).chatModel(modelId)
   },
   classify: (m) => gatewayClass(m.id),
@@ -213,14 +252,10 @@ export const cloudflareGateway: ProviderDef = {
     !m.image && !m.speech && !m.audio && !m.embedding && !FAMILY_DATA.local.nonChat.test(m.id),
   // The gateway's own refusals (`AiGatewayError`: 2008 unknown provider or model, 2020 the
   // provider does not do this, 2049 no key of that provider and no unified billing) and Workers
-  // AI's (`errors: [{ code }]`: 5007 no such model, 5028 / 410 a deprecated one); else what an
-  // OpenAI-compatible server says of a model it does not have.
-  isUnavailable: (call) => {
-    const body = asObject(call.body)
-    const listed = [body.errors, body.error].flatMap((v) => (Array.isArray(v) ? v : []))
-    if (listed.some((e) => [5007, 5028].includes(Number(asObject(e).code)))) return true
-    return call.statusCode === 410 || local.isUnavailable(call)
-  },
+  // AI's of a model that is gone; else what an OpenAI-compatible server says of a model it does
+  // not have.
+  isUnavailable: (call) => gatewayModelGone(call) || local.isUnavailable(call),
+  isGone: gatewayModelGone,
   image: {
     onlyListed: true,
     is: (m) => m.image === true,

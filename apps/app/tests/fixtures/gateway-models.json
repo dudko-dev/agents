@@ -87,6 +87,31 @@
       "owned_by": "deepseek"
     },
     {
+      "id": "workers-ai/llama-3-8b-instruct",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/llama-3.3-70b-instruct-fp8-fast",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/bge-m3",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/neurons",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/alibaba/wan-2.2-i2v-fast",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
       "id": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "object": "model",
       "owned_by": "workers-ai"
