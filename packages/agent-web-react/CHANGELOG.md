@@ -1,3 +1,8 @@
+# 1.13.0 / 2026-12-27
+
+### :tada: Enhancements
+- **A blocked step can be said in your words**: `labels.blockedText(summary)` is drawn in place of the step's summary, which may be the raw error of the model's call (on `@dudko.dev/agent-web-ui` 1.15.0)
+
 # 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements

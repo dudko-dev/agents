@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.3
+
+_2026-12-27_
 
 - **A blocked step can be said in the host's words**: `AgentChat(blockedText: ...)` (and
   `MessageList`, `StepList`) takes the step's summary, which may be the raw error of the model's

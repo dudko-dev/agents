@@ -1,3 +1,12 @@
+# 1.12.0 / 2026-12-27
+
+### :tada: Enhancements
+- **`limits.whenThinking: 'ceiling'`**: a stage that thinks and has no `limits.perCall` cap of its own is sent that stage's largest default cap instead of no limit. It is for a server whose own default is small (some answer 256 tokens when asked for no limit), which cuts a thinking model off mid-answer. The default, `'provider'`, sends no limit, as before. The cut-off notice names the setting, and `runErrorOf` reads it, as it now reads the executor's cut-off messages
+
+### :bug: Fixes
+- **A thinking model on a server that returns its reasoning as text is given room to answer.** Such a server counts no reasoning tokens, so the default cap stayed on. A call now counts as reasoning when reasoning text came back or the answer came back empty, too, and one the default cap cut off is made again without it. An executor step cut off before it wrote a word or called a tool is made once more without the cap (a `retry` event of phase `'execute'`); when every step of a run was cut off with nothing said, the run fails with the cap notice instead of answering "Step produced no output"
+- **A refused model call is the run's error, not its answer.** When every step ended in its model's error and called no tool, the run ends with that error (an `error` event of phase `'run'`, no `final` event) instead of answering with the error quoted as if the assistant had said it, and the error is not kept in memory as something the agent said. When the answering stage writes an answer of its own, that answer stands
+
 # 1.11.1 / 2026-12-26
 
 ### :tada: Enhancements
