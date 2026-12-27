@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/controls.dart';
 import 'app/empty_state.dart';
+import 'app/gateway_model.dart';
 import 'app/helpers.dart';
 import 'app/images.dart';
 import 'app/images_ui.dart';
@@ -102,6 +103,8 @@ import 'app/i18n.dart';
 import 'app/in_use_ui.dart';
 import 'app/model_lists.dart';
 import 'app/model_picker.dart';
+import 'servers/gateway.dart';
+import 'servers/gateway_form.dart';
 import 'servers/migrate.dart';
 import 'servers/in_use.dart';
 import 'servers/own_server.dart';
@@ -480,9 +483,15 @@ class DemoAppState extends State<DemoApp> {
   final Map<String, String> _undoProblems = {};
   bool _pending = false;
 
-  /// Requests to the person's servers: their keys and headers added at the call.
-  ServerCalls _serverCalls(http.Client inner) =>
-      ServerCalls(inner, serverOf: _serverOf, secretsOf: _secretsOf);
+  /// Requests to the person's servers and to their gateway: their keys and headers added at the
+  /// call.
+  ServerCalls _serverCalls(http.Client inner) => ServerCalls(
+    inner,
+    serverOf: _serverOf,
+    secretsOf: _secretsOf,
+    gateway: () => _choice.gateway,
+    gatewaySecretsOf: (g) => gatewaySecretsOf(_keys, g.url),
+  );
 
   OwnServer? _serverOf(String id) => _choice.servers.where((s) => s.id == id).firstOrNull;
 
@@ -490,7 +499,18 @@ class DemoAppState extends State<DemoApp> {
   OwnServer? _serverOn(String provider) =>
       isServerProvider(provider) ? _serverOf(serverIdOf(provider)) : null;
 
-  String? _serverName(String id) => _serverOf(id)?.name;
+  /// The name of a server's answer: the server's, or the gateway's.
+  String? _serverName(String id) => isGatewayProvider(id) ? gatewayLabel : _serverOf(id)?.name;
+
+  /// The person's choice of a server's or the gateway's models (null: not chosen).
+  ModelUse? _modelUseOf(String provider) =>
+      isGatewayProvider(provider) ? _choice.gateway?.models : _serverOn(provider)?.models;
+
+  /// The providers connected by an address of the person's own: the gateway, then the servers.
+  List<String> get _ownEndpoints => [
+    if (_choice.gateway != null) gatewayProvider,
+    for (final s in _choice.servers) s.provider,
+  ];
 
   Future<ServerSecrets> _secretsOf(OwnServer server) async =>
       (key: await serverKey(_keys, server) ?? '', headers: await serverHeaders(_keys, server));
@@ -558,7 +578,9 @@ class DemoAppState extends State<DemoApp> {
     choice = moved?.choice ?? choice;
     final saved = await _readKeys();
     await _listings.load();
-    _listings.useServers(choice.servers);
+    _listings
+      ..useServers(choice.servers)
+      ..useGateway(choice.gateway);
     // The chat was on it: still on the model that was typed for it.
     if (moved?.chosen case final chosen?) await _listings.setChatModel(chosen);
     await _facts.load();
@@ -661,18 +683,23 @@ class DemoAppState extends State<DemoApp> {
     _apply();
   }
 
-  /// The providers whose models can be listed now: the app's with a key in the vault, in the
-  /// start screen's order, then the person's servers.
+  /// The providers whose models can be listed now: the app's with a key in the vault, and the
+  /// gateway once connected (it may ask for none), in the start screen's order, then the
+  /// person's servers.
   List<String> get _cloudConnected => [
     for (final id in listedProviders)
-      if (_savedKeys?.contains(_optionOf(id)?.credentialRef) ?? false) id,
+      if (isGatewayProvider(id)
+          ? _choice.gateway != null
+          : _savedKeys?.contains(_optionOf(id)?.credentialRef) ?? false)
+        id,
     for (final s in _choice.servers) s.provider,
   ];
 
-  /// [_cloudConnected] for a kind of media: a server only when it lists a model of it.
+  /// [_cloudConnected] for a kind of media: a server or the gateway only when it lists a model
+  /// of it.
   List<String> _connectedFor(bool Function(ModelInfo m) kind) => [
     for (final p in _cloudConnected)
-      if (!isServerProvider(p) || (_listings.of(p)?.models.any(kind) ?? false)) p,
+      if (!isOwnEndpoint(p) || (_listings.of(p)?.models.any(kind) ?? false)) p,
   ];
 
   List<String> get _imageConnected => _connectedFor((m) => m.image);
@@ -704,6 +731,12 @@ class DemoAppState extends State<DemoApp> {
 
   /// Read [provider]'s listing again with its key in the vault.
   Future<void> _refresh(String provider) async {
+    if (isGatewayProvider(provider)) {
+      if (_choice.gateway case final gateway?) {
+        await _listings.readGateway(gateway, await gatewaySecretsOf(_keys, gateway.url));
+      }
+      return;
+    }
     if (_serverOn(provider) case final server?) {
       final secrets = await _secretsOf(server);
       await _listings.readServer(server, key: secrets.key, headers: secrets.headers);
@@ -752,7 +785,7 @@ class DemoAppState extends State<DemoApp> {
     bool can(String p, Listing? l) => l == null || tierPicksOf(p, l.models) != null;
     var connected = [
       for (final p in all)
-        if (!isServerProvider(p) ||
+        if (!isOwnEndpoint(p) ||
             can(p, _listings.of(p)) ||
             (p == chosen && can(p, _listings.listed(p))))
           p,
@@ -810,12 +843,12 @@ class DemoAppState extends State<DemoApp> {
   /// Why [provider]'s models have to be chosen (`choiceProblem`); null: they need not be.
   ChoiceProblem? _choiceProblemOf(String provider) {
     final all = _listings.listed(provider);
-    if (all == null || !isServerProvider(provider)) return null;
+    if (all == null || !isOwnEndpoint(provider)) return null;
     return choiceProblem(
       provider,
       all.models,
       _listings.of(provider)!.models,
-      _serverOn(provider)?.models,
+      _modelUseOf(provider),
     );
   }
 
@@ -845,10 +878,11 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  /// A server's "Models in use" card on a Models screen; nothing for any other provider.
+  /// A server's or the gateway's "Models in use" card on a Models screen; nothing for any other
+  /// provider.
   Widget? _modelsInUseCard(String provider) {
     final all = _listings.listed(provider);
-    if (all == null || !isServerProvider(provider)) return null;
+    if (all == null || !isOwnEndpoint(provider)) return null;
     final used = _listings.of(provider)!.models;
     return ModelsInUseCard(
       key: ValueKey('models-in-use-$provider'),
@@ -865,45 +899,55 @@ class DemoAppState extends State<DemoApp> {
   /// A server's Models screens: its own card, then the note of each other server that waits.
   List<Widget> _inUseOf(String? about) => [
     if (about != null) ?_modelsInUseCard(about),
-    for (final s in _choice.servers)
-      if (s.provider != about) ?_chooseNote(s.provider, at: 'tiers'),
+    for (final p in _ownEndpoints)
+      if (p != about) ?_chooseNote(p, at: 'tiers'),
   ];
 
-  /// The choice kept in a server's entry (the listing itself is not read again).
+  /// The choice kept in a server's or the gateway's entry (the listing itself is not read again).
   void _setModelUse(String provider, ModelUse Function(ModelUse? stored) change) {
-    final server = _serverOn(provider);
-    if (server == null) return;
-    final next = _choice.copyWith(
-      servers: [
-        for (final s in _choice.servers)
-          s.id == server.id ? s.copyWith(models: change(s.models)) : s,
-      ],
-    );
-    _listings.useServers(next.servers);
+    final ModelChoice next;
+    if (isGatewayProvider(provider)) {
+      final gateway = _choice.gateway;
+      if (gateway == null) return;
+      next = _choice.copyWith(gateway: () => gateway.copyWith(models: change(gateway.models)));
+    } else {
+      final server = _serverOn(provider);
+      if (server == null) return;
+      next = _choice.copyWith(
+        servers: [
+          for (final s in _choice.servers)
+            s.id == server.id ? s.copyWith(models: change(s.models)) : s,
+        ],
+      );
+    }
+    _listings
+      ..useServers(next.servers)
+      ..useGateway(next.gateway);
     setState(() => _choice = next);
     unawaited(_store.saveModel(_kept(next)));
     _apply();
   }
 
   Widget _inUseScreen(BuildContext context, String provider) {
-    final server = _serverOn(provider);
+    final connected = _ownEndpoints.contains(provider);
     final all = _listings.listed(provider);
     return AppScreen(
       key: ValueKey('inuse-screen-$provider'),
       title: tr('use.title'),
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
-      fill: server == null || all == null
+      fill: !connected || all == null
           ? null
           : ModelsInUseList(
-              server: server.name,
+              server: _nameOf(provider),
               listed: all.models,
               used: _listings.of(provider)!.models,
-              use: server.models,
+              use: _modelUseOf(provider),
               hand: _listings.handOf(provider),
+              pinned: isGatewayProvider(provider),
               onChange: (change) => _setModelUse(provider, change),
             ),
-      children: [if (server == null || all == null) Lead(tr('fl.rolesNoProvider'))],
+      children: [if (!connected || all == null) Lead(tr('fl.rolesNoProvider'))],
     );
   }
 
@@ -982,11 +1026,17 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// Who [provider] is to the consent gate: a provider of the app by its id, the person's server
-  /// by its address.
-  Recipient? _recipientOf(String provider) => switch (_serverOn(provider)) {
-    final server? => Recipient.server(server.url, server.name),
-    null => Recipient.provider(provider, _nameOf(provider)),
-  };
+  /// or gateway by its address.
+  Recipient? _recipientOf(String provider) {
+    if (isGatewayProvider(provider)) {
+      final gateway = _choice.gateway;
+      return gateway == null ? null : Recipient.server(gateway.url, gatewayLabel);
+    }
+    return switch (_serverOn(provider)) {
+      final server? => Recipient.server(server.url, server.name),
+      null => Recipient.provider(provider, _nameOf(provider)),
+    };
+  }
 
   List<Recipient> _mcpRecipients() => [
     for (final v in _deps.mcp.servers)
@@ -1036,10 +1086,9 @@ class DemoAppState extends State<DemoApp> {
       }
     }
     final stt = _sttChoice;
-    final spec = stt == null ? null : _specOn(stt.provider, stt.modelId);
-    final model = spec == null ? null : transcriptionModelOf(spec, _keys, client: _imageClient);
+    final model = stt == null ? null : _transcriptionOf(stt.provider, stt.modelId);
     if (stt == null || model == null) throw Exception(dictationNoProvider);
-    final to = Recipient.provider(stt.provider, _nameOf(stt.provider));
+    final to = _recipientOf(stt.provider)!;
     if (!await _consentTo(to)) throw Exception(dictationNotAllowed(to.name));
     if (signal.aborted) throw AbortError();
     return transcribeWith(model)(audio, lang: lang, signal: signal);
@@ -1424,8 +1473,9 @@ class DemoAppState extends State<DemoApp> {
   /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
   String? _providerOfUrl(Uri url) {
     for (final p in _cloudConnected) {
-      // A server is told by its model's mark (`servers/server_calls.dart`), not by its address.
-      if (isServerProvider(p)) continue;
+      // A server and the gateway are told by their models' marks (`servers/server_calls.dart`),
+      // not by their addresses; the gateway's refusals are its models' own (`GatewayModel`).
+      if (isOwnEndpoint(p)) continue;
       final option = _optionOf(p);
       final spec = option == null ? null : modelSpecOf(option, _choice);
       if (spec == null) continue;
@@ -1439,9 +1489,11 @@ class DemoAppState extends State<DemoApp> {
     if (_runUnavailable.isEmpty || !mounted) return;
     final answer = c.value.messages.where((m) => !m.isUser).lastOrNull;
     final failures = [..._runUnavailable];
+    final refused = {..._refusedNow};
     _runUnavailable.clear();
+    _refusedNow.clear();
     if (answer == null) return;
-    final models = describeUnavailable(failures, _roles, _helperProfiles);
+    final models = describeUnavailable(failures, _roles, _helperProfiles, refused);
     setState(() => _unavailable[answer.id] = models);
   }
 
@@ -1522,6 +1574,46 @@ class DemoAppState extends State<DemoApp> {
   /// 400) is not a model the key cannot use.
   late final http.Client _imageClient = _serverCalls(_deps.modelClient ?? http.Client());
 
+  /// The gateway's picture, speech or speech-to-text model (its Workers AI route): [make] given
+  /// the gateway's address and its headers, read from the vault at each call. Null without a
+  /// gateway, or for an id the route does not take.
+  T? _gatewayMedia<T>(T Function(String root, GatewayHeadersReader headers) make) {
+    final gateway = _choice.gateway;
+    if (gateway == null) return null;
+    try {
+      return make(
+        gatewayRootUrl(gateway.url),
+        () async => gatewayHeadersOf(await gatewaySecretsOf(_keys, gateway.url)),
+      );
+    } on ProviderError {
+      return null;
+    }
+  }
+
+  SpeechModel? _gatewaySpeech(String modelId) => _gatewayMedia(
+    (root, headers) => GatewaySpeechModel(
+      modelId: modelId,
+      root: root,
+      readHeaders: headers,
+      client: _imageClient,
+    ),
+  );
+
+  TranscriptionModel? _transcriptionOf(String provider, String modelId) {
+    if (isGatewayProvider(provider)) {
+      return _gatewayMedia(
+        (root, headers) => GatewayTranscriptionModel(
+          modelId: modelId,
+          root: root,
+          readHeaders: headers,
+          client: _imageClient,
+        ),
+      );
+    }
+    final spec = _specOn(provider, modelId);
+    return spec == null ? null : transcriptionModelOf(spec, _keys, client: _imageClient);
+  }
+
   /// Pictures: the lines about generate_image and drawing an SVG always (the app's files
   /// section), and with an image model the core's `generate_image` (`config.media`) - that
   /// provider's model, its key read from the vault bound to it at each call, at most four
@@ -1533,6 +1625,16 @@ class DemoAppState extends State<DemoApp> {
     Object? model;
     if (onDevice) {
       model = _devicePictures!.imageModel();
+    } else if (image != null && isGatewayProvider(image.provider)) {
+      final modelId = image.modelId;
+      model = _gatewayMedia(
+        (root, headers) => GatewayImageModel(
+          modelId: modelId,
+          root: root,
+          readHeaders: headers,
+          client: _imageClient,
+        ),
+      );
     } else if (spec != null) {
       try {
         model = buildMediaModelFromSpec(
@@ -1549,13 +1651,12 @@ class DemoAppState extends State<DemoApp> {
     // Voice messages: an audio attachment transcribed by the speech-to-text model first
     // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
     final stt = _settings.voiceMessages ? _sttChoice : null;
-    final sttSpec = stt == null ? null : _specOn(stt.provider, stt.modelId);
     final deviceStt = _settings.voiceMessages ? _deviceStt : null;
     final transcription = deviceStt != null
         ? deviceStt.transcriptionModel(() => _settings.lang)
-        : sttSpec == null
+        : stt == null
         ? null
-        : transcriptionModelOf(sttSpec, _keys, client: _imageClient);
+        : _transcriptionOf(stt.provider, stt.modelId);
     final lines = imagesInstruction(
       choice: _settings.pictures,
       image: image,
@@ -1668,7 +1769,13 @@ class DemoAppState extends State<DemoApp> {
     final to = tts == null ? null : _recipientOf(tts.provider);
     if (tts != null && spec != null && to != null) {
       key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}/${spec.baseURL}';
-      final synthesize = synthesizeWith(tts, spec, _keys, client: _imageClient);
+      final synthesize = synthesizeWith(
+        tts,
+        spec,
+        _keys,
+        client: _imageClient,
+        ready: isGatewayProvider(tts.provider) ? _gatewaySpeech(tts.modelId) : null,
+      );
       make = () => createAudioSpeaker(
         // The answer's text goes to the provider only once the person allowed it (the consent
         // gate's question, kept as every other one); a "no" sends nothing.
@@ -1784,11 +1891,109 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  // ── the gateway's models ──────────────────────────────────────────────────
+
+  /// The gateway's models a run found retired or waiting for a licence: marked in its list once
+  /// no run goes, so Auto picks past them (`markGone`).
+  final Set<String> _goneNow = {};
+
+  /// Of this run's failures, the ones that were the token's refusal (`provider|id`).
+  final Set<String> _refusedNow = {};
+
+  /// The model [id] on [provider] as a run of [roles] takes it: its spec, or - on the gateway -
+  /// the model watched (`GatewayModel`), with a successor when Auto picked it. [made] keeps one
+  /// object per model of one config.
+  StageInput? _stageOf(String provider, String id, RolePicks? roles, Map<String, StageInput> made) {
+    final spec = _specOn(provider, id);
+    if (spec == null || !isGatewayProvider(provider)) return spec;
+    return made.putIfAbsent(id, () {
+      final holding = [
+        for (final t in tiers)
+          if (roles != null && roles[t].provider == provider && roles[t].model.id == id) t,
+      ];
+      return _gatewayModel(
+        spec,
+        // One the person picked is never replaced.
+        byHand: holding.any((t) => roles![t].reason.code == 'override'),
+        // A helper's own model (in no role) goes on with Balanced's.
+        role: holding.firstOrNull ?? 'medium',
+      );
+    });
+  }
+
+  GatewayModel _gatewayModel(
+    ProviderModelSpec spec, {
+    required bool byHand,
+    required String role,
+  }) => GatewayModel(
+    id: spec.model,
+    build: () => _modelOf(spec),
+    onRefused: (refusal) => _gatewayRefused(spec.model, refusal, byHand: byHand, role: role),
+  );
+
+  Future<LanguageModel> _modelOf(ProviderModelSpec spec) => buildModelFromStage(
+    SpecStage(spec),
+    credentials: _keys.scopedTo(AgentConfig(model: spec)),
+    httpClient: _modelClient,
+  );
+
+  /// The gateway refused a call of its model [id]: a model that is not there is marked, one that
+  /// Auto picked gives its successor, and what nothing takes over is said under the answer.
+  Future<LanguageModel?> _gatewayRefused(
+    String id,
+    GatewayRefusal refusal, {
+    required bool byHand,
+    required String role,
+  }) async {
+    final gone = refusal == GatewayRefusal.gone || (refusal == GatewayRefusal.gated && !byHand);
+    if (gone) _goneNow.add(id);
+    if (gone && !byHand) {
+      if (await _successorOf(role) case final next?) return next;
+    }
+    // A model waiting for its licence that nothing takes over is said as the refusal it is.
+    if (refusal == GatewayRefusal.gated || refusal == GatewayRefusal.refused) {
+      _refusedNow.add('$gatewayProvider|$id');
+    }
+    _runUnavailable.add((provider: gatewayProvider, id: id));
+    return null;
+  }
+
+  /// The model Auto picks for [role] with the gone ones left out (`repick`); null: none, or one
+  /// of a provider the person does not allow.
+  Future<LanguageModel?> _successorOf(String role) async {
+    final lists = _chatLists;
+    if (lists == null) return null;
+    bool left(String provider, ModelInfo m) =>
+        isGatewayProvider(provider) && _goneNow.contains(m.id);
+    final picks = _resolve(lists.operator, lists.connected, [
+      for (final l in lists.listings)
+        (
+          provider: l.provider,
+          models: [for (final m in l.models) left(l.provider, m) ? m.copyWith(gone: true) : m],
+        ),
+    ], across: acrossOn(_listings.across, lists.connected.length)).picks;
+    final next = picks?[role];
+    if (next == null || next.model.gone || left(next.provider, next.model)) return null;
+    final spec = _specOn(next.provider, next.model.id);
+    if (spec == null) return null;
+    // Nothing goes to a provider the person did not allow.
+    final to = _recipientOf(next.provider);
+    if (to != null && !await _consentTo(to)) return null;
+    if (isGatewayProvider(next.provider)) return _gatewayModel(spec, byHand: false, role: role);
+    try {
+      return await _modelOf(spec);
+    } on Object catch (e) {
+      developer.log('The next model could not be built: ${e.runtimeType}', name: 'agent');
+      return null;
+    }
+  }
+
   /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
   /// Smart plans and answers; with more than one model, Fast is the light executor and Smart the
   /// strong one, with escalation. Each model with ITS provider's key, bound to its endpoint.
   AgentConfig _withRoles(AgentConfig config, RolePicks roles) {
-    ProviderModelSpec spec(RolePick p) => _specOn(p.provider, p.model.id)!;
+    final made = <String, StageInput>{};
+    StageInput spec(RolePick p) => _stageOf(p.provider, p.model.id, roles, made)!;
     final window = windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
     final tuned = tuneConfig(
       config,
@@ -1829,9 +2034,11 @@ class DemoAppState extends State<DemoApp> {
   /// [config] with `ask_model`: the run's workspace tools as the helpers' host tools (each call
   /// through this run's consent gate); nothing of the memory - a helper gets no notes or lessons.
   AgentConfig _withHelpers(AgentConfig config) {
+    final made = <String, StageInput>{};
+    final roles = _roles;
     final tool = helperToolOf(
       _helperProfiles,
-      specOf: (p) => _specOn(p.provider, p.model.id),
+      specOf: (p) => _stageOf(p.provider, p.model.id, roles, made),
       credentials: _keys,
       tools: withWorkspace({
         ...createFileTools(_files),
@@ -1939,13 +2146,18 @@ class DemoAppState extends State<DemoApp> {
   Embedder? _embedderOf(String provider, String modelId) {
     final spec = _specOn(provider, modelId);
     final ref = spec?.credentialRef;
-    if (spec == null || ref == null) return null;
+    // The gateway's request carries no key: its headers are added as it leaves (`ServerCalls`).
+    final gateway = isGatewayProvider(provider);
+    if (spec == null || (ref == null && !gateway)) return null;
     return httpEmbedder(
       provider: provider,
       modelId: modelId,
       baseURL: spec.baseURL,
-      keyOf: () => _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL),
-      allowed: () => _consent.has(Recipient.provider(provider, _nameOf(provider))),
+      keyOf: gateway
+          ? null
+          : () => _keys.keyFor(ref!, providerType: spec.providerType, baseURL: spec.baseURL),
+      headers: gateway ? spec.headers ?? const {} : const {},
+      allowed: () => _consent.has(_recipientOf(provider)!),
       client: _imageClient,
     );
   }
@@ -1954,8 +2166,7 @@ class DemoAppState extends State<DemoApp> {
   /// that provider to receive their text first - a no changes nothing.
   Future<void> _semanticTo(String provider, String modelId) async {
     // The model on this device sends nothing: its download was what the person was asked about.
-    if (provider != deviceProvider &&
-        !await _consentTo(Recipient.provider(provider, _nameOf(provider)))) {
+    if (provider != deviceProvider && !await _consentTo(_recipientOf(provider)!)) {
       return;
     }
     if (!mounted) return;
@@ -1992,6 +2203,7 @@ class DemoAppState extends State<DemoApp> {
               '|skills${_skills.rev}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
               '|servers${identityHashCode(_choice.servers)}'
+              '|gate${identityHashCode(_choice.gateway)}'
               '|mem${_settings.learning ? _facts.rev : 'off'}'
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
@@ -2072,11 +2284,19 @@ class DemoAppState extends State<DemoApp> {
     if (patch.isNotEmpty) _update(patch, apply: false);
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
     // A run starts: nothing of an earlier one is its (`takeUnavailable`).
-    if (!_wasRunning && c.value.isRunning) _runUnavailable.clear();
+    if (!_wasRunning && c.value.isRunning) {
+      _runUnavailable.clear();
+      _refusedNow.clear();
+    }
     // A run ended: its SQL database goes with it, as the app's.
     if (_wasRunning && !c.value.isRunning) {
       _sql.closeAll();
       _unavailableAfterRun(c);
+      // After it is said with the roles the run had: Auto picks past what is gone.
+      if (_goneNow.isNotEmpty) {
+        unawaited(_listings.markGone(gatewayProvider, {..._goneNow}));
+        _goneNow.clear();
+      }
       // A chat saved, a file written: search by meaning makes the vectors of what changed.
       _searchIndex.kick();
     }
@@ -2151,9 +2371,12 @@ class DemoAppState extends State<DemoApp> {
   }
 
   void _setChoice(ModelChoice next) {
-    _listings.useServers(next.servers);
+    _listings
+      ..useServers(next.servers)
+      ..useGateway(next.gateway);
     final endpointChanged =
         !identical(next.servers, _choice.servers) ||
+        next.gateway?.url != _choice.gateway?.url ||
         !_sameMap(next.regions, _choice.regions) ||
         serverOriginOf(next.backend) != serverOriginOf(_choice.backend);
     setState(() {
@@ -2541,7 +2764,11 @@ class DemoAppState extends State<DemoApp> {
   };
 
   bool _isConnected(DemoProvider p) => switch (p.kind) {
-    ProviderKind.cloud => _savedKeys?.contains(p.credentialRef) ?? false,
+    // The gateway may ask for no token: connected once its address is kept.
+    ProviderKind.cloud =>
+      isGatewayProvider(p.id)
+          ? _choice.gateway != null
+          : _savedKeys?.contains(p.credentialRef) ?? false,
     ProviderKind.ownServer => p.server != null,
     ProviderKind.device => _loader?.model != null,
     ProviderKind.backend => _source != null,
@@ -2634,11 +2861,61 @@ class DemoAppState extends State<DemoApp> {
     return null;
   }
 
-  /// Settings → Providers' "Check the key" of a server: its models asked for again.
-  Future<void> _checkServer(OwnServer server) async {
+  /// The gateway's Connect, already checked: its token and Access service token in the vault
+  /// (bound to its address), then its address among the person's connections, its listing kept,
+  /// and the roles screen. The chat goes to it only when nothing answers yet, as in the web app.
+  Future<String?> _saveGateway(
+    GatewayConnection gateway,
+    GatewaySecrets secrets,
+    Listing listing,
+  ) async {
+    if (pickTiers(gatewayProvider, listing.models) == null) return tr('err.noModels');
+    final ready = _ready;
+    try {
+      await saveGatewaySecrets(_keys, gateway.url, secrets);
+    } on CredentialRefused catch (e) {
+      return e.message;
+    } catch (e) {
+      developer.log('The gateway\'s secrets could not be saved: ${e.runtimeType}', name: 'vault');
+      return tr('fl.key.saveFailed');
+    }
+    await _listings.put(listing);
+    if (!mounted) return null;
+    final before = _choice.gateway;
+    // The choice of its models is kept until it is removed, as the web app's.
+    _setChoice(_choice.copyWith(gateway: () => gateway.copyWith(models: before?.models)));
+    await _keysChanged();
+    if (!mounted) return null;
+    if (before == null && !ready) {
+      _useForChat(_providers.firstWhere((p) => p.id == gatewayProvider));
+    }
+    setState(() {
+      final below = _stack.isEmpty ? <AppScreenEntry>[] : _stack.sublist(0, _stack.length - 1);
+      _stack = [...below, const (name: 'tiers', provider: gatewayProvider)];
+    });
+    return null;
+  }
+
+  /// The gateway removed: its secrets, its address, its list and the choice of its models. The
+  /// chat on it goes to the next connected provider.
+  Future<void> _removeGateway() async {
+    try {
+      await deleteGatewaySecrets(_keys);
+    } catch (e) {
+      developer.log('The gateway\'s secrets could not be removed: ${e.runtimeType}', name: 'vault');
+    }
+    await _listings.forget(gatewayProvider);
+    if (!mounted) return;
+    _setChoice(_choice.copyWith(gateway: () => null));
+    await _keysChanged();
+  }
+
+  /// Settings → Providers' "Check the key" of a server or the gateway: its models asked for
+  /// again.
+  Future<void> _check(String provider) async {
     String said;
     try {
-      await _refresh(server.provider);
+      await _refresh(provider);
       said = tr('set.keyOk');
     } on ProviderError catch (e) {
       said = providerErrorText(e);
@@ -2749,14 +3026,16 @@ class DemoAppState extends State<DemoApp> {
   }
 
   Future<void> _removeKey(DemoProvider p, BuildContext context) async {
+    final gateway = isGatewayProvider(p.id);
     final go = await confirmDialog(
       context,
       title: tr('set.remove'),
-      text: tr('fl.removeKeyText', {'provider': p.name}),
+      text: tr(gateway ? 'set.removeConfirm' : 'fl.removeKeyText', {'provider': p.name}),
       confirm: tr('set.remove'),
       danger: true,
     );
     if (!go || !mounted) return;
+    if (gateway) return _removeGateway();
     if (p.kind == ProviderKind.backend) _disconnectServer();
     final ref = p.credentialRef;
     if (ref != null) await _keys.deleteKey(ref);
@@ -2908,7 +3187,8 @@ class DemoAppState extends State<DemoApp> {
     if (!mounted) return;
     _listings
       ..clear()
-      ..useServers(const []);
+      ..useServers(const [])
+      ..useGateway(null);
     // Nothing of the old files and chats stays in memory either.
     unawaited(_searchIndex.clear());
     setState(() {
@@ -3102,6 +3382,19 @@ class DemoAppState extends State<DemoApp> {
       orElse: () => models.firstWhere((m) => m.id == p.modelId, orElse: () => models.first),
     );
     final connected = _isConnected(p);
+    if (isGatewayProvider(p.id)) {
+      return AppScreen(
+        key: ValueKey('connect-$id'),
+        title: p.connectTitle,
+        onBack: () => unawaited(_leave()),
+        onClose: close,
+        children: [
+          if (_savedKeys?.contains(p.credentialRef) ?? false)
+            AppNote(tr('fl.keyStored'), key: const ValueKey('key-stored')),
+          GatewayForm(client: _deps.listingClient, onOpenLink: _openLink, onConnect: _saveGateway),
+        ],
+      );
+    }
     if (p.kind == ProviderKind.cloud) {
       return AppScreen(
         key: ValueKey('connect-$id'),
@@ -3769,14 +4062,14 @@ class DemoAppState extends State<DemoApp> {
                   provider: p,
                   connected: connected.contains(p.id),
                   inUse: answering.contains(p.id),
-                  note: p.server != null && connected.contains(p.id)
+                  note: isOwnEndpoint(p.id) && connected.contains(p.id)
                       ? _chooseNote(p.id, at: 'providers')
                       : null,
                   actions: [
                     // A server that waits for the choice of its models cannot answer yet.
                     if (connected.contains(p.id) &&
                         !(answering.length == 1 && answering.contains(p.id)) &&
-                        (p.server == null || _choiceProblemOf(p.id) == null))
+                        (!isOwnEndpoint(p.id) || _choiceProblemOf(p.id) == null))
                       AppButton(
                         key: ValueKey('use-${p.id}'),
                         label: tr('set.useForChat'),
@@ -3802,7 +4095,7 @@ class DemoAppState extends State<DemoApp> {
                         key: ValueKey('check-${p.id}'),
                         label: tr('set.recheck'),
                         small: true,
-                        onPressed: () => unawaited(_checkServer(server)),
+                        onPressed: () => unawaited(_check(server.provider)),
                       ),
                       Builder(
                         builder: (context) => AppButton(
@@ -3813,7 +4106,15 @@ class DemoAppState extends State<DemoApp> {
                           onPressed: () => unawaited(_deleteServer(server, context)),
                         ),
                       ),
-                    ] else
+                    ] else ...[
+                      // The gateway's rows too: its models and a check.
+                      if (isGatewayProvider(p.id) && connected.contains(p.id))
+                        AppButton(
+                          key: ValueKey('server-models-${p.id}'),
+                          label: tr('set.models'),
+                          small: true,
+                          onPressed: () => _open2((name: 'models', provider: p.id)),
+                        ),
                       AppButton(
                         key: ValueKey('connect-${p.id}'),
                         label: p.addsServer
@@ -3824,6 +4125,14 @@ class DemoAppState extends State<DemoApp> {
                         small: true,
                         onPressed: () => _openConnect(p),
                       ),
+                      if (isGatewayProvider(p.id) && connected.contains(p.id))
+                        AppButton(
+                          key: ValueKey('check-${p.id}'),
+                          label: tr('set.recheck'),
+                          small: true,
+                          onPressed: () => unawaited(_check(p.id)),
+                        ),
+                    ],
                     if (connected.contains(p.id) &&
                         (p.kind == ProviderKind.cloud || p.kind == ProviderKind.backend))
                       Builder(
@@ -3852,7 +4161,7 @@ class DemoAppState extends State<DemoApp> {
               title: tr('tiers.inUse'),
               children: [
                 _inUseCard(context, roles),
-                for (final s in _choice.servers) ?_chooseNote(s.provider, at: 'models'),
+                for (final p in _ownEndpoints) ?_chooseNote(p, at: 'models'),
                 if (roles.several)
                   for (final p in roles.connected) _providerCard(context, p, roles),
               ],
@@ -3878,7 +4187,7 @@ class DemoAppState extends State<DemoApp> {
             title: tr('tiers.inUse'),
             children: [
               if (!remote)
-                for (final s in _choice.servers) ?_chooseNote(s.provider, at: 'models'),
+                for (final p in _ownEndpoints) ?_chooseNote(p, at: 'models'),
               if (remote)
                 Lead(tr('fl.setByServer'), key: const ValueKey('tiers-by-server'))
               else

@@ -363,6 +363,42 @@ describe('a backup of the Flutter app', () => {
     )
   })
 
+  test('its Cloudflare AI Gateway comes back with the keys: address, secrets and choice', async () => {
+    const opened = await open(fixture('v1_gateway.zip'))
+    assert.ok(opened.keys?.ok && opened.flutter && opened.settings?.ok)
+    assert.equal(opened.flutter.leftOut.gateway, 1)
+    const plain = await decryptKeys(
+      opened.keys.value,
+      PASS,
+      opened.manifest.id,
+      FLUTTER_BACKUP_FORMAT,
+    )
+    const { keys, leftOut } = checkFlutterKeys(plain, servers(opened), opened.flutter)
+    assert.equal(leftOut, 0)
+    assert.deepEqual(keys.providers, {
+      'cloudflare-gateway': {
+        baseUrl: 'https://ai.example.test',
+        imageModel: '@cf/black-forest-labs/flux-1-schnell',
+        apiKey: 'FAKE-gateway-token-not-real-0001',
+        accessClientId: 'FAKE-id-not-real.access',
+        accessClientSecret: 'FAKE-secret-not-real-0001',
+      },
+    })
+    const world = new World()
+    const result = await restoreBackup(opened, { ...ALL, keys }, world.target())
+    assert.equal(result.keys?.ok, true)
+    assert.equal(world.settings.roles.chat, 'cloudflare-gateway')
+    assert.deepEqual(world.settings.modelUse, {
+      'cloudflare-gateway': {
+        use: 'selected',
+        groups: ['openai'],
+        models: [],
+        except: ['openai/o1'],
+      },
+    })
+    assert.equal(world.credentials.get('cloudflare-gateway')?.baseUrl, 'https://ai.example.test')
+  })
+
   test('a damaged Flutter backup and a newer one are said as such', async () => {
     await refused(fixture('damaged.zip'), 'damaged')
     await refused(fixture('newer.zip'), 'newer')
@@ -520,6 +556,61 @@ describe('guard: a Flutter backup is somebody else’s bytes', () => {
         notes(),
       ),
     )
+  })
+
+  test('guard: the gateway’s secrets only at the gateway’s own address, under their names', () => {
+    const notes = (): FlutterNotes => ({
+      ...flutterNotes(),
+      gateway: { baseUrl: 'https://ai.example.test' },
+    })
+    const secret = (ref: string, origin: string, key?: string) =>
+      keysOf(provider(ref, 'cloudflare-gateway', origin, key))
+    damaged(() =>
+      checkFlutterKeys(secret('cloudflare-gateway', 'https://other.example.test'), [], notes()),
+    )
+    damaged(() => checkFlutterKeys(secret('other', 'https://ai.example.test'), [], notes()))
+    // The Access service token is both its halves, or nothing of it.
+    for (const text of ['not json', '{"id":"a"}', '{"id":"a","secret":""}', '["a","b"]'])
+      damaged(() =>
+        checkFlutterKeys(
+          secret('cloudflare-gateway-access', 'https://ai.example.test', text),
+          [],
+          notes(),
+        ),
+      )
+    // A backup with no gateway in its model choice: its secrets go nowhere.
+    const out = checkFlutterKeys(
+      secret('cloudflare-gateway', 'https://ai.example.test'),
+      [],
+      flutterNotes(),
+    )
+    assert.deepEqual([out.keys.providers, out.leftOut], [{}, 1])
+  })
+
+  test('guard: the gateway only at an address this app may call, and of its own shape', () => {
+    const at = (gateway: unknown) => {
+      const notes = flutterNotes()
+      const out = flutterSettings(
+        { v: 2, set: {} },
+        [{ id: 'cloudflare-gateway', gateway }],
+        [],
+        notes,
+      )
+      return [out, (out?.roles as Record<string, string> | undefined)?.chat, notes] as const
+    }
+    const [, chat, notes] = at({ baseUrl: 'https://ai.example.test' })
+    assert.equal(chat, 'cloudflare-gateway')
+    assert.deepEqual(notes.gateway, { baseUrl: 'https://ai.example.test' })
+    const [, lanChat, lan] = at({ baseUrl: 'http://192.168.1.5:8787' })
+    assert.deepEqual([lanChat, lan.gateway, lan.leftOut.serverInsecure], [undefined, undefined, 1])
+    assert.equal(at({ baseUrl: 'https://ai.example.test/compat' })[2].leftOut.serverInvalid, 1)
+    for (const gateway of [
+      'https://ai.example.test',
+      { baseUrl: 1 },
+      { baseUrl: 'https://ai.example.test', token: 'x' },
+      { baseUrl: 'https://ai.example.test', models: { use: 'some' } },
+    ])
+      assert.equal(at(gateway)[0], undefined, JSON.stringify(gateway))
   })
 
   test('guard: "Your server" only at an address this app may call', () => {

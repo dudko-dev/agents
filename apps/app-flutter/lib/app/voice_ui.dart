@@ -29,6 +29,10 @@ String get voiceLead => tr('voice.lead');
 String get sttTitle => tr('voice.stt');
 String get sttNone => tr('fl.voice.sttNone');
 String sttSends(String provider) => tr('voice.sttSends', {'provider': provider});
+
+/// The app's `voice.sttSendsGateway` / `voice.readSendsGateway`: through the person's gateway.
+String get sttSendsGateway => tr('voice.sttSendsGateway');
+String get readSendsGateway => tr('voice.readSendsGateway');
 String get dictationLabel => tr('voice.dictation');
 String get engineLabel => tr('voice.engine');
 String engineProviderLabel(String provider) => tr('voice.engineProvider', {'provider': provider});
@@ -283,7 +287,7 @@ class VoiceSection extends StatelessWidget {
 
     final stt = sttProvider;
     final sttName = stt == null ? '' : nameOf(stt);
-    final sttCost = stt == null ? null : providerTranscription[stt]?.cost;
+    final sttCost = stt == null ? null : transcriptionDefOf(stt)?.cost;
     final sttModelSelect = stt == null
         ? null
         : modelSelect(
@@ -368,7 +372,10 @@ class VoiceSection extends StatelessWidget {
                   providerParts: [
                     if (stt != null) ...[
                       ?sttModelSelect,
-                      AppNote(sttSends(sttName), key: const ValueKey('stt-sends')),
+                      AppNote(
+                        isGatewayProvider(stt) ? sttSendsGateway : sttSends(sttName),
+                        key: const ValueKey('stt-sends'),
+                      ),
                       if (sttCost != null) Text(sttCost, style: small),
                     ],
                   ],
@@ -463,23 +470,24 @@ class VoiceSection extends StatelessWidget {
                               onTtsModel,
                               'tts-model',
                             ),
-                            field(
-                              tr('voice.title'),
-                              SelectBox<String>(
-                                key: const ValueKey('tts-voice'),
-                                app: true,
-                                value: providerVoice(tts, ttsVoice.isEmpty ? null : ttsVoice),
-                                semanticLabel: tr('voice.title'),
-                                options: [
-                                  for (final v in ttsDef?.voices ?? const <String>[])
-                                    SelectOption(v, v),
-                                ],
-                                onChanged: onTtsVoice,
+                            // A model with one voice of its own has none to pick.
+                            if (ttsDef != null && ttsDef.voices.isNotEmpty)
+                              field(
+                                tr('voice.title'),
+                                SelectBox<String>(
+                                  key: const ValueKey('tts-voice'),
+                                  app: true,
+                                  value: providerVoice(tts, ttsVoice.isEmpty ? null : ttsVoice),
+                                  semanticLabel: tr('voice.title'),
+                                  options: [for (final v in ttsDef.voices) SelectOption(v, v)],
+                                  onChanged: onTtsVoice,
+                                ),
                               ),
-                            ),
                             AppNote(
                               isServerProvider(tts)
                                   ? tr('voice.readSendsServer', {'provider': ttsName})
+                                  : isGatewayProvider(tts)
+                                  ? readSendsGateway
                                   : readSends(ttsName),
                               key: const ValueKey('tts-sends'),
                             ),

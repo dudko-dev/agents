@@ -104,7 +104,16 @@ void main() {
   test('the cloud entries are the app\'s providers, in its order, models from their listings', () {
     expect(
       [for (final m in cloudModels) m.id],
-      ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'],
+      [
+        'google',
+        'anthropic',
+        'openai',
+        'openrouter',
+        'deepseek',
+        'qwen',
+        'kimi',
+        'cloudflare-gateway',
+      ],
     );
     for (final m in cloudModels.where((m) => m.listed)) {
       expect(m.model, isEmpty, reason: '${m.id}: no model of its own');

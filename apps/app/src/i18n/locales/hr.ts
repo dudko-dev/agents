@@ -630,6 +630,7 @@ const hr: Catalog = {
   'bk.fl.backend': 'Poslužitelj agenta: ovdje nije pružatelj.',
   'bk.fl.look': 'Izgled: ova aplikacija zadržava svoj.',
   'bk.fl.server': 'Adresa vašeg poslužitelja vraća se samo zajedno s ključevima.',
+  'bk.fl.gateway': 'Adresa pristupnika vraća se samo zajedno s ključevima.',
   'bk.fl.settings':
     'Vlastiti prekidači aplikacije na Flutteru, dopušteni web-hostovi i ručno upisani modeli.',
   'bk.fl.keysLeft': 'Ključevi bez pružatelja ovdje, izostavljeni: {count}',

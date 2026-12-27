@@ -616,6 +616,7 @@ const da: Catalog = {
   'bk.fl.backend': 'Agentserveren: den er ikke en udbyder her.',
   'bk.fl.look': 'Udseendet: denne app beholder sit eget.',
   'bk.fl.server': 'Din servers adresse kommer kun tilbage sammen med nøglerne.',
+  'bk.fl.gateway': 'Gatewayens adresse kommer kun tilbage sammen med nøglerne.',
   'bk.fl.settings':
     'Flutter-appens egne kontakter, tilladte webværter og modeller skrevet i hånden.',
   'bk.fl.keysLeft': 'Nøgler uden udbyder her, udeladt: {count}',

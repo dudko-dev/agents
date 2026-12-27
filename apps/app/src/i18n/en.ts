@@ -641,6 +641,7 @@ export const en = {
   'bk.fl.backend': 'The agent server: it is not a provider here.',
   'bk.fl.look': 'Its look: this app keeps its own.',
   'bk.fl.server': "Your server's address comes back only with the keys.",
+  'bk.fl.gateway': "The gateway's address comes back only with the keys.",
   'bk.fl.settings': "The Flutter app's own switches, allowed web hosts and models typed by hand.",
   'bk.fl.keysLeft': 'Keys with no provider here, left out: {count}',
   'bk.unread': 'Left out, as a restore cannot take them: {count}',

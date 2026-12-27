@@ -27,6 +27,7 @@ class OpenAICompatibleModel extends LanguageModel {
     http.Client? client,
     this.maxRetries = defaultMaxRetries,
     this.reasoningHistory = ReasoningHistory.none,
+    this.transformRequestBody,
   }) : baseURL = baseURL.replaceAll(RegExp(r'/+$'), ''),
        _client = client;
 
@@ -44,6 +45,10 @@ class OpenAICompatibleModel extends LanguageModel {
   /// Whether an assistant turn's reasoning goes back as `reasoning_content` (the AI SDK's
   /// packages differ: see [ReasoningHistory]).
   final ReasoningHistory reasoningHistory;
+
+  /// A last change of the request body, for an endpoint that takes it otherwise (the AI SDK's
+  /// `transformRequestBody`).
+  final Map<String, Object?> Function(Map<String, Object?> body)? transformRequestBody;
 
   @override
   String get provider => '$providerName.chat';
@@ -81,7 +86,7 @@ class OpenAICompatibleModel extends LanguageModel {
     final noTemperature =
         _fixedSampling ||
         (providerName == 'openai' && !openaiChatTakesTemperature(modelId, effort));
-    return compact({
+    final body = compact({
       'model': modelId,
       reasons ? 'max_completion_tokens' : 'max_tokens': o.maxOutputTokens,
       'temperature': noTemperature ? null : o.temperature,
@@ -128,6 +133,7 @@ class OpenAICompatibleModel extends LanguageModel {
             e.key: e.value,
       },
     });
+    return transformRequestBody?.call(body) ?? body;
   }
 
   Object? _toolChoice(String? c) => switch (c) {

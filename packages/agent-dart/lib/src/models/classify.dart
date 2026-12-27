@@ -15,6 +15,7 @@ Found? classOf(String provider, ModelInfo model) => switch (kindOf(provider)) {
   'qwen' => qwenClass(model.id),
   'kimi' => kimiClass(model.id),
   'local' => localClass(model.id),
+  'cloudflare-gateway' => gatewayClass(model.id),
   'device' => onDeviceClass(model.id),
   _ => throw ArgumentError.value(provider, 'provider', 'unknown'),
 };
@@ -29,6 +30,8 @@ bool isChat(String provider, ModelInfo m) => switch (kindOf(provider)) {
   // Every listed model but the ones that do not chat; whether its tool calls are native is the
   // person's word (`ServerSpec.tools`).
   'local' => !m.image && !m.speech && !data.localNonChat.hasMatch(m.id),
+  'cloudflare-gateway' =>
+    !m.image && !m.speech && !m.audio && !m.embedding && !data.localNonChat.hasMatch(m.id),
   'device' => true,
   _ => throw ArgumentError.value(provider, 'provider', 'unknown'),
 };

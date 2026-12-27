@@ -136,7 +136,11 @@ class UnavailableModel {
     required this.label,
     required this.tiers,
     required this.helpers,
+    this.refused = false,
   });
+
+  /// The key (the gateway's token) was refused, not the model missing.
+  final bool refused;
   final String provider;
   final String id;
   final String label;
@@ -149,6 +153,7 @@ List<UnavailableModel> describeUnavailable(
   List<({String provider, String id})> failures,
   RolePicks? picks, [
   List<HelperProfile> helpers = const [],
+  Set<String> refused = const {},
 ]) {
   final seen = <String, ({String provider, String id})>{};
   for (final f in failures) {
@@ -173,6 +178,7 @@ List<UnavailableModel> describeUnavailable(
           label: label,
           tiers: roles,
           helpers: roles.isNotEmpty ? const [] : [for (final h in own) h.name],
+          refused: refused.contains('${f.provider}|${f.id}'),
         );
       }(),
   ];
@@ -187,7 +193,11 @@ String unavailableText(UnavailableModel m, {required bool named, required String
       : m.helpers.isNotEmpty
       ? m.helpers.map((h) => '$helperTool $h').join(', ')
       : '—';
-  return tr('unavail.message', {'model': model, 'tier': tier});
+  return tr(m.refused ? 'unavail.refused' : 'unavail.message', {
+    'model': model,
+    'tier': tier,
+    'provider': providerName,
+  });
 }
 
 /// `unavail.action`.

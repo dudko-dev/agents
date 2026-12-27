@@ -620,6 +620,7 @@ const sq: Catalog = {
   'bk.fl.backend': 'Serveri i agjentit: këtu nuk është ofrues.',
   'bk.fl.look': 'Pamja: ky aplikacion mban të vetën.',
   'bk.fl.server': 'Adresa e serverit tuaj kthehet vetëm bashkë me çelësat.',
+  'bk.fl.gateway': 'Adresa e portës kthehet vetëm bashkë me çelësat.',
   'bk.fl.settings':
     'Çelësat e vetë aplikacionit Flutter, hostet e lejuara të uebit dhe modelet e shkruara me dorë.',
   'bk.fl.keysLeft': 'Çelësa pa ofrues këtu, të lëna jashtë: {count}',

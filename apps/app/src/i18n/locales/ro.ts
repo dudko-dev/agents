@@ -631,6 +631,7 @@ const ro: Catalog = {
   'bk.fl.backend': 'Serverul agentului: aici nu este un furnizor.',
   'bk.fl.look': 'Aspectul: această aplicație îl păstrează pe al ei.',
   'bk.fl.server': 'Adresa serverului dvs. revine doar împreună cu cheile.',
+  'bk.fl.gateway': 'Adresa gateway-ului revine doar împreună cu cheile.',
   'bk.fl.settings':
     'Comutatoarele proprii ale aplicației Flutter, gazdele web permise și modelele tastate de mână.',
   'bk.fl.keysLeft': 'Chei fără furnizor aici, omise: {count}',

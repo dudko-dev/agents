@@ -491,7 +491,7 @@ export const openrouterClass = (id: string): Found | undefined => {
 }
 
 /** A Cloudflare AI Gateway's names for vendors the family tables know under another. */
-const GATEWAY_VENDORS: Record<string, string> = {
+export const GATEWAY_VENDORS: Record<string, string> = {
   'google-ai-studio': 'google',
   grok: 'x-ai',
   mistral: 'mistralai',

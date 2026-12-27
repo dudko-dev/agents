@@ -136,10 +136,14 @@ class ModelsInUseList extends StatefulWidget {
     required this.use,
     required this.hand,
     required this.onChange,
+    this.pinned = false,
   });
 
   /// The server's name.
   final String server;
+
+  /// The gateway's: the model named in its form is said to be pinned there.
+  final bool pinned;
 
   /// Everything the server lists, and the models in use of it (the very list: all of them).
   final List<ModelInfo> listed;
@@ -303,6 +307,9 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
     );
   }
 
+  /// Why a model named in the form is always in use.
+  String get _namedWords => tr(widget.pinned ? 'use.pinned' : 'use.named');
+
   Widget _model(DemoLook look, ModelRow row) {
     final model = row.model;
     return _line(
@@ -321,7 +328,7 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
                   children: [
                     Text(_shortName(model), style: look.text(size: 15)),
                     if (model.named)
-                      Text(tr('use.named'), style: look.text(size: 13, color: look.muted)),
+                      Text(_namedWords, style: look.text(size: 13, color: look.muted)),
                   ],
                 ),
               ),
@@ -330,7 +337,7 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
               key: ValueKey('use-model-${model.id}'),
               value: row.used,
               semanticLabel: model.named
-                  ? '${tr('use.model', {'model': model.id})} (${tr('use.named')})'
+                  ? '${tr('use.model', {'model': model.id})} ($_namedWords)'
                   : tr('use.model', {'model': model.id}),
               onChanged: model.named
                   ? null

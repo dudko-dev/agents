@@ -620,6 +620,7 @@ const nb: Catalog = {
   'bk.fl.backend': 'Agentserveren: den er ikke en leverandør her.',
   'bk.fl.look': 'Utseendet: denne appen beholder sitt eget.',
   'bk.fl.server': 'Adressen til serveren din kommer bare tilbake sammen med nøklene.',
+  'bk.fl.gateway': 'Adressen til gatewayen kommer bare tilbake sammen med nøklene.',
   'bk.fl.settings':
     'Flutter-appens egne brytere, tillatte nettverter og modeller skrevet inn for hånd.',
   'bk.fl.keysLeft': 'Nøkler uten leverandør her, utelatt: {count}',

@@ -12,8 +12,9 @@ palette.
 
 **The start screen** (while nothing is connected): what this is, and a card per provider -
 the app's: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba Cloud) and Kimi
-(Moonshot AI), the last two with a region, their names, lines, key pages and regions generated
-from the app's own definitions (`tool/gen_providers.mjs` -> `lib/app/providers.g.dart`); "Your server (OpenAI-compatible)" (below); "Chat on this device" (below); and "A server (agent backend)". A card opens that
+(Moonshot AI), the last two with a region, and "Cloudflare AI Gateway" (below), their names,
+lines, key pages and regions generated from the app's own definitions (`tool/gen_providers.mjs`
+-> `lib/app/providers.g.dart`); "Your server (OpenAI-compatible)" (below); "Chat on this device" (below); and "A server (agent backend)". A card opens that
 provider's **Connect** screen; a key is checked by reading the provider's model listing, and,
 saved, opens the chat on it. The models are that listing, ranked by the app's tables (the Dart
 core's port of them), as the app does - no list of models of its own. Every call goes straight
@@ -44,6 +45,18 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
   on its form are used, and the chat says so with a button to the choice. The choice is kept with
   the server, so both apps' backups carry it. A model id typed on the form of the server the chat
   is on becomes the chat's model (this app's field; the web's form has none).
+- **Cloudflare AI Gateway** - your own gateway, as in the web app
+  ([what is sent where](../app/README.md#cloudflare-ai-gateway)): its address (with or without
+  `/compat`), and optionally its token, a Cloudflare Access service token (both halves or
+  neither) and a Workers AI picture model, with **Test connection** before **Connect**. Chat and
+  search by meaning go to `/compat`; pictures, reading aloud and speech to text to
+  `/workers-ai/<model>`. The secrets are in the device's vault only, bound to the address. A
+  model Automatic picked that the gateway says is retired, unknown or waiting for a licence is
+  marked and the next pick takes over, so the run goes on; one you picked by hand is not
+  replaced, and the app never accepts a licence for you. A long list is chosen from first, as a
+  server's is. **Change** opens the form again, empty. That a browser cannot call Cloudflare's
+  own `gateway.ai.cloudflare.com` is the web build's limit: the apps on a device send no
+  preflight. Both apps' backups carry the connection.
 - **Chat on this device** - no key, nothing you write leaves the device (below).
 - **A server (agent backend)** - the address of an agent that speaks agent-protocol (the swarm
   gateway on any platform, the reference backend, your own). No key in the app. The address is
@@ -130,7 +143,9 @@ has (the app's Voice is not here yet):
     index (cut at 2,000 characters) made into a vector by a connected provider's embedding model
     with its own key - Google (`gemini-embedding-*`, 768 numbers), OpenAI (`text-embedding-3-*`
     at 768, or `ada-002`), OpenRouter (a paid multilingual model by default, any of its embedding
-    models by choice) or Qwen (`text-embedding-v3` / `v4`) - and a search ranked by words and by
+    models by choice), Qwen (`text-embedding-v3` / `v4`) or your Cloudflare AI Gateway
+    (`bge-m3` first, else `text-embedding-3-small`, else one you choose; no price is known for
+    it) - and a search ranked by words and by
     meaning together (reciprocal rank fusion); a hit found only by meaning is marked
     `"match": "meaning"` for the model. Settings says who would receive the text and what the
     index would cost before it is on, and turning it on first asks you to allow that provider
@@ -805,7 +820,8 @@ Android, iOS, macOS and Windows (the same hook and sources; `flutter-platforms.y
 chose, else the chat's provider, else the first that can - picked from its listing as the app
 picks it (`lib/app/images.dart`: Google AI's Gemini image models, a released Flash first;
 OpenAI's GPT Image before DALL·E; one of your servers' image models, where its listing has one
-or its form names it), at most four pictures a run, written to the workspace's
+or its form names it; your gateway's Workers AI picture models, the one typed on its form first,
+else FLUX.1 schnell), at most four pictures a run, written to the workspace's
 `/media`. Each picture is paid for with your key: the image model reads that provider's key from
 the vault at each call, bound to that provider and its endpoint (`ImageKeyStore`, a test per
 guard in `test/images_test.dart`). A model that takes reference pictures (Gemini's, GPT Image)
@@ -1181,17 +1197,17 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
 
 - **Voice messages** (on by default): an audio file you attach is turned into text by a connected
   provider's speech-to-text first - the one you chose, else the chat's provider, else the first
-  that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper),
-  picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
+  that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper,
+  your gateway's Whisper large v3 turbo), picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
   reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
   shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
 - **Dictation**: the composer's microphone button (below), recognised by the platform's own
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
   device's voices (free; the default), by a provider's voice you choose (Google's Gemini TTS
-  models, OpenAI's GPT TTS and `tts-1`; one of your servers' speech model; the answer's text goes
-  to that provider with your key at each press, and nothing is retried), or by a voice model on
-  this device (below). Code blocks are not read. Pause, Resume and Stop.
+  models, OpenAI's GPT TTS and `tts-1`; one of your servers' speech model; your gateway's
+  Deepgram Aura voices, which each have one speaker; the answer's text goes to that provider with
+  your key at each press, and nothing is retried), or by a voice model on this device (below). Code blocks are not read. Pause, Resume and Stop.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device

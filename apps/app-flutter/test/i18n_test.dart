@@ -399,6 +399,10 @@ void main() {
       'lib/settings/agent_settings_panel.dart': ['en.wikipedia.org', 'AIza'],
       'lib/settings/model_panel.dart': ['https://agent.example.com', 'token'],
       'lib/servers/server_form.dart': ['http://localhost:11434', 'x/z-image-turbo', 'tts-1-hd'],
+      'lib/servers/gateway_form.dart': [
+        'https://ai.example.com',
+        '@cf/black-forest-labs/flux-1-schnell',
+      ],
       // Models' own names.
       'lib/search/device/catalog.dart': ['multilingual-e5-small'],
       'lib/decisions/decision_catalog.dart': ['mDeBERTa-v3 XNLI'],

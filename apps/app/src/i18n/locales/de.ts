@@ -634,6 +634,7 @@ const de: Catalog = {
   'bk.fl.backend': 'Der Agentenserver: Er ist hier kein Anbieter.',
   'bk.fl.look': 'Das Aussehen: Diese App behält ihr eigenes.',
   'bk.fl.server': 'Die Adresse Ihres Servers kommt nur mit den Schlüsseln zurück.',
+  'bk.fl.gateway': 'Die Adresse des Gateways kommt nur mit den Schlüsseln zurück.',
   'bk.fl.settings':
     'Eigene Schalter der Flutter-App, erlaubte Webhosts und von Hand eingegebene Modelle.',
   'bk.fl.keysLeft': 'Schlüssel ohne Anbieter hier, ausgelassen: {count}',

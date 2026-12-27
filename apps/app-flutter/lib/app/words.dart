@@ -41,6 +41,16 @@ String providerErrorText(Object error) {
       'fix': error.detail?['fix'] ?? '—',
     }),
     'local-blocked' => tr('err.localBlocked', {'url': error.detail?['url'] ?? '—'}),
+    'cf-access-pair' => tr('err.cfAccessPair'),
+    'cf-url-invalid' => tr('err.cfUrlInvalid'),
+    'cf-model' => tr('err.cfModel'),
+    'cf-refused' => tr('err.cfRefused', {'status': '${status ?? 403}'}),
+    'cf-host' => tr('err.cfHost', {'origin': error.detail?['origin'] ?? '—'}),
+    'cf-cors' => tr('err.cfCors', {
+      'url': error.detail?['url'] ?? '—',
+      'origin': error.detail?['origin'] ?? '—',
+    }),
+    'cf-unreachable' => tr('err.cfUnreachable', {'url': error.detail?['url'] ?? '—'}),
     'offline' => tr('err.offline'),
     _ => tr('err.network'),
   };

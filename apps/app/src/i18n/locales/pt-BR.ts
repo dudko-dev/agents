@@ -634,6 +634,7 @@ const ptBR: Catalog = {
   'bk.fl.backend': 'O servidor do agente: aqui não é um provedor.',
   'bk.fl.look': 'A aparência: este app mantém a sua.',
   'bk.fl.server': 'O endereço do seu servidor só volta com as chaves.',
+  'bk.fl.gateway': 'O endereço do gateway só volta com as chaves.',
   'bk.fl.settings':
     'Os interruptores próprios do app Flutter, os hosts da web permitidos e os modelos digitados à mão.',
   'bk.fl.keysLeft': 'Chaves sem provedor aqui, deixadas de fora: {count}',

@@ -13,14 +13,25 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../servers/gateway.dart';
 import '../servers/in_use.dart';
 import '../servers/own_server.dart';
 import '../servers/server_edit.dart';
 import '../storage/records.dart' show Records;
 import 'tuning.dart';
 
-/// The app's cloud providers (each with a listing; the person's servers have one too).
-const listedProviders = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'];
+/// The app's cloud providers and the person's gateway (each with a listing; their servers have
+/// one too).
+const listedProviders = [
+  'google',
+  'anthropic',
+  'openai',
+  'openrouter',
+  'deepseek',
+  'qwen',
+  'kimi',
+  gatewayProvider,
+];
 
 /// The store's key that holds the choices (a provider's id never has an underscore first).
 const _choicesKey = '_roles';
@@ -57,6 +68,7 @@ class ModelListings extends ChangeNotifier {
   final Set<String> _reading = {};
   final Map<String, ProviderError> _errors = {};
   Map<String, OwnServer> _servers = const {};
+  GatewayConnection? _gateway;
   final Map<String, (Listing?, Listing)> _withTyped = {};
   final Map<String, ({Listing all, ModelUse? use, String hand, Listing used})> _inUse = {};
 
@@ -81,24 +93,31 @@ class ModelListings extends ChangeNotifier {
     revision++;
   }
 
-  /// The models of [provider] the app may use: all a cloud provider lists; of a server's, those
-  /// the person's choice allows (`usedModels` - the listing itself when that is all of them).
-  /// Everything that offers or picks a model reads this.
+  /// The person's gateway as it is now: its choice of models is part of what is used of it.
+  void useGateway(GatewayConnection? gateway) {
+    if (identical(_gateway, gateway)) return;
+    _gateway = gateway;
+    _inUse.remove(gatewayProvider);
+    revision++;
+  }
+
+  /// The models of [provider] the app may use: all a cloud provider lists; of a server's or the
+  /// gateway's, those the person's choice allows (`usedModels` - the listing itself when that is
+  /// all of them). Everything that offers or picks a model reads this.
   Listing? of(String provider) {
     final all = listed(provider);
     final server = _servers[provider];
-    if (all == null || server == null) return all;
+    final gateway = isGatewayProvider(provider) ? _gateway : null;
+    if (all == null || (server == null && gateway == null)) return all;
+    final use = server?.models ?? gateway?.models;
     final hand = handOf(provider);
     final key = (hand.toList()..sort()).join('\n');
     // The same list while nothing changed: what is made of it is kept by the list.
     final made = _inUse[provider];
-    if (made != null &&
-        identical(made.all, all) &&
-        identical(made.use, server.models) &&
-        made.hand == key) {
+    if (made != null && identical(made.all, all) && identical(made.use, use) && made.hand == key) {
       return made.used;
     }
-    final models = usedModels(all.models, server.models, hand);
+    final models = usedModels(all.models, use, hand);
     final used = identical(models, all.models)
         ? all
         : Listing(
@@ -107,7 +126,7 @@ class ModelListings extends ChangeNotifier {
             fetchedAt: all.fetchedAt,
             embeddingsUnread: all.embeddingsUnread,
           );
-    _inUse[provider] = (all: all, use: server.models, hand: key, used: used);
+    _inUse[provider] = (all: all, use: use, hand: key, used: used);
     return used;
   }
 
@@ -348,13 +367,67 @@ class ModelListings extends ChangeNotifier {
     }
   }
 
-  /// Keep a listing read elsewhere (the key form's check).
+  /// [read] for the person's gateway, with [secrets] (the vault's, or the ones typed).
+  Future<Listing> readGateway(
+    GatewayConnection gateway,
+    GatewaySecrets secrets, {
+    bool keep = true,
+  }) async {
+    _reading.add(gatewayProvider);
+    _errors.remove(gatewayProvider);
+    notifyListeners();
+    try {
+      final listing = await listGateway(gateway, secrets, client: client);
+      if (keep) await put(listing);
+      return listing;
+    } on ProviderError catch (e) {
+      if (keep) _errors[gatewayProvider] = e;
+      rethrow;
+    } catch (_) {
+      final e = ProviderError('network');
+      if (keep) _errors[gatewayProvider] = e;
+      throw e;
+    } finally {
+      _reading.remove(gatewayProvider);
+      notifyListeners();
+    }
+  }
+
+  /// Keep a listing read elsewhere (the key form's check). A model a run found gone stays marked
+  /// while it is listed.
   Future<void> put(Listing listing) async {
-    _listings[listing.provider] = listing;
+    final gone = {
+      for (final m in _listings[listing.provider]?.models ?? const <ModelInfo>[])
+        if (m.gone) m.id,
+    };
+    final kept = _marked(listing, gone);
+    _listings[listing.provider] = kept;
     _errors.remove(listing.provider);
     notifyListeners();
-    await records.put(listing.provider, listing.toJson());
+    await records.put(listing.provider, kept.toJson());
   }
+
+  /// A run found these listed models of [provider] gone or behind a licence: Auto picks past
+  /// them from now on (`markGone`).
+  Future<void> markGone(String provider, Set<String> ids) async {
+    final listing = _listings[provider];
+    if (listing == null || !listing.models.any((m) => ids.contains(m.id) && !m.gone)) return;
+    final next = _marked(listing, ids);
+    _listings[provider] = next;
+    notifyListeners();
+    await records.put(provider, next.toJson());
+  }
+
+  static Listing _marked(Listing listing, Set<String> gone) => gone.isEmpty
+      ? listing
+      : Listing(
+          provider: listing.provider,
+          models: [
+            for (final m in listing.models) gone.contains(m.id) ? m.copyWith(gone: true) : m,
+          ],
+          fetchedAt: listing.fetchedAt,
+          embeddingsUnread: listing.embeddingsUnread,
+        );
 
   /// A provider's key was removed: its listing goes with it (its choices stay - Auto says so).
   Future<void> forget(String provider) async {

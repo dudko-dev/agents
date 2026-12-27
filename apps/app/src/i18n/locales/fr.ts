@@ -639,6 +639,7 @@ const fr: Catalog = {
   'bk.fl.backend': "Le serveur d'agent : ce n'est pas un fournisseur ici.",
   'bk.fl.look': 'Son apparence : cette application garde la sienne.',
   'bk.fl.server': "L'adresse de votre serveur ne revient qu'avec les clés.",
+  'bk.fl.gateway': "L'adresse de la passerelle ne revient qu'avec les clés.",
   'bk.fl.settings':
     "Les réglages propres à l'application Flutter, les hôtes web autorisés et les modèles saisis à la main.",
   'bk.fl.keysLeft': 'Clés sans fournisseur ici, laissées de côté : {count}',

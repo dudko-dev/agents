@@ -112,4 +112,12 @@ const appProviders = <AppProvider>[
       (value: 'cn', labelKey: 'region.china', baseUrl: 'https://api.moonshot.cn/v1'),
     ],
   ),
+  AppProvider(
+    id: 'cloudflare-gateway',
+    label: 'Cloudflare AI Gateway',
+    blurbKey: 'prov.cloudflareGateway',
+    keyUrl: 'https://developers.cloudflare.com/ai-gateway/',
+    keyLabelKey: 'cfg.token',
+    keyPlaceholder: '',
+  ),
 ];

@@ -28,8 +28,9 @@ const words = (key) => {
 
 // The cloud providers only: the app's own server (`local`, several servers, pictures and speech)
 // and its in-browser models are not the demo's - it has one OpenAI-compatible server of its own.
-// The Flutter app has no Cloudflare AI Gateway provider yet: its row would be one it cannot build.
-const LEFT_OUT = ['local', 'cloudflare-gateway']
+// The person's Cloudflare AI Gateway is a row like the others: its form is its own
+// (`servers/gateway_form.dart`), so its key here is the gateway's token and it has no placeholder.
+const LEFT_OUT = ['local']
 
 const rows = PROVIDER_ORDER.filter(
   (id) => !PROVIDERS[id].onDevice && !LEFT_OUT.includes(id),

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../llm/model.dart';
 import 'anthropic.dart';
+import 'gateway.dart';
 import 'google.dart';
 import 'openai_compatible.dart';
 
@@ -100,7 +101,7 @@ typedef ProviderFactory =
       http.Client? client,
     });
 
-const _requiresBaseUrl = {'openai-compatible'};
+const _requiresBaseUrl = {'openai-compatible', 'cloudflare-gateway'};
 
 const _baseUrls = {
   'openai': 'https://api.openai.com/v1',
@@ -147,6 +148,18 @@ final Map<String, ProviderFactory> _providers = {
       client: client,
       reasoningHistory: _reasoningHistory[type] ?? ReasoningHistory.none,
     ),
+  // The person's own Cloudflare AI Gateway: its `/compat` endpoint (the spec's `baseURL`), a
+  // request shaped as Workers AI takes it.
+  'cloudflare-gateway': (spec, key, {required clientName, client}) => OpenAICompatibleModel(
+    modelId: spec.model,
+    baseURL: spec.baseURL!,
+    apiKey: key,
+    headers: spec.headers ?? const {},
+    providerName: 'cloudflare-gateway',
+    client: client,
+    reasoningHistory: ReasoningHistory.nonEmpty,
+    transformRequestBody: gatewayRequestBody,
+  ),
   'anthropic': (spec, key, {required clientName, client}) => AnthropicModel(
     modelId: spec.model,
     apiKey: key,
