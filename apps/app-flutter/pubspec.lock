@@ -206,7 +206,7 @@ packages:
       path: "../../packages/agent-flutter"
       relative: true
     source: path
-    version: "0.7.4"
+    version: "0.7.5"
   dudko_agent_flutter_llamadart:
     dependency: "direct main"
     description:
