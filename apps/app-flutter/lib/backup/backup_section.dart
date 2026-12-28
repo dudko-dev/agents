@@ -15,6 +15,7 @@ import '../app/controls.dart';
 import '../app/key_form.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import 'file_error.dart' if (dart.library.js_interop) 'file_error_web.dart';
 import 'format.dart';
 import 'keys.dart';
 import 'read.dart';
@@ -105,6 +106,7 @@ String _openProblem(String code) => switch (code) {
 String restoreReason(Object err, [StackTrace? at]) => switch (err) {
   BackupError() => '${err.code}: ${err.message}',
   PlatformException() => 'PlatformException: ${err.code}',
+  _ when fileErrorCode(err) != null => '${err.runtimeType}: ${fileErrorCode(err)}',
   _ => [
     '${err.runtimeType}',
     ?RegExp(r'package:dudko\S+?\.dart(:\d+)*').firstMatch('$at')?[0],

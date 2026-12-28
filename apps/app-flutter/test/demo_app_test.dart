@@ -1013,6 +1013,11 @@ void main() {
     expect(await tester.runAsync(() => h2.keys.keyFor('google', providerType: 'google')), fakeKey);
   });
 
+  test('backup: a file the system would not read is named by its error, never by its path', () {
+    const err = FileSystemException('Cannot open', '/Users/me/a.zip', OSError('Not permitted', 1));
+    expect(restoreReason(err), 'FileSystemException: errno 1, Not permitted');
+  });
+
   testWidgets('backup: a file dialog that fails is not a damaged backup', (tester) async {
     // file_picker in an app without its entitlement: no dialog, only this.
     await pumpApp(
