@@ -234,3 +234,69 @@ test('Ollama: the code index embeds through /v1/embeddings (bge-m3 / nomic-embed
     await server.close()
   }
 })
+
+// A thinking model on the person's own server: its reasoning comes back as text, with no token
+// count, and counts against the output limit. A server's own limit may be small.
+const THOUGHT: ServerReply = { text: '', reasoning: 'Thinking Process: first…', cutOff: true }
+
+const localRunner = async (url: string) =>
+  createAgentRunner({
+    settings: () => settingsFor(url),
+    key: async () => undefined,
+    host: await workspace(),
+  })
+
+const capsOf = (calls: ServerCall[], stage: ServerCall['stage']) =>
+  calls.filter((c) => c.stage === stage).map((c) => c.body.max_tokens)
+
+test("an own server's thinking model: a cut plan is made again with the stage's largest default cap", async () => {
+  const server = await startOpenAiCompatibleServer({
+    models: [CHAT],
+    // 512 is the planner's default cap in the 32768-token window of the settings.
+    script: (call) =>
+      call.stage === 'planner' && call.body.max_tokens === 512 ? THOUGHT : nativeScript(call),
+  })
+  try {
+    const { chat, close } = chain(await localRunner(server.url))
+    const result = await chat.run('What does src/main.ts export?')
+    await close()
+    assert.match(String(result?.final), /greeting/)
+    // Not "no limit": the server's own default could be smaller than the cap that cut the call.
+    assert.deepEqual(capsOf(server.calls, 'planner'), [512, 4000])
+  } finally {
+    await server.close()
+  }
+})
+
+test('a turn whose every step is cut off shows why, and the history keeps no words of it', async () => {
+  const server = await startOpenAiCompatibleServer({
+    models: [CHAT],
+    script: (call) => {
+      if (call.stage === 'planner') {
+        return { text: planJson([{ id: 's1', description: 'Answer', tools: [] }]) }
+      }
+      if (call.stage === 'replanner') {
+        return { text: JSON.stringify({ mode: 'finish', reason: 'No more.' }) }
+      }
+      if (call.stage === 'synthesizer') return { text: 'Made up.' }
+      return call.user.includes('again') ? { text: 'Here.' } : THOUGHT
+    },
+  })
+  try {
+    const { chat, close } = chain(await localRunner(server.url))
+    await chat.run('What can you do?')
+    const shown = chat.getSnapshot().messages.at(-1)
+    assert.match(String(shown?.content), /^Error: \[executor\] the model's output was cut off/)
+    assert.doesNotMatch(String(shown?.content), /Step produced no output/)
+    assert.equal(server.calls.filter((c) => c.stage === 'synthesizer').length, 0)
+    const asked = server.calls.length
+    await chat.run('again, please')
+    await close()
+    // The next turn's history: the note of a failed run, never the error as the agent's answer.
+    const next = JSON.stringify(server.calls[asked]?.body.messages)
+    assert.match(next, /The run failed before it answered/)
+    assert.doesNotMatch(next, /cut off at|limits\.perCall/)
+  } finally {
+    await server.close()
+  }
+})

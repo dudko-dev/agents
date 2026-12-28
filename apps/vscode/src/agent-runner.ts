@@ -296,6 +296,8 @@ export interface BuildContext extends Pick<
   commandStore?: CommandStore
   /** The model's context window (`contextWindowOf`): compaction is judged against it. */
   contextWindow?: number
+  /** A stage runs on the person's own (OpenAI-compatible) server. */
+  ownServer?: boolean
   /** Helpers the model starts (`DYNAMIC_SUBAGENTS`): only narrower than this agent. */
   subagents?: boolean
 }
@@ -594,6 +596,9 @@ export const agentConfig = (
     ...(options.contextWindow
       ? { compaction: { contextWindowTokens: options.contextWindow } }
       : {}),
+    // A person's own server may answer a call that asks for no limit with a small one of its own
+    // (256 tokens on some): a stage that thinks there gets the stage's largest default cap instead.
+    ...(options.ownServer ? { limits: { whenThinking: 'ceiling' as const } } : {}),
     ...(options.sandboxRoot ? { sandboxRoot: options.sandboxRoot } : {}),
   }
 }
@@ -612,6 +617,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   const models = async (): Promise<{
     models: Record<Stage, AgentModel>
     search?: SearchEngine | undefined
+    ownServer?: boolean
   }> => {
     const override = options.modelOverride?.()
     if (override) {
@@ -644,6 +650,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       search: options.webSearch?.()
         ? createWebSearchEngine(stages.executor, keys.get(stages.executor.provider))
         : undefined,
+      ownServer: providersOf(stages).includes('openai-compatible'),
     }
   }
 
@@ -665,7 +672,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   const build = async (kind: 'chat' | 'review'): Promise<IAgent> => {
     const trusted = options.trusted?.() === true
     const conventions = trusted ? await options.conventions?.() : undefined
-    const { models: built, search } = await models()
+    const { models: built, search, ownServer } = await models()
     const decision = await decisionOf()
     const mode = options.approvalMode?.() ?? 'read-only'
     const review = kind === 'review'
@@ -686,6 +693,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         subagents: options.subagents?.() === true,
         ...(mcpServers ? { mcpServers } : {}),
         ...(search ? { search } : {}),
+        ...(ownServer ? { ownServer } : {}),
         reviews,
         commandStore,
         jobs,

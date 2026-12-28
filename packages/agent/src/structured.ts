@@ -20,7 +20,9 @@ import type { ISdkUsageLike } from './utils.ts'
 //     finish reason), including the case where the model returned no text at all;
 //   - a provider error of a streamed call is thrown as it is (status code and all, so the retry
 //     logic can judge it), instead of being logged to the console and replaced with a bare
-//     "no output generated".
+//     "no output generated";
+//   - `reasoned` (on the result, and on the NoObjectGeneratedError) says the answer carried
+//     reasoning text, which the usage of some servers does not count (`withReasoningRoom`).
 export interface IStructuredCall<OBJECT> extends Partial<IStageCallOptions> {
   model: LanguageModel
   schema: z.ZodType<OBJECT>
@@ -31,29 +33,49 @@ export interface IStructuredCall<OBJECT> extends Partial<IStageCallOptions> {
 export interface IStructuredResult<OBJECT> {
   object: OBJECT
   usage: ISdkUsageLike
+  // The answer carried reasoning text.
+  reasoned?: boolean
 }
+
+// The error of an attempt, told that its answer carried reasoning text.
+const markReasoned = (err: unknown, reasoned: boolean): unknown =>
+  reasoned && NoObjectGeneratedError.isInstance(err) ? Object.assign(err, { reasoned: true }) : err
 
 export const generateStructured = async <OBJECT>({
   schema,
   ...call
 }: IStructuredCall<OBJECT>): Promise<IStructuredResult<OBJECT>> => {
-  const result = await generateText({ ...call, output: Output.object({ schema }) })
+  let reasoned = false
+  // Seen as the step ends: the SDK parses the object only afterwards, and its error says nothing
+  // about the reasoning.
+  const result = await generateText({
+    ...call,
+    output: Output.object({ schema }),
+    onStepEnd: (step) => {
+      reasoned ||= Boolean(step.reasoningText)
+    },
+  }).catch((err: unknown) => {
+    throw markReasoned(err, reasoned)
+  })
   let object: OBJECT
   try {
     object = result.output as OBJECT
   } catch (err) {
     // The model stopped without any text (cut off inside its reasoning, a content filter): the
     // SDK has nothing to parse and throws an error that knows neither the usage nor the reason.
-    throw new NoObjectGeneratedError({
-      message: 'No object generated: the model did not return a response.',
-      cause: err instanceof Error ? err : undefined,
-      text: result.text,
-      response: result.response,
-      usage: result.usage,
-      finishReason: result.finishReason,
-    })
+    throw markReasoned(
+      new NoObjectGeneratedError({
+        message: 'No object generated: the model did not return a response.',
+        cause: err instanceof Error ? err : undefined,
+        text: result.text,
+        response: result.response,
+        usage: result.usage,
+        finishReason: result.finishReason,
+      }),
+      reasoned,
+    )
   }
-  return { object, usage: result.usage }
+  return { object, usage: result.usage, ...(reasoned ? { reasoned } : {}) }
 }
 
 export interface IStructuredStream<OBJECT> {
@@ -69,9 +91,13 @@ export const streamStructured = <OBJECT>({
 }: IStructuredCall<OBJECT>): IStructuredStream<OBJECT> => {
   let failed = false
   let streamError: unknown
+  let reasoned = false
   const result = streamText({
     ...call,
     output: Output.object({ schema }),
+    onStepEnd: (step) => {
+      reasoned ||= Boolean(step.reasoningText)
+    },
     // Without a handler the SDK prints the error and the result promises reject with a generic
     // NoOutputGeneratedError: keep the first real one to throw.
     onError: ({ error }) => {
@@ -87,8 +113,12 @@ export const streamStructured = <OBJECT>({
       if (failed) {
         throw streamError instanceof Error ? streamError : new Error(String(streamError))
       }
-      const [object, usage] = await Promise.all([result.output, result.usage])
-      return { object: object as OBJECT, usage }
+      const [object, usage] = await Promise.all([result.output, result.usage]).catch(
+        (err: unknown) => {
+          throw markReasoned(err, reasoned)
+        },
+      )
+      return { object: object as OBJECT, usage, ...(reasoned ? { reasoned } : {}) }
     },
   }
 }

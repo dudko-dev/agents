@@ -32,7 +32,14 @@ export interface ServerCall {
 }
 
 export type ServerReply =
-  { text: string } | { toolCalls: { name: string; arguments: Record<string, unknown> }[] }
+  | {
+      text: string
+      /** The model's thoughts (`reasoning_content`), before the answer. */
+      reasoning?: string
+      /** The output limit ended the answer (`finish_reason: 'length'`). */
+      cutOff?: boolean
+    }
+  | { toolCalls: { name: string; arguments: Record<string, unknown> }[] }
 
 export interface OpenAiCompatibleServer {
   /** The base URL, as the person types it for Ollama: `http://127.0.0.1:<port>/v1`. */
@@ -178,7 +185,8 @@ export const startOpenAiCompatibleServer = async (options: {
             function: { name: c.name, arguments: JSON.stringify(c.arguments) },
           }))
         : undefined
-    const finish = toolCalls ? 'tool_calls' : 'stop'
+    const finish = toolCalls ? 'tool_calls' : 'cutOff' in reply && reply.cutOff ? 'length' : 'stop'
+    const thoughts = 'reasoning' in reply ? reply.reasoning : undefined
     if (!call.stream) {
       return json(200, {
         ...head,
@@ -189,6 +197,7 @@ export const startOpenAiCompatibleServer = async (options: {
             message: {
               role: 'assistant',
               content: 'text' in reply ? reply.text : '',
+              ...(thoughts ? { reasoning_content: thoughts } : {}),
               ...(toolCalls ? { tool_calls: toolCalls.map(({ index: _, ...c }) => c) } : {}),
             },
             finish_reason: finish,
@@ -200,6 +209,17 @@ export const startOpenAiCompatibleServer = async (options: {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const chunk = (choices: unknown[], more: object = {}) =>
       `data: ${JSON.stringify({ ...head, object: 'chat.completion.chunk', choices, ...more })}\n\n`
+    if (thoughts) {
+      res.write(
+        chunk([
+          {
+            index: 0,
+            delta: { role: 'assistant', reasoning_content: thoughts },
+            finish_reason: null,
+          },
+        ]),
+      )
+    }
     if ('text' in reply) {
       // In pieces, as a model streams.
       const third = Math.max(1, Math.ceil(reply.text.length / 3))

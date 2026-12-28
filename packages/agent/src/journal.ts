@@ -343,6 +343,8 @@ export interface IJournalScope {
   counts: Map<string, number>
   // No more lookups: the journal ended, or the run diverged from it.
   live: boolean
+  // The last model call was answered from the journal (`modelCallReplayed`).
+  replayedLast?: boolean
   diverged: boolean
   // A call of the current round is pending: the run parks at the end of the round.
   pendingRound: boolean
@@ -829,6 +831,10 @@ export const journalRoundEnd = (): void => {
   }
 }
 
+/** Whether the run's last model call was answered from the journal, not by the model. */
+export const modelCallReplayed = (): boolean =>
+  runContext.getStore()?.journal?.replayedLast === true
+
 // ── model calls ──────────────────────────────────────────────────────────────────────────────────
 
 type Middleware = LanguageModelMiddleware
@@ -923,6 +929,7 @@ const finishModelCall = (
   replay: boolean,
 ): void => {
   scope.counts.set(at.base, at.n + 1)
+  scope.replayedLast = replay
   toolCalls.forEach((tc, i) => {
     if (typeof tc.toolCallId !== 'string') {
       return

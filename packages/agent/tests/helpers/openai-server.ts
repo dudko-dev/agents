@@ -29,7 +29,10 @@ export interface IScriptedReply {
   text?: string
   /** Tool calls to emit instead of text. */
   toolCalls?: { name: string; args: unknown }[]
-  /** Streamed first as `reasoning_content` deltas (the model's thoughts). */
+  /**
+   * The model's thoughts: `reasoning_content`, streamed as deltas before the answer (or a field of
+   * the message of a non-streamed one).
+   */
   reasoning?: string
   /** Finish the answer as a model cut off by its output cap does (`finish_reason: 'length'`). */
   cutOff?: boolean
@@ -186,7 +189,11 @@ const jsonBody = (reply: IScriptedReply): string =>
                 function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) },
               })),
             }
-          : { role: 'assistant', content: reply.text ?? '' },
+          : {
+              role: 'assistant',
+              content: reply.text ?? '',
+              ...(reply.reasoning ? { reasoning_content: reply.reasoning } : {}),
+            },
         finish_reason: reply.toolCalls?.length ? 'tool_calls' : reply.cutOff ? 'length' : 'stop',
       },
     ],
