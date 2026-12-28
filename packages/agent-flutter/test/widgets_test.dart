@@ -341,6 +341,28 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('a host\'s pill gives the header\'s own buttons its round corner', (tester) async {
+    for (final (radius, expected) in [(999.0, 999.0), (null, null)]) {
+      final c = FakeController();
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          files: VirtualFileSystem(),
+          headerStyle: ChatHeaderStyle(buttonRadius: radius),
+        ),
+      );
+      final button = find.byKey(const ValueKey('files-open'));
+      final box = tester.widget<Container>(
+        find.descendant(of: button, matching: find.byType(Container)).first,
+      );
+      final corner = expected ?? AgentChatTheme.of(tester.element(button)).radiusControl;
+      expect((box.decoration! as BoxDecoration).borderRadius, BorderRadius.circular(corner));
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    }
+  });
+
   // The longest header a host draws (the demo's: saved chats, its brand, every part on, an answer's
   // total, the files, its gear, its pill) at a phone's width: lower-priority parts give way, as on
   // the web (`.awr-chat__header .awr-chat__title` shrinks, the app drops the total under 360 px).

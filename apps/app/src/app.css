@@ -287,6 +287,20 @@ h1 {
 .app .awr-chat__header {
   padding-inline: 4px;
 }
+/* Its buttons are round like its ends, the first one as far from the side as from the top (a phone
+   keeps the room for the name). */
+:is(.page__bar, .app .awr-chat__header) :is(.iconbtn, .awr-iconbtn) {
+  border-radius: 50%;
+}
+/* A box of its own line: as inline-flex it sat on the title's baseline, 3 px above the middle. */
+.app .awr-chat__header .brand {
+  display: flex;
+}
+@media (min-width: 430px) {
+  .app .awr-chat__header {
+    padding-inline: 12px 8px;
+  }
+}
 @media (max-width: 380px) {
   /* The narrowest phones: the bar's items closer together, so the name keeps its letters. */
   .app .awr-chat__header {
