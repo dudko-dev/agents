@@ -307,7 +307,7 @@
   "fl.delete.leftMcp": "ustawienia i logowania serwerów MCP",
   "fl.update.title": "Aktualizacje",
   "fl.update.auto": "Automatycznie sprawdzaj aktualizacje",
-  "fl.update.autoLead": "Najwyżej raz dziennie, przy uruchamianiu. Aplikacja pyta tylko {host} o najnowszą wersję; nic o Tobie ani o Twoich czatach nie jest wysyłane.",
+  "fl.update.autoLead": "Przy uruchamianiu. Aplikacja pyta tylko {host} o najnowszą wersję; nic o Tobie ani o Twoich czatach nie jest wysyłane.",
   "fl.update.check": "Sprawdź aktualizacje",
   "fl.update.latest": "Masz najnowszą wersję.",
   "fl.update.checkedAt": "Ostatnie sprawdzenie: {date}",

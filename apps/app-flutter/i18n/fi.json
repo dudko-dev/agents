@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "MCP-palvelinten asetukset ja kirjautumiset",
   "fl.update.title": "Päivitykset",
   "fl.update.auto": "Tarkista päivitykset automaattisesti",
-  "fl.update.autoLead": "Enintään kerran päivässä sovelluksen käynnistyessä. Se vain kysyy palvelimelta {host} uusinta versiota; mitään sinusta tai keskusteluistasi ei lähetetä.",
+  "fl.update.autoLead": "Sovelluksen käynnistyessä. Se vain kysyy palvelimelta {host} uusinta versiota; mitään sinusta tai keskusteluistasi ei lähetetä.",
   "fl.update.check": "Tarkista päivitykset",
   "fl.update.latest": "Sinulla on uusin versio.",
   "fl.update.checkedAt": "Viimeksi tarkistettu: {date}",

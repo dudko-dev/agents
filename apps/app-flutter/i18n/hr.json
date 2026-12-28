@@ -300,7 +300,7 @@
   "fl.delete.leftMcp": "postavke i prijave MCP poslužitelja",
   "fl.update.title": "Ažuriranja",
   "fl.update.auto": "Automatski provjeravaj ažuriranja",
-  "fl.update.autoLead": "Najviše jednom dnevno, pri pokretanju. Aplikacija samo pita {host} koja je najnovija verzija; ništa o vama ni vašim razgovorima ne šalje se.",
+  "fl.update.autoLead": "Pri pokretanju. Aplikacija samo pita {host} koja je najnovija verzija; ništa o vama ni vašim razgovorima ne šalje se.",
   "fl.update.check": "Provjeri ažuriranja",
   "fl.update.latest": "Imate najnoviju verziju.",
   "fl.update.checkedAt": "Zadnja provjera: {date}",

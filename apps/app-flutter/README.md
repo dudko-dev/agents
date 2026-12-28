@@ -1512,7 +1512,7 @@ The macOS, Windows and Linux apps downloaded from the site update themselves (`l
 store build (`Distribution.selfUpdates`), the web, Android, iOS and a debug or profile build never
 offer it. No `--dart-define` is needed: a release build without `STORE` has it.
 
-**What the person sees.** At launch, at most once a day (the attempt counts), the app asks
+**What the person sees.** At each launch the app asks
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
 switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**

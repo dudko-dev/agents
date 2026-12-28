@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "paramèt ak koneksyon sèvè MCP yo",
   "fl.update.title": "Mizajou",
   "fl.update.auto": "Chèke mizajou otomatikman",
-  "fl.update.autoLead": "Yon fwa pa jou pou pi plis, lè aplikasyon an ap louvri. Li sèlman mande {host} ki dènye vèsyon an; li pa voye anyen sou ou oswa sou konvèsasyon ou yo.",
+  "fl.update.autoLead": "Lè aplikasyon an ap louvri. Li sèlman mande {host} ki dènye vèsyon an; li pa voye anyen sou ou oswa sou konvèsasyon ou yo.",
   "fl.update.check": "Chèke mizajou",
   "fl.update.latest": "Ou gen dènye vèsyon an.",
   "fl.update.checkedAt": "Dènye verifikasyon: {date}",

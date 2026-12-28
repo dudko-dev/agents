@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "instellingen en aanmeldingen van MCP-servers",
   "fl.update.title": "Updates",
   "fl.update.auto": "Automatisch op updates controleren",
-  "fl.update.autoLead": "Hooguit één keer per dag, bij het starten. De app vraagt alleen aan {host} wat de nieuwste versie is; er wordt niets over jou of je chats verzonden.",
+  "fl.update.autoLead": "Bij het starten. De app vraagt alleen aan {host} wat de nieuwste versie is; er wordt niets over jou of je chats verzonden.",
   "fl.update.check": "Controleren op updates",
   "fl.update.latest": "Je hebt de nieuwste versie.",
   "fl.update.checkedAt": "Laatst gecontroleerd: {date}",

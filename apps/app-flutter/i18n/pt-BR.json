@@ -300,7 +300,7 @@
   "fl.delete.leftMcp": "configurações e logins de servidores MCP",
   "fl.update.title": "Atualizações",
   "fl.update.auto": "Procurar atualizações automaticamente",
-  "fl.update.autoLead": "No máximo uma vez por dia, ao abrir o app. Ele só pergunta a {host} qual é a versão mais nova; nada sobre você ou suas conversas é enviado.",
+  "fl.update.autoLead": "Ao abrir o app. Ele só pergunta a {host} qual é a versão mais nova; nada sobre você ou suas conversas é enviado.",
   "fl.update.check": "Procurar atualizações",
   "fl.update.latest": "Você tem a versão mais recente.",
   "fl.update.checkedAt": "Última verificação: {date}",

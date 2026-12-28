@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "innstillinger og pålogginger for MCP-servere",
   "fl.update.title": "Oppdateringer",
   "fl.update.auto": "Se etter oppdateringer automatisk",
-  "fl.update.autoLead": "Høyst én gang om dagen, når appen starter. Den spør bare {host} om nyeste versjon; ingenting om deg eller samtalene dine sendes.",
+  "fl.update.autoLead": "Når appen starter. Den spør bare {host} om nyeste versjon; ingenting om deg eller samtalene dine sendes.",
   "fl.update.check": "Se etter oppdateringer",
   "fl.update.latest": "Du har nyeste versjon.",
   "fl.update.checkedAt": "Sist sjekket: {date}",

@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "MCP sunucu ayarları ve oturum açmaları",
   "fl.update.title": "Güncellemeler",
   "fl.update.auto": "Güncellemeleri otomatik olarak denetle",
-  "fl.update.autoLead": "Günde en fazla bir kez, uygulama açılırken. Yalnızca {host} adresine en yeni sürümü sorar; sizinle veya sohbetlerinizle ilgili hiçbir şey gönderilmez.",
+  "fl.update.autoLead": "Uygulama açılırken. Yalnızca {host} adresine en yeni sürümü sorar; sizinle veya sohbetlerinizle ilgili hiçbir şey gönderilmez.",
   "fl.update.check": "Güncellemeleri denetle",
   "fl.update.latest": "En son sürümü kullanıyorsunuz.",
   "fl.update.checkedAt": "Son denetim: {date}",

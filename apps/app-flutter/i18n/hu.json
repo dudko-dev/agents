@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "MCP-szerverek beállításai és bejelentkezései",
   "fl.update.title": "Frissítések",
   "fl.update.auto": "Frissítések automatikus keresése",
-  "fl.update.autoLead": "Legfeljebb naponta egyszer, az alkalmazás indításakor. Csak a legújabb verziót kérdezi le innen: {host}; rólad és a csevegéseidről semmit nem küld.",
+  "fl.update.autoLead": "Az alkalmazás indításakor. Csak a legújabb verziót kérdezi le innen: {host}; rólad és a csevegéseidről semmit nem küld.",
   "fl.update.check": "Frissítések keresése",
   "fl.update.latest": "A legújabb verziót használod.",
   "fl.update.checkedAt": "Utolsó ellenőrzés: {date}",

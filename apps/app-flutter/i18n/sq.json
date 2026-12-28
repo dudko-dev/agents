@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "cilësimet dhe hyrjet e serverave MCP",
   "fl.update.title": "Përditësime",
   "fl.update.auto": "Kontrollo automatikisht për përditësime",
-  "fl.update.autoLead": "Më së shumti një herë në ditë, kur hapet aplikacioni. Ai vetëm pyet {host} për versionin më të ri; asgjë për ju apo bisedat tuaja nuk dërgohet.",
+  "fl.update.autoLead": "Kur hapet aplikacioni. Ai vetëm pyet {host} për versionin më të ri; asgjë për ju apo bisedat tuaja nuk dërgohet.",
   "fl.update.check": "Kontrollo për përditësime",
   "fl.update.latest": "Keni versionin më të fundit.",
   "fl.update.checkedAt": "Kontrolli i fundit: {date}",

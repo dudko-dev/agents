@@ -307,7 +307,7 @@
   "fl.delete.leftMcp": "nastavenia a prihlásenia serverov MCP",
   "fl.update.title": "Aktualizácie",
   "fl.update.auto": "Automaticky kontrolovať aktualizácie",
-  "fl.update.autoLead": "Najviac raz denne pri spustení aplikácie. Iba sa spýta servera {host} na najnovšiu verziu; nič o vás ani o vašich chatoch sa neposiela.",
+  "fl.update.autoLead": "Pri spustení aplikácie. Iba sa spýta servera {host} na najnovšiu verziu; nič o vás ani o vašich chatoch sa neposiela.",
   "fl.update.check": "Skontrolovať aktualizácie",
   "fl.update.latest": "Máte najnovšiu verziu.",
   "fl.update.checkedAt": "Posledná kontrola: {date}",

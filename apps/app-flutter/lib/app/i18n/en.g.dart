@@ -878,7 +878,7 @@ const appWordsEn =
     'The chat\u0001'
     'Token usage\u0001'
     'Check for updates automatically\u0001'
-    'At most once a day, when the app starts. It only asks {host} for the newest version; nothing about you or your chats is sent.\u0001'
+    'When the app starts. It only asks {host} for the newest version; nothing about you or your chats is sent.\u0001'
     'Version {version} is available.\u0001'
     'Check for updates\u0001'
     'Last checked: {date}\u0001'
