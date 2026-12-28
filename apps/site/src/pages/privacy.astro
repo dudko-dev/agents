@@ -93,6 +93,10 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           button at the bottom of the site's pages) is answered by our server, if you write to it,
           and the <a href="#contact-form">contact form</a> sends us what you type in it by e-mail.
         </li>
+        <li>
+          The <a href="#desktop">desktop downloads</a> ask this site which version is the newest, at
+          most once a day; you can turn that off.
+        </li>
       </ul>
 
       <h2 id="who">Who we are</h2>
@@ -366,6 +370,18 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         GitHub (<code>raw.githubusercontent.com</code>) only after you allow it (its size stated),
         kept in the browser's storage until you delete it. Either way what you write to it is sent
         nowhere: it answers on the device.
+      </p>
+
+      <h3 id="desktop">AI Agent by dudko.dev for macOS, Windows and Linux</h3>
+      <p>
+        The downloads from <a href="/download/">this site</a> are the same app and keep the same data,
+        on your computer; your keys and sign-in tokens are in the system's own store (the macOS
+        Keychain, Windows' data protection, the Linux keyring). At most once a day the app asks this
+        site for the number of the newest version (<code>/api/version</code>), and it downloads an
+        update from this site when you ask for it. The request carries nothing about you or your
+        chats; like any request to a site, it reaches Cloudflare, which serves this one, with your IP
+        address. You can turn the check off in Settings. Versions from an app store never make it:
+        the store updates them.
       </p>
 
       <h3 id="chrome">The Chrome extension</h3>
