@@ -1,5 +1,5 @@
 // When the app looks for a newer version and what it does with one (`lib/update/controller.dart`):
-// once a day at launch and silently, by hand with the reason, a skipped version, the switch, and
+// at each launch and silently, by hand with the reason, a skipped version, the switch, and
 // an update that waits for the person while something would be lost.
 
 import 'dart:async';
@@ -83,28 +83,21 @@ void main() {
   });
 
   group('cadence', () {
-    test('a launch asks at most once a day', () async {
-      await controller().checkAtLaunch();
-      expect(updater.fetches, 1);
-      clock = clock.add(updateCheckEvery - const Duration(minutes: 1));
+    test('each launch asks: a version published an hour after the last one is told', () async {
+      final next = updater.latest;
+      updater.latest = current;
+      final first = controller();
+      await first.checkAtLaunch();
+      expect(first.offered, isNull);
+      updater.latest = next;
+      clock = clock.add(const Duration(hours: 1));
       final later = controller();
       await later.checkAtLaunch();
-      expect(updater.fetches, 1);
-      // What the last check found is still told.
-      expect(later.offered, '0.0.9');
-      clock = clock.add(const Duration(minutes: 1));
-      await controller().checkAtLaunch();
       expect(updater.fetches, 2);
+      expect(later.offered, next);
     });
 
-    test('a clock set back does not hold checks off for good', () async {
-      await controller().checkAtLaunch();
-      clock = clock.subtract(const Duration(days: 30));
-      await controller().checkAtLaunch();
-      expect(updater.fetches, 2);
-    });
-
-    test('a failure at launch is not told, and counts as the day\'s attempt', () async {
+    test('a failure at launch is not told, and the next launch asks again', () async {
       updater.fetchError = const UpdateError(UpdateProblem.server, 'HTTP 404');
       final updates = controller();
       await updates.checkAtLaunch();
@@ -112,7 +105,7 @@ void main() {
       expect(updates.offered, isNull);
       expect(updates.upToDate, isFalse);
       await controller().checkAtLaunch();
-      expect(updater.fetches, 1);
+      expect(updater.fetches, 2);
     });
 
     test('nor is a manifest that cannot be read', () async {

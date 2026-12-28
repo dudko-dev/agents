@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "MCP server settings and sign-ins",
   "fl.update.title": "Updates",
   "fl.update.auto": "Check for updates automatically",
-  "fl.update.autoLead": "At most once a day, when the app starts. It only asks {host} for the newest version; nothing about you or your chats is sent.",
+  "fl.update.autoLead": "When the app starts. It only asks {host} for the newest version; nothing about you or your chats is sent.",
   "fl.update.check": "Check for updates",
   "fl.update.latest": "You have the latest version.",
   "fl.update.checkedAt": "Last checked: {date}",

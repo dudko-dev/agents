@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **macOS, `defaultVault(macOsDataProtectionKeychain: false)`: saved keys are found again.** The
+  legacy keychain refuses the query the vault listed its entries with, so a key was saved and then
+  counted as absent. The vault now keeps the list of its ids there itself. A key saved before this
+  has to be typed once more.
 - **`AgentComposerState.hasDraft`**: whether something is typed, attached or being recorded and
   not sent, for a host that asks before it closes the app.
 - `ChatHeaderStyle.buttonRadius` and `ChatIconButton.radius`: round buttons in a header drawn as a

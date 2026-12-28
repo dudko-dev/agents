@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "MCP servidorkunapa churasqankuna, yaykusqankuna ima",
   "fl.update.title": "Musuqyachiykuna",
   "fl.update.auto": "Musuqyachiyta kikinmanta maskay",
-  "fl.update.autoLead": "Huk punchawpi huk kutillam, app qallariqtin. {host}-tam aswan musuq versionmanta tapun; qanmanta utaq rimanakuyniykimanta mana imatapas apachinchu.",
+  "fl.update.autoLead": "App qallariqtin. {host}-tam aswan musuq versionmanta tapun; qanmanta utaq rimanakuyniykimanta mana imatapas apachinchu.",
   "fl.update.check": "Musuqyachiyta maskay",
   "fl.update.latest": "Aswan musuq versionniyuqmi kanki.",
   "fl.update.checkedAt": "Qipa qawasqa: {date}",

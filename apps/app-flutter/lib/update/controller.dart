@@ -1,6 +1,6 @@
 // When the app looks for a newer version, what it remembers of it, and the steps of an update.
 //
-// - At launch at most once a day, when checks are on; a failure then is not told (a person who
+// - At each launch, when checks are on; a failure then is not told (a person who
 //   asked for nothing hears nothing of a server that is away).
 // - By hand from Settings, where a failure says why.
 // - "Skip this version" hides that one version; a check by hand, or turning the checks back on,
@@ -32,9 +32,6 @@ enum UpdateStage {
 
 /// The record of the settings' store this is kept in.
 const updateRecordKey = 'update';
-
-/// How often a launch asks.
-const updateCheckEvery = Duration(hours: 24);
 
 class UpdateController extends ChangeNotifier {
   UpdateController({
@@ -136,7 +133,7 @@ class UpdateController extends ChangeNotifier {
     'checkedAt': ?_checkedAt?.toUtc().toIso8601String(),
   });
 
-  /// The launch's check: at most one attempt a day, and silent.
+  /// The launch's check, a silent one.
   Future<void> checkAtLaunch() async {
     try {
       await load();
@@ -146,10 +143,6 @@ class UpdateController extends ChangeNotifier {
       return;
     }
     if (!_available || !_checks || working) return;
-    final last = _checkedAt;
-    final now = _now();
-    // A time in the future (a clock that was set back) is not trusted to hold checks off.
-    if (last != null && !now.isBefore(last) && now.difference(last) < updateCheckEvery) return;
     await _check(byHand: false);
   }
 
@@ -170,7 +163,6 @@ class UpdateController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      // The attempt counts, whatever it finds: a server that is down is not asked at each launch.
       await _save();
       final release = await _newerRelease();
       _offered = release?.version;

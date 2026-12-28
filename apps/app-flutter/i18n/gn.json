@@ -293,7 +293,7 @@
   "fl.delete.leftMcp": "servidor MCP ñemboheko ha ñeikejey",
   "fl.update.title": "Ñembopyahu",
   "fl.update.auto": "Eheka ñembopyahu ijeheguiete",
-  "fl.update.autoLead": "Peteĩ jey añónte peteĩ árape, app oñepyrũvo. Oporandúnte {host}-pe mba’épa versión ipyahuvéva; noñemondói mba’eve nde rehegua ni ne ñemongeta.",
+  "fl.update.autoLead": "App oñepyrũvo. Oporandúnte {host}-pe mba’épa versión ipyahuvéva; noñemondói mba’eve nde rehegua ni ne ñemongeta.",
   "fl.update.check": "Eheka ñembopyahu",
   "fl.update.latest": "Eguereko versión ipyahuvéva.",
   "fl.update.checkedAt": "Ojehecha pahague: {date}",

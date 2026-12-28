@@ -300,7 +300,7 @@
   "fl.delete.leftMcp": "configuració i inicis de sessió dels servidors MCP",
   "fl.update.title": "Actualitzacions",
   "fl.update.auto": "Cerca actualitzacions automàticament",
-  "fl.update.autoLead": "Com a màxim un cop al dia, en obrir l’aplicació. Només pregunta a {host} quina és la versió més nova; no s’envia res sobre tu ni els teus xats.",
+  "fl.update.autoLead": "En obrir l’aplicació. Només pregunta a {host} quina és la versió més nova; no s’envia res sobre tu ni els teus xats.",
   "fl.update.check": "Cerca actualitzacions",
   "fl.update.latest": "Tens la versió més recent.",
   "fl.update.checkedAt": "Darrera comprovació: {date}",

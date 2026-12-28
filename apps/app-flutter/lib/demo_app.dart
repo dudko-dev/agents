@@ -3587,6 +3587,8 @@ class DemoAppState extends State<DemoApp> {
     await _listings.put(listing);
     await _keysChanged();
     if (!mounted) return null;
+    // Saved, and not found again: said here, not by a Models screen that asks for the key.
+    if (!(_savedKeys?.contains(option.credentialRef) ?? false)) return tr('fl.key.saveFailed');
     // The chat goes to the provider whose key just landed (its roles: Auto, or across).
     _useProvider(p);
     // Where a connected key lands: the roles, every connected provider's models (the app's

@@ -300,7 +300,7 @@
   "fl.delete.leftMcp": "les réglages et connexions des serveurs MCP",
   "fl.update.title": "Mises à jour",
   "fl.update.auto": "Rechercher les mises à jour automatiquement",
-  "fl.update.autoLead": "Au plus une fois par jour, au démarrage. L’application demande seulement à {host} la dernière version ; rien sur vous ni sur vos discussions n’est envoyé.",
+  "fl.update.autoLead": "Au démarrage. L’application demande seulement à {host} la dernière version ; rien sur vous ni sur vos discussions n’est envoyé.",
   "fl.update.check": "Rechercher des mises à jour",
   "fl.update.latest": "Vous avez la dernière version.",
   "fl.update.checkedAt": "Dernière vérification : {date}",

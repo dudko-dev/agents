@@ -300,7 +300,7 @@
   "fl.delete.leftMcp": "setările și autentificările serverelor MCP",
   "fl.update.title": "Actualizări",
   "fl.update.auto": "Caută automat actualizări",
-  "fl.update.autoLead": "Cel mult o dată pe zi, la pornire. Aplicația întreabă doar {host} care este cea mai nouă versiune; nu se trimite nimic despre dvs. sau conversațiile dvs.",
+  "fl.update.autoLead": "La pornire. Aplicația întreabă doar {host} care este cea mai nouă versiune; nu se trimite nimic despre dvs. sau conversațiile dvs.",
   "fl.update.check": "Caută actualizări",
   "fl.update.latest": "Aveți cea mai nouă versiune.",
   "fl.update.checkedAt": "Ultima verificare: {date}",

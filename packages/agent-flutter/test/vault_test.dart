@@ -6,6 +6,8 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/src/vault/vault_io.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -259,6 +261,58 @@ void main() {
       expect(await v.getSecret('credential:k'), isNull);
     });
 
+    group('a vault that keeps the list of its ids (macOS, the legacy keychain)', () {
+      SecureStorageVault vault([FlutterSecureStorage? storage]) =>
+          SecureStorageVault(namespace: 'app', storage: storage, keepsIds: true);
+
+      test('lists what was saved, though the storage cannot be asked for everything', () async {
+        final v = vault(_NoReadAll());
+        await v.setSecret('credential:a', '1');
+        await v.setSecret('credential:b', '2');
+        await v.setSecret('credential:a', '3');
+        // Another start of the app.
+        final again = vault(_NoReadAll());
+        expect(await again.listSecretIds(), ['credential:a', 'credential:b']);
+        expect((await ProviderCredentialStore(again).bindings()), isEmpty, reason: 'not records');
+        await again.deleteSecret('credential:a');
+        expect(await vault(_NoReadAll()).listSecretIds(), ['credential:b']);
+        await again.deleteSecret('credential:b');
+        expect(await const FlutterSecureStorage().readAll(), isEmpty);
+      });
+
+      test('changes made at the same time are all listed', () async {
+        final v = vault();
+        await Future.wait([for (var i = 0; i < 8; i++) v.setSecret('k$i', '$i')]);
+        expect((await v.listSecretIds()).toSet(), {for (var i = 0; i < 8; i++) 'k$i'});
+        await Future.wait([for (var i = 0; i < 7; i++) v.deleteSecret('k$i')]);
+        expect(await v.listSecretIds(), ['k7']);
+      });
+
+      test(
+        'an id whose value was never written is left out, a broken list is an empty one',
+        () async {
+          FlutterSecureStorage.setMockInitialValues({'app/.ids': '["gone"]'});
+          expect(await vault().listSecretIds(), isEmpty);
+          FlutterSecureStorage.setMockInitialValues({'app/.ids': 'not json'});
+          final v = vault();
+          await v.setSecret('k', '1');
+          expect(await v.listSecretIds(), ['k']);
+        },
+      );
+
+      test('only there', () {
+        bool keeps({required bool dataProtection}) =>
+            (defaultVault(macOsDataProtectionKeychain: dataProtection) as SecureStorageVault)
+                .keepsIds;
+        for (final platform in TargetPlatform.values) {
+          debugDefaultTargetPlatformOverride = platform;
+          expect(keeps(dataProtection: false), platform == TargetPlatform.macOS);
+          expect(keeps(dataProtection: true), isFalse);
+        }
+        debugDefaultTargetPlatformOverride = null;
+      });
+    });
+
     test('defaultVault on a device is the secure storage one', () {
       expect(defaultVault(), isA<SecureStorageVault>());
     });
@@ -270,4 +324,17 @@ void main() {
       expect((legacy.storage.mOptions as MacOsOptions).usesDataProtectionKeychain, isFalse);
     });
   });
+}
+
+/// A storage that refuses to be read whole, as the plugin on macOS's legacy keychain.
+class _NoReadAll extends FlutterSecureStorage {
+  @override
+  Future<Map<String, String>> readAll({
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) => throw PlatformException(code: '-50');
 }
