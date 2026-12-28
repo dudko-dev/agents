@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+_2026-12-28_
 
 - A thinking model on a server with a small limit of its own gets room to answer. Some
   OpenAI-compatible servers answer 256 tokens when asked for no limit and return the reasoning as

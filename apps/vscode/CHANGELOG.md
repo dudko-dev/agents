@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.3 / 2026-12-28
 
 - **A thinking model on your own OpenAI-compatible server gets room to answer.** A call that ran
   out of room before a word was written is made again, and such a model is now asked for a larger
