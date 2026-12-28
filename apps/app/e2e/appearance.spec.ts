@@ -119,6 +119,23 @@ const bar = (page: Page) =>
     }
   })
 
+test('the chat bar: round buttons in its round ends, the name in its middle', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 })
+  await start(page)
+  const header = page.locator('.awr-chat__header')
+  const radii = await header
+    .locator('button')
+    .evaluateAll((all) => all.map((el) => getComputedStyle(el).borderTopLeftRadius))
+  expect(radii.length).toBeGreaterThan(2)
+  expect(new Set(radii)).toEqual(new Set(['50%']))
+  const middle = async (selector: string) => {
+    const r = (await page.locator(selector).first().boundingBox())!
+    return r.y + r.height / 2
+  }
+  const bar = await middle('.awr-chat__header')
+  expect(Math.abs((await middle('.awr-chat__header .brand')) - bar)).toBeLessThanOrEqual(1)
+})
+
 test('Glass: the frame on glass, the answer on solid ground, and back to Standard', async ({
   page,
 }) => {

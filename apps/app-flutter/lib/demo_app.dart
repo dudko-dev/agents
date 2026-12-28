@@ -4548,8 +4548,11 @@ class DemoAppState extends State<DemoApp> {
     // `.app .awr-chat__header`: the service bar - 62 px, 12 px from the top, a pill.
     final headerStyle = ChatHeaderStyle(
       margin: EdgeInsets.fromLTRB(inset, 12, inset, 0),
-      padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+      // The chats' button sits in the pill's round end: as far from its side as from its top. A
+      // phone keeps the room for the name.
+      padding: EdgeInsetsDirectional.only(start: width < 430 ? 4 : 12, end: 8),
       height: 62,
+      buttonRadius: 999,
       decoration: BoxDecoration(
         color: look.panel.withValues(alpha: 0.72),
         border: Border.all(color: look.borderStrong),

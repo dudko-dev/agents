@@ -4,6 +4,8 @@
 
 - **`AgentComposerState.hasDraft`**: whether something is typed, attached or being recorded and
   not sent, for a host that asks before it closes the app.
+- `ChatHeaderStyle.buttonRadius` and `ChatIconButton.radius`: round buttons in a header drawn as a
+  pill.
 
 ## 0.7.4
 
