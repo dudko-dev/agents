@@ -94,8 +94,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           and the <a href="#contact-form">contact form</a> sends us what you type in it by e-mail.
         </li>
         <li>
-          The <a href="#desktop">desktop downloads</a> ask this site which version is the newest
-          each time they start; you can turn that off.
+          The <a href="#desktop">desktop downloads</a> ask this site which version is the
+          newest; you can turn that off.
         </li>
       </ul>
 
@@ -376,8 +376,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       <p>
         The downloads from <a href="/download/">this site</a> are the same app and keep the same data,
         on your computer; your keys and sign-in tokens are in the system's own store (the macOS
-        Keychain, Windows' data protection, the Linux keyring). Each time it starts, the app asks
-        this site for the number of the newest version (<code>/api/version</code>), and it downloads an
+        Keychain, Windows' data protection, the Linux keyring). The app asks this site by itself
+        for the number of the newest version (<code>/api/version</code>), and it downloads an
         update from this site when you ask for it. The request carries nothing about you or your
         chats; like any request to a site, it reaches Cloudflare, which serves this one, with your IP
         address. You can turn the check off in Settings. Versions from an app store never make it:
