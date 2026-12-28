@@ -177,6 +177,29 @@ header.header .site-title img {
 header.header .social-icons::after {
   content: none;
 }
+/* On a wider screen the search stands with the links at the bar's end, round like it (Starlight
+   lines it up with the page's text, which this inset bar misses by a few pixels). */
+@media (min-width: 50rem) {
+  header.header > .header {
+    display: flex;
+  }
+  header.header > .header > .title-wrapper {
+    margin-inline-end: auto;
+  }
+  header.header site-search > button[data-open-modal] {
+    width: 15rem;
+    height: 38px;
+    padding-inline: 14px 8px;
+    border-color: var(--c-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--c-bg);
+    color: var(--c-text-muted);
+  }
+  header.header site-search > button[data-open-modal] > kbd {
+    border-radius: var(--radius-pill);
+    padding-inline: 8px;
+  }
+}
 /* On a phone: the search and the menu are two equal round buttons side by side, the menu's as far
    from the bar's end as from its top (Starlight's stood apart, the menu's a smaller disc of
    another colour at the very edge, white while open or in a light system theme). */
