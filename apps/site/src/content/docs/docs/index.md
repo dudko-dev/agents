@@ -33,6 +33,7 @@ Not a library, but the same agent where you work:
 | An agent in your editor | [VS Code extension](/docs/vscode/) ([Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)) | your own key, your project read, searched and changed with you - every change asked first |
 | An agent in your browser | [Chrome extension](/docs/chrome/) ([Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)) | the app in Chrome's side panel, with tools for tabs and the pages you allow |
 | An agent in a tab, nothing to install | [Agent App](/docs/app/) ([open it](/app/)) | your own keys, files, memory, MCP servers - all in the browser |
+| An app on your computer or phone | [Desktop and Android app](/docs/desktop-and-mobile/) ([macOS, Windows, Linux](/download/), [Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent)) | the same assistant in a window of its own, your keys in the system's protected storage, models that run on the device |
 | Pipelines of agents, drawn | [Pipeline Studio](/docs/studio/) ([open it](/studio/)) | a canvas of agents run in your browser or on [your own executor](/docs/deploy/pipelines/) |
 
 The Node and the browser agent are siblings, not layers: neither depends on the other. They keep
