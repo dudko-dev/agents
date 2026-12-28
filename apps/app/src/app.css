@@ -282,6 +282,14 @@ h1 {
   justify-content: space-between;
   gap: 12px;
 }
+/* The language list is round like the bar's end, and as far from it as from the top. */
+.page__bar .select {
+  border-radius: var(--radius-pill);
+  padding-inline-start: 14px;
+}
+.page__bar:has(.page__tools > .select:last-child) {
+  padding-right: 12px;
+}
 /* The chat's bar starts with an icon button (its own 44 px target), not the mark: the bar's
    padding would only squeeze the title on a phone. */
 .app .awr-chat__header {

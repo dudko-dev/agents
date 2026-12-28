@@ -58,3 +58,29 @@ test('the docs sidebar links Pipeline Studio', async ({ page }) => {
   await page.goto('/docs/')
   await expect(page.locator('nav.sidebar a[href="/studio/"]')).toHaveText(/Pipeline Studio/)
 })
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`docs on a phone (${colorScheme} system): the search and the menu are two equal round buttons`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/docs/')
+    const bar = (await page.locator('header.header').first().boundingBox())!
+    const search = (await page.locator('header.header site-search > button').boundingBox())!
+    const button = page.locator('button.sl-menu-button')
+    const menu = (await button.boundingBox())!
+    expect([menu.width, menu.height]).toEqual([44, 44])
+    expect([search.width, search.height, search.y]).toEqual([44, 44, menu.y])
+    expect(menu.x - (search.x + search.width)).toBeCloseTo(0, 0)
+    // As far from the bar's end as from its top.
+    expect(bar.x + bar.width - (menu.x + menu.width)).toBeCloseTo(menu.y - bar.y, 0)
+    // The bar shows through; open, it is a shade of the bar - never a white disc.
+    await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await button.click()
+    const [r, g, b] = await button.evaluate((el) =>
+      getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number),
+    )
+    expect(Math.max(r, g, b)).toBeLessThan(80)
+  })
+}

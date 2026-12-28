@@ -143,7 +143,8 @@ h3 {
   gap: 12px;
   height: var(--svc-bar-height);
   margin: var(--svc-bar-top) var(--svc-bar-inset) 0;
-  padding: 0 8px 0 var(--svc-bar-pad);
+  /* The mode is as far from the end as from the top, and round like it. */
+  padding: 0 13px 0 var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
   background: rgb(11 16 26 / 0.72);
@@ -807,11 +808,11 @@ h3 {
 }
 
 .st-mode__btn:first-of-type {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 
 .st-mode__btn:last-of-type {
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
   margin-left: -9px;
 }
 
@@ -1214,6 +1215,12 @@ a.st-btn {
   .st-app .awr-pipeline--narrow .awr-pbtn--icon {
     min-width: 38px;
     padding: 0 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .st-header {
+    padding-right: 8px;
   }
 }
 
