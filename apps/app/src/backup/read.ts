@@ -82,15 +82,7 @@ import {
  * `BackupError`.
  */
 export type PartName =
-  | 'chats'
-  | 'settings'
-  | 'models'
-  | 'skills'
-  | 'mcp'
-  | 'facts'
-  | 'lessons'
-  | 'files'
-  | 'keys'
+  'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'facts' | 'lessons' | 'files' | 'keys'
 export const PART_NAMES: PartName[] = [
   'chats',
   'settings',
@@ -447,7 +439,7 @@ const namesManifest = (a: Uint8Array): boolean => {
     [30, 26, 0x04034b50],
     [46, 28, 0x02014b50],
   ] as const)
-    for (let i = a.indexOf(0x50); i >= 0 && i + size + name.length <= a.length; ) {
+    for (let i = a.indexOf(0x50); i >= 0 && i + size + name.length <= a.length;) {
       if (
         view.getUint32(i, true) === sig &&
         view.getUint16(i + lengthAt, true) === name.length &&
