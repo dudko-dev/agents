@@ -1,5 +1,6 @@
 //! What the stages of one run share, and how a stage's model call is put together.
 
+use super::journal::AfterReplay;
 use crate::attachments::{AttachmentKind, is_attachment_refusal, unsupported_attachment};
 use crate::config::{
     AgentConfig, OutputCap, ResolvedConfig, ToolSelectionStrategy, log_passes, output_cap_notice,
@@ -7,7 +8,7 @@ use crate::config::{
 };
 use crate::error::Error;
 use crate::events::AgentEvent;
-use crate::llm::generate::GenerateOptions;
+use crate::llm::generate::{GenerateOptions, GenerateResult};
 use crate::llm::model::{ContentPart, ModelMessage};
 use crate::llm::model::{LanguageModel, model_label};
 use crate::loop_types::Usage;
@@ -261,20 +262,48 @@ impl RunCtx {
         )
     }
 
-    /// A call a DEFAULT cap cut off while the model reasoned: the stage is not capped from now
-    /// on. `true` when that is what happened.
+    /// Whether a call cut off with nothing to show is made again. `cut_by_default`
+    /// ([`RunCtx::cut_while_reasoning`]) decides a live call. For one replayed from the run's
+    /// journal the record does: the stage may have been marked since, and a resume makes the
+    /// calls that were made.
+    pub(crate) fn makes_again(
+        &self,
+        stage: Stage,
+        finish_reason: Option<&str>,
+        cut_by_default: bool,
+    ) -> bool {
+        match self.shared.journal.as_ref().and_then(|j| j.after_replay()) {
+            None => cut_by_default,
+            Some(AfterReplay::Again) => true,
+            Some(AfterReplay::Other) => false,
+            // The attempt ended at that reply: asked again when a call made now would have no
+            // default cap.
+            Some(AfterReplay::Nothing) => {
+                let cap = self.cap(stage);
+                cut_by_default
+                    || (finish_reason == Some("length") && (cap.thinking || cap.tokens.is_none()))
+            }
+        }
+    }
+
+    /// What a call of `stage` showed. One seen to reason marks the stage, which has no default
+    /// cap from now on: reasoning tokens were reported, or `reasoned` - the answer carried
+    /// reasoning text or came back empty (a server that returns the reasoning as text often
+    /// counts no tokens for it, and the cap is spent on it all the same). `true` when a DEFAULT
+    /// cap cut that very call off.
     pub fn cut_while_reasoning(
         &self,
         stage: Stage,
         finish_reason: Option<&str>,
         usage: &Usage,
+        reasoned: bool,
     ) -> bool {
-        let cap = self.cap(stage);
-        if finish_reason != Some("length") || !cap.derived || usage.reasoning_tokens == 0 {
+        if usage.reasoning_tokens == 0 && !reasoned {
             return false;
         }
+        let cap = self.cap(stage);
         self.reasoning.lock().unwrap().insert(stage);
-        true
+        finish_reason == Some("length") && cap.derived && cap.tokens.is_some()
     }
 }
 
@@ -424,8 +453,20 @@ pub(crate) fn with_cap_hint(ctx: &RunCtx, stage: Stage, err: Error) -> Error {
     err
 }
 
+/// A text call's result, and whether it shows the model reasoned: reasoning text came back, or
+/// nothing was written ([`generate_structured_seen`](crate::llm::generate) for a JSON call).
+pub(crate) fn text_seen(
+    result: Result<GenerateResult, Error>,
+) -> (Result<GenerateResult, Error>, bool) {
+    let reasoned = result
+        .as_ref()
+        .is_ok_and(|r| !r.reasoning.is_empty() || r.text.trim().is_empty());
+    (result, reasoned)
+}
+
 /// `run`, and once more without the default cap when it cut the call off while the model
-/// reasoned (the tokens of the first try go to `wasted`).
+/// reasoned (the tokens of the first try go to `wasted`). `run` answers its result and whether
+/// the reply shows the model reasoned ([`RunCtx::cut_while_reasoning`]).
 pub(crate) async fn with_reasoning_room<T, F, Fut>(
     ctx: &RunCtx,
     stage: Stage,
@@ -436,13 +477,16 @@ pub(crate) async fn with_reasoning_room<T, F, Fut>(
 ) -> Result<T, Error>
 where
     F: Fn() -> Fut,
-    Fut: Future<Output = Result<T, Error>>,
+    Fut: Future<Output = (Result<T, Error>, bool)>,
 {
-    let (why, spent) = match run().await {
+    let (result, reasoned) = run().await;
+    let (why, spent) = match result {
         Ok(first) => {
             let (finish, usage) = meta(&first);
+            // Read before the stage is marked: afterwards there is no default cap to name.
             let notice = ctx.cap_notice(stage, finish);
-            if !ctx.cut_while_reasoning(stage, finish, &usage) {
+            let cut = ctx.cut_while_reasoning(stage, finish, &usage, reasoned);
+            if !ctx.makes_again(stage, finish, cut) {
                 return Ok(first);
             }
             let why = notice
@@ -462,7 +506,8 @@ where
             else {
                 return Err(err);
             };
-            if !ctx.cut_while_reasoning(stage, finish_reason.as_deref(), usage) {
+            let cut = ctx.cut_while_reasoning(stage, finish_reason.as_deref(), usage, reasoned);
+            if !ctx.makes_again(stage, finish_reason.as_deref(), cut) {
                 return Err(err);
             }
             (message.clone(), **usage)
@@ -479,5 +524,5 @@ where
         retry: 1,
         error: message,
     });
-    run().await
+    run().await.0
 }

@@ -126,6 +126,14 @@ failure, the step is reported as blocked and the replanner decides what is next.
   the budgets (`max_iterations`, `max_steps_per_task`, `max_plan_steps`, `max_tool_calls`,
   `chat_timeout_ms`), the token limits (`limits`: total / input / output / reasoning, `per_call`)
     with `budget.exceeded`, the per-call output caps and their notices.
+- **Room to answer for a model that thinks**: a stage that thinks (by `thinking`, by its
+  model's name, or because a call of it came back with reasoning tokens, reasoning text or
+  nothing at all) has no default output cap, and a call the default cap cut off that way is made
+  once more without it (a step only when it had written no word and called no tool; a run whose
+  every step was cut off like that ends with the cap notice as its error). With no cap the
+  server's own default applies, and some servers answer a few hundred tokens then: for those,
+  `limits.when_thinking: WhenThinking::Ceiling` sends the stage's largest default cap instead
+  (`Provider`, the default, sends none; `limits.per_call` still wins).
 - **A decision model** (`decision_model`, `decision`): a host's `DecisionModel` (or a
   `FunctionDecisionModel`) asked a closed question before the replanner (continue / finish /
   revise) and the triage (direct / plan, and graph in `mode: Auto`). Its answer is used only

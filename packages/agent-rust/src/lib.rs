@@ -74,7 +74,7 @@ pub use decision_provider::{DecisionModelSpec, parse_decision_model_spec, resolv
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};
 pub use learning::{LearningConfig, MemorySkillStore, SkillStore};
-pub use limits::{LimitBreach, PerCallLimits, TokenLimits};
+pub use limits::{LimitBreach, PerCallLimits, TokenLimits, WhenThinking};
 pub use llm::model::LanguageModel;
 pub use loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
 pub use memory::action_record::{

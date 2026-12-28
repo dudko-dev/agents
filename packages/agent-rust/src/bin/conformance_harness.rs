@@ -18,7 +18,7 @@ use dudko_agent::{
     NodePlanning, OrchestratorConfig, OrchestratorDefaultTools, PerCallLimits, Planning,
     ProviderModelSpec, ReplanAfter, RunOptions, StoredMessage, Synthesize, TokenLimits,
     ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode, ToolMode, ToolPermission,
-    ToolSelectionStrategy, create_agent, define_tool,
+    ToolSelectionStrategy, WhenThinking, create_agent, define_tool,
 };
 use indexmap::IndexMap;
 use serde_json::{Value, json};
@@ -328,6 +328,10 @@ async fn run_agent(
                     replanner: uint32(p, "replanner"),
                     synthesizer: uint32(p, "synthesizer"),
                 }),
+            when_thinking: match l.get("whenThinking").and_then(Value::as_str) {
+                Some("ceiling") => WhenThinking::Ceiling,
+                _ => WhenThinking::Provider,
+            },
         });
     }
     match agent.get("subagents").and_then(|s| s.get("dynamic")) {

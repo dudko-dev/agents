@@ -263,7 +263,8 @@ fn the_hosts_cap_wins_and_a_thinking_stage_has_none() {
         stage_output_cap(&c, Stage::Executor, 128_000, &none),
         OutputCap {
             tokens: Some(64),
-            derived: false
+            derived: false,
+            thinking: false,
         }
     );
     assert_eq!(
@@ -302,6 +303,7 @@ fn a_cut_call_names_its_cap() {
     let derived = OutputCap {
         tokens: Some(1200),
         derived: true,
+        thinking: false,
     };
     assert_eq!(
         output_cap_notice(derived, Stage::Executor, 128_000, Some("stop")),
@@ -314,6 +316,7 @@ fn a_cut_call_names_its_cap() {
     let set = OutputCap {
         tokens: Some(64),
         derived: false,
+        thinking: false,
     };
     assert_eq!(
         output_cap_notice(set, Stage::Executor, 128_000, Some("length")).unwrap(),
@@ -322,6 +325,7 @@ fn a_cut_call_names_its_cap() {
     let off = OutputCap {
         tokens: None,
         derived: false,
+        thinking: false,
     };
     assert_eq!(
         output_cap_notice(off, Stage::Executor, 128_000, Some("length")),

@@ -433,6 +433,7 @@ pub fn share_subagent_budget(
             max_output_tokens: caps[2],
             max_reasoning_tokens: caps[3],
             per_call: None,
+            when_thinking: Default::default(),
         },
         max_tool_calls,
         max_iterations: iterations.max(1),
@@ -580,6 +581,7 @@ fn merge_limits(base: Option<TokenLimits>, over: TokenLimits) -> TokenLimits {
         max_reasoning_tokens: over.max_reasoning_tokens.or(base.max_reasoning_tokens),
         max_total_tokens: over.max_total_tokens.or(base.max_total_tokens),
         per_call: base.per_call,
+        when_thinking: base.when_thinking,
     }
 }
 

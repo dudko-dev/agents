@@ -770,6 +770,27 @@ struct Loose {
     next: usize,
 }
 
+/// [`JournalScope::after_replay`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AfterReplay {
+    /// The same request again: the call was made again.
+    Again,
+    /// Another request.
+    Other,
+    /// No model call: the attempt ended at that reply.
+    Nothing,
+}
+
+/// Where the last model call was, and what it asked.
+#[derive(Debug, Clone)]
+struct LastCall {
+    base: String,
+    n: usize,
+    stage: &'static str,
+    hash: String,
+    replayed: bool,
+}
+
 #[derive(Default)]
 struct State {
     segment: String,
@@ -781,6 +802,8 @@ struct State {
     /// Tool calls of the model responses seen, by tool-call id, until they run.
     calls: HashMap<String, Arc<CallRef>>,
     loose: Option<Loose>,
+    /// The last model call of this scope's own (not one made inside a tool call).
+    last: Option<LastCall>,
     /// A call of the current round is pending: the run parks at the end of the round.
     pending_round: bool,
     parked: bool,
@@ -1265,6 +1288,33 @@ impl JournalScope {
         Error::RunParked
     }
 
+    /// What the record holds after the last model call, when that one was replayed; `None` for
+    /// a live call. Read where a call is made again because a default output cap cut it off: on
+    /// a resume the record decides, not what the agent has learnt since about the stage.
+    pub(crate) fn after_replay(&self) -> Option<AfterReplay> {
+        let s = self.state.lock().unwrap();
+        let last = s.last.as_ref().filter(|l| l.replayed)?;
+        let next = format!("{}{}", last.base, last.n + 1);
+        let mut models = self
+            .session
+            .by_position
+            .get(&next)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| match e {
+                JournalEntry::Model(m) => Some(m),
+                _ => None,
+            })
+            .peekable();
+        Some(if models.peek().is_none() {
+            AfterReplay::Nothing
+        } else if models.any(|m| m.stage == last.stage && m.hash == last.hash) {
+            AfterReplay::Again
+        } else {
+            AfterReplay::Other
+        })
+    }
+
     /// The step's tool loop ended: if a call of its last round is pending, the run parks now.
     pub(crate) fn round_end(&self) -> Result<()> {
         if self.state.lock().unwrap().pending_round {
@@ -1357,6 +1407,13 @@ impl JournalScope {
         if at.inside {
             return;
         }
+        s.last = Some(LastCall {
+            base: at.base.clone(),
+            n: at.n,
+            stage: at.stage,
+            hash: at.hash.clone(),
+            replayed: replay,
+        });
         s.loose = ids.is_empty().then(|| Loose {
             position: at.position.clone(),
             parent: entry_id.to_string(),
@@ -1949,6 +2006,48 @@ mod tests {
                 CancellationToken::new(),
             )),
             inside: None,
+        }
+    }
+
+    /// A resume decides "was this call made again" from the record alone.
+    #[tokio::test]
+    async fn a_replayed_call_says_whether_it_was_made_again() {
+        let ask = |text: &str| CallOptions {
+            messages: vec![ModelMessage::user(text)],
+            ..Default::default()
+        };
+        let journal = Arc::new(Journal::default());
+        let live = journaled(&journal);
+        // Made again (the same request twice), then another request.
+        for text in ["step", "step", "other"] {
+            let mut stream = live.do_stream(ask(text)).await.unwrap();
+            while stream.next().await.is_some() {}
+            assert_eq!(live.scope.after_replay(), None, "a live call");
+        }
+        let entries: Vec<JournalEntry> = journal
+            .kept
+            .entries("run")
+            .into_iter()
+            .map(|v| serde_json::from_value(v).unwrap())
+            .collect();
+        let replay = JournaledModel {
+            scope: Arc::new(JournalScope::new(
+                journal.clone(),
+                "run",
+                2,
+                entries,
+                CancellationToken::new(),
+            )),
+            ..live
+        };
+        for (text, then) in [
+            ("step", AfterReplay::Again),
+            ("step", AfterReplay::Other),
+            ("other", AfterReplay::Nothing),
+        ] {
+            let mut stream = replay.do_stream(ask(text)).await.unwrap();
+            while stream.next().await.is_some() {}
+            assert_eq!(replay.scope.after_replay(), Some(then), "{text}");
         }
     }
 

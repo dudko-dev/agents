@@ -12,6 +12,19 @@ pub struct PerCallLimits {
     pub synthesizer: Option<u32>,
 }
 
+/// The output cap of a stage that thinks when nothing sets one (`per_call`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WhenThinking {
+    /// None is sent: the provider's own limit applies - right for the cloud providers, whose
+    /// limit is the model's.
+    #[default]
+    Provider,
+    /// The largest default cap of the stage is sent - for servers whose own default is small
+    /// (some answer 256 tokens when asked for no limit), where "no cap" would cut a thinking
+    /// model off sooner than the default cap did.
+    Ceiling,
+}
+
 /// Caps of a whole run. A missing cap does not limit.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TokenLimits {
@@ -20,6 +33,8 @@ pub struct TokenLimits {
     pub max_total_tokens: Option<u64>,
     pub max_reasoning_tokens: Option<u64>,
     pub per_call: Option<PerCallLimits>,
+    /// Not a cap of the run: what one call of a stage that thinks is asked for.
+    pub when_thinking: WhenThinking,
 }
 
 /// The cap a run went over.

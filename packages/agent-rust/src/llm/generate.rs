@@ -194,13 +194,36 @@ pub async fn generate_structured(
     schema: &Value,
     name: &str,
 ) -> Result<StructuredResult> {
+    generate_structured_seen(model, options, schema, name)
+        .await
+        .0
+}
+
+/// [`generate_structured`], and whether the reply shows the model reasoned: reasoning text came
+/// back, or nothing was written. A server may report no reasoning tokens for either.
+pub(crate) async fn generate_structured_seen(
+    model: &dyn LanguageModel,
+    options: &GenerateOptions,
+    schema: &Value,
+    name: &str,
+) -> (Result<StructuredResult>, bool) {
     let mut call = call_options(options);
     call.response_format = Some(JsonResponseFormat {
         schema: schema.clone(),
         name: name.to_string(),
         description: None,
     });
-    let r = guarded(&options.cancel, options.timeout_ms, model.do_generate(call)).await?;
+    match guarded(&options.cancel, options.timeout_ms, model.do_generate(call)).await {
+        Ok(r) => {
+            let reasoned = !r.reasoning.is_empty() || r.text.trim().is_empty();
+            (object_of(r, schema), reasoned)
+        }
+        Err(err) => (Err(err), false),
+    }
+}
+
+/// The reply's object, checked against `schema`.
+fn object_of(r: ModelResponse, schema: &Value) -> Result<StructuredResult> {
     let fail = |what: &str| Error::NoObjectGenerated {
         message: format!("No object generated: {what}"),
         usage: Box::new(r.usage),

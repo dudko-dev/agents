@@ -136,6 +136,8 @@ pub struct ToolLoopResult {
     /// The loop ended because `should_stop` said so.
     pub stopped_by_budget: bool,
     pub finish_reason: Option<FinishReason>,
+    /// An answer carried reasoning text, whether or not the usage counts its tokens.
+    pub reasoned: bool,
 }
 
 fn active_of(o: &ToolLoopOptions<'_>) -> Option<Vec<String>> {
@@ -252,6 +254,7 @@ async fn run_native(
         usage: Usage::default(),
         stopped_by_budget: false,
         finish_reason: None,
+        reasoned: false,
     };
     for round in 1..=o.max_steps.max(1) {
         if o.cancel.is_cancelled() {
@@ -311,6 +314,7 @@ async fn run_native(
             out.usage.add(&usage);
         }
         out.text.push_str(&round_text);
+        out.reasoned |= !reasoning.is_empty();
         let mut parsed: Vec<Parsed> = vec![];
         for c in calls {
             let text = if c.input_text.is_empty() {
@@ -588,6 +592,7 @@ async fn run_prompted(
         usage: Usage::default(),
         stopped_by_budget: false,
         finish_reason: None,
+        reasoned: false,
     };
     let mut seen = std::collections::HashSet::new();
     for round in 1..=max_rounds {
@@ -614,6 +619,7 @@ async fn run_prompted(
             .await?;
         out.usage.add(&result.usage);
         out.finish_reason = Some(result.finish_reason);
+        out.reasoned |= !result.reasoning.is_empty();
         let parsed = parse_executor_response(&result.text);
         out.text = parsed.reply.clone();
         if parsed.reply.contains(BLOCKER_TOKEN) || parsed.actions.is_empty() {
