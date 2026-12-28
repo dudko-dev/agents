@@ -24,12 +24,9 @@ void main() {
     ];
     expect([for (final (title, _) in bar) title], ['AI Agent', 'Chat', 'Window', 'Help']);
     for (final (i, (_, items)) in bar.indexed) {
-      // What the system adds by itself, or the app keeps hidden, is not in the description.
+      // Nothing the system adds by itself either (AutoFill, Dictation, Emoji & Symbols).
       expect(
-        [
-          for (final item in items)
-            if (item['hidden'] != true) item['line'] == true ? '-' : item['title'],
-        ],
+        [for (final item in items) item['line'] == true ? '-' : item['title']],
         [
           for (final item in menus[i]['items']! as List<MacMenuItem>)
             item.isEmpty ? '-' : item['title'],
@@ -41,9 +38,12 @@ void main() {
     expect(named('Stop')['enabled'], false);
     expect(named('New Chat'), containsPair('key', 'n'));
     expect(named('Quit AI Agent'), containsPair('action', 'terminate:'));
-    expect([
-      for (final item in bar.last.$2)
-        if (item['hidden'] == true) item['action'],
-    ], containsAll(['undo:', 'redo:', 'cut:', 'copy:', 'paste:', 'selectAll:', 'hide:']));
+    // The editing keys have no item, and work: a web view and the file dialogs need them.
+    Future<bool?> takes(String key, int code) =>
+        channel.invokeMethod<bool>('press', {'key': key, 'code': code});
+    for (final (key, code) in [('z', 6), ('x', 7), ('c', 8), ('v', 9), ('a', 0)]) {
+      expect(await takes(key, code), true, reason: key);
+    }
+    expect(await takes('j', 38), false);
   });
 }
