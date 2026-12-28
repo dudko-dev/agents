@@ -61,7 +61,7 @@
       "cache": false
     },
     "flutter:build-linux": {
-      "command": "flutter build linux",
+      "command": "flutter build linux && tool/check_linux_unwind.sh build/linux/x64/release/bundle",
       "options": { "cwd": "apps/app-flutter" },
       "dependsOn": ["flutter:get"],
       "cache": false

@@ -20,6 +20,14 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+#
+# libgcc_s comes before Flutter's engine: libflutter_linux_gtk.so exports some of LLVM's _Unwind_*
+# functions (_Unwind_RaiseException among them), and the first library that has a name wins for
+# every other one. With the engine first, a C++ exception that a plugin or llama.cpp throws and
+# catches ended the app ("terminate called recursively") - at the start already on a computer with
+# no keyring. tool/check_linux_unwind.sh holds a build to it.
+target_link_libraries(${BINARY_NAME} PRIVATE
+  "-Wl,--push-state,--no-as-needed" gcc_s "-Wl,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
