@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AI Agent
+Comment=AI Agent by dudko.dev
+# Set Exec to the full path of ai_agent in the folder you unpacked (README, "Desktop downloads").
+# The file's name is the app's id, so the desktop gives its window this entry and icon.
+Exec=ai_agent
+Icon=dev.dudko.agent
+Terminal=false
+Categories=Utility;
+StartupWMClass=dev.dudko.agent

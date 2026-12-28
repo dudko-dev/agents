@@ -32,6 +32,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - More for the Dart agent: [dudko_agent_sqlite](${SITE}/docs/dart/sqlite/) (SQL tools), [dudko_agent_quickjs](${SITE}/docs/dart/quickjs/) (run_js on the Dart VM) and [dudko_agent_flutter_llamadart](${SITE}/docs/flutter/llamadart/) (a model on the device).
 - [Rust agent](${SITE}/docs/rust/): the dudko-agent crate, with an HTTP + SSE gateway.
 - [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
+- [Desktop downloads](${SITE}/download/): AI Agent by dudko.dev for macOS, Windows and Linux, with sizes and SHA-256 checksums.
 - [Help for the mobile app](${SITE}/help/): how to use AI Agent by dudko.dev on Android and iOS - connecting a provider, tasks, files, voice, settings, MCP servers, your data.
 - [Terms of use](${SITE}/terms/) · [Privacy policy](${SITE}/privacy/) · [License](${SITE}/license/) · [Contact](${SITE}/contact/) · [Support the project](${SITE}/support/)`
 

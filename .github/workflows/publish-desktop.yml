@@ -1,0 +1,437 @@
+name: Publish desktop downloads
+
+# Builds apps/app-flutter for macOS (Developer ID), Windows and Linux - the downloads outside the
+# stores, so no STORE define - and publishes them to the R2 bucket https://agent.dudko.dev serves
+# them from (/api/version, /builds/; the /download/ page and the app's updater read them). The
+# store builds are flutter-release.yml's.
+#
+# By hand only, from main. The version is apps/app-flutter/pubspec.yaml's: bump it (its own PR),
+# merge, run this with all three platforms. A published file is never replaced. If the publish job
+# fails, "Re-run failed jobs" reuses the files already built. One-time setup (the bucket, the
+# token, the certificate): apps/app-flutter/README.md, "Desktop downloads".
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: 'Build macOS (signed with Developer ID and notarized)'
+        type: boolean
+        default: true
+      windows:
+        description: 'Build Windows'
+        type: boolean
+        default: true
+      linux:
+        description: 'Build Linux'
+        type: boolean
+        default: true
+      dry_run:
+        description: 'Build and sign, but upload nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-desktop
+  cancel-in-progress: false
+
+env:
+  # The pin is apps/app-flutter/flutter-sdk.json: bump this with it -
+  # apps/site/tests/app-flutter.test.ts fails while they differ.
+  FLUTTER_VERSION: 3.50.2
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  # The version, and every reason not to publish that is known before anything is built.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Version and platforms
+        id: plan
+        env:
+          MACOS: ${{ inputs.macos }}
+          WINDOWS: ${{ inputs.windows }}
+          LINUX: ${{ inputs.linux }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          platforms=''
+          if [ "$MACOS" = true ]; then platforms+='macos,'; fi
+          if [ "$WINDOWS" = true ]; then platforms+='windows,'; fi
+          if [ "$LINUX" = true ]; then platforms+='linux,'; fi
+          args=(--plan "$platforms")
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          node .github/scripts/desktop-publish.mjs "${args[@]}"
+
+  linux:
+    name: Linux (x64)
+    needs: plan
+    if: inputs.linux
+    # Pinned, not -latest: the runner's glibc is the oldest system the build runs on.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        working-directory: apps/app-flutter
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: ./.github/actions/flutter-sdk
+      - name: Install the Linux desktop toolchain
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - run: flutter pub get
+      - run: flutter build linux --release --build-number="$BUILD_NUMBER"
+      - name: Package
+        run: |
+          set -euo pipefail
+          bundle=build/linux/x64/release/bundle
+          install -m 644 linux/packaging/dev.dudko.agent.desktop "$bundle/"
+          install -m 644 linux/runner/resources/app_icon.png "$bundle/dev.dudko.agent.png"
+          # The root is what the app's updater accepts (lib/update/): anything else there would
+          # stop the next update.
+          got="$(find "$bundle" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort | paste -sd ' ' -)"
+          if [ "$got" != 'ai_agent data dev.dudko.agent.desktop dev.dudko.agent.png lib' ]; then
+            echo "::error::Unexpected files at the bundle's root: $got"
+            exit 1
+          fi
+          # What the download page promises (glibc 2.38 or newer), held to what the libraries ask.
+          glibc="$(find "$bundle" -type f \( -name ai_agent -o -name '*.so*' \) -exec objdump -T {} + \
+            | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1)"
+          echo "The build needs $glibc." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(printf '%s\n' "$glibc" GLIBC_2.38 | sort -V | tail -n 1)" != GLIBC_2.38 ]; then
+            echo "::error::The build needs $glibc, newer than the GLIBC_2.38 the download page and the README name."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          tar -C "$bundle" --owner=0 --group=0 --numeric-owner --sort=name \
+            -czf "$RUNNER_TEMP/out/ai-agent-$VERSION-linux.tar.gz" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-linux
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  windows:
+    name: Windows (x64)
+    needs: plan
+    if: inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        working-directory: apps/app-flutter
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          curl -sSfL --retry 3 -o flutter.zip "$base/windows/flutter_windows_${FLUTTER_VERSION}-stable.zip"
+          7z x flutter.zip -bso0 -bsp0 && rm flutter.zip
+          git config --global --add safe.directory '*'
+          git config --global core.longpaths true
+          cygpath -w "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter --disable-analytics && flutter pub get
+      - run: flutter build windows --release --build-number="$BUILD_NUMBER"
+      # A Windows without the Visual C++ redistributable must start the app: the runtime's DLLs
+      # go beside it, from the Visual Studio that built it.
+      - name: Visual C++ runtime beside the app
+        run: |
+          set -euo pipefail
+          vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          vs="$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | tr -d '\r')"
+          node ../../.github/scripts/desktop-windows.mjs build/windows/x64/runner/Release "$vs/VC/Redist/MSVC"
+      # The build is NOT code signed (SmartScreen warns; the download page says so). Signing goes
+      # here, before the zip: sign ai_agent.exe and the bundle's DLLs, and give this job
+      # `environment: release` for the certificate or the signing service's credentials.
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          cd build/windows/x64/runner/Release
+          7z a -tzip -mx=9 "$RUNNER_TEMP/out/ai-agent-$VERSION-windows.zip" '*'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-windows
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  macos:
+    name: macOS (Developer ID)
+    needs: plan
+    if: inputs.macos
+    runs-on: macos-latest
+    timeout-minutes: 90
+    # The Developer ID certificate is this environment's.
+    environment: release
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      APP: build/macos/Build/Products/Release/AI Agent.app
+    defaults:
+      run:
+        working-directory: apps/app-flutter
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # All or nothing, before anything is built: an unsigned or unnotarized app is never made.
+      - name: Signing secrets
+        env:
+          SET_DEVELOPER_ID_CERTIFICATE_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 != '' }}
+          SET_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD != '' }}
+          SET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          SET_APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
+          SET_APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+          SET_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in DEVELOPER_ID_CERTIFICATE_P12 DEVELOPER_ID_CERTIFICATE_PASSWORD APPLE_TEAM_ID \
+            APP_STORE_CONNECT_API_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
+            flag="SET_$name"
+            if [ "${!flag}" != true ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::The macOS download is signed and notarized or not built at all. Missing secrets: ${missing[*]} (apps/app-flutter/README.md, 'Desktop downloads')."
+            exit 1
+          fi
+      - name: Newest stable Xcode
+        run: |
+          set -euo pipefail
+          newest="$(printf '%s\n' /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          arch=""
+          if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+          curl -sSfL --retry 3 -o flutter.zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+          unzip -q flutter.zip && rm flutter.zip
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      # ONNX Runtime, which the Xcode project downloads and checks (tool/ort_apple.sh).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/dudko-agents/onnxruntime
+          key: onnxruntime-apple-${{ hashFiles('apps/app-flutter/tool/ort_apple.sh') }}
+      - run: flutter --disable-analytics && flutter pub get
+      - run: flutter build macos --release --build-number="$BUILD_NUMBER"
+
+      # Intel Macs too: everything but ONNX Runtime (Microsoft ships it for Apple silicon only; the
+      # app does without it on Intel) must hold both processors' code.
+      - name: Both processors
+        run: |
+          set -euo pipefail
+          thin=0
+          while IFS= read -r -d '' file; do
+            file -b "$file" | grep -q 'Mach-O' || continue
+            archs="$(lipo -archs "$file")"
+            echo "${file#"$APP/"}: $archs"
+            case "$file" in */libonnxruntime*.dylib) continue ;; esac
+            case "$archs" in
+              *x86_64*arm64* | *arm64*x86_64*) ;;
+              *)
+                echo "::error::${file#"$APP/"} holds $archs only."
+                thin=1
+                ;;
+            esac
+          done < <(find "$APP/Contents" -type f -print0)
+          exit "$thin"
+
+      # The certificate into a keychain of this run (its password random, never stored). "Clean
+      # up" at the end removes it.
+      - name: Certificate
+        env:
+          DEVELOPER_ID_CERTIFICATE_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 }}
+          DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/developer-id.keychain-db"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          existing=()
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"; line="${line#\"}"; line="${line%\"}"
+            [ -n "$line" ] && existing+=("$line")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" ${existing[@]+"${existing[@]}"}
+          p12="$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$DEVELOPER_ID_CERTIFICATE_P12" | tr -d '\r\n ' | base64 --decode > "$p12"
+          security import "$p12" -k "$keychain" -f pkcs12 -P "$DEVELOPER_ID_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          identity="$(security find-identity -v -p codesigning "$keychain" \
+            | grep '"Developer ID Application: ' | awk '{ print $2 }' | head -n 1 || true)"
+          if [ -z "$identity" ]; then
+            echo "::error::DEVELOPER_ID_CERTIFICATE_P12 holds no valid \"Developer ID Application\" identity."
+            exit 1
+          fi
+          echo "IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      # Hardened runtime, inside out: every Mach-O file, then the bundles from the deepest, then
+      # the app with macos/Runner/DeveloperID.entitlements - no sandbox (the app replaces itself
+      # when it updates) and nothing that needs a provisioning profile.
+      - name: Sign
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          sign() { codesign --force --options runtime --timestamp --keychain "$KEYCHAIN" --sign "$IDENTITY" "$@"; }
+          main="$APP/Contents/MacOS/AI Agent"
+          while IFS= read -r -d '' file; do
+            [ "$file" != "$main" ] || continue
+            if file -b "$file" | grep -q 'Mach-O'; then sign "$file"; fi
+          done < <(find "$APP/Contents" -type f -print0)
+          while IFS= read -r nested; do
+            # A resource bundle without an Info.plist is no bundle to codesign: the app's
+            # signature seals it as a resource.
+            case "$nested" in
+              *.bundle) [ -e "$nested/Contents/Info.plist" ] || [ -e "$nested/Info.plist" ] || continue ;;
+            esac
+            sign "$nested"
+          done < <(find "$APP/Contents" -type d \( -name '*.framework' -o -name '*.bundle' -o -name '*.xpc' -o -name '*.appex' -o -name '*.app' \) \
+            | awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2-)
+          sign --entitlements macos/Runner/DeveloperID.entitlements "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          if [ -e "$APP/Contents/embedded.provisionprofile" ]; then
+            echo "::error::The app carries a provisioning profile."
+            exit 1
+          fi
+          codesign -d --entitlements - --xml "$APP" 2> /dev/null; echo
+          if codesign -d --entitlements - --xml "$APP" 2> /dev/null | grep -qE 'app-sandbox|keychain-access-groups|associated-domains'; then
+            echo "::error::The signed app claims the sandbox or an entitlement that needs a profile."
+            exit 1
+          fi
+          details="$(codesign -d --verbose=4 "$APP" 2>&1)"
+          if ! grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$details"; then
+            echo "::error::The certificate is not of the team APPLE_TEAM_ID."
+            exit 1
+          fi
+
+      - name: Notarize and staple
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/notary.p8"
+          (umask 077 && printf '%s\n' "$APP_STORE_CONNECT_API_KEY_P8" > "$key")
+          auth=(--key "$key" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          result="$RUNNER_TEMP/notary.json"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" "${auth[@]}" \
+            --wait --timeout 60m --output-format json > "$result" || true
+          cat "$result"; echo
+          status="$(jq -r '.status // empty' "$result" || true)"
+          if [ "$status" != Accepted ]; then
+            id="$(jq -r '.id // empty' "$result" || true)"
+            if [ -n "$id" ]; then xcrun notarytool log "$id" "${auth[@]}" || true; fi
+            echo "::error::Apple did not notarize the app (status: ${status:-none})."
+            exit 1
+          fi
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+
+      # Zipped without extra attributes, then unpacked and assessed as a person's Mac would.
+      - name: Package and assess
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/unpacked"
+          zip="$RUNNER_TEMP/out/ai-agent-$VERSION-macos.zip"
+          ditto -c -k --keepParent --norsrc --noextattr --noqtn "$APP" "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/unpacked"
+          unpacked="$RUNNER_TEMP/unpacked/AI Agent.app"
+          codesign --verify --deep --strict "$unpacked"
+          xcrun stapler validate "$unpacked"
+          if ! assessed="$(spctl --assess --type execute --verbose=4 "$unpacked" 2>&1)"; then
+            echo "$assessed"
+            exit 1
+          fi
+          echo "$assessed"
+          if ! grep -q 'source=Notarized Developer ID' <<< "$assessed"; then
+            echo "::error::Gatekeeper does not see a notarized Developer ID app."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-macos
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/developer-id.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
+
+  # The only job with the Cloudflare token. It runs when every chosen platform was built.
+  publish:
+    name: Publish to R2
+    needs: [plan, linux, windows, macos]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/builds
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=(--dir "$RUNNER_TEMP/builds")
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          node .github/scripts/desktop-publish.mjs "${args[@]}"
