@@ -1,7 +1,14 @@
 import { streamText } from 'ai'
 import { actionEffectsNote } from './action-record.ts'
-import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
+import {
+  observeReasoning,
+  outputCapNotice,
+  stageCallOptions,
+  stageOutputCap,
+} from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
+import { modelCallReplayed } from './journal.ts'
+import { resolveLimits } from './limits.ts'
 import { buildSynthesizerUserPrompt, composeSynthesizerSystem } from './prompts.ts'
 import { stageModel } from './shared-limits.ts'
 import { stageEmitsThoughts } from './thinking.ts'
@@ -19,7 +26,7 @@ export const synthesizeAnswer = async (
 ): Promise<string> =>
   withSpan('agent.synthesize', { [ATTR.PHASE]: 'synthesize' }, async (span) => {
     const { text, usage } = await withRetry(
-      () => streamOnce(input, plan, trace, history, ctx, signal),
+      () => answerWithRoom(ctx, () => streamOnce(input, plan, trace, history, ctx, signal)),
       {
         maxRetries: ctx.config.llmMaxRetries ?? 2,
         signal,
@@ -32,6 +39,24 @@ export const synthesizeAnswer = async (
     return text
   })
 
+// A call the default output cap cut off before a word of the answer was shown (a model that
+// reasoned the whole cap away) is made once more, without the cap (call-options.ts). One that
+// showed a part of the answer is not: the reader has it.
+const answerWithRoom = async (
+  ctx: IAgentInternalContext,
+  once: () => ReturnType<typeof streamOnce>,
+): Promise<{ text: string; usage: IUsage }> => {
+  const first = await once()
+  if (!(first.emptyCut && first.byDefaultCap)) {
+    return first
+  }
+  const message = `${first.cut ?? "[synthesizer] the model's output was cut off"} before it wrote anything: repeating the call without the default cap (this stage is not capped for this agent from now on)`
+  ctx.emit({ type: 'log', level: 'warn', message })
+  ctx.emit({ type: 'retry', phase: 'synthesize', attempt: 1, error: message })
+  ctx.emit({ type: 'usage', phase: 'synthesize', usage: first.usage })
+  return once()
+}
+
 const streamOnce = async (
   input: string,
   plan: IPlan,
@@ -39,7 +64,16 @@ const streamOnce = async (
   history: IConversationTurn[] | undefined,
   ctx: IAgentInternalContext,
   signal?: AbortSignal,
-): Promise<{ text: string; usage: IUsage }> => {
+): Promise<{
+  text: string
+  usage: IUsage
+  // The notice of a call its cap cut off.
+  cut: string | undefined
+  // Cut off with not a word of the answer.
+  emptyCut: boolean
+  byDefaultCap: boolean
+}> => {
+  const cap = stageOutputCap(ctx.config, 'synthesizer')
   const call = stageCallOptions(
     ctx.config,
     'synthesizer',
@@ -71,14 +105,18 @@ const streamOnce = async (
     abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
   })
 
+  let reasoned = false
   for await (const part of result.fullStream) {
     if (part.type === 'text-delta') {
       if (part.text) {
         ctx.emit({ type: 'final.text-delta', delta: part.text })
       }
     } else if (part.type === 'reasoning-delta') {
-      if (part.text && emitThoughts) {
-        ctx.emit({ type: 'final.reasoning-delta', delta: part.text })
+      if (part.text) {
+        reasoned = true
+        if (emitThoughts) {
+          ctx.emit({ type: 'final.reasoning-delta', delta: part.text })
+        }
       }
     } else if (part.type === 'error') {
       const error = part.error
@@ -95,12 +133,23 @@ const streamOnce = async (
   if (cut) {
     ctx.emit({ type: 'log', level: 'warn', message: cut })
   }
+  const emptyCut = text.trim() === '' && finishReason === 'length'
   // A model seen to reason here has no default cap from the next answer on (call-options.ts).
   observeReasoning(
     ctx.config,
     'synthesizer',
     finishReason,
     normalizeUsage(rawUsage).reasoningTokens,
+    reasoned || emptyCut,
   )
-  return { text, usage: normalizeUsage(rawUsage) }
+  return {
+    text,
+    usage: normalizeUsage(rawUsage),
+    cut,
+    emptyCut,
+    // As in the executor: a replayed call (persistence.journal) is judged as it was when made.
+    byDefaultCap:
+      (cap.derived && cap.tokens !== undefined) ||
+      (modelCallReplayed() && resolveLimits(ctx.config).perCall?.synthesizer === undefined),
+  }
 }

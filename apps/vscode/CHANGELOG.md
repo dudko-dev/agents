@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A thinking model on your own OpenAI-compatible server gets room to answer.** A call that ran
+  out of room before a word was written is made again, and such a model is now asked for a larger
+  limit instead of the server's own, which can be small. If your server then refuses a request as
+  too long, set `dudkoAgent.model.contextWindow` to the window it really gives.
+- A turn whose every step was cut off says so, instead of answering "Step produced no output".
+
 ## 1.5.2 / 2026-12-25
 
 - The line under an answer ("in 12k · out 456") is in the chat's language, not always in English.

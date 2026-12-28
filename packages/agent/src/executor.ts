@@ -10,9 +10,14 @@ import { resolvePromptCaching, withRollingBreakpoint } from './caching.ts'
 import { resolveCompaction } from './compaction.ts'
 import { createToolResultClearer } from './context-editing.ts'
 import { createSignedThinkingGuard, isManualThinking } from './preserved-thinking.ts'
-import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
+import {
+  observeReasoning,
+  outputCapNotice,
+  stageCallOptions,
+  stageOutputCap,
+} from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
-import { isPendingToolOutput, journalRoundEnd } from './journal.ts'
+import { isPendingToolOutput, journalRoundEnd, modelCallReplayed } from './journal.ts'
 import { generatedPicturesOf } from './media.ts'
 import {
   closeGeneratedPictures,
@@ -348,22 +353,20 @@ const runOnce = async (
     })
   }
 
-  const call = stageCallOptions(
-    ctx.config,
-    'executor',
-    composeExecutorSystem({
-      domain: ctx.config.systemPrompt,
-      skills: ctx.skills,
-      activeSkills: run?.activeSkills,
-      searchMode: Boolean(active),
-      toolCount: ctx.toolCatalog.length,
-      ...(ctx.learning?.nudge ? { learning: { fetch: Boolean(ctx.tools[WEB_FETCH_TOOL]) } } : {}),
-      ...(ctx.sandbox ? { sandbox: ctx.sandbox } : {}),
-      ...(ctx.subagents ? { subagents: ctx.subagents } : {}),
-      ...(ctx.askUser ? { askUser: true as const } : {}),
-      ...(ctx.mcpInstructions ? { mcpInstructions: ctx.mcpInstructions } : {}),
-    }),
-  )
+  const system = composeExecutorSystem({
+    domain: ctx.config.systemPrompt,
+    skills: ctx.skills,
+    activeSkills: run?.activeSkills,
+    searchMode: Boolean(active),
+    toolCount: ctx.toolCatalog.length,
+    ...(ctx.learning?.nudge ? { learning: { fetch: Boolean(ctx.tools[WEB_FETCH_TOOL]) } } : {}),
+    ...(ctx.sandbox ? { sandbox: ctx.sandbox } : {}),
+    ...(ctx.subagents ? { subagents: ctx.subagents } : {}),
+    ...(ctx.askUser ? { askUser: true as const } : {}),
+    ...(ctx.mcpInstructions ? { mcpInstructions: ctx.mcpInstructions } : {}),
+  })
+  // Built when a call is made: one the default cap cut off is made again without it.
+  const stageOptions = () => stageCallOptions(ctx.config, 'executor', system)
   const emitThoughts = stageEmitsThoughts(ctx.config, 'executor')
   const view = run ? { summary: run.traceSummary, upTo: run.traceSummaryUpTo } : undefined
 
@@ -375,7 +378,7 @@ const runOnce = async (
   // Anthropic's manual thinking: the turn being continued must start with its thinking block, so
   // the step's history stays append-only - no stubs, no picture taken out, the tools as they were
   // at its start (preserved-thinking.ts).
-  const appendOnly = isManualThinking(call.providerOptions)
+  const appendOnly = isManualThinking(stageOptions().providerOptions)
   const clear =
     compaction.clearToolResultsAfterTokens > 0 && !appendOnly
       ? createToolResultClearer(
@@ -431,7 +434,12 @@ const runOnce = async (
   // The step's time limit, on the run's clock: it does not run while a tool call of the step
   // waits for a person (a tool approval, an MCP elicitation) - see wait-clock.ts.
   const deadline = deadlineSignal(run?.clock, signal, ctx.config.llmTimeoutMs ?? 0)
-  try {
+  // One call of the step's tool loop.
+  const once = async () => {
+    const cap = stageOutputCap(ctx.config, 'executor')
+    const options = stageOptions()
+    let reasoned = false
+    let called = false
     const result = streamText({
       model: stageModel(ctx, 'executor', stepModel),
       tools,
@@ -474,7 +482,7 @@ const runOnce = async (
           }
         : {}),
       stopWhen,
-      ...call,
+      ...options,
       prompt: step.direct
         ? buildDirectStepPrompt(
             input,
@@ -507,11 +515,15 @@ const runOnce = async (
           }
           break
         case 'reasoning-delta':
-          if (part.text && emitThoughts) {
-            ctx.emit({ type: 'step.reasoning-delta', step, delta: part.text })
+          if (part.text) {
+            reasoned = true
+            if (emitThoughts) {
+              ctx.emit({ type: 'step.reasoning-delta', step, delta: part.text })
+            }
           }
           break
         case 'tool-call': {
+          called = true
           const sanitizedInput = await sanitizeForEvent(ctx, part.toolName, part.input)
           toolInputs.set(part.toolCallId, { name: part.toolName, input: sanitizedInput })
           ctx.emit({ type: 'step.tool-call', step, name: part.toolName, input: sanitizedInput })
@@ -577,6 +589,7 @@ const runOnce = async (
       result.usage,
       result.finishReason,
     ])
+    const replayed = modelCallReplayed()
     // persistence.journal: a call of the last round is pending - the run parks here.
     journalRoundEnd()
     const cut = outputCapNotice(ctx.config, 'executor', finishReason)
@@ -584,10 +597,44 @@ const runOnce = async (
       ctx.emit({ type: 'log', level: 'warn', message: cut })
     }
     // A model seen to reason here (one that thinks by default) has no default cap from the next
-    // step on: the rule of a stage that thinks. A step is not repeated - its tools may have run.
-    if (usage) {
-      observeReasoning(ctx.config, 'executor', finishReason, normalizeUsage(usage).reasoningTokens)
+    // call on: the rule of a stage that thinks. `silent`: not a word and no tool call.
+    const silent = text.trim() === '' && !called && toolCalls.length === 0
+    const emptyCut = silent && finishReason === 'length'
+    observeReasoning(
+      ctx.config,
+      'executor',
+      finishReason,
+      usage ? normalizeUsage(usage).reasoningTokens : undefined,
+      reasoned || emptyCut,
+    )
+    return {
+      text,
+      usage,
+      finishReason,
+      cut,
+      emptyCut,
+      // A replayed call is judged as it was when made: this agent may have learnt since that
+      // the stage thinks, and the call made again is in the journal too.
+      byDefaultCap:
+        (cap.derived && cap.tokens !== undefined) ||
+        (replayed && resolveLimits(ctx.config).perCall?.executor === undefined),
     }
+  }
+
+  try {
+    let last = await once()
+    // A step whose tools may have run is not repeated. One the DEFAULT cap cut off before it
+    // wrote a word or called a tool did nothing: it is made once more, without the cap.
+    if (last.emptyCut && last.byDefaultCap) {
+      const message = `${last.cut ?? "[executor] the model's output was cut off"} before it wrote anything: repeating the step without the default cap (this stage is not capped for this agent from now on)`
+      ctx.emit({ type: 'log', level: 'warn', message })
+      ctx.emit({ type: 'retry', phase: 'execute', attempt: 1, error: message })
+      if (last.usage) {
+        ctx.emit({ type: 'usage', phase: 'execute', usage: normalizeUsage(last.usage) })
+      }
+      last = await once()
+    }
+    const { text, usage, finishReason } = last
     const { summary: cleaned, blocked } = splitBlockerSentinel(text.trim())
     const summary =
       cleaned.length > 0

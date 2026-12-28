@@ -41,11 +41,17 @@ export const OUTPUT_CAP_SHARES: Record<
   synthesizer: { num: 1, den: 32, min: 1_024, max: 16_000 },
 }
 
+// The window `whenThinking: 'ceiling'` assumes when the host names none. Not the 128k default: a
+// person's own server often gives less, and refuses a limit that does not fit its context.
+const UNKNOWN_SERVER_WINDOW_TOKENS = 32_768
+
 export interface IOutputCap {
   // The cap in force; undefined = none (the provider's own maximum applies).
   tokens?: number
   // true when it came from the window, false when the host set it (or turned it off with 0).
   derived: boolean
+  // true when it is the cap of a stage that thinks (`limits.whenThinking: 'ceiling'`).
+  thinking?: true
 }
 
 // The stages of an agent (keyed by its config object) that think with no `thinking` in the
@@ -106,20 +112,24 @@ export const noteStageModels = (
 }
 
 /**
- * Tell the caps what a call of `stage` showed - the same rule as the browser sibling's. A call
- * that spent reasoning tokens marks the stage as one that thinks: from then on it has no default
- * cap for this agent (`stageOutputCap`). Returns true when that very call was cut off
- * (`finishReason: 'length'`) by a DEFAULT cap: the reasoning ate the room the answer needed, and
- * the caller repeats the call once, now without the cap. A cap the host set is the host's: it
- * stays, and the call is not repeated.
+ * Tell the caps what a call of `stage` showed - the same rule as the browser sibling's.
+ * `reasoned`: the answer carried reasoning text, or the call was cut off before it wrote a word.
+ * Servers that return the reasoning as text (`reasoning_content`) often report no reasoning
+ * tokens, and the cap is spent on it all the same. A call that reasoned by either sign marks the
+ * stage as one that thinks: from then on it has no default cap for this agent
+ * (`stageOutputCap`). Returns true when that very call was cut off (`finishReason: 'length'`) by
+ * a DEFAULT cap: the reasoning ate the room the answer needed, and the caller repeats the call
+ * once, now without the cap. A cap the host set is the host's: it stays, and the call is not
+ * repeated.
  */
 export const observeReasoning = (
   config: IAgentConfig,
   stage: AgentStage,
   finishReason: string | undefined,
   reasoningTokens: number | undefined,
+  reasoned = false,
 ): boolean => {
-  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) {
+  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0) && !reasoned) {
     return false
   }
   const cap = stageOutputCap(config, stage)
@@ -135,25 +145,28 @@ export const observeReasoning = (
  * on OpenAI and Gemini the reasoning counts against the cap, so a default sized for the answer
  * alone would leave a thinking model with no room to write it (Anthropic adds the thinking
  * budget on top, but that is the provider's rule, not a portable one). A stage that thinks keeps
- * the provider's own limit unless the host sets one. A stage thinks when the config says so
+ * the provider's own limit unless the host sets one - or, under `limits.whenThinking:
+ * 'ceiling'`, gets the stage's largest default cap. A stage thinks when the config says so
  * (`thinking` / `stageThinking`), when its model reasons by default (`noteStageModels`), or when
  * a call of it was seen to (`observeReasoning`: a model the table does not know).
  */
 export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutputCap => {
-  const set = resolveLimits(config).perCall?.[stage]
+  const limits = resolveLimits(config)
+  const set = limits.perCall?.[stage]
   if (typeof set === 'number' && Number.isFinite(set)) {
     const tokens = positive(set)
     return { ...(tokens ? { tokens } : {}), derived: false }
   }
-  const thinking = resolveThinking(stageThinkingSetting(config, stage))
-  if (thinking.reasoning && thinking.reasoning !== 'none') {
-    return { derived: false }
-  }
-  if (stageReasons(config, stage)) {
-    return { derived: false }
-  }
   const window = resolveCompaction(config.compaction).contextWindowTokens
   const share = OUTPUT_CAP_SHARES[stage]
+  const thinking = resolveThinking(stageThinkingSetting(config, stage))
+  if ((thinking.reasoning && thinking.reasoning !== 'none') || stageReasons(config, stage)) {
+    if (limits.whenThinking !== 'ceiling') {
+      return { derived: false }
+    }
+    const known = positive(config.compaction?.contextWindowTokens) ?? UNKNOWN_SERVER_WINDOW_TOKENS
+    return { tokens: Math.min(share.max, Math.floor(known / 2)), derived: false, thinking: true }
+  }
   const tokens = Math.min(
     Math.max(share.min, Math.min(share.max, Math.floor((window * share.num) / share.den))),
     Math.floor(window / 2),
@@ -176,6 +189,9 @@ export const outputCapNotice = (
   if (!cap.tokens) {
     return undefined
   }
+  if (cap.thinking) {
+    return `[${stage}] the model's output was cut off at ${cap.tokens} tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.${stage} to raise it`
+  }
   return cap.derived
     ? `[${stage}] the model's output was cut off at ${cap.tokens} tokens, the default cap for this stage (a share of the ${resolveCompaction(config.compaction).contextWindowTokens}-token window); raise limits.perCall.${stage}, or set it to 0 for no cap`
     : `[${stage}] the model's output was cut off at limits.perCall.${stage} (${cap.tokens} tokens); raise it`
@@ -194,15 +210,24 @@ export const withCapHint = (err: unknown, config: IAgentConfig, stage: AgentStag
   return err
 }
 
+// Named, so the type parameter below stays on one line: Node 22.13 strips a wrapped one to line
+// breaks between `async` and the parameters, which is a syntax error.
+interface IReasonedCall {
+  usage: ISdkUsageLike | IUsage
+  reasoned?: boolean
+}
+
 /**
  * One structured call of a stage (planner, replanner, a pipeline's route call), with room to
  * reason: when the stage's default output cap cut it off while the model was reasoning (a model
  * that thinks by default - nothing in the config says so), the call is made ONCE more, without
- * the cap. `run` must build its options when called (`stageCallOptions` then leaves the cap
- * out). `onCut` is told the error and what the cut attempt cost, before the second call. Any
- * other failure is thrown as it is (with the cap's notice in its message, as before).
+ * the cap. A call counts as reasoning when its usage reports reasoning tokens, when reasoning
+ * text came back, or when it was cut off with no text at all (`observeReasoning`). `run` must
+ * build its options when called (`stageCallOptions` then leaves the cap out). `onCut` is told
+ * the error and what the cut attempt cost, before the second call. Any other failure is thrown
+ * as it is (with the cap's notice in its message, as before).
  */
-export const withReasoningRoom = async <T extends { usage: ISdkUsageLike | IUsage }>(
+export const withReasoningRoom = async <T extends IReasonedCall>(
   config: IAgentConfig,
   stage: AgentStage,
   run: () => Promise<T>,
@@ -210,7 +235,13 @@ export const withReasoningRoom = async <T extends { usage: ISdkUsageLike | IUsag
 ): Promise<T> => {
   try {
     const result = await run()
-    observeReasoning(config, stage, undefined, normalizeUsage(result.usage).reasoningTokens)
+    observeReasoning(
+      config,
+      stage,
+      undefined,
+      normalizeUsage(result.usage).reasoningTokens,
+      result.reasoned,
+    )
     return result
   } catch (err) {
     if (!NoObjectGeneratedError.isInstance(err)) {
@@ -219,7 +250,10 @@ export const withReasoningRoom = async <T extends { usage: ISdkUsageLike | IUsag
     // The notice is read BEFORE the stage is marked: afterwards there is no cap to name.
     withCapHint(err, config, stage)
     const wasted = usageOfError(err)
-    if (!observeReasoning(config, stage, err.finishReason, wasted?.reasoningTokens)) {
+    const reasoned =
+      (err as { reasoned?: boolean }).reasoned === true ||
+      (err.finishReason === 'length' && !err.text?.trim())
+    if (!observeReasoning(config, stage, err.finishReason, wasted?.reasoningTokens, reasoned)) {
       throw err
     }
     onCut(err, wasted)

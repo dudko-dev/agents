@@ -15,7 +15,7 @@ import {
   withActionRecord,
   type IActionRecorder,
 } from './action-record.ts'
-import { compactionMaxTokens } from './call-options.ts'
+import { compactionMaxTokens, outputCapNotice } from './call-options.ts'
 import {
   compactHistory,
   estimateTokens,
@@ -30,7 +30,7 @@ import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { portOf, type RunControlPort } from './control.ts'
 import { isReadOnlyTool } from './approval.ts'
 import { runContext } from './context.ts'
-import { executeStepAttempt, sanitizeForEvent } from './executor.ts'
+import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
 import { triageMode, triageRun } from './triage.ts'
@@ -202,10 +202,11 @@ const NO_STEP_WORDS =
 
 // The answer of a run without a synthesizer (config.synthesize: false): what its steps said,
 // in order - the model's own words, never a stock sentence; empty when no step said anything.
+// A note the core adds for the model (a step cut off) is not a word of it.
 // Exported for direct unit testing.
 export const stepsOwnWords = (trace: readonly IStepResult[]): string =>
   trace
-    .map((r) => r.summary.trim())
+    .map((r) => r.summary.replace(CUT_STEP_NOTE, '').trim())
     .filter((t) => t.length > 0 && !NO_STEP_WORDS.test(t))
     .join('\n\n')
 
@@ -1836,6 +1837,24 @@ const runAgentLoopInner = async (
     }
     stepIndex++
     await persistCheckpoint()
+  }
+
+  // Every step was cut off before it wrote a word or called a tool: the run has no answer, and
+  // says why - never the note for the model as if the assistant had said it.
+  const allCut =
+    !orchestrator &&
+    trace.length > 0 &&
+    trace.every(
+      (r) => r.toolCalls.length === 0 && r.summary === `Step produced no output.\n${CUT_STEP_NOTE}`,
+    )
+  if (allCut) {
+    const err = new Error(
+      outputCapNotice(ctx.config, 'executor', 'length') ??
+        "[executor] the model's output was cut off",
+    )
+    proxiedCtx.emit({ type: 'error', error: err, phase: 'execute' })
+    await callPersistence('onRunComplete', stoppedSnapshot('failed', err.message))
+    throw err
   }
 
   let text: string

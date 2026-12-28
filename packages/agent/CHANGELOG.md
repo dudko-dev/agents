@@ -1,3 +1,12 @@
+# Unreleased
+
+### :tada: Enhancements
+- **`limits.whenThinking: 'ceiling'`**: a stage that thinks and has no `limits.perCall` cap of its own is sent that stage's largest default cap (never more than half the context window, taken as 32k when none is set) instead of no limit. It is for a server whose own default is small (some answer 256 tokens when asked for no limit), which cuts a thinking model off mid-answer. The default, `'provider'`, sends no limit, as before. The cut-off notice names the setting
+
+### :bug: Fixes
+- **A thinking model on a server that returns its reasoning as text is given room to answer.** Such a server counts no reasoning tokens, so the default cap stayed on. A call now counts as reasoning when reasoning text came back, or it was cut off with nothing written, too, and one the default cap cut off is made again without it. That now includes an executor step cut off before it wrote a word or called a tool (a `retry` event of phase `'execute'`) and an answer cut off before a word of it (phase `'synthesize'`)
+- **A run whose every step was cut off with nothing said fails with the cap notice** instead of answering "Step produced no output" or a note meant for the model. That note (`CUT_STEP_NOTE`) is no longer part of an answer made of the steps' own words
+
 # 1.11.1 / 2026-12-26
 
 ### :tada: Enhancements
