@@ -415,7 +415,7 @@ and `tool/web_migration_tabs.mjs`, which uses real tabs). The rules above are th
 differs is where the old data is and who else can touch it:
 
 - **There are no files.** Both databases are IndexedDB databases, by name. The old one is
-  sembast_web's, version 2, and the tabs of the _previous release_ hold it open and do not let go
+  sembast*web's, version 2, and the tabs of the \_previous release* hold it open and do not let go
   (sembast_web ignores `versionchange`; verified in Chromium). So **the move starts by shutting
   them out**: it opens the old database at version 3, which waits until every such tab has closed
   it - the "Updating storage" screen says why (`fl.storage.waiting`) - and after which the previous
@@ -1726,8 +1726,9 @@ workflow with all three platforms. `dry_run` builds, signs and notarizes, and up
    | `DEVELOPER_ID_CERTIFICATE_P12`      | the "Developer ID Application" certificate with its private key, `.p12`, base64 (`base64 -i developer-id.p12`)           |
    | `DEVELOPER_ID_CERTIFICATE_PASSWORD` | that `.p12`'s password                                                                                                   |
 
-   If the upload answers 403 with the bucket's own token, use an API token with the account
-   permission **Workers R2 Storage: Edit** instead.
+   The publisher uploads through R2's S3 API: a token limited to one bucket works there only. It
+   derives the S3 keys from the token's value. The run with `dry_run` checks that the token opens
+   the bucket.
 
 3. **The certificate**: only the team's Account Holder can make a Developer ID one. In Certificates,
    Identifiers & Profiles add "Developer ID Application" (with a request made by Keychain Access),

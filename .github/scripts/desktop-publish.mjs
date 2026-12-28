@@ -17,9 +17,14 @@
 //     same version; a new version needs all three.
 // The builds are uploaded first and version.json last, so a failed upload announces nothing.
 //
-// Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (not needed for --dry-run). The tests point
-// DESKTOP_SITE and CLOUDFLARE_API_URL at their fake.
-import { createHash } from 'node:crypto'
+// The upload goes through R2's S3 API: a token limited to one bucket ("Object Read & Write") works
+// there only, Cloudflare's own API answers it 403. The S3 keys come from the token itself
+// (s3Credentials), so the token's value is the only secret.
+//
+// Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (a dry run goes on without them; with them it
+// also checks that they open the bucket). The tests point DESKTOP_SITE, CLOUDFLARE_API_URL and
+// R2_S3_URL at their fake.
+import { createHash, createHmac } from 'node:crypto'
 import { appendFileSync, createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -29,7 +34,7 @@ export const SITE = 'https://agent.dudko.dev'
 export const API = 'https://api.cloudflare.com/client/v4'
 /** The platforms and their file's extension. */
 export const PLATFORMS = { macos: 'zip', windows: 'zip', linux: 'tar.gz' }
-/** The largest object the upload API takes (Cloudflare's "Upload Object": 300 MB). */
+/** The most the site is asked to serve as one file; a build is about 80 MB. */
 export const MAX_BYTES = 300_000_000
 
 /** The release rules say no: nothing has been uploaded. */
@@ -179,7 +184,7 @@ export const readBuilds = async (dir, version) => {
     const { sha256, bytes } = await digest(createReadStream(path))
     if (bytes === 0) throw new Refusal(`${name} is empty`)
     if (bytes > MAX_BYTES) {
-      throw new Refusal(`${name} is ${bytes} bytes, over the ${MAX_BYTES} the upload API takes`)
+      throw new Refusal(`${name} is ${bytes} bytes, over the limit of ${MAX_BYTES}`)
     }
     built.push({ platform: platforms.get(name), name, path, sha256, bytes })
   }
@@ -207,31 +212,142 @@ export const readLive = async (site) => {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
-/** PUT one object through Cloudflare's API; a server's error or a lost connection is retried. */
-export const putObject = async ({ api, account, token, bucket, key, body, type, retryMs }) => {
-  const path = key.split('/').map(encodeURIComponent).join('/')
-  const url = `${api}/accounts/${encodeURIComponent(account)}/r2/buckets/${bucket}/objects/${path}`
+const hex = (data) => createHash('sha256').update(data).digest('hex')
+const hmac = (key, data) => createHmac('sha256', key).update(data).digest()
+
+/**
+ * AWS Signature Version 4 for one S3 request without a query: the headers to send, `authorization`
+ * among them. The path must need no escaping, which holds for the publisher's own keys.
+ */
+export const signS3 = ({
+  method,
+  url,
+  headers = {},
+  payloadHash,
+  credentials,
+  region = 'auto',
+  now,
+}) => {
+  const { host, pathname } = new URL(url)
+  const time = now.toISOString().replace(/[-:]|\.\d{3}/g, '')
+  const all = { ...headers, host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': time }
+  const names = Object.keys(all).sort()
+  const signed = names.join(';')
+  const canonical = [
+    method,
+    pathname,
+    '',
+    ...names.map((name) => `${name}:${all[name]}`),
+    '',
+    signed,
+    payloadHash,
+  ].join('\n')
+  const scope = `${time.slice(0, 8)}/${region}/s3/aws4_request`
+  const text = ['AWS4-HMAC-SHA256', time, scope, hex(canonical)].join('\n')
+  const key = scope.split('/').reduce(hmac, `AWS4${credentials.secretAccessKey}`)
+  const signature = createHmac('sha256', key).update(text).digest('hex')
+  // `host` is what fetch sends by itself.
+  delete all.host
+  all.authorization =
+    `AWS4-HMAC-SHA256 Credential=${credentials.accessKeyId}/${scope}, ` +
+    `SignedHeaders=${signed}, Signature=${signature}`
+  return all
+}
+
+/**
+ * The S3 keys an R2 API token stands for (Cloudflare's "Get S3 API credentials from an API token"):
+ * the access key is the token's id, the secret the SHA-256 of its value. A token knows its own id;
+ * an account's token and a user's are asked at different addresses.
+ */
+export const s3Credentials = async ({ api, account, token }) => {
+  const failures = []
+  for (const path of [
+    `/accounts/${encodeURIComponent(account)}/tokens/verify`,
+    '/user/tokens/verify',
+  ]) {
+    const response = await fetch(`${api}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(60_000),
+    })
+    const answer = await response.json().catch(() => null)
+    const { id, status } = answer?.result ?? {}
+    if (response.ok && id && status === 'active') {
+      return { accessKeyId: id, secretAccessKey: hex(token) }
+    }
+    const errors = (answer?.errors ?? []).map((e) => `${e.code} ${e.message}`).join('; ')
+    failures.push(
+      `${path.startsWith('/user') ? 'user' : 'account'} token: ${status ?? `${response.status} ${errors}`.trim()}`,
+    )
+  }
+  throw new Error(`CLOUDFLARE_API_TOKEN is not an active token (${failures.join(', ')})`)
+}
+
+/** One signed request to the bucket; a server's error or a lost connection is retried. */
+const s3Request = async ({
+  s3,
+  bucket,
+  credentials,
+  key,
+  method,
+  body = '',
+  type,
+  retryMs,
+  ok,
+}) => {
+  const url = `${s3}/${bucket}/${key}`
+  const payloadHash = hex(body)
   for (let attempt = 1; ; attempt += 1) {
     let failure
     let final = false
     try {
       const response = await fetch(url, {
-        method: 'PUT',
-        headers: { authorization: `Bearer ${token}`, 'content-type': type },
-        body,
+        method,
+        headers: signS3({
+          method,
+          url,
+          headers: type ? { 'content-type': type } : {},
+          payloadHash,
+          credentials,
+          now: new Date(),
+        }),
+        body: method === 'PUT' ? body : undefined,
         redirect: 'error',
         signal: AbortSignal.timeout(15 * 60_000),
       })
-      const answer = await response.json().catch(() => null)
-      if (response.ok && answer?.success === true) return
-      const errors = (answer?.errors ?? []).map((e) => `${e.code} ${e.message}`).join('; ')
-      failure = `${response.status} ${errors}`.trim()
+      const text = await response.text()
+      if (ok(response.status)) return
+      const part = (tag) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(text)?.[1] ?? ''
+      failure = `${response.status} ${part('Code')} ${part('Message')}`.trim()
       final = response.status < 500 && response.status !== 429
     } catch (error) {
       failure = error.cause?.message ?? error.message
     }
-    if (final || attempt === 4) throw new Error(`the upload of ${key} failed: ${failure}`)
+    if (final || attempt === 4) throw new Error(failure)
     await sleep(attempt * retryMs)
+  }
+}
+
+/** PUT one object; R2 checks the bytes against the signed SHA-256. */
+export const putObject = async (options) => {
+  try {
+    await s3Request({ ...options, method: 'PUT', ok: (status) => status === 200 })
+  } catch (error) {
+    throw new Error(`the upload of ${options.key} failed: ${error.message}`)
+  }
+}
+
+/** The token opens the bucket: version.json can be asked for, there or not. */
+export const checkBucket = async (options) => {
+  try {
+    await s3Request({
+      ...options,
+      key: 'version.json',
+      method: 'HEAD',
+      ok: (status) => status === 200 || status === 404,
+    })
+  } catch (error) {
+    throw new Error(`the bucket ${options.bucket} does not open with the token: ${error.message}`)
   }
 }
 
@@ -303,6 +419,7 @@ export const publish = async ({
   site = SITE,
   api = API,
   account,
+  s3 = `https://${account}.r2.cloudflarestorage.com`,
   token,
   bucket = BUCKET,
   dryRun = false,
@@ -324,10 +441,18 @@ export const publish = async ({
   if (plan.unchanged.length) log(`already published, same bytes: ${plan.unchanged.join(', ')}`)
   log(`to upload: ${plan.upload.join(', ') || 'nothing'}`)
   log(JSON.stringify(plan.manifest, null, 2))
+  let r2
+  if (account && token) {
+    const credentials = await s3Credentials({ api, account, token })
+    r2 = { s3, bucket, credentials, retryMs }
+    await checkBucket(r2)
+    log(`the token opens the bucket ${bucket}`)
+  } else {
+    log('no Cloudflare token: the dry run does not check the bucket')
+  }
   if (dryRun) return plan
 
-  const put = (key, body, type) =>
-    putObject({ api, account, token, bucket, key, body, type, retryMs })
+  const put = (key, body, type) => putObject({ ...r2, key, body, type })
   for (const name of plan.upload) {
     const file = built.find((candidate) => candidate.name === name)
     const type = name.endsWith('.zip') ? 'application/zip' : 'application/gzip'
@@ -377,6 +502,7 @@ const main = async (argv, env) => {
     version,
     site: env.DESKTOP_SITE || SITE,
     api: env.CLOUDFLARE_API_URL || API,
+    s3: env.R2_S3_URL || undefined,
     account: env.CLOUDFLARE_ACCOUNT_ID,
     token: env.CLOUDFLARE_API_TOKEN,
     dryRun,
