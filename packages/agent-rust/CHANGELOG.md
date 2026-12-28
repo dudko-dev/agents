@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- A thinking model on a server with a small limit of its own gets room to answer. Some
+  OpenAI-compatible servers answer 256 tokens when asked for no limit and return the reasoning as
+  text, with no count of reasoning tokens.
+  - A call counts as reasoning when reasoning tokens were reported, reasoning text came back or
+    the answer came back empty, so a call the default cap cut off is made again on such servers
+    too. A stage seen to reason has no default cap from then on, whether that call was cut off
+    or not (before, only a cut-off call marked its stage).
+  - `limits.when_thinking: WhenThinking::Ceiling` sends a stage that thinks that stage's largest
+    default cap instead of no limit (`Provider`, the default); the cut-off notice names it.
+    Helpers and the nodes of a graph keep the setting.
+  - A step the default cap cut off before it wrote a word or called a tool is made once more (a
+    resume makes it again too). When every step of a run was cut off with nothing said, the run
+    fails with the cap notice instead of answering "Step produced no output".
+  - The note the agent adds to a cut-off or timed-out step for its model is no longer quoted in
+    an answer made of the steps' own words.
+- For code that builds these public structs field by field: `TokenLimits` gains
+  `when_thinking`, `config::OutputCap` gains `thinking`, `llm::tool_loop::ToolLoopResult` gains
+  `reasoned`.
+
 ## 0.5.1
 
 _2026-12-27_

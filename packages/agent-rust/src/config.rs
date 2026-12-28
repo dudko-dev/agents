@@ -2,7 +2,7 @@
 //! the same defaults - and the per-call output caps derived from the context window.
 
 use crate::error::{Error, Result};
-use crate::limits::TokenLimits;
+use crate::limits::{TokenLimits, WhenThinking};
 use crate::loop_types::StepResult;
 use crate::memory::compress::{CompactionConfig, ResolvedCompaction, resolve_compaction};
 use crate::memory::store::ContextStore;
@@ -484,13 +484,19 @@ fn share(window: u64, num: u64, den: u64, min: u32, max: u32) -> u32 {
     (js_round(window as f64 * num as f64 / den as f64) as u32).clamp(min, max)
 }
 
-fn stage_share(window: u64, stage: Stage) -> u32 {
+/// A stage's default cap: the share of the window (`num / den`), the floor and the ceiling.
+fn budget_share(stage: Stage) -> (u64, u64, u32, u32) {
     match stage {
-        Stage::Planner => share(window, 1, 160, 256, 2000),
-        Stage::Executor => share(window, 3, 320, 384, 8192),
-        Stage::Replanner => share(window, 1, 320, 192, 1500),
-        Stage::Synthesizer => share(window, 3, 128, 512, 8192),
+        Stage::Planner => (1, 160, 256, 2000),
+        Stage::Executor => (3, 320, 384, 8192),
+        Stage::Replanner => (1, 320, 192, 1500),
+        Stage::Synthesizer => (3, 128, 512, 8192),
     }
+}
+
+fn stage_share(window: u64, stage: Stage) -> u32 {
+    let (num, den, min, max) = budget_share(stage);
+    share(window, num, den, min, max)
 }
 
 /// The output cap of one call of a stage, and where it came from.
@@ -500,11 +506,14 @@ pub struct OutputCap {
     pub tokens: Option<u32>,
     /// A share of the context window, not a number the host set.
     pub derived: bool,
+    /// The cap of a stage that thinks (`limits.when_thinking`: [`WhenThinking::Ceiling`]).
+    pub thinking: bool,
 }
 
 /// The cap of `stage`: the host's `limits.per_call` wins (0 = no cap); a stage that thinks - by
 /// its setting, or because its model was seen to reason (`reasoning`) - has none (reasoning
-/// counts against the cap on OpenAI and Gemini); otherwise a share of the context window between
+/// counts against the cap on OpenAI and Gemini), or with `limits.when_thinking`
+/// [`WhenThinking::Ceiling`] the stage's ceiling; otherwise a share of the context window between
 /// a floor and a ceiling. Never a fixed number: it would be wrong at one end of the range of
 /// windows.
 pub fn stage_output_cap(
@@ -523,18 +532,24 @@ pub fn stage_output_cap(
         return OutputCap {
             tokens: (set > 0).then_some(set),
             derived: false,
+            thinking: false,
         };
     }
     let thinking = resolve_thinking(thinking_for(stage, c.thinking.as_ref(), &c.stage_thinking));
     if thinking.reasoning.is_some_and(|r| r != "none") || reasoning.contains(&stage) {
+        let ceiling = c
+            .limits
+            .is_some_and(|l| l.when_thinking == WhenThinking::Ceiling);
         return OutputCap {
-            tokens: None,
+            tokens: ceiling.then(|| budget_share(stage).3),
             derived: false,
+            thinking: ceiling,
         };
     }
     OutputCap {
         tokens: Some(stage_share(context_window_tokens, stage)),
         derived: true,
+        thinking: false,
     }
 }
 
@@ -550,6 +565,11 @@ pub fn output_cap_notice(
     }
     let tokens = cap.tokens.filter(|t| *t > 0)?;
     let stage = stage.as_str();
+    if cap.thinking {
+        return Some(format!(
+            "[{stage}] the model's output was cut off at {tokens} tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.{stage} to raise it"
+        ));
+    }
     Some(if cap.derived {
         format!(
             "[{stage}] the model's output was cut off at {tokens} tokens, the default cap for this stage (a share of the {window}-token window); raise limits.perCall.{stage}, or set it to 0 for no cap"

@@ -61,7 +61,8 @@ use crate::subagent::{
 };
 use crate::texts::PROMPTS__NO_ATTACHMENT_NOTE;
 use crate::texts::{
-    EXECUTOR__TIMED_OUT_STEP_NOTE, RUNNER__ACTION_NO_TOOLS, RUNNER__ACTION_NOTHING_DONE,
+    EXECUTOR__CUT_STEP_NOTE, EXECUTOR__TIMED_OUT_STEP_NOTE, RUNNER__ACTION_NO_TOOLS,
+    RUNNER__ACTION_NOTHING_DONE,
 };
 use crate::thinking::{Stage, ThinkingConfig, reasons_by_default};
 use crate::tiers::{
@@ -855,6 +856,15 @@ static WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 static STOCK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(Executed \d+ tool call\(s\)\.|Step produced no output\.)$").unwrap()
 });
+/// What a step's summary says in the model's own words: a note the core adds for the model (the
+/// step was cut off, or ran out of time) is not one of them.
+fn said_of(summary: &str) -> String {
+    summary
+        .replacen(EXECUTOR__CUT_STEP_NOTE, "", 1)
+        .replacen(EXECUTOR__TIMED_OUT_STEP_NOTE, "", 1)
+        .trim()
+        .to_string()
+}
 /// Tools whose calls are not "something done" for the final answer.
 const QUIET_TOOLS: [&str; 4] = [
     FIND_TOOLS_NAME,
@@ -3137,9 +3147,24 @@ impl Run<'_> {
         let step_words: Vec<String> = result
             .trace
             .iter()
-            .map(|t| t.summary.trim().to_string())
+            .map(|t| said_of(&t.summary))
             .filter(|s| !s.is_empty() && !STOCK.is_match(s))
             .collect();
+        // Every step was cut off before it wrote a word or called a tool: the run has no
+        // answer, and says why - never the note as if the assistant had said it.
+        let cut_silent = format!("Step produced no output.\n{EXECUTOR__CUT_STEP_NOTE}");
+        if graph_run.is_none()
+            && !result.trace.is_empty()
+            && result
+                .trace
+                .iter()
+                .all(|t| t.tool_calls.is_empty() && t.summary == cut_silent)
+        {
+            let why = self.ctx.cap_notice(Stage::Executor, Some("length"));
+            return Err(Error::msg(why.unwrap_or_else(|| {
+                "[executor] the model's output was cut off".into()
+            })));
+        }
         let graph_text = graph_run
             .as_ref()
             .and_then(|g| g.result.as_ref())

@@ -19,7 +19,7 @@ use crate::config::{AgentConfig, Planning, Synthesize};
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope, SubagentRef};
 use crate::limits::TokenLimits;
-use crate::llm::generate::generate_structured;
+use crate::llm::generate::generate_structured_seen;
 use crate::llm::model::LanguageModel;
 use crate::loop_types::{PlanStep, StepResult, ToolCall, Usage};
 use crate::pipeline::{
@@ -356,7 +356,7 @@ pub(crate) async fn create_graph_plan(
             ctx,
             Stage::Planner,
             "plan",
-            || generate_structured(&*ctx.planner_model, &options, &schema, "graph"),
+            || generate_structured_seen(&*ctx.planner_model, &options, &schema, "graph"),
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
         )
@@ -536,6 +536,7 @@ fn merge_limits(base: Option<TokenLimits>, over: TokenLimits) -> TokenLimits {
         max_reasoning_tokens: over.max_reasoning_tokens.or(base.max_reasoning_tokens),
         max_total_tokens: over.max_total_tokens.or(base.max_total_tokens),
         per_call: base.per_call,
+        when_thinking: base.when_thinking,
     }
 }
 
@@ -1541,7 +1542,7 @@ impl PipelineReviser for GraphReviser {
             ctx,
             Stage::Replanner,
             "replan",
-            || generate_structured(&*ctx.replanner_model, &options, &schema, "graph_edit"),
+            || generate_structured_seen(&*ctx.replanner_model, &options, &schema, "graph_edit"),
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
         )

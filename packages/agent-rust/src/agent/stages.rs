@@ -1,7 +1,8 @@
 //! The four stages and triage: one model call (or one tool loop) each.
 
 use super::context::{
-    RunCtx, context_overflow_of, stage_call, usage_of_error, with_cap_hint, with_reasoning_room,
+    RunCtx, context_overflow_of, stage_call, text_seen, usage_of_error, with_cap_hint,
+    with_reasoning_room,
 };
 use crate::config::ToolSelectionStrategy;
 use crate::decision::{
@@ -11,7 +12,9 @@ use crate::decision::{
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::llm::context_editing::ToolResultClearing;
-use crate::llm::generate::{Streaming, generate_structured, generate_text, stream_retrying};
+use crate::llm::generate::{
+    Streaming, generate_structured, generate_structured_seen, generate_text, stream_retrying,
+};
 use crate::llm::model::{FinishReason, StreamPart};
 use crate::llm::tool_loop::{ToolLoopObserver, ToolLoopOptions, run_tool_loop};
 use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, ToolCall, Usage};
@@ -193,7 +196,8 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
             "plan",
             || async {
                 let (call, prompt) = common(false);
-                generate_structured(model, &call.generate_seen(ctx, prompt), &schema, "plan").await
+                let options = call.generate_seen(ctx, prompt);
+                generate_structured_seen(model, &options, &schema, "plan").await
             },
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
@@ -248,7 +252,7 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
         "plan",
         || async {
             let (call, prompt) = common(true);
-            generate_text(model, &call.generate_seen(ctx, prompt)).await
+            text_seen(generate_text(model, &call.generate_seen(ctx, prompt)).await)
         },
         |r| (finish(r.finish_reason), r.usage),
         &mut wasted,
@@ -517,7 +521,6 @@ pub(crate) async fn execute_step(
             render_earlier_attempts(&attempt.earlier)
         )
     };
-    let call = stage_call(ctx, Stage::Executor, &parts.system);
     let shared = ctx.shared.clone();
     let active = move || -> Vec<String> {
         let mut names = initial.clone().unwrap_or_default();
@@ -527,41 +530,7 @@ pub(crate) async fn execute_step(
         dedup(names)
     };
     let narrowed = active_tool_names(ctx, step).is_some();
-    let mut options = ToolLoopOptions::new(prompt, &ctx.tools);
-    options.attachments = ctx.attachments.to_vec();
-    options.cache_messages = call.cache_system;
     let model = &*ctx.executor_model;
-    let clearing = &ctx.r.compaction;
-    // Anthropic refuses a conversation whose thinking blocks were edited: with manual thinking
-    // on, the results stay as they are.
-    if clearing.clear_tool_results_after_tokens > 0
-        && !crate::thinking::is_manual_thinking(
-            model,
-            call.reasoning.as_deref(),
-            &call.provider_options,
-        )
-    {
-        options.clear_tool_results = Some(ToolResultClearing {
-            trigger_tokens: clearing.clear_tool_results_after_tokens,
-            keep: Some(clearing.keep_tool_results),
-        });
-    }
-    options.prompted = ctx.executor_prompted;
-    options.system = Some(call.system);
-    options.cache_system = call.cache_system;
-    options.reasoning = call.reasoning;
-    options.provider_options = call.provider_options;
-    options.max_output_tokens = call.max_output_tokens;
-    options.active_tools = if narrowed { Some(&active) } else { None };
-    options.max_steps = ctx.r.max_steps_per_task;
-    options.should_stop = Some(over_budget);
-    // A message the user sent mid-step reaches the model at the next round.
-    options.take_updates = ctx.take_round_updates.as_deref();
-    options.temperature = ctx.config.temperature;
-    options.cancel = ctx.cancel.clone();
-    options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
-    // media.view_generated: the pictures `generate_image` makes in this step are shown to its
-    // model once, when that model reads pictures; the desk closes with the step.
     // config.input_sanitizer: the input the step's events and trace show. A sanitizer that
     // fails leaves the placeholder, never the raw input (the MCP call is redacted on its own).
     let show_input = ctx.config.input_sanitizer.clone().map(|sanitize| {
@@ -584,13 +553,9 @@ pub(crate) async fn execute_step(
             })
         }
     });
-    if let Some(show) = &show_input {
-        options.show_input = Some(show);
-    }
+    // media.view_generated: the pictures `generate_image` makes in this step are shown to its
+    // model once, when that model reads pictures; the desk closes with the step.
     let desk = PictureDesk::open(ctx, model);
-    if desk.0 {
-        options.pictures = Some(ctx.shared.media.clone());
-    }
     let mut observer = StepObserver {
         ctx,
         step,
@@ -598,25 +563,105 @@ pub(crate) async fn execute_step(
         thoughts: ctx.emits_thoughts(Stage::Executor),
     };
     // The step's time limit runs on the wait clock: time spent waiting for a person is not the
-    // model's.
+    // model's. One limit for the step, a repeat of its call included.
     let limit = ctx.r.chat_timeout_ms;
-    let looped = tokio::select! {
-        r = run_tool_loop(model, options, &mut observer) => r,
-        _ = async {
-            if limit > 0 { ctx.shared.clock.sleep(limit).await } else { futures::future::pending().await }
-        } => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
+    let deadline = async {
+        if limit > 0 {
+            ctx.shared.clock.sleep(limit).await
+        } else {
+            futures::future::pending().await
+        }
     };
-    let looped = looped.map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
+    tokio::pin!(deadline);
+    // What a call that was made again cost.
+    let mut spent = Usage::default();
+    let (looped, finish_reason) = loop {
+        // The stage's settings as they are when the call is made.
+        let call = stage_call(ctx, Stage::Executor, &parts.system);
+        let mut options = ToolLoopOptions::new(prompt.clone(), &ctx.tools);
+        options.attachments = ctx.attachments.to_vec();
+        options.cache_messages = call.cache_system;
+        let clearing = &ctx.r.compaction;
+        // Anthropic refuses a conversation whose thinking blocks were edited: with manual
+        // thinking on, the results stay as they are.
+        if clearing.clear_tool_results_after_tokens > 0
+            && !crate::thinking::is_manual_thinking(
+                model,
+                call.reasoning.as_deref(),
+                &call.provider_options,
+            )
+        {
+            options.clear_tool_results = Some(ToolResultClearing {
+                trigger_tokens: clearing.clear_tool_results_after_tokens,
+                keep: Some(clearing.keep_tool_results),
+            });
+        }
+        options.prompted = ctx.executor_prompted;
+        options.system = Some(call.system);
+        options.cache_system = call.cache_system;
+        options.reasoning = call.reasoning;
+        options.provider_options = call.provider_options;
+        options.max_output_tokens = call.max_output_tokens;
+        options.active_tools = if narrowed { Some(&active) } else { None };
+        options.max_steps = ctx.r.max_steps_per_task;
+        options.should_stop = Some(over_budget);
+        // A message the user sent mid-step reaches the model at the next round.
+        options.take_updates = ctx.take_round_updates.as_deref();
+        options.temperature = ctx.config.temperature;
+        options.cancel = ctx.cancel.clone();
+        options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
+        if let Some(show) = &show_input {
+            options.show_input = Some(show);
+        }
+        if desk.0 {
+            options.pictures = Some(ctx.shared.media.clone());
+        }
+        let looped = tokio::select! {
+            r = run_tool_loop(model, options, &mut observer) => r,
+            _ = &mut deadline => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
+        };
+        let mut looped =
+            looped.map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
+        // A step the output cap cut off is silent otherwise. The notice is read before the
+        // stage is marked: afterwards there is no default cap to name.
+        let finish_reason = looped.finish_reason.map(FinishReason::as_str);
+        let cut = ctx.cap_notice(Stage::Executor, finish_reason);
+        if let Some(cut) = &cut {
+            ctx.warn(cut);
+        }
+        // A model seen to reason here (one that thinks by default) has no default cap from the
+        // next step on: the rule of a stage that thinks. A step whose tools may have run is not
+        // repeated; one the DEFAULT cap cut off before it wrote a word or called a tool did
+        // nothing, so it is made once more (`stage_call` leaves the cap out now).
+        let silent = looped.text.trim().is_empty() && looped.tool_calls.is_empty();
+        let cut_by_default = ctx.cut_while_reasoning(
+            Stage::Executor,
+            finish_reason,
+            &looped.usage,
+            silent || looped.reasoned,
+        );
+        if silent && ctx.makes_again(Stage::Executor, finish_reason, cut_by_default) {
+            let why = cut.unwrap_or_else(|| "[executor] the model's output was cut off".into());
+            let message = format!(
+                "{why} before it wrote anything: repeating the step without the default cap (this stage is not capped for this agent from now on)"
+            );
+            ctx.warn(&message);
+            ctx.emit(AgentEvent::Retry {
+                phase: "execute".into(),
+                retry: 1,
+                error: message,
+            });
+            spent.add(&looped.usage);
+            continue;
+        }
+        looped.usage.add(&spent);
+        break (looped, finish_reason);
+    };
     // persistence.journal: a call of the loop's last round waits for a result from outside -
     // the run parks here (no model call came after it to park on).
     if let Some(journal) = &ctx.shared.journal {
         journal.round_end()?;
     }
-    let finish_reason = looped.finish_reason.map(FinishReason::as_str);
-    if let Some(cut) = ctx.cap_notice(Stage::Executor, finish_reason) {
-        ctx.warn(&cut);
-    }
-    ctx.cut_while_reasoning(Stage::Executor, finish_reason, &looped.usage);
     let (summary, blocked) = split_blocker(&looped.text);
     let is_cut = finish_reason == Some("length");
     let outcome = AttemptOutcome {
@@ -763,7 +808,8 @@ pub(crate) async fn decide_replan(
             "replan",
             || async {
                 let (call, prompt) = common(false);
-                generate_structured(model, &call.generate(ctx, prompt), &schema, "replan").await
+                let options = call.generate(ctx, prompt);
+                generate_structured_seen(model, &options, &schema, "replan").await
             },
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
@@ -809,7 +855,7 @@ pub(crate) async fn decide_replan(
         "replan",
         || async {
             let (call, prompt) = common(true);
-            generate_text(model, &call.generate(ctx, prompt)).await
+            text_seen(generate_text(model, &call.generate(ctx, prompt)).await)
         },
         |r| (finish(r.finish_reason), r.usage),
         &mut wasted,
@@ -868,11 +914,14 @@ struct Streamed {
     finish_reason: Option<&'static str>,
     cut: Option<String>,
     shown: bool,
+    /// Reasoning text came back, shown or not.
+    reasoned: bool,
 }
 
 async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
     let call = stage_call(ctx, Stage::Synthesizer, &parts.system);
     let (mut text, mut shown, mut verdict) = (String::new(), false, 0u8);
+    let mut reasoned = false;
     let model = &*ctx.synthesizer_model;
     let thoughts = ctx.emits_thoughts(Stage::Synthesizer);
     // Answers whether anyone was shown the part: until then a failed stream is asked again.
@@ -886,9 +935,12 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
             });
             false
         }
-        Streaming::Part(StreamPart::ReasoningDelta(t)) if !t.is_empty() && thoughts => {
-            ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() });
-            true
+        Streaming::Part(StreamPart::ReasoningDelta(t)) if !t.is_empty() => {
+            reasoned = true;
+            if thoughts {
+                ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() });
+            }
+            thoughts
         }
         Streaming::Part(StreamPart::TextDelta(delta)) => {
             text.push_str(delta);
@@ -942,6 +994,7 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
         finish_reason,
         cut: ctx.cap_notice(Stage::Synthesizer, finish_reason),
         shown,
+        reasoned,
     })
 }
 
@@ -972,7 +1025,14 @@ pub(crate) async fn synthesize_answer(
     let first = stream_answer(ctx, &parts).await?;
     let mut usage = first.usage;
     let mut last = first;
-    if ctx.cut_while_reasoning(Stage::Synthesizer, last.finish_reason, &last.usage) && !last.shown {
+    // Nothing shown counts as reasoned: the cap was spent before the answer began.
+    if ctx.cut_while_reasoning(
+        Stage::Synthesizer,
+        last.finish_reason,
+        &last.usage,
+        last.reasoned || !last.shown,
+    ) && !last.shown
+    {
         let message = format!(
             "{} - the model spent {} of them reasoning: repeating the call without the default cap (this stage is not capped for this agent from now on)",
             last.cut
