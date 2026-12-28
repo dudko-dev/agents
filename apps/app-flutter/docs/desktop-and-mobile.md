@@ -41,8 +41,7 @@ screen (see [Backup](#backup-and-moving-between-devices)).
 
 ## What it can do
 
-<img src="screenshots/phone-plan.png" width="295" alt="The app on a phone: a task to plan a hiking trip, three finished steps with the file each one saved, and the answer below">
-<img src="screenshots/phone-approval.png" width="295" alt="The app on a phone asking before it writes a file: the tool, the text it is about to save, and the buttons Allow once, Always allow and Deny">
+![The app on a phone, twice. Left: a task to plan a hiking trip, three finished steps with the file each one saved, and the answer below. Right: the app asks before it writes a file, with the text it is about to save and the buttons Allow once, Always allow and Deny](screenshots/phone-chat.png)
 
 - **Plans and steps.** Each step shows the tools it called and what came back. Write to the
   assistant while it works, or stop it.
