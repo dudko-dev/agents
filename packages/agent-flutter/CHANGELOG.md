@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.4
+
+_2026-12-28_
 
 - **A screen reader reaches the "/" command list**: it was in no node the reader walks, so a
   command could be neither heard nor pressed.

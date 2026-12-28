@@ -1,4 +1,4 @@
-# Unreleased
+# 1.12.0 / 2026-12-28
 
 ### :tada: Enhancements
 - **`limits.whenThinking: 'ceiling'`**: a stage that thinks and has no `limits.perCall` cap of its own is sent that stage's largest default cap (never more than half the context window, taken as 32k when none is set) instead of no limit. It is for a server whose own default is small (some answer 256 tokens when asked for no limit), which cuts a thinking model off mid-answer. The default, `'provider'`, sends no limit, as before. The cut-off notice names the setting
