@@ -1634,6 +1634,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           key: const ValueKey('history-toggle'),
           icon: AwrIcons.history,
           on: historyOpen,
+          radius: widget.headerStyle?.buttonRadius,
           toggled: historyOpen,
           tooltip: l.t('showHistory'),
           onPressed: () => setState(() {
@@ -1677,6 +1678,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           key: const ValueKey('files-open'),
           icon: AwrIcons.file,
           on: filesOpen,
+          radius: widget.headerStyle?.buttonRadius,
           toggled: filesOpen,
           tooltip: l.t('showFiles'),
           onPressed: () => setState(() {
@@ -1773,12 +1775,23 @@ class _GlassBackdrop extends CustomPainter {
 /// the gap between its parts. A part left null is the chat's own.
 @immutable
 class ChatHeaderStyle {
-  const ChatHeaderStyle({this.margin, this.padding, this.decoration, this.height, this.gap});
+  const ChatHeaderStyle({
+    this.margin,
+    this.padding,
+    this.decoration,
+    this.height,
+    this.gap,
+    this.buttonRadius,
+  });
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
   final Decoration? decoration;
   final double? height;
   final double? gap;
+
+  /// The corner of the header's own buttons (chats, files): a header drawn as a pill gives them
+  /// round ones. Default: the control's.
+  final double? buttonRadius;
 }
 
 /// A panel over the chat (a narrow screen) takes the focus as it opens, so Esc closes it: the

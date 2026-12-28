@@ -279,6 +279,7 @@ class ChatIconButton extends StatelessWidget {
     this.on = false,
     this.size,
     this.iconSize = 16,
+    this.radius,
     this.expanded,
     this.toggled,
   });
@@ -295,6 +296,9 @@ class ChatIconButton extends StatelessWidget {
   /// The box (default: 30 px, 38 px under a finger).
   final double? size;
   final double iconSize;
+
+  /// The fill's and the focus ring's corner (default: the control's).
+  final double? radius;
   final bool? expanded;
   final bool? toggled;
 
@@ -302,6 +306,7 @@ class ChatIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final box = size ?? (ChatPointerScope.coarseOf(context) ? 38.0 : 30.0);
+    final corner = radius ?? t.radiusControl;
     return ChatPressable(
       onPressed: onPressed,
       tooltip: tooltip,
@@ -317,10 +322,10 @@ class ChatIconButton extends StatelessWidget {
             width: box,
             height: box,
             alignment: Alignment.center,
-            foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
+            foregroundDecoration: chatFocusRing(t, state.focused, corner),
             decoration: BoxDecoration(
               color: lit ? t.subtle : null,
-              borderRadius: BorderRadius.circular(t.radiusControl),
+              borderRadius: BorderRadius.circular(corner),
             ),
             child: chatIcon(icon, size: iconSize, color: color ?? (lit ? t.fg : t.icon)),
           ),

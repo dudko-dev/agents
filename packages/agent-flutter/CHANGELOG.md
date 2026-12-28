@@ -4,6 +4,8 @@
 
 - **A screen reader reaches the "/" command list**: it was in no node the reader walks, so a
   command could be neither heard nor pressed.
+- `ChatHeaderStyle.buttonRadius` and `ChatIconButton.radius`: round buttons in a header drawn as a
+  pill.
 
 ## 0.7.3
 
