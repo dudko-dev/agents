@@ -1,5 +1,5 @@
-// desktop-publish.mjs against a fake on this machine: one HTTP server that is both Cloudflare's
-// upload API (an in-memory bucket) and agent.dudko.dev, whose /api/version and /builds/ are the
+// desktop-publish.mjs against a fake on this machine: one HTTP server that is Cloudflare's API (the
+// token's id), R2's S3 API (an in-memory bucket that checks every signature) and agent.dudko.dev, whose /api/version and /builds/ are the
 // site's own Worker code (apps/worker/src/downloads.ts; Node strips its types) reading that
 // bucket. Nothing here reaches Cloudflare.
 import assert from 'node:assert/strict'
@@ -23,13 +23,16 @@ import {
   pubspecVersion,
   publish,
   Refusal,
+  signS3,
 } from './desktop-publish.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const ALL = Object.keys(PLATFORMS)
 const TOKEN = 'test-token'
 const ACCOUNT = 'test-account'
-const PREFIX = `/client/v4/accounts/${ACCOUNT}/r2/buckets/agents-builds/objects/`
+const TOKEN_ID = 'test-token-id'
+const API_PREFIX = '/client/v4'
+const S3_PREFIX = '/s3/agents-builds/'
 
 /** The binding the Worker reads, over a Map of key → bytes. */
 const bucketOver = (objects) => ({
@@ -50,7 +53,8 @@ const bucketOver = (objects) => ({
 
 /**
  * The fake: `objects` is the bucket, `uploads` the keys in the order they were PUT, `siteAuth` any
- * Authorization header the site's side was sent (the token belongs to the API only).
+ * Authorization header the site's side was sent (the token belongs to the API only). `owner` is whose
+ * token it is: Cloudflare verifies an account's and a user's at different addresses.
  */
 const fake = async (t) => {
   const state = {
@@ -63,29 +67,56 @@ const fake = async (t) => {
     refuse: null,
     failures: 0,
     corrupt: null,
+    owner: 'account',
   }
   const answer = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body))
   }
+  const s3Answer = (res, status, code, message) => {
+    res.writeHead(status, { 'content-type': 'application/xml' })
+    res.end(`<?xml version="1.0"?><Error><Code>${code}</Code><Message>${message}</Message></Error>`)
+  }
   const server = createServer(async (req, res) => {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
-    if (req.url.startsWith(PREFIX)) {
-      const key = decodeURIComponent(req.url.slice(PREFIX.length))
-      if (req.method !== 'PUT' || req.headers.authorization !== `Bearer ${TOKEN}`) {
-        return answer(res, 403, { success: false, errors: [{ code: 10000, message: 'no' }] })
+    if (req.url.startsWith(API_PREFIX)) {
+      const mine =
+        state.owner === 'account' ? `/accounts/${ACCOUNT}/tokens/verify` : '/user/tokens/verify'
+      const good = req.headers.authorization === `Bearer ${TOKEN}`
+      if (!good || req.url !== `${API_PREFIX}${mine}`) {
+        return answer(res, 401, { success: false, errors: [{ code: 1000, message: 'Invalid' }] })
       }
-      if (state.refuse === key) {
-        return answer(res, 403, { success: false, errors: [{ code: 10000, message: 'refused' }] })
+      return answer(res, 200, { success: true, result: { id: TOKEN_ID, status: 'active' } })
+    }
+    if (req.url.startsWith(S3_PREFIX)) {
+      const key = req.url.slice(S3_PREFIX.length)
+      const body = Buffer.concat(chunks)
+      const time = req.headers['x-amz-date']
+      const expected = signS3({
+        method: req.method,
+        url: `http://${req.headers.host}${req.url}`,
+        headers: req.headers['content-type'] ? { 'content-type': req.headers['content-type'] } : {},
+        payloadHash: sha256(body),
+        credentials: { accessKeyId: TOKEN_ID, secretAccessKey: sha256(TOKEN) },
+        now: new Date(time.replace(/^(....)(..)(..T..)(..)(..Z)$/, '$1-$2-$3:$4:$5')),
+      })
+      if (req.headers.authorization !== expected.authorization) {
+        return s3Answer(res, 403, 'SignatureDoesNotMatch', 'no')
       }
+      if (req.method === 'HEAD') {
+        res.writeHead(state.refuse === '*' ? 403 : state.objects.has(key) ? 200 : 404)
+        return res.end()
+      }
+      if (state.refuse === key) return s3Answer(res, 403, 'AccessDenied', 'Access Denied')
       if (state.failures > 0) {
         state.failures -= 1
-        return answer(res, 500, { success: false, errors: [{ code: 10001, message: 'again' }] })
+        return s3Answer(res, 500, 'InternalError', 'again')
       }
       state.uploads.push(key)
-      state.objects.set(key, Buffer.concat(chunks))
-      return answer(res, 200, { success: true, errors: [], result: { key } })
+      state.objects.set(key, body)
+      res.writeHead(200)
+      return res.end()
     }
     if (req.headers.authorization) state.siteAuth.push(req.url)
     if (!state.routes) {
@@ -132,6 +163,7 @@ const run = (server, dir, version, extra = {}) => {
     version,
     site: server.url,
     api: `${server.url}/client/v4`,
+    s3: `${server.url}/s3`,
     account: ACCOUNT,
     token: TOKEN,
     retryMs: 1,
@@ -280,10 +312,49 @@ test('a refused upload announces nothing; a server error is retried', async (t) 
   const server = await fake(t)
   const dir = builds(t, '0.0.3', three('a'))
   server.refuse = '0.0.3/ai-agent-0.0.3-windows.zip'
-  await assert.rejects(run(server, dir, '0.0.3'), /windows\.zip failed: 403 10000 refused/)
+  await assert.rejects(
+    run(server, dir, '0.0.3'),
+    /windows\.zip failed: 403 AccessDenied Access Denied/,
+  )
   assert.equal(server.objects.has('version.json'), false)
   server.refuse = null
   server.failures = 2
+  await run(server, dir, '0.0.3')
+  assert.equal(manifestOf(server).version, '0.0.3')
+})
+
+// AWS's published example, "GET Object" (S3 API reference, Signature Version 4, header-based).
+test('the signature is the one of the AWS example', () => {
+  const headers = signS3({
+    method: 'GET',
+    url: 'https://examplebucket.s3.amazonaws.com/test.txt',
+    headers: { range: 'bytes=0-9' },
+    payloadHash: sha256(''),
+    credentials: {
+      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    },
+    region: 'us-east-1',
+    now: new Date('2013-05-24T00:00:00Z'),
+  })
+  assert.match(
+    headers.authorization,
+    /Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/,
+  )
+})
+
+test('a user’s token works like an account’s; a wrong one is named before any upload', async (t) => {
+  const server = await fake(t)
+  const dir = builds(t, '0.0.3', three('a'))
+  await assert.rejects(run(server, dir, '0.0.3', { token: 'wrong' }), /not an active token/)
+  server.refuse = '*'
+  await assert.rejects(run(server, dir, '0.0.3', { dryRun: true }), /does not open.*403/)
+  server.refuse = null
+  assert.deepEqual(server.uploads, [])
+  server.owner = 'user'
+  const dry = await run(server, dir, '0.0.3', { dryRun: true })
+  assert.match(dry.log, /the token opens the bucket agents-builds/)
+  assert.deepEqual(server.uploads, [])
   await run(server, dir, '0.0.3')
   assert.equal(manifestOf(server).version, '0.0.3')
 })
@@ -344,6 +415,7 @@ const cli = (server, args, env = {}) =>
         PATH: process.env.PATH,
         DESKTOP_SITE: server.url,
         CLOUDFLARE_API_URL: `${server.url}/client/v4`,
+        R2_S3_URL: `${server.url}/s3`,
         DESKTOP_RETRY_MS: '1',
         ...env,
       },
