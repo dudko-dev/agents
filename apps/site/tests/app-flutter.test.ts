@@ -286,7 +286,9 @@ test('guard: nothing of Flutter loads on the other pages; the home page and the 
     }
     const rest = footer ? html.replace(footer, '') : html
     const want = relative(dist, file) === 'index.html' ? 1 : 0
-    assert.equal(rest.match(/href="[^"]*\/app-flutter\//g)?.length ?? 0, want, file)
+    // The app's own address; a source file's on GitHub ("Edit page") is not it.
+    const links = rest.match(/href="(?!https:\/\/github\.com\/)[^"]*\/app-flutter\//g)
+    assert.equal(links?.length ?? 0, want, file)
   }
   assert.ok(footers > 3, 'the site footer is on the site pages')
 })
