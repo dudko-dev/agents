@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.5
+
+_2026-12-28_
 
 - **macOS, `defaultVault(macOsDataProtectionKeychain: false)`: saved keys are found again.** The
   legacy keychain refuses the query the vault listed its entries with, so a key was saved and then
