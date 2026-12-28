@@ -210,6 +210,13 @@ export const withCapHint = (err: unknown, config: IAgentConfig, stage: AgentStag
   return err
 }
 
+// Named, so the type parameter below stays on one line: Node 22.13 strips a wrapped one to line
+// breaks between `async` and the parameters, which is a syntax error.
+interface IReasonedCall {
+  usage: ISdkUsageLike | IUsage
+  reasoned?: boolean
+}
+
 /**
  * One structured call of a stage (planner, replanner, a pipeline's route call), with room to
  * reason: when the stage's default output cap cut it off while the model was reasoning (a model
@@ -220,9 +227,7 @@ export const withCapHint = (err: unknown, config: IAgentConfig, stage: AgentStag
  * the error and what the cut attempt cost, before the second call. Any other failure is thrown
  * as it is (with the cap's notice in its message, as before).
  */
-export const withReasoningRoom = async <
-  T extends { usage: ISdkUsageLike | IUsage; reasoned?: boolean },
->(
+export const withReasoningRoom = async <T extends IReasonedCall>(
   config: IAgentConfig,
   stage: AgentStage,
   run: () => Promise<T>,
