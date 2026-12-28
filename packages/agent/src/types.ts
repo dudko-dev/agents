@@ -153,8 +153,9 @@ export interface ITokenLimits {
   // The output cap of a stage that thinks when nothing sets one (`perCall`). 'provider' (default):
   // none is sent, the provider's own limit applies - right for the cloud providers, whose limit is
   // the model's. 'ceiling': the stage's largest default cap is sent (never more than half the
-  // context window) - for servers whose own default is small (some answer 256 tokens when asked
-  // for no limit), where "no cap" would cut a thinking model off sooner than the default cap did.
+  // context window, taken as 32k when none is set) - for servers whose own default is small (some
+  // answer 256 tokens when asked for no limit), where "no cap" would cut a thinking model off
+  // sooner than the default cap did.
   whenThinking?: 'provider' | 'ceiling'
 }
 

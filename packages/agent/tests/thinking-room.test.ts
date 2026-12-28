@@ -211,7 +211,10 @@ test("limits.whenThinking 'ceiling': a stage that thinks gets the stage's larges
   assert.deepEqual(stageOutputCap(base, 'planner'), { derived: false })
   const own: IAgentConfig = { ...base, limits: { whenThinking: 'ceiling' } }
   assert.deepEqual(stageOutputCap(own, 'planner'), { tokens: 4000, derived: false, thinking: true })
-  assert.equal(stageOutputCap(own, 'executor').tokens, 32_000)
+  // The window is not known: never more than half of a modest one.
+  assert.equal(stageOutputCap(own, 'executor').tokens, 16_384)
+  const wide: IAgentConfig = { ...own, compaction: { contextWindowTokens: 128_000 } }
+  assert.equal(stageOutputCap(wide, 'executor').tokens, 32_000)
   assert.equal(stageOutputCap(own, 'replanner').tokens, 2000)
   assert.equal(stageOutputCap(own, 'synthesizer').tokens, 16_000)
   // Never more than half the window: a server refuses a request that cannot fit.

@@ -41,6 +41,10 @@ export const OUTPUT_CAP_SHARES: Record<
   synthesizer: { num: 1, den: 32, min: 1_024, max: 16_000 },
 }
 
+// The window `whenThinking: 'ceiling'` assumes when the host names none. Not the 128k default: a
+// person's own server often gives less, and refuses a limit that does not fit its context.
+const UNKNOWN_SERVER_WINDOW_TOKENS = 32_768
+
 export interface IOutputCap {
   // The cap in force; undefined = none (the provider's own maximum applies).
   tokens?: number
@@ -157,9 +161,11 @@ export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutput
   const share = OUTPUT_CAP_SHARES[stage]
   const thinking = resolveThinking(stageThinkingSetting(config, stage))
   if ((thinking.reasoning && thinking.reasoning !== 'none') || stageReasons(config, stage)) {
-    return limits.whenThinking === 'ceiling'
-      ? { tokens: Math.min(share.max, Math.floor(window / 2)), derived: false, thinking: true }
-      : { derived: false }
+    if (limits.whenThinking !== 'ceiling') {
+      return { derived: false }
+    }
+    const known = positive(config.compaction?.contextWindowTokens) ?? UNKNOWN_SERVER_WINDOW_TOKENS
+    return { tokens: Math.min(share.max, Math.floor(known / 2)), derived: false, thinking: true }
   }
   const tokens = Math.min(
     Math.max(share.min, Math.min(share.max, Math.floor((window * share.num) / share.den))),
