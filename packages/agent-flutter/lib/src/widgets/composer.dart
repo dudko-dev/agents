@@ -698,6 +698,10 @@ class AgentComposerState extends State<AgentComposer> {
 
   bool get _hasContent => _text.text.trim().isNotEmpty || _all.isNotEmpty;
 
+  /// Whether something is typed, attached, being added or being recorded and not sent: what a
+  /// host asks before it closes the app.
+  bool get hasDraft => _hasContent || _adding || (_recorder?.state ?? 'idle') != 'idle';
+
   void _say(_Notice n) {
     if (!mounted) return;
     setState(() {

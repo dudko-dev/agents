@@ -1425,9 +1425,11 @@ What the platform folders set for the plugins:
 - **macOS** (`macos/Runner/*.entitlements`): the sandbox with `network.client` (the provider, the
   server, the web views), `network.server` (the MCP sign-in's loopback listener, 127.0.0.1 only) and `files.user-selected.read-write` (`file_picker`: attach a file, save
   one). No `keychain-access-groups`: the vault's data protection keychain takes its access group
-  from the application identifier of a provisioning-profile signature (Apple's TN3137); a build
-  signed without one (`flutter build macos` with no team) is refused by that keychain, and the app
-  says a key was not saved.
+  from the application identifier of a provisioning-profile signature (Apple's TN3137). The store
+  build has one and uses that keychain; every other macOS build - the site's download is signed
+  with Developer ID and no profile, where that keychain fails with `-34018` - keeps the vault in
+  the login keychain (`macOsDataProtectionKeychain: storeBuild` in `lib/main.dart`, held by
+  `test/store_files_test.dart`).
 - **iOS**: nothing beyond the template (a custom scheme needs no entry for
   `ASWebAuthenticationSession`).
 
@@ -1502,6 +1504,61 @@ The icons come from one source, the site's mark (`apps/site/public/favicon.svg`)
 `node tool/gen_icons.mjs` renders every platform's set (Playwright's Chromium) and writes the PNGs
 and the Windows ICO; the iOS ones have no alpha channel. `--check` fails when one is missing, has
 the wrong size or an iOS one has alpha.
+
+## Updates of the site's builds
+
+The macOS, Windows and Linux apps downloaded from the site update themselves (`lib/update/`). A
+store build (`Distribution.selfUpdates`), the web, Android, iOS and a debug or profile build never
+offer it. No `--dart-define` is needed: a release build without `STORE` has it.
+
+**What the person sees.** At launch, at most once a day (the attempt counts), the app asks
+`https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
+the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
+switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**
+downloads, verifies, unpacks, quits and starts the new version. It does not quit while an answer is
+being written, something is typed or attached and not sent, or a model is downloading: the band
+says so and waits for **Restart now**.
+
+**What the server publishes.** `/api/version` answers
+`{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, `url` on the same
+host. The names and what each archive holds:
+
+| Name                              | Holds                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ai-agent-<version>-macos.zip`    | one `.app`, signed with Developer ID (made with `ditto -c -k --keepParent`)                                                    |
+| `ai-agent-<version>-windows.zip`  | the bundle's files at the root                                                                                                 |
+| `ai-agent-<version>-linux.tar.gz` | the bundle's files at the root, with `dev.dudko.agent.desktop`, `dev.dudko.agent.png` and the bundle's own `data/app_icon.png` |
+
+The version inside the build (macOS `CFBundleShortVersionString`, Windows the executable's product
+version, Linux `data/flutter_assets/version.json`) must be the manifest's.
+
+**What an update is held to**, or the running app stays as it is (there is no "install anyway"):
+HTTPS to the pinned host, every redirect included; the manifest's size and SHA-256; an archive with
+nothing that leaves its folder (`..`, absolute names, links out, hard links, devices); a version
+newer than the running one; on macOS `codesign --verify` and this app's own Team ID, before the
+swap and again in the helper at the swap. The checksum comes from the same server as the file, so
+on Windows and Linux it guards the transfer, not against whoever controls the site.
+
+**The swap.** A running app cannot replace itself, so the new version is unpacked into
+`.ai-agent-update` beside the app and a detached helper (`lib/update/scripts.dart`: `sh`, on
+Windows PowerShell) waits for the app to quit, renames the old version away and the new one into
+place, puts the old one back if that fails (the next launch says so), removes the folder and starts
+the app. What an interrupted update left is removed at a later launch.
+
+**Where it refuses, and says what to do:**
+
+- The folder of the app, or the one above it, cannot be written (Program Files).
+- **Windows and Linux: the app's folder holds other files.** The whole folder is replaced, so a
+  build unpacked straight into Downloads is left alone. The app's names are the Flutter bundle's,
+  the new version's, what the updater recorded when it installed the running one
+  (`data/.ai-agent-installed.json`, so a file a later release drops is no obstacle) and, on
+  Windows, any `.dll`; only the root and `data/` are looked at.
+- **macOS:** a sandboxed or unsigned app is offered nothing, and one that runs translocated
+  (opened where it was downloaded) is asked to be moved to Applications.
+
+The tests are `test/update_*_test.dart`. `update_swap_test.dart` runs the real helpers against
+made-up builds: Linux's and macOS's (with stand-ins for `codesign`, `ditto` and `open`) on Linux
+and macOS, the Windows one on Windows only - no CI job runs the app's tests on Windows today.
 
 ## Releasing
 

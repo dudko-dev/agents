@@ -20,6 +20,7 @@ import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app/controls.dart';
 import 'app/empty_state.dart';
@@ -99,6 +100,9 @@ import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_ui.dart';
+import 'update/controller.dart';
+import 'update/installer.dart';
+import 'update/ui.dart';
 import 'app/i18n.dart';
 import 'app/in_use_ui.dart';
 import 'app/model_lists.dart';
@@ -149,6 +153,8 @@ class DemoDeps {
     this.voiceModels,
     this.decisionModel,
     this.pictureModel,
+    this.updater,
+    this.appVersion,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -228,6 +234,13 @@ class DemoDeps {
 
   /// The words about the device's voices on this platform (null: the browser's).
   final DeviceVoiceWords? voiceWords;
+
+  /// Replaces the app with a newer one from the site (`update/`); null on the web and in a debug
+  /// build, and never used by a store build ([Distribution.selfUpdates]).
+  final UpdateInstaller? updater;
+
+  /// The running version, for [updater] (a test's; null: the package's own).
+  final Future<String> Function()? appVersion;
 
   /// Start-up options: `backend`, `ask`, `preset`, `theme`, `lang`, `mcp`, `mcpTry`.
   final Map<String, String> options;
@@ -398,6 +411,9 @@ class DemoAppState extends State<DemoApp> {
   final _navigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _screensKey = GlobalKey<NavigatorState>();
+
+  /// The app's own updates; null where this build does not update itself.
+  late final UpdateController? _updates = _createUpdates();
   final _unsaved = UnsavedInput();
 
   /// The screens open above home, the top one last.
@@ -631,6 +647,7 @@ class DemoAppState extends State<DemoApp> {
     if (_deps.listOnOpen) {
       _refreshOld();
     }
+    if (_updates case final updates?) unawaited(updates.checkAtLaunch());
   }
 
   /// The listings that are missing or a day old are read again (the web app's `modelsStore.load`):
@@ -2368,6 +2385,65 @@ class DemoAppState extends State<DemoApp> {
     if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
     _apply();
+    if (_updates case final updates?) unawaited(updates.setChecks(true));
+  }
+
+  // ── the app's own updates ──────────────────────────────────────────────────
+
+  UpdateController? _createUpdates() {
+    final installer = _deps.updater;
+    if (installer == null || !_deps.distribution.selfUpdates) return null;
+    return UpdateController(
+      installer: installer,
+      records: _deps.storage.settings,
+      currentVersion: _deps.appVersion ?? () async => (await PackageInfo.fromPlatform()).version,
+      busy: _wouldLoseSomething,
+      quit: _quitForUpdate,
+    );
+  }
+
+  /// Whether quitting now would lose something: a run, a model half downloaded, anything typed or
+  /// attached and not sent.
+  bool _wouldLoseSomething() {
+    if (_controller?.value.isRunning ?? false) return true;
+    if (_unsaved.any) return true;
+    if (_deps.models?.device.loading ?? false) return true;
+    for (final c in <DeviceFilesController?>[
+      _deps.embeddingModel,
+      _deps.decisionModel,
+      ...?_deps.speechModels?.controllers.values,
+      ...?_deps.voiceModels?.controllers.values,
+      ...?_deps.pictureModel?.controllers.values,
+    ]) {
+      if (c?.status.phase == 'downloading') return true;
+    }
+    // The message box keeps its text to itself: it is asked where it is, on any screen.
+    var draft = false;
+    void look(Element element) {
+      if (draft) return;
+      if (element case StatefulElement(state: final AgentComposerState box) when box.hasDraft) {
+        draft = true;
+        return;
+      }
+      element.visitChildren(look);
+    }
+
+    context.visitChildElements(look);
+    return draft;
+  }
+
+  /// Quits for an update. The chat's saves go one behind another, so reading the chat waits for
+  /// the last of them; then the helper is told to go on, the storage is closed and the app ends.
+  Future<void> _quitForUpdate(Future<void> Function() commit) async {
+    final chat = _controller?.value.sessionId ?? '';
+    if (chat.isNotEmpty) await _chats.get(chat);
+    await commit();
+    try {
+      await _deps.storage.close();
+    } catch (e, st) {
+      developer.log('closing the storage before an update', error: e, stackTrace: st);
+    }
+    _deps.updater!.quit();
   }
 
   void _setChoice(ModelChoice next) {
@@ -2723,6 +2799,7 @@ class DemoAppState extends State<DemoApp> {
     }
     _deps.models?.device.removeListener(_changed);
     _lifecycle.dispose();
+    _updates?.dispose();
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
     _facts.removeListener(_factsChanged);
@@ -3301,7 +3378,7 @@ class DemoAppState extends State<DemoApp> {
             restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
           )
         : _chat(context, tokens);
-    return Navigator(
+    final screens = Navigator(
       key: _screensKey,
       pages: [
         _ScreenPage(
@@ -3334,6 +3411,8 @@ class DemoAppState extends State<DemoApp> {
       ],
       onDidRemovePage: (_) {},
     );
+    final updates = _updates;
+    return updates == null ? screens : UpdateFrame(updates: updates, child: screens);
   }
 
   Widget _language({bool compact = false}) => SizedBox(
@@ -4374,6 +4453,7 @@ class DemoAppState extends State<DemoApp> {
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(deps: _backup),
+          if (_updates case final updates?) UpdateSection(updates: updates),
           AppSection(
             title: tr('set.data'),
             children: [

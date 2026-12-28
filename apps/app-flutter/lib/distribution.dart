@@ -72,6 +72,15 @@ class Distribution {
   /// An agent on a server (agent-protocol) can be connected.
   bool get serverMode => !store;
 
+  /// Whether this build replaces itself with a newer one from the site (`update/`): an app on a
+  /// computer that did not come from a store. A store updates its own builds, and the web app is
+  /// the page that was deployed.
+  bool get selfUpdates =>
+      !store &&
+      (platform == TargetPlatform.macOS ||
+          platform == TargetPlatform.windows ||
+          platform == TargetPlatform.linux);
+
   /// MCP Apps can be drawn at all (and their switch is shown): in every build, store builds on
   /// Android, iOS and macOS included. A store build starts with the setting off
   /// ([storeOffByDefault]); everywhere each server's apps switch is off until the person turns it
