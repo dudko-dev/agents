@@ -1,0 +1,221 @@
+---
+// The desktop builds of AI Agent (apps/app-flutter) outside the stores. The page reads
+// /api/version in the browser (src/scripts/download.ts): the files, their sizes and checksums are
+// there once .github/workflows/publish-desktop.yml has published them - never at build time.
+// The requirements are the builds' own: change them with that workflow and the app.
+import Base from '../layouts/Base.astro'
+import { GOOGLE_PLAY } from '../data/site'
+
+const PLATFORMS = [
+  { id: 'macos', name: 'macOS', need: 'macOS 14 or newer. Signed and notarized by Apple.' },
+  { id: 'windows', name: 'Windows', need: 'Windows 10 or 11, 64-bit (x64). Not signed yet.' },
+  { id: 'linux', name: 'Linux', need: 'x86-64 with glibc 2.38 or newer and GTK 3.' },
+]
+---
+
+<Base
+  title="Download AI Agent for macOS, Windows and Linux"
+  description="Download AI Agent by dudko.dev for macOS, Windows and Linux: the latest version with file sizes and SHA-256 checksums, and what to do on the first start."
+  path="/download/"
+>
+  <section class="section">
+    <div class="wrap wrap--narrow dl" data-downloads data-state="loading">
+      <h1>AI Agent for your computer</h1>
+      <p class="dl__lead">
+        AI Agent by dudko.dev as a desktop app: free, on your own provider key, with your chats and
+        files on your computer. For Android, get it{' '}
+        <a href={GOOGLE_PLAY} rel="noopener">on Google Play</a>.
+      </p>
+
+      <p class="dl__status" role="status" data-status>Looking for the latest version…</p>
+      <noscript>
+        <style>
+          .dl__status {
+            display: none;
+          }
+        </style>
+        <p class="dl__status">The list of downloads needs JavaScript.</p>
+      </noscript>
+
+      <ul class="dl__list" role="list">
+        {
+          PLATFORMS.map((p) => (
+            <li class="card dl__card" data-platform={p.id}>
+              <h2>{p.name}</h2>
+              <p>{p.need}</p>
+              <a class="btn btn--primary" data-link hidden>
+                Download for {p.name}
+              </a>
+              <p class="dl__meta" data-meta hidden />
+              <p class="dl__sha" data-sha hidden>
+                SHA-256 <code data-sha-value />
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+
+      <h2>First start</h2>
+
+      <h3>macOS</h3>
+      <ol>
+        <li>Open the downloaded zip, if your browser has not done it already.</li>
+        <li>Move <strong>AI Agent</strong> to the Applications folder, then open it.</li>
+        <li>macOS asks once whether to open an app from the internet: choose Open.</li>
+      </ol>
+      <p>
+        On a Mac with an Intel processor, the models that run through ONNX Runtime on the device
+        (such as search by meaning on this device) are not offered.
+      </p>
+
+      <h3>Windows</h3>
+      <ol>
+        <li>Unzip into a folder of its own, one you can write to.</li>
+        <li>Open <code>ai_agent.exe</code> in that folder.</li>
+        <li>
+          Windows may say <strong>“Windows protected your PC”</strong>, because the app is not
+          signed yet. If the file's SHA-256 is the one above, choose <strong>More info</strong>,
+          then <strong>Run anyway</strong>.
+        </li>
+      </ol>
+
+      <h3>Linux</h3>
+      <ol>
+        <li>
+          Unpack into a folder of its own:
+          <code class="dl__cmd">mkdir ai-agent &amp;&amp; tar -xzf ai-agent-*-linux.tar.gz -C ai-agent</code>
+        </li>
+        <li>Start it: <code>./ai-agent/ai_agent</code></li>
+      </ol>
+      <p>
+        It needs GTK 3, WebKitGTK 4.1, GStreamer, libgomp and libsecret with a running keyring
+        (GNOME Keyring or KWallet), which keeps your keys. Ubuntu 24.04, Debian 13 and Fedora 39
+        are new enough. On Ubuntu or Debian:
+      </p>
+      <p>
+        <code class="dl__cmd"
+          >sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 gnome-keyring libgomp1
+          gstreamer1.0-plugins-base gstreamer1.0-plugins-good</code
+        >
+      </p>
+      <p>
+        Voice messages also use <code>parecord</code> (package <code>pulseaudio-utils</code>), and
+        reading aloud with the computer's voices uses <code>spd-say</code> (package{' '}
+        <code>speech-dispatcher</code>). The folder holds a <code>dev.dudko.agent.desktop</code> file
+        and an icon for your applications menu: set its <code>Exec</code> line to the full path of{' '}
+        <code>ai_agent</code>.
+      </p>
+
+      <h2>Check the download</h2>
+      <p>Compare the file's SHA-256 with the one shown above:</p>
+      <ul>
+        <li>macOS: <code>shasum -a 256 ai-agent-*-macos.zip</code></li>
+        <li>Windows (PowerShell): <code>Get-FileHash ai-agent-*-windows.zip</code></li>
+        <li>Linux: <code>sha256sum ai-agent-*-linux.tar.gz</code></li>
+      </ul>
+
+      <p class="dl__note">
+        How the app is used: <a href="/help/">app help</a>. What it keeps and sends:{' '}
+        <a href="/privacy/">privacy</a>. It is free and open source, provided as is:{' '}
+        <a href="/terms/">terms of use</a>.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mountDownloads } from '../scripts/download'
+
+  const root = document.querySelector<HTMLElement>('[data-downloads]')
+  if (root) mountDownloads(root)
+</script>
+
+<style>
+  .dl h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+  .dl h2 {
+    margin: var(--space-12) 0 var(--space-3);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-tight);
+  }
+  .dl h3 {
+    margin: var(--space-6) 0 var(--space-2);
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+  }
+  .dl p,
+  .dl li {
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .dl p {
+    margin: 0 0 var(--space-4);
+  }
+  .dl ul,
+  .dl ol {
+    margin: 0 0 var(--space-4);
+    padding-left: var(--space-6);
+  }
+  .dl li + li {
+    margin-top: var(--space-2);
+  }
+  .dl strong {
+    color: var(--c-text);
+  }
+  .dl code {
+    overflow-wrap: anywhere;
+    color: var(--c-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  /* A button's own `display` would otherwise show what the script has not filled in. */
+  .dl [hidden] {
+    display: none;
+  }
+  /* A command to copy: on a line of its own, wrapped between its words. */
+  .dl .dl__cmd {
+    display: block;
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-sm);
+    background: var(--c-code-bg);
+  }
+  .dl__lead {
+    font-size: var(--text-lg);
+  }
+  .dl .dl__status {
+    color: var(--c-text);
+    font-weight: 600;
+  }
+  .dl .dl__list {
+    display: grid;
+    gap: var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+  .dl .dl__card {
+    min-width: 0;
+    margin: 0;
+  }
+  .dl .dl__card h2 {
+    margin: 0 0 var(--space-2);
+    color: var(--c-text);
+    font-size: var(--text-xl);
+  }
+  .dl .dl__card p {
+    margin: 0 0 var(--space-3);
+  }
+  .dl .dl__card p:last-child {
+    margin-bottom: 0;
+  }
+  .dl .dl__card .btn {
+    margin-bottom: var(--space-3);
+  }
+  .dl .dl__sha {
+    font-size: var(--text-sm);
+  }
+</style>

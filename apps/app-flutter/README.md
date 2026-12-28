@@ -1620,3 +1620,67 @@ the 1024 one. All PNG without alpha, the icon's with it.
 Before a submission the store listings need what only the owner can give: the privacy answers
 (Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content
 rating, screenshots and the support address.
+
+## Desktop downloads
+
+The builds of the app for a computer, outside the stores, are served from
+https://agent.dudko.dev: the page `/download/` and the app's own updater read them.
+`.github/workflows/publish-desktop.yml` makes and publishes them, run by hand from `main` (Actions →
+Publish desktop downloads). They are not store builds (no `STORE`). The version is
+`pubspec.yaml`'s.
+
+| Platform              | File                              | What it is                                                                                                    |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| macOS 14+             | `ai-agent-<version>-macos.zip`    | `AI Agent.app`, signed with Developer ID (hardened runtime, no sandbox), notarized and stapled                |
+| Windows 10 / 11 (x64) | `ai-agent-<version>-windows.zip`  | the app's folder, with the Visual C++ runtime's DLLs beside `ai_agent.exe`; **not code signed** (SmartScreen) |
+| Linux (x86-64)        | `ai-agent-<version>-linux.tar.gz` | the Flutter bundle, a `.desktop` file and an icon; glibc 2.38+                                                |
+
+On an Intel Mac the models that need ONNX Runtime are not offered (Microsoft ships it for Apple
+silicon only). What a Linux system needs is listed on the `/download/` page
+(`apps/site/src/pages/download.astro`).
+
+They are kept in the Cloudflare R2 bucket `agents-builds` (`<version>/<file>` and `version.json`)
+and served by the site's Worker (`apps/worker/src/downloads.ts`): `GET /api/version` answers
+`{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, and each `url` is
+`/builds/<version>/<file>`. Until the first release it answers 404.
+
+**Releasing a version**: raise `version` in `pubspec.yaml` (a pull request), merge it, run the
+workflow with all three platforms. `dry_run` builds, signs and notarizes, and uploads nothing.
+
+- A published file is never replaced: to change anything, raise the version.
+- A new version is published only with all three platforms.
+- `version.json` is uploaded last, then the workflow downloads every file from the site and compares
+  its SHA-256.
+- If the publish job fails, use "Re-run failed jobs": it publishes the files already built (kept for
+  3 days). A whole new run makes other bytes, which is refused for a version already announced.
+
+**One-time setup**, in this order:
+
+1. **The bucket, before the site is deployed with it** (`wrangler.jsonc` names it, and a deploy
+   that names a missing bucket fails): `npx wrangler r2 bucket create agents-builds`, or the
+   dashboard → R2 → Create bucket. It needs no public access and no domain of its own.
+2. **The secrets of the environment `release`** (Settings → Environments → release; limit its
+   deployment branches to `main`):
+
+   | Secret                              | What it is                                                                                                               |
+   | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+   | `CLOUDFLARE_API_TOKEN`              | R2 → Manage API tokens → **Object Read & Write**, for the bucket `agents-builds` only (the token value, not the S3 keys) |
+   | `CLOUDFLARE_ACCOUNT_ID`             | the account's ID                                                                                                         |
+   | `DEVELOPER_ID_CERTIFICATE_P12`      | the "Developer ID Application" certificate with its private key, `.p12`, base64 (`base64 -i developer-id.p12`)           |
+   | `DEVELOPER_ID_CERTIFICATE_PASSWORD` | that `.p12`'s password                                                                                                   |
+
+   If the upload answers 403 with the bucket's own token, use an API token with the account
+   permission **Workers R2 Storage: Edit** instead.
+
+3. **The certificate**: only the team's Account Holder can make a Developer ID one. In Certificates,
+   Identifiers & Profiles add "Developer ID Application" (with a request made by Keychain Access),
+   install it, and export it with its private key from Keychain Access → My Certificates.
+4. Notarization uses the store workflow's secrets above: `APPLE_TEAM_ID`,
+   `APP_STORE_CONNECT_API_KEY_P8`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`.
+   The macOS job needs all six of its secrets, or it fails before building and names them.
+5. Merge, wait for the site to be deployed, run the workflow with `dry_run`, then without.
+
+The publisher is `.github/scripts/desktop-publish.mjs`, tested against a local stand-in of the site
+and of Cloudflare's API (`node --test .github/scripts/desktop-*.test.mjs`). What only a real run
+shows: the macOS signing and notarization, the app's first start under the hardened runtime, the
+Windows folder on a Windows without the Visual C++ runtime, and the token's permissions.

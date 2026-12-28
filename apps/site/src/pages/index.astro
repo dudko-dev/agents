@@ -200,7 +200,10 @@ const websiteLd = {
             compiled to WebAssembly, and for Android <a href={GOOGLE_PLAY}>on Google Play</a>.
           </p>
         </div>
-        <a class="btn btn--primary" href="/app/" data-astro-reload>Open the app</a>
+        <div class="app-cta__actions">
+          <a class="btn btn--primary" href="/app/" data-astro-reload>Open the app</a>
+          <a class="link-arrow" href="/download/">Desktop apps</a>
+        </div>
       </div>
     </div>
   </section>
@@ -525,6 +528,12 @@ const websiteLd = {
     border-color: var(--c-border-strong);
     background: linear-gradient(135deg, var(--c-accent-soft), transparent 60%), var(--c-surface);
   }
+  .app-cta__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+  }
   .app-cta__box h2 {
     margin: var(--space-2) 0 var(--space-3);
     font-size: var(--text-2xl);
@@ -541,8 +550,10 @@ const websiteLd = {
       align-items: center;
       justify-content: space-between;
     }
-    .app-cta__box .btn {
+    .app-cta__actions {
       flex: none;
+      flex-direction: column;
+      gap: var(--space-2);
     }
   }
   .hero {

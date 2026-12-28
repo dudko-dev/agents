@@ -5,6 +5,7 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { CONTACT_PATH } from '../src/contact.ts'
 import { DEMO_MCP_PATH } from '../src/demo-server.ts'
+import { BUILDS_PREFIX, VERSION_PATH } from '../src/downloads.ts'
 import { handleRequest, type Env } from '../src/index.ts'
 import { DEMO_SKILL_URIS } from '../src/skills.ts'
 import { DEMO_TOOL_NAMES, DOCS_PATH } from '../src/tools.ts'
@@ -57,16 +58,17 @@ const reachesWorker = (patterns: string[], path: string): boolean => {
   )
 }
 
-test('wrangler.jsonc: a Worker for /mcp/* and /api/contact only, in front of the same static site', () => {
+test('wrangler.jsonc: a Worker for /mcp/*, /api/contact and the downloads only, in front of the same static site', () => {
   assert.equal(config.main, './apps/worker/dist/index.js')
   assert.deepEqual(config.assets, {
     directory: './apps/site/dist',
     not_found_handling: '404-page',
     binding: 'ASSETS',
-    run_worker_first: ['/mcp/*', CONTACT_PATH],
+    run_worker_first: ['/mcp/*', CONTACT_PATH, VERSION_PATH, `${BUILDS_PREFIX}*`],
   })
   // The bindings the Worker reads are the ones the config names: the assets, the contact form's
-  // e-mail and rate limiter, its vars (the secret is not in the config: `wrangler secret put`).
+  // e-mail and rate limiter, its vars (the secret is not in the config: `wrangler secret put`),
+  // and the downloads' bucket.
   const env: Required<Env> = {
     ASSETS: { fetch: async () => new Response() },
     CONTACT_EMAIL: { send: async () => {} },
@@ -76,8 +78,10 @@ test('wrangler.jsonc: a Worker for /mcp/* and /api/contact only, in front of the
     CONTACT_TO: 'x',
     CONTACT_HOSTNAME: 'x',
     CONTACT_PLUS_ADDRESSING: 'x',
+    BUILDS: { head: async () => null, get: async () => null },
   }
   assert.equal(config.assets.binding, 'ASSETS')
+  assert.deepEqual(config.r2_buckets, [{ binding: 'BUILDS', bucket_name: 'agents-builds' }])
   assert.deepEqual(config.send_email, [{ name: 'CONTACT_EMAIL' }])
   assert.deepEqual(config.ratelimits, [
     { name: 'CONTACT_RATE_LIMITER', namespace_id: '1001', simple: { limit: 5, period: 60 } },
@@ -93,6 +97,7 @@ test('wrangler.jsonc: a Worker for /mcp/* and /api/contact only, in front of the
     config.assets.binding,
     ...config.send_email.map((b: { name: string }) => b.name),
     ...config.ratelimits.map((b: { name: string }) => b.name),
+    ...config.r2_buckets.map((b: { binding: string }) => b.binding),
     ...Object.keys(config.vars),
   ])
     assert.ok(name in env, `${name} is not in Env`)
@@ -105,12 +110,19 @@ test('wrangler.jsonc: a Worker for /mcp/* and /api/contact only, in front of the
   assert.equal(reachesWorker(patterns, DEMO_MCP_PATH), true)
   assert.equal(reachesWorker(patterns, '/mcp/anything/else'), true)
   assert.equal(reachesWorker(patterns, CONTACT_PATH), true)
+  assert.equal(reachesWorker(patterns, VERSION_PATH), true)
+  assert.equal(reachesWorker(patterns, '/builds/0.0.3/ai-agent-0.0.3-macos.zip'), true)
   for (const path of [
     '/contact/',
     '/api/',
     '/api/contact/',
     '/api/contact/x',
     '/api/other',
+    '/api/version/',
+    '/api/versions',
+    '/builds',
+    '/builds-of-ours/',
+    '/download/',
     '/',
     '/demo/',
     '/studio/',
@@ -166,6 +178,11 @@ const routes = async (fetch: Handler): Promise<void> => {
   )
   assert.equal(unconfigured.status, 503)
   assert.deepEqual(await unconfigured.json(), { ok: false, error: 'unavailable' })
+  // The downloads, with no bucket bound: 503.
+  for (const path of [VERSION_PATH, '/builds/0.0.3/ai-agent-0.0.3-linux.tar.gz']) {
+    const res = await fetch(new Request(`https://agent.dudko.dev${path}`), env)
+    assert.equal(res.status, 503, path)
+  }
   // Any other path the Worker sees is the assets' answer: the site's own 404 page.
   for (const path of ['/mcp/other', '/mcp/demo/', '/']) {
     const res = await fetch(new Request(`https://agent.dudko.dev${path}`), env)
