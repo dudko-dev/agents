@@ -328,5 +328,14 @@
   "fl.update.err.notWritable": "Aplikácia nemôže zapisovať do priečinka {folder}. Presuňte ju do vlastného priečinka alebo si novú verziu stiahnite z {host}.",
   "fl.update.err.foreignFiles": "V priečinku aplikácie sú ďalšie súbory ({files}). Aktualizácia nahrádza celý priečinok, preto aplikáciu presuňte do samostatného priečinka.",
   "fl.update.err.translocated": "Presuňte aplikáciu do priečinka Aplikácie, otvorte ju odtiaľ a skúste to znova.",
-  "fl.update.err.failed": "Aktualizáciu sa nepodarilo nainštalovať: {detail}. Nič sa nezmenilo."
+  "fl.update.err.failed": "Aktualizáciu sa nepodarilo nainštalovať: {detail}. Nič sa nezmenilo.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Okno",
+  "fl.menu.help": "Pomocník",
+  "fl.menu.about": "O aplikácii {name}",
+  "fl.menu.minimize": "Minimalizovať",
+  "fl.menu.fullScreen": "Celá obrazovka",
+  "fl.menu.contact": "Kontaktujte nás",
+  "fl.menu.quit": "Ukončiť {name}",
+  "fl.menu.backup": "Zálohovanie a obnovenie"
 }

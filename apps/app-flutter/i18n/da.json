@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Appen kan ikke skrive til {folder}. Flyt appen til din egen mappe, eller hent den nye version fra {host}.",
   "fl.update.err.foreignFiles": "Appens mappe indeholder andre filer ({files}). En opdatering erstatter hele mappen, så flyt appen til sin egen mappe.",
   "fl.update.err.translocated": "Flyt appen til mappen Programmer, åbn den derfra, og prøv igen.",
-  "fl.update.err.failed": "Opdateringen kunne ikke installeres: {detail}. Intet blev ændret."
+  "fl.update.err.failed": "Opdateringen kunne ikke installeres: {detail}. Intet blev ændret.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Vindue",
+  "fl.menu.help": "Hjælp",
+  "fl.menu.about": "Om {name}",
+  "fl.menu.minimize": "Minimer",
+  "fl.menu.fullScreen": "Fuld skærm",
+  "fl.menu.contact": "Kontakt os",
+  "fl.menu.quit": "Slut {name}",
+  "fl.menu.backup": "Sikkerhedskopiering og gendannelse"
 }

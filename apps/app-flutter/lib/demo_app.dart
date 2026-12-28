@@ -17,11 +17,12 @@ import 'dart:math' as math;
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'app/about.dart';
 import 'app/controls.dart';
 import 'app/empty_state.dart';
 import 'app/gateway_model.dart';
@@ -31,6 +32,7 @@ import 'app/images_ui.dart';
 import 'app/key_form.dart';
 import 'app/listings.dart';
 import 'app/look.dart';
+import 'app/mac_menu.dart';
 import 'app/providers.dart';
 import 'app/roles_screen.dart';
 import 'app/search.dart';
@@ -82,6 +84,7 @@ import 'backup/backup_section.dart';
 import 'backup/io.dart';
 import 'backup/keys.dart' show DeriveKey, deriveBackupKey;
 import 'privacy/consent.dart';
+import 'privacy/contact.dart';
 import 'privacy/privacy_ui.dart';
 import 'settings/agent_config.dart';
 import 'settings/agent_settings_panel.dart';
@@ -412,6 +415,14 @@ class DemoAppState extends State<DemoApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _screensKey = GlobalKey<NavigatorState>();
 
+  /// The Mac's menu bar; null on every other platform.
+  late final MacMenu? _menu = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+      ? MacMenu(onPick: (id) => unawaited(_menuPicked(id)))
+      : null;
+  final _chatActions = AgentChatActions();
+  final _backupKey = GlobalKey();
+  final _updatesKey = GlobalKey();
+
   /// The app's own updates; null where this build does not update itself.
   late final UpdateController? _updates = _createUpdates();
   final _unsaved = UnsavedInput();
@@ -647,7 +658,10 @@ class DemoAppState extends State<DemoApp> {
     if (_deps.listOnOpen) {
       _refreshOld();
     }
-    if (_updates case final updates?) unawaited(updates.checkAtLaunch());
+    if (_updates case final updates?) {
+      updates.addListener(_drawMenu);
+      unawaited(updates.checkAtLaunch());
+    }
   }
 
   /// The listings that are missing or a day old are read again (the web app's `modelsStore.load`):
@@ -2299,6 +2313,7 @@ class DemoAppState extends State<DemoApp> {
       patch['thinking'] = thinking;
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
+    _drawMenu();
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
     // A run starts: nothing of an earlier one is its (`takeUnavailable`).
     if (!_wasRunning && c.value.isRunning) {
@@ -2799,7 +2814,9 @@ class DemoAppState extends State<DemoApp> {
     }
     _deps.models?.device.removeListener(_changed);
     _lifecycle.dispose();
+    _updates?.removeListener(_drawMenu);
     _updates?.dispose();
+    _menu?.dispose();
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
     _facts.removeListener(_factsChanged);
@@ -2814,6 +2831,95 @@ class DemoAppState extends State<DemoApp> {
     _sql.closeAll();
     _modelClient.close();
     super.dispose();
+  }
+
+  // ── the Mac's menu bar ────────────────────────────────────────────────────
+
+  /// The chat is home: something is connected, or the agent is a server's.
+  bool get _chatIsHome => _connected.isNotEmpty || _controller is RemoteAgentController;
+
+  bool _hasTab(String id, bool remote) =>
+      (id != 'search' || _searchTab(remote)) && (id != 'images' || !remote);
+
+  /// The menu as things stand now.
+  void _drawMenu() {
+    final menu = _menu;
+    if (menu == null || !_loaded) return;
+    final c = _controller;
+    final labels = AgentLabels.forLocale(_settings.lang);
+    menu.show(
+      macMenusOf(
+        tabs: {
+          for (final id in macMenuTabs)
+            if (_hasTab(id, c is RemoteAgentController)) id,
+        },
+        newChat: labels.t('newChat'),
+        stop: labels.t('stop'),
+        canStart: c != null && _chatIsHome,
+        canStop: c != null && c.value.isRunning,
+        updates: _updates?.supported ?? false,
+      ),
+    );
+  }
+
+  Future<void> _menuPicked(String id) async {
+    // A dialog waits for its answer: the menu does nothing under it.
+    if (!mounted || !_loaded || (_navigator.currentState?.canPop() ?? true)) return;
+    switch (id) {
+      case 'newChat':
+        await _leave(all: true);
+        if (mounted && _stack.isEmpty) _chatActions.newChat();
+      case 'stop':
+        _controller?.stop();
+      case 'settings':
+        await _menuSettings();
+      case 'backup':
+        await _menuSettings('app', _backupKey);
+      case 'update':
+        await _checkForUpdates();
+      case 'about':
+        final version =
+            await (_deps.appVersion?.call() ??
+                PackageInfo.fromPlatform().then((info) => info.version));
+        final context = _navigator.currentContext;
+        if (context == null || !context.mounted) return;
+        await showAbout(
+          context,
+          version: version,
+          openLink: _openLink,
+          onCheck: (_updates?.supported ?? false) ? () => unawaited(_checkForUpdates()) : null,
+        );
+      case 'help':
+        _openLink(helpUrl);
+      case 'contact':
+        _openLink(contactUrl);
+      case 'privacy':
+        _openLink(privacyPolicyUrl);
+      case 'terms':
+        _openLink(termsUrl);
+      default:
+        if (id.startsWith('tab:')) await _menuSettings(id.substring(4));
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    await _menuSettings('app', _updatesKey);
+    await _updates?.checkNow();
+  }
+
+  /// Settings on [tab], from any screen (typed text not saved asks first), scrolled to [part].
+  Future<void> _menuSettings([String? tab, GlobalKey? part]) async {
+    if (_stack.isNotEmpty && (_stack.last.name != 'settings' || _unsaved.any)) {
+      await _leave(all: true);
+      if (!mounted || _stack.isNotEmpty) return;
+    }
+    // A screen opened over Settings (a server's tools).
+    _screensKey.currentState?.popUntil((route) => route.settings is Page);
+    openSettings(tab);
+    if (part == null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final context = part.currentContext;
+    if (context != null && context.mounted) await Scrollable.ensureVisible(context);
   }
 
   // ── the screens ───────────────────────────────────────────────────────────
@@ -3317,6 +3423,7 @@ class DemoAppState extends State<DemoApp> {
     // not read yet is read, and the app is drawn in it once it is.
     setAppLanguage(s.lang);
     if (!appLanguageLoaded(s.lang)) _readLanguage(s.lang);
+    _drawMenu();
     return MaterialApp(
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
@@ -3927,7 +4034,7 @@ class DemoAppState extends State<DemoApp> {
         PillTabs(
           tabs: [
             for (final t in settingsTabs)
-              if ((t.id != 'search' || _searchTab(remote)) && (t.id != 'images' || !remote)) t,
+              if (_hasTab(t.id, remote)) t,
           ],
           selected: _tab,
           onSelect: (id) => setState(() => _tab = id),
@@ -4454,8 +4561,8 @@ class DemoAppState extends State<DemoApp> {
           ),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
-          BackupSection(deps: _backup),
-          if (_updates case final updates?) UpdateSection(updates: updates),
+          BackupSection(key: _backupKey, deps: _backup),
+          if (_updates case final updates?) UpdateSection(key: _updatesKey, updates: updates),
           AppSection(
             title: tr('set.data'),
             children: [
@@ -4600,6 +4707,7 @@ class DemoAppState extends State<DemoApp> {
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
+        actions: _chatActions,
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,
         // The consent asked before the box lets the message go: Cancel keeps it there. The send

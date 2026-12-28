@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "App manam {folder}-pi qillqayta atinchu. App-ta qampa carpetaykiman astay, utaq musuq versionta {host}-manta urayachiy.",
   "fl.update.err.foreignFiles": "App-pa carpetanpi huk willañiqikunapas kachkan ({files}). Musuqyachiyqa llapan carpetatam trukan, chaymi app-ta sapaq carpetaman astay.",
   "fl.update.err.translocated": "App-ta Aplicaciones carpetaman astay, chaymanta kichay, huktawan kallpanchakuy.",
-  "fl.update.err.failed": "Musuqyachiy mana churakuyta atirqanchu: {detail}. Mana imapas tikrasqachu."
+  "fl.update.err.failed": "Musuqyachiy mana churakuyta atirqanchu: {detail}. Mana imapas tikrasqachu.",
+  "fl.menu.chat": "Rimanakuy",
+  "fl.menu.window": "K’iri",
+  "fl.menu.help": "Yanapay",
+  "fl.menu.about": "{name} nisqamanta",
+  "fl.menu.minimize": "Huch’uyachiy",
+  "fl.menu.fullScreen": "Hunt’a pantalla",
+  "fl.menu.contact": "Rimaykuwayku",
+  "fl.menu.quit": "{name} nisqamanta lluqsiy",
+  "fl.menu.backup": "Waqaychay, kutichiy"
 }

@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "App ndaikatúi ohai {folder}-pe. Emongu’e app peteĩ carpeta nemba’éva ryepýpe, térã emboguejy versión pyahu {host} guive.",
   "fl.update.err.foreignFiles": "App carpeta-pe oĩ ambue marandurenda ({files}). Ñembopyahu omyengovia carpeta tuichakue, upévare emongu’e app carpeta ha’eñóme.",
   "fl.update.err.translocated": "Emongu’e app carpeta Aplicaciones-pe, embojuruja upégui ha eha’ã jey.",
-  "fl.update.err.failed": "Ndaikatúi oñemboguapy ñembopyahu: {detail}. Noñemoambuéi mba’eve."
+  "fl.update.err.failed": "Ndaikatúi oñemboguapy ñembopyahu: {detail}. Noñemoambuéi mba’eve.",
+  "fl.menu.chat": "Ñemongeta",
+  "fl.menu.window": "Ovetã",
+  "fl.menu.help": "Pytyvõ",
+  "fl.menu.about": "{name} rehegua",
+  "fl.menu.minimize": "Momichĩ",
+  "fl.menu.fullScreen": "Mba’erechaha tuichavéva",
+  "fl.menu.contact": "Eñe’ẽ orendive",
+  "fl.menu.quit": "Esẽ {name}-gui",
+  "fl.menu.backup": "Ñongatu ha jeguerujey"
 }

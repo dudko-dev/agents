@@ -260,6 +260,15 @@ class _HistoryRowState extends State<_HistoryRow> {
 }
 
 /// The chat panel.
+/// What a host does to the chat from outside it (a menu bar's "New Chat"): give one to
+/// [AgentChat.actions].
+class AgentChatActions {
+  _AgentChatState? _chat;
+
+  /// The list's "New chat"; nothing while no chat is shown with these actions.
+  void newChat() => _chat?._newChat();
+}
+
 class AgentChat extends StatefulWidget {
   const AgentChat({
     super.key,
@@ -335,6 +344,7 @@ class AgentChat extends StatefulWidget {
     this.keepAttachments = true,
     this.htmlScripts = false,
     this.sandboxedFrameFactory,
+    this.actions,
     this.chatId,
     this.onChatChange,
     this.showChatNotHere = true,
@@ -551,6 +561,9 @@ class AgentChat extends StatefulWidget {
   /// The composer's agents chip (the run's subagents, Stop for a running one). Default true.
   final bool showAgents;
 
+  /// Lets the host act on this chat from outside it.
+  final AgentChatActions? actions;
+
   /// The saved chat to show, named by the APP (its state, a deep link of its own routing): opened
   /// when it is saved in [history], "not on this device" said in words when it is not - nothing
   /// created. Only a chat id is taken ([isChatId]); anything else is ignored. Null after an id: a
@@ -682,6 +695,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    widget.actions?._chat = this;
     _makeWorkspace();
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onChange);
@@ -787,6 +801,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(AgentChat old) {
     super.didUpdateWidget(old);
+    if (old.actions != widget.actions) {
+      if (old.actions?._chat == this) old.actions?._chat = null;
+      widget.actions?._chat = this;
+    }
     if (old.controller != widget.controller) {
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
@@ -831,6 +849,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // A chat drawn in this one's place may have them already.
+    if (widget.actions?._chat == this) widget.actions?._chat = null;
     // The chat closed mid-run: what the run did so far is saved.
     if (widget.controller.value.isRunning) _flush();
     widget.controller.removeListener(_onChange);

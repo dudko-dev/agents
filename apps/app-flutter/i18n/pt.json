@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "A aplicação não consegue escrever em {folder}. Mova-a para uma pasta sua ou transfira a nova versão de {host}.",
   "fl.update.err.foreignFiles": "A pasta da aplicação contém outros ficheiros ({files}). Uma atualização substitui a pasta inteira, por isso mova a aplicação para uma pasta própria.",
   "fl.update.err.translocated": "Mova a aplicação para a pasta Aplicações, abra-a a partir daí e tente novamente.",
-  "fl.update.err.failed": "Não foi possível instalar a atualização: {detail}. Nada foi alterado."
+  "fl.update.err.failed": "Não foi possível instalar a atualização: {detail}. Nada foi alterado.",
+  "fl.menu.chat": "Conversa",
+  "fl.menu.window": "Janela",
+  "fl.menu.help": "Ajuda",
+  "fl.menu.about": "Acerca do {name}",
+  "fl.menu.minimize": "Minimizar",
+  "fl.menu.fullScreen": "Ecrã inteiro",
+  "fl.menu.contact": "Contacte-nos",
+  "fl.menu.quit": "Sair do {name}",
+  "fl.menu.backup": "Cópia de segurança e restauro"
 }

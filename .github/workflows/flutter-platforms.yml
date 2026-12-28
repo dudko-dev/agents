@@ -167,6 +167,11 @@ jobs:
         if: matrix.platform == 'macos'
         run: flutter test integration_test/macos_keychain_test.dart -d macos
 
+      # The menu bar the app describes, drawn by AppDelegate.swift.
+      - name: The menu bar
+        if: matrix.platform == 'macos'
+        run: flutter test integration_test/macos_menu_test.dart -d macos
+
       # ONNX Runtime in the build. iOS: linked into Runner, OrtGetApiBase exported (the engine finds
       # it with DynamicLibrary.process()). macOS: the dylib in the app's Frameworks, signed, arm64.
       - name: ONNX Runtime in the iOS app

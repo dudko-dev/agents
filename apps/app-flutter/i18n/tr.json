@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Uygulama {folder} klasörüne yazamıyor. Uygulamayı kendinize ait bir klasöre taşıyın veya yeni sürümü {host} adresinden indirin.",
   "fl.update.err.foreignFiles": "Uygulama klasöründe başka dosyalar var ({files}). Güncelleme klasörün tamamını değiştirir; uygulamayı kendine ait bir klasöre taşıyın.",
   "fl.update.err.translocated": "Uygulamayı Uygulamalar klasörüne taşıyın, oradan açın ve yeniden deneyin.",
-  "fl.update.err.failed": "Güncelleme yüklenemedi: {detail}. Hiçbir şey değiştirilmedi."
+  "fl.update.err.failed": "Güncelleme yüklenemedi: {detail}. Hiçbir şey değiştirilmedi.",
+  "fl.menu.chat": "Sohbet",
+  "fl.menu.window": "Pencere",
+  "fl.menu.help": "Yardım",
+  "fl.menu.about": "{name} Hakkında",
+  "fl.menu.minimize": "Küçült",
+  "fl.menu.fullScreen": "Tam ekran",
+  "fl.menu.contact": "Bize ulaşın",
+  "fl.menu.quit": "{name} Uygulamasından Çık",
+  "fl.menu.backup": "Yedekle ve geri yükle"
 }

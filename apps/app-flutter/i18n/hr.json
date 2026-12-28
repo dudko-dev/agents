@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "Aplikacija ne može pisati u {folder}. Premjestite je u vlastitu mapu ili preuzmite novu verziju s {host}.",
   "fl.update.err.foreignFiles": "U mapi aplikacije su i druge datoteke ({files}). Ažuriranje zamjenjuje cijelu mapu, stoga premjestite aplikaciju u zasebnu mapu.",
   "fl.update.err.translocated": "Premjestite aplikaciju u mapu Aplikacije, otvorite je ondje i pokušajte ponovno.",
-  "fl.update.err.failed": "Ažuriranje nije bilo moguće instalirati: {detail}. Ništa nije promijenjeno."
+  "fl.update.err.failed": "Ažuriranje nije bilo moguće instalirati: {detail}. Ništa nije promijenjeno.",
+  "fl.menu.chat": "Razgovor",
+  "fl.menu.window": "Prozor",
+  "fl.menu.help": "Pomoć",
+  "fl.menu.about": "O aplikaciji {name}",
+  "fl.menu.minimize": "Smanji",
+  "fl.menu.fullScreen": "Cijeli zaslon",
+  "fl.menu.contact": "Kontaktirajte nas",
+  "fl.menu.quit": "Zatvori {name}",
+  "fl.menu.backup": "Sigurnosno kopiranje i vraćanje"
 }

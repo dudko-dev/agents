@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "L’application ne peut pas écrire dans {folder}. Déplacez-la dans un dossier à vous ou téléchargez la nouvelle version à partir de {host}.",
   "fl.update.err.foreignFiles": "Le dossier de l’application contient d’autres fichiers ({files}). Une mise à jour remplace tout le dossier : placez l’application dans son propre dossier.",
   "fl.update.err.translocated": "Déplacez l’application dans le dossier Applications, ouvrez-la à partir de là et réessayez.",
-  "fl.update.err.failed": "La mise à jour n’a pas pu être installée : {detail}. Rien n’a été modifié."
+  "fl.update.err.failed": "La mise à jour n’a pas pu être installée : {detail}. Rien n’a été modifié.",
+  "fl.menu.chat": "Clavardage",
+  "fl.menu.window": "Fenêtre",
+  "fl.menu.help": "Aide",
+  "fl.menu.about": "À propos de {name}",
+  "fl.menu.minimize": "Réduire",
+  "fl.menu.fullScreen": "Plein écran",
+  "fl.menu.contact": "Nous joindre",
+  "fl.menu.quit": "Quitter {name}",
+  "fl.menu.backup": "Sauvegarde et restauration"
 }
