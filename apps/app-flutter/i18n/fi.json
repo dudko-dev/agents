@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Asetukset, joita tässä sovelluksessa ei ole: kiinnitetyt ja viimeisimmät mallit, kunkin mallin hienosäädöt, päätökset, kuvat laitteella.",
   "fl.bk.web.other": "Jotain muuta, mitä tässä sovelluksessa ei ole.",
   "fl.bk.newer": "Tämän varmuuskopion loi sovelluksen uudempi versio. Päivitä sovellus ja yritä uudelleen.",
+  "fl.bk.notOpened": "Tiedostoa ei voitu avata. Mitään ei palautettu.",
   "fl.bk.saved": "Tallennettu nimellä {name}. Säilytä se tämän sovelluksen ulkopuolella.",
   "fl.bk.byte": {
     "one": "{count} tavu",

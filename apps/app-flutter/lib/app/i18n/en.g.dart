@@ -645,6 +645,7 @@ const appWordsEn =
     '\u0002one\u0003Keys of {count} provider or server this app does not have were left out.\u0002other\u0003Keys of {count} providers or servers this app does not have were left out.\u0001'
     'One file with your chats, settings, model choices, skills and MCP servers - and, if you choose, your files and your keys. Keep it outside this app: in Files, on a cloud drive or on a computer.\u0001'
     'This backup was made by a newer version of the app. Update the app, then try again.\u0001'
+    'The file could not be opened. Nothing was restored.\u0001'
     'Choose a backup file this app or the web app (agent.dudko.dev/app) made. Nothing is written before you have seen what is in it.\u0001'
     'Saved as {name}. Keep it outside this app.\u0001'
     '\u0002one\u0003The views of MCP Apps in {count} chat: the chats come back without them.\u0002other\u0003The views of MCP Apps in {count} chats: the chats come back without them.\u0001'

@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Paramèt aplikasyon sa a pa genyen: modèl ki tache ak modèl resan, ti reglaj chak modèl, desizyon, imaj sou aparèy la.",
   "fl.bk.web.other": "Yon lòt bagay aplikasyon sa a pa genyen.",
   "fl.bk.newer": "Sovgad sa a fèt ak yon vèsyon aplikasyon an ki pi nouvo. Mete aplikasyon an ajou epi eseye ankò.",
+  "fl.bk.notOpened": "Nou pa t ka louvri fichye a. Anyen pa retabli.",
   "fl.bk.saved": "Sere tankou {name}. Kenbe l deyò aplikasyon sa a.",
   "fl.bk.byte": {
     "one": "{count} okte",

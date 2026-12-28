@@ -1013,6 +1013,21 @@ void main() {
     expect(await tester.runAsync(() => h2.keys.keyFor('google', providerType: 'google')), fakeKey);
   });
 
+  testWidgets('backup: a file dialog that fails is not a damaged backup', (tester) async {
+    // file_picker in an app without its entitlement: no dialog, only this.
+    await pumpApp(
+      tester,
+      await harness(tester, googleKey: false),
+      pickBackup: () async => throw PlatformException(code: 'ENTITLEMENT_NOT_FOUND'),
+    );
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-start-open')));
+    await tap(tester, find.byKey(const ValueKey('restore-choose')));
+    expect(find.text('The file could not be opened. Nothing was restored.'), findsOneWidget);
+    expect(find.textContaining('damaged'), findsNothing);
+    expect(find.text('PlatformException: ENTITLEMENT_NOT_FOUND'), findsOneWidget);
+  });
+
   testWidgets('backup: a backup of the web app, with its keys, restored into a new copy', (
     tester,
   ) async {

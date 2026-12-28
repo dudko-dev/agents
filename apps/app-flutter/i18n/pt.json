@@ -182,6 +182,7 @@
   "fl.bk.web.settings": "Definições que esta aplicação não tem: modelos fixados e recentes, os ajustes finos de cada modelo, decisões, imagens no dispositivo.",
   "fl.bk.web.other": "Outra coisa que esta aplicação não tem.",
   "fl.bk.newer": "Esta cópia de segurança foi criada por uma versão mais recente da aplicação. Atualize a aplicação e tente novamente.",
+  "fl.bk.notOpened": "Não foi possível abrir o ficheiro. Nada foi restaurado.",
   "fl.bk.saved": "Guardado como {name}. Guarde-o fora desta aplicação.",
   "fl.bk.byte": {
     "one": "{count} byte",

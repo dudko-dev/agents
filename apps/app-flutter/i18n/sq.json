@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Cilësime që ky aplikacion nuk i ka: modele të fiksuara dhe të fundit, rregullimet e imëta të çdo modeli, vendime, imazhe në pajisje.",
   "fl.bk.web.other": "Diçka tjetër që ky aplikacion nuk e ka.",
   "fl.bk.newer": "Kjo kopje rezervë u krijua nga një version më i ri i aplikacionit. Përditësoni aplikacionin dhe provoni përsëri.",
+  "fl.bk.notOpened": "Skedari nuk u hap dot. Asgjë nuk u rikthye.",
   "fl.bk.saved": "U ruajt si {name}. Mbajeni jashtë këtij aplikacioni.",
   "fl.bk.byte": {
     "one": "{count} bajt",

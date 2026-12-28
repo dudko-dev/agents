@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Kay aplicacionpa mana kapuqnin kamachinakuna: hap'ichisqa, qayna modelokuna, sapa modelopa huch'uy kamachiynin, akllaykuna, aparatopi siq'ikuna.",
   "fl.bk.web.other": "Huk ima kay aplicacionpa mana kapuqnin.",
   "fl.bk.newer": "Kay backupqa aplicacionpa aswan musuq versionninwan ruwasqa. Aplicacionta musuqyachiy hinaspa musuqmanta ruway.",
+  "fl.bk.notOpened": "Manam archivota kichayta atikurqanchu. Manam imapas kutichisqachu.",
   "fl.bk.saved": "{name} hina waqaychasqa. Kay aplicacionpa hawanpi waqaychay.",
   "fl.bk.byte": {
     "one": "{count} byte",

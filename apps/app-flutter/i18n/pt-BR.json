@@ -182,6 +182,7 @@
   "fl.bk.web.settings": "Configurações que este aplicativo não tem: modelos fixados e recentes, os ajustes finos de cada modelo, decisões, imagens no dispositivo.",
   "fl.bk.web.other": "Outra coisa que este aplicativo não tem.",
   "fl.bk.newer": "Este backup foi criado por uma versão mais nova do aplicativo. Atualize o aplicativo e tente de novo.",
+  "fl.bk.notOpened": "Não foi possível abrir o arquivo. Nada foi restaurado.",
   "fl.bk.saved": "Salvo como {name}. Guarde-o fora deste aplicativo.",
   "fl.bk.byte": {
     "one": "{count} byte",

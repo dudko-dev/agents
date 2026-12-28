@@ -410,6 +410,16 @@ Part<List<Fact>> checkFacts(Object? value) {
   return Part.ok(out);
 }
 
+/// A lesson's origin; null when a field of it is of another kind (the core's reader casts, and
+/// one such lesson must not make the whole backup unreadable).
+SkillOrigin? lessonOrigin(Object? v) {
+  try {
+    return SkillOrigin.fromJson(v);
+  } on TypeError {
+    return null;
+  }
+}
+
 /// The assistant's lessons: each a skill the core takes, of the notebook's origin, with no
 /// credential anywhere, each name once, at most the notebook's cap.
 Part<List<Skill>> checkLessons(Object? value) {
@@ -420,7 +430,7 @@ Part<List<Skill>> checkLessons(Object? value) {
     if (v is! Map || !_exactly(v, const {'name', 'description', 'content', 'origin'})) {
       return const Part.fail();
     }
-    final origin = SkillOrigin.fromJson(v['origin']);
+    final origin = lessonOrigin(v['origin']);
     if (origin == null || origin.kind != 'learned') return const Part.fail();
     if (v['name'] is! String || v['description'] is! String || v['content'] is! String) {
       return const Part.fail();

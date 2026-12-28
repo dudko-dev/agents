@@ -187,6 +187,7 @@
   "fl.bk.web.settings": "Nastavení, která tato aplikace nemá: připnuté a nedávné modely, jemné nastavení každého modelu, rozhodování, obrázky na zařízení.",
   "fl.bk.web.other": "Něco dalšího, co tato aplikace nemá.",
   "fl.bk.newer": "Tuto zálohu vytvořila novější verze aplikace. Aktualizujte aplikaci a zkuste to znovu.",
+  "fl.bk.notOpened": "Soubor se nepodařilo otevřít. Nic nebylo obnoveno.",
   "fl.bk.saved": "Uloženo jako {name}. Uchovávejte mimo tuto aplikaci.",
   "fl.bk.byte": {
     "one": "{count} bajt",
