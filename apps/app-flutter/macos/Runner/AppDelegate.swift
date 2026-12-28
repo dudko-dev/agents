@@ -106,7 +106,7 @@ final class AppMenu: NSObject {
         "items": (top.submenu?.items ?? []).map { item in
           [
             "title": item.title, "key": item.keyEquivalent, "enabled": item.isEnabled,
-            "line": item.isSeparatorItem,
+            "hidden": item.isHidden, "line": item.isSeparatorItem,
             "action": item.action.map(NSStringFromSelector) ?? "",
           ]
         },

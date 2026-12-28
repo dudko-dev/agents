@@ -24,9 +24,13 @@ void main() {
     ];
     expect([for (final (title, _) in bar) title], ['AI Agent', 'Chat', 'Window', 'Help']);
     for (final (i, (_, items)) in bar.indexed) {
-      // Nothing the system adds by itself either (AutoFill, Dictation, Emoji & Symbols).
+      // Nothing the system adds to see either (AutoFill, Dictation, Emoji & Symbols). What it adds
+      // hidden stays out: a second Full Screen, for its own key.
       expect(
-        [for (final item in items) item['line'] == true ? '-' : item['title']],
+        [
+          for (final item in items)
+            if (item['hidden'] != true) item['line'] == true ? '-' : item['title'],
+        ],
         [
           for (final item in menus[i]['items']! as List<MacMenuItem>)
             item.isEmpty ? '-' : item['title'],
