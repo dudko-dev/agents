@@ -2,7 +2,7 @@
 // inside a real VS Code, downloaded once by `@vscode/test-electron` into `.vscode-test/`, over a
 // fresh test workspace. Headless on Linux needs a display: `xvfb-run -a pnpm --filter dudko-agent
 // test:integration` (CI does that). VS Code's version: `VSCODE_VERSION` (default `stable`).
-import { runTests } from '@vscode/test-electron'
+import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron'
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -137,11 +137,25 @@ try {
   process.exit(1)
 }
 
+// The download is not what is tested: a lost connection is tried again before anything runs.
+const download = async () => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await downloadAndUnzipVSCode(process.env.VSCODE_VERSION || 'stable')
+    } catch (err) {
+      console.error(`Downloading VS Code failed (attempt ${attempt} of 4):`, err)
+      if (attempt === 4) process.exit(1)
+      await new Promise((done) => setTimeout(done, attempt * 10_000))
+    }
+  }
+}
+const vscodeExecutablePath = await download()
+
 const userData = await mkdtemp(path.join(os.tmpdir(), 'vscode-agent-user-'))
 
 try {
   await runTests({
-    version: process.env.VSCODE_VERSION || 'stable',
+    vscodeExecutablePath,
     extensionDevelopmentPath: root,
     extensionTestsPath: path.join(root, 'dist-test', 'suite.cjs'),
     launchArgs: [
