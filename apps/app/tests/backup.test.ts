@@ -366,6 +366,21 @@ describe('reading a backup: the file is untrusted', () => {
     await refused(archive.subarray(0, Math.floor(archive.length / 2)), 'not-backup')
   })
 
+  test('a ZIP the reader refuses: "damaged" only when it names a manifest', async () => {
+    const { archive } = await made(fullWorld())
+    // The desktop app's own download has symbolic links; so has no backup.
+    const linked = (zip: Uint8Array): Uint8Array => {
+      const out = zip.slice()
+      const view = new DataView(out.buffer)
+      const at = view.getUint32(out.length - 6, true)
+      view.setUint16(at + 4, (3 << 8) | 20, true)
+      view.setUint32(at + 38, 0xa1ff0000, true)
+      return out
+    }
+    await refused(linked(await alter(archive, (e) => e.delete(ENTRY.manifest))), 'not-backup')
+    await refused(linked(archive), 'damaged')
+  })
+
   test('a ZIP that is not a backup (other entries, or no manifest): refused', async () => {
     const { archive } = await made(fullWorld())
     await refused(
@@ -431,8 +446,14 @@ describe('reading a backup: the file is untrusted', () => {
     changed[entry.offset + 30 + 'files/1'.length + 1] ^= 0xff
     await refused(changed, 'damaged')
     const { rawZip } = await import('./helpers/raw-zip.ts')
-    await refused(rawZip([{ name: '../manifest.json', content: '{}' }]), 'damaged')
-    await refused(rawZip([{ name: '/manifest.json', content: '{}' }]), 'damaged')
+    for (const name of ['../manifest.json', '/manifest.json'])
+      await refused(
+        rawZip([
+          { name: ENTRY.manifest, content: '{}' },
+          { name, content: '{}' },
+        ]),
+        'damaged',
+      )
   })
 
   test('over the caps: by its size before a byte is read, and by what it unpacks to', async () => {

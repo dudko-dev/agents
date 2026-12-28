@@ -409,6 +409,27 @@ void main() {
         test('no manifest', () {
           refused({...good}..remove(Entry.manifest), 'not-backup');
         });
+        test('a ZIP the reader refuses: "damaged" only when it names a manifest', () {
+          // The app's own download has symbolic links; so has no backup.
+          Uint8List linked(Map<String, Uint8List> e) {
+            final zip = Uint8List.fromList(rezip(e));
+            final view = ByteData.sublistView(zip);
+            final at = view.getUint32(zip.length - 6, Endian.little);
+            view
+              ..setUint16(at + 4, 3 << 8 | 20, Endian.little)
+              ..setUint32(at + 38, 0xa1ff << 16, Endian.little);
+            return zip;
+          }
+
+          Matcher says(String code) => throwsA(
+            isA<BackupError>()
+                .having((x) => x.code, 'code', code)
+                .having((x) => x.message, 'message', contains('is a symbolic link')),
+          );
+          final app = {'AI Agent.app/Contents/Resources': Uint8List(4)};
+          expect(() => openBackup(linked(app), builtinSkills: builtin), says('not-backup'));
+          expect(() => openBackup(linked(good), builtinSkills: builtin), says('damaged'));
+        });
         test('another format', () {
           refused({
             ...good,

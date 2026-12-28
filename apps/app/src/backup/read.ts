@@ -426,6 +426,31 @@ const unzipProblem = (err: unknown): BackupError => {
   return new BackupError('damaged', err instanceof Error ? err.message : String(err))
 }
 
+/**
+ * Whether the archive names `manifest.json` in a header of its own, looked for in the bytes: the
+ * directory is refused as a whole, so it cannot say. A ZIP without one (the desktop app's own
+ * download, say, with symbolic links in it) is not a damaged backup, it is no backup.
+ */
+const namesManifest = (a: Uint8Array): boolean => {
+  const name = new TextEncoder().encode(ENTRY.manifest)
+  const view = new DataView(a.buffer, a.byteOffset, a.byteLength)
+  // A local header (30 bytes, the name's length at 26) and a directory record (46, at 28).
+  for (const [size, lengthAt, sig] of [
+    [30, 26, 0x04034b50],
+    [46, 28, 0x02014b50],
+  ] as const)
+    for (let i = a.indexOf(0x50); i >= 0 && i + size + name.length <= a.length;) {
+      if (
+        view.getUint32(i, true) === sig &&
+        view.getUint16(i + lengthAt, true) === name.length &&
+        name.every((b, k) => a[i + size + k] === b)
+      )
+        return true
+      i = a.indexOf(0x50, i + 1)
+    }
+  return false
+}
+
 /** Before a byte is read: a file larger than any backup can be is refused by its size. */
 export const checkBackupSize = (size: number): void => {
   if (size > BACKUP_UNZIP_LIMITS.maxArchiveBytes)
@@ -474,7 +499,10 @@ export const openBackup = async (
   try {
     names = listZip(archive, limits).map((e) => (e.directory ? `${e.name}/` : e.name))
   } catch (err) {
-    throw unzipProblem(err)
+    const problem = unzipProblem(err)
+    if (problem.code === 'damaged' && !namesManifest(archive))
+      throw new BackupError('not-backup', problem.message)
+    throw problem
   }
   if (!names.includes(ENTRY.manifest)) throw new BackupError('not-backup', 'no manifest')
   // The manifest first: a file of a newer version is said to be one - it may have entries this

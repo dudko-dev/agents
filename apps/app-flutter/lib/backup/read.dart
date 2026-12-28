@@ -63,6 +63,27 @@ BackupError _unzipProblem(Object err) {
   return BackupError('damaged', '$err');
 }
 
+/// Whether the archive names `manifest.json` in a header of its own, looked for in the bytes: the
+/// directory is refused as a whole, so it cannot say. A ZIP without one (the app's own download,
+/// say, with symbolic links in it) is not a damaged backup, it is no backup.
+bool _namesManifest(Uint8List a) {
+  final name = ascii.encode(Entry.manifest);
+  // A local header (30 bytes, the name's length at 26) and a directory record (46, at 28).
+  for (final (size, lengthAt, sig) in const [(30, 26, 0x04034b50), (46, 28, 0x02014b50)]) {
+    final view = ByteData.sublistView(a);
+    next:
+    for (var i = 0; i + size + name.length <= a.length; i++) {
+      if (a[i] != 0x50 || view.getUint32(i, Endian.little) != sig) continue;
+      if (view.getUint16(i + lengthAt, Endian.little) != name.length) continue;
+      for (var k = 0; k < name.length; k++) {
+        if (a[i + size + k] != name[k]) continue next;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
 /// Before a byte is read: a file larger than any backup can be is refused by its size.
 void checkBackupSize(int size) {
   if (size > backupUnzipLimits.maxArchiveBytes) {
@@ -107,7 +128,11 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
       for (final e in listZip(archive, backupUnzipLimits)) e.directory ? '${e.name}/' : e.name,
     ];
   } on Object catch (err) {
-    throw _unzipProblem(err);
+    final problem = _unzipProblem(err);
+    if (problem.code == 'damaged' && !_namesManifest(archive)) {
+      throw BackupError('not-backup', problem.message);
+    }
+    throw problem;
   }
   if (!names.contains(Entry.manifest)) throw const BackupError('not-backup', 'no manifest');
   // The manifest first: a newer version is said to be one before anything else of it is read.
