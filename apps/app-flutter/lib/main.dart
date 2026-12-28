@@ -45,6 +45,7 @@ import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
+import 'update/platform.dart';
 import 'device_models.dart';
 import 'distribution.dart';
 import 'mcp_address.dart';
@@ -147,12 +148,19 @@ Future<void> runAgentApp({
     storage: start.storage,
     storageFailed: start.failed,
     storageStopped: start.stopped,
-    vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
+    // macOS keeps the keys in the data protection keychain only in a store build: the site's
+    // download is signed with Developer ID and has no provisioning profile, so that keychain
+    // refuses it (-34018) and the legacy one is used.
+    vault:
+        vault ??
+        defaultVault(namespace: 'dudko-agent-demo', macOsDataProtectionKeychain: storeBuild),
     // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
     pdf: PdfrxTextEngine(),
     mcp: AppMcpServers(
       retryAfter: mcpRetryAfter,
-      vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
+      vault:
+          mcpVault ??
+          defaultVault(namespace: 'dudko-agent-demo-mcp', macOsDataProtectionKeychain: storeBuild),
       redirectUrl: signIn.redirect,
       loopbackSignIn: signIn.loopback,
       // iOS before 17.4: the loopback answer, the page in a sheet inside the app.
@@ -197,6 +205,9 @@ Future<void> runAgentApp({
         : deviceVoiceWords,
     options: launch.options,
     linked: launch.linked,
+    // A newer version from the site, for a release build on a computer that did not come from a
+    // store (`Distribution.selfUpdates`).
+    updater: platformUpdateInstaller(),
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackupFile,
     pickBackup: pickBackupFile,
