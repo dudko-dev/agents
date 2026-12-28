@@ -2,6 +2,14 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.7.1 / 2026-12-28
+
+- **Restoring from the wrong file says so**: a ZIP that is not a backup of the app is called that,
+  not a damaged backup.
+- **Dictation through your Cloudflare AI Gateway** is named after the gateway in Settings → Voice.
+  It said "with your key" before.
+- The buttons in the chat's bar are round, as the bar's ends are.
+
 ## 1.7.0 / 2026-12-27
 
 - **Cloudflare AI Gateway** is a provider of its own: chat, search by meaning, pictures, read aloud
