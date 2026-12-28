@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Sovellus ei voi kirjoittaa kansioon {folder}. Siirrä sovellus omaan kansioosi tai lataa uusi versio osoitteesta {host}.",
   "fl.update.err.foreignFiles": "Sovelluksen kansiossa on muita tiedostoja ({files}). Päivitys korvaa koko kansion, joten siirrä sovellus omaan kansioonsa.",
   "fl.update.err.translocated": "Siirrä sovellus Ohjelmat-kansioon, avaa se sieltä ja yritä uudelleen.",
-  "fl.update.err.failed": "Päivitystä ei voitu asentaa: {detail}. Mitään ei muutettu."
+  "fl.update.err.failed": "Päivitystä ei voitu asentaa: {detail}. Mitään ei muutettu.",
+  "fl.menu.chat": "Keskustelu",
+  "fl.menu.window": "Ikkuna",
+  "fl.menu.help": "Ohje",
+  "fl.menu.about": "Tietoja: {name}",
+  "fl.menu.minimize": "Pienennä",
+  "fl.menu.fullScreen": "Koko näyttö",
+  "fl.menu.contact": "Ota yhteyttä",
+  "fl.menu.quit": "Lopeta {name}",
+  "fl.menu.backup": "Varmuuskopiointi ja palautus"
 }

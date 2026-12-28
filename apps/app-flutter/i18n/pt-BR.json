@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "O app não consegue gravar em {folder}. Mova o app para uma pasta sua ou baixe a nova versão em {host}.",
   "fl.update.err.foreignFiles": "A pasta do app contém outros arquivos ({files}). Uma atualização substitui a pasta inteira, então mova o app para uma pasta só dele.",
   "fl.update.err.translocated": "Mova o app para a pasta Aplicativos, abra-o de lá e tente novamente.",
-  "fl.update.err.failed": "Não foi possível instalar a atualização: {detail}. Nada foi alterado."
+  "fl.update.err.failed": "Não foi possível instalar a atualização: {detail}. Nada foi alterado.",
+  "fl.menu.chat": "Conversa",
+  "fl.menu.window": "Janela",
+  "fl.menu.help": "Ajuda",
+  "fl.menu.about": "Sobre o {name}",
+  "fl.menu.minimize": "Minimizar",
+  "fl.menu.fullScreen": "Tela cheia",
+  "fl.menu.contact": "Fale conosco",
+  "fl.menu.quit": "Encerrar o {name}",
+  "fl.menu.backup": "Backup e restauração"
 }

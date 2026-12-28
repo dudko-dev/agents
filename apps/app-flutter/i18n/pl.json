@@ -328,5 +328,14 @@
   "fl.update.err.notWritable": "Aplikacja nie może zapisywać w {folder}. Przenieś ją do własnego folderu lub pobierz nową wersję z {host}.",
   "fl.update.err.foreignFiles": "W folderze aplikacji są inne pliki ({files}). Aktualizacja zastępuje cały folder, więc przenieś aplikację do osobnego folderu.",
   "fl.update.err.translocated": "Przenieś aplikację do folderu Aplikacje, otwórz ją stamtąd i spróbuj ponownie.",
-  "fl.update.err.failed": "Nie udało się zainstalować aktualizacji: {detail}. Niczego nie zmieniono."
+  "fl.update.err.failed": "Nie udało się zainstalować aktualizacji: {detail}. Niczego nie zmieniono.",
+  "fl.menu.chat": "Czat",
+  "fl.menu.window": "Okno",
+  "fl.menu.help": "Pomoc",
+  "fl.menu.about": "{name} – informacje",
+  "fl.menu.minimize": "Minimalizuj",
+  "fl.menu.fullScreen": "Pełny ekran",
+  "fl.menu.contact": "Kontakt",
+  "fl.menu.quit": "Zakończ {name}",
+  "fl.menu.backup": "Kopia zapasowa i przywracanie"
 }

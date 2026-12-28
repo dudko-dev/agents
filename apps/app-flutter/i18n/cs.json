@@ -328,5 +328,14 @@
   "fl.update.err.notWritable": "Aplikace nemůže zapisovat do složky {folder}. Přesuňte ji do vlastní složky, nebo si novou verzi stáhněte z {host}.",
   "fl.update.err.foreignFiles": "Ve složce aplikace jsou další soubory ({files}). Aktualizace nahrazuje celou složku, proto aplikaci přesuňte do samostatné složky.",
   "fl.update.err.translocated": "Přesuňte aplikaci do složky Aplikace, otevřete ji odtud a zkuste to znovu.",
-  "fl.update.err.failed": "Aktualizaci se nepodařilo nainstalovat: {detail}. Nic se nezměnilo."
+  "fl.update.err.failed": "Aktualizaci se nepodařilo nainstalovat: {detail}. Nic se nezměnilo.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Okno",
+  "fl.menu.help": "Nápověda",
+  "fl.menu.about": "O aplikaci {name}",
+  "fl.menu.minimize": "Minimalizovat",
+  "fl.menu.fullScreen": "Celá obrazovka",
+  "fl.menu.contact": "Kontaktujte nás",
+  "fl.menu.quit": "Ukončit {name}",
+  "fl.menu.backup": "Zálohování a obnovení"
 }

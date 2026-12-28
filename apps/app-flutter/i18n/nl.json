@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "De app kan niet schrijven in {folder}. Verplaats de app naar een eigen map of download de nieuwe versie van {host}.",
   "fl.update.err.foreignFiles": "De map van de app bevat andere bestanden ({files}). Een update vervangt de hele map, dus verplaats de app naar een eigen map.",
   "fl.update.err.translocated": "Verplaats de app naar de map Apps, open hem daar en probeer het opnieuw.",
-  "fl.update.err.failed": "De update kon niet worden geïnstalleerd: {detail}. Er is niets gewijzigd."
+  "fl.update.err.failed": "De update kon niet worden geïnstalleerd: {detail}. Er is niets gewijzigd.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Venster",
+  "fl.menu.help": "Help",
+  "fl.menu.about": "Over {name}",
+  "fl.menu.minimize": "Minimaliseer",
+  "fl.menu.fullScreen": "Volledig scherm",
+  "fl.menu.contact": "Contact",
+  "fl.menu.quit": "Stop {name}",
+  "fl.menu.backup": "Back-up en herstel"
 }

@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "L’app non può scrivere in {folder}. Sposta l’app in una tua cartella o scarica la nuova versione da {host}.",
   "fl.update.err.foreignFiles": "La cartella dell’app contiene altri file ({files}). Un aggiornamento sostituisce l’intera cartella: sposta l’app in una cartella tutta sua.",
   "fl.update.err.translocated": "Sposta l’app nella cartella Applicazioni, aprila da lì e riprova.",
-  "fl.update.err.failed": "Impossibile installare l’aggiornamento: {detail}. Non è stato modificato nulla."
+  "fl.update.err.failed": "Impossibile installare l’aggiornamento: {detail}. Non è stato modificato nulla.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Finestra",
+  "fl.menu.help": "Aiuto",
+  "fl.menu.about": "Informazioni su {name}",
+  "fl.menu.minimize": "Contrai",
+  "fl.menu.fullScreen": "Schermo intero",
+  "fl.menu.contact": "Contattaci",
+  "fl.menu.quit": "Esci da {name}",
+  "fl.menu.backup": "Backup e ripristino"
 }

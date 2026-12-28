@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Az alkalmazás nem tud írni ide: {folder}. Helyezd át saját mappába, vagy töltsd le az új verziót innen: {host}.",
   "fl.update.err.foreignFiles": "Az alkalmazás mappájában más fájlok is vannak ({files}). A frissítés az egész mappát lecseréli, ezért helyezd az alkalmazást külön mappába.",
   "fl.update.err.translocated": "Helyezd az alkalmazást az Alkalmazások mappába, nyisd meg onnan, és próbáld újra.",
-  "fl.update.err.failed": "A frissítést nem sikerült telepíteni: {detail}. Semmi nem változott."
+  "fl.update.err.failed": "A frissítést nem sikerült telepíteni: {detail}. Semmi nem változott.",
+  "fl.menu.chat": "Csevegés",
+  "fl.menu.window": "Ablak",
+  "fl.menu.help": "Súgó",
+  "fl.menu.about": "A(z) {name} névjegye",
+  "fl.menu.minimize": "Kis méret",
+  "fl.menu.fullScreen": "Teljes képernyő",
+  "fl.menu.contact": "Kapcsolat",
+  "fl.menu.quit": "Kilépés: {name}",
+  "fl.menu.backup": "Biztonsági mentés és visszaállítás"
 }

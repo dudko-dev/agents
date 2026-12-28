@@ -393,6 +393,8 @@ void main() {
       // The self-check's tool, read by the model on the device and never shown.
       'lib/device_models.dart': ['Look up an order by its id'],
       // The brand, in every language.
+      // The app's name and the site's.
+      'lib/app/about.dart': ['AI Agent', 'by dudko.dev', '© 2026 dudko.dev'],
       'lib/demo_app.dart': ['AI Agent by dudko.dev'],
       'lib/storage/update_screen.dart': ['AI Agent by dudko.dev'],
       'lib/storage/error_screen.dart': ['AI Agent by dudko.dev'],

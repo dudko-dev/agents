@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Aplikacioni nuk mund të shkruajë te {folder}. Zhvendoseni në një dosje tuajën ose shkarkoni versionin e ri nga {host}.",
   "fl.update.err.foreignFiles": "Dosja e aplikacionit ka skedarë të tjerë ({files}). Një përditësim zëvendëson gjithë dosjen, ndaj zhvendoseni aplikacionin në një dosje të veçantë.",
   "fl.update.err.translocated": "Zhvendoseni aplikacionin te dosja Aplikacionet, hapeni prej andej dhe provoni sërish.",
-  "fl.update.err.failed": "Përditësimi nuk u instalua dot: {detail}. Asgjë nuk u ndryshua."
+  "fl.update.err.failed": "Përditësimi nuk u instalua dot: {detail}. Asgjë nuk u ndryshua.",
+  "fl.menu.chat": "Biseda",
+  "fl.menu.window": "Dritarja",
+  "fl.menu.help": "Ndihmë",
+  "fl.menu.about": "Rreth {name}",
+  "fl.menu.minimize": "Minimizo",
+  "fl.menu.fullScreen": "Ekran i plotë",
+  "fl.menu.contact": "Na kontaktoni",
+  "fl.menu.quit": "Mbyll {name}",
+  "fl.menu.backup": "Kopje rezervë dhe rikthim"
 }

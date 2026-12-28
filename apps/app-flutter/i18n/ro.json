@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "Aplicația nu poate scrie în {folder}. Mutați aplicația într-un folder al dvs. sau descărcați noua versiune de la {host}.",
   "fl.update.err.foreignFiles": "Folderul aplicației conține alte fișiere ({files}). O actualizare înlocuiește întregul folder, deci mutați aplicația într-un folder separat.",
   "fl.update.err.translocated": "Mutați aplicația în folderul Aplicații, deschideți-o de acolo și încercați din nou.",
-  "fl.update.err.failed": "Actualizarea nu a putut fi instalată: {detail}. Nu s-a modificat nimic."
+  "fl.update.err.failed": "Actualizarea nu a putut fi instalată: {detail}. Nu s-a modificat nimic.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Fereastră",
+  "fl.menu.help": "Ajutor",
+  "fl.menu.about": "Despre {name}",
+  "fl.menu.minimize": "Minimizați",
+  "fl.menu.fullScreen": "Ecran complet",
+  "fl.menu.contact": "Contactați-ne",
+  "fl.menu.quit": "Închideți {name}",
+  "fl.menu.backup": "Backup și restaurare"
 }

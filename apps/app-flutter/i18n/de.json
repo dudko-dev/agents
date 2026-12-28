@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "Die App kann nicht in {folder} schreiben. Verschieben Sie die App in einen eigenen Ordner oder laden Sie die neue Version von {host}.",
   "fl.update.err.foreignFiles": "Im Ordner der App liegen andere Dateien ({files}). Ein Update ersetzt den ganzen Ordner – verschieben Sie die App in einen eigenen Ordner.",
   "fl.update.err.translocated": "Verschieben Sie die App in den Ordner „Programme“, öffnen Sie sie dort und versuchen Sie es erneut.",
-  "fl.update.err.failed": "Das Update konnte nicht installiert werden: {detail}. Nichts wurde geändert."
+  "fl.update.err.failed": "Das Update konnte nicht installiert werden: {detail}. Nichts wurde geändert.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Fenster",
+  "fl.menu.help": "Hilfe",
+  "fl.menu.about": "Über {name}",
+  "fl.menu.minimize": "Im Dock ablegen",
+  "fl.menu.fullScreen": "Vollbild",
+  "fl.menu.contact": "Kontakt",
+  "fl.menu.quit": "{name} beenden",
+  "fl.menu.backup": "Sichern und wiederherstellen"
 }

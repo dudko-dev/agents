@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "L’aplicació no pot escriure a {folder}. Mou l’aplicació a una carpeta teva o baixa la versió nova de {host}.",
   "fl.update.err.foreignFiles": "La carpeta de l’aplicació conté altres fitxers ({files}). Una actualització substitueix tota la carpeta; mou l’aplicació a una carpeta pròpia.",
   "fl.update.err.translocated": "Mou l’aplicació a la carpeta Aplicacions, obre-la des d’allà i torna-ho a provar.",
-  "fl.update.err.failed": "No s’ha pogut instal·lar l’actualització: {detail}. No s’ha canviat res."
+  "fl.update.err.failed": "No s’ha pogut instal·lar l’actualització: {detail}. No s’ha canviat res.",
+  "fl.menu.chat": "Xat",
+  "fl.menu.window": "Finestra",
+  "fl.menu.help": "Ajuda",
+  "fl.menu.about": "Quant a {name}",
+  "fl.menu.minimize": "Minimitza",
+  "fl.menu.fullScreen": "Pantalla completa",
+  "fl.menu.contact": "Contacta amb nosaltres",
+  "fl.menu.quit": "Surt de {name}",
+  "fl.menu.backup": "Còpia de seguretat i restauració"
 }

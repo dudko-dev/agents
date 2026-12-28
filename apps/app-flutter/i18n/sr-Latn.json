@@ -321,5 +321,14 @@
   "fl.update.err.notWritable": "Aplikacija ne može da upisuje u {folder}. Premestite je u svoju fasciklu ili preuzmite novu verziju sa {host}.",
   "fl.update.err.foreignFiles": "U fascikli aplikacije ima i drugih datoteka ({files}). Ažuriranje zamenjuje celu fasciklu, zato premestite aplikaciju u posebnu fasciklu.",
   "fl.update.err.translocated": "Premestite aplikaciju u fasciklu Aplikacije, otvorite je odande i pokušajte ponovo.",
-  "fl.update.err.failed": "Ažuriranje nije moglo da se instalira: {detail}. Ništa nije promenjeno."
+  "fl.update.err.failed": "Ažuriranje nije moglo da se instalira: {detail}. Ništa nije promenjeno.",
+  "fl.menu.chat": "Ćaskanje",
+  "fl.menu.window": "Prozor",
+  "fl.menu.help": "Pomoć",
+  "fl.menu.about": "O aplikaciji {name}",
+  "fl.menu.minimize": "Umanji",
+  "fl.menu.fullScreen": "Ceo ekran",
+  "fl.menu.contact": "Kontaktirajte nas",
+  "fl.menu.quit": "Zatvori {name}",
+  "fl.menu.backup": "Rezervna kopija i vraćanje"
 }

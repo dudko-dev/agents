@@ -314,5 +314,14 @@
   "fl.update.err.notWritable": "The app can’t write to {folder}. Move the app to a folder of your own, or download the new version from {host}.",
   "fl.update.err.foreignFiles": "The app’s folder holds other files ({files}). An update replaces the whole folder, so move the app into a folder of its own.",
   "fl.update.err.translocated": "Move the app to the Applications folder, open it there and try again.",
-  "fl.update.err.failed": "The update couldn’t be installed: {detail}. Nothing was changed."
+  "fl.update.err.failed": "The update couldn’t be installed: {detail}. Nothing was changed.",
+  "fl.menu.chat": "Chat",
+  "fl.menu.window": "Window",
+  "fl.menu.help": "Help",
+  "fl.menu.about": "About {name}",
+  "fl.menu.minimize": "Minimize",
+  "fl.menu.fullScreen": "Full screen",
+  "fl.menu.contact": "Contact us",
+  "fl.menu.quit": "Quit {name}",
+  "fl.menu.backup": "Back up and restore"
 }
