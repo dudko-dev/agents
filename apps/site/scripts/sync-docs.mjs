@@ -246,6 +246,12 @@ export const PAGES = [
     'The everyday assistant in your browser: your own keys or models, files, images, voice, memory, web search, skills and MCP servers - nothing to install.',
   ],
   [
+    'apps/app-flutter/docs/desktop-and-mobile.md',
+    'desktop-and-mobile/index',
+    'Desktop and Android app',
+    'AI Agent by dudko.dev for macOS, Windows, Linux and Android: where to get it, the first start, what it can do, updates, your data and backups.',
+  ],
+  [
     'apps/studio/README.md',
     'studio/index',
     'Pipeline Studio',
