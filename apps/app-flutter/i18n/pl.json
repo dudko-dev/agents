@@ -187,6 +187,7 @@
   "fl.bk.web.settings": "Ustawienia, których ta aplikacja nie ma: przypięte i ostatnie modele, szczegółowe ustawienia każdego modelu, decyzje, obrazy na urządzeniu.",
   "fl.bk.web.other": "Coś innego, czego ta aplikacja nie ma.",
   "fl.bk.newer": "Ta kopia zapasowa została utworzona przez nowszą wersję aplikacji. Zaktualizuj aplikację i spróbuj ponownie.",
+  "fl.bk.notOpened": "Nie udało się otworzyć pliku. Niczego nie przywrócono.",
   "fl.bk.saved": "Zapisano jako {name}. Trzymaj ją poza tą aplikacją.",
   "fl.bk.byte": {
     "one": "{count} bajt",

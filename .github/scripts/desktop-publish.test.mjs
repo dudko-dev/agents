@@ -572,7 +572,12 @@ test('guard: the download is signed without the sandbox and without profile enti
   )
   assert.deepEqual(
     [...entitlements.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]),
-    ['com.apple.security.device.audio-input'],
+    [
+      'com.apple.security.device.audio-input',
+      // Without the sandbox macOS asks for none, but file_picker does: with neither of its two
+      // entitlements it refuses to show any dialog (MacOSFilePickerHandler.checkEntitlement).
+      'com.apple.security.files.user-selected.read-write',
+    ],
   )
   // codesign's entitlement parser does not take XML comments.
   assert.ok(!entitlements.includes('<!--'))

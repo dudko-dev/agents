@@ -727,6 +727,7 @@ const appWordKeys = <String>[
   'fl.bk.keysLeftOut',
   'fl.bk.lead',
   'fl.bk.newer',
+  'fl.bk.notOpened',
   'fl.bk.restoreLead',
   'fl.bk.saved',
   'fl.bk.web.chatApps',

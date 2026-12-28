@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Bu uygulamada olmayan ayarlar: sabitlenmiş ve son kullanılan modeller, her modelin ince ayarları, kararlar, cihazdaki görseller.",
   "fl.bk.web.other": "Bu uygulamada olmayan başka bir şey.",
   "fl.bk.newer": "Bu yedek, uygulamanın daha yeni bir sürümüyle oluşturulmuş. Uygulamayı güncelleyip yeniden deneyin.",
+  "fl.bk.notOpened": "Dosya açılamadı. Hiçbir şey geri yüklenmedi.",
   "fl.bk.saved": "{name} olarak kaydedildi. Bu uygulamanın dışında saklayın.",
   "fl.bk.byte": {
     "one": "{count} bayt",

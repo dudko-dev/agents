@@ -182,6 +182,7 @@
   "fl.bk.web.settings": "Setări pe care această aplicație nu le are: modele fixate și recente, reglajele fine ale fiecărui model, decizii, imagini pe dispozitiv.",
   "fl.bk.web.other": "Altceva ce această aplicație nu are.",
   "fl.bk.newer": "Acest backup a fost creat de o versiune mai nouă a aplicației. Actualizați aplicația și încercați din nou.",
+  "fl.bk.notOpened": "Fișierul nu a putut fi deschis. Nu s-a restaurat nimic.",
   "fl.bk.saved": "Salvat ca {name}. Păstrați-l în afara acestei aplicații.",
   "fl.bk.byte": {
     "one": "{count} octet",

@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Innstillinger denne appen ikke har: festede og nylige modeller, finjusteringene for hver modell, beslutninger, bilder på enheten.",
   "fl.bk.web.other": "Noe annet denne appen ikke har.",
   "fl.bk.newer": "Denne sikkerhetskopien er laget av en nyere versjon av appen. Oppdater appen og prøv igjen.",
+  "fl.bk.notOpened": "Filen kunne ikke åpnes. Ingenting ble gjenopprettet.",
   "fl.bk.saved": "Lagret som {name}. Oppbevar den utenfor denne appen.",
   "fl.bk.byte": {
     "one": "{count} byte",

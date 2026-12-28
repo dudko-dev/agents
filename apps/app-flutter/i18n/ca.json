@@ -182,6 +182,7 @@
   "fl.bk.web.settings": "Opcions que aquesta aplicació no té: models fixats i recents, els ajustos fins de cada model, decisions, imatges al dispositiu.",
   "fl.bk.web.other": "Una altra cosa que aquesta aplicació no té.",
   "fl.bk.newer": "Aquesta còpia de seguretat la va crear una versió més nova de l’aplicació. Actualitza l’aplicació i torna-ho a provar.",
+  "fl.bk.notOpened": "No s’ha pogut obrir el fitxer. No s’ha restaurat res.",
   "fl.bk.saved": "Desat com a {name}. Desa’l fora d’aquesta aplicació.",
   "fl.bk.byte": {
     "one": "{count} byte",

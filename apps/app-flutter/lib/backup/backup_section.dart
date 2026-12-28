@@ -100,6 +100,17 @@ String _openProblem(String code) => switch (code) {
   _ => tr('bk.err.damaged'),
 };
 
+/// What exactly failed, for a report: technical and short, shown small under the message. Never
+/// what is in the file: an error of the platform by its code, any other by its kind and place.
+String restoreReason(Object err, [StackTrace? at]) => switch (err) {
+  BackupError() => '${err.code}: ${err.message}',
+  PlatformException() => 'PlatformException: ${err.code}',
+  _ => [
+    '${err.runtimeType}',
+    ?RegExp(r'package:dudko\S+?\.dart(:\d+)*').firstMatch('$at')?[0],
+  ].join(' at '),
+};
+
 /// A date and time as the app says it (`dateStyle: medium, timeStyle: short`).
 String backupDate(DateTime at) => trDateTime(at);
 
@@ -816,6 +827,9 @@ class _RestoreBodyState extends State<_RestoreBody> {
   String _at = 'pick';
   bool _busy = false;
   String? _problem;
+
+  /// The technical reason of [_problem], when there is one ([restoreReason]).
+  String? _reason;
   OpenedBackup? _backup;
   final _chosen = {for (final p in _choosable) p: true};
   List<String> _clashes = const [];
@@ -836,13 +850,31 @@ class _RestoreBodyState extends State<_RestoreBody> {
     widget.busy.value = b;
   }
 
+  void _fail(String problem, Object err, [StackTrace? at]) {
+    if (!mounted) return;
+    setState(() {
+      _problem = problem;
+      _reason = restoreReason(err, at);
+    });
+  }
+
   Future<void> _choose() async {
     setState(() {
       _problem = null;
+      _reason = null;
       _setBusy(true);
     });
     try {
-      final bytes = await widget.deps.pick!();
+      final Uint8List? bytes;
+      try {
+        bytes = await widget.deps.pick!();
+      } on BackupError {
+        rethrow;
+      } on Object catch (err, at) {
+        // The dialog or the reading failed: that says nothing about the backup itself.
+        _fail(tr('fl.bk.notOpened'), err, at);
+        return;
+      }
       if (bytes == null) return;
       checkBackupSize(bytes.length);
       await _turn();
@@ -864,9 +896,9 @@ class _RestoreBodyState extends State<_RestoreBody> {
         _at = 'summary';
       });
     } on BackupError catch (err) {
-      if (mounted) setState(() => _problem = _openProblem(err.code));
-    } on Object {
-      if (mounted) setState(() => _problem = _openProblem('damaged'));
+      _fail(_openProblem(err.code), err);
+    } on Object catch (err, at) {
+      _fail(_openProblem('damaged'), err, at);
     } finally {
       if (mounted) setState(() => _setBusy(false));
     }
@@ -978,6 +1010,12 @@ class _RestoreBodyState extends State<_RestoreBody> {
       Lead(_restoreLead, size: 16),
       if (_problem != null)
         _line(context, _problem!, tone: 'error', key: const ValueKey('restore-error')),
+      if (_reason != null)
+        SelectableText(
+          _reason!,
+          key: const ValueKey('restore-reason'),
+          style: bodyText(DemoLook.read(context), size: 13),
+        ),
       _actions([
         AppButton(
           key: const ValueKey('restore-choose'),

@@ -1424,7 +1424,8 @@ What the platform folders set for the plugins:
   `/.well-known/apple-app-site-association`).
 - **macOS** (`macos/Runner/*.entitlements`): the sandbox with `network.client` (the provider, the
   server, the web views), `network.server` (the MCP sign-in's loopback listener, 127.0.0.1 only) and `files.user-selected.read-write` (`file_picker`: attach a file, save
-  one). No `keychain-access-groups`: the vault's data protection keychain takes its access group
+  one). The site's download has no sandbox and keeps that last one all the same: `file_picker`
+  shows no dialog in an app signed without it. No `keychain-access-groups`: the vault's data protection keychain takes its access group
   from the application identifier of a provisioning-profile signature (Apple's TN3137). The store
   build has one and uses that keychain; every other macOS build - the site's download is signed
   with Developer ID and no profile, where that keychain fails with `-34018` - keeps the vault in

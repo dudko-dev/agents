@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Einstellungen, die diese App nicht hat: angeheftete und zuletzt genutzte Modelle, die Feineinstellungen jedes Modells, Entscheidungen, Bilder auf dem Gerät.",
   "fl.bk.web.other": "Etwas anderes, das diese App nicht hat.",
   "fl.bk.newer": "Diese Sicherung stammt von einer neueren Version der App. Aktualisieren Sie die App und versuchen Sie es erneut.",
+  "fl.bk.notOpened": "Die Datei konnte nicht geöffnet werden. Es wurde nichts wiederhergestellt.",
   "fl.bk.saved": "Gespeichert als {name}. Bewahren Sie sie außerhalb dieser App auf.",
   "fl.bk.byte": {
     "one": "{count} Byte",

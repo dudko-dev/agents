@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Ñemboheko ko aplicación ndoguerekóiva: modelo ñembojoapy ha ramoguápe, peteĩteĩ modelo ñemboheko michĩ, jeporavo, ta'anga aparato-pe.",
   "fl.bk.web.other": "Ambue mba'e ko aplicación ndoguerekóiva.",
   "fl.bk.newer": "Ko respaldo ojejapo aplicación versión pyahuvéva ndive. Embopyahu aplicación ha eñeha'ã jey.",
+  "fl.bk.notOpened": "Ndaikatúi ojepe'a ko archivo. Mba'eve noñemoĩ jeýi.",
   "fl.bk.saved": "Oñeñongatu {name} ramo. Eñongatu ko aplicación okápe.",
   "fl.bk.byte": {
     "one": "{count} byte",

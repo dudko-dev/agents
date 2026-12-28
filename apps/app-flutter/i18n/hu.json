@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Beállítások, amelyek ebben az alkalmazásban nincsenek: kitűzött és legutóbbi modellek, az egyes modellek finomhangolásai, döntések, képek az eszközön.",
   "fl.bk.web.other": "Valami más, ami ebben az alkalmazásban nincs.",
   "fl.bk.newer": "Ezt a biztonsági mentést az alkalmazás újabb verziója készítette. Frissítse az alkalmazást, és próbálja újra.",
+  "fl.bk.notOpened": "A fájlt nem sikerült megnyitni. Semmi sem lett visszaállítva.",
   "fl.bk.saved": "Mentve ezen a néven: {name}. Tartsa ezen az alkalmazáson kívül.",
   "fl.bk.byte": {
     "one": "{count} bájt",

@@ -611,7 +611,7 @@ Part<List<Skill>> webLessons(Object? value) {
   final out = <Object?>[];
   for (final v in value) {
     if (v is Map && v['origin'] is Map) {
-      final origin = SkillOrigin.fromJson(v['origin']);
+      final origin = lessonOrigin(v['origin']);
       if (origin == null || _canonical(origin.toJson()) != _canonical(v['origin'])) {
         return const Part.fail();
       }

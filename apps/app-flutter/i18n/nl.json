@@ -177,6 +177,7 @@
   "fl.bk.web.settings": "Instellingen die deze app niet heeft: vastgezette en recente modellen, de fijnafstellingen van elk model, beslissingen, afbeeldingen op het apparaat.",
   "fl.bk.web.other": "Iets anders wat deze app niet heeft.",
   "fl.bk.newer": "Deze back-up is gemaakt door een nieuwere versie van de app. Werk de app bij en probeer het opnieuw.",
+  "fl.bk.notOpened": "Het bestand kon niet worden geopend. Er is niets hersteld.",
   "fl.bk.saved": "Opgeslagen als {name}. Bewaar het buiten deze app.",
   "fl.bk.byte": {
     "one": "{count} byte",

@@ -182,6 +182,7 @@
   "fl.bk.web.settings": "Postavke koje ova aplikacija nema: prikvačeni i nedavni modeli, fine postavke svakog modela, odluke, slike na uređaju.",
   "fl.bk.web.other": "Nešto drugo što ova aplikacija nema.",
   "fl.bk.newer": "Ovu je sigurnosnu kopiju izradila novija verzija aplikacije. Ažurirajte aplikaciju i pokušajte ponovno.",
+  "fl.bk.notOpened": "Datoteku nije bilo moguće otvoriti. Ništa nije vraćeno.",
   "fl.bk.saved": "Spremljeno kao {name}. Čuvajte je izvan ove aplikacije.",
   "fl.bk.byte": {
     "one": "{count} bajt",

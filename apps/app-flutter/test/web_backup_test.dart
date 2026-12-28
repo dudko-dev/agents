@@ -563,6 +563,14 @@ void _tests() {
         expect(open(withOrigin((o) => o)).lessons!.ok, isTrue);
         expect(open(withOrigin((o) => {...o, 'by': 'someone'})).lessons!.ok, isFalse);
         expect(open(withOrigin((o) => {...o, 'kind': 'operator'})).lessons!.ok, isFalse);
+        // A field of another kind: the lessons, never the whole backup.
+        for (final bad in <Map<String, Object?>>[
+          {'at': 'x'},
+          {'revision': true},
+          {'runId': 7},
+        ]) {
+          expect(open(withOrigin((o) => {...o, ...bad})).lessons!.ok, isFalse);
+        }
       },
     );
 
