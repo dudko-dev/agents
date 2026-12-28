@@ -46,6 +46,7 @@ import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
 import 'package:dudko_agent_app/settings/models.dart';
+import 'package:dudko_agent_app/update/installer.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_app/engines/pdf_engine.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
@@ -212,6 +213,8 @@ Future<DemoAppState> pumpApp(
   bool root = false,
   // What the root does when the storage was lost (only under [root]).
   Future<void> Function()? restartStorage,
+  UpdateInstaller? updater,
+  Future<String> Function()? appVersion,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -257,6 +260,8 @@ Future<DemoAppState> pumpApp(
     voiceModels: voiceModels,
     decisionModel: decisionModel,
     pictureModel: pictureModel,
+    updater: updater,
+    appVersion: appVersion,
     createAgentWith: (config) {
       h.built.add(config);
       return createAgent(alter?.call(config) ?? config);

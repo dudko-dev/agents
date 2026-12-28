@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`AgentComposerState.hasDraft`**: whether something is typed, attached or being recorded and
+  not sent, for a host that asks before it closes the app.
 - **A screen reader reaches the "/" command list**: it was in no node the reader walks, so a
   command could be neither heard nor pressed.
 

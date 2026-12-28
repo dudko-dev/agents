@@ -14,6 +14,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dudko_agent_app/distribution.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 
 String read(String path) => File(path).readAsStringSync();
@@ -113,6 +115,43 @@ void main() {
       });
     });
   }
+
+  test('GUARD: a store build never replaces itself with a download', () {
+    for (final platform in TargetPlatform.values) {
+      expect(Distribution(store: true, platform: platform).selfUpdates, isFalse);
+      // `flutter:test-store`: the define alone is enough.
+      if (storeBuild) {
+        expect(Distribution(store: false, platform: platform).selfUpdates, isFalse);
+      }
+    }
+  });
+
+  group('macOS keychain', () {
+    // A store build is provisioned and keeps the data protection keychain (the vault's default).
+    // The site's Developer ID download has no profile: that keychain answers -34018 there, and no
+    // key would be saved.
+    test('GUARD: every vault of the app is opened for the build it is in', () {
+      final sources = Directory(
+        'lib',
+      ).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'));
+      var calls = 0;
+      for (final file in sources) {
+        final code = file.readAsStringSync();
+        // No other way to the secure storage, which would take the default.
+        expect(
+          code,
+          isNot(matches(r'\b(FlutterSecureStorage|SecureStorageVault|openMcpEnterpriseKey)\(')),
+          reason: file.path,
+        );
+        for (final call in RegExp(r'defaultVault\(([^()]*)\)').allMatches(code)) {
+          calls++;
+          expect(call[1], contains('macOsDataProtectionKeychain: storeBuild'), reason: file.path);
+        }
+      }
+      // The keys' vault and the MCP servers'.
+      expect(calls, 2);
+    });
+  });
 
   group('Android release signing', () {
     final gradle = read('android/app/build.gradle.kts');
