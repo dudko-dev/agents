@@ -156,6 +156,12 @@ jobs:
       - name: Build (${{ matrix.build }})
         run: ${{ matrix.build }}
 
+      # The self-update's helpers (lib/update/scripts.dart) on the systems they swap the app on:
+      # Windows PowerShell 5.1, and macOS's own sh, mv and df (codesign, ditto and open stood in).
+      - name: The self-update's helper
+        if: matrix.platform == 'windows' || matrix.platform == 'macos'
+        run: flutter test test/update_swap_test.dart
+
       # ONNX Runtime in the build. iOS: linked into Runner, OrtGetApiBase exported (the engine finds
       # it with DynamicLibrary.process()). macOS: the dylib in the app's Frameworks, signed, arm64.
       - name: ONNX Runtime in the iOS app
