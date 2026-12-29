@@ -842,6 +842,13 @@
   border-color: var(--awr-border, #e5e7eb);
 }
 
+.awr-keyform__error {
+  margin: 0;
+  color: var(--awr-danger, #dc2626);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* ── Buttons (shared) ─────────────────────────────────────────────────────── */
 .awr-btn {
   padding: 4px 10px;
