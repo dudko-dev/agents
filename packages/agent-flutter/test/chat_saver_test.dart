@@ -211,6 +211,65 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('a chat screen built again does not rewrite the chat it is left from', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = _SessionController();
+    Widget app() => MaterialApp(
+      home: Scaffold(
+        body: AgentChat(controller: c, history: store),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await settle(tester);
+    c.events([
+      {'type': 'run.start', 'goal': 'A question'},
+      {'type': 'final', 'text': 'Done'},
+    ]);
+    c.status('idle');
+    await settle(tester);
+    final first = c.session;
+    final before = (await tester.runAsync(() => store.get(first)))!;
+    // The screen is left and built again around the same controller.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await settle(tester);
+    await tester.tap(find.text('New chat').first);
+    await settle(tester);
+    expect(c.session, isNot(first));
+    expect((await tester.runAsync(() => store.get(first)))!.updatedAt, before.updatedAt);
+    c.dispose();
+  });
+
+  test('a transcript is left unwritten only for the history that has it', () async {
+    final own = _Own();
+    final other = _Own();
+    final left = view(a, [user('a1', 'kept')]);
+    final s = _Screen(own)..show(left);
+    await pumpEventQueue();
+    await (_Screen(own)..shown = left).saver.leave();
+    expect(own.calls, ['save:$a']);
+    await (_Screen(other)..shown = left).saver.leave();
+    expect(other.calls, ['save:$a']);
+    s.saver.stop();
+  });
+
+  test('a chat opened from what could not be saved is not taken for saved', () async {
+    final own = _Own()..failing = true;
+    final s = _Screen(own)..show(view(a, [user('a1', 'held')]));
+    await pumpEventQueue();
+    s.saver.stop();
+    final opened = view(a, s.saver.held(a)!.messages);
+    s.shown = opened;
+    s.saver.read();
+    own.failing = false;
+    await (_Screen(own)..shown = opened).saver.leave();
+    expect(own.records[a]?.messages.single['content'], 'held');
+  });
+
   test('a chat not on screen is saved, into its own row', () async {
     final s = _Screen(store)..show(view(a, [user('a1', 'shown')]));
     s.saver.update(view(b, [user('b1', 'hidden'), answer('b2', 'Noted.')]));
