@@ -769,12 +769,11 @@ test("... and a worker subagent's host tool, queued behind another run's call", 
   })
 })
 
-test("within one run, waiting behind its own call is the step's time as before", async (t) => {
-  const time = useVirtualTime(t)
+/** The server's answer to the echo of 'slow' waits for `held`; `reached` once it is asked. */
+const slowEcho = () => {
   const held = deferred()
   const reached = deferred()
-  // The first call is slow at the server - nobody is asked anything - and the second waits for it.
-  const slow: typeof fetch = async (input, init) => {
+  const fetchSlow: typeof fetch = async (input, init) => {
     if (typeof init?.body === 'string' && init.body.includes('"slow"')) {
       reached.resolve()
       await new Promise<void>((resolve, reject) => {
@@ -784,6 +783,13 @@ test("within one run, waiting behind its own call is the step's time as before",
     }
     return fetch(input, init)
   }
+  return { fetch: fetchSlow, held, reached }
+}
+
+test("within one run, waiting behind its own call is the step's time as before", async (t) => {
+  const time = useVirtualTime(t)
+  // The first call is slow at the server - nobody is asked anything - and the second waits for it.
+  const { fetch: slow, held, reached } = slowEcho()
   await withMcp(
     async ({ mcp }) => {
       const second = spied(mcp, 'wx__secret')
@@ -801,6 +807,59 @@ test("within one run, waiting behind its own call is the step's time as before",
       const a = run(agent, '[[A]] two calls', { sessionId: 'a' })
       await reached.promise
       await second.called
+      await reachTheQueue()
+      time.tick(STEP_MS)
+      held.resolve()
+      const ra = await a.done
+      assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
+      assert.match(ra.trace[0].summary, /this step ran out of time/)
+    },
+    { fetch: slow },
+  )
+})
+
+test("... and so does a helper's or a subagent's call behind a call of its own run", async (t) => {
+  // The run and its children: no other run to wait for, so the step's limit runs as before.
+  const time = useVirtualTime(t)
+  const { fetch: slow, held, reached } = slowEcho()
+  await withMcp(
+    async ({ mcp }) => {
+      const byHelper = spied(mcp, 'wx__secret')
+      const byTool = spied(mcp, 'wx__secret')
+      const SECRET: Calls = [{ name: 'wx__secret', args: {} }]
+      const child = scriptedModel(route({ '[[H]]': [SECRET] }))
+      const agent = await mcpAgent(
+        {
+          '[[A]]': [
+            [
+              { name: 'wx__echo', args: { text: 'slow' } },
+              { name: SPAWN_SUBAGENT_TOOL, args: { task: '[[H]] code', tools: ['wx__secret'] } },
+              { name: 'researcher', args: { task: '[[H]] code' } },
+            ],
+          ],
+          '[[H]]': [SECRET],
+        },
+        {
+          subagents: { dynamic: { defaultTools: 'all' } },
+          tools: {
+            ...mcp.tools,
+            wx__secret: byHelper.tool,
+            researcher: createSubagentTool({
+              name: 'researcher',
+              description: 'Delegate a task',
+              config: {
+                model: child.model,
+                toolMode: 'native',
+                chatTimeoutMs: STEP_MS,
+                tools: { wx__secret: byTool.tool },
+              },
+            }),
+          },
+        },
+      )
+      const a = run(agent, '[[A]] delegate', { sessionId: 'a' })
+      await reached.promise
+      await Promise.all([byHelper.called, byTool.called])
       await reachTheQueue()
       time.tick(STEP_MS)
       held.resolve()

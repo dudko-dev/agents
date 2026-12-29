@@ -770,6 +770,64 @@ void main() {
     });
   });
 
+  // A server's queue tells runs apart by the key of their tools' context.
+  test("a helper's and a subagent's calls count as their run's own, on a queue", () async {
+    final keys = <String, List<Object?>>{};
+    final note = _tool(readOnly: true, (o) {
+      final run = toolRunContextOf(o)!;
+      (keys[run.sessionId!] ??= []).add(run.runKey);
+      return 'ok';
+    });
+    final scripts = <String, List<List<(String, Map<String, Object?>)>>>{
+      '[[H]]': [
+        [('note', <String, Object?>{})],
+      ],
+    };
+    final delegate = <List<(String, Map<String, Object?>)>>[
+      [
+        ('note', <String, Object?>{}),
+        (
+          'spawn_subagent',
+          {
+            'task': '[[H]] note',
+            'tools': ['note'],
+          },
+        ),
+        ('researcher', {'task': '[[H]] note'}),
+      ],
+    ];
+    final agent = await createAgent(
+      AgentConfig(
+        model: _scripted({...scripts, '[[A]]': delegate, '[[B]]': delegate}),
+        toolMode: 'native',
+        logLevel: 'silent',
+        subagents: const SubagentsConfig(dynamic: true),
+        tools: {
+          'note': note,
+          'researcher': createSubagentTool(
+            SubagentToolOptions(
+              name: 'researcher',
+              description: 'Delegate a task',
+              config: AgentConfig(
+                model: _scripted(scripts),
+                toolMode: 'native',
+                logLevel: 'silent',
+                tools: {'note': note},
+              ),
+            ),
+          ),
+        },
+      ),
+    );
+    await _run(agent, '[[A]] delegate', sessionId: 'a').done;
+    await _run(agent, '[[B]] delegate', sessionId: 'b').done;
+    for (final session in ['a', 'b']) {
+      expect(keys[session], hasLength(3));
+      expect(keys[session]!.toSet(), hasLength(1));
+    }
+    expect(keys['a']!.first, isNot(same(keys['b']!.first)));
+  });
+
   // The queue itself, one call at a time: whose wait stops whose clock.
   group('the turn on a connection that takes one call at a time', () {
     McpElicitationSession session() => McpElicitationSession(
