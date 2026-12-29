@@ -317,7 +317,8 @@ AgentTool createSubagentTool(
       try {
         if (opts.worker != null) {
           // A host tool runs here for the child in the worker, with no run of its own: the mark
-          // says it is this run's subagent's, and what of this run it waits with.
+          // says it is this run's subagent's, and what of this run a server's question and a
+          // wait use.
           final marked = runCtx == null
               ? null
               : SubagentCall(
@@ -328,6 +329,7 @@ AgentTool createSubagentTool(
                   holdForTurn: runCtx.holdForTurn,
                   runKey: runCtx.runKey,
                   sessionId: runCtx.sessionId,
+                  elicitations: runCtx.elicitations,
                 );
           final outcome =
               await _runInWorker(
@@ -387,13 +389,16 @@ AgentTool createSubagentTool(
           // A child whose config names the parent's session runs under the parent's hold of its
           // lock: waiting for it would wait for the run that waits for the child.
           // Its run is this one's as far as its tools are concerned: the session they are told,
-          // and whose turn a call of its waits behind.
+          // whose turn a call of its waits behind, and the count of the questions asked. A
+          // server that asks during one of its calls is asking a subagent's call.
           result = await withCaller(
             RunCaller(
               sessionId: runCtx?.sessionId,
               holdForTurn: runCtx?.holdForTurn,
               runKey: runCtx?.runKey,
               sessionLocks: runCtx?.sessionLocks?.call() ?? const [],
+              elicitations: runCtx?.elicitations,
+              delegated: (id: id, depth: 1),
             ),
             () => agent.runHelper(
               task,

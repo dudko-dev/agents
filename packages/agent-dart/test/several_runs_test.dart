@@ -1140,6 +1140,159 @@ void main() {
       expect(r.b.trace.first.blocked, isFalse, reason: r.b.trace.first.summary);
       expect(_resultsOf(r.events, 'wx__echo'), [true]);
       expect(_waitsOf(r.events), _echoWaited);
+      expect(
+        _flatten(r.events).where((e) => e['type'] == 'mcp.call-waiting').single['subagent'],
+        isNotNull,
+      );
+    });
+  });
+
+  // The server asks the user during a call a subagent makes: an in-process child's, a worker
+  // child's host tool and a helper's alike.
+  group("a server's question during a subagent's call", () {
+    const ask = [('wx__elicit_form', <String, Object?>{})];
+    const kinds = ['in-process', 'worker', 'helper', 'nested'];
+
+    late LocalMcp server;
+    setUpAll(
+      () async => server = await LocalMcp.start({'protocol': 'legacy', 'elicitationTools': true}),
+    );
+    tearDownAll(() => server.close());
+
+    /// The root makes [rounds] of calls, then hands the question to a child of this [kind].
+    Future<({List<AgentEvent> events, List<McpElicitationRequest> shown})> delegated(
+      String kind, {
+      McpElicitationOptions? elicitation,
+      int rounds = 0,
+    }) async {
+      final shown = <McpElicitationRequest>[];
+      final mcp = await connectMcpHttp(
+        {'wx': McpHttpServerConfig(url: server.url)},
+        ConnectMcpOptions(
+          elicitation: elicitation,
+          onElicitation: (request, _) {
+            shown.add(request);
+            return McpElicitationResult.accept(const {'name': 'Ada', 'email': 'a@b.test'});
+          },
+        ),
+      );
+      addTearDown(mcp.close);
+      final form = mcp.tools['wx__elicit_form']!;
+      AgentConfig child(Map<String, AgentTool> tools, _Scripts scripts) => AgentConfig(
+        model: _scripted(scripts),
+        toolMode: 'native',
+        logLevel: 'silent',
+        tools: tools,
+      );
+      AgentTool researcher(String name, AgentConfig config) => createSubagentTool(
+        SubagentToolOptions(name: name, description: 'Delegate a task', config: config),
+      );
+      final asks = child(
+        {'wx__elicit_form': form},
+        {
+          '[[H]]': [ask],
+        },
+      );
+      final delegate = switch (kind) {
+        'helper' => (
+          'spawn_subagent',
+          <String, Object?>{
+            'task': '[[H]] ask',
+            'tools': ['wx__elicit_form'],
+          },
+        ),
+        _ => ('researcher', <String, Object?>{'task': '[[H]] ask'}),
+      };
+      final agent = await createAgent(
+        AgentConfig(
+          model: _scripted({
+            '[[A]]': [
+              for (var i = 0; i < rounds; i += 1) ask,
+              [delegate],
+            ],
+            '[[H]]': [ask],
+          }),
+          toolMode: 'native',
+          logLevel: 'silent',
+          subagents: const SubagentsConfig(dynamic: DynamicSubagentsConfig(defaultTools: 'all')),
+          tools: {
+            'wx__elicit_form': form,
+            if (kind == 'in-process') 'researcher': researcher('researcher', asks),
+            // A subagent between, which only passes the task on.
+            if (kind == 'nested')
+              'researcher': researcher(
+                'researcher',
+                child(
+                  {'inner': researcher('inner', asks)},
+                  {
+                    '[[H]]': [
+                      [
+                        ('inner', {'task': '[[H]] ask'}),
+                      ],
+                    ],
+                  },
+                ),
+              ),
+            if (kind == 'worker')
+              'researcher': createSubagentTool(
+                SubagentToolOptions(
+                  name: 'researcher',
+                  description: 'Delegate a task',
+                  worker: () => _CallingWorker('wx__elicit_form', const {}),
+                  workerConfig: const SubagentWorkerConfig(
+                    model: ProviderModelSpec(
+                      providerType: 'openai-compatible',
+                      model: 'child',
+                      baseURL: 'http://127.0.0.1:9/v1',
+                    ),
+                  ),
+                  tools: {'wx__elicit_form': form},
+                ),
+              ),
+          },
+        ),
+      );
+      final r = _run(agent, '[[A]] delegate');
+      await r.done;
+      return (events: r.events, shown: shown);
+    }
+
+    /// What the server's questions came to, as the run's events say it.
+    List<Object?> answered(List<AgentEvent> events) => [
+      for (final e in _flatten(events))
+        if (e['type'] == 'mcp.elicitation-answered') (e['reason'] ?? e['action']),
+    ];
+
+    test('is refused unasked while elicitation.subagents is off, and said on the run', () async {
+      for (final kind in kinds) {
+        final r = await delegated(kind);
+        expect(r.shown, isEmpty, reason: kind);
+        expect(answered(r.events), ['subagent'], reason: kind);
+      }
+    });
+
+    test('is asked when it is on, under the subagent\'s name, with its events', () async {
+      for (final kind in kinds) {
+        final r = await delegated(kind, elicitation: const McpElicitationOptions(subagents: true));
+        expect(r.shown.single.subagent?.depth, 1, reason: kind);
+        final asked = _flatten(
+          r.events,
+        ).where((e) => e['type'] == 'mcp.elicitation-requested').single;
+        expect(asked['subagent'], isNotNull, reason: kind);
+        expect(answered(r.events), ['accept'], reason: kind);
+      }
+    });
+
+    test("counts toward the run's cap", () async {
+      for (final kind in kinds) {
+        final r = await delegated(
+          kind,
+          elicitation: const McpElicitationOptions(subagents: true, maxPerRun: 1),
+          rounds: 1,
+        );
+        expect(r.shown, hasLength(1), reason: kind);
+        expect(answered(r.events), ['accept', 'cap-per-run'], reason: kind);
+      }
     });
   });
 

@@ -1079,6 +1079,9 @@ class Agent implements HelperAgent {
     // the HOST started, not its own.
     final toolSessionId = caller?.sessionId ?? sessionId;
     final runKey = caller?.runKey ?? Object();
+    // One count of the questions MCP servers ask the user per run the HOST started: a helper's
+    // and a subagent's calls count on it too.
+    final elicitations = this.seed?.elicitations ?? caller?.elicitations ?? AskedCount(0);
     // What the run's subagents run under: its callers' locks and its own.
     final sessionLocks = <String>[...?caller?.sessionLocks, ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
@@ -1250,7 +1253,12 @@ class Agent implements HelperAgent {
             stepWrites: () => stepWrites,
             thinking: opts.thinking,
             approval: runApproval,
-            caller: RunCaller(sessionId: toolSessionId, holdForTurn: holdForTurn, runKey: runKey),
+            caller: RunCaller(
+              sessionId: toolSessionId,
+              holdForTurn: holdForTurn,
+              runKey: runKey,
+              elicitations: elicitations,
+            ),
           )
         : null;
     // The run's way to the person: a helper's is its caller's (one count for the whole tree), a
@@ -1386,8 +1394,8 @@ class Agent implements HelperAgent {
         control: port ?? seed?.control,
         spawn: spawnRun,
         subagent: seed?.subagent,
-        // One count of the questions asked of the user per run the HOST started.
-        elicitations: seed?.elicitations ?? AskedCount(0),
+        delegated: caller?.delegated,
+        elicitations: elicitations,
       ),
     );
 
@@ -1963,7 +1971,7 @@ class Agent implements HelperAgent {
           scope: spawnRun!,
           control: port ?? seed?.control,
           runId: runId,
-          elicitations: seed?.elicitations ?? AskedCount(0),
+          elicitations: elicitations,
           mcpSkills: mcpSkillsActing,
           askUser: askChannel,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),

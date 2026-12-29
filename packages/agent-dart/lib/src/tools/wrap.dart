@@ -38,6 +38,7 @@ class ToolRunContext {
     this.control,
     this.spawn,
     this.subagent,
+    this.delegated,
     this.elicitations,
     this.mcpSkills,
     this.fetched,
@@ -91,6 +92,9 @@ class ToolRunContext {
   /// Set on the run of a helper the model started: the call is the helper's.
   final ({String id, int depth})? subagent;
 
+  /// Internal - set on the run of a subagent tool's child (`RunCaller.delegated`).
+  final ({String id, int depth})? delegated;
+
   /// The run's count of questions asked of the user (one number for the tree).
   final AskedCount? elicitations;
 
@@ -110,7 +114,8 @@ class ToolRunContext {
 
 /// What a tool call made for a subagent outside any run of its own carries (the browser core's
 /// `options.subagentCall`): a worker subagent's host tool, run here for the child. It holds what
-/// of the run that delegated such a call needs while it waits on an MCP server. Not API.
+/// of the run that delegated such a call needs when an MCP server asks the user during it, or
+/// while it waits its turn. Not API.
 class SubagentCall {
   const SubagentCall({
     required this.id,
@@ -120,9 +125,11 @@ class SubagentCall {
     this.holdForTurn,
     this.runKey,
     this.sessionId,
+    this.elicitations,
   });
   final String id;
   final int depth;
+  final AskedCount? elicitations;
 
   /// The delegating run's events.
   final void Function(AgentEvent event) emit;
@@ -198,6 +205,7 @@ class WrapToolsOptions {
     this.control,
     this.spawn,
     this.subagent,
+    this.delegated,
     this.elicitations,
     this.mcpSkills,
     this.fetched,
@@ -239,6 +247,9 @@ class WrapToolsOptions {
 
   /// Set on a helper's own run: every consent request it makes carries it.
   final ({String id, int depth})? subagent;
+
+  /// See `ToolRunContext.delegated`.
+  final ({String id, int depth})? delegated;
   final AskedCount? elicitations;
 
   /// The MCP servers' skills the run acts on (active, or a helper's caller's): while there is one,
@@ -351,6 +362,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   control: o.control,
                   spawn: o.spawn,
                   subagent: o.subagent,
+                  delegated: o.delegated,
                   elicitations: o.elicitations,
                   mcpSkills: o.mcpSkills,
                   fetched: o.fetched,

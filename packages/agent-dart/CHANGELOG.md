@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A server's question during a subagent's tool call is a subagent's question**, as in the browser
+  core. During a call of an in-process subagent's child, or of a host tool given to a worker
+  subagent, it was asked as the run's own: it is now refused unasked while `elicitation.subagents`
+  is off (the default), and the call fails. When it is on, the request and the events say which
+  subagent asks, and a worker's host tool emits the `mcp.elicitation-*` events, which it did not.
+  Such questions, a helper's and a nested subagent's too, count toward the one
+  `elicitation.maxPerRun` of the run the host started.
 - **A run started from a subagent's event holds none of its parent's session.** A run or a
   `compact()` the host started from an event of a subagent's run was taken for the subagent's and
   did not wait for the session its parent holds, so the two could write one transcript at once. It

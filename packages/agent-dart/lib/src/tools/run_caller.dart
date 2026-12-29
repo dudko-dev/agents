@@ -4,8 +4,25 @@
 
 import 'dart:async';
 
+import 'ask_user.dart' show AskedCount;
+
 class RunCaller {
-  const RunCaller({this.sessionId, this.holdForTurn, this.runKey, this.sessionLocks = const []});
+  const RunCaller({
+    this.sessionId,
+    this.holdForTurn,
+    this.runKey,
+    this.sessionLocks = const [],
+    this.elicitations,
+    this.delegated,
+  });
+
+  /// The count of the questions MCP servers have asked the user during the run the host started
+  /// (`elicitation.maxPerRun`): one for it and everything under it.
+  final AskedCount? elicitations;
+
+  /// Set for the run of a subagent tool's child: which task it is. Its tools' calls are a
+  /// subagent's where a server asks the user something (`elicitation.subagents`).
+  final ({String id, int depth})? delegated;
 
   /// The session locks the callers hold: a run never waits for one of them - its holder waits
   /// for this run.
