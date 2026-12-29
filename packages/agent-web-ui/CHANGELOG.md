@@ -3,6 +3,9 @@
 ### :tada: Enhancements
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
 
+### :bug: Fixes
+- **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
+
 # 1.15.1 / 2026-12-29
 
 ### :bug: Fixes

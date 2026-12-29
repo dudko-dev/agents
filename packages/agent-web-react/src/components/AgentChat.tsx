@@ -1238,7 +1238,7 @@ const AgentChatInner = ({
           </span>
         )}
         {showTotalUsage && (
-          <span title={L.totalUsage}>
+          <span className="awr-chat__usage" title={L.totalUsage}>
             <UsageBadge usage={agent.totalUsage} compact={narrow !== false} />
           </span>
         )}

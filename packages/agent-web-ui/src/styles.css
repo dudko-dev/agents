@@ -473,9 +473,53 @@
   border-bottom: 1px solid var(--awr-border);
   min-height: 44px;
 }
-.awr-chat__header .awr-usage {
+/* What gives way in a tight header, in this order: what follows the tokens, the status's word (its
+   dot stays), then the title. The factors are far apart so that one is gone before the next begins
+   (a hundredth of a pixel less, and a word no longer fits).
+   The parts wrap, and only the first line shows: one without room is left out whole. The usage's
+   two wrappers have no box, so the tokens and the rest are items of the header itself. */
+.awr-chat__header .awr-status {
+  flex: 0 1e6 auto;
+  min-width: 8px;
   white-space: nowrap;
+}
+.awr-chat__header .awr-status__dot {
   flex: none;
+}
+.awr-chat__header .awr-status__text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.awr-chat__header :is(.awr-status__text, .awr-usage__rest) {
+  flex-wrap: wrap;
+  height: 1lh;
+  overflow: hidden;
+}
+.awr-chat__header .awr-usage__rest,
+.awr-chat:not(.awr-chat--narrow) .awr-chat__header .awr-status__text {
+  display: flex;
+}
+/* The first line always holds this: a first part without room wraps too, instead of being cut. */
+.awr-chat__header :is(.awr-status__text, .awr-usage__rest)::before {
+  content: '';
+  height: 1lh;
+}
+.awr-chat__header :is(.awr-chat__usage, .awr-usage) {
+  display: contents;
+}
+.awr-chat__header .awr-usage__tokens {
+  flex: none;
+  white-space: nowrap;
+}
+.awr-chat__header .awr-usage__rest {
+  flex: 0 1e13 auto;
+  min-width: 0;
+  /* Next to the tokens, as in the line's own text. */
+  margin-inline-start: calc(-8px * var(--awr-density, 1));
+}
+.awr-chat__header .awr-usage__part {
+  flex: none;
+  white-space: pre;
 }
 .awr-chat__header .awr-chat__title {
   flex: 1 1 auto;

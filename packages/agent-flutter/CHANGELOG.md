@@ -17,6 +17,11 @@
 - A skin changed under an open chat (the host's `skin` or `theme`, to or from `glass`) keeps what
   is in it: the typed words, the transcript's place and what is open. The chat was built anew
   before.
+- The chat's header fits every width: the usage line shows its parts in full and leaves out the last
+  ones whole (it was cut at a fixed width), then the status its word, then the title is shortened.
+  Pictures made and decision calls are part of the line, as in the web. In a low window (a phone on
+  its side, large text) the words of an empty files panel scroll instead of running over its edge,
+  and a side panel's title gives way to its buttons.
 - **Search in the saved chats and in the files.** A field at the top of each panel: chats by title,
   then by what their messages say (a result opens the chat at the message); files by name, then by
   the text in them (a result opens the file's preview under its row). Plain substring search on the
