@@ -1,0 +1,444 @@
+---
+// The Orchestrator mode acted out, as AgentRun acts out a plan: the graph is laid out, three nodes
+// work at the same time, the reviewer sends the comparison back once and then lets it through. It
+// is ordinary markup in reading order; a small script replays it. With reduced motion, or without
+// JavaScript, the finished run is simply shown.
+const vendors = ['Vendor A', 'Vendor B', 'Vendor C']
+const answer =
+  'Vendor B. It meets all five requirements and costs the least for 12 seats. Vendor A has no single sign-on, Vendor C has no data export.'
+---
+
+<figure class="graph" data-graph aria-label="An example run in the Orchestrator mode">
+  <div class="graph__bar" aria-hidden="true">
+    <span></span><span></span><span></span>
+    <p class="graph__status" data-status>done</p>
+  </div>
+
+  <div class="graph__body">
+    <p class="graph__goal" data-part="goal">
+      <span class="graph__who">You</span>
+      <code>/orchestrate</code> Compare three support desks and recommend one.
+    </p>
+
+    <div class="graph__map">
+      <div class="node node--mid" data-part="node" data-node="shortlist">
+        <p class="node__name"><span class="node__mark" aria-hidden="true"></span>Shortlist</p>
+        <p class="node__does">web_search</p>
+      </div>
+
+      <svg class="edge" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+        <path data-edge="shortlist" d="M150 0C150 20 50 12 50 32"></path>
+        <path data-edge="shortlist" d="M150 0V32"></path>
+        <path data-edge="shortlist" d="M150 0C150 20 250 12 250 32"></path>
+      </svg>
+
+      <div class="graph__row">
+        {
+          vendors.map((name, i) => (
+            <div class="node" data-part="node" data-node={`vendor-${i}`}>
+              <p class="node__name">
+                <span class="node__mark" aria-hidden="true" />
+                {name}
+              </p>
+              <p class="node__does">web_fetch</p>
+            </div>
+          ))
+        }
+      </div>
+
+      <svg class="edge" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+        <path data-edge="vendor-0" d="M50 0C50 20 150 12 150 32"></path>
+        <path data-edge="vendor-1" d="M150 0V32"></path>
+        <path data-edge="vendor-2" d="M250 0C250 20 150 12 150 32"></path>
+      </svg>
+
+      <div class="graph__loop">
+        <div class="node node--mid" data-part="node" data-node="compare">
+          <p class="node__name"><span class="node__mark" aria-hidden="true"></span>Compare</p>
+          <p class="node__does" data-visits="compare">2 visits</p>
+        </div>
+        <svg class="edge" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+          <path data-edge="compare" d="M150 0V32"></path>
+        </svg>
+        <div class="node node--mid" data-part="node" data-node="review">
+          <p class="node__name"><span class="node__mark" aria-hidden="true"></span>Review</p>
+          <p class="node__does" data-visits="review">2 visits</p>
+        </div>
+        <p class="graph__back" data-back><span>revise</span></p>
+      </div>
+
+      <svg class="edge" viewBox="0 0 300 32" preserveAspectRatio="none" aria-hidden="true">
+        <path data-edge="review" d="M150 0V32"></path>
+      </svg>
+
+      <div class="node node--mid" data-part="node" data-node="recommend">
+        <p class="node__name"><span class="node__mark" aria-hidden="true"></span>Recommend</p>
+        <p class="node__does">strong model</p>
+      </div>
+    </div>
+
+    <p class="graph__answer" data-part="answer">
+      <span class="graph__who">Agent</span>
+      {answer}
+    </p>
+  </div>
+
+  <figcaption class="graph__meta" data-part="meta">
+    <span>7 agents · 9 visits</span>
+    <span>3 at the same time</span>
+  </figcaption>
+</figure>
+
+<style>
+  .graph {
+    margin: 0;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    box-shadow: var(--shadow-lift);
+    font-size: var(--text-sm);
+    overflow: hidden;
+  }
+  .graph__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .graph__bar span {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+  }
+  .graph__status {
+    margin: 0 0 0 auto;
+    color: var(--c-text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+  .graph__body {
+    display: grid;
+    gap: var(--space-6);
+    padding: var(--space-6);
+  }
+  .graph__who {
+    display: block;
+    margin-bottom: var(--space-1);
+    color: var(--c-text-faint);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .graph__goal,
+  .graph__answer {
+    margin: 0;
+    line-height: var(--leading-normal);
+  }
+  .graph__goal code {
+    color: var(--c-accent-strong);
+    font-family: var(--font-mono);
+  }
+  .graph__answer {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--c-surface-2);
+  }
+
+  /* The map: three equal columns, no gap between them, so an edge's ends are at 1/6, 1/2 and 5/6. */
+  .graph__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .graph__row .node {
+    margin-inline: var(--space-1);
+  }
+  .node {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--c-code-bg);
+    transition: border-color var(--dur-fast) var(--ease-settle);
+  }
+  .graph__map {
+    --mid: 9.5rem;
+    --back: 1.25rem;
+  }
+  .node--mid {
+    width: var(--mid);
+    box-sizing: border-box;
+    margin-inline: auto;
+  }
+  .node__name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .node__does {
+    margin: 0;
+    color: var(--c-text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .node__mark {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--c-ok);
+    border-radius: 50%;
+    background: var(--c-ok);
+    transition:
+      background-color var(--dur-fast) var(--ease-settle),
+      border-color var(--dur-fast) var(--ease-settle);
+  }
+  .node[data-state='todo'] .node__mark {
+    border-color: var(--c-border-strong);
+    background: transparent;
+  }
+  .node[data-state='doing'] {
+    border-color: var(--c-accent);
+  }
+  .node[data-state='doing'] .node__mark {
+    border-color: var(--c-accent);
+    background: transparent;
+    animation: graph-pulse 1.2s var(--ease-settle) infinite;
+  }
+  .edge {
+    display: block;
+    width: 100%;
+    height: 2rem;
+  }
+  .edge path {
+    fill: none;
+    stroke: var(--c-accent);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+    transition: stroke var(--dur-base) var(--ease-settle);
+  }
+  .edge path[data-idle] {
+    stroke: var(--c-border-strong);
+  }
+
+  /* The way back from the reviewer: a bracket beside the two nodes, from middle to middle. */
+  .graph__loop {
+    position: relative;
+  }
+  .graph__back {
+    position: absolute;
+    inset-block: 1.75rem;
+    inset-inline-start: calc(50% + var(--mid) / 2);
+    width: var(--back);
+    margin: 0;
+    border: 1.5px dashed var(--c-warn);
+    border-inline-start: 0;
+    border-start-end-radius: var(--radius-md);
+    border-end-end-radius: var(--radius-md);
+    color: var(--c-warn);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    transition:
+      border-color var(--dur-base) var(--ease-settle),
+      color var(--dur-base) var(--ease-settle);
+  }
+  .graph__back span {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + var(--space-2));
+    transform: translateY(-50%);
+  }
+  .graph__back[data-idle] {
+    border-color: var(--c-border-strong);
+    color: var(--c-text-faint);
+  }
+
+  .graph__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    border-top: 1px solid var(--c-border);
+    color: var(--c-text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  /* As in the hero's run: a part that has not happened yet keeps its place and settles into it, so
+     nothing on the page ever moves. */
+  .graph[data-playing] [data-part] {
+    transition:
+      opacity var(--dur-base) var(--ease-settle),
+      transform var(--dur-base) var(--ease-settle),
+      border-color var(--dur-fast) var(--ease-settle);
+  }
+  .graph[data-playing] [data-part][data-hidden] {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+  .graph[data-playing] .edge,
+  .graph[data-playing] .graph__back {
+    transition:
+      opacity var(--dur-base) var(--ease-settle),
+      border-color var(--dur-base) var(--ease-settle),
+      color var(--dur-base) var(--ease-settle);
+  }
+  .graph[data-laying] .edge,
+  .graph[data-laying] .graph__back {
+    opacity: 0;
+  }
+  @keyframes graph-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 var(--c-accent-soft);
+    }
+    50% {
+      box-shadow: 0 0 0 0.375rem var(--c-accent-soft);
+    }
+  }
+  /* A narrow phone: three nodes in a row keep their names whole. */
+  @media (max-width: 26rem) {
+    .graph__body {
+      padding-inline: var(--space-3);
+    }
+    .graph__row .node {
+      padding-inline: var(--space-2);
+    }
+    .graph__row .node__name {
+      gap: var(--space-1);
+      font-size: var(--text-xs);
+    }
+  }
+  @media (max-width: 22rem) {
+    .graph__map {
+      --mid: 7.5rem;
+      --back: 0.625rem;
+    }
+    .graph__back span {
+      inset-inline-start: calc(100% + var(--space-1));
+    }
+    .node--mid {
+      padding-inline: var(--space-2);
+    }
+    .node__name {
+      gap: var(--space-1);
+    }
+    .graph__row .node {
+      margin-inline: 2px;
+      padding-inline: 0.375rem;
+    }
+    .graph__row .node__name,
+    .graph__row .node__does {
+      font-size: 0.6875rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .node[data-state='doing'] .node__mark {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { replayWhileVisible, type Wait } from '../scripts/replay'
+
+  const play = async (root: HTMLElement, wait: Wait) => {
+    const one = (selector: string) => root.querySelector<HTMLElement>(selector)!
+    const status = one('[data-status]')
+    const back = one('[data-back]')
+    const nodes = [...root.querySelectorAll<HTMLElement>('[data-node]')]
+    const node = (id: string) => one(`[data-node="${id}"]`)
+    const say = (text: string) => (status.textContent = text)
+    const start = (id: string) => (node(id).dataset.state = 'doing')
+    /** Done: its way out lights up. */
+    const finish = (id: string, way = true) => {
+      node(id).dataset.state = 'done'
+      if (!way) return
+      for (const e of root.querySelectorAll<SVGElement>(`[data-edge="${id}"]`)) delete e.dataset.idle
+    }
+    const visit = (id: string, n: number) =>
+      (one(`[data-visits="${id}"]`).textContent = ['not run yet', '1 visit', '2 visits'][n]!)
+
+    // Reset to "nothing has happened yet".
+    for (const part of root.querySelectorAll<HTMLElement>('[data-part]')) part.dataset.hidden = ''
+    for (const e of root.querySelectorAll<SVGElement>('[data-edge]')) e.dataset.idle = ''
+    for (const n of nodes) n.dataset.state = 'todo'
+    for (const id of ['compare', 'review']) visit(id, 0)
+    root.dataset.laying = ''
+    back.dataset.idle = ''
+    say('waiting')
+    await wait(600)
+
+    delete one('[data-part="goal"]').dataset.hidden
+    await wait(900)
+
+    say('laying out the graph')
+    for (const n of nodes) {
+      delete n.dataset.hidden
+      await wait(150)
+    }
+    delete root.dataset.laying
+    await wait(900)
+
+    say('shortlist')
+    start('shortlist')
+    await wait(1300)
+    finish('shortlist')
+    await wait(250)
+
+    say('3 at the same time')
+    for (const i of [0, 1, 2]) start(`vendor-${i}`)
+    await wait(1100)
+    finish('vendor-1')
+    await wait(500)
+    finish('vendor-0')
+    await wait(700)
+    finish('vendor-2')
+    await wait(250)
+
+    say('compare')
+    visit('compare', 1)
+    start('compare')
+    await wait(1200)
+    finish('compare')
+    say('review')
+    visit('review', 1)
+    start('review')
+    await wait(1200)
+
+    // Not good enough: back to the comparison, once.
+    say('sent back')
+    finish('review', false)
+    delete back.dataset.idle
+    await wait(700)
+    visit('compare', 2)
+    start('compare')
+    await wait(1200)
+    finish('compare')
+    back.dataset.idle = ''
+    say('review')
+    visit('review', 2)
+    start('review')
+    await wait(1100)
+    finish('review')
+    say('approved')
+    await wait(250)
+
+    start('recommend')
+    await wait(1100)
+    finish('recommend')
+    delete one('[data-part="answer"]').dataset.hidden
+    delete one('[data-part="meta"]').dataset.hidden
+    say('done')
+    await wait(5600)
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-graph]')) {
+    replayWhileVisible(root, play)
+  }
+</script>

@@ -2,6 +2,7 @@
 import { Code } from 'astro-expressive-code/components'
 import Base from '../layouts/Base.astro'
 import AgentRun from '../components/AgentRun.astro'
+import GraphRun from '../components/GraphRun.astro'
 import {
   CHROME_STORE,
   DESCRIPTION,
@@ -346,6 +347,40 @@ const websiteLd = {
           ))
         }
       </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="graph-title">
+    <div class="wrap graph-band">
+      <div class="graph-band__text">
+        <h2 id="graph-title" class="section__title">A team of agents, laid out for the task</h2>
+        <p class="section__lead">
+          In the Orchestrator mode the agent does not write a list of steps. It draws a graph of
+          agents for your task and runs it.
+        </p>
+        <ul class="graph-band__points" role="list">
+          <li>
+            <h3>Independent parts run together</h3>
+            <p>Three vendors to study means three agents at work at the same time.</p>
+          </li>
+          <li>
+            <h3>Weak work goes back</h3>
+            <p>A reviewer returns it with its remarks. The loop has a cap, so it always ends.</p>
+          </li>
+          <li>
+            <h3>The graph changes on the way</h3>
+            <p>
+              When a part fails or you add a detail, the rest is laid out again. In the ask modes, an
+              edit that would let it do more needs your consent.
+            </p>
+          </li>
+        </ul>
+        <p class="graph-band__cta">
+          <a class="btn btn--primary" href="/app/">Try it in the app</a>
+          <a class="link-arrow" href="/docs/app/#orchestrator-mode">How it works</a>
+        </p>
+      </div>
+      <GraphRun />
     </div>
   </section>
 
@@ -774,6 +809,40 @@ const websiteLd = {
     font-size: var(--text-sm);
   }
 
+  .graph-band {
+    display: grid;
+    gap: var(--space-12);
+    align-items: center;
+  }
+  @media (min-width: 62rem) {
+    .graph-band {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: var(--space-16);
+    }
+  }
+  .graph-band__points {
+    display: grid;
+    gap: var(--space-6);
+    margin: var(--space-8) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .graph-band__points h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-lg);
+  }
+  .graph-band__points p {
+    margin: 0;
+    color: var(--c-text-muted);
+  }
+  .graph-band__cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-6);
+    margin: var(--space-8) 0 0;
+  }
+
   .tabs {
     margin-top: var(--space-10);
     border: 1px solid var(--c-border);
@@ -786,7 +855,7 @@ const websiteLd = {
     gap: var(--space-1);
     padding: var(--space-2);
     border-bottom: 1px solid var(--c-border);
-    /* Seven tabs do not fit a phone: the row scrolls by itself, the code under it stays put. */
+    /* Between a phone and a wide screen the row scrolls by itself, the code under it stays put. */
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -816,6 +885,19 @@ const websiteLd = {
   .tabs__list button[aria-selected='true'] {
     background: var(--c-accent-soft);
     color: var(--c-accent-strong);
+  }
+  /* A phone shows every package at once: what is beyond the edge of a strip reads as missing. */
+  @media (max-width: 48rem) {
+    .tabs__list {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
+  /* The copy button stays on the screen where there is no hover: the code starts below it. */
+  @media (hover: none) {
+    .tabs__panel :global(pre > code) {
+      padding-block-start: 3.25rem;
+    }
   }
   .tabs__panel :global(pre) {
     margin: 0;
