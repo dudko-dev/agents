@@ -423,13 +423,15 @@ export interface Agent {
    *   unseen.
    *
    * The agent's own mode is what a run with no `toolApprovalMode` of its own begins with, a
-   * resumed one too. A choice that names a run only tightens it - a looser one stays with that
-   * run; one that names no run sets it.
+   * resumed one too, and what `approveAppToolCall` asks by when told neither a run nor a mode.
+   * Only a choice made with no `options` sets it. One made with `options` - a `runId`, or `{}`
+   * or `{ runId: undefined }` from a chat with no run - only ever tightens it: a looser one
+   * reaches no further than the run it names. A stricter one stays in it when that chat goes
+   * back to a looser one the same way: a choice with no `options`, or a mode per run, undoes it.
    *
    * A host that answers several chats at once passes `{ runId }` of the chat the mode was chosen
    * in, also when that is undefined (the chat has no run), and passes each chat's mode on its
-   * runs (`RunOptions.toolApprovalMode`). A choice made with `options` never loosens what
-   * `approveAppToolCall` asks about on its own: name the run or the mode there.
+   * runs (`RunOptions.toolApprovalMode`) and its app's calls.
    */
   setToolApprovalMode(mode: ToolApprovalMode, options?: { runId?: string | undefined }): void
   /** The agent's own mode, as it judges a write. */

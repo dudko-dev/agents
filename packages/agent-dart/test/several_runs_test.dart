@@ -467,7 +467,7 @@ void main() {
       );
     }
 
-    test('a chat with no run: a looser mode chosen in it loosens no run that is going', () async {
+    test('a chat with no run: a looser mode chosen in it loosens nothing', () async {
       final g = await _Gated.make(ToolApprovalMode.askWrites, 1);
       final a = _run(g.agent, '[[A]] write', runId: 'run-a');
       await g.inGate;
@@ -476,14 +476,38 @@ void main() {
       g.open();
       await a.done;
       expect(_asked(a.events), ['write']);
-      // The choice that named no run is the agent's mode: the chat's next run begins with it.
+      // Nor what another chat's next run begins with.
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.askWrites);
       final b = _run(g.agent, '[[B]] write');
       await b.done;
-      expect(_asked(b.events), isEmpty);
-      // A stricter one named for a chat tightens it again.
-      g.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-that-is-over'));
-      expect(g.agent.toolApprovalMode, ToolApprovalMode.askWrites);
+      expect(_asked(b.events), ['write']);
+      // A stricter one made with `forRun` is taken; only a choice made without it undoes it.
+      g.agent.setToolApprovalMode(ToolApprovalMode.readOnly, forRun: (runId: null));
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: null));
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.readOnly);
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot);
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.autopilot);
+      final c = _run(g.agent, '[[C]] write');
+      await c.done;
+      expect(_asked(c.events), isEmpty);
     });
+
+    test(
+      "... so one chat's stricter choice outlives another, with no run, choosing autopilot",
+      () async {
+        final g = await _Gated.make(ToolApprovalMode.askWrites, 1);
+        final first = _run(g.agent, '[[B]] write', runId: 'run-b1', sessionId: 'b');
+        await g.inGate;
+        g.agent.setToolApprovalMode(ToolApprovalMode.askAll, forRun: (runId: 'run-b1'));
+        g.open();
+        await first.done;
+        // Chat c has no run.
+        g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: null));
+        final second = _run(g.agent, '[[B]] write', runId: 'run-b2', sessionId: 'b');
+        await second.done;
+        expect(_asked(second.events), ['gate', 'look', 'write']);
+      },
+    );
 
     test('with one run going, a looser mode applies to it, as before', () async {
       final g = await _Gated.make(ToolApprovalMode.askWrites, 1);

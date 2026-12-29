@@ -18,7 +18,10 @@ import {
   type BrowserAgentConfig,
   type RunOptions,
   type RunResult,
+  type ToolApprovalMode,
+  type ToolApprovalRequest,
 } from '../dist/index.js'
+import { createHostSettings } from '../dist/host-settings.js'
 import {
   connectMcpHttp,
   type ConnectedMcp,
@@ -288,22 +291,44 @@ test('a stricter mode applies to every run at once, named or not', async () => {
   }
 })
 
-test('a chat with no run: a looser mode chosen in it loosens no run that is going', async () => {
+test('a chat with no run: a looser mode chosen in it loosens nothing', async () => {
   const { agent, inGate, open } = await gated('ask-writes', 1)
   const a = run(agent, '[[A]] write', { runId: 'run-a' })
   await inGate()
   agent.setToolApprovalMode('autopilot', { runId: undefined })
   agent.setToolApprovalMode('autopilot', { runId: 'run-that-is-over' })
+  agent.setToolApprovalMode('autopilot', {})
   open()
   await a.done
   assert.deepEqual(askedOf(a.events), ['write'])
-  // The choice that named no run is the agent's mode: the chat's next run begins with it.
+  // Nor what another chat's next run begins with.
+  assert.equal(agent.toolApprovalMode, 'ask-writes')
   const b = run(agent, '[[B]] write')
   await b.done
-  assert.deepEqual(askedOf(b.events), [])
-  // A stricter one named for a chat tightens it again.
-  agent.setToolApprovalMode('ask-writes', { runId: 'run-that-is-over' })
-  assert.equal(agent.toolApprovalMode, 'ask-writes')
+  assert.deepEqual(askedOf(b.events), ['write'])
+  // A stricter one made with options is taken; only a choice made with none undoes it.
+  agent.setToolApprovalMode('read-only', { runId: undefined })
+  agent.setToolApprovalMode('autopilot', { runId: undefined })
+  assert.equal(agent.toolApprovalMode, 'read-only')
+  agent.setToolApprovalMode('autopilot')
+  assert.equal(agent.toolApprovalMode, 'autopilot')
+  const c = run(agent, '[[C]] write')
+  await c.done
+  assert.deepEqual(askedOf(c.events), [])
+})
+
+test("... so one chat's stricter choice outlives another, with no run, choosing autopilot", async () => {
+  const { agent, inGate, open } = await gated('ask-writes', 1)
+  const first = run(agent, '[[B]] write', { runId: 'run-b1', sessionId: 'b' })
+  await inGate()
+  agent.setToolApprovalMode('ask-all', { runId: 'run-b1' })
+  open()
+  await first.done
+  // Chat c has no run.
+  agent.setToolApprovalMode('autopilot', { runId: undefined })
+  const second = run(agent, '[[B]] write', { runId: 'run-b2', sessionId: 'b' })
+  await second.done
+  assert.deepEqual(askedOf(second.events), ['gate', 'look', 'write'])
 })
 
 test('a mode chosen before a run has started reaches it: named, or stricter', async () => {
@@ -394,6 +419,104 @@ test('ask-all and then read-only: the other run is still asked about reads, and 
   // After the switch: run-a's read asks, run-b's does not.
   assert.deepEqual(askedOf(a.events), ['gate', 'look'])
   assert.deepEqual(askedOf(b.events), ['gate'])
+})
+
+// ── a tool that changes the app (`createHostSettings`), with a mode per run ─
+
+/** An app with two settings; a run waits in `gate`, then changes the one of its mark. */
+const app = async (mode: ToolApprovalMode, runs: number) => {
+  const state = { search: false, sound: false }
+  const flag = (id: keyof typeof state) => ({
+    id,
+    label: id,
+    type: 'boolean' as const,
+    read: () => state[id],
+    write: (v: boolean) => {
+      state[id] = v
+    },
+  })
+  const host = createHostSettings({ settings: [flag('search'), flag('sound')] })
+  const open = deferred()
+  const all = deferred()
+  let waiting = 0
+  const gate = defineTool({
+    description: 'Wait',
+    inputSchema: none,
+    readOnly: true,
+    execute: async () => {
+      waiting += 1
+      if (waiting === runs) all.resolve()
+      await open.promise
+      return 'ok'
+    },
+  })
+  const change = (setting: string): Calls[] => [
+    [{ name: 'gate', args: {} }],
+    [{ name: 'set_app_setting', args: { setting, value: 'on' } }],
+  ]
+  const requests: ToolApprovalRequest[] = []
+  const agent = await createAgent({
+    model: scriptedModel(route({ '[[A]]': change('search'), '[[B]]': change('sound') })).model,
+    toolMode: 'native',
+    tools: { gate, ...host.tools },
+    toolApproval: {
+      mode,
+      onRequest: (req) => {
+        requests.push(req)
+        return true
+      },
+    },
+    logLevel: 'silent',
+  })
+  return { agent, state, requests, inGate: () => all.promise, open: open.resolve }
+}
+
+/** The changes to the app a run's events say were asked about: the tool and the setting. */
+const changesOf = (events: AgentEvent[]) =>
+  flatten(events).flatMap((e) =>
+    e.type === 'tool.approval-requested' ? [[e.name, e.change?.id]] : [],
+  )
+
+test('a change to the app is asked in a run in autopilot, its own mode or a named choice', async () => {
+  // The agent refuses every write: each run is let through only by the mode that is its own.
+  const { agent, state, requests, inGate, open } = await app('read-only', 2)
+  const a = run(agent, '[[A]] change', {
+    runId: 'run-a',
+    sessionId: 'a',
+    toolApprovalMode: 'autopilot',
+  })
+  const b = run(agent, '[[B]] change', { runId: 'run-b', sessionId: 'b' })
+  await inGate()
+  agent.setToolApprovalMode('autopilot', { runId: 'run-b' })
+  open()
+  await Promise.all([a.done, b.done])
+  assert.deepEqual(changesOf(a.events), [['set_app_setting', 'search']])
+  assert.deepEqual(changesOf(b.events), [['set_app_setting', 'sound']])
+  assert.deepEqual(requests.map((r) => r.change?.id).sort(), ['search', 'sound'])
+  assert.deepEqual(state, { search: true, sound: true })
+})
+
+test('... and refused without a question in a run in read-only', async () => {
+  const refusal = ['set_app_setting: the agent is in read-only mode']
+  const own = await app('autopilot', 1)
+  own.open()
+  const a = run(own.agent, '[[A]] change', { runId: 'run-a', toolApprovalMode: 'read-only' })
+  await a.done
+  assert.deepEqual(refusedOf(a.events), refusal)
+
+  const named = await app('autopilot', 1)
+  const b = run(named.agent, '[[B]] change', { runId: 'run-b' })
+  await named.inGate()
+  named.agent.setToolApprovalMode('read-only', { runId: 'run-b' })
+  named.open()
+  await b.done
+  assert.deepEqual(refusedOf(b.events), refusal)
+
+  for (const { requests, state } of [own, named]) {
+    assert.deepEqual(requests, [])
+    assert.deepEqual(state, { search: false, sound: false })
+  }
+  assert.deepEqual([changesOf(a.events), changesOf(b.events)], [[], []])
 })
 
 test("a helper is asked as its own run is, not as the agent's last choice says", async () => {

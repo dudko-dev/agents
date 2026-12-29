@@ -5,10 +5,9 @@
 // autopilot in one chat never runs another chat's next call unseen. Only the mode is a run's own -
 // the rules, the handler, "always allow" and the skill grants stay the agent's, shared by all.
 //
-// The agent's own mode is what a run with no mode of its own begins with. A choice that names no
-// run sets it; one that names a run only ever tightens it. A call of no run (an MCP App's) that
-// names none is judged by it too, and there any choice made for one chat - a run of it, or the
-// chat with no run - only ever tightens.
+// The agent's own mode is what a run with no mode of its own begins with, and what a call of no
+// run (an MCP App's) that names none is judged by. A choice made without `forRun` sets it; one
+// made with it - a run's id, or a null one from a chat with no run - only ever tightens it.
 //
 // "Stricter" is judged for reads and for writes apart (`askAll` asks about a read that `readOnly`
 // allows), against both the agent's mode and the mode of the run the choice was made for: one that
@@ -98,20 +97,18 @@ class RunApproval {
 
 /// The runs of one agent, over its consent state (whose `mode` is what a new run writes in).
 class RunApprovals {
-  RunApprovals(this._agent) : _fresh = _both(_agent.mode), _own = _both(_agent.mode);
+  RunApprovals(this._agent) : _own = _both(_agent.mode);
   final ApprovalState _agent;
   final Set<_Run> _runs = {};
 
   // The agent's own mode, for a run that brings none and for a call of no run that names none.
-  // The two are apart only after a looser choice made in a chat that has no run.
-  _Modes _fresh;
   _Modes _own;
 
   /// A run that was asked for, with a mode of its own (`RunOptions.toolApprovalMode`) or none.
   RunApproval open(ToolApprovalMode? mode, String? runId, AbortSignal? signal) {
     // The mode it was asked for with is kept while it waits for its session: a looser one chosen
     // meanwhile is for another run, unless it names this one.
-    final run = _Run(runId, signal, mode == null ? _fresh : _both(mode));
+    final run = _Run(runId, signal, mode == null ? _own : _both(mode));
     _runs.add(run);
     return RunApproval._(this, run);
   }
@@ -152,15 +149,14 @@ class RunApprovals {
         : const <_Run>[];
     // What the choice is compared with: the agent's mode, or where it was made if stricter.
     final before = given.fold(
-      _fresh,
+      _own,
       (b, r) => (
         write: _stricter(b.write, r.modes.write, false),
         read: _stricter(b.read, r.modes.read, true),
       ),
     );
-    _fresh = to?.runId == null ? _both(next) : _tighten(_fresh, before, next);
-    _agent.mode = _fresh.write;
     _own = to != null ? _tighten(_own, before, next) : _both(next);
+    _agent.mode = _own.write;
     for (final run in _runs) {
       run.modes = given.contains(run) ? _both(next) : _tighten(run.modes, before, next);
     }

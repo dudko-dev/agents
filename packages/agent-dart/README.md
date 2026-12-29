@@ -159,10 +159,11 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `setToolApprovalMode(mode, forRun: (runId: id))` - the run named takes the mode (without
   `forRun`: the one run there is, none when there are two), every other only what is stricter
   than both the agent's mode was and that run's. A run without `RunOptions(toolApprovalMode:)`
-  begins with the agent's own mode, which a choice naming a run only tightens - a host with several
-  chats passes each chat's mode on its runs; `toolApprovalModeOf(runId)`. An app's call names its
-  chat (`approveAppToolCall(runId:, mode:)`), else it is judged by the agent's own mode, which a
-  choice made for one chat never loosens. A subagent's own tools are gated as its config says,
+  begins with the agent's own mode, which only a choice without `forRun` sets - one with it (a
+  run's id, or `(runId: null)`) only tightens it, and that stricter mode stays when the chat goes
+  back to a looser one the same way. A host with several chats passes each chat's mode on its runs;
+  `toolApprovalModeOf(runId)`. An app's call names its chat (`approveAppToolCall(runId:, mode:)`),
+  else it is judged by the agent's own mode. A subagent's own tools are gated as its config says,
   only the host tools given to it go through the calling run's gate),
   `toolRunContextOf(options)` (`runId`, `sessionId`), the tool-call budget
   (`maxToolCalls`), the cap on what the model sees of a result, `ask_user` (`askUser`).

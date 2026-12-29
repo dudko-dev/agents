@@ -772,10 +772,12 @@ of them. So that the choice never runs another chat's next call unseen:
 - Every other run takes only what is **stricter** than both the agent's mode was and the named
   run's was, at once. A looser or repeated mode changes nothing for them.
 - A run started without `toolApprovalMode`, a resumed one too, begins with **the agent's own
-  mode** (`agent.toolApprovalMode` reads it, for writes). A choice that names a run only tightens
-  it: a looser one stays with that run. A choice that names no run sets it - without the second
-  argument, or with `{ runId: undefined }`. So a host with several chats passes its chat's mode on
-  every run.
+  mode** (`agent.toolApprovalMode` reads it, for writes). Only a choice made without the second
+  argument sets it. One made with it - a `runId`, or `{}` / `{ runId: undefined }` from a chat with
+  no run - only tightens it: a looser one reaches no further than the run it names. So a host with
+  several chats passes its chat's mode on every run.
+- A stricter choice stays in the agent's own mode when that chat goes back to a looser one the same
+  way: only a choice without the second argument, or a mode per run, undoes it.
 - `agent.run(input, { toolApprovalMode })` gives a run a mode of its own from its start and leaves
   the agent's alone. A stricter choice made later applies to it too. A run keeps the mode it was
   asked with while it waits for its session.

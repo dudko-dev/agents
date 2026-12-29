@@ -6,10 +6,9 @@
  * autopilot in one chat never runs another chat's next call unseen. Only the mode is a run's own -
  * the rules, the handler, "always allow" and the skill grants stay the agent's, shared by all.
  *
- * The agent's own mode is what a run with no mode of its own begins with. A choice that names no
- * run sets it; one that names a run only ever tightens it. A call of no run (an MCP App's) that
- * names none is judged by it too, and there any choice made for one chat - a run of it, or the
- * chat with no run - only ever tightens.
+ * The agent's own mode is what a run with no mode of its own begins with, and what a call of no
+ * run (an MCP App's) that names none is judged by. A choice made with no options sets it; one made
+ * with options - a run's id, or an empty one from a chat with no run - only ever tightens it.
  *
  * "Stricter" is judged for reads and for writes apart (`ask-all` asks about a read that
  * `read-only` allows), against both the agent's mode and the mode of the run the choice was made
@@ -65,8 +64,6 @@ interface Run {
 export const createRunApprovals = (agent: ApprovalState) => {
   const runs = new Set<Run>()
   // The agent's own mode, for a run that brings none and for a call of no run that names none.
-  // The two are apart only after a looser choice made in a chat that has no run.
-  let fresh = both(agent.mode)
   let own = both(agent.mode)
   return {
     /** A run that was asked for, with a mode of its own (`RunOptions.toolApprovalMode`) or none. */
@@ -77,7 +74,7 @@ export const createRunApprovals = (agent: ApprovalState) => {
     ): RunApproval {
       // The mode it was asked for with is kept while it waits for its session: a looser one
       // chosen meanwhile is for another run, unless it names this one.
-      const run: Run = { runId, signal, started: false, modes: mode ? both(mode) : { ...fresh } }
+      const run: Run = { runId, signal, started: false, modes: mode ? both(mode) : { ...own } }
       runs.add(run)
       return {
         state: {
@@ -134,11 +131,10 @@ export const createRunApprovals = (agent: ApprovalState) => {
           write: stricter(b.write, r.modes.write, false),
           read: stricter(b.read, r.modes.read, true),
         }),
-        fresh,
+        own,
       )
-      fresh = to?.runId === undefined ? both(next) : tighten(fresh, before, next)
-      agent.mode = fresh.write
       own = to ? tighten(own, before, next) : both(next)
+      agent.mode = own.write
       for (const run of runs) {
         run.modes = given.includes(run) ? both(next) : tighten(run.modes, before, next)
       }
