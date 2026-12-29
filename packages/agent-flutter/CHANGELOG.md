@@ -22,6 +22,17 @@
   Pictures made and decision calls are part of the line, as in the web. In a low window (a phone on
   its side, large text) the words of an empty files panel scroll instead of running over its edge,
   and a side panel's title gives way to its buttons.
+- **Search in the saved chats and in the files.** A field at the top of each panel: chats by title,
+  then by what their messages say (a result opens the chat at the message); files by name, then by
+  the text in them (a result opens the file's preview under its row). Plain substring search on the
+  device, in any case, accents and width. Two settings, both on by default: `showChatSearch` and
+  `showFileSearch` (on `AgentChat`, `ChatHistoryList`, `FilesPanel`, `showFilesPanel`);
+  `chatSearch` / `fileSearch` take a search of your own. `ChatPeek` for a history that reads a chat
+  without taking it as the one being written. `MessageList.reveal` (`MessageReveal`) brings a
+  message into view and lights it.
+- With iOS's Reduce Motion on, nothing in the chat travels, as with Android's animations off.
+- The files panel: several files written before a frame is drawn no longer move the row that is
+  held in place.
 
 ## 0.7.6
 
