@@ -216,6 +216,29 @@ describe('a backup of the Flutter app', () => {
     ])
   })
 
+  test('the role choices: those of a provider that is here', () => {
+    const modelRoles = {
+      roles: {
+        smart: { provider: 'anthropic', id: 'a-large-one' },
+        medium: { provider: 'local:gone', id: 'x' },
+        cheap: { provider: 'google', id: 5 },
+      },
+      across: false,
+      chat: { provider: 'google', id: 'a-small-one' },
+    }
+    const out = flutterSettings({ v: 2, set: { modelRoles } }, [], [], flutterNotes())
+    assert.deepEqual(out?.roleModels, { smart: { provider: 'anthropic', id: 'a-large-one' } })
+    assert.equal(out?.autoAcross, false)
+    assert.deepEqual(out?.chatModel, { provider: 'google', id: 'a-small-one' })
+    assert.ok(checkSettings(out).ok)
+    // An earlier version's backup has none, and a record of another shape is none.
+    for (const set of [{}, { modelRoles: 'x' }, { modelRoles: { chat: [] } }]) {
+      const none = flutterSettings({ v: 2, set }, [], [], flutterNotes())
+      assert.equal(none?.roleModels, undefined)
+      assert.equal(none?.chatModel, undefined)
+    }
+  })
+
   test('skills: one named as a built-in skill here is left out, the rest kept', async () => {
     const opened = await open(fixture('v1.zip'))
     assert.ok(opened.skills?.ok)

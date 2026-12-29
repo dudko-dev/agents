@@ -27,6 +27,10 @@ class OpenedBackup {
   Part<List<ChatRecord>>? chats;
   Part<Map<String, Object?>>? settings;
   Part<List<Map<String, Object?>>>? models;
+
+  /// This app's role choices (null: a backup of before they were in it) and fine settings.
+  Map<String, Object?>? roles;
+  Map<String, Object?> tunings = const {};
   Part<List<SkillDraft>>? skills;
   Part<List<BackupServer>>? mcp;
   Part<List<Fact>>? facts;
@@ -218,6 +222,11 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
     if (has(Entry.settings)) {
       final v = partOf(Entry.settings);
       opened.settings = v is _Bad ? const Part.fail() : checkSettings(v);
+      if (opened.settings!.ok) {
+        opened
+          ..roles = roleSettingsOf(v)
+          ..tunings = tuningSettingsOf(v);
+      }
     }
     if (has(Entry.models)) {
       final v = partOf(Entry.models);

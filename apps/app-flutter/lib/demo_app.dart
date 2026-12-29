@@ -673,9 +673,62 @@ class DemoAppState extends State<DemoApp> {
       if (_listings.isReading(p)) continue;
       final listing = _listings.of(p);
       if (listing == null || isStale(listing.fetchedAt, now)) {
-        unawaited(_refresh(p).catchError((Object _) {}));
+        _readQuietly(p);
       }
     }
+  }
+
+  /// When a listing that nobody asked for could not be read, it is read again after each of these.
+  static const _readAgain = [Duration(seconds: 2), Duration(seconds: 10), Duration(minutes: 1)];
+  final _readTimers = <String, Timer>{};
+
+  /// [p]'s listing read on the app's own account (a start, a restore, a new key): a failure is
+  /// shown with the provider ([_unreadNote]), and one that may pass is tried again.
+  void _readQuietly(String p, [int attempt = 0]) {
+    _readTimers.remove(p)?.cancel();
+    unawaited(
+      _refresh(p).then<void>(
+        (_) {},
+        onError: (Object e) {
+          developer.log('The models of $p were not read: $e', name: 'models');
+          final passes =
+              e is! ProviderError || const {'network', 'server', 'rate-limited'}.contains(e.code);
+          if (!mounted || !passes || attempt >= _readAgain.length) return;
+          _readTimers[p] = Timer(_readAgain[attempt], () {
+            _readTimers.remove(p);
+            if (!mounted || !_cloudConnected.contains(p)) return;
+            if (_listings.isReading(p) || _listings.errorOf(p) == null) return;
+            _readQuietly(p, attempt + 1);
+          });
+        },
+      ),
+    );
+  }
+
+  /// A connected provider whose models could not be read, and why: never read, it has nothing in
+  /// the menu and answers nothing; read before and refused now, its key works no more though its
+  /// models are still listed.
+  Widget? _unreadNote(String p, {required String at}) {
+    final error = _listings.errorOf(p);
+    if (error == null || !_cloudConnected.contains(p)) return null;
+    final refused = const {'unauthorized', 'forbidden', 'no-balance'}.contains(error.code);
+    if (_listings.listed(p) != null && !refused) return null;
+    return Gapped(
+      key: ValueKey('unread-$at-$p'),
+      gap: 8,
+      children: [
+        Note('${_nameOf(p)}: ${providerErrorText(error)}', tone: NoteTone.warn),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
+            key: ValueKey('read-$at-$p'),
+            label: tr('tiers.refresh'),
+            small: true,
+            onPressed: () => _readQuietly(p),
+          ),
+        ),
+      ],
+    );
   }
 
   /// The skills a person added before they had a store of their own (three texts in the
@@ -782,6 +835,10 @@ class DemoAppState extends State<DemoApp> {
       regions: {provider: ?_choice.regions[option.providerType]},
     );
   }
+
+  /// [provider]'s listing read again (a test calls it: the app does once a day).
+  @visibleForTesting
+  Future<void> refreshModels(String provider) => _refresh(provider);
 
   /// The providers the chat may be on, their models in use and the one it is on (the web app's
   /// `chatting` and `operator`): every connected one whose listing is read - but a server with
@@ -1281,7 +1338,7 @@ class DemoAppState extends State<DemoApp> {
     // A provider with a key and no listing yet (a key saved in its form): its listing is read.
     for (final p in _cloudConnected) {
       if (!_listings.wasRead(p) && !_listings.isReading(p)) {
-        unawaited(_refresh(p).catchError((Object _) {}));
+        _readQuietly(p);
       }
     }
   }
@@ -2797,6 +2854,9 @@ class DemoAppState extends State<DemoApp> {
   @override
   void dispose() {
     _stopHearingStorageFull?.call();
+    for (final t in _readTimers.values) {
+      t.cancel();
+    }
     _searchIndex.dispose();
     _deps.mcp.removeListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp when mcp.askPlainHttp == _askPlainHttp) {
@@ -3344,18 +3404,29 @@ class DemoAppState extends State<DemoApp> {
     if (left.isNotEmpty) throw _SecretsLeft(left.join(', '));
   }
 
-  /// False when something of [vault] could not be listed or removed.
+  /// False when something of [vault] could not be listed or removed, after a few tries: a
+  /// keychain may refuse for a moment.
   static Future<bool> _emptied(SecretVault vault) async {
+    for (var left = 3; ; left--) {
+      if (await _empty(vault)) return true;
+      if (left == 0) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  static Future<bool> _empty(SecretVault vault) async {
     var all = true;
     try {
       for (final id in await vault.listSecretIds()) {
         try {
           await vault.deleteSecret(id);
-        } catch (_) {
+        } catch (e) {
+          developer.log('A secret could not be removed: $e', name: 'vault');
           all = false;
         }
       }
-    } catch (_) {
+    } catch (e) {
+      developer.log('The secrets could not be listed: $e', name: 'vault');
       return false;
     }
     return all;
@@ -4251,8 +4322,8 @@ class DemoAppState extends State<DemoApp> {
                   connected: connected.contains(p.id),
                   inUse: answering.contains(p.id),
                   note: isOwnEndpoint(p.id) && connected.contains(p.id)
-                      ? _chooseNote(p.id, at: 'providers')
-                      : null,
+                      ? _chooseNote(p.id, at: 'providers') ?? _unreadNote(p.id, at: 'providers')
+                      : _unreadNote(p.id, at: 'providers'),
                   actions: [
                     // A server that waits for the choice of its models cannot answer yet.
                     if (connected.contains(p.id) &&
@@ -4350,6 +4421,7 @@ class DemoAppState extends State<DemoApp> {
               children: [
                 _inUseCard(context, roles),
                 for (final p in _ownEndpoints) ?_chooseNote(p, at: 'models'),
+                for (final p in _cloudConnected) ?_unreadNote(p, at: 'models'),
                 if (roles.several)
                   for (final p in roles.connected) _providerCard(context, p, roles),
               ],
@@ -4376,6 +4448,8 @@ class DemoAppState extends State<DemoApp> {
             children: [
               if (!remote)
                 for (final p in _ownEndpoints) ?_chooseNote(p, at: 'models'),
+              if (!remote)
+                for (final p in _cloudConnected) ?_unreadNote(p, at: 'models'),
               if (remote)
                 Lead(tr('fl.setByServer'), key: const ValueKey('tiers-by-server'))
               else
@@ -4398,7 +4472,11 @@ class DemoAppState extends State<DemoApp> {
                           onChanged: _selectModel,
                         ),
                       ),
-                      if (!_ready && provider != null && _chatWaitsOn == null)
+                      // (Connected, and its models not read: said above, with why.)
+                      if (!_ready &&
+                          provider != null &&
+                          _chatWaitsOn == null &&
+                          !_isConnected(provider))
                         Note(
                           tr('fl.modelWaits', {'model': model.short, 'provider': provider.name}),
                           tone: NoteTone.warn,

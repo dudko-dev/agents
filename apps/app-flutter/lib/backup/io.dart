@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
+import '../app/tuning.dart' show parseTunings;
 import '../mcp_address.dart';
 import '../memory/facts.dart';
 import '../memory/store.dart';
@@ -59,7 +60,9 @@ class DemoBackupIo implements BackupIo {
   @override
   Future<Map<String, Object?>?> models() async {
     final raw = await storage.settings.get('model');
-    return raw == null ? null : ModelChoice.fromStored(raw).toStored();
+    // Roles chosen while the chat's model was never changed: the choice as it is by default.
+    if (raw == null && await roleChoices() == null) return null;
+    return ModelChoice.fromStored(raw).toStored();
   }
 
   @override
@@ -168,6 +171,7 @@ class DemoBackupIo implements BackupIo {
   Future<Map<String, Object?>?> currentModel() => models();
 
   static const _roles = '_roles';
+  static const _tunings = '_tunings';
 
   @override
   Future<Map<String, Object?>?> roleChoices() async {
@@ -178,6 +182,16 @@ class DemoBackupIo implements BackupIo {
   @override
   Future<void> writeRoleChoices(Map<String, Object?>? value) =>
       value == null ? storage.listings.delete(_roles) : storage.listings.put(_roles, value);
+
+  @override
+  Future<Map<String, Object?>> tunings() async => {
+    for (final e in parseTunings(await storage.listings.get(_tunings)).entries)
+      e.key: e.value.toJson(),
+  };
+
+  @override
+  Future<void> writeTunings(Map<String, Object?> value) =>
+      value.isEmpty ? storage.listings.delete(_tunings) : storage.listings.put(_tunings, value);
 
   @override
   Future<List<SkillDraft>> ownSkills() async {
