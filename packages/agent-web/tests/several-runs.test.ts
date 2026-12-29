@@ -301,6 +301,9 @@ test('a chat with no run: a looser mode chosen in it loosens no run that is goin
   const b = run(agent, '[[B]] write')
   await b.done
   assert.deepEqual(askedOf(b.events), [])
+  // A stricter one named for a chat tightens it again.
+  agent.setToolApprovalMode('ask-writes', { runId: 'run-that-is-over' })
+  assert.equal(agent.toolApprovalMode, 'ask-writes')
 })
 
 test('a mode chosen before a run has started reaches it: named, or stricter', async () => {
@@ -1162,6 +1165,58 @@ test("... and so does a helper's or a subagent's call behind a call of its own r
       assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
       assert.match(ra.trace[0].summary, /this step ran out of time/)
       assert.deepEqual(waitsOf(a.events), [])
+    },
+    { fetch: slow },
+  )
+})
+
+test("... and a worker subagent's host tool behind a call of its own run", async (t) => {
+  const time = useVirtualTime(t)
+  const { fetch: slow, held, reached } = slowEcho()
+  await withMcp(
+    async ({ mcp }) => {
+      const byHost = spied(mcp, 'wx__secret')
+      const child = scriptedModel(route({ '[[H]]': [[{ name: 'wx__secret', args: {} }]] }))
+      const channel = channelWorker(child.model)
+      const agent = await mcpAgent(
+        {
+          '[[A]]': [
+            [
+              { name: 'wx__echo', args: { text: 'slow' } },
+              { name: 'researcher', args: { task: '[[H]] code' } },
+            ],
+          ],
+        },
+        {
+          tools: {
+            ...mcp.tools,
+            researcher: createSubagentTool({
+              name: 'researcher',
+              description: 'Delegate a task',
+              worker: channel.worker,
+              workerConfig: {
+                model: { providerType: 'openai', model: 'child' },
+                toolMode: 'native',
+                chatTimeoutMs: STEP_MS,
+              },
+              tools: { wx__secret: byHost.tool },
+            }),
+          },
+        },
+      )
+      try {
+        const a = run(agent, '[[A]] delegate', { sessionId: 'a' })
+        await reached.promise
+        await byHost.called
+        await reachTheQueue()
+        time.tick(STEP_MS)
+        held.resolve()
+        const ra = await a.done
+        assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
+        assert.deepEqual(waitsOf(a.events), [])
+      } finally {
+        channel.close()
+      }
     },
     { fetch: slow },
   )

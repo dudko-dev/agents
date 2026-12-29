@@ -480,6 +480,9 @@ void main() {
       final b = _run(g.agent, '[[B]] write');
       await b.done;
       expect(_asked(b.events), isEmpty);
+      // A stricter one named for a chat tightens it again.
+      g.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-that-is-over'));
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.askWrites);
     });
 
     test('with one run going, a looser mode applies to it, as before', () async {
@@ -1207,6 +1210,46 @@ void main() {
         _flatten(r.events).where((e) => e['type'] == 'mcp.call-waiting').single['subagent'],
         isNotNull,
       );
+    });
+
+    test("... and a worker's host tool behind its own run's question says no wait", () async {
+      final c = await connect();
+      final agent = await agentFor(
+        {
+          '[[A]]': [
+            [
+              ('wx__elicit_form', <String, Object?>{}),
+              ('researcher', {'task': '[[H]] echo'}),
+            ],
+          ],
+        },
+        {
+          ...c.mcp.tools,
+          'researcher': createSubagentTool(
+            SubagentToolOptions(
+              name: 'researcher',
+              description: 'Delegate a task',
+              worker: () => _CallingWorker('wx__echo', const {'text': 'hi'}),
+              workerConfig: const SubagentWorkerConfig(
+                model: ProviderModelSpec(
+                  providerType: 'openai-compatible',
+                  model: 'child',
+                  baseURL: 'http://127.0.0.1:9/v1',
+                ),
+              ),
+              tools: {'wx__echo': c.echo},
+            ),
+          ),
+        },
+      );
+      final r = _run(agent, '[[A]] delegate', sessionId: 'a');
+      await c.asked;
+      await c.echoCalled;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      c.answer();
+      await r.done;
+      expect(_resultsOf(r.events, 'researcher'), [true]);
+      expect(_waitsOf(r.events), isEmpty);
     });
   });
 
