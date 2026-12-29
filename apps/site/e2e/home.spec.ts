@@ -8,6 +8,11 @@ for (const width of [320, 390, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 860 })
     await page.goto('/')
+    // The page takes the system's fonts: a wide one has to fit too.
+    await page.addStyleTag({ content: `${graph} { --font-mono: 'DejaVu Sans Mono', monospace }` })
+    await page.addStyleTag({
+      content: `${graph} { font-family: 'DejaVu Sans', Verdana, sans-serif }`,
+    })
     await page.locator(graph).evaluate((e) => e.scrollIntoView({ block: 'center' }))
     await expect(page.locator(`${graph} [data-status]`)).toHaveText('shortlist')
     const seen = await page.locator(graph).evaluate(

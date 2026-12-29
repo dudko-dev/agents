@@ -316,8 +316,8 @@ const answer =
   }
   @media (max-width: 22rem) {
     .graph__map {
-      --mid: 7.5rem;
-      --back: 0.625rem;
+      --mid: 8.5rem;
+      --back: 0.5rem;
     }
     .graph__back span {
       inset-inline-start: calc(100% + var(--space-1));
@@ -332,9 +332,15 @@ const answer =
       margin-inline: 2px;
       padding-inline: 0.375rem;
     }
+    /* The mark above the name: a system font wider than most still fits. */
+    .graph__row .node__name {
+      flex-direction: column;
+      align-items: flex-start;
+    }
     .graph__row .node__name,
     .graph__row .node__does {
       font-size: 0.6875rem;
+      letter-spacing: -0.01em;
     }
   }
   @media (prefers-reduced-motion: reduce) {
