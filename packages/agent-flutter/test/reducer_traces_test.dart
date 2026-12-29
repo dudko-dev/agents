@@ -14,6 +14,16 @@ import 'package:flutter_test/flutter_test.dart';
 const traceEpoch = 1700000000000;
 final tracesDir = Directory('../agent-protocol/conformance/reducer-traces');
 
+void _dropDoing(Object? state) {
+  if (state is! Map) return;
+  for (final sub in (state['subagents'] as List? ?? const [])) {
+    (sub as Map).remove('doing');
+  }
+  for (final message in (state['messages'] as List? ?? const [])) {
+    _dropDoing(message);
+  }
+}
+
 void main() {
   final files =
       tracesDir.listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
@@ -31,11 +41,15 @@ void main() {
         for (final c in (trace['checkpoints'] as List).cast<Map<String, Object?>>())
           c['after'] as int: c['state'],
       };
+      // `SubagentView.doing` is newer than traces written without it: left out of the comparison
+      // with those, compared like every field once they hold it.
+      final older = !file.readAsStringSync().contains('"doing"');
       var state = createInitialAgentState();
       for (var i = 0; i < events.length; i++) {
         state = agentStateReducer(state, EventAction(events[i], at: traceEpoch + (i + 1) * 1000));
         if (!checkpoints.containsKey(i)) continue;
         final mine = jsonClone(without(state, const ['events']));
+        if (older) _dropDoing(mine);
         final diff = jsonDiff(mine, checkpoints[i]);
         expect(diff, isNull, reason: 'after event $i (${events[i]['type']}): $diff');
       }

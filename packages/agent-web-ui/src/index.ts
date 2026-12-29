@@ -23,6 +23,8 @@ export * from './thinking.js'
 export * from './format.js'
 
 export * from './motion.js'
+export * from './panel-width.js'
+export * from './file-tree.js'
 export * from './skin.js'
 export * from './presets.js'
 

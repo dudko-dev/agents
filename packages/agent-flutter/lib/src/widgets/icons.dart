@@ -39,6 +39,9 @@ abstract final class AwrIcons {
   static const chevronUp = AwrIconData(['m6 15 6-6 6 6']);
   static const chevronRight = AwrIconData(['m9 6 6 6-6 6']);
   static const chevronLeft = AwrIconData(['m15 6-6 6 6 6']);
+  static const sliders = AwrIconData([
+    'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  ]);
   static const shield = AwrIconData(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z']);
   static const brain = AwrIconData([
     'M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V4a3 3 0 0 0-3-1Z',
@@ -59,6 +62,12 @@ abstract final class AwrIcons {
     'M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.8M6.5 6.6A16.6 16.6 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.3-1.6M3 3l18 18',
   ]);
   static const x = AwrIconData(['M18 6 6 18M6 6l12 12']);
+  static const folder = AwrIconData([
+    'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+  ]);
+  static const trash = AwrIconData([
+    'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+  ]);
   static const file = AwrIconData([
     'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z',
     'M14 3v6h6',

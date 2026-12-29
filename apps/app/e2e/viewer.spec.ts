@@ -139,7 +139,7 @@ test('a picture previewed in Files opens over the chat the same way', async ({ p
   context.on('page', (p) => opened.push(p))
   await page.getByRole('button', { name: 'Show files' }).click()
   const files = page.locator('.awr-chat__files')
-  await files.locator('.awr-filelist__open', { hasText: /\/media\/image-[\w-]+\.png/ }).click()
+  await files.locator('.awr-filelist__item[data-path^="/media/image-"] .awr-filelist__open').click()
   const preview = files.locator('.awr-filepreview button[data-awr-image]')
   await expect(preview).toHaveCount(1)
   await expect(files.locator('.awr-filepreview a[target="_blank"]')).toHaveCount(0)

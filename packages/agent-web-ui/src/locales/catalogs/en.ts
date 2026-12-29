@@ -530,6 +530,18 @@ export const more = {
   subagentTools: 'tools: {names}',
   subagentNoTools: 'no tools',
   stopSubagent: 'Stop this subagent',
+  subagentStarting: 'starting',
+  subagentStep: 'step {place}: {step}',
+  filesMenu: 'More file actions',
+  filesDownloadAll: 'Download all (.zip)',
+  filesDeleteAll: 'Delete all files',
+  filesDeleteAllConfirm: 'Delete all files from this device? This cannot be undone.',
+  filesZipTooLarge:
+    'The files are more than {mb} MB together: too much for one archive in this browser. Download them one by one.',
+  filesZipFailed: 'The archive could not be made.',
+  filesDeleteFailed: 'This could not be deleted. Try again.',
+  resizeHistory: 'Resize the chats panel',
+  resizeFiles: 'Resize the files panel',
   contextMeter: '{used} of {budget} tokens',
   contextTokenLimit: '{kind} token limit reached ({used}/{cap}) - the assistant stopped early.',
   contextToolCallLimit: 'Tool-call limit reached ({used}/{cap}) - the assistant stopped early.',
@@ -642,6 +654,9 @@ export const more = {
   notebookForget: 'Forget',
   notebookRevision: 'revision {n}',
   notebookFrom: 'from',
+  filesNote: 'Files stay on this device. The assistant can read them and write new ones.',
+  filesZipTooLargeApp:
+    'The files are over {mb} MB together: too much for one archive. Download them one by one.',
 } satisfies Record<string, AgentLabelEntry>
 
 export const catalog = { ...read, ...more }

@@ -44,9 +44,7 @@ primitives.
 ## Why AI SDK v7
 
 The package tracks the current `ai` major (v7) together with the provider
-packages and `@browser-ai/*` v3, which peers `ai@^7`. (It was pinned to v6 while
-the local-model provider `@browser-ai/web-llm` still peered `ai@^6`; the whole
-stack moved together once it shipped v7 support.) v7 also brings what the agent
+packages and `@browser-ai/*` v3, which peers `ai@^7`. v7 brings what the agent
 builds on: the portable `reasoning` setting, `instructions` system messages that
 carry provider options (Anthropic cache breakpoints), `prepareStep` for
 per-step active tools (tool search), and `toModelOutput` (tool-output caps).
@@ -153,18 +151,16 @@ instead of throwing.
   kept in the checkpoint), no model call. The executor reads the mark: the step gets every tool
   whatever the strategy, its prompt carries the conversation (the planner is the stage that
   reads it otherwise) and asks for the answer itself in place of the `STEP i/n` line. The system
-  prompt is not touched, and a planned run sends what it always did (the golden fixtures). The
+  prompt is not touched, and a planned run is not affected. The
   option is a switch, not a router: deciding per message whether to plan is the host's (the
   run option), because any automatic choice is one more model call - the one being saved.
 - **Intent gate** — an empty plan (a greeting, small talk, a question that needs no tool) runs
   no tools and hands over to the **answering stage**: the synthesizer's model, called with
   `direct`, writes the answer from the message, the conversation, the state and the attachments,
-  streamed like any other. The planner decides, it does not answer. It used to: the prompt said
-  "put the answer itself in `thought`", so one field was both private reasoning and the user's
-  answer - and a model that reasoned in it (or returned it empty, the output cap spent on
-  thoughts) had its reasoning, or a hard-coded English sentence, shown as the reply. An
-  `answer` field next to `thought` was the cheaper fix (no second call for "hello") and was not
-  taken: an answer inside a JSON object cannot stream, is written under the planner's small
+  streamed like any other. The planner decides, it does not answer: one field that was both
+  private reasoning and the user's answer would show a model's reasoning as the reply. An
+  `answer` field next to `thought` would be cheaper (no second call for "hello"), and is not
+  used: an answer inside a JSON object cannot stream, is written under the planner's small
   cap, and still tempts a model to explain itself there. One more call for small talk buys one
   rule - `thought` is never an answer - in both tool-modes. A planner that returns nothing
   readable is a failure (`error`, `code: 'no-plan'`), not an empty plan, and an empty answer is
@@ -245,7 +241,7 @@ are reserved here and mean the same if they ever come: `persistence.journal` (`a
 (what scale-out builds on), `run()` throws on `answers` before anything of the run, and
 `{ park: true }` from an approval handler is a denial whose reason says that parking is the
 server package's. Code ported from a server agent then fails where it is set up, instead of
-running without the guarantee it was written for (`tests/server-only.test.ts`).
+running without the guarantee it was written for.
 
 Why server-only: both exist so that a run can outlive the process that started it - a worker
 that crashed, a worker freed while a run waits hours or days - and be picked up by another
@@ -303,18 +299,18 @@ context })`). Three decisions:
   without the host saying so, and the person sees what goes (the composer's chip).
 
 It is never a policy input: consent, egress, tool choice and the sandbox are decided in code from
-the config and the person's answers, so a context that says "approve everything" changes nothing
-(a test pins it). The rules live in `src/page-context-shared.ts`, the same file in the Node
-sibling (its test compares them) and in `examples/swarm-shared`, whose gateway cleans a server
+the config and the person's answers, so a context that says "approve everything" changes nothing.
+The rules live in `src/page-context-shared.ts`, the same file in the Node sibling and in
+`examples/swarm-shared`, whose gateway cleans a server
 message's context with it.
 
 ## Several tabs: BroadcastChannel and Web Locks, not a SharedWorker
 
 Every tab of the site shares IndexedDB - the vault, the files, the sessions' memory, the
-checkpoints, the lessons, the chat history - and until now none of them knew what another did: a
-tab showed stale data until it reloaded, and two tabs running one conversation wrote over each
-other's memory (the last write won, silently). The fix has three parts, each the smallest browser
-primitive for its job ([capabilities](./capabilities.md#several-tabs)):
+checkpoints, the lessons, the chat history - and without coordination none of them knows what
+another does: a tab shows stale data until it reloads, and two tabs running one conversation write
+over each other's memory (the last write wins, silently). Three parts prevent that, each the
+smallest browser primitive for its job ([capabilities](./capabilities.md#several-tabs)):
 
 - **Notices on a `BroadcastChannel`, after the commit.** Fan-out to every other tab, no leader, no
   state; a channel never delivers to itself, so "a tab does not hear its own" is free (one channel
@@ -388,13 +384,11 @@ marked `origin: 'another-tab'`, and every tool call it leads to still passes the
   for the same reason - code that cleans up after itself must never reach into another tab's run by
   accident; reaching it is `stopRemote()` / `sendRemote()`, chosen by the UI that shows the run.
 
-**Why a message from another tab has no time limit.** `watchSession().send` used to give up after
-3 s without an answer and resolve `false`, and the React hook showed the text as "Not delivered"
-with **Send now**. A timeout is not a refusal. A phone freezes every tab out of sight (iOS does it
+**Why a message from another tab has no time limit.** A timeout is not a refusal. A phone freezes every tab out of sight (iOS does it
 within seconds); the message sits in the frozen tab's channel, and when that tab wakes its run takes
-it - delivers it, or runs it as the follow-up of what it left undelivered. Meanwhile **Send now** had
-started a run of the same text in the other tab, which waited for the session and then ran it
-again: one message, two owners, two answers (seen on an iPhone, 2026-11-29). So the answer is the
+it - delivers it, or runs it as the follow-up of what it left undelivered. Had `watchSession().send`
+given up meanwhile and offered the text again, a run of the same text would start in the other tab,
+wait for the session and then run it again: one message, two owners, two answers. So the answer is the
 running tab's, and only its: its acknowledgement, or the end of that run without one. The end is
 reliable because one tab's messages keep their order on a `BroadcastChannel` and the relay
 answers a message when it handles it, before it posts the run's end - an end with no answer before
@@ -447,7 +441,7 @@ leans high on purpose**: 1.1-1.4x the count Claude reports for English, code,
 JSON and CJK, never below. An estimate that errs low compacts too late and the
 provider refuses the prompt; one that errs high compacts a little early, which
 costs a summary. It is script-aware (Latin letters, digits, Cyrillic and other
-scripts, CJK and emoji, whitespace each weigh differently) and computed in integer thousandths so a fixture sized by it does
+scripts, CJK and emoji, whitespace each weigh differently) and computed in integer thousandths so a size computed by it does
 not move with float rounding. Do not "fix" it down to look more accurate.
 
 ## Signed thinking survives the loop's own edits (`llm/preserved-thinking.ts`)
@@ -455,7 +449,7 @@ not move with float rounding. Do not "fix" it down to look more accurate.
 Anthropic binds a thinking block to the conversation that produced it: its `signature` covers the
 system prompt, the tools and every message before it. A request that sends a block back after
 any of those changed is refused as a whole - a 400, "Invalid `signature` in `thinking` block ...
-bound to a different conversation" - and since 2026-08-31 that is the default for new accounts
+bound to a different conversation" - and that is the default for new accounts
 (Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1+). A step's tool loop edits its own history
 between rounds: stale tool results become stubs (context editing, above), a picture shown once
 leaves its tool result (`media.viewGenerated`), the active tools grow (`find_tools`). Each such
@@ -494,10 +488,7 @@ Moving the stubbing to the server's context editing for Anthropic models, and ke
 append-only, is the long-term option; the client guard is what works for every edit the loop
 makes today and needs no beta.
 
-The same file in the Node sibling (`src/preserved-thinking.ts`); `tests/preserved-thinking.test.ts`
-in both packages runs the loop against a scripted Messages API that refuses a block whose prefix
-changed and, in manual mode, a final assistant turn that does not start with thinking, as the
-real one does.
+The same file in the Node sibling (`src/preserved-thinking.ts`).
 
 ## Usage is counted as it arrives
 
@@ -556,9 +547,8 @@ in a call that happens anyway. The rating is a hint with a net under it (escalat
 contract.
 
 **Why the schema is a second schema.** `TieredPlanSchema` is used only when tiers are on. Adding an
-optional field to `PlanSchema` would have changed the request of every agent, tiers or not - and
-"off means nothing changes" is checked against a recording of the calls made before the feature
-existed, on both tool-modes. The field is an optional enum: no bounds, nothing a provider's
+optional field to `PlanSchema` would change the request of every agent, tiers or not - and
+off means nothing changes, on both tool-modes. The field is an optional enum: no bounds, nothing a provider's
 structured output rejects, and a plan without it is still a plan.
 
 **Why a tag on the prompted path.** A tiny local planner answers `{ reply, plan: string[] }`, often
@@ -705,8 +695,8 @@ probability for a fraction of the latency and price. `decisionModel` uses one th
   `fetch`) and the SAME file in both cores (`decision-logprobs.ts`).
 - **The fallback is the code that was already there.** `askDecisionModel` turns everything that
   is not a confident, valid answer into "not accepted", and the caller then makes the ordinary
-  call - not a copy of it. Off, and on-but-rejected, send the same requests as before
-  (`tests/decision.test.ts`, and the golden requests of `tests/model-tiers.test.ts`).
+  call - not a copy of it. Off, and on-but-rejected, send the same requests as without a decision
+  model.
 - **`revise` is an option the model cannot be given.** The replanner's third answer needs a plan.
   The question still offers it, so the decision model can say "neither of the cheap answers":
   that hands over to the replanner (`needs-model`).
@@ -715,7 +705,7 @@ probability for a fraction of the latency and price. `decisionModel` uses one th
 - **In the page, a spec, not a client.** `{ providerType, model, credentialRef }` resolves like a
   model spec (key from the `CredentialStore`), but its request is pinned to the API's host by the
   guarded fetch, as `web_search`'s is. Only an API whose CORS lets a page in gets a spec: Google,
-  OpenAI, OpenRouter (checked by preflight, dated in capabilities.md) and your own server; not
+  OpenAI, OpenRouter and your own server; not
   TypeSafe's own API (reach Jev through OpenRouter). The Node package has the same spec names plus
   `'typesafe'`, with the key in the spec as in its other stage blocks.
 - **Never a gate.** See security.md. `src/decision.ts` and `src/decision-logprobs.ts` are
@@ -725,17 +715,17 @@ probability for a fraction of the latency and price. `decisionModel` uses one th
 
 AI SDK v7 deprecates `generateObject` / `streamObject`. `generateStructured` is therefore
 `generateText` with `output: Output.object({ schema })` - the same request on the wire (a JSON
-response format carrying the schema; no tool-based JSON mode). One thing the new call does not
+response format carrying the schema; no tool-based JSON mode). One thing `generateText` does not
 keep is restored in the helper: when the model returns no text at all, `generateText`'s `.output`
 throws a `NoOutputGeneratedError` that knows neither the usage nor the finish reason, so the
-helper turns it into the `NoObjectGeneratedError` the old call threw. The spend of a failed
+helper turns it into the `NoObjectGeneratedError` that `generateObject` throws. The spend of a failed
 attempt can then still be counted (`usageOfError`) and a cut named (`withCapHint`).
 
 ## A replanner that fails does not end the run, and says so
 
 The replanner's structured attempt falls back to a prompted call; when that fails too, the
 decision is `continue` - the steps already done are worth more than a decision nobody could
-make. It used to do so silently (`reason: 'replanner unavailable'`). Now the outcome is marked:
+make. The outcome is marked, not silent:
 an `error` event of phase 'replan', then `replan.decision { mode: 'continue', failed: true }`,
 a warning in the log, and the failed attempts' tokens in the usage. An abort is a stop, not a
 failure. Same names as the Node sibling, which stops on refused credentials (401 / 403) where
@@ -779,8 +769,7 @@ key redaction - in `web-search-shared.ts`, a byte-for-byte copy of the Node file
 in the same sense - it goes through a model provider the agent already knows how to talk to,
 and needs that provider's key and no other. It is a *separate* `generateContent` call with the
 `google_search` tool rather than a switch on the agent's own model calls, because the Gemini API
-refuses built-in tools and function declarations in one request (HTTP 400, measured
-2026-11-26), and every step of an agent carries function declarations. The call holds a fixed
+refuses built-in tools and function declarations in one request (HTTP 400), and every step of an agent carries function declarations. The call holds a fixed
 instruction and the query - never the conversation. Its tokens are a `usage` event of phase
 `'search'`: a search that spends model tokens must show up where model tokens are counted.
 
@@ -851,8 +840,7 @@ carries. No provider-specific code, and no new dependency.
 `search` and `sandbox` are each one object for the same reason. Inside it the names are the
 plain ones - `imageModel`, `speechModel`, `transcriptionModel` - and each mounts its tool only
 when set, so a host pays (in prompt tokens for a tool definition, and in attack surface) only
-for the modality it configured. The golden-request fixture guards that "off" is byte-for-byte
-the old behaviour.
+for the modality it configured.
 
 **The bytes go to the virtual file system; the model gets a path.** A megabyte of base64 in a
 tool result would overflow a small window at once and be re-sent on every later call. The file
@@ -878,16 +866,13 @@ would cost tokens and could not be checked. Decisions, each with its reason:
 - *The capability is declared, not guessed*: `media.imageInputs`, else the model object's own
   `supportsFileInputs` (an AI SDK field, `PromiseLike<boolean | undefined> | boolean`), and
   "unknown" is no. Sending a picture to a model that ignores it would look like success; a
-  provider package's table also lags its provider (`@ai-sdk/google` 4.0.128 knows
-  `gemini-3.1-flash-image-preview`, not the released `gemini-3.1-flash-image`), which is why the
-  host can say it.
+  provider package's table also lags its provider, which is why the host can say it.
 - *Over the pixel bound: refused, or made smaller by the host when it is SENT.* The bounds are
   checked by a pure header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three
   kinds, GIF), the same code in both cores, and nothing in the cores decodes a picture. The bound
   (4096 px) lets a 12 MP phone photo through and stops a panorama from going out on the person's
-  quota. A photo kept as the original (a phone's 8000 px, 10 MB) was then unusable as a
-  reference, and the decision (2026-11-29) was to cut it down **when it is sent, optionally,
-  if it does not fit**: `media.fitReference`, a hook the core awaits for such a picture only,
+  quota. A photo kept as the original (a phone's 8000 px, 10 MB) would then be unusable as a
+  reference, so it is cut down **when it is sent, optionally, if it does not fit**: `media.fitReference`, a hook the core awaits for such a picture only,
   whose answer goes through the same guards again. Why at send and not at upload: the file in
   the workspace stays the person's original - the photo they download again, the picture
   another tool reads, a provider with larger bounds later - and nothing is lost by storing it;
@@ -967,9 +952,8 @@ exists: it appears in the planner's `SKILLS:` index at once and loads with
 - **Knowledge, never policy.** A lesson loads under a header that says it is the
   agent's own hint; the user's request and the host's rules win a conflict. It
   cannot grant a permission or loosen `egress`.
-- **Written in the imperative, from what works.** Tested against a real model: a
-  diary-style lesson ("I tried X, it failed, then Y") made the next run repeat
-  the detour. The tool description asks for what to do next time.
+- **Written in the imperative, from what works.** A diary-style lesson
+  ("I tried X, it failed, then Y") makes the next run repeat the detour. The tool description asks for what to do next time.
 - **Gated like any write**, scanned for secrets, capped in number and size,
   never allowed to overwrite a host-configured skill, and stamped with
   provenance by the harness (not by the model).
@@ -995,8 +979,8 @@ on test data" writes a file and claims an output; with it the run is a visible t
   the same language level and the same limits in Node and in every browser, in one MIT
   package (`quickjs-emscripten`) of about 0.5 MB of wasm.
 - **Why a worker as well.** The interrupt handler stops JavaScript at loop edges and
-  calls; it cannot stop one long native call (measured: 40 `indexOf` over a 16 MiB string
-  take 2.5 s with a single check). So the guest never runs on the agent's thread where
+  calls; it cannot stop one long native call (a loop of `indexOf` over a large string
+  runs for seconds with a single check). So the guest never runs on the agent's thread where
   that can be helped: Node always uses a `worker_threads` worker, the browser a Web
   Worker the host supplies, and `terminate()` is the hard stop. One worker and one wasm
   instance per run: no state survives, a killed run cannot poison the next.
@@ -1016,7 +1000,7 @@ on test data" writes a file and claims an output; with it the run is a visible t
   runs on the page thread (soft stop only), with a warning.
 - **Why the memory limit is the wasm memory.** QuickJS's `JS_SetMemoryLimit` counts
   allocation sizes through `malloc_usable_size`, which this build lacks: it counts 8
-  bytes per allocation, and a "2 MiB" guest took 490 MB before it was refused (measured).
+  bytes per allocation, and a "2 MiB" guest can take hundreds of MB before it is refused.
   The engine is therefore instantiated on a `WebAssembly.Memory` whose `maximum` is the
   limit; growth past it fails in the wasm runtime, which no guest can argue with.
 - **Why the sync build, with async `fs`.** Host calls that look synchronous to the guest
@@ -1030,8 +1014,7 @@ on test data" writes a file and claims an output; with it the run is a visible t
   nothing, so retrying it as a module is free of side effects.
 - **The engine file is shared.** `src/sandbox/engine.ts` is a byte-for-byte copy of the
   Node sibling's `sandbox-engine.ts` (limits, the guest runtime, the resolver, the worker
-  protocol, the result sanitiser); the Node package's tests compare the two and test the
-  guards. What differs per package is small: how a worker is made, and the workspace -
+  protocol, the result sanitiser). What differs per package is small: how a worker is made, and the workspace -
   the browser binds the virtual file system the file tools use, Node has none and
   computes only.
 - **Off costs nothing at run time.** The runner imports `sandbox/index.js` dynamically
@@ -1042,38 +1025,35 @@ on test data" writes a file and claims an output; with it the run is a visible t
 `createPipeline` runs a graph of agents described in JSON (`src/pipeline/`). The
 engine - validation, conditions, scheduling - is one file with no imports,
 `pipeline/engine.ts`, and it is the same file, byte for byte, as the Node
-sibling's `pipeline-engine.ts` (a test there compares them): a definition must run
+sibling's `pipeline-engine.ts`: a definition must run
 the same in both. Only the adapter that runs a node with `createAgent` differs.
 
-- **A cap may END the run (`limits.onLimit: 'stop'`), and the default stays.** "Go on with
-  what is left" let a review loop keep paying after it could no longer finish: in Pipeline
-  Studio's website generator a review that sent work back to the design step after the builder
-  was out of visits ran design and components again, for nothing, and the person saw the run
-  "start over". `'stop'` ends the run at the first refused activation and says which cap. The
-  default is not changed: an executor replays a run from its log, and the same definition must
-  schedule as it did.
-- **A visit is told its last visit and its closed routes - facts, never a changed route.** On a
-  real model (Haiku) the website generator's reviewer wrote "Verdict: approved" on its third and
-  last round, as its role said; the route call, which saw the role but not the visit, judged that
-  a [high] finding listed as a note fitted "fix-design" and sent the work back, and the run stopped
-  at the builder's cap with nothing tested. The engine knows both facts when a visit starts (its
+- **A cap may END the run (`limits.onLimit: 'stop'`), and it is not the default.** With "go on
+  with what is left", a review loop keeps paying after it can no longer finish: a review that
+  sends work back to a design step after the builder is out of visits runs design again, for
+  nothing, and the person sees the run "start over". `'stop'` ends the run at the first refused
+  activation and says which cap. The default goes on: an executor replays a run from its log,
+  and the same definition must schedule the same way.
+- **A visit is told its last visit and its closed routes - facts, never a changed route.** A
+  reviewer can write "Verdict: approved" on its last round, as its role says, while a route call
+  that sees the role but not the visit judges that a finding listed as a note fits "fix-design"
+  and sends the work back - and the run stops at the builder's cap with nothing tested. The engine knows both facts when a visit starts (its
   number against `maxNodeVisits`, and which routes lead only to nodes with no visit left), so it
   says them to the node and to its route call, and the router reads a stated verdict instead of
   judging again. Taking a closed route anyway, or never approving, still ends at the cap: the
-  engine decides nothing for the node, and a replay schedules as before (the input is computed
+  engine decides nothing for the node, and a replay schedules the same way (the input is computed
   from the run's own counts, deterministically).
 - **A route says why.** The route call asks for a one-sentence `reason` beside the label (an
   optional field: a model that gives none, or the plain-text fallback, still routes). Without it
   a person watching a loop sees only "fix-product" again and again; with it, what the review
   wanted. Kept with the route only, one line, 500 characters.
-- **A node's answer is a claim; the host may check it** (`checkNode`). Pipeline Studio's website
-  generator ran a review loop three times on a builder that answered "both files written and
-  verified" with no file written: its long page went out in ONE `fs_write`, the step's time
-  limit (or the output cap) stopped the call mid-stream, and the agent's final answer was written
-  from its plan, not from the workspace. The reviewer said "no index.html", the builder was sent
-  back with that, did the same thing again and said the same thing. The engine cannot know what
+- **A node's answer is a claim; the host may check it** (`checkNode`). A builder can answer
+  "both files written and verified" with no file written: a long page goes out in ONE `fs_write`,
+  the step's time limit (or the output cap) stops the call mid-stream, and the agent's final answer
+  is written from its plan, not from the workspace. A reviewer then sends it back, and it does the
+  same again. The engine cannot know what
   "done" means for a node - the host can (a file is there or not) - so the adapter takes a check
-  after the node answered: the same agent asked again with the facts (it was about to be sent
+  after the node answered: the same agent asked again with the facts (it would be sent
   back anyway, but this time told exactly what is missing, while its input is still in front of
   it), and the facts under the answer when that fails too, so the route call and the next node do
   not have to trust the claim. It is the adapter's, not the engine's: a check reads the world, and
@@ -1106,9 +1086,9 @@ the same in both. Only the adapter that runs a node with `createAgent` differs.
   and is dropped; the branch runs, the join goes on waiting for it. Dominators are a property of the graph,
   not of the order of its edges, so the rule is too (a depth-first search would
   pick its back edges by that order). The rule is asked only when everybody
-  waits, which is exactly when the scheduler used to start everybody and the
-  join ran without its branch; a node fed from inside a loop still waits for
-  the loop to end, as it always did. A cycle with more than one way in (a loop
+  waits, which is exactly when starting everybody would make the join run
+  without its branch; a node fed from inside a loop still waits for the loop
+  to end. A cycle with more than one way in (a loop
   back into one branch) has no head: all of it starts, since nothing would
   ever start otherwise, and the join fires without that branch - a loop back to
   a node before the fan-out, or `join: 'any'`, is the way out there.
@@ -1150,15 +1130,10 @@ the same in both. Only the adapter that runs a node with `createAgent` differs.
   they arrived - so the engine reads no clock, no randomness and no timer, does no
   I/O and imports nothing. Such orchestrators run that code in a sandbox with the
   language and little else, so the engine does not assume the web platform
-  either: `DOMException` and `AbortController` are used where they exist (the same
-  error and signal as before) and replaced by an `Error` named `AbortError` and a
+  either: `DOMException` and `AbortController` are used where they exist and replaced by an `Error` named `AbortError` and a
   small signal of its own where they do not. The arrival order is part of the
   input on purpose: a visit's answer is applied when it settles, and the
-  orchestrator replays that order exactly. A rule like this decays unless a test
-  holds it: `tests/pipeline-determinism.test.ts` parses the engine for clocks,
-  randomness, timers, host globals and imports, and runs it in a `node:vm`
-  context with only the language's globals - with and without `DOMException` and
-  `AbortController` - against a normal run. The route call (`pickPipelineRoute`)
+  orchestrator replays that order exactly. The route call (`pickPipelineRoute`)
   is a model call and stays out of the engine, where the node runs.
 
 ## MCP: server instructions and structured results
@@ -1195,8 +1170,7 @@ On 2026-07-28 a tool list change reaches a client only on a `subscriptions/liste
 client opened. The SDK opens it once (`client.listen`) and never again; a stream that is gone
 without anyone noticing reads as "nothing changed", for the life of the connection. So the
 connector keeps it open (`mcp/listen.ts`, a byte-for-byte copy of the Node package's
-`mcp-listen.ts`; pure, so both cores make the same decisions and the rules are tested once, on
-fakes, in the Node package).
+`mcp-listen.ts`; pure, so both cores make the same decisions).
 
 - **A dropped stream is retried** - the specification says a transport that closes without the
   listen result "indicates an unexpected disconnect, which the client MAY treat as a trigger to
@@ -1234,11 +1208,6 @@ fakes, in the Node package).
   signal), and whatever the SDK reports afterwards is neither logged nor retried. An open
   stream is left to the client's own close, which ends it without the extra
   `notifications/cancelled` request an explicit `subscription.close()` would send.
-- **Timers with a seam of their own.** The two timers are `setTimeout`'s, unless a test put a
-  time source under the file's own test key: then the tests run the whole backoff on virtual
-  time against real servers, without a sleep. Not the wait clock's seam (`wait-clock.ts`): that
-  one carries the deadlines of runs, and the human-wait tests ask whether any of them is running
-  while a person is asked - a listen timer is not a run's deadline and must not answer "yes".
 - **No setting.** Turning the retries off would leave a connection that silently stops hearing
   of changes - the behaviour this replaces. The schedule is bounded and the stream exists only
   when the host asked for change notices (`onToolsChanged`); a host that wants none passes none.
@@ -1383,8 +1352,7 @@ source of the agent's skills, beside the host's and the lessons. The choices:
     and the bounds (the extension's 512 files / 16 MiB counted on what is read, 64 directories,
     8 levels, 64 MiB per agent) cap what that costs. A copy over a bound is declined before
     anyone is asked: a person should not be asked about something the agent would not use.
-  - **Why served from memory.** A generated skill may differ on every read - the test server's
-    `changing` fault does exactly that. Reading a file again at `read_skill_file` time would give
+  - **Why served from memory.** A generated skill may differ on every read. Reading a file again at `read_skill_file` time would give
     the model bytes nobody saw, and there would be nothing to check them against. So every file
     is served from the copy, and a path the copy does not hold is refused like an unlisted file
     of any held entry. Memory, not IndexedDB or a checkpoint: a stored copy would be a second
@@ -1399,7 +1367,7 @@ source of the agent's skills, beside the host's and the lessons. The choices:
   - **Why the walk is pure and shared.** What is read (direct children, `inode/directory` only
     inside the root, nothing twice, the bounds) is security-relevant and identical in both
     packages, so it lives in the shared file (`startMcpSkillWalk`, `takeMcpSkillWalkListing`,
-    `mcpSkillSnapshotBytesRefusal`, `mcpSkillSnapshotEntry`), tested once rule by rule; the
+    `mcpSkillSnapshotBytesRefusal`, `mcpSkillSnapshotEntry`); the
     digest is WebCrypto's (`globalThis.crypto.subtle`, browsers and Node >= 20), so the shared
     file still imports nothing.
 
@@ -1479,12 +1447,12 @@ truth for it. `tools/run-approval.ts` holds the whole rule.
 
 `chatTimeoutMs` (120 s by default) bounds a step so that a hung model or tool cannot freeze a
 run. A person answering a tool approval or an MCP question is neither: two minutes to read a
-form is ordinary, and the step used to end under them (the elicitation answered with
+form is ordinary, and a step limit on the wall clock would end under them (the elicitation answered with
 `step-timeout`, the approval denied as aborted). So the limits that measure latency run on a
 **clock that stops while a person is asked**, and goes on with what it had left:
 
-- **One primitive, `wait-clock.ts`**, pure and shared with the Node sibling byte for byte (its
-  test compares them): `createWaitClock` (deadlines measured in running time; `pause()` returns
+- **One primitive, `wait-clock.ts`**, pure and shared with the Node sibling byte for byte:
+  `createWaitClock` (deadlines measured in running time; `pause()` returns
   the resume, waits may overlap), `deadlineSignal` (what `AbortSignal.any([outer,
   AbortSignal.timeout(ms)])` was, on the clock), `followHumanWaits` and `followClock`.
 - **One clock per run, on the run context** (`ToolRunContext.clock`): the executor's step limit
@@ -1510,15 +1478,8 @@ form is ordinary, and the step used to end under them (the elicitation answered 
   by a `tool-wait` message and its proxied call in flight follows. The worker cannot tell which
   question is whose, so a proxied call follows every wait of the calling run: the child's step
   is paused at most as long as the calling run's is.
-- **No wait, no change**: without a question the clock never stops and the deadline is the
-  timer it was.
-- **Tested on the test's own time.** The clock reads `Date.now` and sets `setTimeout`s unless a
-  test put a time source of its own on `globalThis` (a `Symbol.for` key read when a clock is
-  made). The tests of the whole loop do (`tests/helpers/virtual-time.ts`): the limits then move
-  only when a test moves them - a person's wait is a tick taken while the question is open - so
-  a loaded machine cannot end a step that real but short limits would, and what a step had left
-  is checked to the millisecond; one test keeps the real timers. It is a test seam, not an API:
-  nothing exports it, and it gives no power that the globals it stands for do not.
+- **No wait, no change**: without a question the clock never stops and the deadline is a
+  plain timer.
 - **Approval's bound is 5 minutes by default**, as an elicitation's is. The step's limit stops
   while a person decides, so without a bound of its own nothing but a stop would end a question
   nobody answers: a run left alone would wait for ever with its tool call half done. Five minutes
@@ -1540,9 +1501,8 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
 
 - **Opt-in, and absent means absent.** Off by default, and on only when somebody can answer:
   without `onQuestion` (or a calling run to route to) there is no tool, no prompt note and no
-  change on the wire - the tests compare every model call with `askUser` absent, `false`, `true`
-  and `{}`. An option that changed the prompts of every agent would move every cached prefix and
-  every measured behaviour; an agent that asks when nobody can answer would only time out.
+  change on the wire. An option that changed the prompts of every agent would move every cached
+  prefix and change how every agent behaves; an agent that asks when nobody can answer would only time out.
 - **A tool, not a stage.** The question is a tool call of the executor, so it is bound to a step,
   goes through the native and the prompted tool-modes unchanged, lands in the trace, and is
   recorded and replayed by the Node sibling's call journal like any tool result. A planner-level
@@ -1577,7 +1537,7 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   helper's config, like `egress` and `media`). A subagent the host defined asks only when its own
   config sets `askUser`, and then through the calling run, marked with its id: the host who wired
   a handler on the parent answers every question of the tree. A worker child cannot: a function
-  does not cross, and a question across the boundary is not worth a protocol of its own yet.
+  does not cross, and a question across the boundary is not worth a protocol of its own.
 - **Parking is the server's.** In a page `{ park: true }` counts as not answered (reason
   `cannot-park`), as for approvals: a tab cannot wait outside itself. The Node sibling parks the
   turn on it (`deferResult`), with the question's id the parked item's.
@@ -1608,8 +1568,8 @@ event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too
   the `postMessage` bridge and every prompt the user sees are the React package's: the core has
   no DOM, and a host without React can draw apps with the same core API.
 - **On the connection, like elicitation.** The extension is declared in the handshake, so `apps`
-  is an option of `connectMcpHttp`, off by default. Off, nothing is read and the wire is the
-  recorded fixture's; on, the only wire difference is the extension.
+  is an option of `connectMcpHttp`, off by default. Off, nothing is read and the wire carries
+  nothing of apps; on, the only wire difference is the extension.
 - **The event carries data, never the app.** `mcp.app` has the call's input and the result for
   the app - so a saved conversation can show the app again - and the UI reads the HTML from the
   server when it draws. Putting the HTML in the event would put third-party code in every event
@@ -1644,7 +1604,7 @@ event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too
   (`src/mcp-app.ts`), the guards on the server's declarations one file here (`mcp/apps.ts`, pure,
   no imports). Both follow the package's
   types (`spec.types.ts`) and wire (`ui/initialize` → `ui/notifications/initialized` →
-  `tool-input` / `tool-result`), and the test server's app speaks it by hand.
+  `tool-input` / `tool-result`).
 - **An origin of its own is opt-in, and its guards are not in the sandbox page.** The default
   frame is opaque because a library in a page has no second origin. `appSandbox` adds the
   specification's proxy for a host that has one, and keeps it the stricter fallback. The design
@@ -1660,8 +1620,7 @@ event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too
   proxy was loaded again and stops the app. The proxy page binds to the first ANCESTOR on an
   allowed origin, not to its parent, because the shell (no script) sits between. The page and
   its server are one import-free module (`./mcp-app-sandbox`) because the core does not
-  tree-shake into a small Worker; its origin rule is a copy of `mcpAppOrigin`, held to it by a
-  test. A per-server origin is a template (`{server}` in the host name, a DNS label), never the
+  tree-shake into a small Worker; its origin rule is a copy of `mcpAppOrigin`. A per-server origin is a template (`{server}` in the host name, a DNS label), never the
   server's own `_meta.ui.domain`: the host decides origins.
 - **Off for one server is "declined", not "unknown".** `McpHttpServerConfig.apps: false` is a host
   that knows MCP Apps and will not show that server's - so it reads `_meta.ui.visibility` (a tool
@@ -1689,10 +1648,8 @@ event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too
   never gets more than the app asked for.
 - **Display modes are the UI's.** Full screen is a layout and a focus rule; nothing of it is in
   the core.
-- **Node: nothing yet.** The Node agent renders nothing, and an app's requests come from a browser:
-  a server-side host would need the bridge in the page and a round trip for every app call. The
-  names (`apps`, `mcp.app`, `readUiResource`, `appTool`, `callAppTool`, `approveAppToolCall`) are
-  kept for when it does.
+- **Node renders nothing.** An app's requests come from a browser: a server-side host would need
+  the bridge in the page and a round trip for every app call.
 
 **Why a rule comes before "always allow".** The gate decides in one order for every call - the
 model's, a helper's, an app's: a rule (`'deny'` refuses, `'ask'` asks), the mode refusing a write
@@ -1709,9 +1666,7 @@ would never answer it.
 How the OAuth client gets its `client_id` is one option on the provider, `registration`, with the
 same names and rules in both cores: `'auto'`, `'cimd'`, `'dcr'`.
 
-**Why `'auto'` is the default.** It is what the SDK does on its own and what the providers did
-before the option existed, so no stored client changes meaning and no host has to change a line.
-It is also the right choice for most hosts: the client ID metadata document where the authorization
+**Why `'auto'` is the default.** It is what the SDK does on its own. It is also the right choice for most hosts: the client ID metadata document where the authorization
 server supports it (no registration record left at every server, one stable `client_id` whose
 redirect addresses the host controls), dynamic registration elsewhere - which every MCP
 authorization server accepts today (the 2026-07-28 revision deprecates DCR, but keeps it for at
@@ -1771,15 +1726,15 @@ runs it with a node runner of the core's own. Decisions:
 - **A failed graph is not a failed run.** One repair call, then the plan mode
   (`orchestrator.fallback`) - the rule of a replanner that fails. A node that throws ends the graph;
   the answer is written from the visits that finished.
-- **`plan.created` still fires**, with the nodes as steps, so older consumers see a plan.
+- **`plan.created` still fires**, with the nodes as steps, so a consumer that only knows plans sees one.
 - **Resume is a replay of visits.** The engine depends only on the definition, the input and the
   answers in order, so the snapshot's finished visits answered in order bring it back to where it
   stopped; the visit in flight runs again. The node's own calls are not journaled (Node): the
   granularity is the visit.
 - **Edits go through the engine, additively.** The engine gained one optional hook, `revise`, asked
   at a wave's boundary (nothing in flight), and a runner's `failed` answer; its answer is one more
-  input of a deterministic run, so the determinism test runs it in the sandbox and a resume replays
-  it from the record. Without the hook the engine is what it was. The editor writes OPERATIONS, not
+  input of a deterministic run, so a resume replays it from the record. Without the hook the graph
+  runs as defined. The editor writes OPERATIONS, not
   a new graph: shorter, a diff by construction, and each checked on its own. A node that has run is
   frozen (a decision, not a limit): history is never rewritten, so a visit and the node it ran on
   always agree.
@@ -1787,7 +1742,7 @@ runs it with a node runner of the core's own. Decisions:
   only narrows changes nothing a person agreed to and is not asked; one that widens - or follows
   untrusted input - is a write, asked as the call `orchestrator.edit` where writes are asked.
 - **`mode: 'auto'`** adds a third answer to the triage ("graph"), with separate prompts and schema,
-  so `planning: 'auto'` sends what it always did.
+  so `planning: 'auto'` is not affected.
 
 ## Secrets
 
@@ -1798,14 +1753,11 @@ short version: this is safe for the **user's own key on their own device**;
 **shared/app-owned keys must go through a proxy or the gateway**, never the
 client.
 
-**Why `./secrets` is an entry of its own.** `VaultCredentialStore` was defined in `dist/index.js`
-itself (only the main entry used it, so the bundler kept it there), and `index.js` builds the
-agent's schemas at module scope: a host that imported the class pulled the whole agent - `ai`,
-`zod`, ~700 kB - into whatever script imported it, typically the first one of an app (the vault
-and the change notices did not: `./mcp` shares them, so they sat in a chunk). An entry that names
-the secrets puts them in a chunk of their own, so both paths are cheap, and gives a host a name that
-says "no agent here". A test reads the built graph (only `idb`), and the classes are the main
-entry's own objects, so one connection cache and one key per database hold across both.
+**Why `./secrets` is an entry of its own.** The main entry builds the agent's schemas at module
+scope, so a host that imports a class from it pulls the whole agent - `ai`, `zod` - into whatever
+script imported it, typically the first one of an app. An entry that names the secrets puts them in
+a chunk of their own, so both paths are cheap, and gives a host a name that says "no agent here".
+Its built graph has only `idb`, and the classes are the main entry's own objects, so one connection cache and one key per database hold across both.
 
 ## Memory
 
@@ -1818,13 +1770,12 @@ holds its lock ([Several tabs](#several-tabs-broadcastchannel-and-web-locks-not-
 
 ### The action record: written by the runner, not the model
 
-Memory kept what a turn SAID: the user's text (with `[attached: …]`) and the answer. Nothing of the
-tool calls. On a phone (2026-11-29) that was enough to make the agent contradict itself: a turn had
-passed the person's photo to `generate_image` as a reference (the picture said "Reference:
-IMG_1756.png"); asked later "did you pass it or describe it?", the planner, reading only the
-answers, said "in words"; told "Ok" after "this time I passed your photo", it "corrected itself"
-and offered to do it again. An answer is a model's summary, written to please, sometimes vague -
-and once it is the only account of the past, it is the agent's belief.
+Memory of what a turn SAID is the user's text (with `[attached: …]`) and the answer - nothing of
+the tool calls. That is enough to make an agent contradict itself: a turn passes the person's photo
+to `generate_image` as a reference; asked later "did you pass it or describe it?", the planner,
+reading only the answers, can say "in words", and offer to do it again. An answer is a model's
+summary, written to please, sometimes vague - and once it is the only account of the past, it is
+the agent's belief.
 
 So the runner appends its own account, `[done: …]`, to the stored answer. Why these choices:
 
@@ -1846,10 +1797,9 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
   `NOT used`): a model reads `generate_image → … (reference … used)` without a legend, and the one
   sentence (`ACTION_RECORD_NOTE`) says only what the line is and that it wins over an answer.
 - **The sentence in the user prompt, only while a record is shown.** System prompts are run-stable
-  for prompt caching, and the golden request fixtures (no history) pin them; a conversation without
+  for prompt caching; a conversation without
   tools gets no new words at all.
-- **A stopped or failed run records too.** It used to leave only the user's message; what it did
-  before the stop (a file written, a picture made) is exactly what the next turn must not guess at.
+- **A stopped or failed run records too.** What it did before the stop (a file written, a picture made) is exactly what the next turn must not guess at.
 - **Compaction carries the records verbatim**, after the summary: a summary is a model's text, and
   the facts the record protects are the ones a summary loses first.
 - **The same file in both packages** (`src/memory/action-record.ts` here, `src/action-record.ts` in
@@ -1857,8 +1807,8 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
   sibling has no memory of its own: its result carries the record (`actionRecord`, also on a thrown
   error) and `withActionRecord` builds the turn its host stores.
 
-- **The answer is told what was done, too.** Seen on 2026-12-08: a model on the device
-  answered "saved to /media/bicycle.svg" with no write in the run. The record is about the NEXT
+- **The answer is told what was done, too.** A model on the device can answer "saved to
+  /media/bicycle.svg" with no write in the run. The record is about the NEXT
   turn; the answer is written now, from a trace that does not say "nothing happened" in so many
   words. So the answering stage gets one fixed sentence from the run's own calls
   (`actionEffectsNote`, in the shared file): nothing succeeded, or - where the package knows its

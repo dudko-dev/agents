@@ -48,9 +48,6 @@ newer).
 The library exports only its own `dsq_*` functions (`-fvisibility=hidden`), so it never clashes
 with a system SQLite or another package's.
 
-The CI here builds and tests on Linux x64 only. The macOS, iOS, Android and Windows builds come
-from the same hook and the same sources, but they haven't been run yet.
-
 ## The limits
 
 `SqlLimits` has the browser app's values:

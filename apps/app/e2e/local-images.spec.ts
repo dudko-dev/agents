@@ -132,7 +132,9 @@ for (const form of ['b64_json', 'url'] as const)
     // The files panel lists it.
     await page.getByRole('button', { name: 'Show files' }).click()
     await expect(
-      page.locator('.awr-chat__files .awr-filelist__open', { hasText: /\/media\/image-/ }),
+      page.locator(
+        '.awr-chat__files .awr-filelist__item[data-path^="/media/image-"] .awr-filelist__open',
+      ),
     ).toHaveCount(1)
   })
 

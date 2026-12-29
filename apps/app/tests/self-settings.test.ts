@@ -48,11 +48,18 @@ const listings: ProviderListing[] = [
 type Status = 'connected' | 'needs-authorization' | 'unauthorized' | 'timeout'
 
 /** The app as the declaration sees it: what Settings calls, over one stored record. */
-const app = (over: { oauth?: boolean; answers?: Record<string, Status> } = {}) => {
+const app = (
+  over: { oauth?: boolean; typing?: boolean; answers?: Record<string, Status> } = {},
+) => {
   let stored: AppSettings = { ...DEFAULT_SETTINGS }
   let records: McpServerRecord[] = []
   const calls: string[] = []
   const statusOf = new Map<string, Status>()
+  /** A screen shown, unless the person is typing in a form. */
+  const show = (screen: string): boolean => {
+    if (!over.typing) calls.push(screen)
+    return !over.typing
+  }
   const patch = (p: Partial<AppSettings>) => {
     stored = { ...stored, ...p }
   }
@@ -138,9 +145,9 @@ const app = (over: { oauth?: boolean; answers?: Record<string, Status> } = {}) =
       oauth: over.oauth ?? true,
     },
     hostTab: undefined,
-    openSettings: (tab) => calls.push(`settings ${tab}`),
-    openProvider: (id) => calls.push(`provider ${id}`),
-    openMcpForm: (form) => calls.push(`form ${form.url}`),
+    openSettings: (tab) => show(`settings ${tab}`),
+    openProvider: (id) => show(`provider ${id}`),
+    openMcpForm: (form) => show(`form ${form.url}`),
   })
   const declaration = selfDeclaration(t, controls, {
     skills: ['task-planning', 'Not An Id', 'x'.repeat(70)],
@@ -416,6 +423,21 @@ describe('the actions', () => {
     assert.equal(page.status, 'done')
     assert.deepEqual(a.calls, ['provider openai', 'settings voice'])
     assert.deepEqual(a.stored(), DEFAULT_SETTINGS)
+  })
+
+  test('while the person types in a form no screen is opened, and the model is told so', async () => {
+    const typing = true
+    const a = app({ typing })
+    const provider = await run(a.action('connect_provider'), { provider: 'openai' })
+    const page = await run(a.action('open_settings'), { page: 'voice' })
+    assert.deepEqual([provider.status, page.status], ['not-finished', 'not-finished'])
+    for (const oauth of ['needs-authorization', 'unauthorized'] as const) {
+      const b = app({ typing, answers: { none: 'unauthorized', oauth } })
+      const out = await run(b.action('connect_mcp_server'), { url })
+      assert.equal(out.status, 'not-finished')
+      assert.doesNotMatch(out.message ?? '', /the app opened/)
+    }
+    for (const out of [provider, page]) assert.doesNotMatch(out.message ?? '', /is open/)
   })
 })
 

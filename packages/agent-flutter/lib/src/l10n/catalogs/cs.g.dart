@@ -578,6 +578,18 @@ const Map<String, Object> catalogCs = {
   'subagentTools': 'nástroje: {names}',
   'subagentNoTools': 'bez nástrojů',
   'stopSubagent': 'Zastavit tohoto subagenta',
+  'subagentStarting': 'spouští se',
+  'subagentStep': 'krok {place}: {step}',
+  'filesMenu': 'Další akce se soubory',
+  'filesDownloadAll': 'Stáhnout vše (.zip)',
+  'filesDeleteAll': 'Smazat všechny soubory',
+  'filesDeleteAllConfirm': 'Smazat všechny soubory z tohoto zařízení? Nelze to vrátit zpět.',
+  'filesZipTooLarge':
+      'Soubory mají dohromady více než {mb} MB: to je na jeden archiv v tomto prohlížeči příliš. Stáhněte je jednotlivě.',
+  'filesZipFailed': 'Archiv se nepodařilo vytvořit.',
+  'filesDeleteFailed': 'Nepodařilo se smazat. Zkuste to znovu.',
+  'resizeHistory': 'Změnit šířku panelu chatů',
+  'resizeFiles': 'Změnit šířku panelu souborů',
   'contextMeter': '{used} z {budget} tokenů',
   'contextTokenLimit': 'Dosažen limit tokenů ({kind}): {used}/{cap} – asistent skončil předčasně.',
   'contextToolCallLimit':
@@ -702,6 +714,9 @@ const Map<String, Object> catalogCs = {
   'notebookForget': 'Zapomenout',
   'notebookRevision': 'verze {n}',
   'notebookFrom': 'z',
+  'filesNote': 'Soubory zůstávají v tomto zařízení. Asistent je může číst a vytvářet nové.',
+  'filesZipTooLargeApp':
+      'Soubory mají dohromady více než {mb} MB: to je na jeden archiv příliš. Stáhněte je jednotlivě.',
 };
 
 /// The plural categories of `cs` (`Intl.PluralRules`).

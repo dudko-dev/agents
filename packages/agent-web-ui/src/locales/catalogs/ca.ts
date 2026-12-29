@@ -555,6 +555,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'eines: {names}',
   subagentNoTools: 'sense eines',
   stopSubagent: 'Atura aquest subagent',
+  subagentStarting: 's’està iniciant',
+  subagentStep: 'pas {place}: {step}',
+  filesMenu: 'Més accions de fitxers',
+  filesDownloadAll: 'Baixa-ho tot (.zip)',
+  filesDeleteAll: 'Esborra tots els fitxers',
+  filesDeleteAllConfirm: 'Vols esborrar tots els fitxers d’aquest dispositiu? No es pot desfer.',
+  filesZipTooLarge:
+    'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu en aquest navegador. Baixa’ls d’un en un.',
+  filesZipFailed: 'No s’ha pogut crear l’arxiu.',
+  filesDeleteFailed: 'No s’ha pogut suprimir. Torna-ho a provar.',
+  resizeHistory: 'Canvia l’amplada del tauler de xats',
+  resizeFiles: 'Canvia l’amplada del tauler de fitxers',
   contextMeter: '{used} de {budget} tokens',
   contextTokenLimit:
     'S’ha arribat al límit de tokens ({kind}): {used}/{cap}. L’assistent s’ha aturat abans d’hora.',
@@ -671,4 +683,8 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Oblida',
   notebookRevision: 'revisió {n}',
   notebookFrom: 'de',
+  filesNote:
+    'Els fitxers es queden en aquest dispositiu. L’assistent els pot llegir i escriure’n de nous.',
+  filesZipTooLargeApp:
+    'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu. Baixa’ls d’un en un.',
 }

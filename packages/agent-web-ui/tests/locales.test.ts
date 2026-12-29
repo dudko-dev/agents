@@ -302,11 +302,29 @@ describe('mutation checks: the checks above fail on a broken language', () => {
     for (const key of Object.keys(usage)) delete older[key]
     const fell = labelsFromCatalog('ru', older as AgentLabelCatalog) as Record<string, unknown>
     for (const [key, word] of Object.entries(usage)) assert.equal(fell[key], word)
+    // The subagents' rows, the graph's node cards and the files panel's menu are read the same
+    // way: where a catalog has them.
+    const read = [
+      ...Object.keys(usage),
+      ...keys.filter((k) =>
+        /^(subagent|stopSubagent|files[A-Z]|resize|pipelineEntry|pipelineDefaultModel|pipelineActivity(Planning|Replanning|Answering|Tool)$|pipelineSkippedBy)/.test(
+          k,
+        ),
+      ),
+    ]
+    assert.ok(read.length > 20, `${read.length}`)
     // A host's catalog without the rest builds the same labels: the web reads none of them.
     const own = await ru()
-    for (const key of keys) if (!(key in usage)) delete own[key]
+    for (const key of keys) if (!read.includes(key)) delete own[key]
     const labels = labelsFromCatalog('ru', own as AgentLabelCatalog)
     await checkGolden('ru', labels)
+    // Without any of `more` it still builds: those labels are absent (English's apply).
+    const bare = await ru()
+    for (const key of keys) delete bare[key]
+    const plain = labelsFromCatalog('ru', bare as AgentLabelCatalog) as Record<string, unknown>
+    assert.equal(plain.filesMenu, undefined)
+    assert.equal(plain.subagentHelper, undefined)
+    assert.equal(plain.graphEntry, undefined)
     // ... while a catalog of this package that lost one fails the catalog check.
     const broken = await ru()
     delete broken[keys[0]]

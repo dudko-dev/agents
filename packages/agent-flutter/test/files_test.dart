@@ -324,6 +324,8 @@ void main() {
     expect(find.byKey(const ValueKey('file-preview-/r.csv')), findsOneWidget);
     await tester.tap(find.byTooltip('Delete r.csv'));
     await settle(tester);
+    // The row eases out.
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('files-row-/r.csv')), findsNothing);
     expect(find.byWidgetPredicate((w) => '${w.key}'.contains('files-row-')), findsNWidgets(2));
   });
@@ -354,6 +356,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('files-add')));
     await settle(tester);
+    // The new row eases in.
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('files-row-/attachments/a-2.txt')), findsOneWidget);
     final old = await tester.runAsync(() => vfs.read('/attachments/a.txt'));
     expect(old!.content, 'old');

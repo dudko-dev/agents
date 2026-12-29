@@ -30,6 +30,12 @@
   --awr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --awr-sidebar-width: 240px;
   --awr-files-width: 300px;
+  /* The bounds a dragged side panel keeps to, and the narrowest the chat's column gets. */
+  --awr-sidebar-min-width: 200px;
+  --awr-sidebar-max-width: 480px;
+  --awr-files-min-width: 240px;
+  --awr-files-max-width: 640px;
+  --awr-chat-min-width: 360px;
   /* Spacing: the paddings and gaps of the chat's frame, transcript, cards and composer are
      multiplied by it (0.75 compact, 1 the default, 1.25 roomy). Text and controls keep their size. */
   --awr-density: 1;
@@ -65,6 +71,8 @@
   --awr-motion-shift: 16px;
   --awr-motion-sheet: 100%;
   --awr-motion-scale: 0.97;
+  /* 1: heights and widths ease; 0 (reduced motion): they change at once, only the fade stays. */
+  --awr-motion-travel: 1;
   color: var(--awr-fg);
   font-family: var(--awr-font);
 }
@@ -132,11 +140,125 @@
 }
 .awr-chat__sidebar {
   width: var(--awr-sidebar-width);
-  border-right: 1px solid var(--awr-border);
+  border-inline-end: 1px solid var(--awr-border);
 }
 .awr-chat__files {
   width: var(--awr-files-width);
-  border-left: 1px solid var(--awr-border);
+  border-inline-start: 1px solid var(--awr-border);
+}
+/* A wide chat made narrower: the side panels give way before the chat's column goes under its
+   narrowest (they never go under their own, or under a narrower default of the theme's). */
+.awr-chat:not(.awr-chat--narrow) > .awr-chat__sidebar {
+  flex: 0 1000 auto;
+  min-width: min(var(--awr-sidebar-width), var(--awr-sidebar-min-width, 200px));
+}
+.awr-chat:not(.awr-chat--narrow) > .awr-chat__files {
+  flex: 0 1000 auto;
+  min-width: min(var(--awr-files-width), var(--awr-files-min-width, 240px));
+}
+.awr-chat:not(.awr-chat--narrow) > .awr-chat__main {
+  flex: 1 1 var(--awr-chat-min-width, 360px);
+}
+/* The handle on a side panel's inner edge: a few px to take it by (more for a finger), a line
+   and a grip that fade in. */
+.awr-chat__resize {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: 12px;
+  margin: 0 -6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.awr-chat__resize::before,
+.awr-chat__resize::after {
+  content: '';
+  position: absolute;
+  background: var(--awr-accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-chat__resize::before {
+  inset-block: 0;
+  left: 5px;
+  width: 2px;
+}
+.awr-chat__resize::after {
+  top: 50%;
+  left: 1px;
+  width: 10px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 6px;
+}
+.awr-chat__resize:hover::before,
+.awr-chat__resize:hover::after,
+.awr-chat__resize:focus-visible::before,
+.awr-chat__resize:focus-visible::after,
+.awr-chat__resize[data-awr-dragging]::before,
+.awr-chat__resize[data-awr-dragging]::after {
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .awr-chat__resize::before,
+  .awr-chat__resize::after {
+    background: Highlight;
+  }
+}
+@media (pointer: coarse) {
+  .awr-chat__resize {
+    width: 32px;
+    margin: 0 -16px;
+  }
+  .awr-chat__resize::before {
+    left: 15px;
+  }
+  .awr-chat__resize::after {
+    left: 11px;
+  }
+}
+/* The width under the pointer while it is dragged. */
+.awr-chat__resize-badge {
+  position: absolute;
+  top: calc(50% + 30px);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--awr-accent);
+  color: var(--awr-accent-fg);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.awr-chat__resize--history .awr-chat__resize-badge {
+  inset-inline-start: calc(100% + 2px);
+}
+.awr-chat__resize--files .awr-chat__resize-badge {
+  inset-inline-end: calc(100% + 2px);
+}
+.awr-chat__resize[data-awr-dragging] .awr-chat__resize-badge {
+  opacity: 1;
+}
+.awr-chat[data-awr-resizing] {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* A frame under the pointer would take its moves. */
+.awr-chat[data-awr-resizing] iframe {
+  pointer-events: none;
+}
+.awr-chat[data-awr-resizing] > :is(.awr-chat__sidebar, .awr-chat__files) {
+  transition: none;
+}
+/* A reset, a key step, a pull past a bound: the edge goes there softly. */
+.awr-chat > :is(.awr-chat__sidebar, .awr-chat__files)[data-awr-settling] {
+  transition: width calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+    var(--awr-motion-ease-out, ease-out);
 }
 .awr-chat__closeside {
   display: none;
@@ -316,6 +438,12 @@
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
   .awr-filelist__open {
+  min-height: 44px;
+}
+.awr-chat--narrow
+  > :is(.awr-chat__sidebar, .awr-chat__files)
+  :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
+  .awr-filelist__folderhead {
   min-height: 44px;
 }
 .awr-chat--narrow
@@ -1847,16 +1975,40 @@
 }
 .awr-history__item,
 .awr-filelist__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   border-radius: 8px;
 }
+/* The hovered row takes half the fill; the open one all of it, a bar of the accent at its start
+   and a heavier title - never two rows that look chosen. */
 .awr-history__item:hover,
-.awr-filelist__item:hover,
+.awr-filelist__item:hover {
+  background: color-mix(in srgb, var(--awr-bg) 50%, transparent);
+}
 .awr-history__item.is-active,
 .awr-filelist__item.is-active {
   background: var(--awr-bg);
+}
+.awr-history__item.is-active::before,
+.awr-filelist__item.is-active::before {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--awr-accent);
+  content: '';
+}
+.awr-history__item.is-active .awr-history__title {
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .awr-history__item.is-active::before,
+  .awr-filelist__item.is-active::before {
+    background: Highlight;
+  }
 }
 .awr-history__open,
 .awr-filelist__open {
@@ -1894,18 +2046,270 @@
   align-items: center;
   gap: 6px;
 }
+/* Every file's icon at one size, however long the name beside it. */
+.awr-filelist__open > svg {
+  flex: none;
+}
 .awr-filelist__path {
   flex: 1 1 auto;
   font-family: var(--awr-mono);
   font-size: 12px;
 }
+/* A file's preview, right under its row (it opens by its height: `.awr-reveal`). The list's gap
+   above an item that is only opening would be a jump of its own. */
+.awr-filelist__preview {
+  margin-top: -2px;
+  padding-inline-start: calc(var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+}
+/* The tree: a folder's header, and what is in it one step in. A row's highlight keeps the whole
+   width; only what it holds is indented. */
+.awr-filelist__item > .awr-filelist__open {
+  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+}
+.awr-filelist__folder {
+  display: flex;
+  flex-direction: column;
+}
+.awr-filelist__folderhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-filelist__folderhead:hover {
+  background: color-mix(in srgb, var(--awr-bg) 50%, transparent);
+}
+.awr-filelist__folderhead > svg {
+  flex: none;
+}
+.awr-filelist__chevron {
+  color: var(--awr-muted);
+  transform: rotate(-90deg);
+  transition: transform calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+    var(--awr-motion-ease-out, ease-out);
+}
+.awr-filelist__chevron:dir(rtl) {
+  transform: rotate(90deg);
+}
+.awr-filelist__folder.is-open > .awr-filelist__folderhead > .awr-filelist__chevron {
+  transform: none;
+}
+.awr-filelist__foldericon {
+  color: var(--awr-accent);
+}
+.awr-filelist__foldername {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.awr-filelist__foldermeta {
+  flex: none;
+  font-size: 11px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+.awr-filelist__sub {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* A name on one line: its middle gives way, its end and extension stay. */
+/* A name takes the room the row leaves, whatever it says (its width is measured from it). Where it
+   does not fit, the panel puts the name cut in its middle in `data-cut`: drawn over the whole
+   one, which stays as the row's text. */
+.awr-filelist__path.awr-filelist__name {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 13px;
+}
+.awr-filelist__full {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.awr-filelist__name[data-cut] > .awr-filelist__full {
+  visibility: hidden;
+}
+.awr-filelist__name[data-cut]::after {
+  content: attr(data-cut);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+@media (pointer: coarse) {
+  .awr-filelist__open,
+  .awr-filelist__folderhead {
+    min-height: 40px;
+  }
+}
+/* A new row grows in, a deleted one folds away, and the rows under them slide. With
+   `--awr-motion-travel` 0 (reduced motion) a row keeps its height and only fades. */
+@keyframes awr-row-in {
+  from {
+    height: calc(var(--awr-enter-height) * (1 - var(--awr-motion-travel, 1)));
+    min-height: 0;
+    margin-top: calc(-2px * var(--awr-motion-travel, 1));
+    opacity: 0;
+  }
+  to {
+    height: var(--awr-enter-height);
+  }
+}
+@keyframes awr-row-out {
+  from {
+    height: var(--awr-leave-height, auto);
+  }
+  to {
+    height: calc(var(--awr-leave-height, 0px) * (1 - var(--awr-motion-travel, 1)));
+    min-height: 0;
+    margin-top: calc(-2px * var(--awr-motion-travel, 1));
+    opacity: 0;
+  }
+}
+.awr-filelist__item.is-entering,
+.awr-filelist__folderhead.is-entering {
+  overflow: hidden;
+  animation: awr-row-in var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+.awr-filelist :is(.awr-filelist__item, .awr-filelist__folder, .awr-filelist__preview).is-leaving {
+  overflow: hidden;
+  pointer-events: none;
+  animation: awr-row-out var(--awr-motion-duration-exit, 160ms)
+    var(--awr-motion-ease-in-out, ease-in-out) forwards;
+}
+/* A host without the chat's tokens (the panel on its own) follows the device too. */
+@media (prefers-reduced-motion: reduce) {
+  .awr-filelist__chevron {
+    transition: none;
+  }
+  .awr-filelist :is(.awr-filelist__item, .awr-filelist__folderhead).is-entering {
+    animation-name: awr-fade-in;
+  }
+  .awr-filelist :is(.awr-filelist__item, .awr-filelist__folder, .awr-filelist__preview).is-leaving {
+    animation-name: awr-fade-out;
+  }
+}
 .awr-filepreview {
-  margin: 0 8px 8px;
+  margin: 4px 2px 6px;
   border: 1px solid var(--awr-border);
   border-radius: 8px;
   background: var(--awr-bg);
   overflow: auto;
-  max-height: 50%;
+  max-height: min(320px, 60vh);
+}
+/* An HTML page: its frame has a border, a header and a scroll of its own. */
+.awr-filepreview--html {
+  container-type: inline-size;
+  border: 0;
+  background: none;
+  overflow: visible;
+  max-height: none;
+}
+.awr-filepreview--html .awr-frame__source {
+  max-height: 320px;
+}
+/* A page's frame takes the panel's width however deep its folder: it needs all of it. */
+.awr-filelist__preview.awr-filelist__preview--page {
+  padding-inline-start: 0;
+}
+@container (max-width: 420px) {
+  .awr-filepreview--html .awr-frame__head {
+    flex-wrap: wrap;
+    padding: 3px 4px 6px 10px;
+  }
+  .awr-filepreview--html .awr-seg {
+    order: 9;
+    flex: 1 1 100%;
+    margin-right: 6px;
+  }
+  .awr-filepreview--html .awr-seg__opt {
+    flex: 1 1 auto;
+  }
+}
+/* A narrow panel: both words on one line, each as wide as it needs - smaller, without the icons
+   (and cut short only by a font wider than the room). */
+@container (max-width: 300px) {
+  .awr-filepreview--html .awr-seg {
+    margin-right: 0;
+  }
+  .awr-filepreview--html .awr-seg__opt {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .awr-filepreview--html .awr-seg__opt > svg {
+    display: none;
+  }
+}
+.awr-seg__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The files panel's header menu hangs under its "⋯" (inside the panel: a panel's glass would
+   hold a fixed menu in its own box). */
+.awr-filespanel > .awr-panel__head {
+  position: relative;
+}
+.awr-filesmenu {
+  display: flex;
+}
+.awr-menu.awr-menu--panel {
+  position: absolute;
+  top: calc(100% - 2px);
+  inset-inline-end: 6px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+}
+.awr-menu--panel .awr-menu__item {
+  min-height: 34px;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .awr-menu--panel .awr-menu__item {
+    min-height: 40px;
+  }
+}
+.awr-chat--narrow .awr-menu--panel .awr-menu__item {
+  min-height: 44px;
+}
+.awr-menu__item--danger {
+  color: var(--awr-danger);
+}
+.awr-menu__item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.awr-filespanel__note {
+  margin: 0;
+  padding: 2px 14px 12px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--awr-muted);
 }
 .awr-filepreview img {
   display: block;
@@ -4880,6 +5284,7 @@ button.awr-frame__state:focus-visible {
   --awr-motion-shift: 0px;
   --awr-motion-sheet: 0%;
   --awr-motion-scale: 1;
+  --awr-motion-travel: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   :where(.awr-chat, .awr-theme):not([data-awr-motion='none']) {
@@ -4887,6 +5292,7 @@ button.awr-frame__state:focus-visible {
     --awr-motion-shift: 0px;
     --awr-motion-sheet: 0%;
     --awr-motion-scale: 1;
+    --awr-motion-travel: 0;
   }
 }
 
@@ -5222,6 +5628,29 @@ details:is(
     content-visibility var(--awr-motion-duration-base, 220ms) allow-discrete;
 }
 
+/* A file's preview opens and closes by its height (`Reveal`, the React package): from wherever
+   it is, so a second click half-way turns it round. With reduced motion only the fade is left. */
+.awr-reveal {
+  transition:
+    height calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+      var(--awr-motion-ease-out, ease-out),
+    opacity var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-reveal.is-moving {
+  overflow: clip;
+}
+.awr-reveal.is-closed {
+  opacity: 0;
+}
+.awr-reveal__inner {
+  display: flow-root;
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-reveal {
+    transition-property: opacity;
+  }
+}
+
 /* Hover and press: colours ease instead of snapping. */
 :is(
   .awr-btn,
@@ -5323,7 +5752,23 @@ button.awr-graphvisits__row:hover {
   width: min(380px, calc(100vw - 24px));
   max-height: min(60vh, 480px);
   overflow: auto;
+  /* A scrollbar that comes and goes would change the rows' width. */
+  scrollbar-gutter: stable;
   padding: 10px 12px;
+}
+/* The tree's own rows sit at the menu's edge (the indent is the transcript's, under a step). */
+.awr-agentsmenu .awr-subagents:not(.awr-subagents--nested) {
+  margin: 0;
+}
+/* What a row is doing changes while it runs: two lines are kept for it, so the rows under it do
+   not jump with every change. */
+.awr-agentsmenu .awr-subagent:not(.awr-subagent--error) > .awr-subagent__activity {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.8em;
+  overflow: hidden;
+  line-height: 1.4;
 }
 .awr-agentsmenu__head {
   margin: 0 0 6px;
@@ -5634,6 +6079,13 @@ button.awr-graphvisits__row:hover {
   background: var(--awr-glass-surface-strong);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* A menu of the header, the message box or a side panel lies over text and is not blurred (their
+   layer is the one): a translucent fill would leave the text under it sharp, so it is solid. */
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(.awr-chat__header, .awr-composer2, .awr-chat__sidebar, .awr-chat__files)
+  .awr-menu {
+  background: var(--awr-glass-solid);
 }
 /* The small parts drawn on the chat's background colour in the default look (a tool's name, a
    file's card, a chip, an option of a question, a source, an input in a card): on glass they take

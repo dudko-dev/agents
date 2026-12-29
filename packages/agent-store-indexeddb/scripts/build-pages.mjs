@@ -89,6 +89,7 @@ await build({
   logLevel: 'warning',
   alias: {
     '@dudko.dev/agent-web': join(root, 'web', 'adapters', 'core-shim.ts'),
+    '@dudko.dev/agent-web-ui/zip': join(root, '..', 'agent-web-ui', 'src', 'zip.ts'),
     '@dudko.dev/agent-web-ui': join(root, '..', 'agent-web-ui', 'src', 'chat-history.ts'),
   },
   define: { 'process.env.NODE_ENV': '"production"' },

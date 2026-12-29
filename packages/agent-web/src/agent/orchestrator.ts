@@ -14,7 +14,7 @@ import type { BrowserAgentConfig } from '../config.js'
 import type { AgentEvent } from '../events.js'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
 import { generateStructured } from '../llm/generate.js'
-import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
+import { clip, directDescription, normalizeUsage, usageOfError } from '../llm/util.js'
 import {
   preparePipeline,
   renderPipelineNodeInput,
@@ -48,6 +48,7 @@ import { stageCall, withReasoningRoom, type AgentContext } from './internal.js'
 import {
   addUsage,
   emptyUsage,
+  type IPlanStep,
   type IStepResult,
   type IToolCall,
   type IUsage,
@@ -537,10 +538,25 @@ export const runAgentNode = async (
     role,
     tools: names,
   })
+  // A node without a planner has one step, described by its goal (`directPlan`) - which here
+  // opens with the role the node's agent is told ("You are the node ..."). What a UI shows is
+  // what the node was asked to do: its instructions, the graph's own words.
+  const prompt = `${renderNodeRole(node)}\n\n---\n\n${request}`
+  const told = directDescription(prompt)
+  const asked = directDescription(node.instructions || role)
+  const shown = (step: IPlanStep): IPlanStep =>
+    step.description === told ? { ...step, description: asked } : step
+  const relabel = (event: AgentEvent): AgentEvent => {
+    if (event.type === 'plan.created' || event.type === 'plan.revised')
+      return { ...event, plan: { ...event.plan, steps: event.plan.steps.map(shown) } }
+    return 'step' in event && event.step
+      ? ({ ...event, step: shown(event.step) } as AgentEvent)
+      : event
+  }
   try {
     const agent = await deps.createAgent(config)
     let runError: string | undefined
-    const result = await agent.run(`${renderNodeRole(node)}\n\n---\n\n${request}`, {
+    const result = await agent.run(prompt, {
       signal: controller.signal,
       onEvent: (event) => {
         if (event.type === 'error' && event.phase === 'run') runError = event.error
@@ -549,7 +565,8 @@ export const runAgentNode = async (
           spent = addUsage(spent, event.usage)
           run.addUsage(event.usage)
         }
-        emit({ type: 'subagent.event', id, name: node.id, event: adoptSubagentEvent(event, id) })
+        const inner = relabel(event)
+        emit({ type: 'subagent.event', id, name: node.id, event: adoptSubagentEvent(inner, id) })
       },
     })
     if (result.stopped) {

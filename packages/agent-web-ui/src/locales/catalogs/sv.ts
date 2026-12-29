@@ -525,6 +525,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'verktyg: {names}',
   subagentNoTools: 'inga verktyg',
   stopSubagent: 'Stoppa den här underagenten',
+  subagentStarting: 'startar',
+  subagentStep: 'steg {place}: {step}',
+  filesMenu: 'Fler filåtgärder',
+  filesDownloadAll: 'Ladda ned alla (.zip)',
+  filesDeleteAll: 'Radera alla filer',
+  filesDeleteAllConfirm: 'Radera alla filer från den här enheten? Det går inte att ångra.',
+  filesZipTooLarge:
+    'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv i den här webbläsaren. Ladda ned dem en i taget.',
+  filesZipFailed: 'Arkivet kunde inte skapas.',
+  filesDeleteFailed: 'Det gick inte att ta bort. Försök igen.',
+  resizeHistory: 'Ändra bredden på chattpanelen',
+  resizeFiles: 'Ändra bredden på filpanelen',
   contextMeter: '{used} av {budget} tokens',
   contextTokenLimit: 'Tokengränsen ({kind}) nåddes ({used}/{cap}) – assistenten slutade i förtid.',
   contextToolCallLimit:
@@ -637,4 +649,7 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Glöm',
   notebookRevision: 'version {n}',
   notebookFrom: 'från',
+  filesNote: 'Filerna stannar på den här enheten. Assistenten kan läsa dem och skriva nya.',
+  filesZipTooLargeApp:
+    'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv. Ladda ned dem en i taget.',
 }

@@ -585,6 +585,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'narzędzia: {names}',
   subagentNoTools: 'bez narzędzi',
   stopSubagent: 'Zatrzymaj tego podagenta',
+  subagentStarting: 'uruchamianie',
+  subagentStep: 'krok {place}: {step}',
+  filesMenu: 'Więcej działań na plikach',
+  filesDownloadAll: 'Pobierz wszystko (.zip)',
+  filesDeleteAll: 'Usuń wszystkie pliki',
+  filesDeleteAllConfirm: 'Usunąć wszystkie pliki z tego urządzenia? Tego nie da się cofnąć.',
+  filesZipTooLarge:
+    'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum w tej przeglądarce. Pobierz je pojedynczo.',
+  filesZipFailed: 'Nie udało się utworzyć archiwum.',
+  filesDeleteFailed: 'Nie udało się usunąć. Spróbuj ponownie.',
+  resizeHistory: 'Zmień szerokość panelu czatów',
+  resizeFiles: 'Zmień szerokość panelu plików',
   contextMeter: '{used} z {budget} tokenów',
   contextTokenLimit:
     'Osiągnięto limit tokenów ({kind}): {used}/{cap} – asystent zakończył wcześniej.',
@@ -710,4 +722,7 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Zapomnij',
   notebookRevision: 'wersja {n}',
   notebookFrom: 'z',
+  filesNote: 'Pliki zostają na tym urządzeniu. Asystent może je czytać i tworzyć nowe.',
+  filesZipTooLargeApp:
+    'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum. Pobierz je pojedynczo.',
 }

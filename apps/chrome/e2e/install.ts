@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readlinkSync, rmSync } fr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { listedFiles } from '../../app/e2e/listed.ts'
 import { mockGemini, plan, type GeminiCall } from '../../app/e2e/providers.ts'
 import { launchExtension, type Extension } from './extension.ts'
 import { openSettings, send } from './panel.ts'
@@ -331,7 +332,7 @@ export const shown = async (panel: Page) => {
   }
   await showFiles(panel)
   await expect(panel.locator('.awr-filelist__path').first()).toBeVisible()
-  out['files'] = (await panel.locator('.awr-filelist__path').allInnerTexts()).sort()
+  out['files'] = await listedFiles(panel)
   await reload(panel)
   out['consent mode'] = await panel.locator('.awr-mode').getAttribute('aria-label')
 

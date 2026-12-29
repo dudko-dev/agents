@@ -11,6 +11,7 @@ import {
   type GeminiReply,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 import { readIndex } from './saved.ts'
 
 /**
@@ -26,7 +27,6 @@ if (process.env.LONGTEXT_RENDERS) test.use({ deviceScaleFactor: 2, colorScheme: 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const chips = (page: Page) => page.locator('.awr-files .awr-file')
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
-const rows = (page: Page) => page.locator('.awr-filelist__path')
 const send = async (page: Page, text: string) => {
   await box(page).fill(text)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -86,7 +86,7 @@ const workspace = async (page: Page): Promise<string[]> => {
   await expect(page.locator('.awr-panel__title').filter({ hasText: 'Files' }).first()).toBeVisible()
   // A listing is read when the panel opens: give it its turn before counting.
   await page.waitForTimeout(300)
-  return rows(page).allTextContents()
+  return filePaths(page)
 }
 
 /** The documents the search index holds, read without ever making its database. */

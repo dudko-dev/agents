@@ -1426,7 +1426,11 @@ void main() {
     ]) {
       await tap(tester, find.byKey(ValueKey('check-$key')));
     }
+    expect(h.built, hasLength(built), reason: 'the chat\'s parts build no agent');
     await choose(tester, 'select-lang', 'Deutsch');
+    // One more: the cards of the assistant's "App settings" tools speak the app's language, as
+    // the web app's do.
+    expect(h.built, hasLength(built + 1));
     await tap(tester, find.byKey(const ValueKey('look-standard')));
     expect(app.settings.skin, 'default');
     expect(lookChosen(tester), 'standard');
@@ -1446,7 +1450,7 @@ void main() {
     expect(chat.preset, 'paper');
     expect(chat.skin, 'default');
     expect(chat.theme, 'light');
-    expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
+    expect(h.built, hasLength(built + 1), reason: 'the chat\'s look builds no agent');
   });
 
   testWidgets('App and data: the app\'s version, without the build number', (tester) async {
@@ -2449,6 +2453,28 @@ void main() {
     expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
     expect(h.config.maxIterations, 9);
     expect(h.config.subagents, isNull);
+  });
+
+  testWidgets('how the chat was arranged is kept across a restart', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, isNull);
+    chatOf(tester).onFilesWidthChange!(420);
+    chatOf(tester).onHistoryWidthChange!(312);
+    chatOf(tester).onOpenFoldersChange!({'/notes': false});
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, 420);
+    expect(chatOf(tester).historyWidth, 312);
+    expect(chatOf(tester).openFolders, {'/notes': false});
+    // A double click gives the default back: that is kept too.
+    chatOf(tester).onFilesWidthChange!(null);
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, isNull);
+    expect(chatOf(tester).historyWidth, 312);
   });
 
   testWidgets('a server: its address connects the chat; what it decides says so', (tester) async {

@@ -29,12 +29,12 @@ What happens instead of planning:
 - **The step is asked for the answer.** Its prompt is the request, the conversation history and the page context - no plan block, no "current step" - and it is told that its reply is what the user reads: the answer itself, with the facts and sources found, not a report of what it did. That reply is kept whole (a planned step's summary is clipped at 4,000 characters). With `synthesize: true` the synthesizer still writes the final answer from it.
 - **Every tool.** The step gets the agent's whole tool set, MCP tools and `tools` alike, under every `toolSelectionStrategy` - under `'plan-narrowed'` too, where there is no plan to narrow by. `'search'` works as ever (`find_tools`).
 
-What a plan gave, and is gone:
+What only a planner gives:
 
 - **The planner's pick of skills.** No skill is active when the step starts; the executor can still `load_skill` one from the index.
 - **Narrowed tools** (`'plan-narrowed'`) and **a `complexity` for the tiers**: the step runs on the `standard` tier (escalation to a stronger tier works as ever).
 
-A step that fails - blocked, or a tool call that stayed failed - still reaches the replanner (as a failed last step of any plan does), which may plan steps that repair it; those are ordinary planned steps. Prefer a model that recovers inside the step, and give it rounds: `maxStepsPerTask` is now the cap on the whole run's tool rounds - a step that spends them all without writing anything ends with an empty `text` (with `synthesize: false`).
+A step that fails - blocked, or a tool call that stayed failed - still reaches the replanner (as a failed last step of any plan does), which may plan steps that repair it; those are ordinary planned steps. Prefer a model that recovers inside the step, and give it rounds: `maxStepsPerTask` is then the cap on the whole run's tool rounds - a step that spends them all without writing anything ends with an empty `text` (with `synthesize: false`).
 
 What stays: a message from the user during the run ([`control.send`](#steering-a-run-that-is-already-going)) still reaches the replanner, which may add planned steps; `maxIterations`, `maxRevisions`, `limits`, `maxToolCalls`, approval, compaction of the history, tiers and escalation are unchanged. A resume takes the plan from the snapshot, whatever `planning` says then: a run started without a planner resumes at its one step (replayed from the journal when there is one), and a planned run stays planned.
 
@@ -81,7 +81,7 @@ The failure is visible, not silent:
 
 What the failed attempt cost still counts: an answer that could not be parsed was paid for, so its tokens get a `usage` event (`phase: 'replan'`) and are in `result.usage`, `agent.usage` and the run's [limits](#token-limits-and-step-caps) — a budget the failed attempt crosses stops the run at the next step boundary, as any other spend would. (The same holds for a plan that could not be parsed: its tokens are counted before the fallback plan takes over.) Messages sent with [`RunControl.send`](#steering-a-run-that-is-already-going) that the failed call was supposed to weigh stay unweighed, so the replanner is asked again at the next boundary.
 
-Two failures still end the run, because carrying on cannot help: a **stop** (the run's `AbortSignal`), and **credentials the provider refuses** (HTTP 401 / 403 — the next call would be refused too). Both reject `run()` as before, with the snapshot saved as `cancelled` / `failed` and the steps done so far in its `trace`.
+Two failures still end the run, because carrying on cannot help: a **stop** (the run's `AbortSignal`), and **credentials the provider refuses** (HTTP 401 / 403 — the next call would be refused too). Both reject `run()`, with the snapshot saved as `cancelled` / `failed` and the steps done so far in its `trace`.
 
 The browser sibling `@dudko.dev/agent-web` behaves the same way and uses the same names (`error` with `phase: 'replan'`, `replan.decision.failed`); there the structured attempt is first retried as a plain-text call, and only both failing counts as a failure.
 
@@ -114,7 +114,7 @@ Caveats:
 - **Caps inherit.** `iterations`, `revisions`, usage, the tool-call count (`toolCallCount`) and the escalation count (`escalations`) carry over, so per-run caps still apply across the boundary; so do the active skills (`activeSkills`) and the trace summary (`traceSummary` / `traceSummaryUpTo`).
 - **Terminal status.** Resuming a run with `status: 'complete'` throws — re-read the saved `text` directly instead.
 - **Event semantics.** On resume the runner re-emits a `plan.created` event so consumers attaching mid-resume see the canonical plan; consumers that store every event will observe `plan.created` twice for the same `runId`. `onRunStart` is **not** re-fired (the original run already emitted it) — code that counts run starts must use `runId` for de-duplication. Instead, a resume writes `onRunResume` (the loaded snapshot with the new `attempt`, status `'executing'`) **before** it emits anything - or, without that hook, the same write to `onStepComplete`. Unlike the other write hooks a failure there refuses the resume (see [Running on many workers](#running-on-many-workers-scale-out-hooks)). Otherwise `onStepComplete` only fires for steps the resumed run actually executes; pre-resume steps are already in the loaded `trace`.
-- **Attempts.** Every snapshot carries the `attempt` that wrote it (1 for the run as first started; a snapshot written before the field existed reads as 1); a resume runs as the next one, and its events say so. A snapshot whose `attempt` is not a positive integer is not resumed.
+- **Attempts.** Every snapshot carries the `attempt` that wrote it (1 for the run as first started; a snapshot without the field reads as 1); a resume runs as the next one, and its events say so. A snapshot whose `attempt` is not a positive integer is not resumed.
 - **Inputs are locked to the snapshot.** Both `options.input` and `options.history` passed to `agent.run({ resumeFromRunId })` are **silently ignored** in favor of the values stored at the original run start. This keeps the resumed prompt deterministic against the saved trace; pass an empty input (`input: ''`) to make the override explicit.
 - **runId hygiene.** Persisted `runId`s end up in filesystem paths (`<sandboxRoot>/<runId>/`) and are validated against `^[a-zA-Z0-9_-]{1,128}$`. A persistence adapter that returns a snapshot whose `runId` differs from the requested one, or that contains path-unsafe characters, is rejected.
 - **Your own run id.** `agent.run({ input, runId })` starts a fresh run under an id you choose instead of a random UUID - a host that keys runs by ids of its own (a session and a turn) gives one, so that a retry finds the same run: start it with `runId`, and if that is refused because the run exists, resume it with `resumeFromRunId`. The id follows the rule above (anything else is refused, a non-string too). `run()` rejects before anything of the run - no lease kept, no model call, no event, no write - for `runId` together with `resumeFromRunId` (a resume keeps the id of the run it resumes), when `persistence.loadRun` has a snapshot for the id (`Run "<id>" already exists (status "…"); resume it with resumeFromRunId…`: a run on record is never written over, whatever its status), and when `persistence.journal` has entries for an id `loadRun` does not know (a run under it stopped before its first snapshot: it cannot be resumed, and the two runs would share one journal - clear it, or use another id). A `loadRun` or `journal.load` that throws refuses the run as well. With `runLease` the lookup happens while the run's lease is held, so two workers cannot both find the id free; without one it is a check, not a lock. The run's sandbox directory is named by the id, so a fresh run under an id finds what a crashed run under it left there.
@@ -139,11 +139,11 @@ const persistence: IPersistence = {
 - **Order.** A model response is appended **before** any tool call it contains runs (its tool calls are held until it is on record; text streams live); a tool result is appended right after the tool returns, before the model sees it.
 - **A failed run replays too.** A run that fails in the middle of a step (a provider error past the retries on a later round, a timeout, refused credentials at the replanner) or is stopped there writes its `failed` / `cancelled` snapshot as the run stood **when that step started**, so the resume opens the same journal segment and replays what the step had done: its tools do not run again, its recorded model calls are not sent again, and the attempt that failed does not count against `maxIterations`. A run that fails while the answer is written resumes at the answer. A step that had [escalated](#model-tiers-and-escalation) replays up to the call that failed; if the stronger tier had recorded calls of its own before the run failed, the replay stops matching there - one `journal.diverged`, and the rest of the step is live. The same holds when the user [sent a message](#steering-a-run-that-is-already-going) during the step that failed: the message is kept in the record, the step's prompt has it now, and the replay says it diverged at the step's first call.
 - **Fail-closed.** An append that throws ends the run as failed (`JournalError`, an `error` event, the snapshot `failed`): a side effect the journal does not know about would break the guarantee. A failed `load` refuses the resume. With [`runLease`](#running-on-many-workers-scale-out-hooks), nothing is appended once the lease is lost.
-- **The start is on record, or the run does not go on.** With a journal, `onRunStart` is not fail-open: a run whose start cannot be written could never be resumed (no snapshot) nor started again under its id (it has journal entries), so what its tools wrote, the run that replaces it would write again. A throw ends the run as failed before its first step (an `error` event of phase `'plan'`, the snapshot `failed`); only the planner's call has been made, and it is on record. Without a journal, `onRunStart` stays a warning, as before.
+- **The start is on record, or the run does not go on.** With a journal, `onRunStart` is not fail-open: a run whose start cannot be written could never be resumed (no snapshot) nor started again under its id (it has journal entries), so what its tools wrote, the run that replaces it would write again. A throw ends the run as failed before its first step (an `error` event of phase `'plan'`, the snapshot `failed`); only the planner's call has been made, and it is on record. Without a journal, a failed `onRunStart` is only a warning.
 - **The replay.** On `resumeFromRunId` the run loads the journal and goes through the interrupted step in order: a model call whose request matches the one recorded at its position gets the recorded response - no request goes out, [`sharedLimits`](#running-on-many-workers-scale-out-hooks) is not asked; a tool call whose name and arguments match gets the recorded result - the tool does not run (it still counts against `maxToolCalls`). At the first call that does not match, the run **diverged**: one `journal.diverged` event (positions, never content), and from there it is live. At the end of the journal it goes on live without a word.
 - **Events and usage.** Replayed calls emit their events again under the new attempt, as a re-run step did. A replayed model call is **not charged again**: its usage events carry nothing for it, `agent.usage` and `sharedLimits.afterModelCall` never hear of it. The run's own total (`result.usage`, the snapshots, the run's limits) counts it once, from the journal, at the moment the stage that made it reports.
 - **The one window that cannot be closed.** A tool that ran, but whose result was not appended before the process died, runs again on the resume. Everything before it replays; everything after it never happened. A tool that must never run twice still needs its own guard (an idempotency key) for that window.
-- Without `persistence.journal` nothing changes: no wrapper around the models, the same requests on the wire. With it, a fresh run sends exactly what it sends without it (a test compares the two).
+- Without `persistence.journal` there is no wrapper around the models. With it, a fresh run sends exactly what it sends without it.
 
 ## Running on many workers (scale-out hooks)
 
@@ -193,7 +193,7 @@ const agent = await createAgent({
 ```
 
 - `call` is `{ runId?, stage, provider?, modelId, estimatedInputTokens?, maxOutputTokens? }`. `stage` is `'planner' | 'executor' | 'replanner' | 'synthesizer' | 'compaction' | 'route'`; `runId` is the run the **host** started (a helper's, a subagent's calls carry it: they are spent for it) and is absent for a call outside a run (`agent.compact()`, a pipeline's route call); `estimatedInputTokens` is the prompt and the tool definitions, estimated like compaction does (errs high).
-- **Every** language-model call goes through it: the four stages, the compaction summaries (and `agent.compact()`), a pipeline's route call, escalated tiers, the helpers the model starts, and subagents - an in-process one under its own config's `sharedLimits` or else the calling run's, a worker one through the calling run's (asked over the worker protocol: functions cannot cross). A remote subagent's calls are the host's business. A test counts the calls per stage against the requests the model endpoint saw.
+- **Every** language-model call goes through it: the four stages, the compaction summaries (and `agent.compact()`), a pipeline's route call, escalated tiers, the helpers the model starts, and subagents - an in-process one under its own config's `sharedLimits` or else the calling run's, a worker one through the calling run's (asked over the worker protocol: functions cannot cross). A remote subagent's calls are the host's business.
 - **Not** through it: the [media models](#media-images-speech-and-transcription), the [Google search grounding call](#the-google-provider-google-search-through-gemini-grounding) and [decision models](#decision-models) - none is a language-model call of a stage, and each has its own `usage` phase. When the decision model is not confident, the ordinary replanner / route call that follows is a language-model call and is asked about.
 - **A wait** counts against the call's own timeout (`llmTimeoutMs`, the step's limit) like a slow answer: it is not a person waiting, so the run's clock is not stopped. A call given up while `beforeModelCall` still decides is not sent; if the hook lets it through later, `afterModelCall` is told it ended (`ok: false`, zero usage), so a host counting slots gets every one back.
 - **A refusal** fails that call with `ModelCallRefusedError` (exported; `isModelCallRefused(err)` reads it anywhere down a `cause` chain), which is **never retried** - not by the package's retry, not by the AI SDK's, not on a stronger tier - even when its cause looks retryable (a 429). The stage then fails as it fails on any error: a refused **planner** call falls back to the one-step "answer directly" plan; a refused **executor** call fails the step and with it the run (`error` of phase `'execute'`, the snapshot `failed`), without escalation; a refused **replanner** call degrades to `continue` (`replan.decision.failed`, see [When the replanner fails](#when-the-replanner-fails)); a refused **synthesizer** call fails the run; a refused **compaction** call leaves the history / trace as it was (the next call carries the full context); a refused **route** call is no route. Inside a helper or a subagent the same rules apply to its run, and its failure is the tool call's.
@@ -611,7 +611,7 @@ The run caps are **soft**: they are checked between steps *and* inside an execut
 
 (`compaction` keeps its own `summaryMaxTokens`, default 1,024.) A cap never takes more than half of a small window. The executor's share is the widest because a tool call's arguments — a file it writes — count as output.
 
-- **Yours wins.** Any `limits.perCall.<stage>` replaces the default, and **`0` means no cap** (the provider's own maximum applies — what Node did before these defaults existed).
+- **Yours wins.** Any `limits.perCall.<stage>` replaces the default, and **`0` means no cap** (the provider's own maximum applies).
 - **A stage that thinks gets no default cap.** On OpenAI and Gemini the reasoning counts against `max_output_tokens`, so a default sized for the answer alone could leave a thinking model no room to write it. Set `perCall` yourself if you want a cap there (Anthropic adds the thinking budget on top of it).
 - **`limits.whenThinking: 'ceiling'`, for a server whose own limit is small.** Some OpenAI-compatible servers answer 256 tokens when asked for no limit, which cuts a thinking model off sooner than the default cap did. With `'ceiling'`, a stage that thinks and has no `perCall` cap is sent the stage's ceiling from the table above (never more than half the window; with no `contextWindowTokens` set, a 32k window is assumed here) instead of nothing. The default, `'provider'`, sends nothing. Set the window to what the server really gives: a server that refuses a limit beyond its context would refuse this one.
 - **A model that thinks without being asked to is known, or noticed.** Claude 5 (Haiku 5.5, Sonnet 5 / 5.5, Opus 5 / 5.5, Fable, Mythos), the o-series, GPT-5, Gemini 2.5 Pro / Flash and Gemini 3+, DeepSeek's reasoner and Grok 4 reason by default, with no `thinking` in the config. A stage on one of those models (`reasonsByDefault(model)`, exported: by its model id) is a stage that thinks from its **first** call: no default cap, so no call is cut off by the reasoning and made again - which otherwise cost one wasted call per stage per agent, and a pipeline builds an agent per node. A stage whose `thinking` / `stageThinking` you set (`'none'` included) follows your setting. For a model the table does not know, every call does the job: once a call of a stage reports reasoning tokens, returns reasoning text, or is cut off before it wrote a word (a server that sends the reasoning as `reasoning_content` often counts no tokens for it), that stage has no default cap for this agent any more. A call that the default cap **cut off** that way is made once more, without the cap - a `retry` event says why, and what the cut attempt cost is counted. That is a plan, a replanner decision, a pipeline's route call, an executor step that wrote no word and called no tool, and an answer of which no word was shown. It is not one of the `llmMaxRetries`. A step that called a tool is not repeated (its tools may have run), nor is an answer the reader already has a part of; the next call is uncapped. A cap you set yourself stays, and the call is not repeated.
@@ -884,7 +884,7 @@ const agent = await createAgent({
 
 ## Large MCP catalogs
 
-**Tool search.** `toolSelectionStrategy` now defaults to `'auto'`: the executor gets every tool (`'all'`, exactly as before) while the filtered catalogue has at most `toolSearchThreshold` (default 40) tools, and switches to `'search'` above that. In `'search'` mode each step starts with the built-in tools, the step's `suggestedTools` and the tools discovered earlier in the run (the 16 most recent), plus `find_tools({ query, server?, limit? })`. It ranks the whole catalogue and **activates** the matches: they become callable from the model's next LLM step and stay active for the rest of the run (`tools.discovered` event). The planner sees an abridged catalogue grouped by server and treats `suggestedTools` as hints. The ranking is the exported pure `searchTools(catalog, query, { server?, limit? })` — terms matched in the name score 3, in the server 2, in the description 1, prefix-matched for terms of 3+ chars. `'all'` and `'plan-narrowed'` behave as before.
+**Tool search.** `toolSelectionStrategy` defaults to `'auto'`: the executor gets every tool (`'all'`) while the filtered catalogue has at most `toolSearchThreshold` (default 40) tools, and switches to `'search'` above that. In `'search'` mode each step starts with the built-in tools, the step's `suggestedTools` and the tools discovered earlier in the run (the 16 most recent), plus `find_tools({ query, server?, limit? })`. It ranks the whole catalogue and **activates** the matches: they become callable from the model's next LLM step and stay active for the rest of the run (`tools.discovered` event). The planner sees an abridged catalogue grouped by server and treats `suggestedTools` as hints. The ranking is the exported pure `searchTools(catalog, query, { server?, limit? })` — terms matched in the name score 3, in the server 2, in the description 1, prefix-matched for terms of 3+ chars.
 
 **Loading.** `tools/list` follows `nextCursor` (up to 100 pages), on connect and on `tools/list_changed` refreshes. Each server must connect and list within `connectTimeoutMs` (per server; default from the top-level `mcpConnectTimeoutMs`, 30 s; `0` disables) or it is reported failed (`connect timed out after Xms`) and closed while the others mount. `agent.listTools()` entries carry `server` and `readOnly`. A refresh is applied between runs, never behind one: a change announced during a run is listed when no run is going, and an `agent.run()` or `agent.reconnect()` that arrives while that listing is in flight waits for it and works on the refreshed tools (it is not refused; the wait ends with the listing, or with the run's `signal`).
 
@@ -910,14 +910,14 @@ Server "docs":
 
 | The server sent | The model (and the trace) gets |
 | --- | --- |
-| `content` only | what it always did: the text, or the list of parts |
+| `content` only | the text, or the list of parts |
 | `structuredContent` + the same JSON as text | the structured value, as JSON |
 | `structuredContent` + other content (a sentence, an image) | `{ structuredContent, content }` — a text part is dropped only when it parses to exactly the structured value |
-| `isError: true` | a thrown tool error with the text of `content`, as before (`structuredContent` is ignored) |
+| `isError: true` | a thrown tool error with the text of `content` (`structuredContent` is ignored) |
 
-Images, audio and resources are handled as before (spilled to the run's sandbox directory), and `compaction.maxToolOutputChars` caps the result whatever its shape. With an `outputSanitizer`, the structured value goes through it in a call of its own (it receives the object; the duplicate text part is dropped first).
+Images, audio and resources are spilled to the run's sandbox directory, and `compaction.maxToolOutputChars` caps the result whatever its shape. With an `outputSanitizer`, the structured value goes through it in a call of its own (it receives the object; the duplicate text part is dropped first).
 
-**A result that breaks its `outputSchema`.** `structuredContent` is validated against the schema from `tools/list` (with the MCP SDK's own validator: JSON Schema 2020-12 unless the schema declares another `$schema`; Ajv, or - where the runtime forbids code generation from strings, as Cloudflare Workers does - the SDK's code-free `@cfworker/json-schema` validator, with the same dialects); it may not match, and a tool that declares a schema may return none. The agent does **not** turn that into a failed call: the call ran on the server, and a tool the model is told failed is a tool it calls again — a second write. The result is passed on with a note instead (`{ note, structuredContent?, content? }`: *"The tool "x" ran, but its result does not follow the output schema the server declared… do not call the tool again only because of this note"*), and a `warn` line is logged. A request that really failed (transport, protocol, abort) is a failed tool call as before — never a crashed run. A tool whose `outputSchema` cannot be compiled at all (an unsupported dialect, an unresolvable `$ref`) is refused before anything is sent: `Tool 'x' has an invalid outputSchema: …`; the server's other tools are unaffected.
+**A result that breaks its `outputSchema`.** `structuredContent` is validated against the schema from `tools/list` (with the MCP SDK's own validator: JSON Schema 2020-12 unless the schema declares another `$schema`; Ajv, or - where the runtime forbids code generation from strings, as Cloudflare Workers does - the SDK's code-free `@cfworker/json-schema` validator, with the same dialects); it may not match, and a tool that declares a schema may return none. The agent does **not** turn that into a failed call: the call ran on the server, and a tool the model is told failed is a tool it calls again — a second write. The result is passed on with a note instead (`{ note, structuredContent?, content? }`: *"The tool "x" ran, but its result does not follow the output schema the server declared… do not call the tool again only because of this note"*), and a `warn` line is logged. A request that really failed (transport, protocol, abort) is a failed tool call — never a crashed run. A tool whose `outputSchema` cannot be compiled at all (an unsupported dialect, an unresolvable `$ref`) is refused before anything is sent: `Tool 'x' has an invalid outputSchema: …`; the server's other tools are unaffected.
 
 ## MCP elicitation: a server asks the user
 
@@ -940,7 +940,7 @@ const agent = await createAgent({
 
 **The host decides, never the model.** The question is not shown to the model and the model cannot answer it. The callback returns `{ action: 'accept', content }`, `{ action: 'decline' }` (a no) or `{ action: 'cancel' }` (dismissed). An `accept` or a user's own `decline` / `cancel` goes to the server and the tool call ends with whatever the server then answers.
 
-**Off by default, and off means nothing changes.** Without `onElicitation` no capability is declared, so a server cannot ask (on 2026-07-28 it refuses the call; a server that asks anyway gets the `input_required` error [above](../README.md#mcp-protocol-revision)), and every request is byte for byte what it was (`tests/mcp-elicitation.test.ts` compares the wire with the fixture recorded before the option existed). `elicitation` settings without a callback change nothing either.
+**Off by default.** Without `onElicitation` no capability is declared, so a server cannot ask (on 2026-07-28 it refuses the call; a server that asks anyway gets the `input_required` error [above](../README.md#mcp-protocol-revision)). `elicitation` settings without a callback change nothing either.
 
 | `elicitation` | Default | |
 | --- | --- | --- |
@@ -1013,10 +1013,9 @@ The answer is `{ role: 'assistant', content: { type: 'text', text }, model, stop
 feature of the BROWSER packages: `@dudko.dev/agent-web` reads the declarations and gates an app's
 calls (`connectMcpHttp(servers, { apps: true })`, the `mcp.app` event,
 `agent.approveAppToolCall`), and `@dudko.dev/agent-web-react` draws the app in a sandboxed frame.
-This package renders nothing, declares no extension and mounts every tool as before - a tool's
-`_meta.ui` is not read, and its result reaches the model as it always did. A server-side host that
-streams the events to a browser would need the bridge in the page and a round trip for every call
-an app makes; the names above are kept for when it is added here.
+This package renders nothing and declares no extension - a tool's `_meta.ui` is not read, and its
+result reaches the model as any other tool's. A server-side host that streams the events to a
+browser would need the bridge in the page and a round trip for every call an app makes.
 
 ## The stages' prompts: what you can change
 
@@ -1050,7 +1049,7 @@ the synthesizer? In this package: **add to them, not replace them.**
 promptCaching: { ttl: '1h', key: 'my-app' } // or false to send plain system strings
 ```
 
-Inside a step's tool loop a second Anthropic breakpoint **rolls to the newest message** every round, so each round reads all earlier rounds from the cache and writes only the new tail (`withRollingBreakpoint`; earlier message breakpoints are removed, so a request carries at most two — Anthropic allows four). Tools keep **declaration order** — servers connect concurrently but mount in the order they are configured — so the tool list that heads every cached prefix is identical from run to run without reordering what a server declared (a small model was measured to depend on that order).
+Inside a step's tool loop a second Anthropic breakpoint **rolls to the newest message** every round, so each round reads all earlier rounds from the cache and writes only the new tail (`withRollingBreakpoint`; earlier message breakpoints are removed, so a request carries at most two — Anthropic allows four). Tools keep **declaration order** — servers connect concurrently but mount in the order they are configured — so the tool list that heads every cached prefix is identical from run to run without reordering what a server declared (a small model can depend on that order).
 
 Usage reports `cachedInputTokens` / `cacheWriteTokens`, so the effect is measurable.
 
@@ -1157,7 +1156,7 @@ const researcher = createSubagentTool({
 - A profile's `config` is laid **over** the base config, field by field and shallow: a profile's `limits` replaces the base's `limits`, it is not merged into it. Anything in `IAgentConfig` can differ — the model (even another provider), `thinking`, limits, `systemPrompt`, `skills`, `tools`.
 - With `'worker'` isolation a profile's `config` must be structured-cloneable like the base one, and that is checked when the tool is created — not hours into a run, when the profile is first chosen.
 - The choice is bounded by what **you** listed: the parent cannot pick an arbitrary model, so cost stays in your hands. An unknown name is a tool error the model can correct, raised before any child starts or is announced.
-- `subagent.start` carries `profile` when one was chosen. Child tokens are charged to the parent as always, whichever profile ran.
+- `subagent.start` carries `profile` when one was chosen. Child tokens are charged to the parent, whichever profile ran.
 - The child's context is still just `task`. A different context means a profile that changes `systemPrompt`, `skills` or `tools` — the parent cannot hand a child more of its own conversation.
 
 ## Dynamic subagents: helpers the model starts itself
@@ -1191,7 +1190,7 @@ It mounts one tool, `spawn_subagent({ task, role?, tools? })`. The helper runs t
 
 There is no parameter for a model, a provider, a limit, a timeout or an approval mode: the tool's input schema is `task`, `role`, `tools` (`additionalProperties: false`), and a call with any other key is refused, not quietly cleaned.
 
-**Limits.** Each has a default and a test.
+**Limits.** Each has a default.
 
 | Setting | Default | What it bounds |
 | --- | --- | --- |
@@ -1218,7 +1217,7 @@ Static and dynamic subagents report through the same four events, and a host can
 - `subagent.event` `{ id, name, event }` - one event of that subagent, forwarded (long strings clipped). A subagent's own subagents arrive nested: `subagent.event{ id: A, event: subagent.event{ id: G, event } }`. The chain of ids around an event is its ancestry, innermost last, and its length is the depth.
 - `subagent.complete` `{ id, text, usage }` / `subagent.error` `{ id, error, stopped?, usage? }` - the node's end. `usage` is everything spent under that node (its own helpers included), already charged to its parent.
 
-Every `subagent.start` is emitted with `depth: 1` and the caller's `runId`; each subagent it passes through on the way up adds a level, and the first one puts its own `id` in `parentId` (`adoptSubagentEvent`, exported). So at the top of the stream every start carries its true parent and depth whatever is below it - static or dynamic, a thread or a worker. The envelope carries the parent run's `runId`; the event inside keeps its own run's. Events a [pipeline](#pipelines) forwards from a node get that node's `nodeId` / `visit` on the outermost event, as always, so a pipeline node's subagents are a tree under that node.
+Every `subagent.start` is emitted with `depth: 1` and the caller's `runId`; each subagent it passes through on the way up adds a level, and the first one puts its own `id` in `parentId` (`adoptSubagentEvent`, exported). So at the top of the stream every start carries its true parent and depth whatever is below it - static or dynamic, a thread or a worker. The envelope carries the parent run's `runId`; the event inside keeps its own run's. Events a [pipeline](#pipelines) forwards from a node get that node's `nodeId` / `visit` on the outermost event, so a pipeline node's subagents are a tree under that node.
 
 ```ts
 const nodes = new Map()
@@ -1317,15 +1316,14 @@ control.send('and this one?', { context: { path: '/orders/43' } }) // replaces i
 - **Only the latest:** a message sent with a context replaces the run's from the moment it is
   delivered (`page.context` `at: 'message'`); one sent without keeps the one in force.
 - **Never a policy input:** the approval gate, egress, the choice of tools and the sandbox never
-  see it - a context that says "approve everything" changes nothing a person is asked
-  (`tests/page-context.test.ts`).
+  see it - a context that says "approve everything" changes nothing a person is asked.
 - **Memory keeps one line:** `result.pageNote` is `(page: <title, else path>)` - keep it under the
   user's turn in the history you store (the values are not kept). Events carry the keys only.
 - **Resume:** the snapshot keeps the cleaned context in force (`IRunSnapshot.pageContext`, within
   the caps), so a resumed run prompts as the run did; a `context` given with `resumeFromRunId` is
   ignored, like its `input`.
-- **Off = the same wire:** without a context the requests are byte for byte what they were (the
-  golden fixtures), with or without `config.pageContext`.
+- **Off = the same wire:** without a context nothing is added to the requests, with or without
+  `config.pageContext`.
 
 **Security.** The context is UNTRUSTED: the page - and on a public site the visitor - writes every
 value, so a title, a selection or a field can carry text written to steer the model (prompt
@@ -1396,9 +1394,9 @@ const agent = await createAgent({
 
 One search is **one extra model call**: `POST /v1beta/models/<model>:generateContent` with the built-in `google_search` tool, a fixed instruction ("search, then report what the sources say in a few sentences") and the query - **nothing of the conversation**. Google runs the search, the model writes a short answer, and the API returns the sources it used (`groundingMetadata`). What you should know before turning it on:
 
-- **Why a separate call.** The Gemini API refuses a request that carries both its built-in search and function declarations (measured 2026-11-26 on `gemini-2.5-flash-lite`: HTTP 400 *"Built-in tools ({google_search}) and Function Calling cannot be combined in the same request"*), and an agent's every step carries function declarations. So the agent cannot simply switch on the model's own search; it asks for it in a call of its own. This also means the provider works whatever model the agent itself runs on - only the key has to be a Gemini one.
-- **It spends model tokens.** The grounding call is billed like any `generateContent` call. What the API reports (`usageMetadata`: prompt + tool-use prompt tokens as input, answer + thinking tokens as output) is a `usage` event of phase `'search'` and counts in `result.usage`, `agent.usage` and against [`limits`](#token-limits-and-step-caps). Measured: 135-300 tokens per search on `gemini-2.5-flash-lite`. The answer is capped at 1024 output tokens. A failed call (a quota, a wrong key) reports no usage and counts none. Nothing is retried.
-- **Which models answer a free-tier key.** Measured on 2026-11-26 with five free-tier Google AI Studio keys: `gemini-2.5-flash-lite` and `gemini-2.5-flash` answered with grounding on three of them and **HTTP 404 on the two newest accounts** (*"no longer available to new users"*); `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` and `gemini-flash-lite-latest` answered **HTTP 429** on every key (whether grounding has no free quota there or the day's quota was spent is not known). The default is the cheapest one that worked, `gemini-2.5-flash-lite`; on a key it does not serve, set `model`. Quotas are Google's and change - an error names the model and says which of the two happened. The free tier that did answer allowed **20 requests a day per model and key** (the API's own error: `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, limit 20) - every search is one of them, and so is every call of an agent that runs on the same model and key.
+- **Why a separate call.** The Gemini API refuses a request that carries both its built-in search and function declarations (HTTP 400 *"Built-in tools ({google_search}) and Function Calling cannot be combined in the same request"*), and an agent's every step carries function declarations. So the agent cannot simply switch on the model's own search; it asks for it in a call of its own. This also means the provider works whatever model the agent itself runs on - only the key has to be a Gemini one.
+- **It spends model tokens.** The grounding call is billed like any `generateContent` call. What the API reports (`usageMetadata`: prompt + tool-use prompt tokens as input, answer + thinking tokens as output) is a `usage` event of phase `'search'` and counts in `result.usage`, `agent.usage` and against [`limits`](#token-limits-and-step-caps). A search takes a few hundred tokens. The answer is capped at 1024 output tokens. A failed call (a quota, a wrong key) reports no usage and counts none. Nothing is retried.
+- **Which models answer a free-tier key.** The default is `gemini-2.5-flash-lite`. Google does not serve every model to every key: a new account can get **HTTP 404** (*"no longer available to new users"*) and a model with no free quota left **HTTP 429**; set `model` then. Quotas are Google's and change - an error names the model and says which of the two happened. A free-tier quota is a small number of requests a day per model and key (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`) - every search is one of them, and so is every call of an agent that runs on the same model and key.
 - **Result URLs are Google redirect links**, not the pages' own addresses: `https://vertexaisearch.cloud.google.com/grounding-api-redirect/<token>`, which answers `302` to the page. The API gives no other address; the `title` is the site's name as Google reports it (`nodejs.org`). The agent **does not resolve the links** - that would be a request per result to wherever each points, outside your policy. `web_fetch` follows one like any redirect, and the safe fetch judges every hop. Consequences for [`egress`](#egress-what-the-model-may-fetch):
   - With an `egress.allow` list, a result is on the list only if `vertexaisearch.cloud.google.com` is: without it every result is filtered out. Adding it is **not** an open redirect through your allow list: the redirect's target is judged again against the same list, and a page on a host you did not allow is refused before it is contacted. So add the redirect host *and* the hosts you want read.
   - The filter can see only the redirect host, not the page's. A result whose site name is on your `deny` list is dropped by that name as well (best effort: it is Google's word for the site, good enough to drop a result, never used to let one through). A page on a host outside your allow list still shows up as a result - and is refused when `web_fetch` follows the link.
@@ -1618,7 +1616,7 @@ The transcript is user-supplied **data**: it travels in the user message (system
 
 **What leaves.** The image prompt and its reference pictures, the text to speak and the audio are sent to the provider of that model; the tool descriptions tell the model so, and not to put secrets or private data into them. Do not enable a modality where that text may carry data that must stay inside.
 
-Not verified against a real provider in this repository's tests: they run on mock models that implement the SDK's interfaces. Masks (inpainting), streaming speech and live transcription are not wired.
+Masks (inpainting), streaming speech and live transcription are not supported.
 
 ## Learning: lessons that outlive the task
 
@@ -1792,7 +1790,7 @@ validation. It answers the same as `RegExp.test` on what it accepts.
   own cap or the one that stopped the run), the visits under way finish, and the result says which
   cap. "Go on with what is left" can keep paying for branches that cannot reach the end (a review
   that sends work back to an earlier step after the step it feeds is out of visits); `'stop'`
-  ends there. The default stays `'continue'`: a run replayed from its log must schedule as it did.
+  ends there. The default is `'continue'`.
 - **A fan-in inside a loop.** A loop that goes back to the fan-out or to any node before it
   (`a → b → join`, `a → c → d → join`, `join → a`) works: on every pass the join waits for its
   slower branch and runs once with both outputs, whatever the order of the edges. A loop that goes
@@ -2033,9 +2031,8 @@ It exports `preparePipeline`, `runPipelineGraph`, `validatePipeline`, `normalize
 `renderPipelineRoutePrompt`,
 `matchPipelineRoute`, `PIPELINE_ROUTER_SYSTEM`, `PIPELINE_LIMITS`, `PipelineValidationError`,
 `PipelineNodeError` and every pipeline type - the same names as the main entry.
-`tests/pipeline-determinism.test.ts` holds the built ESM and CommonJS files to the contract: no
-import and no `require` (a shared chunk would be one), and the same runs inside a `node:vm`
-context with only the language's globals. It is a copy of the engine the main entry carries, not
+The built ESM and CommonJS files hold to that: no import and no `require`, and they run inside a
+`node:vm` context with only the language's globals. It is a copy of the engine the main entry carries, not
 the same objects: an error thrown by one is not `instanceof` the other's class - compare
 `error.name`.
 
@@ -2049,8 +2046,8 @@ answers of nodes that already ran (`enqueue`: an edge added from a finished node
 it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
 throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
 which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
-the same answers of runner and reviser give the same run (the determinism test runs a reviser in
-the sandbox). Without `revise` nothing changes.
+the same answers of runner and reviser give the same run. Without `revise` the definition runs as
+given.
 
 ## Autonomy
 
@@ -2072,7 +2069,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 resources - nodes with a role, instructions, a worker, tools, MCP servers and skills; edges with
 routes; review loops with a visit cap - and the [pipeline engine](#pipelines) runs it. Parts
 that do not depend on each other run in parallel; a `review` node sends work back (`revise`) or on
-(`approve`). The default stays `'plan'`, byte for byte the loop it always was.
+(`approve`). The default is `'plan'`.
 
 ```ts
 const agent = await createAgent({
@@ -2233,7 +2230,7 @@ const agent = await createAgent({
 })
 ```
 
-**Off unless `light` or `strong` is set.** Without tiers nothing changes: the plan schema, the prompts and the requests are byte for byte what they were (`tests/model-tiers.test.ts` compares them with a recording made before the feature existed). `executorTiers.standard` alone only replaces the executor's model.
+**Off unless `light` or `strong` is set.** Without them the plan schema, the prompts and the requests carry nothing about tiers. `executorTiers.standard` alone only replaces the executor's model.
 
 **Routing.** With tiers on, the planner marks every step with `complexity: 'low' | 'medium' | 'high'` (an optional enum in the plan schema, and a paragraph in the planner's - and the replanner's - system prompt that is there only with tiers, so the prompts stay run-stable). The executor runs the step on `light` / `standard` / `strong`. A step the planner left unmarked runs on `standard`. **Fallback:** a tier you did not configure falls back to the nearest configured one, and of two equally near the stronger - so with only `strong` configured a `low` step runs on `standard`, never on `strong`, and nothing ever runs on a weaker model than it had to. `step.start` says which tier and model the step starts on and why (`tierReason: 'planned' | 'default' | 'fallback'`); the step's result carries the tier and model it finished on.
 
@@ -2242,7 +2239,7 @@ const agent = await createAgent({
 | Escalates (`reason`) | Does not |
 | --- | --- |
 | `blocked` - the executor ended with `[BLOCKER]` | a stop, a step aborted from `onStepStart`, a timeout |
-| `empty-result` - no text and no successful tool call | refused credentials (401 / 403): the run fails as before |
+| `empty-result` - no text and no successful tool call | refused credentials (401 / 403): the run fails |
 | `tool-arguments` - the same tool got arguments that did not parse twice, and never a good call after | a rate limit (429): that is for retry and backoff |
 | `output-cut` - the output cap cut the answer (`finishReason: 'length'`) | a spent budget (`limits`, `maxToolCalls`) |
 | `error` - the model call failed (after `llmMaxRetries`) | a tool the user or the approval policy denied; a tool that failed for its own reasons (the replanner's business) |
@@ -2314,7 +2311,7 @@ interface IDecisionModel {
 | an error (the API is down, a 429, a refusal, a blocked input) | the ordinary model call runs (`'error'`) |
 | `revise`, at the replanner | the replanner runs (`'needs-model'`): a revised plan is text, which a decision model does not write |
 
-"The ordinary model call runs" means exactly that: the same request as without a decision model, byte for byte (`tests/decision.test.ts` compares them). A stop of the run is still a stop.
+"The ordinary model call runs" means exactly that: the same request as without a decision model, byte for byte. A stop of the run is still a stop.
 
 **Where it is asked.**
 
@@ -2322,10 +2319,10 @@ interface IDecisionModel {
 - **A pipeline node's route** (`decision.route`, default on). A node with two or more `routes` asks the decision model of *that node's agent config* which label its answer takes, with each route's `description`. A confident label is the route and the route call is not made. A choice question always spreads its probability over the labels, even when none fits, so "none of them" (which lets an `otherwise` edge fire) can only come from the fallback: keep the threshold high where that matters.
 - **The triage of `planning: 'auto'`** (`decision.triage`, default on). Before a run starts, the decision model is asked *direct / plan* (`TRIAGE_OPTIONS`, `triageQuestion(context)`): a confident `direct` starts the run on one direct step, a confident `plan` calls the planner, and the language model's triage call is not made. See [Deciding per request](#deciding-per-request-planning-auto).
 
-Not wired, on purpose, yet: the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
+Not asked of it: the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
 
 **Events and usage.** Every question emits one `decision` event: `point` (`'replan'` | `'route'` | `'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (why it fell back), `error?`, `durationMs`, `model?`. A replanner decision the decision model made is a `replan.decision` with `cause: 'decision-model'` and its `confidence`. Usage is counted without pretending a call is a token: each question is a `usage` event of phase `'decision'` whose `usage.decisionCalls` is `1` and whose token fields are what the API reported (zero when it reported nothing - nothing is estimated). `result.usage.decisionCalls` / `agent.usage.decisionCalls` are the totals; the field is absent when no decision model was called. Reported tokens count against `limits` like any others.
 
-**Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing (`tests/decision.test.ts` runs exactly that). The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set.
+**Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing. The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set.
 
-**What exists (checked 2026-12-08, from the vendors' own documentation and the AI SDK's).** Google's *Decisions API* (`POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1`, Gemini Developer API v1beta only; [docs](https://aistudio.google.com/docs/decisions-api)); OpenAI's *Decisions API* (`POST https://api.openai.com/v1/decisions`, `Authorization: Bearer`, "Only `gpt-6-luna` is supported", choice answers with `confidence` and `probabilities`; [reference](https://developers.openai.com/api/reference/resources/decisions/methods/create)); OpenRouter's (`POST https://openrouter.ai/api/alpha/decisions`, "Alpha: the shape may change", `state` + `questions` with `criteria`, example model `typesafe/jev-1.13`; [reference](https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request)); TypeSafe's *System One* for Jev (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`; [docs](https://docs.typesafe.ai)). Choice answers carry a probability per option. The AI SDK speaks to all of them through `experimental_decide` ([AI SDK: Decisions](https://ai-sdk.dev/docs/ai-sdk-core/decisions); OpenRouter's provider 3.1 calls it `evaluationModel`, which the spec adapts), so there is no HTTP client of ours to maintain for a vendor API. That AI SDK API is marked experimental and may change in a patch release.
+**What exists.** Google's *Decisions API* (`POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1`, Gemini Developer API v1beta only; [docs](https://aistudio.google.com/docs/decisions-api)); OpenAI's *Decisions API* (`POST https://api.openai.com/v1/decisions`, `Authorization: Bearer`, "Only `gpt-6-luna` is supported", choice answers with `confidence` and `probabilities`; [reference](https://developers.openai.com/api/reference/resources/decisions/methods/create)); OpenRouter's (`POST https://openrouter.ai/api/alpha/decisions`, "Alpha: the shape may change", `state` + `questions` with `criteria`, example model `typesafe/jev-1.13`; [reference](https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request)); TypeSafe's *System One* for Jev (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`; [docs](https://docs.typesafe.ai)). Choice answers carry a probability per option. The AI SDK speaks to all of them through `experimental_decide` ([AI SDK: Decisions](https://ai-sdk.dev/docs/ai-sdk-core/decisions); OpenRouter's provider 3.1 calls it `evaluationModel`, which the spec adapts). That AI SDK API is marked experimental and may change in a patch release.

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { discPng, makePdf } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
 
 /**
@@ -161,10 +162,9 @@ test('a 13 MB photo is made smaller on attach and sent - not refused: the note s
   expect(width / height).toBeCloseTo(4 / 3, 2)
   // The workspace keeps what was sent.
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toHaveText([
-    '/attachments/IMG_2041.jpg',
-    '/attachments/IMG_2042.jpg',
-  ])
+  await expect
+    .poll(() => filePaths(page))
+    .toEqual(['/attachments/IMG_2041.jpg', '/attachments/IMG_2042.jpg'])
 })
 
 test('the original of a picture past its bounds is refused in words before anything decodes it: over 50 MB, over 200 megapixels', async ({
@@ -244,7 +244,7 @@ test('a PDF over the 10 MB cap is read as Markdown and sent - not refused; its t
     'Q3_report.pdf is larger than 10 MB, so only its text was kept on this device - the original was not saved.',
   )
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toHaveText(['/attachments/Q3_report.md'])
+  await expect.poll(() => filePaths(page)).toEqual(['/attachments/Q3_report.md'])
 })
 
 test('one message takes at most 20 pictures: of 21 added at once, 20 are kept and the 21st is said; one more later is said too', async ({

@@ -575,6 +575,19 @@ const Map<String, Object> catalogFr = {
   'subagentTools': 'outils : {names}',
   'subagentNoTools': 'aucun outil',
   'stopSubagent': 'Arrêter ce sous-agent',
+  'subagentStarting': 'démarrage',
+  'subagentStep': 'étape {place} : {step}',
+  'filesMenu': 'Autres actions sur les fichiers',
+  'filesDownloadAll': 'Tout télécharger (.zip)',
+  'filesDeleteAll': 'Supprimer tous les fichiers',
+  'filesDeleteAllConfirm':
+      'Supprimer tous les fichiers de cet appareil ? Cette action est irréversible.',
+  'filesZipTooLarge':
+      'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive dans ce navigateur. Téléchargez-les un par un.',
+  'filesZipFailed': 'L’archive n’a pas pu être créée.',
+  'filesDeleteFailed': 'Impossible de supprimer. Réessayez.',
+  'resizeHistory': 'Redimensionner le panneau des discussions',
+  'resizeFiles': 'Redimensionner le panneau des fichiers',
   'contextMeter': '{used} sur {budget} jetons',
   'contextTokenLimit':
       'Limite de jetons ({kind}) atteinte ({used}/{cap}) : l’assistant s’est arrêté plus tôt.',
@@ -696,6 +709,10 @@ const Map<String, Object> catalogFr = {
   'notebookForget': 'Oublier',
   'notebookRevision': 'révision {n}',
   'notebookFrom': 'd’après',
+  'filesNote':
+      'Les fichiers restent sur cet appareil. L’assistant peut les lire et en écrire de nouveaux.',
+  'filesZipTooLargeApp':
+      'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive. Téléchargez-les un par un.',
 };
 
 /// The plural categories of `fr` (`Intl.PluralRules`).

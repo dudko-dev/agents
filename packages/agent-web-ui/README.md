@@ -34,8 +34,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
 - **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
   a recording as a speech recognizer, reading aloud with the device's voices or a provider's.
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback; any `ChatRecordStore` of your own takes its place) and the merge of two tabs'
-  saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of earlier
-  versions (`chat-<time>-<random>`) stay valid. The list is ordered by each record's own times
+  saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
+  `chat-<time>-<random>` are valid too. The list is ordered by each record's own times
   (`byRecency`: updated, then created), never by its id. `createChatBinding` binds the chat shown
   to a HOST (its state, its address - opt-in; the chat never changes an address itself): `request`
   the chat the host names (opened when saved here, `notHere` said in words when not - nothing
@@ -59,8 +59,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   (see [Motion](#motion)) and skins switched at run time (see [Skins](#skins)).
 
 It ships no agent logic (the core does that) and draws nothing: a front end draws, this package
-says what to draw. `@dudko.dev/agent-web-react` is built on it and re-exports everything it used to
-export, so a React app keeps importing from the React package.
+says what to draw. `@dudko.dev/agent-web-react` is built on it and re-exports what it shares, so a
+React app imports from the React package.
 
 <!-- family -->
 ## The family
@@ -107,6 +107,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
+| `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
@@ -120,16 +121,14 @@ and in the light DOM answer exactly what the `document` call does.
 Every entry is ESM and CommonJS with types. The main entry never mentions the core's
 `./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser, the controller (the core's
 `createAgent`) or the MCP Apps frame - not in itself and not in a
-chunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`
-reads the built files).
+chunk it loads - so a host that uses none of them carries none of them.
 
 ### The core, loaded when needed
 
 No entry but `./pipeline` imports the core statically. A bundler that keeps one export of the core
 keeps all of its top-level code - the AI SDK, zod, the providers -, so the few values the chat
 needs of it (which media types are pictures, which text, the mark of a replayed write, the check of
-an MCP App's origins; `fileKindOf` and `mediaFamilyOf` answer with them) are copies here, held to
-the core's own by the tests. The rest goes through
+an MCP App's origins; `fileKindOf` and `mediaFamilyOf` answer with them) are copies here. The rest goes through
 `loadAgentCore()` - a dynamic `import('@dudko.dev/agent-web')`, the same module every time: the
 controller when it builds an agent (`createAgent`, the run's control, another tab's run), the
 chat history when it announces a write, `followOtherTabs` / `listenToOtherTabs` when there is a
@@ -508,7 +507,7 @@ A skin is the chat's look as a whole, switched at run time: `data-awr-skin` on t
 
 | `data-awr-skin` on the chat's root | |
 | --- | --- |
-| absent / `default` | The look above, exactly as it was |
+| absent / `default` | The look above |
 | `glass` | Liquid glass: translucent surfaces that blur what is behind them, over a soft backdrop |
 | any other name | Yours: your CSS brings its rules (below) |
 
@@ -526,16 +525,15 @@ question cards turn translucent (`backdrop-filter: blur() saturate()`), with a s
 inset highlight) and a soft shadow, over a soft backdrop behind the chat; light and dark, by the
 theme. It is held to:
 
-- **Clear and readable.** The main surface lets half of the backdrop through (the tests hold it at
-  60% opacity or less), and every text colour of the skin over every fill of the skin, composited
-  over every part of the skin's own backdrop (its canvas and tints), is WCAG AA (4.5:1). The tests
-  compute it from the sheet, and in a browser from the chat as drawn. A host that puts its own
+- **Clear and readable.** The main surface lets half of the backdrop through (60% opacity or
+  less), and every text colour of the skin over every fill of the skin, composited
+  over every part of the skin's own backdrop (its canvas and tints), is WCAG AA (4.5:1). A host that puts its own
   picture behind the chat (`--awr-glass-backdrop`) checks the contrast over that picture itself, or
   raises the fills.
-- **One layer of blur.** A glass surface inside another one is not blurred (a menu inside the
-  message box gets a stronger fill instead): phones pay for every blurred layer. The header and
-  the message box carry their glass on a `::before` - a `backdrop-filter` on them would become the
-  containing block of the fixed menus inside.
+- **One layer of blur.** A glass surface inside another one is not blurred (it gets a stronger
+  fill instead): phones pay for every blurred layer. The header and the message box carry their
+  glass on a `::before` - a `backdrop-filter` on them would become the containing block of the
+  fixed menus inside. Their menus lie over the transcript, so they are solid.
 - **Opaque where it should be.** Without `backdrop-filter` (`@supports`) the surfaces are solid;
   with `prefers-reduced-transparency: reduce` everything is opaque and the backdrop a plain colour;
   with `prefers-contrast: more` the same, every surface's edge drawn; with forced colours, the
@@ -695,7 +693,7 @@ It is a security boundary for a host - the text is the model's:
   it (no link kept - never every link).
 - **Linear on any text**: one pass for code spans, lookups for brackets and destinations, one
   opener stack per kind of emphasis, list nesting bounded - long runs of `*`, `_`, `[`, backticks,
-  `>`, `|` or ever-deeper lists cost what plain text does (`tests/markdown.test.ts` times them).
+  `>`, `|` or ever-deeper lists cost what plain text does.
 
 ## In your language
 
@@ -727,7 +725,7 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
   tells which it picks; `AGENT_LABEL_LOCALES` is the list. Choosing `es-419` for `es-MX` is the
   host's call: pass the tag you mean.
 - **What is not translated stays English.** The labels are an `AgentLabelsOverride`: the chat's
-  strings the app shows. What they do not cover yet (a few parts of `AgentLabels` the app does
+  strings the app shows. What they do not cover (a few parts of `AgentLabels` the app does
   not mount, and `emptyState`, which is the host's own words) falls back to `defaultLabels` once
   merged.
 - **Plurals and numbers** are the language's own: a counted phrase picks its form with
@@ -739,16 +737,12 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
   the categories of the language - with `{count}`): take a language's `catalog`, change what you
   like, or translate English's. The keys it does not read (`AgentLabelMoreKey`: words of parts
   the Flutter package draws from the same catalogs) are optional in your catalog.
-- **Machine-made, not reviewed:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) were
-  written with care but have not been read by a native speaker yet - the app marks them the same
-  way. Corrections are welcome. The other 30 are reviewed.
+- **Machine translations:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) - the app
+  marks them so. Corrections are welcome. The other 30 are reviewed.
 
 ## Security boundaries
 
-Four parts of this package are security boundaries. Each guard has a `guard …` test here
-(`tests/files.test.ts`, `tests/apps*.test.ts`, `tests/app-prompts.test.ts`, `tests/markdown.test.ts`), the React package's
-browser tests run hostile pages and a hostile MCP App against them, and a change needs a mutation
-check.
+Four parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network

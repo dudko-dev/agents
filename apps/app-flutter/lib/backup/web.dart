@@ -26,7 +26,6 @@ import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import 'format.dart';
 import 'keys.dart';
-import 'zip_write.dart';
 
 /// The web app's format (`BACKUP_FORMAT`): its keys are bound to it too (`keys.ts`' AAD).
 const webBackupFormat = 'agent.dudko.dev/app-backup';
@@ -265,11 +264,13 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
       ) &&
       opt('autoAcross', (v) => v is bool) &&
       opt('skillsOff', (v) => v is List && v.length <= 200 && v.every((n) => str(n, 64))) &&
+      opt('selfSettingsOff', (v) => v is List && v.length <= 50 && v.every((n) => str(n, 64))) &&
       [
         'memory',
         'subagents',
         'runJs',
         'runSql',
+        'selfSettings',
         'workspace',
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('thinking', (v) => str(v, 16));
@@ -380,13 +381,14 @@ Part<Map<String, Object?>> webSettings(
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
-    'runJs', 'runSql', 'workspace',
+    'runJs', 'runSql', 'workspace', 'selfSettings',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }
   if (flag('subagents') case final v?) out['helpers'] = v;
   if (flag('memory') case final v?) out['learning'] = v;
   if (text('pictures') case final v?) out['pictures'] = v;
+  if (s['selfSettingsOff'] case final List<Object?> v) out['selfSettingsOff'] = v;
 
   // A capability's provider and model: the web's role and its `{ provider, id }`.
   void capability(String roleName, String modelKey, String providerOut, String modelOut) {

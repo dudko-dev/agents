@@ -504,7 +504,7 @@ class StepList extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Expanded(
-            child: Text(s.step.description, style: t.text(weight: FontWeight.w500)),
+            child: Text(plainText(s.step.description), style: t.text(weight: FontWeight.w500)),
           ),
         ],
       ),

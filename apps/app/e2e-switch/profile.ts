@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test'
 import { decryptKeys } from '../src/backup/keys.ts'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
 import { expect } from '../e2e/test.ts'
+import { fileButton, listedFiles } from '../e2e/listed.ts'
 import { answers, box, saved } from './app.ts'
 
 export const PASSPHRASE = 'violet anchor ninety glass'
@@ -291,10 +292,10 @@ export const screens = async (page: Page) => {
   const files = page.locator('.awr-filelist__path')
   if ((await files.count()) === 0) await page.getByRole('button', { name: 'Show files' }).click()
   await expect(files.first()).toBeVisible()
-  out['files'] = still(await page.locator('.awr-filelist').innerText())
-  await page.locator('.awr-filelist__open').filter({ hasText: '/uploads/notes.md' }).click()
-  await expect(page.locator('.awr-filespanel')).toContainText('mulch')
-  out['file preview'] = still(await page.locator('.awr-filespanel').innerText())
+  out['files'] = await listedFiles(page)
+  await fileButton(page, '/uploads/notes.md').click()
+  await expect(page.locator('.awr-filepreview')).toContainText('mulch')
+  out['file preview'] = still(await page.locator('.awr-filepreview').innerText())
 
   await page.getByRole('button', { name: 'Settings' }).click()
   for (const tab of SCREENS) {

@@ -358,13 +358,13 @@ a tokenizer that packs tighter (OpenAI, Gemini) starts a little earlier still. R
 window is its own and the threshold follows it (never past 95% of it).
 
 **What the summariser is shown** is the newest part of what is being folded that fits 60% of the
-window (it used to be the last 48 000 characters, whatever the window).
+window.
 
 Each compaction emits `context.compacted { scope, beforeTokens, afterTokens }`
 (`scope`: `'history' | 'trace' | 'tool-results'`) and, when a model summarised,
 a `usage` event with phase `'compact'`. Without `compaction` (and without a
 local model, see below), the legacy `compressAfterChars` post-run compression
-applies as before.
+applies.
 
 ### The model's window is a hard limit
 
@@ -449,7 +449,7 @@ if (why?.kind === 'context-window') show(`Too long for ${why.model}: start a new
 - tools keep **declaration order** (hosts merge their tool sets in a fixed
   order, `useMcpServers` in list order), so the tool list — the head of every
   cached prefix — is identical from run to run, without reordering what a server
-  declared: small models were measured to depend on that order.
+  declared: small models can depend on that order.
 
 Cache reads/writes show up as `usage.cachedInputTokens` / `cacheWriteTokens`.
 `promptCaching: false` sends plain system strings.
@@ -550,8 +550,8 @@ What happens, in order:
 
 1. **Negotiation.** With `skills` (`true`, or `{ consent, dynamic }`) and a `protocol` that may speak 2026-07-28 (`'auto'`,
    `'modern'`), the client declares `io.modelcontextprotocol/skills: {}` among its
-   `extensions`. Without the flag - the default - nothing is declared and the wire is what it
-   always was. On `'legacy'` (or no `protocol`) nothing is declared either and a `warn` line says
+   `extensions`. Without the flag - the default - nothing is declared and the wire carries
+   nothing of skills. On `'legacy'` (or no `protocol`) nothing is declared either and a `warn` line says
    why; a connection that negotiated a 2025 revision asks for no skills. The skills methods are
    called only if the server declared the extension (`server/discover`).
 2. **Listing** (`skills/list`, every page). Each entry is checked before anything of it is read:
@@ -606,7 +606,7 @@ What happens, in order:
      life; a yes holds while its entry is the same (bound to the server, the URI and every file's
      digest - `mcpSkillGrantKey` - so a skill the server changed is asked about again);
    - `'ask'` - asked in every run that loads it ("Always for this server" still holds);
-   - `'never'` - never asked: what the extension did before, for a server the host vetted.
+   - `'never'` - never asked, for a server the host vetted.
    A **nested** skill (its `SKILL.md` inside another listed or known skill's directory) is asked
    about on its own: its enclosing skill's yes does not cover it, nor does "Always for this
    server". Nothing is kept on disk: grants last as long as the agent (helpers share them).
@@ -650,7 +650,7 @@ What happens, in order:
    instructions, in one of its skills, in a tool result. `load_skill` then takes
    `{ server, uri }` instead of `{ name }`, and its description says so and names the servers
    (`mcpSkillLoadByUriNote`; it is fixed when the agent is built, so the prompt stays run-stable;
-   without a server whose skills are on, the tool is what it always was). Before any request, the
+   without a server whose skills are on, the tool takes a name only). Before any request, the
    URI must be a `skill://` URI of a `SKILL.md` in a named directory (`mcpSkillUriRefusal`: no
    other scheme - a URI the model hands over came from third-party text - no space, nothing
    invisible, ≤ `MCP_SKILL_URI_MAX_CHARS`, 512), `server` must be one whose `skills` are on (by its
@@ -1034,12 +1034,12 @@ serialized as a text block for older clients. The model gets it **once**:
 
 | The server sent | The model (and the trace) gets |
 | --- | --- |
-| `content` only | what it always did: the text, or the list of parts |
+| `content` only | the text, or the list of parts |
 | `structuredContent` + the same JSON as text | the structured value, as JSON |
 | `structuredContent` + other content (a sentence, an image) | `{ structuredContent, content }` — a text part is dropped only when it parses to exactly the structured value |
-| `isError: true` | a thrown tool error with the text of `content`, as before |
+| `isError: true` | a thrown tool error with the text of `content` |
 
-Image and other non-text parts pass through as before, and `compaction.maxToolOutputChars` caps
+Image and other non-text parts pass through as they are, and `compaction.maxToolOutputChars` caps
 the result whatever its shape — in native and in prompted tool mode alike.
 
 **A result that breaks its `outputSchema`.** `structuredContent` is validated against the schema
@@ -1050,7 +1050,7 @@ or draft-06 in `$schema`). It may not match, and a tool that declares a schema m
 The connector does **not** turn that into a failed call: the call ran on the server, and a tool
 the model is told failed is a tool it calls again — a second write. The result is passed on with a
 note instead (`{ note, structuredContent?, content? }`) and a `warn` line goes to `onLog`. A
-request that really failed (network, protocol, abort) is a failed tool call as before — never a
+request that really failed (network, protocol, abort) is a failed tool call — never a
 crashed run.
 
 A tool whose `outputSchema` cannot be compiled at all (a `$schema` the validator does not know)
@@ -1088,13 +1088,13 @@ backoff Streamable HTTP's `reconnection` describes - the same option and default
 30 000 ms, `maxRetries` 5. A new stream is a new session: the handshake (`initialize`) and the
 listing run again, and the mounted tool names stay as they are; when the new listing differs
 from the one the tools were mounted from, the tools-changed callback fires as it does for
-`notifications/tools/list_changed` (the refresh is yours, as ever). A call that was in flight when
+`notifications/tools/list_changed` (the refresh is yours to make). A call that was in flight when
 the stream dropped fails with `McpSseUnavailableError` (`reason: 'dropped'`) and is **never sent
 again** - a tool call is not idempotent, and whether the server ran it is unknown. A call made
 while the connector reconnects waits for it, at most the server's connect deadline
 (`connectTimeoutMs`, 30 s by default), and then fails (`'reconnecting'`). After `maxRetries` failed
 attempts the server is given up on: an `error` line in the log, and every call fails (`'down'`)
-until you connect it again (a new connection works as it always did). Each drop and each failed
+until you connect it again. Each drop and each failed
 attempt is a `warn` line in the log, the reconnection an `info` one; nothing is tried after
 `close()`.
 
@@ -1103,7 +1103,7 @@ attempt is a `warn` line in the log, the reconnection an `info` one; nothing is 
 `McpHttpServerConfig.protocol` is `'legacy'` (default), `'auto'` or `'modern'`; any other value
 fails that server with `protocol must be 'legacy', 'auto' or 'modern'`. It maps to the SDK's
 `versionNegotiation`: nothing at all for `'legacy'`, `{ mode: 'auto' }`, and a pin to `2026-07-28`
-for `'modern'` (so `'modern'` stays on the revision this package is tested against when the SDK
+for `'modern'` (so `'modern'` stays on that revision when the SDK
 learns a newer one, while `'auto'` takes the newest the SDK and the server share). The Node
 sibling has the same field with the same meaning.
 
@@ -1144,7 +1144,7 @@ Both errors come in one exchange, not after a timeout. `ConnectedMcp.protocols` 
     result) or closed by the server with its result, and an attempt that failed for a passing
     reason: a 5xx, a 429, an acknowledgement that did not come in 10 s, a network error, the
     SDK server's `-32603` "Subscription limit reached". A first attempt at connect that fails
-    that way is retried too (the connect itself goes on, as before).
+    that way is retried too (the connect itself goes on).
   - **What is final.** 401 / 403 (the OAuth flow's to fix: an `authProvider` already had its
     refresh-and-retry), 404 / 405 / `-32601` (the server does not offer the method), `-32602`,
     a client that is not connected, and an acknowledgement without `toolsListChanged` (`info`,
@@ -1194,11 +1194,10 @@ const mcp = await connectMcpHttp(servers, {
 const agent = await createAgent({ model, tools: mcp.tools })
 ```
 
-**Off by default; off = the same wire.** Without `onElicitation` no capability is declared, so a
-server cannot ask (a 2026-07-28 server refuses such a tool with `-32021`; one that answers
-`input_required` anyway gets the error it always got), and every request - method, headers,
-body - is what it was: `tests/mcp-elicitation.test.ts` compares the session with the fixture
-recorded before the option existed. `elicitation` without a callback changes nothing. Turning it
+**Off by default.** Without `onElicitation` no capability is declared, so a server cannot ask (a
+2026-07-28 server refuses such a tool with `-32021`; one that answers `input_required` anyway gets
+the `input_required` error), and nothing is added to any request. `elicitation` without a callback
+changes nothing. Turning it
 on adds a capability to `initialize` (2025) or to each request's `_meta` (2026-07-28) and **no
 request header**.
 
@@ -1230,7 +1229,7 @@ is not flat (a nested object, a list of objects, a type union), has an unknown f
 the callback being called**. `normalizeMcpElicitationSchema` and `validateMcpElicitationContent`
 are exported from `./mcp` for a UI that wants to check a form before submitting it.
 
-**Guards** (each has a test and a mutation check; the rationale is in
+**Guards** (the rationale is in
 [security.md](security.md#mcp-elicitation-a-server-asks-the-user-in-the-middle-of-a-tool-call)):
 
 - The server's text is cleaned (control, zero-width and bidi-override characters removed) and
@@ -1593,7 +1592,7 @@ new BrowserOAuthProvider({
 - **The issuer stamp**: the SDK puts an `issuer` field on the registration and
   the tokens it hands over; they are stored as they are. Values stamped for
   another authorization server read as absent (a clean new authorization);
-  values with no stamp (older versions) are used and stamped on first use.
+  values with no stamp are used and stamped on first use.
 - **`403 insufficient_scope`** fails the tool call with `Insufficient scope:
   required "<scope>"` and starts no authorization (the transport runs with
   `onInsufficientScope: 'throw'` for any provider that has a `redirectUrl`).
@@ -1714,8 +1713,6 @@ createEnterpriseOAuthProvider({
   assertion, secret and key is cut out. A refusal is not retried.
 - **Not supported**: SAML assertions, a refresh token as the subject token,
   DPoP-bound ID-JAGs, `client_secret_jwt`.
-- Verified against a test identity provider (the Node package's
-  `tests/mcp-enterprise-oauth.test.ts`), not a commercial one.
 
 The Node package has the same options and functions (`createNodeOAuthProvider`,
 `createEnterpriseOAuthProvider`; `store` there is `storage` here).
@@ -1817,7 +1814,7 @@ const researcher = createSubagentTool({
   arbitrary model, so cost stays in the host's hands. An unknown name is a tool
   error the model can correct, raised before any child starts or is announced.
 - `subagent.start` carries `profile` when one was chosen. Child tokens are
-  charged to the parent as always, whichever profile ran.
+  charged to the parent, whichever profile ran.
 - The child's context is still just `task`. A different context means a profile
   that changes `systemPrompt`, `skills` or `tools` — the parent cannot hand a
   child more of its own conversation.
@@ -1843,7 +1840,7 @@ It mounts one tool, `spawn_subagent({ task, role?, tools? })`. The helper runs t
 capped like any tool result (`compaction.maxToolOutputChars`). Several calls in one model step
 run in parallel. It works in both tool modes (a prompted model sees it in the catalogue with its
 parameters). **Off by default**: without the switch the tool does not exist and every prompt,
-tool list and call is byte for byte what it was. With it on, the tool's description and a short
+tool list and call carries nothing of helpers. With it on, the tool's description and a short
 `HELPERS:` section in the planner's and the executor's system prompts (run-stable, so the cached
 prefix does not move) say when a helper pays - independent sub-tasks, long reading whose
 conclusion is all that is needed - and that it spends this run's budget.
@@ -1854,7 +1851,7 @@ agent's own pieces - nothing is resolved from a spec again:
 | | What a helper gets |
 | --- | --- |
 | Tools | A subset of the caller's tool **objects**, by name. A name the caller does not have - never passed, filtered by `availableTools` / `excludedTools`, or not handed down to this helper - is **refused** with a message, not dropped. Without `tools`: the caller's read-only tools (`defaultTools: 'all'` makes it all of them); `tools: []` is a helper that only reasons. |
-| MCP tools, `egress`, `search`, `sandbox`, the file system | Nothing of its own. `web_fetch`, `web_search`, `run_js`, the file tools and every MCP tool are the caller's objects, so they reach exactly what they reach in the caller: the same egress policy, the same search credential, the same server connection, the same `VirtualFileSystem` namespace. A helper given `run_js` gets the sandbox's prompt notes too - and with them what `run_js` can do in the caller, the workspace binding included (its `fs` calls pass the gate under the file tools' names, as always). |
+| MCP tools, `egress`, `search`, `sandbox`, the file system | Nothing of its own. `web_fetch`, `web_search`, `run_js`, the file tools and every MCP tool are the caller's objects, so they reach exactly what they reach in the caller: the same egress policy, the same search credential, the same server connection, the same `VirtualFileSystem` namespace. A helper given `run_js` gets the sandbox's prompt notes too - and with them what `run_js` can do in the caller, the workspace binding included (its `fs` calls pass the gate under the file tools' names). |
 | Models | The caller's resolved model **objects**: planner, executor, synthesizer and the `executorTiers` (a helper's planner rates its steps, and they run on the same tier models, with the same escalation rules). A loaded WebLLM engine is shared, not loaded again. |
 | Consent | The **same** state: the mode as it is at the moment of each call (a mode you switch mid-run applies to a helper's next call), the same `rules`, the same "always allow" choices. A helper's write under `ask-writes` asks the same `onRequest`, with `subagent: { id, depth }` on the request and on `tool.approval-requested`. Starting a helper is itself not a write (so `ask-writes` and `read-only` let it through and still ask about / refuse what the helper does); `ask-all` asks about it, and a rule on `spawn_subagent` applies. |
 | System prompt | The host's (`systemPrompt`, `prompts`, `describeState`), unchanged. `role` is model-written text: it is put in front of the task, under a line that says where it came from - never in the system prompt. |
@@ -1866,7 +1863,7 @@ There is no parameter for a model, a provider, a limit, a timeout or a consent m
 input schema is `task`, `role`, `tools` (`additionalProperties: false`), and a call with any
 other key is refused, not quietly cleaned.
 
-**Limits.** Each has a default and a test.
+**Limits.** Each has a default.
 
 | Setting | Default | What it bounds |
 | --- | --- | --- |
@@ -1928,7 +1925,7 @@ passes through on the way up adds a level, and the first one puts its own `id` i
 (`adoptSubagentEvent`, exported). So at the top of the stream every start carries its true
 parent and depth whatever is below it - static or dynamic, in-process or a worker. Events a
 [pipeline](#pipelines-a-graph-of-agents) forwards from a node get that node's `nodeId` /
-`visit` on the outermost event, as always, so a pipeline node's subagents are a tree under that
+`visit` on the outermost event, so a pipeline node's subagents are a tree under that
 node.
 
 ```ts
@@ -1959,10 +1956,8 @@ const agent = await createAgent({
 })
 ```
 
-**Off unless `light` or `strong` is set.** Without tiers nothing changes: the plan schema, the
-prompts and the calls are exactly what they were (`tests/model-tiers.test.ts` compares them, on
-the native and on the prompted path, with a recording made before the feature existed).
-`executorTiers.standard` alone only replaces the executor's model.
+**Off unless `light` or `strong` is set.** Without them the plan schema, the prompts and the calls
+carry nothing about tiers. `executorTiers.standard` alone only replaces the executor's model.
 
 **Routing.** With tiers on, the planner rates every step `low`, `medium` or `high` and the
 executor runs it on `light` / `standard` / `strong`. On the native path the rating is an optional
@@ -2007,8 +2002,7 @@ false` turns it off; without tiers it does nothing.
 | `output-cut` - the output cap cut the answer | a spent budget (`limits`, `maxToolCalls`) |
 | `error` - the model call failed | a tool the user or the consent policy denied; a timeout; attachments the model cannot take; a tool that failed for its own reasons |
 
-What is not escalated is handled as it always was: the step is recorded as blocked and the
-replanner decides.
+A step that is not escalated is recorded as blocked, and the replanner decides.
 
 **Side effects.** An escalated attempt *continues* the step. It is shown, in its user prompt
 (whatever `prompts.executor` you supplied), every tool call the earlier attempt made with its
@@ -2089,7 +2083,7 @@ interface IDecisionModel {
 }
 ```
 
-**CORS decides what works from a page** (checked with an unauthenticated preflight from `Origin: https://agent.dudko.dev`, `Access-Control-Request-Method: POST`, on 2026-12-08):
+**CORS decides what works from a page**:
 
 | API | From a page |
 |---|---|
@@ -2109,7 +2103,7 @@ interface IDecisionModel {
 | an error (the API is down, a 429, a refusal, a blocked input) | the ordinary model call runs (`'error'`) |
 | `revise`, at the replanner | the replanner runs (`'needs-model'`): a revised plan is text, which a decision model does not write |
 
-"The ordinary model call runs" means exactly that: the same request as without a decision model, byte for byte (`tests/decision.test.ts` compares them). A stop of the run is still a stop.
+"The ordinary model call runs" means exactly that: the same request as without a decision model, byte for byte. A stop of the run is still a stop.
 
 **Where it is asked.**
 
@@ -2117,13 +2111,13 @@ interface IDecisionModel {
 - **A pipeline node's route** (`decision.route`, default on). A node with two or more `routes` asks the decision model of *that node's agent config* which label its answer takes, with each route's `description`. A confident label is the route and the route call is not made. A choice question always spreads its probability over the labels, even when none fits, so "none of them" (which lets an `otherwise` edge fire) can only come from the fallback: keep the threshold high where that matters.
 - **The triage of `planning: 'auto'`** (`decision.triage`, default on). Before a run starts, the decision model is asked *direct / plan* (`TRIAGE_OPTIONS`, `triageQuestion(context)`): a confident `direct` starts the run on one direct step, a confident `plan` calls the planner, and the language model's triage call is not made. See [Deciding per request](#deciding-per-request-planning-auto).
 
-Not wired, on purpose, yet: the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
+Not asked of it: the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
 
 **Events and usage.** Every question emits one `decision` event: `point` (`'replan'` | `'route'` | `'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (why it fell back), `error?`, `durationMs`, `model?`. A replanner decision the decision model made is a `replan.decision` with its `confidence` set and its `confidence`. Usage is counted without pretending a call is a token: each question is a `usage` event of phase `'decision'` whose `usage.decisionCalls` is `1` and whose token fields are what the API reported (zero when it reported nothing - nothing is estimated). `result.usage.decisionCalls` / `agent.usage.decisionCalls` are the totals; the field is absent when no decision model was called. Reported tokens count against `limits` like any others.
 
-**Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing (`tests/decision.test.ts` runs exactly that). The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set. See [security.md](security.md#decision-models).
+**Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing. The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set. See [security.md](security.md#decision-models).
 
-**What exists (checked 2026-12-08, from the vendors' own documentation and the AI SDK's).**
+**What exists.**
 
 - **Google** - the *Decisions API*: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1` (Gemini Developer API v1beta only, not Vertex AI; [docs](https://aistudio.google.com/docs/decisions-api), [launch post](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/)). AI SDK: `google.decisionModel('gemini-decision-1')`.
 - **OpenAI** - the *Decisions API*: `POST https://api.openai.com/v1/decisions`, `Authorization: Bearer`; "Only `gpt-6-luna` is supported"; choice answers carry `choice`, `confidence` and `probabilities` (`[{ value, probability }]`), any question may come back as a `refusal` ([reference](https://developers.openai.com/api/reference/resources/decisions/methods/create)). AI SDK: `openai.decisionModel('gpt-6-luna')`. Its availability status (preview, beta) is not stated on the reference page.
@@ -2344,8 +2338,8 @@ await agent.run('what does this error mean?', {
 control.send('and this one?', { context: { path: '/orders/43' } }) // replaces it, when delivered
 ```
 
-Off until a run is given one: an agent that never passes `context` sends exactly the prompts it
-always did (the golden calls), with or without `config.pageContext`.
+Off until a run is given one: the prompts of an agent that never passes `context` have nothing of
+it, with or without `config.pageContext`.
 
 - **Flat:** `{ [key]: string | number | boolean | null }`. A key at most 64 characters of letters,
   digits and `. _ : -`; a value that is not a string, a finite number or a boolean is dropped.
@@ -2538,7 +2532,7 @@ crashes). A second run of the same session, in another tab or in this one:
 | --- | --- |
 | `'wait'` (default) | waits: `session.busy` (`heldBy: 'another-tab' \| 'this-tab'`) while it waits, `session.acquired` (`waitedMs`) when it may go. Only then does it read the session's memory, so it sees the first run's turn. A stop ends the wait: `stopped`, `result.stopped`, no `run.start`, no model call |
 | `'fail'` | `run()` throws `SessionBusyError` (`sessionId`, `heldBy`) at once - only when a run holds the session (`navigator.locks.query()` shows an exclusive holder; a tab that only follows it holds nothing); nothing of the run happens |
-| `'off'` | runs at once, as before this existed: two tabs on one session write over each other's memory (the last write wins), and nothing is relayed |
+| `'off'` | runs at once: two tabs on one session write over each other's memory (the last write wins), and nothing is relayed |
 
 - The lock is taken before the run reads or writes anything of the session (a resume's checkpoint
   is read once to learn its session, and again under the lock). `session.busy` and
@@ -2547,11 +2541,9 @@ crashes). A second run of the same session, in another tab or in this one:
 - Nothing is locked without a shared memory (a `MemoryStore`, or no `memory`: each tab has its own
   sessions), with `'off'`, or where the browser has no `navigator.locks` - or refuses it (a request
   that rejects, e.g. a `SecurityError` in a sandboxed frame, is taken as "no Web Locks"): then one
-  warning per agent, and runs go as before.
-- **A change of behaviour for hosts that ran one session in several tabs:** a second run now waits
-  instead of going at once. The first time a run of an agent waits, the agent logs a warning
-  (`logger.warn`, "this run waits for it"); later waits log at `info`. `sessionLock: 'off'` keeps the
-  old behaviour.
+  warning per agent, and runs go without it.
+- The first time a run of an agent waits, the agent logs a warning (`logger.warn`, "this run waits
+  for it"); later waits log at `info`.
 - The wait has no timeout of its own: pass `signal` (e.g. `AbortSignal.timeout(ms)`) for a bound.
 - `agent.compact()` waits for the session the same way: a summary written over a run that is going
   would lose its turns. `agent.compact({ wait: false })` (or `sessionLock: 'fail'`) throws
@@ -2627,8 +2619,7 @@ watch.close()
 **The vault without the agent: `@dudko.dev/agent-web/secrets`.** The main entry loads the whole agent
 (`ai`, `zod`, its prompts and schemas): a page that only stores, lists or reads the user's keys - an
 onboarding screen, a settings form, an app's first script - imports the secrets from this entry,
-which loads `idb` and the vault's own few files (`tests/secrets-entry.test.ts` checks the built
-graph):
+which loads `idb` and the vault's own few files:
 
 ```ts
 import { VaultCredentialStore, IndexedDBVault } from '@dudko.dev/agent-web/secrets'
@@ -2780,36 +2771,32 @@ One search is **one extra model call**: `POST /v1beta/models/<model>:generateCon
 built-in `google_search` tool, a fixed instruction ("search, then report what the sources say in
 a few sentences") and the query - **nothing of the conversation**. Google runs the search, the
 model writes a short answer, and the API returns the sources it used (`groundingMetadata`). The
-Gemini API answers a page directly (its preflight allows the `x-goog-api-key` header; checked
-2026-11-26). A key in a page is a key its user can read: it must be *the user's own* (BYOK), or
+Gemini API answers a page directly (its preflight allows the `x-goog-api-key` header). A key in a page is a key its user can read: it must be *the user's own* (BYOK), or
 the call goes through your gateway (`baseURL`).
 
 - **Why a separate call.** The Gemini API refuses a request that carries both its built-in search
-  and function declarations (measured 2026-11-26 on `gemini-2.5-flash-lite`: HTTP 400 *"Built-in
-  tools ({google_search}) and Function Calling cannot be combined in the same request"*), and an
-  agent's every step carries function declarations. So the agent cannot switch on the model's own
+  and function declarations (HTTP 400 *"Built-in tools ({google_search}) and Function Calling
+  cannot be combined in the same request"*), and an agent's every step carries function declarations. So the agent cannot switch on the model's own
   search; it asks for it in a call of its own - which also works when the agent itself runs on
   another model, a local one included.
 - **It spends model tokens.** The grounding call is billed like any `generateContent` call. What
   the API reports (`usageMetadata`: prompt + tool-use prompt tokens as input, answer + thinking
   tokens as output) is a `usage` event of phase `'search'` and counts in `result.usage`,
-  `agent.usage`, `sessionUsage` and against `limits`. Measured: 135-300 tokens per search on
-  `gemini-2.5-flash-lite`. The answer is capped at 1024 output tokens. A failed call (a quota, a
+  `agent.usage`, `sessionUsage` and against `limits`. A search takes a few hundred tokens. The
+  answer is capped at 1024 output tokens. A failed call (a quota, a
   wrong key) reports no usage and counts none. Nothing is retried.
-- **Which models answer a free-tier key.** Measured on 2026-11-26 with five free-tier Google AI
-  Studio keys: `gemini-2.5-flash-lite` and `gemini-2.5-flash` answered with grounding on three of
-  them and **HTTP 404 on the two newest accounts** (*"no longer available to new users"*);
-  `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.8-flash` and
-  `gemini-flash-lite-latest` answered **HTTP 429** on every key (whether grounding has no free
-  quota there or the day's quota was spent is not known). The default is the cheapest one that
-  worked, `gemini-2.5-flash-lite`; on a key it does not serve, set `model`. Quotas are Google's
-  and change - an error names the model and says which of the two happened. The free tier that did answer allowed **20 requests a day per model and key** (the API's own error: `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, limit 20) - every search is one of them, and so is every call of an agent that runs on the same model and key.
+- **Which models answer a free-tier key.** The default is `gemini-2.5-flash-lite`. Google does not
+  serve every model to every key: a new account can get **HTTP 404** (*"no longer available to new
+  users"*) and a model with no free quota left **HTTP 429**; set `model` then. Quotas are Google's
+  and change - an error names the model and says which of the two happened. A free-tier quota is a
+  small number of requests a day per model and key
+  (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`) - every search is one of them, and so is
+  every call of an agent that runs on the same model and key.
 - **Result URLs are Google redirect links**, not the pages' own addresses:
   `https://vertexaisearch.cloud.google.com/grounding-api-redirect/<token>`, which answers `302`
   to the page. The API gives no other address; the `title` is the site's name as Google reports
   it (`nodejs.org`). The agent **does not resolve the links**. What follows from that here:
-  - **A page cannot read through them.** The redirect host sends no CORS headers (checked
-    2026-11-26), so `web_fetch` from a page fails on such a link whatever `egress` says. It opens
+  - **A page cannot read through them.** The redirect host sends no CORS headers, so `web_fetch` from a page fails on such a link whatever `egress` says. It opens
     one only with `egress.followRedirects: true` **and** an `egress.fetch` of yours that goes
     through a server (a gateway with a safe fetch, which can judge each hop). Unless both are
     set, the tool's description tells the model it has no tool to open the links: the results are
@@ -2842,8 +2829,8 @@ that allows cross-origin requests, and that decides which of them work from a pa
 
 | API | request | cross-origin from a page? |
 |---|---|---|
-| Tavily | `POST https://api.tavily.com/search`, `Authorization: Bearer` ([docs](https://docs.tavily.com/documentation/api-reference/endpoint/search)) | **Yes** - its preflight answers `Access-Control-Allow-Origin: *` and allows the `authorization` header (checked 2026-11; not a documented promise). |
-| Brave | `GET https://api.search.brave.com/res/v1/web/search`, `X-Subscription-Token` ([docs](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)) | **No** - the API answers a preflight with 405 and no CORS headers (checked 2026-11). Call a gateway of yours that adds the key, or use the Node package. |
+| Tavily | `POST https://api.tavily.com/search`, `Authorization: Bearer` ([docs](https://docs.tavily.com/documentation/api-reference/endpoint/search)) | **Yes** - its preflight answers `Access-Control-Allow-Origin: *` and allows the `authorization` header (not a documented promise). |
+| Brave | `GET https://api.search.brave.com/res/v1/web/search`, `X-Subscription-Token` ([docs](https://api-dashboard.search.brave.com/app/documentation/web-search/get-started)) | **No** - the API answers a preflight with 405 and no CORS headers. Call a gateway of yours that adds the key, or use the Node package. |
 | SearXNG | `GET {instance}/search?format=json`, no key ([docs](https://docs.searxng.org/dev/search_api.html)) | **Only if you make it so** - serve the instance from your page's origin or have your reverse proxy add the CORS headers. The instance must list `json` under `search.formats` (else 403). |
 
 Bind the engine's request to the API's host with `createGuardedFetch` (no cookies, no referrer,
@@ -3136,7 +3123,7 @@ endpoint, OpenRouter's as `input_references`).
 - **The bytes never reach the language model or an event**: the result and the
   `media.generated` event carry the paths and a count (`references: { used, count, paths,
   fitted? }`).
-- **Money as before**: a call with pictures is one media call and one image
+- **Money**: a call with pictures is one media call and one image
   (`mediaCalls`, `imagesGenerated`), under the same `media.maxCalls`. What an image provider
   charges for the input pictures is its own (tokens of the image prompt).
 - **What leaves**: the pictures go to the image model's provider with the prompt
@@ -3196,7 +3183,7 @@ const agent = await createAgent({
   fitted: ['/uploads/me.jpg'] }`, in the result and in `media.generated` - no bytes, no sizes.
   With the hook, the tool's description adds that a picture over 4096 px or 8 MiB is sent as a
   smaller copy and listed under `fitted`.
-- **Without the hook nothing changes**: such a picture is refused, as before.
+- **Without the hook** such a picture is refused.
 
 **`fitReferenceImage`** is the ready implementation, on the browser's own codecs (Web APIs only:
 `createImageBitmap` and `OffscreenCanvas` - it works in a page and in a worker, and answers
@@ -3213,9 +3200,8 @@ const agent = await createAgent({
   does not fit - becomes a JPEG (transparency on white), quality 0.85, 0.72, 0.6, then 0.75 of
   the size on each side, up to six sizes. Nothing that fits: `undefined`.
 - **Off the page's thread.** Decoding a Blob happens off the calling thread in Chromium and
-  Safari, but the encode (`convertToBlob`) does not: measured in headless Chromium, a 6000 x 4000
-  JPEG fitted on the page's thread was one **212 ms long task** (the encode); in a worker there
-  was **none** (the longest gap between frames 17 ms). Hence `fitReferenceInWorker(createWorker)`:
+  Safari, but the encode (`convertToBlob`) does not: a large picture fitted on the page's thread
+  blocks it for a long task (the encode), in a worker it does not. Hence `fitReferenceInWorker(createWorker)`:
   one worker per picture, the bytes transferred (not copied) both ways, the worker terminated
   when it has answered - or at once when the call's signal aborts (the time bound, a stopped
   run), so a stuck decode is stopped, not left behind. The worker is the
@@ -3241,14 +3227,14 @@ So a text-only model - a local WebLLM one included - can work with a voice memo.
 is user-supplied **data**: it travels in the user message (system prompts do not change),
 invisible characters are removed, the fence cannot be closed from inside, and at most 20 000
 characters of one transcript reach the model (the block then says it was cut). At most 4 audio
-files per run. The other attachments (images, PDFs) go on to the model exactly as before, and
+files per run. The other attachments (images, PDFs) go on to the model as they are, and
 so does an audio **link** (nothing is downloaded here). A file that claims to be audio and is
 not, or is over the size cap, ends the run with that message before a token is spent - like an
 attachment the model [cannot take](#images-pdfs-files-and-urls-in--and-models-that-cant-take-them).
 The session memory and a checkpoint keep the goal with the transcript, so the next turn and a
 [resumed run](#resuming-an-interrupted-run) have the text without the file. Without a
-`transcriptionModel` (or with `transcribeAttachments: false`) attachments are handled as they
-always were. There is no duration cap: how long a file plays is known only after a model has
+`transcriptionModel` (or with `transcribeAttachments: false`) attachments go to the model as
+they are. There is no duration cap: how long a file plays is known only after a model has
 listened to it, so the guard that works before the money is spent is the size.
 
 **Money: usage and the budget.** These calls are not token-shaped, and are not counted as
@@ -3276,9 +3262,7 @@ nothing is written.
 that model; the tool descriptions tell the model so, and not to put secrets or private data
 into them. See [security](security.md#media-generate_image-generate_speech-transcribe_audio).
 
-Not verified against a real provider in this repository's tests: they run on mock models that
-implement the SDK's interfaces. Masks (inpainting), streaming speech and live transcription are
-not wired.
+Masks (inpainting), streaming speech and live transcription are not supported.
 
 ## Running code: the sandbox
 
@@ -3471,7 +3455,7 @@ validation. It answers the same as `RegExp.test` on what it accepts.
   own cap or the one that stopped the run), the visits under way finish, and the result says which
   cap. "Go on with what is left" can keep paying for branches that cannot reach the end (a review
   that sends work back to an earlier step after the step it feeds is out of visits); `'stop'`
-  ends there. The default stays `'continue'`: a run replayed from its log must schedule as it did.
+  ends there. The default is `'continue'`.
 - **A fan-in inside a loop.** A loop that goes back to the fan-out or to any node before it
   (`a → b → join`, `a → c → d → join`, `join → a`) works: on every pass the join waits for its
   slower branch and runs once with both outputs, whatever the order of the edges. A loop that goes
@@ -3632,8 +3616,8 @@ answers of nodes that already ran (`enqueue`: an edge added from a finished node
 it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
 throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
 which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
-the same answers of runner and reviser give the same run (the determinism test runs a reviser in
-the sandbox). Without `revise` nothing changes.
+the same answers of runner and reviser give the same run. Without `revise` the definition runs as
+given.
 
 
 **A visit knows where it stands against the caps.** Each visit's input carries `maxVisits` (the
@@ -3658,8 +3642,7 @@ CommonJS, with types) with the engine and nothing else: `preparePipeline`, `runP
 `renderPipelineVisitLimits`, `renderPipelineRoutePrompt`, `matchPipelineRoute`, `PIPELINE_ROUTER_SYSTEM`, `PIPELINE_LIMITS`,
 `PipelineValidationError`, `PipelineNodeError` and every pipeline type. Its file imports nothing -
 not `ai`, `zod` or `idb`, no chunk of the package - so it loads where the main entry cannot: a
-bundled orchestrator, a workflow sandbox, anything with the language and nothing else
-(`tests/pipeline-determinism.test.ts` runs the built ESM and CommonJS files in such a sandbox).
+bundled orchestrator, a workflow sandbox, anything with the language and nothing else.
 `pickPipelineRoute` and `createPipeline` call models and stay in the main entry. It is a copy of
 the engine the main entry carries, not the same objects: an error thrown by one is not
 `instanceof` the other's class - compare `error.name`.
@@ -3671,7 +3654,7 @@ the engine the main entry carries, not the same objects: an error thrown by one 
 resources - nodes with a role, instructions, a worker, tools, MCP servers and skills; edges with
 routes; review loops with a visit cap - and the [pipeline engine](#pipelines-a-graph-of-agents) runs it. Parts
 that do not depend on each other run in parallel; a `review` node sends work back (`revise`) or on
-(`approve`). The default stays `'plan'`, byte for byte the loop it always was.
+(`approve`). The default is `'plan'`.
 
 ```ts
 const agent = await createAgent({
@@ -3813,11 +3796,10 @@ Instead of planning:
 - **Every tool.** The step gets the agent's whole tool set under every `toolSelectionStrategy` -
   under `'plan-narrowed'` too, where there is no plan to narrow by.
 
-What a plan gave, and is gone: the planner's **pick of skills** (the executor can still
-`load_skill` one), **narrowed tools**, a **`complexity` for the tiers** (the step runs on
-`standard`; escalation works as ever), and the planner's **empty plan** for a greeting - the step
-answers that too, in one call instead of two. `maxStepsPerTask` (default 4) is now the cap on the
-whole run's tool rounds: raise it.
+What only a planner gives: the **pick of skills** (the executor can still `load_skill` one),
+**narrowed tools**, a **`complexity` for the tiers** (the step runs on `standard`; escalation still
+works), and an **empty plan** for a greeting - the step answers that too, in one call instead of
+two. `maxStepsPerTask` (default 4) is then the cap on the whole run's tool rounds: raise it.
 
 What stays: the replanner (`replan`, `replanAfter` - here it may run after the step and add
 remedial steps - and a message from the user through `control.send`), `maxIterations`,
@@ -3915,7 +3897,7 @@ neither.
 | Event | Payload |
 | --- | --- |
 | `run.start` | `goal, runId?, resumed?: { completedSteps, remainingSteps }` — `runId` names the run for [`persistence`](#resuming-an-interrupted-run) |
-| `model.load` | `progress, text` — a local WebLLM model's weights downloading. In the union for hosts that forward WebLLM's `initProgressCallback`; the agent does not emit it by itself yet |
+| `model.load` | `progress, text` — a local WebLLM model's weights downloading. In the union for hosts that forward WebLLM's `initProgressCallback`; the agent does not emit it by itself |
 | `plan.thought-delta` | `delta` — the planner's thought, streamed |
 | `plan.step-added` | `step, index` — a step is coherent enough to show; the plan can still change |
 | `plan.created` | `plan` — the canonical plan |

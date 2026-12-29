@@ -15,6 +15,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -80,6 +81,7 @@ import 'pictures/device_image_line.dart';
 import 'pictures/pictures.dart';
 import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
+import 'self_settings.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
 import 'backup/keys.dart' show DeriveKey, deriveBackupKey;
@@ -334,6 +336,14 @@ class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault, plainHttpServers: plainHttpServers);
   late final _store = SettingsStore(_deps.storage.settings);
+  // The widths of the chat's side panels and the files' open folders, kept on this device.
+  ChatLayout _layout = const ChatLayout();
+
+  void _keepLayout(ChatLayout layout) {
+    setState(() => _layout = layout);
+    unawaited(_store.saveLayout(layout));
+  }
+
   // The saved chats: ONE store for the app's life. A new one in each build would be a new history
   // to the chat each frame (its list read and its chat bound again on every change while a run
   // streams).
@@ -600,6 +610,7 @@ class DemoAppState extends State<DemoApp> {
     final o = _deps.options;
     var settings = await _store.load();
     var choice = await _store.loadModel();
+    _layout = await _store.loadLayout();
     // The one server of an earlier version becomes the first of the person's servers.
     final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
     choice = moved?.choice ?? choice;
@@ -1501,8 +1512,31 @@ class DemoAppState extends State<DemoApp> {
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
-    return onDevice ? withMcp : _withSearch(withMcp);
+    final full = onDevice ? withMcp : _withSearch(withMcp);
+    // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
+    // core keeps these tools from helpers.
+    return _settings.selfSettings ? full.copyWith(tools: {...?full.tools, ..._host.tools}) : full;
   }
+
+  /// The app as the declaration reads and changes it (`self_settings.dart`).
+  late final _SelfControls _self = _SelfControls(this);
+
+  HostSettings? _hostMade;
+  String? _hostKey;
+
+  /// The tools and the card's rows: made again when the language, the skills or the tools
+  /// switched off change. Kept while the switch is off, for the lines of earlier changes.
+  HostSettings get _host {
+    final key = '$appLanguage|${_skills.rev}|${_settings.selfSettingsOff.join(',')}';
+    if (key != _hostKey) {
+      _hostKey = key;
+      _hostMade = createHostSettings(selfDeclaration(_self), off: _settings.selfSettingsOff);
+    }
+    return _hostMade!;
+  }
+
+  /// An address the add-server form is to open with (the `connect_mcp_server` action's).
+  McpPrefill? _mcpPrefill;
 
   /// The provider and model that search (null: web search is off, or nothing connected can).
   SearchChoice? get _searchChoice {
@@ -2297,6 +2331,7 @@ class DemoAppState extends State<DemoApp> {
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
+              '|self${_settings.selfSettings ? '$appLanguage/${_settings.selfSettingsOff.join(',')}' : 'off'}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
@@ -2737,14 +2772,32 @@ class DemoAppState extends State<DemoApp> {
         _open2(const (name: 'pick', provider: null));
         return;
       case 'auto' || 'across':
-        unawaited(_listings.setAuto(across: q.kind == 'across'));
+        _useAuto(across: q.kind == 'across');
       case 'model':
-        unawaited(_listings.setChatModel(q.choice!));
+        _useChatModel(q.choice!);
       default:
         return;
     }
+  }
+
+  /// Auto, or Auto across providers.
+  void _useAuto({required bool across}) {
+    unawaited(_listings.setAuto(across: across));
+    _toListed(null);
+  }
+
+  /// One model for everything.
+  void _useChatModel(RoleModel model) {
+    unawaited(_listings.setChatModel(model));
+    _toListed(model.provider);
+  }
+
+  /// The chat goes to the app's providers when it was on your own server or the device.
+  void _toListed(String? provider) {
+    final lists = _chatLists;
+    if (lists == null) return;
     if (!_model.listed || !lists.connected.contains(_inUseId(_model))) {
-      _selectModel(q.choice?.provider ?? lists.connected.first);
+      _selectModel(provider ?? lists.connected.first);
     }
   }
 
@@ -4068,6 +4121,58 @@ class DemoAppState extends State<DemoApp> {
   /// responsibility, its questions), then the package's list and form, with the app's own words
   /// for the form (`mcp.url`, `mcp.name`, `mcp.authHeaders`, `key.connect`, `mcp.empty`) in the
   /// app's language.
+  /// The "App settings" card: built in - no address, nothing to connect or delete - with the
+  /// switch of the feature and the tools one by one.
+  Widget _selfCard() => HostSettingsCard(
+    entries: selfEntries(),
+    enabled: _settings.selfSettings,
+    onEnabledChange: (on) => _update({'selfSettings': on}),
+    off: _settings.selfSettingsOff,
+    onOffChange: (name, off) => _update({
+      'selfSettingsOff': [..._settings.selfSettingsOff.where((n) => n != name), if (off) name],
+    }),
+  );
+
+  /// Settings → App and data → Tools: the same switch as the card's (one stored value), which is
+  /// on the MCP servers tab, where this leads.
+  Widget _selfLine(BuildContext context) {
+    final look = DemoLook.read(context);
+    final labels = AgentLabels.of(context);
+    return AppCard(
+      key: const ValueKey('self-settings-line'),
+      child: Gapped(
+        gap: 6,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  labels.t('hostSettingsSwitch'),
+                  style: bodyText(look).copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                labels.t(_settings.selfSettings ? 'valueOn' : 'valueOff'),
+                key: const ValueKey('self-settings-state'),
+                style: bodyText(look, color: look.muted),
+              ),
+            ],
+          ),
+          Lead(tr('self.toolsWhere')),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              key: const ValueKey('self-settings-go'),
+              label: tr('mcp.title'),
+              onPressed: () => setState(() => _tab = 'mcp'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -4075,6 +4180,10 @@ class DemoAppState extends State<DemoApp> {
     final panel = McpServersPanel(
       servers: _deps.mcp,
       showTitle: false,
+      // "App settings": the app's own card, before the person's servers.
+      builtIn: _selfCard(),
+      prefill: _mcpPrefill,
+      onPrefillUsed: () => _mcpPrefill = null,
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [
@@ -4589,7 +4698,11 @@ class DemoAppState extends State<DemoApp> {
       case 'skills':
         return [_group(SettingsGroup.skills, snapshot, remote)];
       case 'mcp':
-        return [_group(SettingsGroup.mcp, snapshot, remote)];
+        return [
+          _group(SettingsGroup.mcp, snapshot, remote),
+          // With MCP off there is no list of servers: the app's own card is still here.
+          if (!remote && !_settings.mcp) _selfCard(),
+        ];
       default:
         final current = appearanceOf(_settings);
         final platform = View.of(context).platformDispatcher.platformBrightness;
@@ -4641,6 +4754,7 @@ class DemoAppState extends State<DemoApp> {
             workspace: _settings.workspace,
             onWorkspace: (on) => _update({'workspace': on}),
           ),
+          if (!remote) _selfLine(context),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(key: _backupKey, deps: _backup),
@@ -4800,6 +4914,8 @@ class DemoAppState extends State<DemoApp> {
         onOpenLink: (href) => _openLink(href, mail: true),
         // The assistant's notes: each change a card with Undo (the app's memory cards).
         toolCardBuilder: (context, call, _) => _memoryCard(call),
+        // A change the assistant made to the app: a line with Undo.
+        hostSettings: c is RemoteAgentController ? null : _host,
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
         // one about the window or the output cap leads to that model's fine settings.
         // A search that did not run: the app's notice under the answer (`SearchFailed`).
@@ -4937,6 +5053,12 @@ class DemoAppState extends State<DemoApp> {
         // attachment goes with its message only; the pictures an answer made still show.
         showFiles: s.filesPanel && s.workspace,
         keepAttachments: s.workspace,
+        historyWidth: _layout.historyWidth,
+        filesWidth: _layout.filesWidth,
+        onHistoryWidthChange: (w) => _keepLayout(_layout.withHistoryWidth(w)),
+        onFilesWidthChange: (w) => _keepLayout(_layout.withFilesWidth(w)),
+        openFolders: _layout.openFolders,
+        onOpenFoldersChange: (folders) => _keepLayout(_layout.withOpenFolders(folders)),
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
         // MCP Apps: where the build draws them (`distribution.dart`: every build), a server's apps
@@ -4969,6 +5091,117 @@ typedef AppScreenEntry = ({String name, String? provider});
 
 /// The providers the chat may be on, their models in use and the one it is on.
 typedef ChatLists = ({List<String> connected, List<ProviderListing> listings, String operator});
+
+/// The declaration's view of the app (`self_settings.dart`): what Settings shows and calls.
+class _SelfControls implements SelfControls {
+  _SelfControls(this.app);
+  final DemoAppState app;
+
+  @override
+  DemoSettings get settings => app._settings;
+  @override
+  void update(Map<String, Object?> patch) => app._update(patch);
+
+  @override
+  List<String> get connected => app._chatLists?.connected ?? const [];
+  @override
+  List<ProviderListing> get listings => app._chatLists?.listings ?? const [];
+  @override
+  RoleModel? get chatModel => app._listings.chatModel;
+  @override
+  Map<String, RoleModel> get roleChoices => app._listings.choices;
+  @override
+  bool? get across => app._listings.across;
+  @override
+  void useAuto({required bool across}) => app._useAuto(across: across);
+  @override
+  void useChatModel(RoleModel model) => app._useChatModel(model);
+  @override
+  void chooseRole(String tier, RoleModel? model) => unawaited(app._listings.choose(tier, model));
+  @override
+  String nameOf(String provider) => app._nameOf(provider);
+
+  @override
+  List<String> get imageMakers => app._imageConnected.where(canMakeImages).toList();
+  @override
+  String? get imageMaker => resolveImageProvider(
+    enabled: true,
+    chosen: settings.imageProvider.isEmpty ? null : settings.imageProvider,
+    operator: app._ownProvider,
+    connected: app._imageConnected,
+  );
+  @override
+  bool get deviceImageReady =>
+      app._deps.pictureModel?.of(settings.deviceImageModel).status.ready ?? false;
+  @override
+  String? get searchProvider => resolveSearchProvider(
+    enabled: true,
+    chosen: settings.searchProvider.isEmpty ? null : settings.searchProvider,
+    operator: app._ownProvider,
+    connected: app._cloudConnected,
+  );
+
+  @override
+  String? get speechProvider => resolveVoiceProvider(
+    kind: 'speech',
+    chosen: settings.ttsProvider.isEmpty ? null : settings.ttsProvider,
+    operator: app._ownProvider,
+    connected: app._speechConnected,
+  );
+  @override
+  bool get playsAudio => app._deps.audioPlayer != null;
+  @override
+  bool get hasVoiceModels => app._deps.voiceModels != null;
+  @override
+  Future<List<SpeechVoice>> deviceVoices() async {
+    final engine = app._deps.speechEngine;
+    return engine == null ? const [] : await (app._deviceVoices ??= engine.voices());
+  }
+
+  @override
+  String get defaultVoiceWords => (app._deps.voiceWords ?? browserVoiceWords).defaultVoice;
+  @override
+  List<String> get skills => [
+    for (final s in builtinSkills) s.name,
+    for (final s in app._skills.skills) s.name,
+  ];
+
+  @override
+  McpServers get servers => app._deps.mcp;
+  @override
+  List<({String id, String name})> get unconnected => [
+    for (final p in app._providers)
+      if ((p.kind == ProviderKind.cloud || p.addsServer) && !app._isConnected(p))
+        (id: p.id, name: p.name),
+  ];
+  @override
+  List<({String id, String name})> get pages => [
+    for (final t in settingsTabs)
+      if (app._hasTab(t.id, false)) (id: t.id, name: t.label),
+  ];
+
+  @override
+  bool openSettings(String page) {
+    // Another page of Settings would drop what is typed there and not saved.
+    if (app._unsaved.any) return false;
+    app.openSettings(page);
+    return true;
+  }
+
+  @override
+  void openProvider(String id) {
+    final p = app._providers.where((p) => p.id == id).firstOrNull;
+    if (p != null) app._openConnect(p);
+  }
+
+  @override
+  bool openMcpForm(McpPrefill form) {
+    if (app._unsaved.any) return false;
+    app._mcpPrefill = form;
+    app.openSettings('mcp');
+    return true;
+  }
+}
 
 /// A screen of the app: it replaces the one under it at once, as the web app's screens do (no
 /// slide, no fade).

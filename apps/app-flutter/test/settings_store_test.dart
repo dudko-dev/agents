@@ -86,6 +86,34 @@ void main() {
     expect(model.customModelIds, {'own-server': 'llama3'});
   });
 
+  test(
+    'the assistant\'s switch and its tools off are kept; a list of anything else is not',
+    () async {
+      final store = SettingsStore(SembastRecords.main(db));
+      expect(DemoSettings().selfSettings, isTrue);
+      expect(DemoSettings().selfSettingsOff, isEmpty);
+      await store.save(
+        DemoSettings({
+          'selfSettings': false,
+          'selfSettingsOff': ['connect_mcp_server'],
+        }),
+      );
+      final back = await store.load();
+      expect(back.selfSettings, isFalse);
+      expect(back.selfSettingsOff, ['connect_mcp_server']);
+      for (final bad in <Object>[
+        [1],
+        [fakeKey.padRight(80, 'x')],
+        ['two words'],
+        List.generate(51, (i) => 'tool$i'),
+      ]) {
+        await store.save(DemoSettings({'selfSettingsOff': bad}));
+        expect((await store.load()).selfSettingsOff, isEmpty, reason: '$bad');
+      }
+      expect(await dump(db), isNot(contains(fakeKey)));
+    },
+  );
+
   test('only the changed, known settings are written', () async {
     await SettingsStore(SembastRecords.main(db)).save(DemoSettings({'maxIterations': 9}));
     final raw = await StoreRef<String, Object?>.main().record('settings').get(db);

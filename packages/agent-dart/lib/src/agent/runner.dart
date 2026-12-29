@@ -46,6 +46,7 @@ import '../sync/session.dart';
 import '../sync/tab.dart';
 import '../tiers.dart';
 import '../tools/approval.dart';
+import '../tools/consent_mark.dart';
 import '../tools/run_approval.dart';
 import '../tools/run_caller.dart';
 import '../tools/ask_user.dart';
@@ -1672,7 +1673,8 @@ class Agent implements HelperAgent {
           ? null
           : (jsonCopy(resumed!.orchestrator) as Map).cast<String, Object?>();
       OrchestratorResources resources() => orchestratorResources(
-        tools: baseTools,
+        // Never the tools that change the app: they are the main run's alone.
+        tools: withoutMainRunTools(baseTools),
         catalog: catalog,
         hidden: builtinNames,
         skills: [for (final s in _skills) (name: s.name, description: s.description)],
@@ -2764,7 +2766,7 @@ Future<Agent> createAgent(AgentConfig config) async {
           limits: cfg.limits,
           maxToolCalls: cfg.maxToolCalls,
           maxIterations: cfg.maxIterations,
-          tools: () => baseTools,
+          tools: () => withoutMainRunTools(baseTools),
           implicit: () => [...builtinNames],
           models: HelperModels(
             executor: executorModel,
@@ -2914,7 +2916,7 @@ Future<Agent> createAgent(AgentConfig config) async {
       limits: cfg.limits,
       maxToolCalls: cfg.maxToolCalls,
       maxIterations: cfg.maxIterations,
-      tools: () => baseTools,
+      tools: () => withoutMainRunTools(baseTools),
       implicit: () => [...builtinNames],
       models: HelperModels(
         executor: executorModel,

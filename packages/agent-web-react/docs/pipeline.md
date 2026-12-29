@@ -243,9 +243,6 @@ bar.) The bindings add no component.
 >
 ```
 
-The binding pages of the Vue, Angular and Svelte packages' browser tests run exactly this: a
-scripted run driven from the element's run bar, paused and resumed with a note.
-
 ## The reducer
 
 `pipelineStateReducer(state, action)` is pure - no React, no clock, no randomness - like
@@ -383,7 +380,7 @@ when it is out of view), `focus({ kind, id })`, `getViewport()` and `getSize()`.
 The canvas fits the graph when it first has a size, and again whenever its box changes - until
 the person pans or zooms; from then on the view is theirs.
 
-The maths is exported as plain functions, tested as they are: `screenToWorld`, `worldToScreen`,
+The maths is exported as plain functions: `screenToWorld`, `worldToScreen`,
 `panBy`, `zoomAt`, `pinchViewport`, `fitViewport`, `centerOn`, `boundsOf`, `isRectVisible`,
 `snapTo`, `snapPoint`, `rectContains`, `hitNode`, `hitEdge`, `distanceToCurve`, `inputAnchor`,
 `outputAnchor`, `edgeCurve`, `curvePath`, `curvePoint`, `readingOrder`, and the router:

@@ -199,9 +199,6 @@ export const config = {
 </form>
 ```
 
-Both examples are this package's browser tests: compiled by Svelte 5's and Svelte 4's own compiler
-and run in Chromium against a real agent (`e2e/`).
-
 ## API
 
 ### `createAgent(config, options?)`
@@ -312,8 +309,7 @@ other tabs - only while someone reads it:
   snapshot and builds nothing.
 - **Disposed a microtask after the last subscriber leaves.** The component unmounts: the run is
   aborted, its consent requests and questions are answered (denied, declined), the other-tab
-  channels are closed, the timers cleared, every listener let go. Nothing is left behind - the
-  tests count the channels, the timers and the listeners.
+  channels are closed, the timers cleared, every listener let go. Nothing is left behind.
 - **A leave and a return in the same tick keep it** (a `{#key}` block re-creating its content, a
   `get()` while nothing else reads it).
 - **A new subscriber after that gets a new controller**, from the latest config: a new agent and
@@ -336,8 +332,7 @@ unsubscribing within the same synchronous render, so the store gives the initial
 when the component hydrates. Do not call `run` on the server, and do not keep a subscription there.
 If your config needs browser APIs to be made (a `VaultCredentialStore`, `IndexedDBStore`), make it
 in the browser (`import { browser } from '$app/environment'`, or in `onMount`) - or render the chat
-client-side only. This package's tests render a component with Svelte 5's and Svelte 4's server
-renderers and check that nothing was built.
+client-side only.
 
 ## Pipelines: `createPipeline`
 
@@ -400,7 +395,7 @@ The same in Svelte 4:
 </main>
 ```
 
-(Both are this package's browser test pages, compiled at test time.) The store itself is the
+The store itself is the
 element's `controller`: given it, the element has its run bar - the request and Run / Stop, Pause /
 Resume with a note for the steps that start next ("Message to the run"), the run's status badge
 (Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each

@@ -545,6 +545,19 @@ const Map<String, Object> catalogNl = {
   'subagentTools': 'tools: {names}',
   'subagentNoTools': 'geen tools',
   'stopSubagent': 'Deze subagent stoppen',
+  'subagentStarting': 'wordt gestart',
+  'subagentStep': 'stap {place}: {step}',
+  'filesMenu': 'Meer bestandsacties',
+  'filesDownloadAll': 'Alles downloaden (.zip)',
+  'filesDeleteAll': 'Alle bestanden verwijderen',
+  'filesDeleteAllConfirm':
+      'Alle bestanden van dit apparaat verwijderen? Dit kan niet ongedaan worden gemaakt.',
+  'filesZipTooLarge':
+      'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief in deze browser. Download ze één voor één.',
+  'filesZipFailed': 'Het archief kon niet worden gemaakt.',
+  'filesDeleteFailed': 'Dit kon niet worden verwijderd. Probeer het opnieuw.',
+  'resizeHistory': 'Breedte van het chatpaneel aanpassen',
+  'resizeFiles': 'Breedte van het bestandenpaneel aanpassen',
   'contextMeter': '{used} van {budget} tokens',
   'contextTokenLimit':
       'Tokenlimiet ({kind}) bereikt ({used}/{cap}) – de assistent is eerder gestopt.',
@@ -661,6 +674,9 @@ const Map<String, Object> catalogNl = {
   'notebookForget': 'Vergeten',
   'notebookRevision': 'versie {n}',
   'notebookFrom': 'uit',
+  'filesNote': 'Bestanden blijven op dit apparaat. De assistent kan ze lezen en nieuwe schrijven.',
+  'filesZipTooLargeApp':
+      'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief. Download ze één voor één.',
 };
 
 /// The plural categories of `nl` (`Intl.PluralRules`).

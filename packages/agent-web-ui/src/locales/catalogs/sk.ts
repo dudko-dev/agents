@@ -579,6 +579,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'nástroje: {names}',
   subagentNoTools: 'bez nástrojov',
   stopSubagent: 'Zastaviť tohto subagenta',
+  subagentStarting: 'spúšťa sa',
+  subagentStep: 'krok {place}: {step}',
+  filesMenu: 'Ďalšie akcie so súbormi',
+  filesDownloadAll: 'Stiahnuť všetko (.zip)',
+  filesDeleteAll: 'Vymazať všetky súbory',
+  filesDeleteAllConfirm: 'Vymazať všetky súbory z tohto zariadenia? Nedá sa to vrátiť späť.',
+  filesZipTooLarge:
+    'Súbory majú spolu viac ako {mb} MB: to je na jeden archív v tomto prehliadači priveľa. Stiahnite ich jednotlivo.',
+  filesZipFailed: 'Archív sa nepodarilo vytvoriť.',
+  filesDeleteFailed: 'Nepodarilo sa vymazať. Skúste to znova.',
+  resizeHistory: 'Zmeniť šírku panela chatov',
+  resizeFiles: 'Zmeniť šírku panela súborov',
   contextMeter: '{used} z {budget} tokenov',
   contextTokenLimit:
     'Dosiahnutý limit tokenov ({kind}): {used}/{cap} – asistent skončil predčasne.',
@@ -704,4 +716,7 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Zabudnúť',
   notebookRevision: 'verzia {n}',
   notebookFrom: 'z',
+  filesNote: 'Súbory zostávajú v tomto zariadení. Asistent ich môže čítať a vytvárať nové.',
+  filesZipTooLargeApp:
+    'Súbory majú spolu viac ako {mb} MB: to je na jeden archív priveľa. Stiahnite ich jednotlivo.',
 }

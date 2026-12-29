@@ -40,6 +40,7 @@ const SHADOW_SPECS = [
   'shadow-root.spec.ts',
   'armed.spec.ts',
   'skin.spec.ts',
+  'panels.spec.ts',
 ]
 
 export default defineConfig<{ shadow: boolean }>({

@@ -22,7 +22,9 @@ import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'parts.dart';
+import 'select.dart';
 import 'steps.dart';
 
 /// Opens a link of URL mode (the host's: `url_launcher`, a browser tab). Called only from the
@@ -601,67 +603,6 @@ class _McpSwitch extends StatelessWidget {
   }
 }
 
-/// A select (`.select`): the value in a bordered box with a chevron, its options in the chat's
-/// menu.
-class _McpSelect<T> extends StatelessWidget {
-  const _McpSelect({
-    super.key,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-    required this.label,
-  });
-  final T value;
-  final List<(T, String)> options;
-  final ValueChanged<T> onChanged;
-  final String label;
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
-    return ChatMenuAnchor(
-      align: ChatMenuAlign.stretch,
-      semanticLabel: label,
-      builder: (context, open, toggle) => ChatPressable(
-        onPressed: toggle,
-        semanticLabel: '$label: $current',
-        expanded: open,
-        builder: (context, state) => Container(
-          constraints: const BoxConstraints(minHeight: minTarget),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
-          decoration: BoxDecoration(
-            color: t.bg,
-            borderRadius: BorderRadius.circular(t.radiusControl),
-            border: Border.all(color: open ? t.accent : t.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(current, style: t.text(), overflow: TextOverflow.ellipsis),
-              ),
-              SizedBox(width: t.gap(8)),
-              AwrIcon(AwrIcons.chevron, size: 16, color: t.muted),
-            ],
-          ),
-        ),
-      ),
-      menu: (context, close) => [
-        for (final (v, words) in options)
-          ChatMenuItem(
-            label: words,
-            active: v == value,
-            checked: v == value,
-            onPressed: () {
-              close();
-              if (v != value) onChanged(v);
-            },
-          ),
-      ],
-    );
-  }
-}
-
 /// `.field`: the label (weight 550) above its control, 6 px apart.
 class _McpField extends StatelessWidget {
   const _McpField({required this.label, required this.child});
@@ -712,6 +653,10 @@ class _McpSwitchRow extends StatelessWidget {
   }
 }
 
+/// An address and a name an "add a server" form opens with - what an assistant offered
+/// (`connect_mcp_server`). Nothing else is ever filled in: a key is typed by the person.
+typedef McpPrefill = ({String url, String name});
+
 /// The person's MCP servers: each with its state, tools and a rule per tool; add one (a name,
 /// an https address, the protocol, no authorization / a header kept in the vault / OAuth).
 class McpServersPanel extends StatefulWidget {
@@ -722,6 +667,9 @@ class McpServersPanel extends StatefulWidget {
     this.showTitle = true,
     this.offerApps = false,
     this.lead = const [],
+    this.builtIn,
+    this.prefill,
+    this.onPrefillUsed,
   });
   final McpServers servers;
   final bool showAdd;
@@ -737,6 +685,16 @@ class McpServersPanel extends StatefulWidget {
   /// responsibility it is, its questions in the chat). Empty by default.
   final List<Widget> lead;
 
+  /// What is built into the app, first in the list, before the person's servers: the "App
+  /// settings" card ([HostSettingsCard]). Not a server: it is in no count and in no backup.
+  final Widget? builtIn;
+
+  /// Open the form with this address, before the servers (it is what the person came for), and
+  /// bring the person to it: scrolled into view - below a tall [builtIn] too -, the key field
+  /// focused, ready for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
+  final McpPrefill? prefill;
+  final VoidCallback? onPrefillUsed;
+
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
 }
@@ -744,6 +702,43 @@ class McpServersPanel extends StatefulWidget {
 class _McpServersPanelState extends State<McpServersPanel> {
   /// "Add a server" pressed: the form is open, with its Cancel (closed at first, as the app's).
   bool _adding = false;
+
+  /// The address the form was opened with, while it is open.
+  McpPrefill? _prefill;
+
+  @override
+  void initState() {
+    super.initState();
+    _takePrefill();
+  }
+
+  @override
+  void didUpdateWidget(McpServersPanel old) {
+    super.didUpdateWidget(old);
+    if (widget.prefill != old.prefill) _takePrefill();
+  }
+
+  void _takePrefill() {
+    final offered = widget.prefill;
+    if (offered == null || !widget.showAdd) return;
+    _prefill = offered;
+    _adding = true;
+    // After the frame: the host may set its own state.
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onPrefillUsed?.call());
+  }
+
+  Widget _form() => McpServerForm(
+    // Keyed: it stays the same form while a server appears above it; another address is
+    // another form.
+    key: ValueKey(_prefill == null ? 'mcp-form' : 'mcp-form-${_prefill!.url}'),
+    servers: widget.servers,
+    offerApps: widget.offerApps,
+    initial: _prefill,
+    onDone: () => setState(() {
+      _adding = false;
+      _prefill = null;
+    }),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -753,53 +748,65 @@ class _McpServersPanelState extends State<McpServersPanel> {
       final l = AgentLabels.of(context);
       final list = widget.servers.servers;
       final formOpen = widget.showAdd && _adding;
-      return ListView(
+      // Every part is built, not only those in view: a form opened with an address brings the
+      // person to itself wherever it is, and typed text is not lost to a scroll.
+      return SingleChildScrollView(
         padding: EdgeInsets.all(t.gap(12)),
-        children: [
-          if (widget.showTitle) ...[
-            Semantics(
-              header: true,
-              child: Text(
-                l.t('mcpTitle'),
-                style: t.text(size: t.fontSize * 1.2, weight: FontWeight.w700),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showTitle) ...[
+              Semantics(
+                header: true,
+                child: Text(
+                  l.t('mcpTitle'),
+                  style: t.text(size: t.fontSize * 1.2, weight: FontWeight.w700),
+                ),
               ),
-            ),
-            SizedBox(height: t.gap(8)),
-          ],
-          for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
-          if (list.isEmpty) ...[
-            Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
-            SizedBox(height: t.gap(10)),
-          ],
-          // `.prows`: the cards 10 px apart.
-          for (final s in list)
-            Padding(
-              // Keyed: a server added or removed moves the others, and each keeps what is open.
-              key: ValueKey('mcp-card-${s.spec.name}'),
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
-            ),
-          if (formOpen)
-            McpServerForm(
-              // Keyed: it stays the same form while a server appears above it.
-              key: const ValueKey('mcp-form'),
-              servers: widget.servers,
-              offerApps: widget.offerApps,
-              onDone: () => setState(() => _adding = false),
-            )
-          else if (widget.showAdd)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ChatButton(
-                key: const ValueKey('mcp-add-open'),
-                label: l.t('mcpAdd'),
-                icon: AwrIcons.plus,
-                minHeight: minTarget,
-                fontSize: 14,
-                onPressed: () => setState(() => _adding = true),
+              SizedBox(height: t.gap(8)),
+            ],
+            for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
+            // Keyed: it stays the same card while servers come and go under it.
+            if (widget.builtIn case final builtIn?)
+              Padding(
+                key: const ValueKey('mcp-built-in'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: builtIn,
               ),
-            ),
-        ],
+            if (formOpen && _prefill != null)
+              Padding(
+                key: const ValueKey('mcp-offered'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _form(),
+              ),
+            if (list.isEmpty) ...[
+              Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
+              SizedBox(height: t.gap(10)),
+            ],
+            // `.prows`: the cards 10 px apart.
+            for (final s in list)
+              Padding(
+                // Keyed: a server added or removed moves the others, and each keeps what is open.
+                key: ValueKey('mcp-card-${s.spec.name}'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
+              ),
+            if (formOpen && _prefill == null)
+              _form()
+            else if (widget.showAdd && !formOpen)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ChatButton(
+                  key: const ValueKey('mcp-add-open'),
+                  label: l.t('mcpAdd'),
+                  icon: AwrIcons.plus,
+                  minHeight: minTarget,
+                  fontSize: 14,
+                  onPressed: () => setState(() => _adding = true),
+                ),
+              ),
+          ],
+        ),
       );
     },
   );
@@ -1014,7 +1021,7 @@ class _ToolRow extends StatelessWidget {
             ),
           if (tool.mounted) ...[
             SizedBox(height: t.gap(6)),
-            _McpSelect<String>(
+            ChatSelect<String>(
               key: ValueKey('mcp-permission-${tool.key}'),
               label: l.t('mcpPermission'),
               value: value,
@@ -1041,8 +1048,18 @@ class _ToolRow extends StatelessWidget {
 /// The form that adds a server. A header's value goes straight to the vault (`McpServers.add`)
 /// and is cleared from the form when saved.
 class McpServerForm extends StatefulWidget {
-  const McpServerForm({super.key, required this.servers, this.offerApps = false, this.onDone});
+  const McpServerForm({
+    super.key,
+    required this.servers,
+    this.offerApps = false,
+    this.initial,
+    this.onDone,
+  });
   final McpServers servers;
+
+  /// An address and a name to start with. The form then asks for a key in a header - it is what
+  /// the server wanted -, the field focused; the person can change everything.
+  final McpPrefill? initial;
 
   /// Offer the switch of the server's MCP Apps (off by default).
   final bool offerApps;
@@ -1059,6 +1076,7 @@ class _McpServerFormState extends State<McpServerForm> {
   final _url = TextEditingController();
   final _header = TextEditingController(text: 'Authorization');
   final _value = TextEditingController();
+  final _valueFocus = FocusNode();
   String _protocol = 'legacy';
   String _transport = 'streamable-http';
   McpAuthKind _auth = McpAuthKind.none;
@@ -1068,21 +1086,50 @@ class _McpServerFormState extends State<McpServerForm> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial == null) return;
+    _url.text = initial.url;
+    _name.text = initial.name;
+    _auth = McpAuthKind.headers;
+    // Offered: the person is brought to the key field, with the address above it - whatever the
+    // screen showed before (`autofocus` gives way to anything already focused).
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_showKeyField()));
+  }
+
+  Future<void> _showKeyField() async {
+    final field = _valueFocus.context;
+    if (!mounted || field == null) return;
+    final t = AgentChatTheme.of(context);
+    await Scrollable.ensureVisible(
+      field,
+      alignment: 0.5,
+      duration: stillMotion(context) ? Duration.zero : t.motionBase,
+      curve: t.motionCurve,
+    );
+    if (mounted) _valueFocus.requestFocus();
+  }
+
+  @override
   void dispose() {
     _value.clear();
     for (final c in [_name, _url, _header, _value]) {
       c.dispose();
     }
+    _valueFocus.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final url = _url.text.trim();
-    // As the app: the name is optional - from the host when left empty, never one taken.
+    // As the app: the name is optional - from the host when left empty, never one taken, and
+    // never one of the app's own.
     final name = mcpServerNameOf(
       _name.text.trim(),
       url,
       widget.servers.servers.map((s) => s.spec.name),
+      reserve: true,
     );
     try {
       await widget.servers.add(
@@ -1209,6 +1256,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 fontSize: 16,
                 key: const ValueKey('mcp-header-value'),
                 controller: _value,
+                focusNode: _valueFocus,
                 obscureText: true,
                 semanticLabel: l.t('mcpHeaderValue'),
               ),
@@ -1230,7 +1278,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 children: [
                   _McpField(
                     label: l.t('mcpTransport'),
-                    child: _McpSelect<String>(
+                    child: ChatSelect<String>(
                       key: const ValueKey('mcp-transport'),
                       label: l.t('mcpTransport'),
                       value: _transport,
@@ -1243,7 +1291,7 @@ class _McpServerFormState extends State<McpServerForm> {
                     gap,
                     _McpField(
                       label: l.t('mcpProtocol'),
-                      child: _McpSelect<String>(
+                      child: ChatSelect<String>(
                         key: const ValueKey('mcp-protocol'),
                         label: l.t('mcpProtocol'),
                         value: _protocol,

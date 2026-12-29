@@ -568,6 +568,18 @@ const Map<String, Object> catalogIt = {
   'subagentTools': 'strumenti: {names}',
   'subagentNoTools': 'nessuno strumento',
   'stopSubagent': 'Ferma questo subagente',
+  'subagentStarting': 'avvio',
+  'subagentStep': 'passaggio {place}: {step}',
+  'filesMenu': 'Altre azioni sui file',
+  'filesDownloadAll': 'Scarica tutto (.zip)',
+  'filesDeleteAll': 'Elimina tutti i file',
+  'filesDeleteAllConfirm': 'Eliminare tutti i file da questo dispositivo? Non si può annullare.',
+  'filesZipTooLarge':
+      'I file superano {mb} MB in totale: troppo per un solo archivio in questo browser. Scaricali uno alla volta.',
+  'filesZipFailed': 'Non è stato possibile creare l’archivio.',
+  'filesDeleteFailed': 'Non è stato possibile eliminare. Riprova.',
+  'resizeHistory': 'Ridimensiona il pannello delle chat',
+  'resizeFiles': 'Ridimensiona il pannello dei file',
   'contextMeter': '{used} di {budget} token',
   'contextTokenLimit':
       'Limite di token ({kind}) raggiunto ({used}/{cap}): l’assistente si è fermato prima.',
@@ -692,6 +704,10 @@ const Map<String, Object> catalogIt = {
   'notebookForget': 'Dimentica',
   'notebookRevision': 'revisione {n}',
   'notebookFrom': 'da',
+  'filesNote':
+      'I file restano su questo dispositivo. L’assistente può leggerli e scriverne di nuovi.',
+  'filesZipTooLargeApp':
+      'I file superano {mb} MB in totale: troppo per un solo archivio. Scaricali uno alla volta.',
 };
 
 /// The plural categories of `it` (`Intl.PluralRules`).

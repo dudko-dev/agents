@@ -139,7 +139,7 @@ validator, the JSON Schema and the converters. In short:
   used): the Worker's log says so for each visit (not the run's events). The swarm's own pipelines (a session agent calling
   one) do not read `settings.agent`.
 - A save is checked three ways: this executor's zod schema (`src/format-zod.ts`, held to the
-  format's validator and JSON Schema by `tests/format.test.ts`), the format's validator (references
+  format's validator and JSON Schema), the format's validator (references
   between nodes and edges, routes, secret values), and the core's `validatePipeline` (the engine's
   own rules: the `otherwise` rule, a pattern's size, ...). Every problem comes back at once, each
   with a JSON Pointer.
@@ -370,7 +370,7 @@ visible ASCII (with spaces and tabs), and a `$secret` anywhere else in a node's 
 executor uses secrets as MCP headers only; settings nested too deep to check are refused too). A
 secret removed or a scope changed after a run started fails the next visit that needs it, at once (not
 retried). A value is in the node's agent config only - built for
-each visit, never stored, logged or sent in an event (`src/secrets.ts`, `tests/secrets.test.ts`).
+each visit, never stored, logged or sent in an event (`src/secrets.ts`).
 A server given a secret header is not followed when it answers a redirect (the visit's MCP
 connection fails instead): the header never reaches the host it points to. What the executor
 cannot stop: a server that echoes a request header back (in a tool's result, or
@@ -396,8 +396,7 @@ Bind a secret only to servers you trust with it.
 - **Hooks** take their own token only (constant-time, never stored or listed, 32+ characters),
   their bodies are bounded and are the run's input as fenced data, their rate is limited; a run
   started by a schedule or a hook carries the trigger's name - no token. Answering a human step
-  takes the operator token, like every other route. `tests/hooks.test.ts`,
-  `tests/triggers.test.ts` and `tests/human.test.ts` hold each guard (mutation-checked).
+  takes the operator token, like every other route.
 
 ## Limits
 

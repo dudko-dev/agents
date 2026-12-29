@@ -81,13 +81,6 @@ The Studio opens straight into work - no executor, no account:
   workspace and your skills. Save version writes the canvas as the next version
   (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
   refuses it); a version never changes after.
-- **The move from an older Studio** (once, on the first start): what was kept in
-  `agent-studio-local`, `agent-studio-files` and localStorage is copied, read back and compared,
-  and only then used. Nothing old is deleted; the key vault is not touched. A tab still running an
-  older build can no longer write the old databases. With too little free space, a failed copy, a
-  run going on in another tab or another tab still on the old data, the Studio says which and goes
-  on with the old data, with **Retry** and **Download my pipelines** (JSON); it tries again at the
-  next start. In a browser without Web Locks the old data is shown read-only.
 - **The model**: Google Gemini, Anthropic, OpenAI, OpenRouter with your own key, or your own
   OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM: http on this machine, or https).
   The key is kept in the core's encrypted vault (`VaultCredentialStore`, database `agent-studio`,
@@ -123,9 +116,9 @@ The Studio opens straight into work - no executor, no account:
   only "both files written and verified". The executor mode has no workspace and ignores it.
   The declared files are also whose they are: a node may not write or delete a file declared by a
   node that can run at the same time as it (neither reaches the other) - the write fails with
-  whose it is (`concurrentOutputsOf`, `guardConcurrentWrites`). Parallel translators "fixing" each
-  other's languages overwrote them on a real model; a step after them (the hand-off, an editor)
-  may still rewrite them.
+  whose it is (`concurrentOutputsOf`, `guardConcurrentWrites`), so parallel translators "fixing"
+  each other's languages cannot overwrite them; a step after them (the hand-off, an editor) may
+  still rewrite them.
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
   workspace kept on this device; the Files panel shows them as a tree of folders - pictures with a
   thumbnail -, **Preview site** at its top when there is an `index.html` (and **Open preview** on
@@ -266,8 +259,8 @@ What the in-browser engine does not do (the executor does): a run lives as long 
 reload or a closed tab ends it; it is shown as **Interrupted**, with what it had) and does not go
 on by itself; **Run again from here** starts a new run at a node, it does not resume the old one
 inside a node's step (no call journal in the browser). A node has no secrets here (there is
-no secrets store in the browser). Copying pipelines
-between this browser and an executor is not built yet: a version's JSON (Export JSON in the
+no secrets store in the browser). Pipelines are not
+copied between this browser and an executor by themselves: a version's JSON (Export JSON in the
 editor's toolbar) can be imported into the other.
 
 ## On your executor
@@ -299,7 +292,7 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
 - **Runs**: the pipeline's runs (with who started each: by hand, a schedule, a webhook, a file);
   a run's panel shows its canvas live, every node visit (status, route, answer, error), the files it
   started with, **Retry** the node a failed run failed at, **Cancel** a running one.
-- **Triggers** (an executor with stage 2: its capabilities list `triggers`): the pipeline's
+- **Triggers** (an executor whose capabilities list `triggers`): the pipeline's
   triggers - a **schedule** (a cron in UTC and the request each run gets; the executor refuses one
   more frequent than its floor, an hour by default, and skips a slot while the last run goes on),
   a **webhook** and a **file upload** (each at its own URL on the executor, `/v1/hooks/<name>`,

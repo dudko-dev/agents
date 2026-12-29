@@ -98,9 +98,8 @@ the page; with `backend` only, the core is never loaded and the map needs no ent
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (measured 2026-12-06, 1.1.0 of the element, the ui and the React packages; gzip at the
-default level): `dist/browser/agent-web-element.js` is **667 KiB minified, 197 KiB
-gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one chunk
+Sizes (gzip at the default level): `dist/browser/agent-web-element.js` is about **667 KiB
+minified, 197 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one chunk
 beside it (5 KiB gzip: what turns a language into labels) loads with it; a language is 5-8 KiB gzip
 (a variant, `es-419` say, also its base), fetched only when asked for. The npm build
 (`dist/index.js` and its chunk: React, react-dom and the React package, not minified - your bundler
@@ -218,7 +217,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`) - or any `ChatRecordStore` of your own (the interface is exported too). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
 | `composer` | `false` hides the message box; an object gives its options: `commands`, `builtinCommands`, `onNewChat` and `newChatDisabled` (what `/new` does in a page that keeps chats of its own: with `history` the element's own New chat already), `skillCommands`, `showCommands` (the "/" button; it also goes when there are no commands), `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `textOnly`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
-| `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
+| `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `showFilesMenu`, `showFilesNote`, `fileFolders`, `openFolders`, `onOpenFoldersChange`, `resizableHistory`, `resizableFiles`, `historyWidth`, `filesWidth`, `onHistoryWidthChange`, `onFilesWidthChange` (keep the widths a person drags the panels to), `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
 | `renderToolCard` | `(call, message) => Node \| string \| null`: a tool call as a card in the answer (a NEW node each call; a string is drawn as text, never as HTML; `null` for the calls you do not draw) |
 
 Read-only: `agent` (the core's `Agent`, once built), `status` (`'idle'` \| `'initializing'` \|
@@ -418,10 +417,10 @@ agent.dudko.dev is this: 182 KiB gzip on its first open, React and the chat. The
 By default the chat is drawn in an **open shadow root** of the element. Your page's CSS does not
 reach into it - tag rules, class and id rules, `!important` alike - and the chat's CSS does not
 reach out. The chat's stylesheet is adopted by the shadow root (no `<style>` element, so a page with
-a strict `style-src` needs no `'unsafe-inline'` for it). A browser test draws the chat on a page
-with `* { all: revert }`, `button { … }`, `svg { … }`, a body font and letter spacing, AND rules
-with classes, ids and attributes that name the chat's own parts, all `!important`, and compares
-every part's box and look with the same chat on a page with no CSS: equal.
+a strict `style-src` needs no `'unsafe-inline'` for it). A page with `* { all: revert }`,
+`button { … }`, `svg { … }`, a body font and letter spacing, AND rules with classes, ids and
+attributes that name the chat's own parts, all `!important`, leaves every part's box and look as
+they are on a page with no CSS.
 
 What still crosses, as with any element: inherited properties (the chat's root sets the text ones
 it does not set itself, so your `body { letter-spacing: 2px }` stays outside), the `--awr-*` theme
@@ -445,8 +444,7 @@ The chat of `@dudko.dev/agent-web-react` reads the focus, the element under a po
 target from the root it lives in, so everything works the same inside a shadow root: its menus, the
 consent prompts, the armed "Allow" buttons of MCP Apps (they count a press only when nothing covers
 them - asked of the whole page, through shadow roots), the full-screen gesture of an app, the image
-viewer's and the file dialog's focus traps, the side panels on a phone. The React package's own
-browser tests run those parts in a shadow root too.
+viewer's and the file dialog's focus traps, the side panels on a phone.
 
 ### The light DOM: `light-dom`, or `{ shadow: false }`
 
@@ -465,13 +463,12 @@ on the page (a shadow root cannot be taken off again). There the chat is in your
 CSS is scoped instead:
 
 - every rule of the chat's stylesheet names an `awr-` class, and every rule the element adds starts
-  with its tag: nothing styles your page (a test reads every selector, and a browser test compares
-  your page's own elements with and without the chat);
+  with its tag: nothing styles your page;
 - your page's tag rules do not reach in: inside the chat, each element the chat draws is put back
   to the browser's defaults at the weight of two tags (`dd-agent-chat button` beats your `button`,
   never a class) and the chat's own rules apply on top; the inherited text properties are reset on
   its root; the icons' sizes, paint and shapes are said again in CSS (a page's `* { all: revert }`
-  removes SVG presentation attributes). The same browser test (tag rules only) holds;
+  removes SVG presentation attributes). Under tag rules the chat looks as on a page with no CSS;
 - your nodes in slots and tool cards keep your page's rules;
 - a rule of yours with a class or an id in it (`.page button`), or `!important`, is stronger and
   DOES reach in: scope page-wide rules to your page's own parts;
@@ -482,15 +479,6 @@ The stylesheet goes into the document as an adopted stylesheet, once.
 `defineAgentChat(tag, { styles: false })` leaves the styles to you: in a shadow root, adopt a sheet
 into `el.shadowRoot` yourself (your page's CSS does not reach in); in the light DOM, load
 `@dudko.dev/agent-web-ui/styles.css` and size the element.
-
-### Why the React package had to change first
-
-A first probe of the element in a shadow root failed: there the React package's chat assumed it lived in the document - its menus closed on a `mousedown`
-"outside" judged from the document (where a click inside a shadow root comes from the host), the
-armed buttons of MCP Apps checked `document.elementFromPoint` (which answers the host, so they
-never armed), and the focus traps, menu keys and the full-screen gesture read
-`document.activeElement` (the host). The React package now asks the chat's own root in each of those
-places, with a browser test in a shadow root for each - and the element moved into one.
 
 ## Lifecycle
 
@@ -611,7 +599,7 @@ is shown on the cards through `state` instead, with no run bar.
 ```
 
 Without a bundler: `dist/browser/pipeline-editor.js` (`@dudko.dev/agent-web-element/browser/pipeline-editor`,
-343 KiB, 104 KiB gzipped on 2026-12-02 - React inside, a build of its own beside the chat's), the core
+about 343 KiB, 104 KiB gzipped - React inside, a build of its own beside the chat's), the core
 mapped by the same import map: the editor checks a definition with the core's `validatePipeline`,
 so - unlike the chat with `backend` - `./pipeline` imports the core statically, the whole of it
 (the AI SDK with it) for that check.
@@ -649,8 +637,7 @@ The element adds no new way in. Attributes are text (a theme or a language that 
 known shapes is ignored); strings you give (`emptyState`, a tool card) are drawn as text, never as
 HTML; React render props are not taken from `options`. Everything else is the React package's
 chat, unchanged: untrusted HTML only in its sandboxed frame (`sandbox`, never
-`allow-same-origin`), MCP Apps in theirs, consent asked in the chat. The browser tests check the
-sandboxed HTML preview when the element draws it. See the React package's
+`allow-same-origin`), MCP Apps in theirs, consent asked in the chat. See the React package's
 [docs](https://agent.dudko.dev/docs/react/chat/).
 
 ## License

@@ -41,6 +41,7 @@ export default defineConfig({
   //   nothing a chat without Markdown should carry; it imports nothing but its own chunks.
   // - `controller`: the agent as a store (`createAgentController`) - what every binding wraps. It
   //   imports the core's `createAgent` at run time, which the main entry does not.
+  // - `zip`: the workspace as one archive (the files panel's "Download all"); no import at all.
   entry: {
     index: 'src/index.ts',
     'mcp-app': 'src/mcp-app-entry.ts',
@@ -50,6 +51,7 @@ export default defineConfig({
     canvas: 'src/canvas/index.ts',
     markdown: 'src/markdown/index.ts',
     controller: 'src/controller.ts',
+    zip: 'src/zip.ts',
     // The chat's labels in each language (see LOCALE_ENTRIES).
     'locales/index': 'src/locales/index.ts',
     ...LOCALE_ENTRIES,

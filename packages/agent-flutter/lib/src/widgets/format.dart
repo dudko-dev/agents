@@ -3,6 +3,69 @@
 import 'dart:convert';
 import 'dart:math';
 
+/// Markdown as the words it reads as, for a line of preview (the web's `plainText`, the same
+/// rules): no `**`, `*`, `_`, backticks, heading or quote marks, or link addresses. Not a parser:
+/// what a code span or a fence holds stays as written.
+String plainText(String markdown) {
+  final code = <String>[];
+  String keep(String content) {
+    code.add(content);
+    return '\u0000${code.length - 1}\u0000';
+  }
+
+  var s = markdown.replaceAll('\u0000', '');
+  for (final (mark, put) in <(RegExp, String Function(Match))>[
+    (_fence, (m) => keep(m[1]!)),
+    (_span, (m) => keep(m[2]!.trim())),
+    (_link, (m) => m[1]!),
+    (_heading, (_) => ''),
+    (_quote, (_) => ''),
+    (_rule, (_) => ''),
+    (_bullet, (m) => '${m[1]}• '),
+    (_bold, (m) => m[1]!),
+    (_boldUnder, (m) => m[1]!),
+    (_struck, (m) => m[1]!),
+    (_italic, (m) => m[1]!),
+    (_italicUnder, (m) => m[1]!),
+    // A mark whose pair is not there (a text cut, or still streaming).
+    (_loose, (_) => ''),
+    (_kept, (m) => code[int.parse(m[1]!)]),
+  ]) {
+    s = s.replaceAllMapped(mark, put);
+  }
+  return s;
+}
+
+final _fence = RegExp(
+  r'^[ \t]*(?:```|~~~)[^\n]*\n([\s\S]*?)(?:^[ \t]*(?:```|~~~)[ \t]*$|(?![\s\S]))',
+  multiLine: true,
+);
+final _span = RegExp(r'(`+)(?!`)([^\n]*?[^`])\1(?!`)');
+final _link = RegExp(r'!?\[([^\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))*(?:[ \t]+"[^"\n]*")?\)');
+final _heading = RegExp(r'^[ \t]{0,3}#{1,6}[ \t]+', multiLine: true);
+final _quote = RegExp(r'^[ \t]{0,3}(?:>[ \t]?)+', multiLine: true);
+final _rule = RegExp(r'^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$', multiLine: true);
+final _bullet = RegExp(r'^([ \t]*)[-*+][ \t]+', multiLine: true);
+final _bold = RegExp(r'\*\*(?=\S)([\s\S]*?\S)\*\*');
+final _boldUnder = RegExp(
+  r'(?<![\p{L}\p{N}_])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}_])',
+  unicode: true,
+);
+final _struck = RegExp(r'~~(?=\S)([\s\S]*?\S)~~');
+final _italic = RegExp(
+  r'(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\p{L}\p{N}*])',
+  unicode: true,
+);
+final _italicUnder = RegExp(
+  r'(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]*[^\s_])_(?![\p{L}\p{N}_])',
+  unicode: true,
+);
+final _loose = RegExp(
+  r'(?<![\p{L}\p{N}*])\*\*(?=\S)|(?<=[^\s*])\*\*(?![\p{L}\p{N}*])',
+  unicode: true,
+);
+final _kept = RegExp('\u0000(\\d+)\u0000');
+
 /// 1234 → "1.2k", 12345 → "12k" (`formatTokens`).
 String formatTokens(num n) =>
     n >= 1000 ? '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k' : '${n.round()}';

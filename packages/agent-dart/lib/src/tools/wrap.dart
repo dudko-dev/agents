@@ -17,6 +17,7 @@ import '../tiers.dart';
 import '../wait_clock.dart';
 import 'approval.dart';
 import 'ask_user.dart';
+import 'consent_mark.dart';
 import 'media_shared.dart' show GeneratedPictures;
 import 'tool.dart';
 
@@ -266,9 +267,101 @@ class WrapToolsOptions {
   final GeneratedPictures? pictures;
 }
 
+/// A person's refusals of changes to the app, within one run: the change refused is not asked
+/// again, and after [_maxRefusals] none is - an instruction planted in a page or a tool's result
+/// cannot keep the cards coming.
+class _Refusals {
+  /// The changes waiting for an answer or refused (`ConsentAsk.key`).
+  final Set<String> asked = {};
+  int count = 0;
+}
+
+const _maxRefusals = 3;
+
+Map<String, Object?> _unchanged(String reason) => {'changed': false, 'reason': reason};
+
+typedef _ChangeGate =
+    Future<void> Function(
+      Object? input,
+      ToolChangeView? change,
+      AbortSignal? signal,
+      String toolCallId,
+    );
+
+/// The `execute` of a tool that is asked every time: check, ask, apply. The answer to a refusal is
+/// an ordinary result, so the run goes on.
+ToolExecute _consented(
+  WrapToolsOptions o,
+  String name,
+  bool readOnly,
+  ConsentEveryTime consent,
+  _ChangeGate gate,
+  _Refusals refusals,
+) => (input, options) async {
+  // Helpers and subagents do not get these tools; one that does anyway changes nothing.
+  if (o.subagent != null) return _unchanged('only the main assistant may change the app');
+  final permission = decideToolPermission(
+    toolName: name,
+    readOnly: readOnly,
+    mode: o.approval.mode,
+    rules: o.approval.config.rules,
+    remembered: o.approval.remembered,
+    everyTime: true,
+  );
+  final writes = o.stepWrites?.call();
+  final earlier = replayedWrite(writes, name, input);
+  if (earlier != null) return replayOutput(earlier.output);
+  bool stopped() => (options.abortSignal ?? o.signal)?.aborted ?? false;
+  // The gate's refusal as a result; null when the person allowed it.
+  Future<Object?> refused(ToolChangeView? change) async {
+    try {
+      await gate(input, change, options.abortSignal, options.toolCallId);
+      return null;
+    } on ToolDeniedError catch (err) {
+      if (stopped()) rethrow;
+      return _unchanged(err.message);
+    }
+  }
+
+  // Refused by the policy: the gate says so, and nothing is looked up.
+  if (permission == ToolPermission.deny) return refused(null);
+  switch (await consent.prepare(input)) {
+    case ConsentAnswer(:final answer):
+      return answer;
+    case ConsentAsk(:final change, :final key, :final apply):
+      if (refusals.count >= _maxRefusals) {
+        return _unchanged('the user declined several changes: propose no more in this run');
+      }
+      if (refusals.asked.contains(key)) {
+        return _unchanged('this change was already asked for in this run: do not ask again');
+      }
+      refusals.asked.add(key);
+      final answer = await refused(change);
+      if (answer != null) {
+        refusals.count += 1;
+        return answer;
+      }
+      // An allowed change may be asked for again (a setting switched back and forth).
+      refusals.asked.remove(key);
+      // Stopped while the person decided: nothing is applied.
+      (options.abortSignal ?? o.signal)?.throwIfAborted();
+      o.countCall();
+      final settle = writes == null ? null : beginWrite(writes, name, input);
+      try {
+        final output = await apply();
+        settle?.call((output: output));
+        return output;
+      } catch (_) {
+        settle?.call();
+        rethrow;
+      }
+  }
+};
+
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
 /// cap, and the run context passed as `options.agentRun`.
 ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
+  final refusals = _Refusals();
   Future<void> gate(
     String toolName,
     Object? input,
@@ -277,6 +370,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     String? toolCallId,
     ApprovalSummarizer? summarize,
     bool codeExecution = false,
+    bool everyTime = false,
+    ToolChangeView? change,
   }) => gateToolCall(
     o.approval,
     toolName: toolName,
@@ -289,6 +384,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     // A call that runs code while the run acts on an MCP server's skill is always asked.
     codeExecution: codeExecution,
     mcpSkills: codeExecution ? o.mcpSkills?.call() : null,
+    everyTime: everyTime,
+    change: change,
     events: ApprovalEvents(
       requested: (req) => o.emit(
         ToolApprovalRequestedEvent(
@@ -302,6 +399,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           summary: req.summary,
           mcpSkills: req.mcpSkills,
           skill: req.skill,
+          change: req.change,
         ),
       ),
       resolved:
@@ -332,6 +430,31 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     final execute = t.execute;
     final builtin = o.builtins.contains(name);
     final readOnly = builtin || t.readOnly;
+    final consent = consentEveryTimeOf(t);
+    if (consent != null) {
+      out[name] = t.copyWith(
+        toModelOutput: o.maxToolOutputChars > 0
+            ? limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
+            : null,
+        execute: _consented(
+          o,
+          name,
+          readOnly,
+          consent,
+          (input, change, signal, toolCallId) => gate(
+            name,
+            input,
+            readOnly,
+            signal: signal,
+            toolCallId: toolCallId,
+            everyTime: true,
+            change: change,
+          ),
+          refusals,
+        ),
+      );
+      continue;
+    }
     out[name] = t.copyWith(
       toModelOutput: o.maxToolOutputChars > 0
           ? limitModelOutput(t.toModelOutput, o.maxToolOutputChars)

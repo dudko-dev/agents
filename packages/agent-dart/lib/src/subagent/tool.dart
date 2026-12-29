@@ -21,6 +21,7 @@ import '../json.dart';
 import '../loop_types.dart';
 import '../providers/registry.dart';
 import '../tools/ask_user.dart';
+import '../tools/consent_mark.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
@@ -210,7 +211,8 @@ AgentTool createSubagentTool(
   // Host tools pass the PARENT's gate (which stops the parent's clock while a person decides);
   // the child's step is waiting for this call too, so its clock follows meanwhile.
   ToolSet gatedHostTools(ToolRunContext? run) {
-    final host = opts.tools ?? const {};
+    // A subagent never gets a tool that changes the app (`createHostSettings`).
+    final host = withoutMainRunTools(opts.tools ?? const {});
     if (run == null) return host;
     return {
       for (final e in host.entries)
@@ -371,7 +373,9 @@ AgentTool createSubagentTool(
         final config = opts.config!;
         final base = profile?.apply?.call(config) ?? config;
         // One child per task: its host tools are gated by THIS parent run.
-        final childConfig = base.copyWith(tools: {...?base.tools, ...gatedHostTools(runCtx)});
+        final childConfig = base.copyWith(
+          tools: {...withoutMainRunTools(base.tools ?? const {}), ...gatedHostTools(runCtx)},
+        );
         // A child the host lets ask (`askUser` in its config) asks through THIS run.
         final channel = runCtx?.askUser;
         if (channel != null && base.askUser != null && base.askUser != false) {

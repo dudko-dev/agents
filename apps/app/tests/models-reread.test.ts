@@ -14,9 +14,14 @@ afterEach(() => {
   mock.timers.reset()
 })
 
-/** Real I/O (IndexedDB, the stubbed fetch) settles while the clock is mocked. */
+/**
+ * Real I/O (IndexedDB, WebCrypto's threads, the stubbed fetch) settles while the clock is mocked:
+ * waited for by the real time it takes, not by a number of turns - a busy machine spends those
+ * before the key is decrypted.
+ */
 const until = async (done: () => boolean) => {
-  for (let i = 0; i < 2000 && !done(); i++) await new Promise((r) => setImmediate(r))
+  const end = performance.now() + 20_000
+  while (!done() && performance.now() < end) await new Promise((r) => setImmediate(r))
   assert.ok(done())
 }
 const reading = () => modelsStore.get('openai').refreshing

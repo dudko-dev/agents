@@ -547,6 +547,19 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'instrumente: {names}',
   subagentNoTools: 'fără instrumente',
   stopSubagent: 'Oprește acest subagent',
+  subagentStarting: 'pornește',
+  subagentStep: 'pasul {place}: {step}',
+  filesMenu: 'Mai multe acțiuni pentru fișiere',
+  filesDownloadAll: 'Descarcă tot (.zip)',
+  filesDeleteAll: 'Ștergeți toate fișierele',
+  filesDeleteAllConfirm:
+    'Ștergeți toate fișierele de pe acest dispozitiv? Acțiunea nu poate fi anulată.',
+  filesZipTooLarge:
+    'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă în acest browser. Descarcă-le pe rând.',
+  filesZipFailed: 'Arhiva nu a putut fi creată.',
+  filesDeleteFailed: 'Nu s-a putut șterge. Încearcă din nou.',
+  resizeHistory: 'Redimensionează panoul conversațiilor',
+  resizeFiles: 'Redimensionează panoul fișierelor',
   contextMeter: '{used} din {budget} tokenuri',
   contextTokenLimit:
     'Limita de tokenuri ({kind}) a fost atinsă ({used}/{cap}): asistentul s-a oprit mai devreme.',
@@ -672,4 +685,8 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Uită',
   notebookRevision: 'revizia {n}',
   notebookFrom: 'din',
+  filesNote:
+    'Fișierele rămân pe acest dispozitiv. Asistentul le poate citi și poate scrie altele noi.',
+  filesZipTooLargeApp:
+    'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă. Descarcă-le pe rând.',
 }

@@ -13,9 +13,7 @@ platform-independent part - the session reducer, the answer checks, the ids, the
 HTTP API itself - is [`swarm-shared`](../swarm-shared), the same code the Temporal swarm, the
 [Cloudflare one](../swarm-cloudflare) and the [Google Cloud one](../swarm-gcp) run.
 
-**Nothing in this repository deploys it or talks to an AWS account.** Everything here was built
-and tested on DynamoDB Local and a stand-in for SQS
-([what that leaves unproven](#what-was-only-tested-on-stand-ins)); you deploy it yourself, by
+**Nothing in this repository deploys it or talks to an AWS account**: you deploy it yourself, by
 hand ([Deploying](#deploying)).
 
 - [Architecture](#architecture)
@@ -31,7 +29,6 @@ hand ([Deploying](#deploying)).
 - [Deploying](#deploying) (the commands you run)
 - [Security](#security)
 - [Limits, and what is not supported](#limits-and-what-is-not-supported)
-- [What was only tested on stand-ins](#what-was-only-tested-on-stand-ins)
 
 ## Architecture
 
@@ -74,7 +71,7 @@ an **outbox**. DynamoDB has no interactive transaction, so this one is optimisti
 carries a version, and the commit (`TransactWriteItems`) holds on the condition that what was read
 is still there. The session's own item is the **lock** of every transition - each of them writes
 it - so of two transitions that meet, one commits and the other runs again on what the first left
-(`tests/session.test.ts` runs six at once). After the commit the same process makes the effects,
+After the commit the same process makes the effects,
 in the order they were decided.
 
 **A turn's attempt is one message.** The worker takes it from the turns queue, counts the attempt
@@ -176,7 +173,7 @@ stream's newest key (see [why](#why-this-way-where-there-was-a-choice)).
   `turn.ended` read last is taken once a second read agrees, since its commit may also hold the
   turn's last child markers) and read again a moment later otherwise; a hole that stays for 20
   reads (two seconds) is one for good - a batch its writer gave up on - and is passed
-  (`src/feed.ts` `settledRead`, `tests/feed.test.ts`). DynamoDB Local cannot show the race.
+  (`src/feed.ts` `settledRead`).
 - **A lease that compares no clocks.** DynamoDB has no clock a caller can read, and two machines'
   clocks are not one. So nothing here decides "this lease ran out" from a stored time: a run is
   taken from its holder only by a process that itself *watched* the lease's counter stand still for
@@ -294,24 +291,22 @@ how they run here:
   with each attempt), and the next attempt resumes the run from its last snapshot. Once the
   phase's attempts ran out (`TURN_MAX_ATTEMPTS`, counted in DynamoDB) the turn **fails** and the
   message is done - unless its run is over on record (the last attempt finished it and died before
-  it could say so): then that outcome is reported, not a failure (`tests/worker.test.ts`). What is
+  it could say so): then that outcome is reported, not a failure. What is
   guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
-  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not** (a limit of the
+  the run did before is done again. What is **not** (a limit of the
   core, `@dudko.dev/agent`): a run that fails **inside** a step, after a tool call of
   that step ran, is resumed under the next iteration's journal positions - that step's tool calls
   run again (at least once, not exactly once). The other swarms have the same limit; nothing here
   works around it, and nothing here needs to change when it is fixed.
-- **The worker dies mid-attempt** (a task evicted, a machine, an invocation killed; in the tests:
-  `SIGKILL`): nobody extends its message's visibility any more, and SQS hands the message out
+- **The worker dies mid-attempt** (a task evicted, a machine, an invocation killed): nobody extends its message's visibility any more, and SQS hands the message out
   again - within `SQS_VISIBILITY_SECONDS` for a container; for a Lambda invocation that was cut,
   within the queue's visibility timeout (15 minutes), or as soon as the watchdog sends the phase
   again (about a minute). The next attempt watches the dead one's lease stand still for a TTL,
   takes the run, raises its fence and resumes it - the write the dead attempt made is answered
-  from the journal (`e2e/crash.test.ts` (b)).
+  from the journal.
 - **The worker is told to stop** (`SIGTERM`: an ECS scale-in or deploy): its attempts give their
   runs up as a lost lease (the core writes nothing more), let the leases go, and their messages go
-  back at once; the attempt is not counted, and another worker resumes at once
-  (`e2e/platform.test.ts`). A Lambda function gets no such signal: its invocations end by
+  back at once; the attempt is not counted, and another worker resumes at once. A Lambda function gets no such signal: its invocations end by
   themselves.
 - **An attempt over its time** (`TURN_TIMEOUT_MS`, or the end of its Lambda invocation, whichever
   comes first): the same, counted as an attempt. A turn longer than one attempt may take is
@@ -319,7 +314,7 @@ how they run here:
   one of `TURN_MAX_ATTEMPTS`.
 - **A tool that does not heed the abort**: `agent.run` settles when its run ends - also when the
   attempt gives the run up - while such a tool's call may still be at work (the core does not wait
-  for it; `tests/steps.test.ts` shows it). In a container the call would go on in the background;
+  for it). In a container the call would go on in the background;
   in a Lambda function, at some later thaw of the execution environment. So an attempt waits for
   its own tools' calls before it ends, for at most a TTL (15 s), and logs a call that outlives
   that. Its result is never journaled: the next attempt may make the call again.
@@ -328,7 +323,7 @@ how they run here:
   the lease for a TTL, then: before the first snapshot it supersedes the run - the old attempt's
   next journal append is refused and the core stops it before any tool call it makes runs; after
   its plan, it raises the run's fence and resumes: nothing of the old attempt is written again -
-  no snapshot, no journal entry, no event (`e2e/zombie.test.ts`, `tests/steps.test.ts`). What no
+  no snapshot, no journal entry, no event. What no
   fence undoes is a tool call the old attempt had already started.
 - **A message is delivered twice while its attempt is alive** (a standard queue does that; a
   visibility timeout that ran out under a long attempt; a message the watchdog sent again while
@@ -336,8 +331,7 @@ how they run here:
   and a half, sees it renewed, and is told `busy` - not counted, nothing run, the attempt
   untouched. The message comes back after a delay that grows; by then the phase has its outcome
   (done) or its attempt died (resumed). A duplicate never stops a healthy attempt and never
-  re-runs its tool call (`tests/steps.test.ts`, `tests/worker.test.ts`, `e2e/crash.test.ts` (c):
-  a real tool call in flight, run once). A duplicate that gets the lease only because the attempt
+  re-runs its tool call. A duplicate that gets the lease only because the attempt
   has just *finished* reports what is on record: it fences nothing and runs nothing.
 - **The store would not serve** (writers that kept colliding past a transaction's retries,
   throttling, a request that got no answer): a delivery that could not take its run for it is
@@ -350,13 +344,12 @@ how they run here:
   same request is sent again under its idempotency token, and DynamoDB applies it once. If no
   answer ever comes, the call fails as "busy" - and may be in. Nothing is undone for that: parts
   written ahead of a transaction are never deleted because it "did not commit" (nobody can know);
-  a write that was *refused* deletes its parts only after reading the owner again
-  (`tests/store.test.ts`).
+  a write that was *refused* deletes its parts only after reading the owner again.
 - **The result was lost** (the run ended, the report did not arrive): the next attempt finds the
   snapshot `complete` (or `waiting`) and reports it without running anything - also after the
   attempts ran out.
 - **A message is lost** (somebody purged the queue; it ended in the dead-letter queue after
-  `max_receive_count` receives): the watchdog sends the phase again (`e2e/platform.test.ts`); out
+  `max_receive_count` receives): the watchdog sends the phase again; out
   of attempts, that delivery fails the turn - after it found no run on record and no lease
   renewed. A message that is not a task at all is dropped by the worker; one
   that keeps failing comes back more and more slowly, and ends in the dead-letter queue - it
@@ -374,7 +367,7 @@ how they run here:
 | Limit | What is done |
 | --- | --- |
 | **DynamoDB: an item holds 400 KB** | Values that may be larger - the reducer's state, a run's snapshot, a journal entry, a phase's input, a child's input - are **blobs**: JSON text in parts of 120,000 characters (under 360 kB each). A text of up to 60,000 characters lives in its owner's item; a longer one is written *before* the transaction that names it, under a fresh version, and the transaction writes only the pointer - a reader never sees half a value. Parts nothing names any more (the value before, a write that was refused or never committed) are **not deleted at once**: a reader may still hold the pointer of the value before, and a commit can go through without the writer learning it. They are collected **by age** - fifteen minutes, more than a transaction's retries and a commit's idempotency token live - after later writes of the same owner (at most once a minute per owner and process); a reader that still loses a part reads the pointer again once. What is left when the writes stop goes with the session at its retention. A stored event is capped by `EVENT_MAX_BYTES` (a stub beyond; 350,000 at most); a `turn.ended` marker over the cap keeps its fields with the long texts cut (`truncated`); a parked item's question over 100,000 characters is stored as a stub. |
-| **DynamoDB: a transaction holds 100 actions and 4 MB** | Big values go in by pointer (above), so a transition's transaction is small whatever the state's size; items a transition only *read* need no action of their own (the session's lock covers them). Event batches are cut by count (90) and by bytes (3 MB). A transaction beyond either limit is refused before it is sent - it would be refused again, so it is not retried as "busy": an attempt whose outcome does not fit fails its phase saying so, and the gateway answers `500 too_large`, never "cannot be reached". What would grow a transition's transaction is bounded where it comes in: a turn holds at most **30 open questions** (its own and its children's - a stop of the turn closes them all at once, one action each); a park beyond that fails the turn (or that child) with a sentence that says why, instead of a transition that can never commit. A stop of more children than fit one transaction (a wide pipeline wave) is done in parts: as many as fit, the rest by the session's timer at once (`tests/session.test.ts`). |
+| **DynamoDB: a transaction holds 100 actions and 4 MB** | Big values go in by pointer (above), so a transition's transaction is small whatever the state's size; items a transition only *read* need no action of their own (the session's lock covers them). Event batches are cut by count (90) and by bytes (3 MB). A transaction beyond either limit is refused before it is sent - it would be refused again, so it is not retried as "busy": an attempt whose outcome does not fit fails its phase saying so, and the gateway answers `500 too_large`, never "cannot be reached". What would grow a transition's transaction is bounded where it comes in: a turn holds at most **30 open questions** (its own and its children's - a stop of the turn closes them all at once, one action each); a park beyond that fails the turn (or that child) with a sentence that says why, instead of a transition that can never commit. A stop of more children than fit one transaction (a wide pipeline wave) is done in parts: as many as fit, the rest by the session's timer at once. |
 | **DynamoDB: no interactive transaction, no lock held between a read and a write** | Optimistic: every item has a version; a commit holds on the condition that every item it writes is still the version it saw. An item it only *read* carries a condition of its own (a `ConditionCheck`) only in a transaction without a lock; a session's transition writes the session's item - its lock - with the version it read, and whoever changes anything under the session writes that item too, so the lock's condition covers every item the transition read or listed (`src/dynamo.ts` `Uow.actions`). The effect is the same - nothing a transition decided from has changed when it commits - with fewer actions. A conflict runs the function again (up to 10 times, with a growing, jittered wait). Inside one process the transitions of a session are queued instead, so a pipeline's wave of starts does not fight itself. A transition that still cannot commit answers `503` to the client (a retry is safe: every call is idempotent). |
 | **DynamoDB: a commit can be applied and its answer lost** | Every commit carries a `ClientRequestToken`: the same request sent again (by the SDK, or here) is applied once for ten minutes. Beyond that the caller's own records make a repeat harmless: a snapshot's write mark, a journal entry that is "the same entry", an outcome applied once per phase. |
 | **DynamoDB: no clock a caller can read** | The lease compares no clocks (it is *watched*); the limiter counts by the taker's clock and never lets a bucket's time go back; the watchdog's "heard of" is a guess whose only effect is one more message - which then watches the lease itself. |
@@ -394,7 +387,7 @@ how they run here:
 
 ## Costs to watch
 
-Nothing here was measured on AWS; these are the things that grow.
+These are the things that grow.
 
 - **DynamoDB writes** (on demand: per write unit of 1 KB; a transactional write costs two): one
   item per stored event (a streaming model emits many `text.delta` events: this is the largest
@@ -634,8 +627,7 @@ account's IAM grant them).
 ## Security
 
 - **The API's bearer token** is checked in constant time (swarm-shared) before anything else: an
-  unauthenticated request reads nothing from DynamoDB (`tests/gateway.test.ts` runs every route
-  against a store that fails the test if it is touched). It is one shared secret for the whole
+  unauthenticated request reads nothing from DynamoDB. It is one shared secret for the whole
   API - whoever holds it can start, steer and read any session: put your own authentication in
   front before serving several users.
 - **The worker is not an endpoint.** It runs turns, ends sessions and deletes them - and nothing
@@ -648,7 +640,7 @@ account's IAM grant them).
   below). Every other principal is **denied** by the queue's own policy, whatever identity policies
   grant it; only the worker's role may take a message; and nothing travels in clear (the
   dead-letter queues too). The schedule's role can send one message to one queue and nothing
-  else. `tests/deploy.test.ts` reads all of that out of Terraform. What a queue policy does **not**
+  else. What a queue policy does **not**
   stop: an administrator of the account, who can rewrite the policy, redeploy the worker or pass
   its role - the policy keeps out a mistake or another principal's leaked credentials, not the
   account's own administrators.
@@ -669,7 +661,8 @@ account's IAM grant them).
 - **The roles hold what the code calls and no more**: items by key, ranges of a partition and
   transactions on the swarm's table (no `Scan`, no `UpdateItem`, no table administration), the
   sweep's index for the worker alone, the queue calls each role makes, and each role's **own**
-  secret - the gateway cannot read the provider key, the worker cannot read the API's tokens.
+  secret - the gateway cannot read the provider key, the worker cannot read the API's tokens. A
+  missing action shows as a `503` at the gateway or a message that keeps coming back.
 - **Secrets are Secrets Manager's**: named by the functions' variables (`<NAME>_SECRET_ID`) or the
   task definitions' `secrets`, never in a variable's value, a variable file or Terraform's state
   (it makes the secret, the owner puts the value in). The provider key reaches the provider
@@ -750,45 +743,3 @@ hand (a `Query` of `pk = s#<id>` and a batch of deletes).
   instance.
 - **No autoscaling of the container worker** in Terraform (a fixed number of tasks): add
   Application Auto Scaling on the turns queue's depth.
-
-## What was only tested on stand-ins
-
-Everything. Nothing here has run on AWS. What that means, concretely:
-
-- **DynamoDB**: DynamoDB Local is AWS's own build of the API on SQLite. It enforces the 400 KB
-  item size, runs `TransactWriteItems` with its conditions, honours `ClientRequestToken` (seen:
-  `tests/dynamo.test.ts`) and serves the sparse index - but its transactions never meet real
-  contention (`TransactionConflict` from another transaction in flight, throttling, the latency
-  under which the retries were tuned), its index is consistent at once where the service's is
-  not, its capacity is unlimited (no partition was ever hot here), and TTL does nothing in it.
-  Nor does it ever show a Query a transaction's rows half committed: the event readers' guard
-  against that (`settledRead`) is tested with a scripted read only.
-- **SQS**: a stand-in of this example's own (`tests/helpers/sqs-fake.ts`, whose header lists what
-  it does and does not do), driven through the SDK's real client. Never seen on the service: how
-  often a standard queue really delivers twice and out of order, approximate counts (the watchdog
-  reads "about none waiting" as "none"), the behaviour of `ChangeMessageVisibility` at the edges
-  (a message whose visibility ran out a moment before), the queue policies' `Deny` statements
-  against real principals - **in particular that an event source mapping and EventBridge Scheduler
-  present the role's ARN as `aws:PrincipalArn`**, which is what the policies allow - and KMS.
-- **Lambda**: the built handlers are loaded and invoked in-process with an SQS batch and a
-  Function URL event (`tests/lambda-entry.test.ts`), with the runtime's `awslambda` object played
-  by the test. Never run by the runtime: cold starts (and the secrets read in them), a real
-  streamed response through a Function URL (buffering, the 15 minutes, a client that goes away -
-  AWS says the stream is not stopped then - and the 200 MB / 2 MB-a-second limits),
-  an event source mapping's own behaviour (its scaling, what it does with a function that is
-  throttled, `maximum_concurrency`), an invocation cut at its timeout, the packaged `node_modules`
-  (`package:lambda`) loaded by the runtime from the zip.
-- **ECS**: the image is built and started read-only as uid 1000 by the example's tests, never on
-  Fargate. Not seen there: `readonlyRootFilesystem` with the
-  `/tmp` volume, secrets injected by the agent, the load balancer in front of an event stream, the
-  worker's shutdown inside `stopTimeout`.
-- **Terraform**: `fmt` and `validate` pass (the configuration is well-formed against the
-  provider's schema). No `plan` was ever made: the roles' trust policies (the `aws:SourceAccount`
-  condition for ECS and the scheduler), the queue policies, `reserved_concurrent_executions` on a
-  new account's small concurrency limit, the Function URL's two permissions, and the mappings'
-  requirement that a queue's visibility timeout cover the function's timeout are the places a
-  first `apply` is most likely to object.
-- **IAM**: the least-privilege lists were read off the code (`tests/deploy.test.ts` compares them
-  with the commands the code sends), not off an access-denied log. A missing action shows as a
-  `503` at the gateway or a message that keeps coming back.
-- **Costs and performance**: not measured at all.

@@ -172,7 +172,9 @@ has (the app's Voice is not here yet):
     the app has neither.
     An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
     names is read, and a text with a credential in it is refused.
-- **MCP servers**: the switches (MCP servers, MCP apps) and your servers - an https address (http
+- **MCP servers**: first the card "App settings", which is the app's own and not a server (see
+  [App settings](#app-settings-the-assistant-changes-settings)); then the switches (MCP servers,
+  MCP apps) and your servers - an https address (http
   too without authorization: asked about first unless it is on this device or a private network),
   the protocol, no authorization, a header kept in the vault, or OAuth
   (Sign in opens the server's page in the browser; on the web it comes back through
@@ -201,12 +203,16 @@ has (the app's Voice is not here yet):
   `https://agent-demo-apps.dudko.workers.dev/sandbox/v1/<policy>`, with the device's page on
   `https://agent.dudko.dev`. An app's tool calls and sampling requests wait for the same consent
   as a message. Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), Windows the WebView2 runtime.
+- **The layout is kept**: the widths the chats and files panels were given (the handle on their
+  inner edge, wide windows) and the folders of the files panel left open or closed are remembered
+  on the device (`ChatLayout`, the settings store's `layout` record).
 - **App and data**: the language (the 33 below), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
   never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
   or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
-  switch it off - off, the assistant does not get the tool at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
+  switch it off - off, the assistant does not get the tool at all; and a line saying whether the
+  assistant may change settings, leading to its card), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this app starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
@@ -542,6 +548,40 @@ what the page is before the app's first frame and to a reader that runs no scrip
 server's OAuth sign-in comes back - the one redirect address of the app's client document
 (`/oauth/app-flutter.json` on the site); served anywhere else, the web build registers itself. Served under another path, build it with that path:
 `flutter build web --wasm --base-href /your/path/`.
+
+## App settings (the assistant changes settings)
+
+Ask for it in words - "use the paper look", "switch web search on", "connect the server at
+https://…" - and the assistant proposes the change on a card: the setting's own name and "now →
+new", both written by the app, never by the model. Nothing changes until you press **Allow
+once**, in every tool consent mode, Autopilot included; the card has no "Always allow". A setting
+you changed while the card waited is not overwritten. After a change the answer keeps a line saying
+what changed, with **Undo** where it can go back. A change that rebuilds the assistant (language,
+models, tools) does not cut the answer being written: it goes on, and the change holds from your
+next message.
+
+- **What it can change**: appearance, language, the chat's model and the model per role (only of
+  providers you connected, or "Auto"), who makes pictures and what happens when you ask for
+  one, web search (the card says it costs money), read aloud and the voice, dictation, memory,
+  helper agents, Run JavaScript, SQL tables, Files, each skill.
+- **What it can do**: connect an MCP server by its address (when the server wants a key or a
+  sign-in, the app's own form opens and you type it there), switch a server off, open the form
+  that connects a provider, open a Settings page. While you have something typed and not saved in
+  Settings, it opens neither a page nor the server's form over it.
+- **Never**: the tool consent mode, per-tool permissions, consent for a server's skills, keys and
+  headers, budgets and limits, backup and restore, "Delete everything", and its own switch.
+
+It is on by default. Its switch and the list of what it may do are on **Settings → MCP
+servers**, in the card **App settings** - built into the app, not a server: no address, not
+counted among your servers, and no server of yours can take its name. Each row there is "Ask
+every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
+no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+there. It belongs to an agent on this device: with an agent on a server it is not offered.
+
+Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
+hostile server, change the model. It can then only propose it, and you see the whole address
+(its host set apart, look-alike letters written out) before anything is contacted. The switch and
+the list are in a backup with the other settings.
 
 ## SQL tables
 
