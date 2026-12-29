@@ -326,10 +326,11 @@ export interface RunOptions {
    * This run's consent mode, its own: in place of the agent's, and without changing the agent's.
    * A STRICTER `setToolApprovalMode` chosen while the run waits or goes applies to it too; a
    * looser one only when it names this run, or names none and there is no other run. Without
-   * it, the run keeps the agent's mode as it was when it was asked for, under the same rule. Its
-   * helpers are gated as it is; a subagent
-   * the host defined keeps its own config (the host tools given to it go through this run's
-   * gate). Applies on resume too (it is not part of the checkpoint).
+   * it, the run begins with the agent's mode (`toolApprovalMode`) as it was when the run was
+   * asked for, under the same rule; a host that answers several chats passes its chat's mode on
+   * every run. Its helpers are gated as it is; a subagent the host defined keeps its own config
+   * (the host tools given to it go through this run's gate). Applies on resume too (it is not
+   * part of the checkpoint).
    */
   toolApprovalMode?: ToolApprovalMode
 }
@@ -410,8 +411,8 @@ export interface Agent {
   /** Summarise the stored transcript (needs `memory`); returns the before/after size. */
   compact(opts?: CompactOptions): Promise<CompactResult>
   /**
-   * Switch the consent policy — e.g. the "autopilot" toggle. It is what the next run starts with,
-   * and applies to the next tool call of the runs that are going:
+   * Switch the consent policy — e.g. the "autopilot" toggle. It applies to the next tool call of
+   * the runs that are going:
    *
    * - the run `options.runId` names (none, when it names no run that is going or waiting) takes
    *   it as it is; without `options`, the one run there is, when there is just one;
@@ -420,11 +421,17 @@ export interface Agent {
    *   them: with several runs, choosing 'autopilot' in one chat never runs another's next call
    *   unseen.
    *
+   * The agent's own mode is what a run with no `toolApprovalMode` of its own begins with, a
+   * resumed one too. A choice that names a run only tightens it - a looser one stays with that
+   * run; one that names no run sets it.
+   *
    * A host that answers several chats at once passes `{ runId }` of the chat the mode was chosen
-   * in, also when that is undefined (the chat has no run). A choice made with `options` never
-   * loosens what `approveAppToolCall` asks about on its own: name the run or the mode there.
+   * in, also when that is undefined (the chat has no run), and passes each chat's mode on its
+   * runs (`RunOptions.toolApprovalMode`). A choice made with `options` never loosens what
+   * `approveAppToolCall` asks about on its own: name the run or the mode there.
    */
   setToolApprovalMode(mode: ToolApprovalMode, options?: { runId?: string | undefined }): void
+  /** The agent's own mode, as it judges a write. */
   readonly toolApprovalMode: ToolApprovalMode
   /**
    * The mode a write of that run is judged by now (`readOnly`: a read - they can differ once both
@@ -572,8 +579,8 @@ export interface AppToolCallOptions {
   runId?: string | undefined
   /**
    * The mode of that chat, for when `runId` names no run. With neither, the call is judged by the
-   * agent's own mode: what was last chosen without naming a run, tightened by whatever stricter
-   * was chosen since - never loosened by a choice made for one run.
+   * agent's own mode: what was last chosen without `options`, tightened by whatever stricter was
+   * chosen since - never loosened by a choice made for one chat.
    */
   mode?: ToolApprovalMode | undefined
 }

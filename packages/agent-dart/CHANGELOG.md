@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Several runs at once.** A tool is told the session of its run (`ToolRunContext.sessionId`). A
+  consent mode can be chosen for one run (`setToolApprovalMode(mode, forRun: (runId: id))`,
+  `RunOptions(toolApprovalMode:)`, `toolApprovalModeOf`, `approveAppToolCall(runId:, mode:)`): a
+  stricter one applies to every run at once, a looser one only to the run it is given to. A call
+  waiting its turn on an MCP server behind another run's call does not spend its step's time, and
+  says so (`mcp.call-waiting`, `mcp.call-resumed`).
 - **A server's question during a subagent's tool call is a subagent's question**, as in the browser
   core. During a call of an in-process subagent's child, or of a host tool given to a worker
   subagent, it was asked as the run's own: it is now refused unasked while `elicitation.subagents`

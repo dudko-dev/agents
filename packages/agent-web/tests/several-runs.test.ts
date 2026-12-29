@@ -8,6 +8,7 @@ import {
   createAgent,
   createSubagentTool,
   defineTool,
+  MemoryRunStore,
   serveSubagentWorker,
   SPAWN_SUBAGENT_TOOL,
   toolRunContextOf,
@@ -188,7 +189,11 @@ test("a helper's and a subagent's tools are told the session of the run that sta
  * An agent whose runs call `gate` (read-only, held until the test opens it) and then `write`
  * (which may change something): what happens to that `write` is what the mode decides.
  */
-const gated = async (mode: 'autopilot' | 'ask-writes' | 'ask-all', runs: number) => {
+const gated = async (
+  mode: 'autopilot' | 'ask-writes' | 'ask-all',
+  runs: number,
+  config: Partial<BrowserAgentConfig> = {},
+) => {
   const open = deferred()
   const all = deferred()
   let waiting = 0
@@ -229,6 +234,7 @@ const gated = async (mode: 'autopilot' | 'ask-writes' | 'ask-all', runs: number)
     tools: { gate, look, write },
     toolApproval: { mode, onRequest: () => true },
     logLevel: 'silent',
+    ...config,
   })
   /** Resolves once every run is waiting in `gate`. */
   const inGate = () => all.promise
@@ -245,11 +251,11 @@ test('a looser mode given to one run approves nothing of another', async () => {
   await Promise.all([a.done, b.done])
   assert.deepEqual(askedOf(a.events), ['write'], 'the other run was not asked')
   assert.deepEqual(askedOf(b.events), [], 'the run the mode was given to was asked')
-  // It is the agent's mode too: what the next run starts with.
-  assert.equal(agent.toolApprovalMode, 'autopilot')
+  // The agent's own mode is as it was: what another chat's next run begins with.
+  assert.equal(agent.toolApprovalMode, 'ask-writes')
   const c = run(agent, '[[C]] write', { sessionId: 'c' })
   await c.done
-  assert.deepEqual(askedOf(c.events), [])
+  assert.deepEqual(askedOf(c.events), ['write'])
 })
 
 test('a looser mode that names no run loosens neither of two, and starts the next one', async () => {
@@ -291,6 +297,10 @@ test('a chat with no run: a looser mode chosen in it loosens no run that is goin
   open()
   await a.done
   assert.deepEqual(askedOf(a.events), ['write'])
+  // The choice that named no run is the agent's mode: the chat's next run begins with it.
+  const b = run(agent, '[[B]] write')
+  await b.done
+  assert.deepEqual(askedOf(b.events), [])
 })
 
 test('a mode chosen before a run has started reaches it: named, or stricter', async () => {
@@ -472,17 +482,77 @@ test('a looser or a repeated mode chosen in one chat asks nothing more of anothe
   assert.deepEqual([askedOf(c.events), askedOf(d.events)], [['gate'], ['gate', 'write']])
 })
 
-test('... one stricter than what its chat had reaches the runs started since', async () => {
+// ── what a run with no mode of its own begins with ──────────────────────────
+
+test("a looser mode chosen for one chat's run is not what another chat's next run begins with", async () => {
+  const one = await gated('ask-writes', 1)
+  const first = run(one.agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  await one.inGate()
+  one.agent.setToolApprovalMode('autopilot', { runId: 'run-a' })
+  one.open()
+  await first.done
+  const later = run(one.agent, '[[B]] write', { sessionId: 'b' })
+  await later.done
+  assert.deepEqual([askedOf(first.events), askedOf(later.events)], [[], ['write']])
+
+  // Chat b had chosen ask-all for its run: that tightened the agent's mode, and stays.
   const { agent, inGate, open } = await gated('ask-writes', 2)
-  const b = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
-  agent.setToolApprovalMode('autopilot', { runId: 'run-b' })
-  // Started with the autopilot chosen in the other chat.
-  const c = run(agent, '[[C]] write', { runId: 'run-c', sessionId: 'c' })
+  const a = run(agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  const b1 = run(agent, '[[B]] write', { runId: 'run-b1', sessionId: 'b' })
+  await inGate()
+  agent.setToolApprovalMode('ask-all', { runId: 'run-b1' })
+  agent.setToolApprovalMode('autopilot', { runId: 'run-a' })
+  open()
+  await Promise.all([a.done, b1.done])
+  assert.equal(agent.toolApprovalMode, 'ask-all')
+  const b2 = run(agent, '[[B]] write', { runId: 'run-b2', sessionId: 'b' })
+  await b2.done
+  assert.deepEqual(askedOf(b2.events), ['gate', 'look', 'write'])
+})
+
+test('... nor one that is looser than its run had, though stricter than the agent', async () => {
+  const { agent, inGate, open } = await gated('autopilot', 1)
+  const b = run(agent, '[[B]] write', { runId: 'run-b', toolApprovalMode: 'read-only' })
   await inGate()
   agent.setToolApprovalMode('ask-writes', { runId: 'run-b' })
+  assert.equal(agent.toolApprovalMode, 'autopilot')
   open()
-  await Promise.all([b.done, c.done])
-  assert.deepEqual([askedOf(b.events), askedOf(c.events)], [['write'], ['write']])
+  await b.done
+  assert.deepEqual(askedOf(b.events), ['write'])
+  const c = run(agent, '[[C]] write')
+  await c.done
+  assert.deepEqual(askedOf(c.events), [])
+})
+
+test("... a stricter one is taken for reads and writes apart, as a run's own is", async () => {
+  const { agent, inGate, open } = await gated('ask-all', 1)
+  const b = run(agent, '[[B]] write', { runId: 'run-b' })
+  await inGate()
+  // Refuses the writes ask-all would ask about; would run the reads it asks about.
+  agent.setToolApprovalMode('read-only', { runId: 'run-b' })
+  assert.equal(agent.toolApprovalMode, 'read-only')
+  open()
+  await b.done
+  const c = run(agent, '[[C]] write', { runId: 'run-c' })
+  await c.done
+  assert.deepEqual(askedOf(c.events), ['gate', 'look'])
+  assert.deepEqual(refusedOf(c.events), ['write: the agent is in read-only mode'])
+})
+
+test('a resumed run begins with the same', async () => {
+  const persistence = new MemoryRunStore()
+  const { agent, inGate, open, written } = await gated('ask-writes', 1, { persistence })
+  const stop = new AbortController()
+  const first = run(agent, '[[A]] write', { runId: 'run-r', signal: stop.signal })
+  await inGate()
+  stop.abort()
+  open()
+  await first.done
+  agent.setToolApprovalMode('autopilot', { runId: 'run-other' })
+  const again = run(agent, '', { resumeFromRunId: 'run-r' })
+  await again.done
+  assert.deepEqual(askedOf(again.events), ['write'])
+  assert.deepEqual(written, ['run-r'])
 })
 
 test('a run still waiting to start does not take a looser mode chosen for another', async () => {

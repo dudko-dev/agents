@@ -1,13 +1,14 @@
 // The consent mode of each run that is going (`tools/run-approval.ts`, ported).
 //
 // One agent may answer several chats at once, and the mode is chosen in one of them. A STRICTER
-// choice holds for everything at once; a LOOSER one only for the run it is given to, and for the
-// runs started after it: choosing autopilot in one chat never runs another chat's next call
-// unseen. Only the mode is a run's own - the rules, the handler, "always allow" and the skill
-// grants stay the agent's, shared by all.
+// choice holds for everything at once; a LOOSER one only for the run it is given to: choosing
+// autopilot in one chat never runs another chat's next call unseen. Only the mode is a run's own -
+// the rules, the handler, "always allow" and the skill grants stay the agent's, shared by all.
 //
-// A call of no run (an MCP App's) that names none is judged by the agent's own mode: what was last
-// chosen without naming a run, which a choice made for one run only ever tightens.
+// The agent's own mode is what a run with no mode of its own begins with. A choice that names no
+// run sets it; one that names a run only ever tightens it. A call of no run (an MCP App's) that
+// names none is judged by it too, and there any choice made for one chat - a run of it, or the
+// chat with no run - only ever tightens.
 //
 // "Stricter" is judged for reads and for writes apart (`askAll` asks about a read that `readOnly`
 // allows), against both the agent's mode and the mode of the run the choice was made for: one that
@@ -95,20 +96,22 @@ class RunApproval {
   void end() => _approvals._runs.remove(_run);
 }
 
-/// The runs of one agent, over its consent state (whose `mode` is what a new run starts with).
+/// The runs of one agent, over its consent state (whose `mode` is what a new run writes in).
 class RunApprovals {
-  RunApprovals(this._agent) : _own = _both(_agent.mode);
+  RunApprovals(this._agent) : _fresh = _both(_agent.mode), _own = _both(_agent.mode);
   final ApprovalState _agent;
   final Set<_Run> _runs = {};
 
-  /// The agent's own mode: for a call of no run that names none.
+  // The agent's own mode, for a run that brings none and for a call of no run that names none.
+  // The two are apart only after a looser choice made in a chat that has no run.
+  _Modes _fresh;
   _Modes _own;
 
   /// A run that was asked for, with a mode of its own (`RunOptions.toolApprovalMode`) or none.
   RunApproval open(ToolApprovalMode? mode, String? runId, AbortSignal? signal) {
     // The mode it was asked for with is kept while it waits for its session: a looser one chosen
     // meanwhile is for another run, unless it names this one.
-    final run = _Run(runId, signal, _both(mode ?? _agent.mode));
+    final run = _Run(runId, signal, mode == null ? _fresh : _both(mode));
     _runs.add(run);
     return RunApproval._(this, run);
   }
@@ -149,13 +152,14 @@ class RunApprovals {
         : const <_Run>[];
     // What the choice is compared with: the agent's mode, or where it was made if stricter.
     final before = given.fold(
-      _both(_agent.mode),
+      _fresh,
       (b, r) => (
         write: _stricter(b.write, r.modes.write, false),
         read: _stricter(b.read, r.modes.read, true),
       ),
     );
-    _agent.mode = next;
+    _fresh = to?.runId == null ? _both(next) : _tighten(_fresh, before, next);
+    _agent.mode = _fresh.write;
     _own = to != null ? _tighten(_own, before, next) : _both(next);
     for (final run in _runs) {
       run.modes = given.contains(run) ? _both(next) : _tighten(run.modes, before, next);

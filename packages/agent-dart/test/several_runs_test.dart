@@ -153,7 +153,7 @@ class _Gated {
 
   void open() => _open.complete();
 
-  static Future<_Gated> make(ToolApprovalMode mode, int runs) async {
+  static Future<_Gated> make(ToolApprovalMode mode, int runs, {RunPersistence? persistence}) async {
     final open = Completer<void>();
     final all = Completer<void>();
     var waiting = 0;
@@ -167,6 +167,7 @@ class _Gated {
       AgentConfig(
         model: _scripted({'[[A]]': rounds, '[[B]]': rounds, '[[C]]': rounds}),
         toolMode: 'native',
+        persistence: persistence,
         logLevel: 'silent',
         tools: {
           'gate': _tool(readOnly: true, (_) async {
@@ -417,10 +418,11 @@ void main() {
       await Future.wait([a.done, b.done]);
       expect(_asked(a.events), ['write']);
       expect(_asked(b.events), isEmpty);
-      expect(g.agent.toolApprovalMode, ToolApprovalMode.autopilot);
+      // The agent's own mode is as it was: what another chat's next run begins with.
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.askWrites);
       final c = _run(g.agent, '[[C]] write', sessionId: 'c');
       await c.done;
-      expect(_asked(c.events), isEmpty);
+      expect(_asked(c.events), ['write']);
     });
 
     test('a looser mode that names no run loosens neither of two, and starts the next', () async {
@@ -474,6 +476,10 @@ void main() {
       g.open();
       await a.done;
       expect(_asked(a.events), ['write']);
+      // The choice that named no run is the agent's mode: the chat's next run begins with it.
+      final b = _run(g.agent, '[[B]] write');
+      await b.done;
+      expect(_asked(b.events), isEmpty);
     });
 
     test('with one run going, a looser mode applies to it, as before', () async {
@@ -630,23 +636,80 @@ void main() {
       );
     });
 
-    test('... one stricter than what its chat had reaches the runs started since', () async {
-      final g = await _Gated.make(ToolApprovalMode.askWrites, 2);
-      final b = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
-      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-b'));
-      // Started with the autopilot chosen in the other chat.
-      final c = _run(g.agent, '[[C]] write', runId: 'run-c', sessionId: 'c');
-      await g.inGate;
-      g.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-b'));
-      g.open();
-      await Future.wait([b.done, c.done]);
+    test("a looser mode chosen for one chat's run is not another chat's next start", () async {
+      final one = await _Gated.make(ToolApprovalMode.askWrites, 1);
+      final first = _run(one.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      await one.inGate;
+      one.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-a'));
+      one.open();
+      await first.done;
+      final later = _run(one.agent, '[[B]] write', sessionId: 'b');
+      await later.done;
       expect(
-        [_asked(b.events), _asked(c.events)],
+        [_asked(first.events), _asked(later.events)],
         [
-          ['write'],
+          <String>[],
           ['write'],
         ],
       );
+
+      // Chat b had chosen askAll for its run: that tightened the agent's mode, and stays.
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 2);
+      final a = _run(g.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      final b1 = _run(g.agent, '[[B]] write', runId: 'run-b1', sessionId: 'b');
+      await g.inGate;
+      g.agent.setToolApprovalMode(ToolApprovalMode.askAll, forRun: (runId: 'run-b1'));
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-a'));
+      g.open();
+      await Future.wait([a.done, b1.done]);
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.askAll);
+      final b2 = _run(g.agent, '[[B]] write', runId: 'run-b2', sessionId: 'b');
+      await b2.done;
+      expect(_asked(b2.events), ['gate', 'look', 'write']);
+    });
+
+    test('... nor one looser than its run had, though stricter than the agent', () async {
+      final g = await _Gated.make(ToolApprovalMode.autopilot, 1);
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b', mode: ToolApprovalMode.readOnly);
+      await g.inGate;
+      g.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-b'));
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.autopilot);
+      g.open();
+      await b.done;
+      expect(_asked(b.events), ['write']);
+      final c = _run(g.agent, '[[C]] write');
+      await c.done;
+      expect(_asked(c.events), isEmpty);
+    });
+
+    test("... a stricter one is taken for reads and writes apart, as a run's own is", () async {
+      final g = await _Gated.make(ToolApprovalMode.askAll, 1);
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b');
+      await g.inGate;
+      // Refuses the writes askAll would ask about; would run the reads it asks about.
+      g.agent.setToolApprovalMode(ToolApprovalMode.readOnly, forRun: (runId: 'run-b'));
+      expect(g.agent.toolApprovalMode, ToolApprovalMode.readOnly);
+      g.open();
+      await b.done;
+      final c = _run(g.agent, '[[C]] write', runId: 'run-c');
+      await c.done;
+      expect(_asked(c.events), ['gate', 'look']);
+      expect(_refused(c.events), ['write: the agent is in read-only mode']);
+    });
+
+    test('a resumed run begins with the same', () async {
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 1, persistence: MemoryRunStore());
+      final stop = AbortController();
+      final first = _run(g.agent, '[[A]] write', runId: 'run-r', signal: stop.signal);
+      await g.inGate;
+      stop.abort();
+      g.open();
+      await first.done;
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-other'));
+      final events = <AgentEvent>[];
+      await g.agent.run('', RunOptions(resumeFromRunId: 'run-r', onEvent: events.add));
+      expect(_asked(events), ['write']);
+      expect(g.written, ['run-r']);
     });
 
     test('a run still waiting to start does not take a looser mode chosen for another', () async {

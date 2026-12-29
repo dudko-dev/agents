@@ -109,10 +109,11 @@ class RunOptions {
   /// This run's consent mode, its own: in place of the agent's, and without changing the agent's.
   /// A STRICTER [Agent.setToolApprovalMode] chosen while the run waits or goes applies to it too;
   /// a looser one only when it names this run, or names none and there is no other run. Without
-  /// it, the run keeps the agent's mode as it was when it was asked for, under the same rule. Its
-  /// helpers are gated as it is; a subagent the host defined keeps its own config (the host tools
-  /// given to it go through this run's gate). Applies on resume too (it is not part of the
-  /// checkpoint).
+  /// it, the run begins with the agent's mode ([Agent.toolApprovalMode]) as it was when the run
+  /// was asked for, under the same rule; a host that answers several chats passes its chat's mode
+  /// on every run. Its helpers are gated as it is; a subagent the host defined keeps its own
+  /// config (the host tools given to it go through this run's gate). Applies on resume too (it is
+  /// not part of the checkpoint).
   final ToolApprovalMode? toolApprovalMode;
 
   /// What the user is looking at (`RunOptions.context`): a flat map of strings, numbers and
@@ -395,8 +396,8 @@ class Agent implements HelperAgent {
   ///
   /// The mode it is judged by: that of the run [runId] names while it goes or waits (the run of
   /// the chat the app is shown in), else [mode] (that chat's), else the agent's own - what was
-  /// last chosen without naming a run, tightened by whatever stricter was chosen since and never
-  /// loosened by a choice made for one run. Make the call afterwards with
+  /// last chosen without `forRun`, tightened by whatever stricter was chosen since and never
+  /// loosened by a choice made for one chat. Make the call afterwards with
   /// `ConnectedMcp.apps.callAppTool`.
   Future<void> approveAppToolCall(
     AppToolCallRequest call, {
@@ -671,8 +672,8 @@ class Agent implements HelperAgent {
   /// Each run judges its calls in a mode of its own (a helper: in its caller's, [approval]).
   late final RunApprovals _runApprovals = RunApprovals(approval);
 
-  /// Switch the consent policy (the "autopilot" toggle). It is what the next run starts with, and
-  /// applies to the next tool call of the runs that are going:
+  /// Switch the consent policy (the "autopilot" toggle). It applies to the next tool call of the
+  /// runs that are going:
   ///
   /// - the run `forRun.runId` names (none, when it names no run that is going or waiting) takes
   ///   it as it is; without `forRun`, the one run there is, when there is just one;
@@ -681,12 +682,18 @@ class Agent implements HelperAgent {
   ///   them: with several runs, choosing autopilot in one chat never runs another's next call
   ///   unseen.
   ///
+  /// The agent's own mode is what a run with no `toolApprovalMode` of its own begins with, a
+  /// resumed one too. A choice that names a run only tightens it - a looser one stays with that
+  /// run; one that names no run sets it.
+  ///
   /// A host that answers several chats at once passes `forRun: (runId: ...)` of the chat the mode
-  /// was chosen in, also when that is null (the chat has no run). A choice made with `forRun`
-  /// never loosens what [approveAppToolCall] asks about on its own: name the run or the mode
-  /// there.
+  /// was chosen in, also when that is null (the chat has no run), and passes each chat's mode on
+  /// its runs (`RunOptions.toolApprovalMode`). A choice made with `forRun` never loosens what
+  /// [approveAppToolCall] asks about on its own: name the run or the mode there.
   void setToolApprovalMode(ToolApprovalMode mode, {({String? runId})? forRun}) =>
       _runApprovals.choose(mode, forRun);
+
+  /// The agent's own mode, as it judges a write.
   ToolApprovalMode get toolApprovalMode => approval.mode;
 
   /// The mode a write of that run is judged by now ([readOnly]: a read - they can differ once

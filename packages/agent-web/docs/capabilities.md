@@ -766,24 +766,32 @@ of them. So that the choice never runs another chat's next call unseen:
 
 - The mode goes to the run it names: `agent.setToolApprovalMode('autopilot', { runId })`. A
   `runId` that is none of the agent's runs names none - pass `{ runId: undefined }` from a chat
-  with nothing running. Without the second argument it goes to the one run there is; with two or
-  more, to none of them.
+  with nothing running. Without the second argument it goes to the one run that is going, also
+  when others wait for their session (with none going, to the one that waits); with two or more
+  going, to none of them.
 - Every other run takes only what is **stricter** than both the agent's mode was and the named
   run's was, at once. A looser or repeated mode changes nothing for them.
-- Either way it is the mode a run started later begins with, and `agent.toolApprovalMode` reads
-  it. A run keeps the mode it was asked with while it waits for its session.
+- A run started without `toolApprovalMode`, a resumed one too, begins with **the agent's own
+  mode** (`agent.toolApprovalMode` reads it, for writes). A choice that names a run only tightens
+  it: a looser one stays with that run. A choice that names no run sets it - without the second
+  argument, or with `{ runId: undefined }`. So a host with several chats passes its chat's mode on
+  every run.
 - `agent.run(input, { toolApprovalMode })` gives a run a mode of its own from its start and leaves
-  the agent's alone. A stricter choice made later applies to it too.
+  the agent's alone. A stricter choice made later applies to it too. A run keeps the mode it was
+  asked with while it waits for its session.
 - Strictness is judged for reads and for writes apart: `ask-all` followed by `read-only` leaves
   another run still asked about reads, and refused writes.
 - `agent.toolApprovalModeOf(runId)` (`(runId, true)` for a read) is the mode a run is judged by.
-- A helper and a subagent follow the run that started them; an Orchestrator node and a graph edit
-  follow their run.
+- A helper the model started follows the run that started it, and so do the host tools given to
+  a subagent; an Orchestrator node and a graph edit follow their run. A subagent's **own** tools
+  (those of its `config` or `workerConfig`) do not: they are gated as its `toolApproval` says -
+  autopilot when it says nothing - whatever mode the calling run is in. The call of the subagent
+  tool itself is the calling run's, gated like any other.
 - An MCP App's call belongs to no run. Name the chat it is shown in:
   `agent.approveAppToolCall(call, onEvent, signal, { runId, mode })` - the mode of the run `runId`
   names while it goes, else `mode`. With neither, the call is judged by the agent's own mode: what
-  was last chosen without naming a run, tightened by whatever stricter was chosen since, and never
-  loosened by a choice made for one run.
+  was last chosen without the second argument, tightened by whatever stricter was chosen since,
+  and never loosened by a choice made for one chat.
 - Everything else of the consent stays the agent's, shared: the rules, `onRequest`, "always
   allow", the MCP skill grants.
 
@@ -1196,7 +1204,7 @@ request header**.
 | --- | --- | --- |
 | `timeoutMs` | `300000` | How long one question waits for the callback (a person is answering). `0` or `Infinity` = no limit of its own (the question waits until the run is stopped), and so is a value above 2^31 - 1 ms (about 24.8 days, the longest delay a timer holds). A negative number or `NaN` fails the connect. |
 | `maxPerToolCall` | `5` | Questions one tool call may ask. |
-| `maxPerRun` | `20` | Questions one run may be asked, its helpers' calls included. |
+| `maxPerRun` | `20` | Questions one run may be asked, the calls of its helpers and subagents included, at any depth. |
 | `url` | `false` | Also accept URL mode: the server sends a link for the user to open. |
 | `subagents` | `false` | Let a tool call made by a helper (a subagent) ask too. |
 
@@ -1275,7 +1283,8 @@ passed on with a note.
 | A subagent tool's child that was given the tools (`config.tools`, or host `tools` - in-process or behind a worker) | cancelled, callback not called | asks; the request has `subagent` |
 | A worker subagent that connects on its own inside the worker | its own connection, its own `onElicitation` | - |
 
-**Events** (inside a run; outside one the callback is still called, and nothing is emitted):
+**Events** (inside a run; outside one the callback is still called, and nothing is emitted; a
+question during a worker subagent's host tool is said on the calling run):
 `mcp.elicitation-requested` when the callback is called, `mcp.elicitation-answered` when the
 question is settled - see the [event reference](#event-reference). `automatic: true` means nobody
 decided; `reason` is one of `unsupported-schema`, `unsupported-mode`, `insecure-url`,

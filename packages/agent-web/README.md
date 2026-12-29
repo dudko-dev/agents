@@ -865,7 +865,8 @@ const agent = await createAgent({
     timeoutMs: 300_000,
   },
 })
-// flip the switch at any time; with several runs going, a looser mode reaches only the run named
+// flip the switch at any time; with several runs going, a looser mode reaches only the run named -
+// pass each chat's mode on its runs: agent.run(input, { toolApprovalMode })
 // (an MCP App's call names its chat too: approveAppToolCall(..., { runId, mode }))
 agent.setToolApprovalMode('autopilot', { runId })
 await agent.compact() // summarise the stored transcript now (waits for a run of the session; { wait: false } throws instead)
