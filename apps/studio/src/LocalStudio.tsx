@@ -316,6 +316,26 @@ const ModelPanel = ({
 }) => {
   const info = providerInfo(choice.provider)
   const [key, setKey] = useState('')
+  // The provider whose stored key is being replaced: it stays until the new one is saved.
+  const [replacing, setReplacing] = useState<LocalProvider>()
+  const [keyError, setKeyError] = useState('')
+  /** Store or remove a key; a vault that refuses is said, and the form stays as it is. */
+  const changeKey = async (change: () => Promise<void>) => {
+    setKeyError('')
+    try {
+      await change()
+      setKey('')
+      setReplacing(undefined)
+    } catch (err) {
+      setKeyError(errorText(err))
+    }
+  }
+  // Another provider: what was typed or said for the one before is not this one's.
+  useEffect(() => {
+    setKey('')
+    setKeyError('')
+    setReplacing(undefined)
+  }, [choice.provider])
   const [open, setOpen] = useState(!ready)
   // Folded once the model is ready (the key saved): the canvas gets the room.
   const wasReady = useRef(ready)
@@ -418,14 +438,25 @@ const ModelPanel = ({
             device={device}
             disabled={disabled}
           />
-        ) : hasKey ? (
+        ) : hasKey && replacing !== choice.provider ? (
           <p className="st-model__key">
             <span>Key saved ✓</span>
             <button
               type="button"
               className="st-link"
               disabled={disabled}
-              onClick={() => void onRemoveKey(choice.provider)}
+              onClick={() => {
+                setKeyError('')
+                setReplacing(choice.provider)
+              }}
+            >
+              Replace key
+            </button>
+            <button
+              type="button"
+              className="st-link"
+              disabled={disabled}
+              onClick={() => void changeKey(() => onRemoveKey(choice.provider))}
             >
               Remove key
             </button>
@@ -436,7 +467,7 @@ const ModelPanel = ({
             onSubmit={(e) => {
               e.preventDefault()
               if (!key.trim()) return
-              void onSaveKey(choice.provider, key.trim()).then(() => setKey(''))
+              void changeKey(() => onSaveKey(choice.provider, key.trim()))
             }}
           >
             <label className="st-field">
@@ -454,7 +485,25 @@ const ModelPanel = ({
             <button type="submit" className="st-btn st-btn--small" disabled={!key.trim()}>
               Save key
             </button>
+            {hasKey && (
+              <button
+                type="button"
+                className="st-btn st-btn--small"
+                onClick={() => {
+                  setKey('')
+                  setKeyError('')
+                  setReplacing(undefined)
+                }}
+              >
+                Keep the saved key
+              </button>
+            )}
           </form>
+        )}
+        {keyError && (
+          <p className="st-error" role="alert">
+            {keyError}
+          </p>
         )}
         {choice.provider === 'device' ? (
           <p className="st-muted st-small">

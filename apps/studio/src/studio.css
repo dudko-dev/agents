@@ -924,6 +924,9 @@ h3 {
   font-size: 0.85rem;
   color: var(--c-ok);
 }
+.st-model__key > span {
+  margin-right: auto;
+}
 
 .st-model__keyform {
   display: grid;
