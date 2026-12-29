@@ -3,11 +3,16 @@
 // writes a chat again after [ChatSaver.forget] and nothing after [ChatSaver.freeze]. It draws
 // nothing: a view hands it what it shows.
 //
+// One chat's writes go to its history one at a time, in the order they were asked, so that an
+// older chat is never written over a newer one. Behind the one under way waits only the latest.
+//
 // The merge base of each chat is the history's own (`PortChatStore` keeps one per chat). What could
-// not be saved is kept by the saver, for as long as its view lives: a history wiped by the app
-// after the view is gone gets nothing back.
+// not be saved is kept by the saver, with the history it was for, for as long as its view lives: a
+// history wiped by the app after the view is gone gets nothing back.
 
 import 'dart:async';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../controller/controller.dart';
 import '../state/json.dart';
@@ -16,46 +21,49 @@ import 'chat_history.dart';
 /// How long after a failed save it is tried once more by itself.
 const _retryAfter = Duration(seconds: 5);
 
-/// How long a delete, or a "try again", waits for a write that does not end.
+/// How long a delete, an open or a "try again" waits for a write that does not end.
 const _wait = Duration(seconds: 4);
 
 /// Drafts: this many times what the last one took apart, up to the most.
 const _draftSlowdown = 20;
 const _draftMost = Duration(seconds: 30);
 
+/// A chat of one history: what is held, deleted or under way in one says nothing of the same id
+/// in another.
+typedef _Key = (ChatHistory, String);
+
+/// Where each transcript was read from or written to, kept on the list a view holds: a view built
+/// again (with a saver of its own) does not write it again.
+final _savedIn = Expando<_Key>('ChatSaver');
+
 /// One write asked of a history: the chat as its view had it.
 class _Write {
   const _Write({
-    required this.id,
-    required this.messages,
-    required this.totalUsage,
+    required this.history,
+    required this.view,
     required this.source,
-    required this.sent,
     required this.seq,
     required this.askedAt,
   });
 
-  final String id;
-  final List<Json> messages;
-  final Json? totalUsage;
+  final ChatHistory history;
+  final AgentSnapshot view;
   final String? source;
-
-  /// The view's own transcript (by identity).
-  final Object? sent;
 
   /// The order writes were asked in.
   final int seq;
   final int askedAt;
 
-  _Write again(int seq) => _Write(
-    id: id,
-    messages: messages,
-    totalUsage: totalUsage,
-    source: source,
-    sent: sent,
-    seq: seq,
-    askedAt: askedAt,
-  );
+  String get id => view.sessionId;
+  _Key get key => (history, id);
+
+  /// The view's own transcript (by identity).
+  Object? get sent => view.json['messages'];
+  List<Json> get messages => [for (final m in view.messages) m.json];
+  Json get totalUsage => view.totalUsage.json;
+
+  _Write again(int seq) =>
+      _Write(history: history, view: view, source: source, seq: seq, askedAt: askedAt);
 }
 
 /// A save that failed.
@@ -67,7 +75,18 @@ class _Held {
   final bool stored;
 }
 
-/// What the saver knows of one chat.
+/// One chat's writes to one history: one under way at a time (the web's `kept.turn`). Behind it
+/// waits at most one - the latest asked, which holds what those before it did - or else a retry.
+class _Line {
+  _Write? next;
+  bool retry = false;
+  bool busy = false;
+
+  /// Completes once nothing is left to do.
+  Future<void> done = Future<void>.value();
+}
+
+/// What the saver keeps of a chat while it is shown, followed or waiting.
 class _Chat {
   /// The transcript last handed to a write, or read (by identity).
   Object? saved;
@@ -77,21 +96,8 @@ class _Chat {
 
   /// A chat that is not on screen, as it was last handed over.
   AgentSnapshot? view;
-
-  /// The history has a record of it.
-  bool stored = false;
-
-  /// Where it ran when it was last on screen.
-  (String?,)? source;
-
-  /// The last write of it that landed.
-  int landed = 0;
-
-  /// A write of it landed while it was being deleted.
-  bool landedInDelete = false;
   Timer? draft;
   Timer? retry;
-  final writing = <Future<void>>{};
 }
 
 /// The one writer of the chats of a [ChatHistory].
@@ -103,6 +109,7 @@ class ChatSaver {
     this.source,
     this.merged,
     this.drafts,
+    this.changed,
   }) : _history = history;
 
   /// The chat on screen, as it now is.
@@ -122,23 +129,49 @@ class ChatSaver {
   /// and each message only.
   final Duration? drafts;
 
+  /// The chats that could not be saved ([unsaved], [held]) are others now.
+  final void Function()? changed;
+
   ChatHistory? _history;
   final _chats = <String, _Chat>{};
 
-  /// The writes that failed, per chat.
-  final _unsaved = <String, _Held>{};
+  /// Where each chat ran when it was last on screen.
+  final _sources = <String, (String?,)>{};
+
+  /// The chats a history is known to have a record of.
+  final _stored = <_Key>{};
+
+  /// The last write of each chat that landed.
+  final _landed = <_Key, int>{};
+
+  /// The writes that failed.
+  final _unsaved = <_Key, _Held>{};
+
+  /// The writes under way.
+  final _lines = <_Key, _Line>{};
 
   /// Chats deleted here, with what their view held when it was first seen after.
-  final _deleted = <String, Set<Object?>?>{};
+  final _deleted = <_Key, Set<Object?>?>{};
 
-  /// The deletes under way.
-  final _deleting = <String>{};
+  /// The deletes under way, and of those the ones their history was asked for: each completes
+  /// once its outcome is known.
+  final _deleting = <_Key>{};
+  final _erasing = <_Key, Future<void>>{};
+
+  /// Writes refused because their chat was being deleted: made after all if the delete fails.
+  final _refused = <_Key, AgentSnapshot>{};
 
   /// Per deleted chat, the last write asked before its delete ended.
-  final _goneAt = <String, int>{};
+  final _goneAt = <_Key, int>{};
+
+  /// Writes that landed while their chat was being deleted, and what each answered.
+  final _landedInDelete = <_Key, (_Write, ChatRecord)>{};
 
   /// Chats a write was not made of while frozen, as they then were.
   final _missed = <String, AgentSnapshot>{};
+
+  /// The chat that was on screen at the last [update].
+  String? _shown;
   int _seq = 0;
   int _frozen = 0;
   bool _stopped = false;
@@ -146,7 +179,9 @@ class ChatSaver {
   /// How long the last write took.
   Duration _took = Duration.zero;
 
-  /// Another history from now on (or none). What was asked of the one before is left to it.
+  /// Another history from now on (or none). A write asked of the one before goes to it still.
+  /// What could not be saved there stays with it: nothing of it goes into another history, and it
+  /// is tried again when that one is back.
   void use(ChatHistory? history) {
     if (history == _history) {
       _history = history;
@@ -154,27 +189,37 @@ class ChatSaver {
     }
     _stopTimers();
     _history = history;
-    for (final chat in _chats.values) {
-      chat.stored = false;
-    }
-    _unsaved.clear();
+    // What was not written while frozen was for the one before.
     _missed.clear();
-    _deleted.clear();
-    _goneAt.clear();
+    if (!_stopped) _retryHeld();
   }
 
   /// Begin again after [stop]: what could not be saved is tried once more.
   void start() {
     _stopped = false;
+    _retryHeld();
+  }
+
+  void _retryHeld() {
     for (final id in unsaved) {
       if (id != screen().sessionId) unawaited(retry(id));
     }
   }
 
-  /// The view is gone: no timer is left and none is made. Writes under way end by themselves.
+  /// The view is gone: no timer is left and none is made. Writes under way end by themselves, and
+  /// what waits behind one is asked of its history now: what the app asks of a history once its
+  /// view is gone (a wipe) has to come after it, and the built-in histories do their calls in
+  /// order.
   void stop() {
     _stopped = true;
     _stopTimers();
+    for (final line in [..._lines.values]) {
+      line.retry = false;
+      final write = line.next;
+      if (write == null || _frozen > 0) continue;
+      line.next = null;
+      unawaited(_attempt(write));
+    }
   }
 
   void _stopTimers() {
@@ -186,9 +231,10 @@ class ChatSaver {
     }
   }
 
-  /// Nothing is written from now on, nor anything already scheduled: a restore from a backup, a
-  /// wipe, a sign-out. A write the history was already asked for is past stopping. What could not
-  /// be saved is still reported. Returns what takes it back, for one that did not happen.
+  /// Nothing is written from now on, nor anything already scheduled or waiting its turn: a restore
+  /// from a backup, a wipe, a sign-out. A write the history was already asked for is past stopping.
+  /// What could not be saved is still reported. Returns what takes it back, for one that did not
+  /// happen.
   void Function() freeze() {
     _frozen++;
     _stopTimers();
@@ -213,7 +259,26 @@ class ChatSaver {
     }
   }
 
+  /// The chats the saver keeps something of.
+  @visibleForTesting
+  Iterable<String> get kept => _chats.keys;
+
   _Chat _chat(String id) => _chats.putIfAbsent(id, _Chat.new);
+
+  /// Let go of the chats that were left: saved (or held - [_unsaved] has those), not followed,
+  /// nothing of them waiting.
+  void _prune() {
+    final history = _history;
+    final shown = screen().sessionId;
+    _chats.removeWhere(
+      (id, chat) =>
+          id != shown &&
+          chat.view == null &&
+          chat.draft == null &&
+          chat.retry == null &&
+          (history == null || !_lines.containsKey((history, id))),
+    );
+  }
 
   /// The chat [id] as it is now: the screen's, or what was last handed over of it.
   AgentSnapshot? _viewOf(String id) {
@@ -221,30 +286,45 @@ class ChatSaver {
     return shown.sessionId == id ? shown : _chats[id]?.view;
   }
 
+  // (An empty transcript is never written, and may be one constant list for every new chat.)
+  void _mark(Object? messages, _Key key) {
+    if (messages is List && messages.isNotEmpty) _savedIn[messages] = key;
+  }
+
+  // (A deleted chat is saved nowhere: [_blocked] has to see what its view holds, or what the
+  // person says next would be taken for that.)
+  bool _isSaved(String id, Object? messages) {
+    final history = _history;
+    return history != null &&
+        messages is List &&
+        !_deleted.containsKey((history, id)) &&
+        _savedIn[messages] == (history, id);
+  }
+
   /// What the view shows was read from the history: there is nothing of it to write. (The screen's,
   /// or one not shown.)
   void read([AgentSnapshot? view]) {
     final v = view ?? screen();
     final id = v.sessionId;
+    // Shown from what was not written while frozen ([held]): it still is to be written.
+    if (_missed.containsKey(id)) return;
+    final messages = v.json['messages'];
     final chat = _chat(id)
-      ..saved = v.json['messages']
-      // One shown from what could not be saved may have no record yet.
-      ..stored = _unsaved[id]?.stored ?? true
+      ..saved = messages
       ..view = null;
-    if (id == screen().sessionId) chat.source = (source?.call(),);
+    final history = _history;
+    if (history != null) {
+      final key = (history, id);
+      // One shown from what could not be saved is not saved, and may have no record.
+      final held = _unsaved[key];
+      if (held == null) _mark(messages, key);
+      if (held == null || held.stored) _stored.add(key);
+      _deleted.remove(key);
+    }
+    if (id == screen().sessionId) _sources[id] = (source?.call(),);
     chat.draft?.cancel();
     chat.draft = null;
-    _deleted.remove(id);
-    // The chats that were left are let go once nothing of them is under way.
-    _chats.removeWhere(
-      (other, left) =>
-          other != id &&
-          other != screen().sessionId &&
-          left.view == null &&
-          left.writing.isEmpty &&
-          left.draft == null &&
-          left.retry == null,
-    );
+    _prune();
   }
 
   /// The view's transcript is the one last handed to a write, or read.
@@ -257,23 +337,32 @@ class ChatSaver {
   /// [drafts] - never a write per streamed word.
   void update([AgentSnapshot? view]) {
     final shown = screen();
+    if (shown.sessionId != _shown) {
+      _shown = shown.sessionId;
+      _prune();
+    }
     final v = view ?? shown;
     final id = v.sessionId;
     final chat = _chat(id)..view = id == shown.sessionId ? null : v;
-    if (id == shown.sessionId) chat.source = (source?.call(),);
+    if (id == shown.sessionId) _sources[id] = (source?.call(),);
     final messages = v.json['messages'];
-    if (v.restoring || identical(messages, chat.saved)) return;
+    if (v.restoring || identical(messages, chat.saved) || _isSaved(id, messages)) return;
+    String? marks;
     if (v.isRunning) {
-      final marks = _marksOf(v, messages is List ? messages : const []);
+      marks = _marksOf(v, messages is List ? messages : const []);
       if (marks == chat.marks) return _draftLater(id, chat);
-      chat.marks = marks;
     }
-    unawaited(_write(id, v));
+    unawaited(_write(id, v, marks: marks));
   }
 
   void _draftLater(String id, _Chat chat) {
     final every = drafts;
-    if (every == null || chat.draft != null || _stopped || _frozen > 0 || _deleting.contains(id)) {
+    final history = _history;
+    if (every == null ||
+        chat.draft != null ||
+        _stopped ||
+        _frozen > 0 ||
+        (history != null && _deleting.contains((history, id)))) {
       return;
     }
     final slow = _took * _draftSlowdown;
@@ -290,7 +379,8 @@ class ChatSaver {
   }
 
   /// Write what is unwritten of a chat now - the screen's, or [view] -, as before the screen shows
-  /// another one. The history is asked before this returns: a new chat has its row before the view
+  /// another one. The history is asked before this returns, unless a write of this chat is under
+  /// way (then right after it): a new chat has its row, or its row under way, before the view
   /// moves. Completes once that write is over.
   Future<void> leave([AgentSnapshot? view]) {
     final v = view ?? screen();
@@ -298,7 +388,12 @@ class ChatSaver {
     final chat = _chats[id];
     chat?.draft?.cancel();
     chat?.draft = null;
-    if (v.restoring || identical(v.json['messages'], chat?.saved)) return Future<void>.value();
+    final messages = v.json['messages'];
+    if (v.restoring) return Future<void>.value();
+    if (identical(messages, chat?.saved) || _isSaved(id, messages)) {
+      final history = _history;
+      return (history == null ? null : _lines[(history, id)]?.done) ?? Future<void>.value();
+    }
     return _write(id, v);
   }
 
@@ -309,62 +404,103 @@ class ChatSaver {
     chat.view = null;
     chat.draft?.cancel();
     chat.draft = null;
+    _prune();
   }
 
   /// A deleted chat is written again only once the person says something more in it: no late write
   /// of a run it had brings it back.
-  bool _blocked(String id, Object? messages) {
-    if (_deleting.contains(id)) return true;
-    if (!_deleted.containsKey(id)) return false;
+  bool _blocked(_Key key, Object? messages) {
+    if (_deleting.contains(key)) return true;
+    if (!_deleted.containsKey(key)) return false;
     final list = messages is List ? messages : const [];
-    final known = _deleted[id] ??= Set<Object?>.identity()..addAll(list);
+    final known = _deleted[key] ??= Set<Object?>.identity()..addAll(list);
     final said = list.any((m) {
       final message = asJsonObject(m);
       return message?['role'] == 'user' && message?['remote'] != true && !known.contains(m);
     });
     if (!said) return true;
-    _deleted.remove(id);
+    _deleted.remove(key);
     return false;
   }
 
-  Future<void> _write(String id, AgentSnapshot view) {
+  Future<void> _write(String id, AgentSnapshot view, {String? marks}) {
     final messages = view.json['messages'];
     if (_frozen > 0) {
       _missed[id] = view;
       return Future<void>.value();
     }
-    if (_blocked(id, messages)) return Future<void>.value();
+    final history = _history;
+    if (history != null && _blocked((history, id), messages)) {
+      if (_deleting.contains((history, id))) _refused[(history, id)] = view;
+      return Future<void>.value();
+    }
     final chat = _chat(id);
     chat.draft?.cancel();
     chat.draft = null;
+    // Only now that the write is made: one that was refused is asked again for the same change.
     chat.saved = messages;
-    final history = _history;
+    if (marks != null) chat.marks = marks;
     if (history == null || id.isEmpty || view.messages.isEmpty) return Future<void>.value();
-    final write = _Write(
-      id: id,
-      messages: [for (final m in view.messages) m.json],
-      totalUsage: view.totalUsage.json,
-      // A chat that left the screen keeps where it ran.
-      source: chat.source == null ? source?.call() : chat.source!.$1,
-      sent: messages,
-      seq: ++_seq,
-      askedAt: DateTime.now().millisecondsSinceEpoch,
-    );
-    return _send(history, chat, write);
+    final line = _line(history, id)
+      ..retry = false
+      ..next = _Write(
+        history: history,
+        view: view,
+        // A chat that left the screen keeps where it ran.
+        source: _sources.containsKey(id) ? _sources[id]!.$1 : source?.call(),
+        seq: ++_seq,
+        askedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+    return _run(history, id, line);
   }
 
-  Future<void> _send(ChatHistory history, _Chat chat, _Write write, {bool retried = false}) {
-    final run = _attempt(history, chat, write, retried);
-    chat.writing.add(run);
-    unawaited(run.whenComplete(() => chat.writing.remove(run)));
-    return run;
+  _Line _line(ChatHistory history, String id) => _lines.putIfAbsent((history, id), _Line.new);
+
+  /// Do what waits in [line], one after another. Completes once it has nothing left.
+  Future<void> _run(ChatHistory history, String id, _Line line) {
+    if (line.busy) return line.done;
+    line.busy = true;
+    Future<void> drain() async {
+      try {
+        while (line.next != null || line.retry) {
+          final write = line.next;
+          if (write != null) {
+            line.next = null;
+            await _attempt(write);
+          } else {
+            line.retry = false;
+            await _again(history, id, line);
+          }
+        }
+      } finally {
+        line.busy = false;
+        _lines.remove((history, id));
+        _prune();
+      }
+    }
+
+    return line.done = drain();
   }
 
-  /// Whether [write] landed, or failed, after its chat was deleted here.
-  bool _overtaken(_Write write) => (_goneAt[write.id] ?? 0) >= write.seq;
+  /// Whether [write] was asked before its chat was deleted here.
+  bool _overtaken(_Write write) => (_goneAt[write.key] ?? 0) >= write.seq;
 
-  Future<void> _attempt(ChatHistory history, _Chat chat, _Write write, bool retried) async {
+  /// Make [write]: every write of its chat asked before it is over.
+  Future<void> _attempt(_Write write, {bool retried = false}) async {
+    final history = write.history;
     final id = write.id;
+    final key = write.key;
+    // A delete the history was asked for: how it ends decides whether this is written.
+    final erasing = _erasing[key];
+    if (erasing != null) await erasing.timeout(_wait, onTimeout: () {});
+    if (_overtaken(write)) return;
+    if (_frozen > 0) {
+      // Not written: kept for the thaw, and not taken for saved.
+      if (history == _history) _missed.putIfAbsent(id, () => write.view);
+      final chat = _chats[id];
+      if (identical(chat?.saved, write.sent)) chat?.saved = null;
+      return;
+    }
     final watch = Stopwatch()..start();
     final ChatRecord saved;
     try {
@@ -377,17 +513,17 @@ class ChatSaver {
     } catch (e, st) {
       // A save is best effort: a store that is full or gone must not end the run it follows.
       failed(e, st);
-      // Deleted meanwhile, another history now, or a later write of it has landed or failed.
-      if (history != _history ||
-          _overtaken(write) ||
-          chat.landed > write.seq ||
-          (_unsaved[id]?.write.seq ?? 0) > write.seq) {
+      // Deleted meanwhile, or a write asked later has landed or failed.
+      if (_overtaken(write) ||
+          (_landed[key] ?? 0) > write.seq ||
+          (_unsaved[key]?.write.seq ?? 0) > write.seq) {
         return;
       }
-      _unsaved[id] = _Held(write, stored: chat.stored);
+      _hold(key, _Held(write, stored: _stored.contains(key)));
       // Once by itself, after a while: a passing failure heals without the person. Never after
       // that try - the next change of the chat tries again.
-      if (retried || _stopped || _frozen > 0) return;
+      if (retried || _stopped || _frozen > 0 || history != _history) return;
+      final chat = _chat(id);
       chat.retry?.cancel();
       chat.retry = Timer(_retryAfter, () {
         chat.retry = null;
@@ -397,21 +533,15 @@ class ChatSaver {
     } finally {
       _took = watch.elapsed;
     }
-    // It was on its way when the chat was deleted, and landed after: deleted again.
-    if (_overtaken(write)) {
-      try {
-        await history.delete(id);
-      } catch (e, st) {
-        failed(e, st);
-      }
-      return;
-    }
-    if (_deleting.contains(id)) chat.landedInDelete = true;
-    chat.stored = true;
-    if (write.seq > chat.landed) chat.landed = write.seq;
+    // It was on its way when the chat was deleted, and landed after.
+    if (_overtaken(write)) return _takeBack(write, saved);
+    if (_deleting.contains(key)) _landedInDelete[key] = (write, saved);
+    _stored.add(key);
+    if (write.seq > (_landed[key] ?? 0)) _landed[key] = write.seq;
+    _mark(write.sent, key);
+    final held = _unsaved[key];
+    if (held != null && held.write.seq <= write.seq) _drop(key);
     if (history != _history) return;
-    final held = _unsaved[id];
-    if (held != null && held.write.seq <= write.seq) _drop(id);
     // The history takes writes: the other chats held back are tried now, once each.
     if (!retried && !_stopped) {
       for (final other in unsaved) {
@@ -426,37 +556,83 @@ class ChatSaver {
     }
   }
 
-  void _drop(String id) {
-    _unsaved.remove(id);
-    final chat = _chats[id];
-    chat?.retry?.cancel();
-    chat?.retry = null;
+  /// [write] landed after its chat was deleted, answering [saved], and brought it back: deleted
+  /// again - only while the chat is what that write made of it. One that holds more, or was written
+  /// since, was made again elsewhere: that is not this write's to delete.
+  Future<void> _takeBack(_Write write, ChatRecord saved) async {
+    if (saved.merged || (saved.loaded && !jsonEquals(saved.messages, write.messages))) return;
+    try {
+      // The list, not `get`: a history takes what is read for what its next save builds on.
+      final there = (await write.history.list()).where((c) => c.id == write.id).firstOrNull;
+      if (there?.updatedAt == saved.updatedAt) await write.history.delete(write.id);
+    } catch (e, st) {
+      failed(e, st);
+    }
   }
 
-  /// The chats whose latest changes only this app has: their last save failed.
-  List<String> get unsaved => [..._unsaved.keys];
+  void _hold(_Key key, _Held held) {
+    _unsaved[key] = held;
+    changed?.call();
+  }
 
-  /// The chat [id] as this app has it, while it could not be saved: what to show in place of the
-  /// older stored one.
+  void _drop(_Key key) {
+    final was = _unsaved.remove(key) != null;
+    if (key.$1 == _history) {
+      final chat = _chats[key.$2];
+      chat?.retry?.cancel();
+      chat?.retry = null;
+    }
+    if (was) changed?.call();
+  }
+
+  /// The chats whose latest changes only this app has: their last save to this history failed.
+  List<String> get unsaved => [
+    for (final (history, id) in _unsaved.keys)
+      if (history == _history) id,
+  ];
+
+  /// The chat [id] as this app has it, while it could not be saved (or was not, while frozen):
+  /// what to show in place of the older stored one.
   ChatRecord? held(String id) {
-    final write = _unsaved[id]?.write;
-    if (write == null) return null;
+    final history = _history;
+    if (history == null) return null;
+    final missed = _missed[id];
+    final write = _unsaved[(history, id)]?.write;
+    final view = missed ?? write?.view;
+    if (view == null) return null;
+    final messages = [for (final m in view.messages) m.json];
+    final at = write?.askedAt ?? DateTime.now().millisecondsSinceEpoch;
     return ChatRecord(
       id: id,
-      title: chatTitle(write.messages),
-      createdAt: write.askedAt,
-      updatedAt: write.askedAt,
-      messages: write.messages,
-      totalUsage: write.totalUsage,
-      source: write.source,
+      title: chatTitle(messages),
+      createdAt: at,
+      updatedAt: at,
+      messages: messages,
+      totalUsage: view.totalUsage.json,
+      source: missed == null ? write!.source : _sources[id]?.$1,
     );
   }
 
-  /// Try a held chat once more. A chat in view is saved as it shows now.
-  Future<void> retry(String id) async {
+  /// Try a held chat once more, after the writes of it that were asked before. A chat in view is
+  /// saved as it then shows.
+  Future<void> retry(String id) {
     final history = _history;
-    final held = _unsaved[id];
-    if (history == null || held == null) return;
+    if (history == null || !_unsaved.containsKey((history, id))) return Future<void>.value();
+    final line = _line(history, id);
+    // A write that waits saves something newer than what is held.
+    if (line.next == null) line.retry = true;
+    return _run(history, id, line);
+  }
+
+  /// [retry], waiting no longer than a while: a write may never end.
+  Future<void> tryAgain(String id) => retry(id).timeout(_wait, onTimeout: () {});
+
+  /// A retry's turn: every write asked before it is over. One asked after it waits behind it and
+  /// is newer: then nothing older is sent.
+  Future<void> _again(ChatHistory history, String id, _Line line) async {
+    final key = (history, id);
+    final held = _unsaved[key];
+    if (history != _history || held == null) return;
     final view = _viewOf(id);
     if (_frozen > 0) {
       if (view != null) _missed[id] = view;
@@ -465,32 +641,43 @@ class ChatSaver {
     if (view != null) {
       // A run goes on there: its end saves.
       if (view.restoring || view.isRunning) return;
-      final chat = _chats[id];
-      if (chat != null && !identical(view.json['messages'], chat.saved)) return _write(id, view);
+      if (!identical(view.json['messages'], _chats[id]?.saved)) {
+        unawaited(_write(id, view));
+        return;
+      }
     }
     if (held.stored) {
       final there = await history.list().then(
         (all) => all.any((c) => c.id == id),
         onError: (Object _) => true,
       );
-      // Replaced, saved or deleted while the list was read, or frozen meanwhile.
-      if (_unsaved[id] != held || _deleting.contains(id) || _frozen > 0) return;
-      if (!there) return _drop(id);
+      // Saved or deleted while the list was read, asked to be written again, or frozen.
+      if (_unsaved[key] != held ||
+          line.next != null ||
+          history != _history ||
+          _deleting.contains(key) ||
+          _frozen > 0) {
+        return;
+      }
+      if (!there) {
+        _stored.remove(key);
+        return _drop(key);
+      }
+      _stored.add(key);
     }
-    final chat = _chat(id)..stored = held.stored;
-    await _send(history, chat, held.write.again(++_seq), retried: true);
+    await _attempt(held.write.again(++_seq), retried: true);
   }
 
   /// Try every unsaved chat's save again. False while any is still unsaved.
   Future<bool> retryAll() async {
     for (final id in unsaved) {
-      await retry(id).timeout(_wait, onTimeout: () {});
+      await tryAgain(id);
     }
     return unsaved.isEmpty;
   }
 
-  /// Save what the screen and the followed chats hold now. The history is asked before this
-  /// returns. True when nothing is left unsaved.
+  /// Save what the screen and the followed chats hold now. True when nothing is left unsaved, and
+  /// no write is still under way.
   Future<bool> saveNow() {
     final writes = [
       leave(),
@@ -499,15 +686,16 @@ class ChatSaver {
     return () async {
       await Future.wait(writes).timeout(_wait, onTimeout: () => const []);
       final all = await retryAll();
-      return all && _frozen == 0;
+      final waiting = _lines.keys.any((key) => key.$1 == _history);
+      return all && !waiting && _frozen == 0;
     }();
   }
 
   /// Completes when the writes of [id] under way are over, or after a while: one may never end.
   Future<void> waited(String id) async {
-    final writing = [...?_chats[id]?.writing];
-    if (writing.isEmpty) return;
-    await Future.wait(writing).timeout(_wait, onTimeout: () => const []);
+    final history = _history;
+    final line = history == null ? null : _lines[(history, id)];
+    if (line != null) await line.done.timeout(_wait, onTimeout: () {});
   }
 
   /// Delete a chat of the history. No write asked before brings it back, and what its view still
@@ -516,34 +704,52 @@ class ChatSaver {
   Future<void> forget(String id) async {
     final history = _history;
     if (history == null) return;
-    // While it is under way no write of this chat starts.
-    _deleting.add(id);
-    _chats[id]?.landedInDelete = false;
+    final key = (history, id);
+    // From now on no write of this chat is asked.
+    _deleting.add(key);
+    _landedInDelete.remove(key);
+    final over = Completer<void>();
+    void end() {
+      _deleting.remove(key);
+      _erasing.remove(key);
+      over.complete();
+    }
+
     try {
       _chats[id]?.draft?.cancel();
       _chats[id]?.draft = null;
-      if (_chats[id]?.writing.isNotEmpty ?? false) await waited(id);
+      if (_lines.containsKey(key)) await waited(id);
+      // From here a write that gets its turn waits for how this ends.
+      _erasing[key] = over.future;
       await history.delete(id);
       // A write that was not waited for landed while the delete was under way.
-      if (_chats[id]?.landedInDelete ?? false) await history.delete(id);
+      if (_landedInDelete.remove(key) case (final write, final saved)?) {
+        await _takeBack(write, saved);
+      }
     } catch (_) {
-      _deleting.remove(id);
+      end();
       // What was not written while it was under way is written now.
+      final refused = _refused.remove(key);
       final view = _viewOf(id);
       if (view != null) {
         update(view);
+      } else if (refused != null && history == _history) {
+        unawaited(_write(id, refused));
       } else {
         unawaited(retry(id));
       }
       rethrow;
     }
-    _deleting.remove(id);
     // Every write asked so far was asked before the delete ended.
-    _goneAt[id] = _seq;
-    _drop(id);
+    _goneAt[key] = _seq;
+    end();
+    _stored.remove(key);
+    _drop(key);
     _chats.remove(id)?.draft?.cancel();
+    _refused.remove(key);
+    _sources.remove(id);
     _missed.remove(id);
-    _deleted[id] = null;
+    _deleted[key] = null;
   }
 
   /// What changes when a model call of the run finishes or a message joins the transcript - and

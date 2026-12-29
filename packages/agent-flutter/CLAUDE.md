@@ -186,7 +186,10 @@ avoided goes in the README.
   `hooks: user_defines: sqlite3:` in its own pubspec; `store_boundaries_test.dart` holds it):
   `chat_history.dart` (`ChatRecord`, `chatTitle`, `newChatId`, and `ChatHistory`, the interface
   `AgentChat.history` takes), `chat_saver.dart` (`ChatSaver`, a port of agent-web-ui's `chat-saver.ts`: the ONLY writer of
-  chats, `AgentChat` its caller - a change to one is made in the other. The merge base per chat is
+  chats, `AgentChat` its caller - a change to one is made in the other. One chat's writes go to a
+  history one at a time (`_Line`; behind the one under way only the latest waits, and a retry decides
+  what to send when its turn comes), and everything held, deleted or under way is kept per history.
+  The merge base per chat is
   the history's own. What failed to save lives as long as the saver, never longer: the app may wipe
   its storage once the chat widget is gone. `drafts` is off in `AgentChat`, which saves after each
   model call and message only; not exported. `test/chat_saver_test.dart`, each guard

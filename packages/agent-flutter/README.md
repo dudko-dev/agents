@@ -735,7 +735,9 @@ elsewhere - reads the stored chat first and merges, so a chat this window never 
 replaced. A rename is one write; the next save merges as usual.
 A save that fails is reported to `FlutterError`, kept while the chat widget lives and tried
 again: once after 5 s, after another save succeeds, and with the chat's next change. A chat deleted
-from the list is not written again by the run it had, nor by a save still on its way.
+from the list is not written again by the run it had, nor by a save still on its way. A chat that
+could not be saved is listed (also a new one), and opening it shows it as it was left and tries
+again. What could not be saved goes with the widget, and stays with the `history` it was for.
 A turn followed from another window (`remote`) is never saved from here. A listing
 (`ChatHistory.list`, the sidebar) reads headers only - `ChatRecord.loaded` is false, there is no
 message count - and `get` reads one chat's messages.

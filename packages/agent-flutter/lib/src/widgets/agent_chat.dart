@@ -826,6 +826,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       source: () => widget.historySource,
       merged: _showMerged,
       failed: (e, st) => _reportHistoryError(e, st, 'saving the chat'),
+      changed: _unsavedChanged,
     )..start();
     widget.controller.addListener(_onChange);
     widget.mcpApps?.addListener(_bound);
@@ -898,6 +899,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (store == null) return;
     final binding = ChatBinding(
       open: (id) async {
+        if (_held(id) != null) await _saver.tryAgain(id);
         final rec = _held(id) ?? await store.get(id);
         if (rec == null || !mounted) return false;
         _open(rec);
@@ -916,8 +918,26 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  /// The saved chats, and before them those only this app has: their first save failed, so no
+  /// history lists them (the web reaches those from its unsaved notice). The open one is on
+  /// screen already.
+  List<ChatRecord> get _rows {
+    final open = widget.controller.value.sessionId;
+    final only = [
+      for (final id in _saver.unsaved)
+        if (id != open && !_chats.any((c) => c.id == id)) ?_saver.held(id),
+    ];
+    return only.isEmpty ? _chats : [...only, ..._chats];
+  }
+
+  void _unsavedChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _tellBinding();
+  }
+
   void _tellBinding() {
-    final chats = _chats;
+    final chats = _rows;
     _binding?.update(
       ChatBindingView(
         loading: !_listed,
@@ -1123,16 +1143,35 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   }
 
   void _select(ChatRecord c) {
-    if (c.id != widget.controller.value.sessionId) _binding?.intend(ChatChangeCause.pick, c.id);
-    final held = _held(c.id);
-    if (held != null) {
-      _open(held);
+    final open = widget.controller.value.sessionId;
+    if (c.id != open) _binding?.intend(ChatChangeCause.pick, c.id);
+    if (_saver.held(c.id) != null) {
+      // Open already: what shows is what there is to save, and what is stored is older.
+      if (c.id != open) unawaited(_openHeld(c));
     } else if (c.loaded) {
       _open(c);
     } else {
       unawaited(_openRead(c));
     }
     if (_narrow) setState(() => _historyChoice = false);
+  }
+
+  /// Open a chat that could not be saved: tried once more first, then shown as this app has it
+  /// while it still is not saved, else as it is stored.
+  Future<void> _openHeld(ChatRecord row) async {
+    final store = widget.history;
+    final from = widget.controller.value.sessionId;
+    await _saver.tryAgain(row.id);
+    if (!mounted || widget.history != store) return;
+    // The person went elsewhere meanwhile, or sent a message.
+    final v = widget.controller.value;
+    if (v.sessionId != from || v.isRunning) return;
+    final held = _saver.held(row.id);
+    if (held != null) {
+      _open(held);
+    } else {
+      await _openRead(row);
+    }
   }
 
   void _newChat() {
@@ -1255,7 +1294,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   container: true,
                   label: l.t('history'),
                   child: ChatHistoryList(
-                    chats: _chats,
+                    chats: _rows,
                     activeId: s.sessionId,
                     onSelect: _select,
                     onNew: _newChat,

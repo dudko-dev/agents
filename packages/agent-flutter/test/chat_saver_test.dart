@@ -15,6 +15,7 @@ import 'helpers/sqlite_backend.dart';
 
 const a = '0b7c1f62-3f0e-4c8a-9d4e-1a2b3c4d5e6f';
 const b = '1c8d2e73-4a1f-4d9b-8e5f-2b3c4d5e6f70';
+const d = '2d9e3f84-5b2a-4eac-9f60-3c4d5e6f7a81';
 
 // The store's reads run on the test's clock and on the real one: both are let go.
 Future<void> settle(WidgetTester tester) async {
@@ -59,15 +60,23 @@ class _Screen {
   }
 }
 
-/// A history that is not the ports': its writes wait or fail when told.
+/// A history that is not the ports': its writes wait or fail when told, and do not queue.
 class _Own implements ChatHistory {
   final records = <String, ChatRecord>{};
   Completer<void>? gate;
 
+  /// The next saves, one each, before [gate]: a save waits for its own (completed with an error,
+  /// it fails).
+  final next = <Completer<void>>[];
+
   /// Holds a delete after the record is gone.
   Completer<void>? deleteGate;
   bool failing = false;
+
+  /// A record that is there is merged onto, as a store does with a chat another window wrote.
+  bool merging = false;
   final calls = <String>[];
+  int get saves => calls.where((c) => c.startsWith('save:')).length;
 
   @override
   Future<ChatRecord> save(
@@ -78,15 +87,17 @@ class _Own implements ChatHistory {
     int Function()? now,
   }) async {
     calls.add('save:$id');
-    final held = gate;
+    final held = next.isNotEmpty ? next.removeAt(0) : gate;
     if (held != null) await held.future;
     if (failing) throw StateError('the disk is full');
+    final there = merging ? records[id] : null;
     return records[id] = ChatRecord(
       id: id,
       title: chatTitle(messages),
       createdAt: 1,
       updatedAt: 2,
-      messages: messages,
+      messages: [...?there?.messages, ...messages],
+      merged: there != null,
     );
   }
 
@@ -99,6 +110,9 @@ class _Own implements ChatHistory {
 
   @override
   Future<List<ChatRecord>> list() async => [...records.values];
+
+  @override
+  Stream<List<ChatRecord>> watch() => Stream.value([...records.values]);
 
   @override
   Future<ChatRecord?> get(String id) async => records[id];
@@ -390,6 +404,18 @@ void main() {
     expect(await contents(a), ['gone', 'late', 'again']);
   });
 
+  test('a deleted chat drawn again as it was is written once the person says more', () async {
+    final first = [user('a1', 'gone')];
+    final s = _Screen(store)..show(view(a, first));
+    await pumpEventQueue();
+    await s.saver.forget(a);
+    // The very transcript that was saved, drawn again.
+    s.show(view(a, first));
+    s.show(view(a, [...first, user('a2', 'again')]));
+    await pumpEventQueue();
+    expect(await contents(a), ['gone', 'again']);
+  });
+
   testWidgets('frozen, nothing is written - a draft that was scheduled neither', (tester) async {
     final own = _Own();
     final s = _Screen(own, drafts: const Duration(seconds: 3));
@@ -496,4 +522,483 @@ void main() {
     expect(s.merges, hasLength(1));
     expect(s.errors, isEmpty);
   });
+
+  // ── one chat's writes go in the order they were asked ──────────────────────
+
+  final two = [user('a1', 'one'), answer('a2', 'two')];
+  final four = [...two, user('a3', 'three'), answer('a4', 'four')];
+  const all = ['one', 'two', 'three', 'four'];
+
+  /// The saves of the ports' store, the [n]th answered by `scripted[n]`.
+  void script(Map<int, Future<Object?> Function(String, Map<String, Object?>)> scripted) {
+    var saves = 0;
+    backend.interceptor = (op, args) =>
+        op == 'messages.saveChat' ? scripted[++saves]?.call(op, args) : null;
+  }
+
+  Future<Object?> full(String op, Map<String, Object?> args) =>
+      Future.error(StorageError('invalid_argument', 'the disk is full'));
+  Future<Object?> Function(String, Map<String, Object?>) after(
+    Completer<void> gate, {
+    bool fails = false,
+  }) =>
+      (op, args) => gate.future.then((_) => fails ? full(op, args) : backend.store.call(op, args));
+
+  for (final fails in [false, true]) {
+    test(
+      'a retry never writes an older chat over a newer save (${fails ? 'which fails' : ''})',
+      () async {
+        final gate = Completer<void>();
+        script({1: full, 2: after(gate, fails: fails)});
+        final s = _Screen(store)..show(view(a, two));
+        await pumpEventQueue();
+        // The newer save is under way when the retry comes.
+        s.show(view(a, four));
+        await pumpEventQueue();
+        unawaited(s.saver.retry(a));
+        await pumpEventQueue();
+        gate.complete();
+        await pumpEventQueue();
+        expect(await contents(a), all);
+        expect(s.saver.unsaved, isEmpty);
+        s.saver.stop();
+      },
+    );
+  }
+
+  test('a retry that is reading the list writes nothing older than what was asked since', () async {
+    final gate = Completer<void>(), list = Completer<void>();
+    script({2: full, 3: after(gate)});
+    final s = _Screen(store)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    s.show(view(a, two));
+    await pumpEventQueue();
+    expect(s.saver.unsaved, [a]);
+    final saves = backend.interceptor!;
+    backend.interceptor = (op, args) => op == 'chats.list'
+        ? list.future.then((_) => backend.store.call(op, args))
+        : saves(op, args);
+    unawaited(s.saver.retry(a));
+    await pumpEventQueue();
+    s.show(view(a, four));
+    await pumpEventQueue();
+    list.complete();
+    await pumpEventQueue();
+    gate.complete();
+    await pumpEventQueue();
+    expect(await contents(a), all);
+    expect(s.saver.unsaved, isEmpty);
+    s.saver.stop();
+  });
+
+  test('behind a write under way only the latest waits', () async {
+    final gate = Completer<void>();
+    final own = _Own()..next.add(gate);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    s.show(view(a, four));
+    await pumpEventQueue();
+    expect(own.saves, 1);
+    gate.complete();
+    await pumpEventQueue();
+    expect(own.saves, 2);
+    expect(own.records[a]!.messages, four);
+  });
+
+  test('a write that waits its turn is not made once frozen, and is after a thaw', () async {
+    final gate = Completer<void>();
+    final own = _Own()..next.add(gate);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    final thaw = s.saver.freeze();
+    gate.complete();
+    await pumpEventQueue();
+    expect(own.saves, 1);
+    thaw();
+    await pumpEventQueue();
+    expect(own.records[a]!.messages, two);
+    s.saver.stop();
+  });
+
+  test('what waits for its turn is asked of the history when the view goes', () async {
+    final gate = Completer<void>();
+    final own = _Own()..next.add(gate);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    s.saver.stop();
+    // Asked at once, so that anything asked of the history afterwards (a wipe) comes after it.
+    expect(own.saves, 2);
+    await pumpEventQueue();
+    // The older one fails after the newer one landed: it is not held, so never written over it.
+    gate.completeError(StateError('the disk is full'));
+    await pumpEventQueue();
+    expect(s.errors, hasLength(1));
+    s.saver.start();
+    await s.saver.retryAll();
+    expect(own.saves, 2);
+    expect(own.records[a]!.messages, two);
+    s.saver.stop();
+  });
+
+  testWidgets('saveNow says no while a write is still under way', (tester) async {
+    final own = _Own()..next.add(Completer<void>());
+    final s = _Screen(own)..show(view(a, [two.first]));
+    bool? said;
+    unawaited(s.saver.saveNow().then((v) => said = v));
+    await tester.pump(const Duration(seconds: 10));
+    expect(said, isFalse);
+    s.saver.stop();
+  });
+
+  // ── a write that lands after its chat was deleted ──────────────────────────
+
+  testWidgets('a late write is deleted again, and what was said since is kept', (tester) async {
+    final gate = Completer<void>();
+    final own = _Own()..next.add(gate);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    unawaited(s.saver.forget(a));
+    await tester.pump(const Duration(seconds: 5));
+    s.show(view(a, [two.first]));
+    // Said anew in the deleted chat: it is written again.
+    s.show(view(a, [two.first, user('a3', 'again')]));
+    await tester.pump();
+    gate.complete();
+    await tester.pump();
+    expect(
+      [for (final m in own.records[a]?.messages ?? const <Json>[]) m['content']],
+      ['one', 'again'],
+    );
+    s.saver.stop();
+  });
+
+  testWidgets('a late write does not delete a chat another window made again', (tester) async {
+    final gate = Completer<void>();
+    final own = _Own()
+      ..next.add(gate)
+      ..merging = true;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    unawaited(s.saver.forget(a));
+    await tester.pump(const Duration(seconds: 5));
+    own.records[a] = ChatRecord(
+      id: a,
+      title: 'Elsewhere',
+      createdAt: 3,
+      updatedAt: 4,
+      messages: [user('z1', 'made again elsewhere')],
+    );
+    gate.complete();
+    await tester.pump();
+    expect(
+      [for (final m in own.records[a]?.messages ?? const <Json>[]) m['content']],
+      ['made again elsewhere', 'one'],
+    );
+    s.saver.stop();
+  });
+
+  testWidgets('a chat made again while its delete is under way is not deleted again', (
+    tester,
+  ) async {
+    final save = Completer<void>(), delete = Completer<void>();
+    final own = _Own()
+      ..next.add(save)
+      ..deleteGate = delete;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    unawaited(s.saver.forget(a));
+    await tester.pump(const Duration(seconds: 5));
+    save.complete();
+    await tester.pump();
+    own.records[a] = ChatRecord(
+      id: a,
+      title: 'Elsewhere',
+      createdAt: 3,
+      updatedAt: 4,
+      messages: [user('z1', 'made again elsewhere')],
+    );
+    delete.complete();
+    await tester.pump();
+    expect(own.records[a]?.title, 'Elsewhere');
+    s.saver.stop();
+  });
+
+  for (final fails in [false, true]) {
+    testWidgets(
+      'a write asked before a delete waits for how it ends (${fails ? 'failed' : 'deleted'})',
+      (tester) async {
+        final save = Completer<void>(), delete = Completer<void>();
+        final own = _Own()
+          ..next.add(save)
+          ..deleteGate = delete;
+        final s = _Screen(own)..show(view(a, [two.first]));
+        s.show(view(a, two));
+        Object? refused;
+        unawaited(s.saver.forget(a).catchError((Object e) => refused = e));
+        await tester.pump(const Duration(seconds: 5));
+        save.complete();
+        await tester.pump();
+        expect(own.saves, 1, reason: 'not while it is under way');
+        fails ? delete.completeError(StateError('busy')) : delete.complete();
+        await tester.pump();
+        await tester.pump();
+        if (fails) {
+          expect(refused, isStateError);
+          expect(own.records[a]!.messages, two);
+        } else {
+          expect(own.saves, 1);
+          expect(own.records, isEmpty);
+        }
+        s.saver.stop();
+      },
+    );
+  }
+
+  // ── another history ────────────────────────────────────────────────────────
+
+  test('a write that lands after the history changed says nothing of the new one', () async {
+    final gate = Completer<void>();
+    final one = _Own()..next.add(gate);
+    final other = _Own();
+    final s = _Screen(one)..show(view(a, [two.first]));
+    s.saver.use(other);
+    gate.complete();
+    await pumpEventQueue();
+    other.failing = true;
+    s.show(view(a, two));
+    await pumpEventQueue();
+    other.failing = false;
+    expect(await s.saver.retryAll(), isTrue);
+    expect(other.records[a]?.messages, two);
+    expect(one.records[a]!.messages, [two.first]);
+    s.saver.stop();
+  });
+
+  test('what could not be saved stays with its history, and is tried when it is back', () async {
+    final one = _Own()..failing = true;
+    final other = _Own();
+    final s = _Screen(one)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    one.failing = false;
+    for (final away in <ChatHistory?>[null, other]) {
+      s.saver.use(away);
+      await pumpEventQueue();
+      expect(s.saver.unsaved, isEmpty);
+      expect(s.saver.held(a), isNull);
+      expect(await s.saver.retryAll(), isTrue);
+      expect(other.calls, isEmpty);
+      expect(one.saves, 1);
+    }
+    s.show(view(b, const []));
+    s.saver.use(one);
+    await pumpEventQueue();
+    expect(one.records[a]?.messages, [two.first]);
+    expect(s.saver.unsaved, isEmpty);
+    s.saver.stop();
+  });
+
+  // ── a delete that fails ────────────────────────────────────────────────────
+
+  test('a change made while a delete was under way is written once it fails', () async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, two, running: true));
+    await pumpEventQueue();
+    final gate = own.deleteGate = Completer<void>();
+    final done = expectLater(s.saver.forget(a), throwsStateError);
+    await pumpEventQueue();
+    // A new message while the run goes: the kind of change that is written at once.
+    s.show(view(a, [...two, user('a3', 'three')], running: true));
+    gate.completeError(StateError('the store is busy'));
+    await done;
+    await pumpEventQueue();
+    expect(own.records[a]?.messages, hasLength(3));
+    s.saver.stop();
+  });
+
+  test('a chat left while its delete was failing is still written', () async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, two, running: true));
+    await pumpEventQueue();
+    final gate = own.deleteGate = Completer<void>();
+    final done = expectLater(s.saver.forget(a), throwsStateError);
+    await pumpEventQueue();
+    s.show(view(a, [...two, user('a3', 'three')], running: true));
+    // Another chat opened while the delete is still under way.
+    unawaited(s.saver.leave());
+    s.show(view(b, [user('b1', 'elsewhere')]));
+    gate.completeError(StateError('the store is busy'));
+    await done;
+    await pumpEventQueue();
+    expect(own.records[a]?.messages, hasLength(3));
+    // It was not taken for followed: nothing of it is kept once written.
+    expect(s.saver.kept, [b]);
+    s.saver.stop();
+  });
+
+  test('a chat left while it was deleted stays deleted', () async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, two, running: true));
+    await pumpEventQueue();
+    final gate = own.deleteGate = Completer<void>();
+    final done = s.saver.forget(a);
+    await pumpEventQueue();
+    s.show(view(a, [...two, user('a3', 'three')], running: true));
+    unawaited(s.saver.leave());
+    s.show(view(b, [user('b1', 'elsewhere')]));
+    gate.complete();
+    await done;
+    await pumpEventQueue();
+    expect(own.records[a], isNull);
+    s.saver.stop();
+  });
+
+  test('a chat opened again while frozen is what was left, and written at the thaw', () async {
+    final s = _Screen(store)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    final thaw = s.saver.freeze();
+    s.show(view(a, two));
+    unawaited(s.saver.leave());
+    s.show(view(b, const []));
+    await pumpEventQueue();
+    // What the chat view opens: what was left, not the older one that is stored.
+    final left = s.saver.held(a);
+    expect([for (final m in left!.messages) m['content']], ['one', 'two']);
+    // It shows it as a chat read, as `AgentChat` does with what it opens.
+    s.shown = view(a, left.messages);
+    s.saver.read();
+    thaw();
+    await pumpEventQueue();
+    expect(await contents(a), ['one', 'two']);
+    expect(s.saver.held(a), isNull);
+  });
+
+  // ── what is kept of chats ──────────────────────────────────────────────────
+
+  test('a chat that was left and is saved is let go', () async {
+    final s = _Screen(store)..show(view(a, [user('a1', 'one')]));
+    await pumpEventQueue();
+    s.show(view(b, [user('b1', 'two')]));
+    await pumpEventQueue();
+    expect(s.saver.kept, [b]);
+    // One whose changes are handed over stays until the host lets go of it.
+    s.saver.update(view(a, two));
+    await pumpEventQueue();
+    s.show(view(d, [user('d1', 'three')]));
+    await pumpEventQueue();
+    expect(s.saver.kept, unorderedEquals([a, d]));
+    s.saver.release(a);
+    expect(s.saver.kept, [d]);
+  });
+
+  testWidgets('a chat view built again does not write an unchanged chat', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final own = _Own();
+    final c = _SessionController();
+    Widget chat() => MaterialApp(
+      home: Scaffold(
+        body: AgentChat(controller: c, history: own),
+      ),
+    );
+    await tester.pumpWidget(chat());
+    await settle(tester);
+    c.events([
+      {'type': 'run.start', 'goal': 'A question'},
+    ]);
+    await settle(tester);
+    final saves = own.saves;
+    expect(saves, greaterThan(0));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pumpWidget(chat());
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('history-new')));
+    await settle(tester);
+    expect(own.saves, saves);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+  });
+
+  testWidgets('a chat view built again writes a chat whose save had failed', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final own = _Own()..failing = true;
+    final c = _SessionController();
+    Widget chat() => MaterialApp(
+      home: Scaffold(
+        body: AgentChat(controller: c, history: own),
+      ),
+    );
+    await tester.pumpWidget(chat());
+    await settle(tester);
+    c.events([
+      {'type': 'run.start', 'goal': 'A question'},
+    ]);
+    await settle(tester);
+    expect(tester.takeException(), isStateError);
+    final id = c.session;
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    own.failing = false;
+    await tester.pumpWidget(chat());
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('history-new')));
+    await settle(tester);
+    expect(own.records[id]?.messages.first['content'], 'A question');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+  });
+
+  // ── a chat that could not be saved ─────────────────────────────────────────
+
+  for (final byId in [false, true]) {
+    for (final saved in [false, true]) {
+      testWidgets('AgentChat: a ${saved ? 'saved' : 'new'} chat that could not be saved is reached '
+          'once left, and opening it ${byId ? 'by its id ' : ''}tries again', (tester) async {
+        tester.view.physicalSize = const Size(1280, 800) * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        var failing = false;
+        failSaves(() => failing);
+        final c = _SessionController();
+        Widget chat([String? chatId]) => MaterialApp(
+          home: Scaffold(
+            body: AgentChat(controller: c, history: store, chatId: chatId),
+          ),
+        );
+        await tester.pumpWidget(chat());
+        await settle(tester);
+        if (saved) {
+          c.events([
+            {'type': 'run.start', 'goal': 'Saved first'},
+          ]);
+          await settle(tester);
+        }
+        failing = true;
+        c.events([
+          {'type': 'run.start', 'goal': 'Kept only here'},
+        ]);
+        await settle(tester);
+        expect(tester.takeException(), isNotNull);
+        final id = c.session;
+        await tester.tap(find.byKey(const ValueKey('history-new')));
+        await settle(tester);
+        expect(c.session, isNot(id));
+        expect(find.byKey(ValueKey('history-$id')), findsOneWidget);
+        failing = false;
+        if (byId) {
+          await tester.pumpWidget(chat(id));
+        } else {
+          await tester.tap(find.byKey(ValueKey('history-$id')));
+        }
+        await settle(tester);
+        expect(c.session, id);
+        expect(await stored(tester, id), contains('Kept only here'));
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester);
+        c.dispose();
+      });
+    }
+  }
 }

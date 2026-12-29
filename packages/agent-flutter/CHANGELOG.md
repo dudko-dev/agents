@@ -20,7 +20,11 @@
 - **One writer for saved chats**, for the chat on screen and any other. In `AgentChat`: a save
   that failed is kept while the chat widget lives and tried again - once after 5 s, after another
   save succeeds and with the chat's next change; a chat deleted from the list is not written again
-  by the run it had, nor by a save still on its way.
+  by the run it had, nor by a save still on its way. The saves of one chat go one after another,
+  so an older one never lands over a newer one. A chat whose first save failed is listed too, and
+  opening a chat that could not be saved tries again. What could not be saved stays with the history
+  it was for: after `history` changes it is never written into the other one, and is tried again if
+  the first one comes back.
 
 ## 0.7.6
 
