@@ -601,7 +601,9 @@ They come as a `user` event of their own: join it to the one before in your tran
 
 **Long conversations.** Google ends a connection from time to time. The transport connects again,
 in a pause when it can, and the conversation goes on where it was; `reconnecting` is `true`
-meanwhile, and what the person says then is sent afterwards. The oldest part of a long conversation
+meanwhile, and what the person says then is sent afterwards. A question the connection was lost in is
+answered too, but Google may send no transcript of it: then there is no `user` event, and the `text`
+of the answer may be empty. The oldest part of a long conversation
 is dropped from the model's memory. When the conversation cannot be continued the session ends with
 `error`. So it does when the browser or the system stops the sound for more than 5 seconds, by a
 phone call for example: the microphone is never shown as open while nothing is heard.

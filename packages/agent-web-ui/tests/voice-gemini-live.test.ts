@@ -1488,6 +1488,69 @@ test('after a resumption the rest of an answer is a turn of its own, sound witho
   )
 })
 
+test('a question the connection was lost in is answered once it is back', async () => {
+  // As Google does: no transcript of the question, at times none of the answer.
+  for (const words of ['Полдень.', '']) {
+    const t = setup({ functions: [{ name: 'find' }] })
+    await t.start()
+    t.socket().start(t.socket().audioMs)
+    await t.live.hear(400)
+    t.socket().drop(1006)
+    await t.clock.advance(400)
+    const second = t.live.sockets[1]
+    second.speak(words, 300)
+    second.speak('', 300)
+    second.done()
+    await t.clock.advance(800)
+    assert.deepEqual(t.live.audio.given, [300, 300])
+    assert.deepEqual(
+      t.of('agent').map((e) => [e.spoken, e.interrupted]),
+      [[words, false]],
+    )
+    // Once: sound without words after it is nothing again.
+    second.speak('', 300)
+    second.done()
+    assert.equal(t.live.audio.given.length, 2)
+    assert.equal(t.session.getSnapshot().status, 'listening')
+    t.session.dispose()
+  }
+})
+
+test('interrupt after a question was lost: its answer is not said', async () => {
+  const t = setup()
+  await t.start()
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(400)
+  t.socket().drop(1006)
+  t.session.interrupt()
+  await t.clock.advance(400)
+  t.live.sockets[1].speak('Полдень.', 300)
+  assert.deepEqual(t.live.audio.given, [])
+})
+
+test('guard: what the model says to a lost reply for approval is dropped, and its calls', async () => {
+  const t = setup({ functions: [{ name: 'send' }] }, reads)
+  await t.start()
+  void t.session.requestApproval({ id: 'a', question: QUESTION })
+  await readQuestion(t)
+  await t.live.hear(1840)
+  const { length } = t.live.audio.given
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(200)
+  t.socket().drop(1006)
+  await t.clock.advance(100)
+  const second = t.live.sockets.at(-1)!
+  second.call('c1', 'send')
+  second.speak('Отправляю.', 300)
+  second.done()
+  await t.clock.advance(400)
+  assert.equal(t.live.audio.given.length, length)
+  assert.deepEqual(t.of('function-call'), [])
+  assert.match(JSON.stringify(second.messages), /"id":"c1".*"error":"Not run/)
+  assert.equal(t.of('approval').length, 0)
+  t.session.dispose()
+})
+
 test('a session Google no longer knows ends, saying why', async () => {
   const t = setup()
   await t.start()

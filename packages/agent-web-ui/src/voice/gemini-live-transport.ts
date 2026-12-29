@@ -467,6 +467,11 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     let owed = false
     /** The model heard a reply to a question for approval, and nothing was said to it since. */
     let overheard = false
+    /**
+     * The connection was lost with a question whose words had not come. Google has heard it: it
+     * answers once resumed, without a transcript of the question and at times of the answer.
+     */
+    let lostQuestion = false
     /** Finished answers to an utterance whose words have not come: kept in case they do. */
     let parked: Turn[] = []
     let stopIdle: (() => void) | undefined
@@ -557,7 +562,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     const drop = () => {
       dropParked()
       // The rest of it may still come.
-      if (current) answers = 'kept'
+      if (current || lostQuestion) answers = 'kept'
+      lostQuestion = false
       for (const turn of [...turns]) endTurn(turn, true)
       for (const saying of [...sayings]) endSaying(saying, false)
       if (current && !current.told) endTurn(current, true)
@@ -579,6 +585,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       current.begun = true
       current.stopWaiting?.()
       const turn = current
+      if (lostQuestion && turn.own) tell(turn)
+      lostQuestion = false
       const u = utterance
       // A model that does not tell when they stopped has begun to answer: they have.
       if (u && (!u.bounded || (u.ended && u.text.trim() && !held))) finishUtterance()
@@ -713,6 +721,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     const beginUtterance = (at: number | undefined, bounded: boolean) => {
       if (utterance) finishUtterance()
       sayRest()
+      lostQuestion = false
       const late = at === undefined && wasNoise()
       if (!late) dropParked()
       utterance = {
@@ -977,7 +986,14 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (wasLive) handlers.onReconnecting(true)
       if (closed) return
       sayRest()
-      if (utterance) finishUtterance(true)
+      if (utterance) {
+        finishUtterance(true)
+        // Never what may be a reply to a question for approval.
+        if (wasNoise() && !overheard) {
+          lostQuestion = true
+          answers = 'free'
+        }
+      }
       finishSpeech(true)
       if (closed) return
       pump()
