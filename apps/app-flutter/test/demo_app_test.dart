@@ -2451,6 +2451,28 @@ void main() {
     expect(h.config.subagents, isNull);
   });
 
+  testWidgets('how the chat was arranged is kept across a restart', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, isNull);
+    chatOf(tester).onFilesWidthChange!(420);
+    chatOf(tester).onHistoryWidthChange!(312);
+    chatOf(tester).onOpenFoldersChange!({'/notes': false});
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, 420);
+    expect(chatOf(tester).historyWidth, 312);
+    expect(chatOf(tester).openFolders, {'/notes': false});
+    // A double click gives the default back: that is kept too.
+    chatOf(tester).onFilesWidthChange!(null);
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, h);
+    expect(chatOf(tester).filesWidth, isNull);
+    expect(chatOf(tester).historyWidth, 312);
+  });
+
   testWidgets('a server: its address connects the chat; what it decides says so', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);

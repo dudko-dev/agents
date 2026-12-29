@@ -334,7 +334,7 @@ class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault, plainHttpServers: plainHttpServers);
   late final _store = SettingsStore(_deps.storage.settings);
-  // The widths of the chat's side panels, kept on this device.
+  // The widths of the chat's side panels and the files' open folders, kept on this device.
   ChatLayout _layout = const ChatLayout();
 
   void _keepLayout(ChatLayout layout) {
@@ -4950,6 +4950,8 @@ class DemoAppState extends State<DemoApp> {
         filesWidth: _layout.filesWidth,
         onHistoryWidthChange: (w) => _keepLayout(_layout.withHistoryWidth(w)),
         onFilesWidthChange: (w) => _keepLayout(_layout.withFilesWidth(w)),
+        openFolders: _layout.openFolders,
+        onOpenFoldersChange: (folders) => _keepLayout(_layout.withOpenFolders(folders)),
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
         // MCP Apps: where the build draws them (`distribution.dart`: every build), a server's apps

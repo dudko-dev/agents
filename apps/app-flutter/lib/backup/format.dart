@@ -1,5 +1,5 @@
 // The backup file (the app's `backup/format.ts` and the part checks of `backup/read.ts`): ONE ZIP
-// archive (`agent-backup-2026-12-15.zip`) made by the demo's writer (`zip_write.dart`) and read
+// archive (`agent-backup-2026-12-15.zip`) made by the library's writer (`writeZip`) and read
 // back by its reader (`skills/unzip.dart`, every one of its guards). Its entries, and nothing else:
 //
 // - `manifest.json` - the format and its version, when it was made, what is in it (counts), a
@@ -41,7 +41,6 @@ import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
 import '../skills/unzip.dart';
-import 'zip_write.dart';
 
 // The id of the format, written into every backup and checked on restore: it keeps the app's old
 // name so that backups made before the rename still restore. Never change it.

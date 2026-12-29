@@ -343,7 +343,8 @@ tokens `--awr-sidebar-min-width` / `-max-width`, `--awr-files-min-width` / `-max
 take a handle away; a host keeps the choice with `onHistoryWidthChange` / `onFilesWidthChange`
 (null: the default again) and gives it back as `historyWidth` / `filesWidth`.
 
-**Motion**: a panel that opens and a width that changes by itself move there (the theme's `--awr-motion-duration-base` and
+**Motion**: a panel that opens, a width that changes by itself, a folder, a file's preview and a
+row that comes or goes move there (the theme's `--awr-motion-duration-base` and
 `--awr-motion-ease-out`); nothing jumps, and a second press half-way turns back from where it is. `motion: AgentMotion.auto` (the
 default) follows the device's "reduce motion"; `reduced` and `none` move nothing.
 
@@ -371,7 +372,8 @@ as the web, and why:
 - text is rasterised by Flutter's engine, not the browser's: the same font at the same size and
   line height, the glyphs' edges a shade different; a scrollbar is the platform's;
 - the status dot does not pulse while a run goes, and menus, panels and cards appear without the
-  web's entrance and exit motion (the side panels and their widths do move);
+  web's entrance and exit motion (the side panels, their widths, folders, previews and rows do
+  move);
 - the context meter's Compact is an icon button named by `cmd.compact` (the web's button is the
   English word, not a label);
 - an escalation's reason is shown as the core sends it (`tool-failed`);
@@ -517,10 +519,20 @@ file tools over it (`createFileTools(vfs)`: `fs_list`, `fs_read` with a line ran
 with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
 
 - a **Files** button in the header opens `FilesPanel` as a side panel at the chat's end (300 px
-  beside a wide chat; over a narrow one, with a close button) - every file, "+" to add files (the
-  platform's picker, under `/attachments/`, never over another file; `allowUpload: false` hides
-  it), each opened in its preview under the list, downloaded (the platform's save dialog) or
-  deleted; `showFilesPanel` still opens the same panel as a dialog for a host that wants one;
+  beside a wide chat, resizable; over a narrow one, with a close button) - every file, grouped by
+  its folder in a collapsible tree (a folder's count and total size; files of the root without
+  one; `fileTreeOf` is the pure grouping). A row shows the file's name, cut in the middle so the
+  extension stays (the whole path in its tooltip and for a screen reader), and opens its preview
+  right under it, brought into view; each is downloaded (the platform's save dialog) or deleted.
+  Few files (12 or less) start all open, otherwise the folder of the newest one; a file just added
+  or opened from the chat has its folders opened and is brought into view. The head has "+" to add
+  files (the platform's picker, under `/attachments/`, never over another file) and "⋯": Download
+  all (`agent-files-YYYY-MM-DD.zip`, up to 512 MB) and Delete all files (asks first); under the
+  list, a line says the files stay on this device. Only the rows in view are built.
+  `showFilesPanel` still opens the same panel as a dialog for a host that wants one;
+- what a host changes: `fileFolders: false` (one list of paths), `showFilesMenu: false`,
+  `showFilesNote: false`, `allowUpload: false` (on `FilesPanel`), and what is open is kept with
+  `onOpenFoldersChange` and given back as `openFolders` (the chat keeps it while it is up);
 - under an answer, `FileChips` for the files its run wrote (`file.written`; "no longer in the
   files" once deleted) and `NamedFileChips` for the workspace files its text names - an inline code
   span or a link whose whole content is an absolute path, never one in plain words, a code block or

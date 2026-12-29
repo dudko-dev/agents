@@ -26,7 +26,6 @@ import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import 'format.dart';
 import 'keys.dart';
-import 'zip_write.dart';
 
 /// The web app's format (`BACKUP_FORMAT`): its keys are bound to it too (`keys.ts`' AAD).
 const webBackupFormat = 'agent.dudko.dev/app-backup';

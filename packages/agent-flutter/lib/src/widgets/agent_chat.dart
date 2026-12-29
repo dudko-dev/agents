@@ -30,6 +30,7 @@ import '../store/chat_history.dart';
 import '../theme/theme.dart';
 import '../composer/save_attachments.dart';
 import 'composer.dart';
+import 'file_list.dart';
 import 'files.dart';
 import '../files/sandboxed_surface.dart';
 import 'graph.dart';
@@ -363,6 +364,11 @@ class AgentChat extends StatefulWidget {
     this.filesWidth,
     this.onHistoryWidthChange,
     this.onFilesWidthChange,
+    this.fileFolders = true,
+    this.openFolders,
+    this.onOpenFoldersChange,
+    this.showFilesMenu = true,
+    this.showFilesNote = true,
   });
 
   final AgentController controller;
@@ -640,6 +646,21 @@ class AgentChat extends StatefulWidget {
   final ValueChanged<double?>? onHistoryWidthChange;
   final ValueChanged<double?>? onFilesWidthChange;
 
+  /// The files panel as a tree of folders (false: one list of paths).
+  final bool fileFolders;
+
+  /// The folders a person opened or closed before, by path (a host's own store).
+  final Map<String, bool>? openFolders;
+
+  /// A folder was opened or closed: the choices so far, to keep and pass back as [openFolders].
+  final ValueChanged<Map<String, bool>>? onOpenFoldersChange;
+
+  /// The files panel's "⋯": download all as a ZIP, delete all.
+  final bool showFilesMenu;
+
+  /// The files panel's line saying that the files stay on this device.
+  final bool showFilesNote;
+
   @override
   State<AgentChat> createState() => _AgentChatState();
 }
@@ -652,8 +673,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The person's own choice for the chats' panel; none yet: open beside a wide chat.
   late bool? _historyChoice = widget.defaultHistoryOpen;
   late bool _filesOpen = widget.defaultFilesOpen;
-  // The file the files' panel opens at ("Show in Files", a link of an answer).
+  // The file the files' panel opens at ("Show in Files", a link of an answer), and how many times
+  // one was asked for (the same file again).
   String? _filesPath;
+  int _openRequest = 0;
+  // Which folders of the files' panel are open: kept while the panel is closed.
+  late final FilesViewState _filesView = FilesViewState(openFolders: widget.openFolders)
+    ..addListener(_foldersChanged);
+  bool _foldersTold = false;
   // The panels' widths a person chose: kept here too, for a host that keeps none.
   late double? _historyWidth = widget.historyWidth;
   late double? _filesWidth = widget.filesWidth;
@@ -720,6 +747,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     // The files' panel on that file (beside a wide chat, over a narrow one).
     setState(() {
       _filesPath = path;
+      _openRequest++;
       _filesOpen = true;
       if (_narrow) _historyChoice = false;
     });
@@ -848,6 +876,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       widget.mcpApps?.addListener(_bound);
     }
     if (old.files != widget.files) _makeWorkspace();
+    // A host that reads what it kept after the chat is up.
+    if (old.openFolders != widget.openFolders) _filesView.restore(widget.openFolders ?? const {});
     if (old.historyWidth != widget.historyWidth) _historyWidth = widget.historyWidth;
     if (old.filesWidth != widget.filesWidth) _filesWidth = widget.filesWidth;
     if ((old.pageContext == null) != (widget.pageContext == null)) {
@@ -881,6 +911,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }, onError: (Object e, StackTrace st) => _reportHistoryError(e, st, 'listing the saved chats'));
   }
 
+  /// Told after the frame: a folder opens while the panel is being built.
+  void _foldersChanged() {
+    if (_foldersTold || widget.onOpenFoldersChange == null) return;
+    _foldersTold = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _foldersTold = false;
+      if (mounted) widget.onOpenFoldersChange?.call(_filesView.openFolders);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -894,6 +935,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     _binding?.removeListener(_bound);
     _binding?.dispose();
     _workspace?.dispose();
+    _filesView.dispose();
     _ownContext?.dispose();
     _sharing.dispose();
     super.dispose();
@@ -1236,11 +1278,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   container: true,
                   label: l.t('files'),
                   child: FilesPanel(
-                    key: ValueKey('files-panel-${_filesPath ?? ''}'),
                     files: _workspace!,
                     htmlScripts: widget.htmlScripts,
                     surfaceFactory: widget.sandboxedFrameFactory,
                     initialPath: _filesPath,
+                    openRequest: _openRequest,
+                    view: _filesView,
+                    folders: widget.fileFolders,
+                    showMenu: widget.showFilesMenu,
+                    showNote: widget.showFilesNote,
                     headerEnd: narrow ? close(() => setState(() => _filesOpen = false)) : null,
                   ),
                 ),
