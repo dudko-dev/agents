@@ -69,8 +69,9 @@ import {
 export interface AgentRunInfo {
   /**
    * The run's id (`run.start`'s `runId`), made before the run begins, so that a run stopped while
-   * it only waited has one too. Absent only where the page has no `crypto` (Web Crypto): the core
-   * then names the run itself, and only its `run.start` says the id.
+   * it only waited has one too. Absent only where the page has no `crypto` (Web Crypto), and there
+   * only until the run starts: the core then names it, and the id is here from its `run.start` on.
+   * Such a run that never started ends without one.
    */
   runId?: string | undefined
   /** The session the run writes: the chat it was started in, shown or not. */
