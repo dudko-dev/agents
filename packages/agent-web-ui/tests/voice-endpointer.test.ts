@@ -37,6 +37,13 @@ test('the start is dated back over the gaps in its first speech', () => {
   assert.deepEqual(events, [{ type: 'start', agoMs: 350 }])
 })
 
+test('the start is dated back over the lag of the frame that made it one', () => {
+  const late = frames(true, 150).map((f) => ({ ...f, lagMs: 600 }))
+  assert.deepEqual(run(late).events, [{ type: 'start', agoMs: 750 }])
+  const odd = frames(true, 150).map((f) => ({ ...f, lagMs: NaN }))
+  assert.deepEqual(run(odd).events, [{ type: 'start', agoMs: 150 }])
+})
+
 test('a click is discarded, not an utterance', () => {
   const { events, endpointer } = run([...frames(true, 100), ...frames(false, 800)])
   assert.deepEqual(events, [{ type: 'discard' }])

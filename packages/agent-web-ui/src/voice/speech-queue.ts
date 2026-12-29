@@ -93,6 +93,8 @@ export interface SpeechQueue {
   readonly speaking: boolean
   /** The item playing now may be spoken over. */
   readonly interruptible: boolean
+  /** Something that may be spoken over plays or waits. */
+  readonly pending: boolean
   /** Stop and drop everything; nothing plays any more. */
   dispose(): void
 }
@@ -118,6 +120,8 @@ interface Item extends SpeechItem {
   controller: AbortController
   audio?: Promise<Blob>
   ready: boolean
+  /** Its audio could not be made: told when its turn comes, not while another one plays. */
+  failure?: { err: unknown }
   settle: () => void
 }
 
@@ -174,9 +178,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
         pump()
       },
       (err) => {
-        if (item.status !== 'waiting') return
-        waiting = waiting.filter((i) => i !== item)
-        fail(item, err)
+        item.failure = { err }
         pump()
       },
     )
@@ -194,13 +196,18 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     unlocking?.stop()
     unlocking = undefined
     let started = false
-    const say = item.audio ? audioSpeaker(() => item.audio!, false) : speak!
-    const handle = say(item.speech, {
-      lang: item.options.lang,
-      onState: (state) => {
-        if (state === 'playing') started = true
-      },
-    })
+    let handle: SpeechPlayback
+    try {
+      const say = item.audio ? audioSpeaker(() => item.audio!, false) : speak!
+      handle = say(item.speech, {
+        lang: item.options.lang,
+        onState: (state) => {
+          if (state === 'playing') started = true
+        },
+      })
+    } catch (err) {
+      return finish(item, () => fail(item, err))
+    }
     playback = {
       handle,
       part: () => {
@@ -236,6 +243,11 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
           continue
         }
         prepare(next)
+        if (next.failure) {
+          waiting.shift()
+          fail(next, next.failure.err)
+          continue
+        }
         if (synthesize && !next.ready) break
         play(next)
       }
@@ -319,6 +331,9 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     },
     get interruptible() {
       return !!playing && playing.options.interruptible !== false
+    },
+    get pending() {
+      return [playing, ...waiting].some((i) => i && i.options.interruptible !== false)
     },
     dispose() {
       if (disposed) return

@@ -18,13 +18,14 @@ const setup = (options: Partial<VoiceSessionOptions> = {}, open?: () => Promise<
   let handlers!: VoiceTransportHandlers
   let said: ((r: SpokenText) => void) | undefined
   const transport: VoiceTransport = {
-    open: (h) => {
+    open: (h, { echoGuardMs }) => {
+      assert.equal(echoGuardMs, 250)
       calls.push('open')
       handlers = h
       return open?.() ?? Promise.resolve()
     },
     close: () => void calls.push('close'),
-    respond: ({ text, source }) => void calls.push(`respond ${source} ${text}`),
+    respond: ({ id, text, source }) => void calls.push(`respond ${id} ${source} ${text}`),
     say: (text) => {
       calls.push(`say ${text}`)
       return new Promise((resolve) => (said = resolve))
@@ -46,6 +47,7 @@ const setup = (options: Partial<VoiceSessionOptions> = {}, open?: () => Promise<
     ...options,
   })
   return {
+    transport,
     clock,
     events,
     calls,
@@ -93,7 +95,7 @@ test('the states of a turn', async () => {
   assert.equal(h.snapshot().hearing, false)
   assert.equal(h.snapshot().status, 'thinking')
   t.onTranscript('u', ' Hi ')
-  assert.deepEqual(h.calls, ['open', 'respond owner Hi'])
+  assert.deepEqual(h.calls, ['open', 'respond u owner Hi'])
   t.onTurnStart('t')
   assert.equal(h.snapshot().status, 'thinking')
   t.onAgentSpeech(true)
@@ -339,4 +341,93 @@ test('functions pass through; a session can be started again, not after dispose'
   h.session.dispose()
   assert.equal(h.snapshot().microphone, 'off')
   await assert.rejects(h.session.start(), /disposed/)
+})
+
+test('ended is the last event and comes once, whatever a handler calls', async () => {
+  const seen: string[] = []
+  const h = setup({
+    onEvent: (e) => {
+      seen.push(e.type)
+      // As a careless host may: stop again from what a stop causes.
+      if (e.type === 'agent' || e.type === 'approval') h.session.stop()
+    },
+  })
+  await h.session.start()
+  const asked = h.session.requestApproval({ id: 'a', question: 'Send?' })
+  h.on().onTurnStart('t')
+  const { transport } = h
+  const close = transport.close
+  transport.close = () => {
+    close()
+    h.on().onTurnEnd({ id: 't', text: 'x', spoken: '', interrupted: true })
+  }
+  h.session.stop()
+  assert.equal((await asked).reason, 'closed')
+  await settled()
+  assert.deepEqual(seen, ['started', 'approval', 'agent', 'ended'])
+})
+
+test('a session started from the ended event runs; one disposed does not come back', async () => {
+  const seen: string[] = []
+  let again = true
+  let restarted: Promise<void> | undefined
+  const h = setup({
+    onEvent: (e) => {
+      seen.push(e.type)
+      if (e.type === 'ended' && again) {
+        again = false
+        restarted = h.session.start()
+      }
+    },
+  })
+  await h.session.start()
+  h.session.stop()
+  await restarted
+  assert.equal(h.snapshot().microphone, 'on')
+  assert.deepEqual(seen, ['started', 'ended', 'started'])
+  again = true
+  h.session.dispose()
+  await assert.rejects(restarted!, /disposed/)
+  assert.equal(h.snapshot().microphone, 'off')
+})
+
+test('the transport fails while it opens: start rejects at once', async () => {
+  const h = setup({}, () => new Promise(() => {}))
+  const starting = h.session.start()
+  h.on().onError(new Error('no route'), { fatal: true })
+  await assert.rejects(starting, /no route/)
+  assert.equal(h.snapshot().microphone, 'off')
+})
+
+test('a source nobody knows is somebody else, and is not heard for ever', async () => {
+  const h = setup({ approvals: { read: async () => 'allow' } })
+  await h.session.start()
+  const asked = h.session.requestApproval({ id: 'a', question: 'Send?' })
+  await h.clock.advance(1000)
+  h.on().onUtteranceStart({ id: 'u', source: undefined as never, agoMs: 0 })
+  h.on().onUtteranceEnd('u')
+  h.on().onTranscript('u', 'yes')
+  await settled()
+  assert.equal(h.snapshot().hearing, false)
+  assert.equal(h.snapshot().approval?.id, 'a')
+  // Taken in to its end: it counts as somebody speaking no longer.
+  assert.equal(h.events.find((e) => e.type === 'user')?.source, 'other')
+  h.session.stop()
+  assert.equal((await asked).decision, 'deny')
+})
+
+test('reconnecting is shown and is no silence; a call taken back is told', async () => {
+  const h = setup({ silenceTimeoutMs: 1000 })
+  await h.session.start()
+  h.on().onReconnecting(true)
+  assert.equal(h.snapshot().reconnecting, true)
+  assert.equal(h.snapshot().microphone, 'on')
+  await h.clock.advance(5000)
+  assert.equal(h.snapshot().microphone, 'on')
+  h.on().onReconnecting(false)
+  h.on().onFunctionCallCancelled('f')
+  assert.deepEqual(h.events.at(-1), { type: 'function-call-cancelled', id: 'f' })
+  await h.clock.advance(1000)
+  assert.equal(h.snapshot().microphone, 'off')
+  assert.equal(h.snapshot().reconnecting, false)
 })

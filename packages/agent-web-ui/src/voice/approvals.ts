@@ -7,8 +7,8 @@
  *   the echo of its own voice), with no other speech of the agent since: neither echo nor
  *   something said earlier ever counts;
  * - it came from the owner's own microphone (`source: 'owner'`), never from another participant;
- * - the request is still pending and in time when the reader answers, and the owner has not begun
- *   to say something else meanwhile ("yes... no, wait");
+ * - the request is still pending and in time when the reader answers, and the owner is not saying
+ *   anything else and has not since ("yes... no, wait");
  * - `strict` is satisfied.
  *
  * A "deny" of the owner is accepted always. Silence is a deny; so is a question that could not be
@@ -108,6 +108,8 @@ export interface VoiceApprovalsDeps {
   now: () => number
   setTimer: (run: () => void, ms: number) => () => void
   onChange?: (pending: PendingVoiceApproval | undefined) => void
+  /** A request was decided: called before its promise resolves. */
+  onResult?: (result: VoiceApprovalResult) => void
 }
 
 export interface VoiceApprovals {
@@ -164,7 +166,7 @@ interface Current {
   deadline: number
   /** What the owner has said since. */
   said: string[]
-  /** Counts what the owner does: an "allow" read before the last of it is out of date. */
+  /** Counts what the owner says, begun and ended: an "allow" read before the last is out of date. */
   version: number
   earlyAsked: boolean
   /** Aborts the asking and the reading. */
@@ -207,8 +209,18 @@ export const createVoiceApprovals = (
     current = undefined
     c.clearTimer?.()
     c.controller.abort()
-    c.resolve({ id: c.request.id, decision, reason, ...(reply ? { reply } : {}) })
-    if (!next()) changed()
+    decide(c, { decision, reason, ...(reply ? { reply } : {}) })
+    // A listener of the abort or the result may have asked for the next one already.
+    if (!current && !next()) changed()
+  }
+
+  const decide = (
+    { request, resolve }: Pick<Current, 'request' | 'resolve'>,
+    result: Omit<VoiceApprovalResult, 'id'>,
+  ) => {
+    const whole = { id: request.id, ...result }
+    deps.onResult?.(whole)
+    resolve(whole)
   }
 
   const next = (): boolean => {
@@ -272,6 +284,9 @@ export const createVoiceApprovals = (
       })
   }
 
+  /** An utterance of the owner is under way, or its words are still being recognized. */
+  const ownerIsSpeaking = () => [...live.values()].some((u) => u.source === 'owner')
+
   /** Read a reply. `counts`: it may allow; else only a refusal is taken from it. */
   const read = async (c: Current, reply: string, counts: boolean) => {
     const version = c.version
@@ -289,8 +304,8 @@ export const createVoiceApprovals = (
     if (current !== c) return
     if (deps.now() >= c.deadline) return settle(c, 'deny', 'timeout')
     if (verdict === 'deny') return settle(c, 'deny', 'spoken', reply)
-    // The owner has begun to say something else, or was asked again: that decides.
-    if (c.version !== version || c.attempt !== attempt) return
+    // The owner is saying something else, or has since, or was asked again: that decides.
+    if (c.version !== version || c.attempt !== attempt || ownerIsSpeaking()) return
     if (!counts) {
       // "Yes" over the end of the question: it never counts, but the person thinks they have
       // answered - asked again, once.
@@ -325,7 +340,7 @@ export const createVoiceApprovals = (
       }
       const at = queue.findIndex((q) => q.request.id === id)
       if (at < 0) return false
-      queue.splice(at, 1)[0].resolve({ id, decision, reason: 'button' })
+      decide(queue.splice(at, 1)[0], { decision, reason: 'button' })
       return true
     },
     cancel(id) {
@@ -335,13 +350,12 @@ export const createVoiceApprovals = (
       }
       const at = queue.findIndex((q) => q.request.id === id)
       if (at < 0) return false
-      queue.splice(at, 1)[0].resolve({ id, decision: 'deny', reason: 'cancelled' })
+      decide(queue.splice(at, 1)[0], { decision: 'deny', reason: 'cancelled' })
       return true
     },
     close() {
       closed = true
-      for (const { request, resolve } of queue.splice(0))
-        resolve({ id: request.id, decision: 'deny', reason: 'closed' })
+      for (const waiting of queue.splice(0)) decide(waiting, { decision: 'deny', reason: 'closed' })
       if (current) settle(current, 'deny', 'closed')
     },
     agentSpeaking(now) {
@@ -358,21 +372,19 @@ export const createVoiceApprovals = (
       const c = current
       if (!utterance || !c || !options.read) return false
       if (utterance.source !== 'owner') return false
+      c.version++
       // Begun before the question was: it answers something else.
-      if (c.startedAt === undefined || utterance.at < c.startedAt) return false
+      const mine = c.startedAt !== undefined && utterance.at >= c.startedAt
       const reply = text.trim()
-      const counts =
-        !speaking &&
-        c.askedAt !== undefined &&
-        utterance.at >= Math.max(c.askedAt, quietAt) + echoGuardMs
-      if (!counts) {
-        if (reply) void read(c, reply, false)
-        return true
+      if (mine && reply) {
+        const counts =
+          !speaking && utterance.at >= Math.max(c.askedAt ?? Infinity, quietAt) + echoGuardMs
+        if (counts) c.said.push(reply)
+        else void read(c, reply, false)
       }
-      if (reply) c.said.push(reply)
-      // A noise after "yes": what was said before it is read again.
+      // Read as a whole, and again after a noise: "yes" is not lost by a cough.
       if (c.said.length) void read(c, c.said.join(' '), true)
-      return true
+      return mine
     },
   }
 }

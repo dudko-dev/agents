@@ -7,13 +7,20 @@
 /** One frame of audio, as a voice activity detector heard it. */
 export interface VoiceFrame {
   speech: boolean
-  /** How long the frame is. */
+  /** How long the frame is. Frames follow one another: none left out, none twice. */
   ms: number
+  /**
+   * How long ago the frame ENDED when it is handed over (default 0). A detector that works in
+   * batches, looks back or runs behind must say so: when an utterance began is counted from here,
+   * and a reply dated too late would count as an answer to a question it was said before.
+   */
+  lagMs?: number
 }
 
 /**
  * The seam of a voice activity detector (Silero in a worker, an energy meter, a provider's own).
- * No model is bundled here. It owns its audio stream: `stop` must let the microphone go.
+ * No model is bundled here. It hands over every frame as soon as it is judged, or says how late it
+ * is (`VoiceFrame.lagMs`): approvals by voice depend on it. It owns its audio stream: `stop` must let the microphone go.
  */
 export interface VoiceActivityDetector {
   /** Start listening. Resolves once frames flow; rejects when the microphone cannot be had. */
@@ -68,6 +75,10 @@ export const silenceThreshold = (durationMs: number, options: EndpointerOptions 
   return o.silenceMs - (o.silenceMs - floor) * part
 }
 
+/** How late a frame is; nothing for a nonsense value. */
+export const lagOf = (frame: VoiceFrame): number =>
+  frame.lagMs !== undefined && frame.lagMs > 0 && Number.isFinite(frame.lagMs) ? frame.lagMs : 0
+
 export const createEndpointer = (options: EndpointerOptions = {}): Endpointer => {
   const o = { ...ENDPOINTER_DEFAULTS, ...options }
   let state: Endpointer['state'] = 'quiet'
@@ -100,7 +111,7 @@ export const createEndpointer = (options: EndpointerOptions = {}): Endpointer =>
       if (state === 'maybe') {
         if (speech >= o.minSpeechMs) {
           state = 'speech'
-          return { type: 'start', agoMs: elapsed }
+          return { type: 'start', agoMs: elapsed + lagOf(frame) }
         }
         if (silence < silenceThreshold(durationMs, o)) return undefined
         reset()

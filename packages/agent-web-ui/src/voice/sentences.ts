@@ -112,6 +112,12 @@ export const createSentenceSegmenter = (
   let fence: string | undefined
   /** Where the words of the piece being built begin; -1 while it is blanks only. */
   let begin = -1
+  /**
+   * In a code block: the lines of it already read, and the chunks of a line not ended yet. Kept
+   * apart, so that a long block is not looked at (or copied) again with every chunk.
+   */
+  let kept: string[] = []
+  let parked: string[] = []
 
   const scan = (ended: boolean): string[] => {
     const out: string[] = []
@@ -120,7 +126,8 @@ export const createSentenceSegmenter = (
     const cut = (to: number) => {
       // Blanks alone wait for the words after them.
       if (begin < 0) return
-      out.push(text.slice(from, to))
+      out.push(kept.join('') + text.slice(from, to))
+      kept = []
       from = to
       begin = -1
     }
@@ -194,6 +201,11 @@ export const createSentenceSegmenter = (
         if (rest >= 0) begin = to + rest
       }
     }
+    if (fence !== undefined) {
+      kept.push(text.slice(from, at))
+      from = at
+      begin = at
+    }
     text = text.slice(from)
     at -= from
     if (begin >= 0) begin -= from
@@ -202,12 +214,21 @@ export const createSentenceSegmenter = (
 
   return {
     push(chunk) {
-      text += chunk
+      // Inside a code block only the end of a line can matter.
+      if (fence !== undefined && !chunk.includes('\n')) {
+        parked.push(chunk)
+        return []
+      }
+      text += parked.join('') + chunk
+      parked = []
       return scan(false)
     },
     flush() {
+      text += parked.join('')
+      parked = []
       const out = scan(true)
-      if (begin >= 0) out.push(text)
+      if (begin >= 0) out.push(kept.join('') + text)
+      kept = []
       text = ''
       at = 0
       lineStart = true

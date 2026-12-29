@@ -488,3 +488,70 @@ test('requests are asked one after another; a button and close reach those that 
   assert.equal((await h.approvals.request({ id: 'e', question: 'e?' })).reason, 'closed')
   assert.equal(h.clock.pending(), 0)
 })
+
+test('guard: a yes recognized while the owner is saying something else does not allow', async () => {
+  const answers: ((v: VoiceApprovalVerdict) => void)[] = []
+  const h = setup({ read: () => new Promise((r) => answers.push(r)) })
+  h.request()
+  await h.ask()
+  // "yes", a pause, a slow recognition - and "no, wait" has begun before the words of "yes" come.
+  h.approvals.utteranceStarted({ id: 'yes', source: 'owner', at: h.clock.now() })
+  await h.clock.advance(1000)
+  h.approvals.utteranceStarted({ id: 'no', source: 'owner', at: h.clock.now() })
+  h.approvals.utteranceEnded('yes', 'yes')
+  answers[0]('allow')
+  await settled()
+  assert.equal(h.result(), undefined, 'the owner is still speaking')
+  h.approvals.utteranceEnded('no', 'no, wait')
+  answers[1]('deny')
+  await settled()
+  assert.equal(h.result()?.decision, 'deny')
+})
+
+test('guard: a yes read over words that have ended since does not allow by itself', async () => {
+  const answers: ((v: VoiceApprovalVerdict) => void)[] = []
+  const h = setup({ read: () => new Promise((r) => answers.push(r)) })
+  h.request()
+  await h.ask()
+  h.approvals.utteranceStarted({ id: 'yes', source: 'owner', at: h.clock.now() })
+  await h.clock.advance(1000)
+  h.approvals.utteranceStarted({ id: 'no', source: 'owner', at: h.clock.now() })
+  h.approvals.utteranceEnded('yes', 'yes')
+  h.approvals.utteranceEnded('no', 'or rather not')
+  answers[0]('allow')
+  await settled()
+  assert.equal(h.result(), undefined)
+})
+
+test('another participant speaking meanwhile does not void the owner’s yes', async () => {
+  let answer!: (v: VoiceApprovalVerdict) => void
+  const h = setup({ read: () => new Promise((r) => (answer = r)) })
+  h.request()
+  await h.ask()
+  await h.hear('yes')
+  await h.hear('we should go', 'other')
+  h.approvals.utteranceStarted({ id: 'o', source: 'other', at: h.clock.now() })
+  answer('allow')
+  await settled()
+  assert.equal(h.result()?.decision, 'allow')
+})
+
+test('a request made while another is being decided takes its turn: every one is answered', async () => {
+  const h = setup()
+  const results: string[] = []
+  const ask = (id: string) =>
+    void h.approvals
+      .request({ id, question: `${id}?` })
+      .then((r) => results.push(`${r.id} ${r.reason}`))
+  ask('a')
+  ask('b')
+  ask('c')
+  h.signal().addEventListener('abort', () => ask('d'))
+  h.approvals.answer('a', 'deny')
+  for (const id of ['b', 'c', 'd']) {
+    assert.equal(h.approvals.pending?.id, id)
+    h.approvals.answer(id, 'deny')
+  }
+  await settled()
+  assert.deepEqual(results, ['a button', 'b button', 'c button', 'd button'])
+})

@@ -181,3 +181,17 @@ test('unlock plays silence at once, and dispose leaves nothing playing', async (
   assert.equal(queue.enqueue('Late.').status, 'dropped')
   assert.throws(() => createSpeechQueue({}), TypeError)
 })
+
+test('an engine that throws at once fails that sentence, and the next is said', async () => {
+  const speak: SpeakText = (text) => {
+    if (text === 'Bad.') throw new Error('no voice')
+    return { pause() {}, resume() {}, stop() {}, done: Promise.resolve() }
+  }
+  const { queue, log } = setup({ synthesize: undefined, speak })
+  const bad = queue.enqueue('Bad.')
+  const good = queue.enqueue('Good.')
+  await settled()
+  assert.deepEqual([bad.status, good.status], ['failed', 'spoken'])
+  assert.equal(queue.speaking, false)
+  assert.equal(log.at(-1), 'quiet')
+})

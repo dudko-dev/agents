@@ -125,6 +125,16 @@ test('blanks alone are no sentence', () => {
   assert.deepEqual(all('\n\nHi.'), ['\n\nHi.'])
 })
 
+test('a code block that never ends is not looked at again with every chunk', () => {
+  const long = 'const x = "a. B"; '.repeat(40_000)
+  for (const block of [long, long.replaceAll('; ', ';\n')]) {
+    const text = '```js\n' + block
+    const from = performance.now()
+    assert.deepEqual(all(text, 3), [text])
+    assert.ok(performance.now() - from < 1500, `${performance.now() - from} ms`)
+  }
+})
+
 test('time grows with the length of the text, however it is built', () => {
   const time = (text: string) => {
     const from = performance.now()

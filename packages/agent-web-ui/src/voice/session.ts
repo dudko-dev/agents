@@ -1,5 +1,6 @@
 import {
   createVoiceApprovals,
+  VOICE_APPROVAL_ECHO_GUARD_MS,
   type PendingVoiceApproval,
   type VoiceApprovalOptions,
   type VoiceApprovalRequest,
@@ -45,6 +46,8 @@ export interface VoiceSessionSnapshot {
    * speaks. Show an indicator for anything but `off`.
    */
   readonly microphone: 'off' | 'opening' | 'on'
+  /** The transport is connecting again: nothing is heard meanwhile, and no silence counts. */
+  readonly reconnecting: boolean
   /** Somebody is speaking right now. */
   readonly hearing: boolean
   /** The request for approval that is being asked. */
@@ -75,11 +78,14 @@ export type VoiceSessionEvent =
   | { type: 'barge-in' }
   | ({ type: 'approval' } & VoiceApprovalResult)
   | { type: 'function-call'; id: string; name: string; arguments: unknown }
+  /** The model takes a call back: its result is not wanted. */
+  | { type: 'function-call-cancelled'; id: string }
   /**
    * The session is about to close by itself. Call `say` in the handler to have the reason said
    * first (cut after `goodbyeMs`); without it the session closes at once.
    */
   | { type: 'closing'; reason: 'silence' | 'max-duration'; say: (text: string) => void }
+  /** The last event of a session, exactly once. */
   | { type: 'ended'; reason: VoiceCloseReason; error?: unknown }
   /** Something failed and the session goes on (a recognition, a sentence's audio). */
   | { type: 'error'; error: unknown }
@@ -144,6 +150,7 @@ const IDLE: VoiceSessionSnapshot = Object.freeze({
   status: 'idle',
   working: false,
   microphone: 'off',
+  reconnecting: false,
   hearing: false,
   approval: undefined,
   closing: undefined,
@@ -153,7 +160,10 @@ const IDLE: VoiceSessionSnapshot = Object.freeze({
 /** What one run of the session holds; a new one for every `start`. */
 interface Run {
   opened: boolean
+  /** Its end has begun: it ends once, whatever a host's handler calls. */
+  ending: boolean
   speaking: boolean
+  reconnecting: boolean
   talking: Map<string, VoiceSource>
   /** Utterances whose words are being recognized. */
   recognizing: Set<string>
@@ -197,7 +207,8 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
   }
   const emit = (event: VoiceSessionEvent) => safely(() => options.onEvent?.(event))
 
-  const update = () => {
+  /** Take the state into the snapshot. True: it changed. */
+  const refresh = (): boolean => {
     const r = run
     const next: VoiceSessionSnapshot = {
       status: !r?.opened
@@ -210,6 +221,7 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
             : 'listening',
       working,
       microphone: !r ? 'off' : r.opened ? 'on' : 'opening',
+      reconnecting: r?.reconnecting ?? false,
       hearing: !!r && r.talking.size > r.recognizing.size,
       approval: r?.approvals.pending,
       closing: r?.closing,
@@ -224,8 +236,15 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
       if (next.approval) Object.freeze(next.approval)
       snapshot = Object.freeze(next)
     }
+    return !same
+  }
+  const notify = () => {
+    for (const listener of [...listeners]) safely(listener)
+  }
+  const update = () => {
+    const changed = refresh()
     watchSilence()
-    if (!same) for (const listener of [...listeners]) safely(listener)
+    if (changed) notify()
   }
 
   /** Count the silence while there is one; from the beginning after anything that is not. */
@@ -235,6 +254,7 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     const silent =
       r.opened &&
       !r.closing &&
+      !r.reconnecting &&
       !working &&
       !r.speaking &&
       r.talking.size === 0 &&
@@ -276,7 +296,8 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
   }
 
   const end = (r: Run, reason: VoiceCloseReason, failure?: unknown) => {
-    if (run !== r) return
+    if (run !== r || r.ending) return
+    r.ending = true
     error = failure
     r.closing ??= reason
     r.stopSilence?.()
@@ -287,8 +308,10 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     safely(() => transport.close())
     run = undefined
     r.abandon?.(failure ?? new Error('The voice session was stopped'))
-    update()
+    // The event before the listeners: one that starts anew must not have it follow its `started`.
+    const changed = refresh()
     emit({ type: 'ended', reason, ...(failure === undefined ? {} : { error: failure }) })
+    if (changed) notify()
   }
 
   const handlersOf = (r: Run): VoiceTransportHandlers => {
@@ -296,8 +319,10 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     return {
       onUtteranceStart({ id, source, agoMs }) {
         if (!live()) return
-        r.talking.set(id, source)
-        r.approvals.utteranceStarted({ id, source, at: now() - Math.max(0, agoMs) })
+        // Anything but the owner is somebody else.
+        const whose = source === 'owner' ? 'owner' : 'other'
+        r.talking.set(id, whose)
+        r.approvals.utteranceStarted({ id, source: whose, at: now() - Math.max(0, agoMs) })
         update()
       },
       onUtteranceEnd(id) {
@@ -314,7 +339,7 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
         const forApproval = r.approvals.utteranceEnded(id, words)
         if (words) {
           emit({ type: 'user', id, source, text: words, forApproval })
-          if (!forApproval && live() && !r.closing) transport.respond({ text: words, source })
+          if (!forApproval && live() && !r.closing) transport.respond({ id, text: words, source })
         }
         update()
       },
@@ -341,6 +366,14 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
       onFunctionCall(call) {
         if (live() && !r.closing) emit({ type: 'function-call', ...call })
       },
+      onFunctionCallCancelled(id) {
+        if (live() && !r.closing) emit({ type: 'function-call-cancelled', id })
+      },
+      onReconnecting(reconnecting) {
+        if (!live()) return
+        r.reconnecting = reconnecting
+        update()
+      },
       onError(err, { fatal }) {
         if (!live()) return
         if (fatal) end(r, 'error', err)
@@ -365,7 +398,9 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
       if (run) throw new Error('The voice session is already running')
       const r: Run = {
         opened: false,
+        ending: false,
         speaking: false,
+        reconnecting: false,
         talking: new Map(),
         recognizing: new Set(),
         turns: new Set(),
@@ -379,6 +414,7 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
             transport.hold(!!pending)
             update()
           },
+          onResult: (result) => emit({ type: 'approval', ...result }),
         }),
       }
       run = r
@@ -386,7 +422,10 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
       const abandoned = new Promise<never>((_, reject) => (r.abandon = reject))
       abandoned.catch(() => {})
       // In this very task: the browser counts the tap only so long.
-      const opening = (async () => transport.open(handlersOf(r)))()
+      const opening = (async () =>
+        transport.open(handlersOf(r), {
+          echoGuardMs: options.approvals?.echoGuardMs ?? VOICE_APPROVAL_ECHO_GUARD_MS,
+        }))()
       update()
       try {
         await Promise.race([opening, abandoned])
@@ -421,9 +460,7 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     async requestApproval(request) {
       const r = run
       if (!r || r.closing) return { id: request.id, decision: 'deny', reason: 'closed' }
-      const result = await r.approvals.request(request)
-      emit({ type: 'approval', ...result })
-      return result
+      return r.approvals.request(request)
     },
     answerApproval: (id, decision) => run?.approvals.answer(id, decision) ?? false,
     cancelApproval: (id) => run?.approvals.cancel(id) ?? false,
@@ -432,8 +469,8 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     },
     dispose() {
       if (disposed) return
-      if (run) end(run, 'stopped')
       disposed = true
+      if (run) end(run, 'stopped')
       listeners.clear()
     },
   }

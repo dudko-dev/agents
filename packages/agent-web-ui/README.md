@@ -418,10 +418,12 @@ const off = voice.subscribe(() => render(voice.getSnapshot()))
 
 **It never listens by itself.** Only `start()` opens the microphone, and the snapshot's
 `microphone` (`off`, `opening`, `on`) says so at every moment: show an indicator for anything but
-`off`. `stop()` turns it off at once.
+`off`. `stop()` lets go of every recording at once, also of one that is still opening or whose words
+are being recognized, and calls your detector's `stop`, where your own stream must end.
 
 The snapshot: `status` (`idle`, `listening`, `thinking`, `speaking`), `working` (tasks run in the
-background while the conversation goes on), `microphone`, `hearing` (somebody is speaking now),
+background while the conversation goes on), `microphone`, `reconnecting` (the transport connects
+again: nothing is heard, and no silence counts), `hearing` (somebody is speaking now),
 `approval` (the request being asked), `closing` (why it is about to close), `error` (why the last
 session failed). The methods: `start`, `stop`, `interrupt` (stop the answer, go on listening),
 `say(text)` (your own words, in the next pause), `setWorking(on)`, `requestApproval`,
@@ -434,12 +436,12 @@ session failed). The methods: `start`, `stop`, `interrupt` (stop the answer, go 
 | `maxDurationMs` | 1800000 | close after this much time, whatever happens; 0 or `Infinity`: never |
 | `goodbyeMs` | 10000 | the longest goodbye |
 | `approvals` | - | approvals by voice (below) |
-| `onEvent` | - | `started`, `user`, `agent`, `barge-in`, `approval`, `function-call`, `closing`, `ended`, `error` |
+| `onEvent` | - | `started`, `user`, `agent`, `barge-in`, `approval`, `function-call`, `function-call-cancelled`, `closing`, `ended`, `error` |
 | `now`, `setTimer` | `performance.now`, `setTimeout` | the clock, for tests |
 
 Before the session closes by itself it sends `closing` with the reason (`silence`,
 `max-duration`). Call the event's `say` inside the handler to have the reason said first. `ended`
-comes last, with its reason (`stopped` and `error` too).
+comes last and once, with its reason (`stopped` and `error` too).
 
 **An answer that was cut.** An `agent` event has `text` (what was written), `spoken` (what was said
 of it) and `interrupted`. Show `spoken`: the person did not hear the rest. The sentence that was cut
@@ -455,20 +457,24 @@ rest is still being written.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` (default) or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves |
+| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
 | `lang` | - | a hint for recognition, and the voice's language for text in its script |
-| `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored |
+| `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored, also across the end of a sentence |
 | `endpointer` | below | when an utterance ends |
-| `createAudio`, `objectUrl` | the page's | the audio element, for tests |
+| `createAudio`, `objectUrl`, `now` | the page's | the audio element and the clock, for tests |
 
-`record` starts a recording (default `startRecording()`). It is called often - a new recording for
-every utterance, and every ten seconds of quiet, whose audio is thrown away - so give it clones of
-one stream: `record: () => startRecording({ getUserMedia: async () => stream.clone() })`, and stop
+`record` starts a recording (default: the device's microphone, one stream for the session). It is
+called often - a new recording for every utterance, and every two seconds of quiet, whose audio is
+thrown away; two run side by side for a moment - so give it clones of one stream: `record: () => startRecording({ getUserMedia: async () => stream.clone() })`, and stop
 the stream itself in your detector's `stop`. Ask for `echoCancellation` on it: without that the
 agent hears itself and stops.
+
+The detector hands over every frame (`{ speech, ms }`) as soon as it is judged. One that works in
+batches or runs behind adds `lagMs`, how long ago the frame ended: without it a "yes" said over a
+question for approval looks as if it was said after it.
 
 The end of an utterance (`endpointer`) is a pause, shorter the longer the person has been talking:
 
@@ -508,8 +514,8 @@ accepted only when all of this holds:
 - it began after the agent had finished the question, and at least `echoGuardMs` after the agent
   last made a sound, so neither an echo nor something said earlier can approve;
 - it came from an input with `source: 'owner'`, never from `'other'`;
-- the request is still pending and in time when `read` answers, and the owner has not begun to say
-  something else ("yes... no, wait");
+- the request is still pending and in time when `read` answers, and the owner is not saying
+  something else and has not since ("yes... no, wait");
 - `strict` is satisfied.
 
 A "no" of the owner is accepted at any time, over the question too. Silence is a "no". An unclear

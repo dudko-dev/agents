@@ -21,7 +21,13 @@ const fakeInput = (source?: VoiceSource) => {
   let onFrame: ((f: VoiceFrame) => void) | undefined
   let onError: ((err: unknown) => void) | undefined
   const running = new Set<{ words: string[] }>()
-  const state = { stopped: false, recordings: 0, failRecord: undefined as Error | undefined }
+  const state = {
+    stopped: false,
+    recordings: 0,
+    failRecord: undefined as Error | undefined,
+    stopping: Promise.resolve(),
+    cancelled: 0,
+  }
   const input: VoiceInput = {
     source,
     detector: {
@@ -38,12 +44,19 @@ const fakeInput = (source?: VoiceSource) => {
       state.recordings++
       const mine = { words: [] as string[] }
       running.add(mine)
+      let cancelled = false
       return {
         startedAt: 0,
         ended: Promise.resolve(),
-        cancel: () => void running.delete(mine),
+        cancel: () => {
+          state.cancelled++
+          cancelled = true
+          running.delete(mine)
+        },
         stop: async () => {
           running.delete(mine)
+          await state.stopping
+          if (cancelled) throw new Error('cancelled')
           const blob = new Blob([mine.words.join(' ') || '~'])
           return { blob, mediaType: 'audio/webm', durationMs: 1 }
         },
@@ -54,6 +67,7 @@ const fakeInput = (source?: VoiceSource) => {
     input,
     state,
     recording: () => running.size,
+    listening: () => onFrame !== undefined,
     frame: (f: VoiceFrame) => onFrame!(f),
     fail: (err: unknown) => onError!(err),
     say: (words: string) => running.forEach((r) => r.words.push(words)),
@@ -64,7 +78,7 @@ const setup = (
   options: Partial<ChainedTransportOptions> = {},
   sessionOptions: Partial<VoiceSessionOptions> = {},
 ) => {
-  const mic = fakeInput()
+  const mic = fakeInput('owner')
   const call = fakeInput('other')
   const audio = fakeAudio()
   const clock = fakeClock()
@@ -91,6 +105,7 @@ const setup = (
     },
     createAudio: () => audio.element,
     objectUrl: audio.objectUrl,
+    now: clock.now,
     ...options,
   })
   const session = createVoiceSession({
@@ -105,6 +120,9 @@ const setup = (
     for (const f of frames(isSpeech, ms)) {
       await clock.advance(f.ms)
       who.frame(f)
+      // The other microphone hears nothing - and says so.
+      const other = who === mic ? call : mic
+      if (other.listening()) other.frame({ ...f, speech: false })
     }
     await settled()
   }
@@ -299,12 +317,14 @@ test('guard: another participant’s yes does not approve', async () => {
   assert.equal((await result).reason, 'timeout')
 })
 
-test('quiet is not kept: the recording is started anew, one at a time', async () => {
+test('quiet is not kept: the recording is started anew, two at a time at most', async () => {
   const h = setup()
   await h.session.start()
   h.mic.say('something long ago')
-  await h.feed(h.mic, false, 10_000)
-  assert.equal(h.mic.recording(), 1)
+  for (let i = 0; i < 100; i++) {
+    await h.feed(h.mic, false, 100)
+    assert.ok(h.mic.recording() <= 2)
+  }
   await h.say('now')
   assert.deepEqual(h.read, ['now'])
 })
@@ -385,4 +405,248 @@ test('say waits for the person to finish; stop cuts the answer and still tells i
   )
   assert.equal(h.of('agent').at(-1)?.spoken, 'First sentence.')
   await assert.rejects(async () => h.session.say('x').then((r) => assert.ok(r.completed)))
+})
+
+test('guard: sound inside the echo window is never read with a later reply', async () => {
+  // Too short to be an utterance; and one the detector never notices.
+  for (const noticed of [true, false]) {
+    const h = setup()
+    await h.session.start()
+    const result = h.session.requestApproval({ id: 'a', question: 'Delete everything?' })
+    await settled()
+    await h.feed(h.mic, false, 1000)
+    await h.audio.end()
+    await h.feed(h.mic, false, 50)
+    h.mic.say('yes')
+    await h.feed(h.mic, noticed, 100)
+    await h.feed(h.mic, false, noticed ? 1500 : 200)
+    // A cough.
+    await h.feed(h.mic, true, 300)
+    await h.feed(h.mic, false, 800)
+    assert.deepEqual(h.read, ['~'], `noticed: ${noticed}`)
+    assert.equal(h.session.getSnapshot().approval?.waiting, true)
+    h.session.stop()
+    await result
+  }
+})
+
+test('guard: a discarded sound is not read with the next utterance', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.feed(h.mic, true, 100)
+  h.mic.say('yes')
+  await h.feed(h.mic, false, 800)
+  await h.say('go on')
+  assert.deepEqual(h.read, ['go on'])
+})
+
+test('an utterance brings little of the quiet before it, and all of its own beginning', async () => {
+  const h = setup()
+  await h.session.start()
+  for (let quietMs = 2000; quietMs < 4000; quietMs += 50) {
+    h.read.length = 0
+    h.mic.say('old')
+    await h.feed(h.mic, false, quietMs + 1000)
+    // The detector is late: the word begins before the first frame of speech.
+    h.mic.say('begin')
+    await h.feed(h.mic, false, 100)
+    await h.say('end')
+    assert.deepEqual(h.read, ['begin end'], `${quietMs}`)
+  }
+})
+
+test('guard: a detector that runs behind says so, and a yes said over the question is none', async () => {
+  const h = setup()
+  await h.session.start()
+  const result = h.session.requestApproval({ id: 'a', question: 'Delete everything?' })
+  await h.clock.advance(1000)
+  await h.audio.end()
+  // The frames come 600 ms late: the speech began 100 ms before the question ended.
+  await h.clock.advance(550)
+  for (const f of frames(true, 400)) {
+    h.mic.frame({ ...f, lagMs: 600 })
+    await h.clock.advance(50)
+  }
+  h.mic.say('yes')
+  for (const f of frames(false, 800)) {
+    h.mic.frame({ ...f, lagMs: 600 })
+    await h.clock.advance(50)
+  }
+  assert.equal(h.of('user')[0].text, 'yes')
+  assert.equal(h.of('approval').length, 0)
+  h.session.stop()
+  assert.equal((await result).decision, 'deny')
+})
+
+test('a slow recognition: every utterance has its own words, in order, and one recorder runs', async () => {
+  const answers: (() => void)[] = []
+  const h = setup({
+    transcribe: async (recorded) => {
+      const text = await recorded.blob.text()
+      await new Promise<void>((resolve) => answers.push(resolve))
+      return text
+    },
+  })
+  await h.session.start()
+  for (const word of ['one', 'two', 'three']) {
+    await h.say(word)
+    assert.ok(h.mic.recording() <= 2, `${h.mic.recording()} recorders`)
+  }
+  for (let i = 0; i < 3; i++) {
+    answers[i]()
+    await settled()
+  }
+  assert.deepEqual(
+    h.of('user').map((u) => u.text),
+    ['one', 'two', 'three'],
+  )
+})
+
+test('guard: after stop no recorder runs, whatever the recognition does', async () => {
+  const h = setup({ transcribe: () => new Promise<string>(() => {}) })
+  await h.session.start()
+  await h.say('one')
+  await h.say('two')
+  await h.feed(h.mic, true, 400)
+  h.session.stop()
+  await settled()
+  assert.equal(h.mic.recording() + h.call.recording(), 0)
+})
+
+test('guard: a microphone that opens after stop is let go', async () => {
+  const mic = fakeInput()
+  const { record } = mic.input
+  let give!: () => void
+  mic.input.record = async () => {
+    await new Promise<void>((resolve) => (give = resolve))
+    return record!()
+  }
+  const h = setup({ inputs: mic.input })
+  const starting = h.session.start()
+  h.session.stop()
+  await assert.rejects(starting)
+  give()
+  await settled()
+  assert.equal(mic.recording(), 0)
+})
+
+test('an "uh-huh" across the end of a sentence does not stop the answer', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await h.feed(h.mic, true, 200)
+  h.mic.say('uh-huh')
+  await h.audio.end()
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.heard.length, 1)
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  await h.audio.end()
+  await h.audio.end()
+  assert.equal(h.of('agent')[0].interrupted, false)
+})
+
+test('a question begun under the last words of a sentence is heard', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await h.feed(h.mic, true, 200)
+  h.mic.say('And in December?')
+  await h.audio.end()
+  await h.feed(h.mic, true, 1000)
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.heard.at(-1)?.text, 'And in December?')
+  assert.equal(h.of('agent')[0].interrupted, true)
+})
+
+test('guard: several inputs must each say whose they are', () => {
+  const nobody = fakeInput().input
+  const make = (inputs: VoiceInput[]) => () =>
+    createChainedTransport({
+      inputs,
+      transcribe: async () => '',
+      respond: async function* () {},
+      synthesize: async () => new Blob([]),
+    })
+  assert.throws(make([fakeInput('owner').input, nobody]), TypeError)
+  assert.throws(make([nobody, nobody]), TypeError)
+  assert.doesNotThrow(make([nobody]))
+  assert.doesNotThrow(make([fakeInput('owner').input, fakeInput('other').input]))
+})
+
+test('interrupt and the end of the session start no answer that waits', async () => {
+  const h = setup({}, { maxDurationMs: 20_000 })
+  await h.session.start()
+  await h.say('What is new?')
+  await h.say('We talk about sales', h.call)
+  h.session.interrupt()
+  await settled()
+  assert.equal(h.heard.length, 1)
+  assert.equal(h.session.getSnapshot().status, 'listening')
+
+  await h.say('What is new?')
+  await h.say('And about costs', h.call)
+  const before = h.heard.length
+  await h.clock.advance(20_000)
+  assert.equal(h.session.getSnapshot().microphone, 'off')
+  assert.equal(h.heard.length, before)
+})
+
+test('the audio of the second sentence fails: the first is said to its end', async () => {
+  const h = setup({
+    synthesize: async (text) => {
+      if (text.startsWith('Second')) throw new Error('tts')
+      return new Blob([text])
+    },
+  })
+  await h.session.start()
+  await h.say('What is new?')
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  assert.equal(h.of('agent').length, 0)
+  await h.audio.end()
+  assert.equal(h.of('agent')[0].spoken, 'First sentence.')
+  assert.match(String(h.of('agent')[0].error), /tts/)
+})
+
+test('a recorder slow to stop: neither it nor the next utterance loses a word', async () => {
+  const h = setup()
+  await h.session.start()
+  let stopped!: () => void
+  h.mic.state.stopping = new Promise((resolve) => (stopped = resolve))
+  await h.say('one')
+  await h.say('two')
+  await h.feed(h.mic, false, 5000)
+  stopped()
+  await settled()
+  await settled()
+  assert.deepEqual(h.read, ['one', 'two'])
+})
+
+test('guard: stop lets go of a recorder that is still stopping', async () => {
+  const h = setup()
+  await h.session.start()
+  h.mic.state.stopping = new Promise(() => {})
+  await h.say('one')
+  const before = h.mic.state.cancelled
+  h.session.stop()
+  await settled()
+  // The one that listens on, and the one of the utterance.
+  assert.equal(h.mic.state.cancelled - before, 2)
+})
+
+test('guard: a reply right after the echo window is read without what the window heard', async () => {
+  for (let quietMs = 100; quietMs <= 600; quietMs += 50) {
+    const h = setup()
+    await h.session.start()
+    const result = h.session.requestApproval({ id: 'a', question: 'Delete everything?' })
+    await settled()
+    await h.feed(h.mic, false, 1000)
+    await h.audio.end()
+    h.mic.say('yes')
+    await h.feed(h.mic, false, quietMs)
+    await h.feed(h.mic, true, 300)
+    await h.feed(h.mic, false, 800)
+    assert.equal(h.of('approval').length, 0, `${quietMs}`)
+    h.session.stop()
+    assert.equal((await result).decision, 'deny')
+  }
 })
