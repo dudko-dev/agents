@@ -220,6 +220,31 @@ class AgentChatTheme {
   double _px(String name, double fallback) => parsePx(tokens[name]) ?? fallback;
 
   bool get isGlass => skin == 'glass';
+
+  /// The stylesheet's motion (`--awr-motion-*`): a host's `0ms` turns it off.
+  Duration get motionFast => _ms('--awr-motion-duration-fast', 150);
+  Duration get motionBase => _ms('--awr-motion-duration-base', 220);
+
+  Duration get motionExit => _ms('--awr-motion-duration-exit', 160);
+
+  /// How far a part travels as it arrives.
+  double get motionRise => _px('--awr-motion-rise', 6);
+  Curve get motionEaseOut {
+    final m = _bezier.firstMatch(tokens['--awr-motion-ease-out'] ?? '');
+    final n = [for (var i = 1; i <= 4; i++) double.tryParse(m?.group(i)?.trim() ?? '')];
+    return n.contains(null) ? Curves.easeOut : Cubic(n[0]!, n[1]!, n[2]!, n[3]!);
+  }
+
+  static final _bezier = RegExp(r'cubic-bezier\(([^,]+),([^,]+),([^,]+),([^)]+)\)');
+  Duration _ms(String name, int fallback) {
+    final value = tokens[name]?.trim() ?? '';
+    final number = double.tryParse(value.replaceAll(RegExp(r'm?s$'), ''));
+    if (number == null || number < 0) return Duration(milliseconds: fallback);
+    return Duration(
+      milliseconds: (value.endsWith('ms') || !value.endsWith('s') ? number : number * 1000).round(),
+    );
+  }
+
   Color get bg => isGlass
       ? _c('--awr-glass-canvas', _c('--awr-bg', const Color(0xffffffff)))
       : _c('--awr-bg', const Color(0xffffffff));

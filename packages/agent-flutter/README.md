@@ -271,8 +271,8 @@ The parts, each usable on its own: `MessageList` (each answer with its own activ
 thoughts; every tool call with its status, a preview of its arguments, ≈tokens and duration, the
 whole input and output on demand; the consent decisions and helpers under their step; the answer
 as Markdown; tokens by kind and the duration), `StepList` / `ToolCallRow`, `ToolApprovalPrompt`
-(Allow once / Always allow / Deny - no "Always allow" for an explicit `ask` rule, nor for an agent
-on a server), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
+(Allow once / Always allow / Deny - no "Always allow" for an explicit `ask` rule, for an agent
+on a server, or for a [change of the app](#the-agent-sets-up-your-app)), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
 question at a time, "1 of 2", options as buttons or toggles with Send, "Other…" for the person's
 words, Skip, the time left, keys 1-6), `AgentComposer` (Enter sends, Shift+Enter a new line;
 while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard; the
@@ -367,6 +367,57 @@ as the web, and why:
 - a file's preview in the files panel, the model picker (20 models and more), the graph sheet,
   the MCP servers' panel and the picture viewer are dialogs over the chat, with Material's
   scrolling and text fields inside.
+
+### The agent sets up your app
+
+Off unless you turn it on. You declare which settings and actions your app has, the Dart core makes
+the tools (`createHostSettings`, [its README](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart#optional-the-agent-sets-up-its-app)),
+and the chat asks the person before anything changes:
+
+```dart
+import 'package:dudko_agent/host_settings.dart';
+
+final host = createHostSettings(HostSettingsDeclaration(
+  settings: [
+    HostSetting.choice(
+      id: 'appearance',
+      label: 'Appearance',               // your words: the card shows them
+      choices: () => const [HostChoice('light', 'Light'), HostChoice('dark', 'Dark')],
+      read: () => settings.appearance,
+      write: (v) => settings.appearance = v,
+    ),
+  ],
+), off: settings.off);
+
+final controller = LocalAgentController(config.copyWith(tools: {...config.tools, ...host.tools}));
+AgentChat(controller: controller, hostSettings: host);
+```
+
+- **The card** says what is now and what it would be, in your words - never the model's. An action
+  shows the full address it would reach, its host set apart and a host in another script written
+  as punycode. It is asked every time, whatever the consent mode or an "Always allow" says.
+- **The line under the answer** says what changed, with the person's own **Undo** while the setting
+  can still go back.
+- **The switch.** `HostSettingsCard` is "App settings", built into your app: a switch for the whole
+  feature, and each tool "Ask every time" or "Off" - never "Allow". It is not a server: no address,
+  nothing to connect or delete. Put it first in the MCP servers' list:
+
+```dart
+McpServersPanel(
+  servers: mcp,
+  builtIn: HostSettingsCard(
+    entries: host.entries,
+    enabled: settings.assistantMaySetUp,
+    onEnabledChange: (v) => setState(() => settings.assistantMaySetUp = v),
+    off: settings.off,
+    onOffChange: (name, off) => setState(() => settings.setOff(name, off)),
+  ),
+)
+```
+
+Leave the tools out of the agent's config while the switch is off, and nothing of the feature is in
+any request. The card and the line arrive with the chat's motion and stand still where the system
+asks for reduced motion.
 
 ### The composer
 
@@ -1042,7 +1093,9 @@ connects what is on.
   `timeZone` is the platform's name for it, not always an IANA id.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
-  Remove, and the form that adds one (a header's value straight to the vault).
+  Remove, and the form that adds one (a header's value straight to the vault). `builtIn` is drawn
+  first, before the person's servers ([the "App settings" card](#the-agent-sets-up-your-app)); no
+  server is given the card's name or its tools' names (`isReservedServerName`).
 
 The web build needs `web/auth.html` (the Flutter app has one) and the server's CORS to allow the app's
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). A desktop signs

@@ -120,6 +120,13 @@ class ApprovalView extends JsonView {
   /// A helper the model started asks: its name / role.
   Json? get subagent => obj(json, 'subagent');
 
+  /// Set when the call would change the app itself (the core's `change`): the card shows it in
+  /// place of the input, and offers no "always allow" - such a call is asked every time.
+  ApprovalChangeView? get change {
+    final v = obj(json, 'change');
+    return v == null ? null : ApprovalChangeView(v);
+  }
+
   /// Set when an MCP App asks (not the agent): `server`, `tool` (the server's own name),
   /// `resourceUri` and the asking frame (`frame`, its app id).
   Json? get app => obj(json, 'app');
@@ -131,6 +138,31 @@ class ApprovalView extends JsonView {
     final v = obj(json, 'skill');
     return v == null ? null : SkillConsentView(v);
   }
+}
+
+/// A change of the app the assistant asks for (`createHostSettings`): the host's own data, taken
+/// at the moment of asking.
+class ApprovalChangeView extends JsonView {
+  const ApprovalChangeView(super.json);
+
+  /// `setting` | `action`.
+  String get kind => s('kind') ?? '';
+  String get id => s('id') ?? '';
+  String get label => s('label') ?? '';
+
+  /// A setting: now, and as it would be (`value`, and the host's words as `text`).
+  Map<String, Object?>? get from => obj(json, 'from');
+  Map<String, Object?>? get to => obj(json, 'to');
+
+  /// An action: what it would use.
+  List<({String label, String value})> get lines => [
+    for (final l in list(json, 'lines'))
+      if (l is Map) (label: '${l['label']}', value: '${l['value']}'),
+  ];
+
+  /// An address the action would reach, in full.
+  String? get url => s('url');
+  String? get note => s('note');
 }
 
 /// What a person is shown before a server's skill enters the agent's context.

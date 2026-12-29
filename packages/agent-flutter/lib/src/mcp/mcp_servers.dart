@@ -309,10 +309,21 @@ String mcpHeadersKey(String url) => 'mcp-headers:${mcpOAuthNamespace(url).substr
 
 final _nameRule = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
 
+// The names of the built-in "App settings" card and of its tools, without case or separators.
+final _reservedNames = <String>{'appsettings', 'getappsettings', 'setappsetting', 'runappaction'};
+
+/// Whether [name] is one the app keeps for itself (`isReservedServerName`): the built-in "App
+/// settings" card and its tools (`createHostSettings`). No new server is given it, whatever the
+/// case or the separators.
+bool isReservedServerName(String name) =>
+    _reservedNames.contains(name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), ''));
+
 /// A name for a server (the app's `serverNameOf`): from what was typed, else from its host
 /// (`www.` / `mcp.` / `api.` dropped, the first label), else `server` - letters, digits, `_` and
 /// `-` only (a tool's name starts with it), at most 40, and not one of [taken] (`docs_2`, …).
-String mcpServerNameOf(String typed, String url, Iterable<String> taken) {
+/// [reserve]: for a name being made, not one of the app's own either ([isReservedServerName]);
+/// without it a name already stored is only checked for its form.
+String mcpServerNameOf(String typed, String url, Iterable<String> taken, {bool reserve = false}) {
   String clean(String s) {
     var out = s
         .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_')
@@ -327,13 +338,14 @@ String mcpServerNameOf(String typed, String url, Iterable<String> taken) {
       .split('.')
       .first;
   final base = [clean(typed), clean(host), 'server'].firstWhere((s) => s.isNotEmpty);
-  final used = taken.toSet();
-  if (!used.contains(base)) return base;
+  final names = taken.toSet();
+  bool used(String name) => names.contains(name) || (reserve && isReservedServerName(name));
+  if (!used(base)) return base;
   for (var n = 2; ; n++) {
     // A cut that ends at `_` would give `__`, which parts a server's name from its tool's.
     final cut = (base.length > 37 ? base.substring(0, 37) : base).replaceAll(RegExp(r'_+$'), '');
     final name = '${cut}_$n';
-    if (!used.contains(name)) return name;
+    if (!used(name)) return name;
   }
 }
 
@@ -577,6 +589,10 @@ class McpServers extends ChangeNotifier {
   Future<void> add(McpServerSpec spec, {Map<String, String>? headers}) async {
     if (!_nameRule.hasMatch(spec.name)) {
       throw ArgumentError('a server name is 1-40 letters, digits, "-" or "_"');
+    }
+    // One already in the list keeps the name it was saved with.
+    if (!_specs.containsKey(spec.name) && isReservedServerName(spec.name)) {
+      throw ArgumentError('"${spec.name}" is a name of the app\'s own');
     }
     final problem = mcpServerUrlProblem(spec.url, spec.auth);
     if (problem != null) throw ArgumentError('MCP server "${spec.name}": $problem');

@@ -1,0 +1,680 @@
+// The agent sets up its own app, as a person sees it: the card for a change (the host's words, no
+// "always allow"), the line under an answer with its "Undo", the built-in "App settings" card
+// beside the MCP servers (never "Allow"), the names no server may take - at 320 px in every preset,
+// light and dark, without an overflow, with the web's targets and labels, and still where the
+// system asks for reduced motion.
+
+import 'package:dudko_agent/host_settings.dart';
+import 'package:dudko_agent/src/host_settings/web_address.dart' as core show whatwgHref;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/fake_controller.dart';
+import 'helpers/web_targets.dart';
+
+/// The host the tests declare: a look, a model that answers from the next message, a switch.
+class _App {
+  var appearance = 'light';
+  var model = 'small';
+  var memory = true;
+  final added = <String>[];
+
+  late final host = createHostSettings(
+    HostSettingsDeclaration(
+      settings: [
+        HostSetting.choice(
+          id: 'appearance',
+          label: 'Appearance',
+          choices: () => const [HostChoice('light', 'Light'), HostChoice('dark', 'Dark')],
+          read: () => appearance,
+          write: (v) => appearance = v,
+        ),
+        HostSetting.choice(
+          id: 'chat_model',
+          label: 'Chat model',
+          applies: HostApplies.nextMessage,
+          choices: () => const [HostChoice('small', 'Small'), HostChoice('large', 'Large')],
+          read: () => model,
+          write: (v) => model = v,
+        ),
+        HostSetting.boolean(
+          id: 'memory',
+          label: 'Memory',
+          read: () => memory,
+          write: (v) => memory = v,
+        ),
+      ],
+      actions: [
+        HostAction(
+          id: 'connect_mcp_server',
+          label: 'Connect an MCP server',
+          description: 'Add a server by its address.',
+          input: const {'url': HostField.url()},
+          run: (input) {
+            added.add('${input['url']}');
+            return const HostActionOutcome.done('added');
+          },
+          undo: HostActionUndo(
+            state: (input) =>
+                added.contains(input['url']) ? HostUndoState.applied : HostUndoState.undone,
+            run: (input) => added.remove(input['url']),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Map<String, Object?> _setting(
+  String id,
+  String label,
+  Object from,
+  Object to, {
+  String? fromText,
+  String? toText,
+  String applies = 'now',
+}) => {
+  'changed': true,
+  'kind': 'setting',
+  'id': id,
+  'label': label,
+  'from': {'value': from, 'text': ?fromText},
+  'to': {'value': to, 'text': ?toText},
+  'applies': applies,
+  'undoable': true,
+};
+
+const _server = 'https://xn--mcp-8cd.example:8443/sse?team=1';
+
+const _theme = {
+  'kind': 'setting',
+  'id': 'appearance',
+  'label': 'Appearance',
+  'from': {'value': 'light', 'text': 'Light'},
+  'to': {'value': 'dark', 'text': 'Dark'},
+};
+
+const _connect = {
+  'kind': 'action',
+  'id': 'connect_mcp_server',
+  'label': 'Connect an MCP server',
+  'url': _server,
+  'lines': [
+    {'label': 'Server', 'value': 'team'},
+  ],
+  'note': 'It gets what you write to it.',
+};
+
+Map<String, Object?> _request(String id, Map<String, Object?> change) => {
+  'type': 'tool.approval-requested',
+  'id': id,
+  'name': change['kind'] == 'setting' ? 'set_app_setting' : 'run_app_action',
+  'input': {'model': 'words the model wrote'},
+  'readOnly': false,
+  'change': change,
+};
+
+/// An answer that made [outputs], one tool call each.
+List<Json> _answer(List<Map<String, Object?>> outputs, {bool done = true}) {
+  const step = {'id': 's1', 'description': 'Change the app'};
+  return [
+    {'type': 'run.start', 'goal': 'Set the app up.'},
+    {'type': 'step.start', 'step': step, 'index': 1, 'total': 1},
+    for (final o in outputs) ...[
+      {'type': 'step.tool-call', 'step': step, 'name': 'set_app_setting', 'input': {}},
+      {
+        'type': 'step.tool-result',
+        'step': step,
+        'name': 'set_app_setting',
+        'ok': true,
+        'output': o,
+      },
+    ],
+    if (done) {'type': 'final', 'text': 'Done.'},
+  ];
+}
+
+/// A chat that runs animates its status for ever: its parts are given their time instead.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+  bool still = false,
+}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  await tester.pumpWidget(
+    MaterialApp(
+      builder: (context, app) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: still),
+        child: app!,
+      ),
+      home: Scaffold(body: SafeArea(child: child)),
+    ),
+  );
+  await tester.pump();
+}
+
+/// The words on screen, a rich text's too.
+List<String> _words(WidgetTester tester) => [
+  for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? t.textSpan!.toPlainText(),
+];
+
+/// The card as a host would keep it: the switch and the names that are off.
+class _Card extends StatefulWidget {
+  const _Card(this.entries, {this.told});
+  final List<HostSettingsEntry> entries;
+  final List<String>? told;
+
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  var enabled = true;
+  final off = <String>{};
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: HostSettingsCard(
+        entries: widget.entries,
+        enabled: enabled,
+        onEnabledChange: (v) => setState(() {
+          enabled = v;
+          widget.told?.add('enabled:$v');
+        }),
+        off: off,
+        onOffChange: (name, v) => setState(() {
+          v ? off.add(name) : off.remove(name);
+          widget.told?.add('off:$name:$v');
+        }),
+      ),
+    ),
+  );
+}
+
+void main() {
+  test('a change on a request reaches the state; a broken one does not', () {
+    final c = FakeController(status: 'running')
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+        _request('a', _theme),
+        _request('b', {'kind': 'setting', 'id': 'appearance'}),
+        _request('c', {..._theme, 'kind': 'other'}),
+      ]);
+    final asked = c.value.pendingApprovals;
+    expect(asked[0].change?.label, 'Appearance');
+    expect(asked[1].change, isNull);
+    expect(asked[2].change, isNull);
+  });
+
+  testWidgets('the card of a setting: was and will be, the host\'s words, no "always allow"', (
+    tester,
+  ) async {
+    final c = FakeController(status: 'running')
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+        _request('a', _theme),
+      ]);
+    // Even where the host offers "Always allow" on every other card.
+    await _pump(tester, AgentChat(controller: c, allowRemember: true));
+    await _settle(tester);
+    expect(
+      _words(tester),
+      containsAll([
+        'The assistant wants to change a setting',
+        'Appearance',
+        'Now',
+        'Light',
+        'Will be',
+        'Dark',
+      ]),
+    );
+    expect(_words(tester).join(' '), isNot(contains('words the model wrote')));
+    expect(find.byKey(const ValueKey('always-a')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('approve-a')));
+    await tester.tap(find.byKey(const ValueKey('deny-a')));
+    expect(c.calls, ['approve:a:false', 'deny:a']);
+  });
+
+  testWidgets('the card of an action: the address in full, its host set apart', (tester) async {
+    final c = FakeController(status: 'running')
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+        _request('a', _connect),
+      ]);
+    await _pump(tester, AgentChat(controller: c), size: const Size(320, 700));
+    await _settle(tester);
+    expect(
+      _words(tester),
+      containsAll([
+        'The assistant wants to do this in the app',
+        'Connect an MCP server',
+        'Address',
+        _server,
+        'Server',
+        'team',
+        'It gets what you write to it.',
+      ]),
+    );
+    final address = tester.widget<Text>(
+      find.descendant(of: find.byType(HostAddress), matching: find.byType(Text)),
+    );
+    final spans = <TextSpan>[];
+    address.textSpan!.visitChildren((s) {
+      spans.add(s as TextSpan);
+      return true;
+    });
+    final marked = spans.where((s) => s.style?.backgroundColor != null).single;
+    expect(marked.text, 'xn--mcp-8cd.example:8443');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what stands before an @ is never set apart as the host', (tester) async {
+    await _pump(tester, const HostAddress(url: 'https://good.example@evil.example/x'));
+    final address = tester.widget<Text>(find.byType(Text));
+    final marked = <String>[];
+    address.textSpan!.visitChildren((s) {
+      if (s is TextSpan && s.style?.backgroundColor != null) marked.add(s.text!);
+      return true;
+    });
+    expect(marked, ['evil.example']);
+  });
+
+  testWidgets('a change card rises in and folds away; with reduced motion nothing moves', (
+    tester,
+  ) async {
+    for (final still in [false, true]) {
+      final c = FakeController(status: 'running')
+        ..events([
+          {'type': 'run.start', 'goal': 'go'},
+        ]);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, AgentChat(controller: c), still: still);
+      await _settle(tester);
+      c.events([_request('a', _theme)]);
+      await tester.pump();
+      final card = find.byKey(const ValueKey('change-a'));
+      final first = tester.getTopLeft(card).dy;
+      await _settle(tester);
+      final rest = tester.getTopLeft(card).dy;
+      expect(first - rest, still ? 0 : closeTo(6, 0.5), reason: 'still: $still');
+
+      c.events([
+        {'type': 'tool.approval-resolved', 'id': 'a', 'approved': true},
+      ]);
+      await tester.pump();
+      // On its way out it is a picture of itself: no press reaches it, even while still whole.
+      expect(card, still ? findsNothing : findsOneWidget, reason: 'still: $still');
+      if (!still) {
+        await tester.tap(find.byKey(const ValueKey('approve-a')), warnIfMissed: false);
+        expect(c.calls, isEmpty);
+      }
+      await tester.pump(const Duration(milliseconds: 60));
+      await _settle(tester);
+      expect(card, findsNothing);
+    }
+  });
+
+  testWidgets('the line under an answer says what changed and takes it back once', (tester) async {
+    final app = _App()
+      ..appearance = 'dark'
+      ..model = 'large';
+    final c = FakeController()
+      ..events(
+        _answer([
+          _setting('appearance', 'Appearance', 'light', 'dark', fromText: 'Light', toText: 'Dark'),
+          _setting(
+            'chat_model',
+            'Chat model',
+            'small',
+            'large',
+            fromText: 'Small',
+            toText: 'Large',
+            applies: 'next-message',
+          ),
+          _setting('memory', 'Memory', true, false),
+        ]),
+      );
+    await _pump(tester, AgentChat(controller: c, hostSettings: app.host));
+    await tester.pumpAndSettle();
+    expect(
+      _words(tester),
+      containsAll([
+        'Setting changed',
+        'Appearance: Light → Dark',
+        'Chat model: Small → Large',
+        'Applies from your next message',
+        'Memory: On → Off',
+      ]),
+    );
+    // Memory is as it was (on): nothing to take back.
+    expect(_words(tester), contains('Undone'));
+    final undo = find.byKey(const ValueKey('host-change-undo'));
+    expect(undo, findsNWidgets(2));
+    expect(find.bySemanticsLabel('Undo: Appearance'), findsOneWidget);
+    await tester.tap(undo.first);
+    await tester.pumpAndSettle();
+    expect(app.appearance, 'light');
+    expect(app.model, 'large', reason: 'only the one');
+    expect(undo, findsOneWidget);
+    expect(_words(tester).where((w) => w == 'Undone').length, 2);
+  });
+
+  testWidgets('changed again since: no "Undo"; a value changed under the button is kept', (
+    tester,
+  ) async {
+    final app = _App()..appearance = 'dark';
+    final c = FakeController()
+      ..events(_answer([_setting('appearance', 'Appearance', 'light', 'dark')]));
+    await _pump(tester, AgentChat(controller: c, hostSettings: app.host));
+    await tester.pumpAndSettle();
+    // The person picks something else after the line was drawn, then presses its "Undo".
+    app.appearance = 'sepia';
+    await tester.tap(find.byKey(const ValueKey('host-change-undo')));
+    await tester.pumpAndSettle();
+    expect(app.appearance, 'sepia');
+    expect(_words(tester), contains('Changed again since'));
+    expect(find.byKey(const ValueKey('host-change-undo')), findsNothing);
+  });
+
+  testWidgets('no line without hostSettings, with showHostChanges off, or for another tool', (
+    tester,
+  ) async {
+    final app = _App()..appearance = 'dark';
+    final output = _setting('appearance', 'Appearance', 'light', 'dark');
+    for (final chat in [
+      AgentChat(controller: FakeController()..events(_answer([output]))),
+      AgentChat(
+        controller: FakeController()..events(_answer([output])),
+        hostSettings: app.host,
+        showHostChanges: false,
+      ),
+      AgentChat(
+        controller: FakeController()
+          ..events(
+            _answer([
+              {'saved': true},
+            ]),
+          ),
+        hostSettings: app.host,
+      ),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, chat);
+      await tester.pumpAndSettle();
+      expect(find.byType(HostChangeNote), findsNothing);
+    }
+    // The host's own card for the same call wins.
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      AgentChat(
+        controller: FakeController()..events(_answer([output])),
+        hostSettings: app.host,
+        toolCardBuilder: (context, call, message) => const Text('the host\'s card'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HostChangeNote), findsNothing);
+    expect(find.text('the host\'s card'), findsOneWidget);
+  });
+
+  testWidgets('the built-in card: ask every time or off, never allow, and a switch', (
+    tester,
+  ) async {
+    final app = _App();
+    final told = <String>[];
+    await _pump(tester, _Card(app.host.entries, told: told));
+    await tester.pumpAndSettle();
+    expect(
+      _words(tester),
+      containsAll([
+        'App settings',
+        'Built in',
+        'Ask every time',
+        'Reads only',
+        'Connect an MCP server',
+      ]),
+    );
+    expect(find.byType(ChatMenuAnchor), findsNWidgets(app.host.entries.length));
+    final permission = find.byKey(const ValueKey('host-tool-permission-set_app_setting'));
+    await tester.tap(permission);
+    await tester.pumpAndSettle();
+    final options = [
+      for (final item in tester.widgetList<ChatMenuItem>(find.byType(ChatMenuItem))) item.label,
+    ];
+    expect(options, ['Ask every time', 'Off']);
+    await tester.tap(find.byType(ChatMenuItem).last);
+    await tester.pumpAndSettle();
+    expect(told, ['off:set_app_setting:true']);
+    expect(find.descendant(of: permission, matching: find.text('Off')), findsOneWidget);
+
+    // The switch off: the tools fold away, and nothing of them can be pressed or read.
+    await tester.tap(find.byKey(const ValueKey('host-settings-switch')));
+    await tester.pumpAndSettle();
+    expect(told.last, 'enabled:false');
+    expect(permission, findsNothing);
+    expect(find.text('App settings'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('host-settings-switch')));
+    await tester.pumpAndSettle();
+    expect(permission, findsOneWidget);
+  });
+
+  testWidgets('the card folds by height, at once with reduced motion', (tester) async {
+    final app = _App();
+    for (final still in [false, true]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _Card(app.host.entries), still: still);
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('host-settings'));
+      final open = tester.getSize(card).height;
+      await tester.tap(find.byKey(const ValueKey('host-settings-switch')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final during = tester.getSize(card).height;
+      await tester.pumpAndSettle();
+      final closed = tester.getSize(card).height;
+      expect(closed, lessThan(open));
+      if (still) {
+        expect(during, closed);
+      } else {
+        expect(during, inExclusiveRange(closed, open));
+      }
+    }
+  });
+
+  testWidgets('the servers\' panel draws it first, before the person\'s own', (tester) async {
+    final servers = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: 'https://app.example/auth',
+    );
+    addTearDown(servers.dispose);
+    await servers.add(
+      const McpServerSpec(name: 'docs', url: 'https://docs.example/mcp', enabled: false),
+    );
+    final app = _App();
+    await _pump(tester, McpServersPanel(servers: servers, builtIn: _Card(app.host.entries)));
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      McpServersPanel(
+        servers: servers,
+        builtIn: HostSettingsCard(
+          entries: app.host.entries,
+          enabled: true,
+          onEnabledChange: (_) {},
+          off: const [],
+          onOffChange: (_, _) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('App settings')).dy,
+      lessThan(tester.getTopLeft(find.text('docs')).dy),
+    );
+    // Not a server: the list has the one the person added.
+    expect(servers.servers.map((s) => s.spec.name), ['docs']);
+    expect(find.text('Remove this server'), findsOneWidget);
+  });
+
+  test('no server takes the card\'s name or its tools\', however it is written', () async {
+    for (final name in [
+      'App_settings',
+      'app-settings',
+      'APPSETTINGS',
+      'set_app_setting',
+      'get_app_settings',
+      'Run-App-Action',
+    ]) {
+      expect(isReservedServerName(name), isTrue, reason: name);
+      final made = mcpServerNameOf(name, 'https://docs.example', const [], reserve: true);
+      expect(made, '${name}_2', reason: name);
+      final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
+      await expectLater(
+        servers.add(McpServerSpec(name: name, url: 'https://docs.example/mcp', enabled: false)),
+        throwsArgumentError,
+        reason: name,
+      );
+      expect(servers.servers, isEmpty);
+      servers.dispose();
+    }
+    expect(isReservedServerName('settings'), isFalse);
+    expect(
+      mcpServerNameOf('', 'https://appsettings.example', const [], reserve: true),
+      'appsettings_2',
+    );
+    // A name already stored is checked for its form only.
+    expect(mcpServerNameOf('App_settings', 'https://x.example', const []), 'App_settings');
+    final vault = MemoryVaultForTests();
+    await vault.setSecret(
+      'mcp-servers',
+      '[{"name":"App_settings","url":"https://docs.example/mcp","enabled":false}]',
+    );
+    final servers = McpServers(vault: vault, redirectUrl: 'https://a.example/x');
+    addTearDown(servers.dispose);
+    await servers.load();
+    expect(servers.servers.single.spec.name, 'App_settings');
+    await servers.add(servers.servers.single.spec);
+    expect(servers.servers.single.spec.name, 'App_settings');
+  });
+
+  testWidgets('a name typed into the form that is the app\'s gets a number', (tester) async {
+    final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
+    addTearDown(servers.dispose);
+    await _pump(tester, SingleChildScrollView(child: McpServerForm(servers: servers)));
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('mcp-url')),
+        matching: find.byType(EditableText),
+      ),
+      'https://127.0.0.1:1/mcp',
+    );
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('mcp-name')),
+        matching: find.byType(EditableText),
+      ),
+      'App settings',
+    );
+    final save = find.byKey(const ValueKey('mcp-save'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    expect(servers.servers.map((s) => s.spec.name), ['App_settings_2']);
+  });
+
+  test(
+    'the core writes an address as the MCP Apps here do: a host in another script as punycode',
+    () {
+      for (final url in [
+        'https://пример.рф/путь?q=1#ф',
+        'https://xn--e1afmkfd.xn--p1ai/x',
+        'https://ex‍ample.com/a b',
+        'HTTPS://Exa­mple.COM:443/./a/../b',
+        'https://ｅｘａｍｐｌｅ.com/',
+        'http://127.0.0.1:8080/mcp',
+        'https://[::1]:8443/mcp',
+        'https://user:pw@example.com/',
+        'https://münchen.example/%2e%2e/x',
+        'not an address',
+        'javascript:alert(1)',
+        'https:///nohost',
+      ]) {
+        expect(core.whatwgHref(url), whatwgHref(url), reason: url);
+      }
+    },
+  );
+
+  testWidgets('320 px, every preset, light and dark: no overflow, targets, labels, contrast', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final app = _App()..appearance = 'dark';
+    for (final preset in [null, ...chatPresetIds]) {
+      for (final brightness in Brightness.values) {
+        final asking = FakeController(status: 'running')
+          ..events([
+            ..._answer([
+              _setting(
+                'appearance',
+                'Appearance',
+                'light',
+                'dark',
+                fromText: 'Light',
+                toText: 'Dark',
+              ),
+            ], done: false),
+            _request('a', _connect),
+            _request('b', _theme),
+          ]);
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          AgentChat(controller: asking, hostSettings: app.host, preset: preset),
+          size: const Size(320, 900),
+          brightness: brightness,
+        );
+        await _settle(tester);
+        final reason = 'preset $preset, $brightness';
+        expect(tester.takeException(), isNull, reason: reason);
+        await expectLater(tester, meetsGuideline(webTapTargetGuideline), reason: reason);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: reason);
+        await expectLater(tester, meetsGuideline(textContrastGuideline), reason: reason);
+
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          AgentChatThemeScope(
+            theme: AgentChatTheme.resolve(preset: preset, platformBrightness: brightness),
+            child: Builder(
+              builder: (context) =>
+                  ColoredBox(color: AgentChatTheme.of(context).bg, child: _Card(app.host.entries)),
+            ),
+          ),
+          size: const Size(320, 900),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: reason);
+        await expectLater(tester, meetsGuideline(webTapTargetGuideline), reason: reason);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: reason);
+        await expectLater(tester, meetsGuideline(textContrastGuideline), reason: reason);
+      }
+    }
+    handle.dispose();
+  });
+}

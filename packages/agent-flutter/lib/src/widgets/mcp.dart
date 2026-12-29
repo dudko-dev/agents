@@ -23,6 +23,7 @@ import '../theme/theme.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'parts.dart';
+import 'select.dart';
 import 'steps.dart';
 
 /// Opens a link of URL mode (the host's: `url_launcher`, a browser tab). Called only from the
@@ -601,67 +602,6 @@ class _McpSwitch extends StatelessWidget {
   }
 }
 
-/// A select (`.select`): the value in a bordered box with a chevron, its options in the chat's
-/// menu.
-class _McpSelect<T> extends StatelessWidget {
-  const _McpSelect({
-    super.key,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-    required this.label,
-  });
-  final T value;
-  final List<(T, String)> options;
-  final ValueChanged<T> onChanged;
-  final String label;
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
-    return ChatMenuAnchor(
-      align: ChatMenuAlign.stretch,
-      semanticLabel: label,
-      builder: (context, open, toggle) => ChatPressable(
-        onPressed: toggle,
-        semanticLabel: '$label: $current',
-        expanded: open,
-        builder: (context, state) => Container(
-          constraints: const BoxConstraints(minHeight: minTarget),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
-          decoration: BoxDecoration(
-            color: t.bg,
-            borderRadius: BorderRadius.circular(t.radiusControl),
-            border: Border.all(color: open ? t.accent : t.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(current, style: t.text(), overflow: TextOverflow.ellipsis),
-              ),
-              SizedBox(width: t.gap(8)),
-              AwrIcon(AwrIcons.chevron, size: 16, color: t.muted),
-            ],
-          ),
-        ),
-      ),
-      menu: (context, close) => [
-        for (final (v, words) in options)
-          ChatMenuItem(
-            label: words,
-            active: v == value,
-            checked: v == value,
-            onPressed: () {
-              close();
-              if (v != value) onChanged(v);
-            },
-          ),
-      ],
-    );
-  }
-}
-
 /// `.field`: the label (weight 550) above its control, 6 px apart.
 class _McpField extends StatelessWidget {
   const _McpField({required this.label, required this.child});
@@ -722,6 +662,7 @@ class McpServersPanel extends StatefulWidget {
     this.showTitle = true,
     this.offerApps = false,
     this.lead = const [],
+    this.builtIn,
   });
   final McpServers servers;
   final bool showAdd;
@@ -736,6 +677,10 @@ class McpServersPanel extends StatefulWidget {
   /// The host's own words above the list (the app's lead: what a server gets, whose
   /// responsibility it is, its questions in the chat). Empty by default.
   final List<Widget> lead;
+
+  /// What is built into the app, first in the list, before the person's servers: the "App
+  /// settings" card ([HostSettingsCard]). Not a server: it is in no count and in no backup.
+  final Widget? builtIn;
 
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
@@ -767,6 +712,13 @@ class _McpServersPanelState extends State<McpServersPanel> {
             SizedBox(height: t.gap(8)),
           ],
           for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
+          // Keyed: it stays the same card while servers come and go under it.
+          if (widget.builtIn case final builtIn?)
+            Padding(
+              key: const ValueKey('mcp-built-in'),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: builtIn,
+            ),
           if (list.isEmpty) ...[
             Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
             SizedBox(height: t.gap(10)),
@@ -1014,7 +966,7 @@ class _ToolRow extends StatelessWidget {
             ),
           if (tool.mounted) ...[
             SizedBox(height: t.gap(6)),
-            _McpSelect<String>(
+            ChatSelect<String>(
               key: ValueKey('mcp-permission-${tool.key}'),
               label: l.t('mcpPermission'),
               value: value,
@@ -1078,11 +1030,13 @@ class _McpServerFormState extends State<McpServerForm> {
 
   Future<void> _save() async {
     final url = _url.text.trim();
-    // As the app: the name is optional - from the host when left empty, never one taken.
+    // As the app: the name is optional - from the host when left empty, never one taken, and
+    // never one of the app's own.
     final name = mcpServerNameOf(
       _name.text.trim(),
       url,
       widget.servers.servers.map((s) => s.spec.name),
+      reserve: true,
     );
     try {
       await widget.servers.add(
@@ -1230,7 +1184,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 children: [
                   _McpField(
                     label: l.t('mcpTransport'),
-                    child: _McpSelect<String>(
+                    child: ChatSelect<String>(
                       key: const ValueKey('mcp-transport'),
                       label: l.t('mcpTransport'),
                       value: _transport,
@@ -1243,7 +1197,7 @@ class _McpServerFormState extends State<McpServerForm> {
                     gap,
                     _McpField(
                       label: l.t('mcpProtocol'),
-                      child: _McpSelect<String>(
+                      child: ChatSelect<String>(
                         key: const ValueKey('mcp-protocol'),
                         label: l.t('mcpProtocol'),
                         value: _protocol,

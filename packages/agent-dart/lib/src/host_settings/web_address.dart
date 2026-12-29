@@ -1,8 +1,8 @@
 // An http(s) address as a browser writes it, for the address on a consent card
 // (`createHostSettings`): Dart's `Uri` percent-encodes an internationalised host where a browser
 // writes punycode, so a look-alike would not be seen for what it is. A copy of `agent-flutter`'s
-// `whatwgHref` (the same rules, held by test/web_address_test.dart): change both. STRICTER than a
-// browser, never looser.
+// `whatwgHref` (the same rules, held by agent-flutter's test/host_settings_widgets_test.dart):
+// change both. STRICTER than a browser, never looser.
 
 import 'dart:convert';
 

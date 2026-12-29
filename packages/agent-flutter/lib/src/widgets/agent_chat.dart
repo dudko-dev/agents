@@ -12,6 +12,7 @@ import 'dart:ui' as ui show Gradient;
 import 'dart:ui' show ImageFilter;
 
 import 'package:dudko_agent/dudko_agent.dart' show VirtualFileSystem;
+import 'package:dudko_agent/host_settings.dart' show HostSettings;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,11 +35,13 @@ import 'files.dart';
 import '../files/sandboxed_surface.dart';
 import 'graph.dart';
 import 'header_row.dart';
+import 'host_settings.dart';
 import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
 import 'media.dart';
 import 'messages.dart';
+import 'motion.dart';
 import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -353,6 +356,8 @@ class AgentChat extends StatefulWidget {
     this.elicitationBuilder,
     this.onOpenElicitationLink,
     this.toolCardBuilder,
+    this.hostSettings,
+    this.showHostChanges = true,
     this.mcpApps,
     this.showApps = true,
     this.mediaBuilder,
@@ -591,6 +596,14 @@ class AgentChat extends StatefulWidget {
   /// A tool call as a card in its answer (a fact remembered: `MemoryCard`); null for the rest.
   final ToolCardBuilder? toolCardBuilder;
 
+  /// The settings the assistant may change (`createHostSettings`, whose `tools` the agent has):
+  /// each change it made is a line under its answer with "Undo" ([HostChangeNote]). Asking first
+  /// is the core's, with or without this. A card of [toolCardBuilder] for the same call wins.
+  final HostSettings? hostSettings;
+
+  /// The lines of [hostSettings] (default true).
+  final bool showHostChanges;
+
   /// A file the run generated, the host's way (the web's `renderMedia`); [fallback] is the
   /// chat's own [GeneratedMedia]. Hidden with `transcript: TranscriptOptions(showMedia: false)`.
   final Widget Function(
@@ -650,6 +663,47 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The chat's own page-context collector (`AgentChat.pageContext`), else the controller's.
   PageContextCollector? _ownContext;
   final _sharing = ValueNotifier(true);
+
+  /// The approval cards as last drawn, kept while a change card folds away.
+  Widget? _leaving;
+
+  /// The host's cards, and under them the line of each change of the app the assistant made.
+  ToolCardBuilder? _toolCards() {
+    final own = widget.toolCardBuilder;
+    final host = widget.hostSettings;
+    if (host == null || !widget.showHostChanges) return own;
+    return (context, call, message) {
+      final card = own?.call(context, call, message);
+      if (card != null) return card;
+      final change = host.changeOf(call.name, call.output);
+      if (change == null) return null;
+      return HostChangeNote(change: change, hostSettings: host, animate: message.pending);
+    };
+  }
+
+  /// [approvals], or - when the last of them was a change of the app, just answered - a picture of
+  /// that card folding away.
+  Widget? _approvalsSlot(BuildContext context, Widget? approvals, {required bool change}) {
+    final Widget? shown;
+    final bool leaving;
+    if (approvals != null) {
+      _leaving = change && !stillMotion(context) ? approvals : null;
+      shown = approvals;
+      leaving = false;
+    } else {
+      shown = _leaving;
+      leaving = true;
+    }
+    if (shown == null) return null;
+    return ChatLeave(
+      key: const ValueKey('chat-approvals'),
+      leaving: leaving,
+      onGone: () {
+        if (mounted) setState(() => _leaving = null);
+      },
+      child: shown,
+    );
+  }
 
   PageContextCollector get _contexts =>
       _ownContext ??
@@ -1330,9 +1384,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final appRequests = apps != null && apps.requests.isNotEmpty
         ? AppRequestPrompt(requests: apps.requests, onAnswer: apps.answer)
         : null;
+    final consent = _approvalsSlot(
+      context,
+      approvals,
+      change: s.pendingApprovals.any((a) => a.change != null),
+    );
     final waiting =
-        (approvals != null || questions != null || elicitations != null || appRequests != null)
-        ? [?approvals, ?questions, ?elicitations, ?appRequests]
+        (consent != null || questions != null || elicitations != null || appRequests != null)
+        ? [?consent, ?questions, ?elicitations, ?appRequests]
         : const <Widget>[];
     final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
@@ -1521,7 +1580,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       ],
                     );
                   },
-            toolCardBuilder: widget.toolCardBuilder,
+            toolCardBuilder: _toolCards(),
             appBuilder: apps == null
                 ? null
                 : (context, app, m) => McpAppFrame(
