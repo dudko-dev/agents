@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- Keys are typed here: the page may talk to these three providers and to nobody else. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; media-src blob: mediastream:; connect-src https://api.openai.com wss://api.openai.com https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://api.elevenlabs.io wss://api.elevenlabs.io"
+    />
+    <title>Voice transports: prototype</title>
+    <style>
+      body { font: 14px/1.45 system-ui, sans-serif; margin: 20px auto; max-width: 1280px; padding: 0 16px; color: #1c2430; }
+      h1 { font-size: 20px; } h2 { font-size: 16px; margin: 24px 0 8px; }
+      .fields { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 8px 0; }
+      label { display: grid; gap: 2px; font-size: 12px; color: #55606e; }
+      label.inline { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+      input, select, button { font: inherit; padding: 5px 8px; }
+      input[type='number'] { width: 80px; }
+      [hidden] { display: none !important; }
+      .scroll { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      th, td { border: 1px solid #d5dae1; padding: 4px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+      th { background: #f2f4f7; overflow-wrap: normal; }
+      #phrase { font-size: 20px; margin: 8px 0; }
+      #cue { font-size: 22px; font-weight: 600; min-height: 34px; }
+      #cue.now { background: #b3261e; color: #fff; padding: 8px 12px; }
+      #log { height: 260px; overflow: auto; border: 1px solid #d5dae1; padding: 8px; font: 12px/1.5 ui-monospace, monospace; }
+      #log pre { margin: 0 0 4px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .error, .bad { color: #b3261e; } .good { color: #1b6e3a; }
+      .note { color: #55606e; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Voice transports: a throwaway prototype</h1>
+    <p class="note">
+      The page talks to the providers directly with your keys. Keys stay in this tab's memory and are gone on
+      reload. Every test is billed to your accounts. What you say is sent to the provider you picked.
+    </p>
+
+    <h2>1. Keys (only for what you test)</h2>
+    <div class="fields">
+      <label>Google (Gemini) <input id="key-google" type="password" autocomplete="off" spellcheck="false" /></label>
+      <label>OpenAI <input id="key-openai" type="password" autocomplete="off" spellcheck="false" /></label>
+      <label>ElevenLabs <input id="key-elevenlabs" type="password" autocomplete="off" spellcheck="false" /></label>
+      <button id="check">Check access</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Provider</th><th>Way in</th><th>From this page</th><th>Took</th><th>The provider's answer</th></tr></thead>
+        <tbody id="access"></tbody>
+      </table>
+    </div>
+
+    <h2>2. Path</h2>
+    <div class="fields">
+      <label>Path
+        <select id="path">
+          <option value="gemini">1. Gemini Live</option>
+          <option value="realtime">2. OpenAI Realtime</option>
+          <option value="chained">3. Chained</option>
+          <option value="elevenlabs">4. ElevenLabs (chained with its two ends)</option>
+        </select>
+      </label>
+      <label>Echo cancellation
+        <select id="echo">
+          <option value="true">true</option>
+          <option value="all">"all" (Chrome 141+)</option>
+          <option value="false">false (to compare)</option>
+        </select>
+      </label>
+      <label>Sound comes from
+        <select id="speakers"><option>loudspeakers</option><option>headphones</option></select>
+      </label>
+      <label>Local end of speech, ms of silence <input id="silence" type="number" value="600" min="200" step="50" /></label>
+      <label>The stub task runs, s <input id="tool-seconds" type="number" value="10" min="0" /></label>
+    </div>
+
+    <div class="fields" data-path="gemini">
+      <label>Credential
+        <select id="gemini-auth"><option value="key">the key itself</option><option value="token">ephemeral token minted here</option></select>
+      </label>
+      <label>Model <input id="gemini-model" value="gemini-live-1" /></label>
+      <label>Server end of speech, ms (0: default) <input id="gemini-silence" type="number" value="0" min="0" step="50" /></label>
+    </div>
+
+    <div class="fields" data-path="realtime">
+      <label>Transport
+        <select id="realtime-transport"><option value="webrtc">WebRTC</option><option value="ws">WebSocket</option></select>
+      </label>
+      <label>Credential
+        <select id="realtime-auth"><option value="secret">client secret minted here</option><option value="key">the standard key itself</option></select>
+      </label>
+      <label>Model <input id="realtime-model" value="gpt-realtime-2.1-mini" list="realtime-models" /></label>
+      <datalist id="realtime-models"><option value="gpt-realtime-2.1-mini"></option><option value="gpt-realtime-2.1"></option></datalist>
+      <label>End of speech
+        <select id="realtime-vad"><option value="server_vad">server_vad (silence)</option><option value="semantic_vad">semantic_vad (meaning)</option></select>
+      </label>
+      <label>server_vad silence, ms (0: default) <input id="realtime-silence" type="number" value="0" min="0" step="50" /></label>
+      <label>Transcript of your speech by <input id="realtime-transcribe" value="gpt-transcribe" /></label>
+    </div>
+
+    <div class="fields" data-path="chained">
+      <label>Speech to text
+        <select id="chained-stt"><option value="openai">OpenAI</option><option value="google">Google</option></select>
+      </label>
+      <label>Chat model
+        <select id="chained-llm"><option value="openai">OpenAI</option><option value="google">Google</option></select>
+      </label>
+      <label>Text to speech
+        <select id="chained-tts"><option value="google">Google</option><option value="openai">OpenAI (until 2027-01-06)</option></select>
+      </label>
+    </div>
+
+    <div class="fields" data-path="elevenlabs">
+      <label>Chat model (its key is needed too)
+        <select id="elevenlabs-llm"><option value="openai">OpenAI</option><option value="google">Google</option></select>
+      </label>
+      <label>End of speech
+        <select id="elevenlabs-commit"><option value="turn_prediction">Scribe's turn prediction</option><option value="manual">the local detector</option></select>
+      </label>
+      <label>Speech synthesis
+        <select id="elevenlabs-mode"><option value="http">HTTP with the key</option><option value="ws-key">WebSocket with the key</option><option value="ws-token">WebSocket, a token per sentence</option></select>
+      </label>
+    </div>
+
+    <details data-path="chained elevenlabs">
+      <summary>Models and voices of the chain</summary>
+      <div class="fields">
+        <label>OpenAI speech to text <input id="openai-stt" value="gpt-transcribe" /></label>
+        <label>OpenAI chat <input id="openai-llm" value="gpt-6-luna" /></label>
+        <label>OpenAI text to speech <input id="openai-tts" value="gpt-4o-mini-tts" /></label>
+        <label>OpenAI voice <input id="openai-voice" value="marin" /></label>
+      </div>
+      <div class="fields">
+        <label>Google speech to text <input id="google-stt" value="gemini-transcribe-1" /></label>
+        <label>Google chat <input id="google-llm" value="gemini-3.5-flash-lite" /></label>
+        <label>Google text to speech <input id="google-tts" value="gemini-3.8-flash-lite-tts" /></label>
+        <label>Google voice <input id="google-voice" value="Kore" /></label>
+      </div>
+      <div class="fields">
+        <label>ElevenLabs speech to text <input id="elevenlabs-stt" value="scribe_v3_live" /></label>
+        <label>ElevenLabs text to speech <input id="elevenlabs-tts" value="eleven_flash_v2_5" /></label>
+        <label>ElevenLabs voice id <input id="elevenlabs-voice" value="JBFqnCBsd6RMkjVDRZzb" /></label>
+      </div>
+    </details>
+
+    <h2>3. Talk</h2>
+    <div class="fields">
+      <button id="connect">Connect and talk</button>
+      <button id="disconnect">Disconnect</button>
+      <label class="inline"><input id="script" type="checkbox" checked /> follow the phrases</label>
+      <button id="skip">Skip the phrase</button>
+    </div>
+    <div>Say: <span id="phrase"></span></div>
+    <div><meter id="level" min="0" max="100"></meter> <span id="level-text" class="note"></span></div>
+
+    <h2>4. Loudspeaker tests (while connected)</h2>
+    <div class="fields">
+      <label>Seconds <input id="silent-seconds" type="number" value="60" min="10" /></label>
+      <button id="silent-test">Stay silent: does it interrupt itself?</button>
+      <label>Times <input id="interrupt-times" type="number" value="5" min="1" /></label>
+      <button id="interrupt-test">Cut in after the cue: how fast does it stop?</button>
+    </div>
+    <div id="cue" role="status"></div>
+    <div class="fields">
+      <span id="last-cut" class="note"></span>
+      <button id="mark-false">It was false</button>
+      <button id="mark-real">It was me</button>
+    </div>
+
+    <h2>5. Results</h2>
+    <button id="save">Save as JSON (no keys)</button>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Run</th><th>Path</th><th>Setup</th><th>Connect</th><th>Turns measured</th><th>First sound, median</th>
+            <th>First sound, p95</th><th>Task call right</th><th>Echo canc.: asked → got</th>
+            <th>False interruptions per 5 min</th><th>Stops after you cut in, median / p95</th>
+          </tr>
+        </thead>
+        <tbody id="summary"></tbody>
+      </table>
+    </div>
+    <h2>Turns of the last run</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Kind</th><th>Said</th><th>Recognised</th><th>Answer</th><th>First sound</th><th>Parts, ms</th><th>Task call</th></tr></thead>
+        <tbody id="turns"></tbody>
+      </table>
+    </div>
+    <h2>Log</h2>
+    <div id="log"></div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
