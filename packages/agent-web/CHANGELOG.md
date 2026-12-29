@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **Whose call it is**: `modelRunContextOf(options)` returns `{ runId, rootRunId, sessionId }` of the call a language model middleware, an image / speech / transcription model, a decision model, a `search.engine` or the built-in search's `fetch` is serving, so a host with several runs on one model tells each run its own failures. A helper's call names the run that started the helper as `rootRunId`. The ids are kept on the call's options under a symbol and are not part of any request
 - **The agent can set up its own app, with consent every time**: `createHostSettings` of the new `@dudko.dev/agent-web/host-settings` entry turns a host's declared settings and actions into `get_app_settings`, `set_app_setting` and `run_app_action`. Every change is asked whatever the approval mode, a rule or "always allow" say, with a card built from the host's data (`ToolApprovalRequest.change`, also on the `tool.approval-requested` event); a refusal is an ordinary result and is not asked again in the run; helpers, subagents and WebMCP do not get the tools. `HostSettings.changeOf` / `changeState` / `undo` serve the "Undo" under an answer. A host that does not import it gets no tool, no prompt text and nothing in its requests
 
 # 1.12.0 / 2026-12-27

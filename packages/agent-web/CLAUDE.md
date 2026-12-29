@@ -73,6 +73,13 @@ behind every decision.
   block whose prefix changed, the same file in both; a mutation check for any change; see
   docs/design.md), `util` (`clip`, prompt helpers,
   `usageOfError`: the spend of a failed structured attempt still counts).
+- `src/model-run.ts` — whose call a model request is (`modelRunContextOf`): a symbol on the call's
+  OPTIONS, set by a wrapper made at the call site (`runLanguageModel` / `runMediaModel` /
+  `runDecisionModel` / `withModelRun`), never stored in place of the run's model objects. EVERY new
+  model call inside a run goes through one of them (a `tests/model-run.test.ts` case each, and a
+  mutation check), or a host reports its failure to no run. Never in `providerOptions`, headers or
+  a body: the same test reads every provider's request. Docs: `docs/capabilities.md` ("Whose call
+  it is"), `docs/design.md`, `docs/security.md`.
 - `src/tools/` — `define`, `prompted` (catalog + dispatch), `mode`, `types`.
 - `src/agent/` — `schemas`, `planner`/`executor`/`replanner`/`synthesizer`,
   `runner` (createAgent), `loop-types`, `control` (RunControl: mid-run messages,

@@ -192,6 +192,60 @@ Calls to [media models](#media-images-speech-and-transcription) are counted in t
 as `mediaCalls`, `imagesGenerated`, `speechCharacters` and `transcriptionSeconds` - in their
 own units, beside the tokens and never among them. The fields are absent until one is made.
 
+## Whose call it is: the run of a model call
+
+One model object can serve several runs at once, so a host's middleware around it cannot tell by
+itself whose call it sees. Each call of a run says it:
+
+```ts
+import { modelRunContextOf } from '@dudko.dev/agent-web'
+import { wrapLanguageModel } from 'ai'
+
+const watched = wrapLanguageModel({
+  model,
+  middleware: {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate, params }) => {
+      try {
+        return await doGenerate()
+      } catch (error) {
+        const run = modelRunContextOf(params) // undefined outside a run
+        report(error, run?.rootRunId)
+        throw error
+      }
+    },
+  },
+})
+```
+
+`modelRunContextOf(options)` returns `{ runId, rootRunId, sessionId }`:
+
+- `runId` - the run that made the call: a helper's (a subagent's, a graph node's) own id for the
+  helper's calls;
+- `rootRunId` - the run you started, the one `run.start` named: the same as `runId` unless a helper
+  made the call, then the run that started it (for a helper of a helper, the first one);
+- `sessionId` - that run's session.
+
+It reads the options of:
+
+| Call | Read it from |
+| --- | --- |
+| A language model: plan, step, replan, answer, triage, compaction, route, graph, a retry of any | a middleware's `params` |
+| `generate_image`, `generate_speech`, `transcribe_audio`, an audio attachment's transcription | the media model's `doGenerate` options |
+| A decision model | the second argument of `decide` |
+| `web_search` over your `engine` | the engine's options |
+| `web_search` over the built-in Google provider with your `search.fetch` | the `init` of that fetch |
+
+A call that belongs to no run has none: `agent.compact()`, `agent.chooseMode()`, an MCP App's
+question (`sampleForApp`), a pipeline's own route (`createPipeline`). The answer is per call, so it
+holds for calls made in parallel and for every retry the SDK makes.
+
+**Nothing of it is sent anywhere.** It is kept on the options object under a symbol, not in
+`providerOptions` or headers: no provider reads it, and neither `JSON.stringify` nor
+`structuredClone` writes it - so a middleware of your own that copies the options into a new plain
+object must copy the object (`{ ...params }` keeps it), not rebuild it field by field. A tool reads
+its run from `toolRunContextOf(options)` instead (see [Tool consent](#tool-consent-and-autopilot)).
+
 ## Memory: what a turn said, and what it did
 
 `memory` (a `ContextStore`: `IndexedDBStore`, `MemoryStore` or your own) keeps a session's

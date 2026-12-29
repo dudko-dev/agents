@@ -656,6 +656,9 @@ export {
 export type { DroppedThinking } from './llm/preserved-thinking.js'
 export type { ToolResultClearing, ClearedInfo } from './llm/context-editing.js'
 export type { ToolRunContext } from './tools/wrap.js'
+// Whose call a model, a search engine or its fetch is making (a host's middleware reads it).
+export { modelRunContextOf } from './model-run.js'
+export type { ModelRunContext } from './model-run.js'
 
 // ── Memory ───────────────────────────────────────────────────────────────────
 export { MemoryStore } from './memory/store.js'

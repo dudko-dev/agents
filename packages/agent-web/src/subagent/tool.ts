@@ -381,6 +381,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     hostTools: ToolSet,
     profile: SubagentProfile | undefined,
     clock: IWaitClock,
+    root: RunCaller['root'],
   ): Promise<ChildOutcome> => {
     if (signal?.aborted) throw abortError()
     const [config, proxied] = await Promise.all([workerConfigFor(profile), proxiedSpecs()])
@@ -453,7 +454,13 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       }
       unwatch = clock.watch(tell)
       if (clock.paused) tell(true)
-      safePost(worker, { type: 'run', task, config, proxied })
+      safePost(worker, {
+        type: 'run',
+        task,
+        config,
+        proxied,
+        ...(root ? { root: { rootRunId: root.rootRunId, sessionId: root.sessionId } } : {}),
+      })
     })
   }
 
@@ -564,7 +571,15 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
         )
         const out = await (
           opts.worker
-            ? runInWorker(task, controller.signal, forward, hostTools, profile, clock)
+            ? runInWorker(
+                task,
+                controller.signal,
+                forward,
+                hostTools,
+                profile,
+                clock,
+                runCtx?.modelRun,
+              )
             : runInProcess(
                 task,
                 controller.signal,
@@ -585,6 +600,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                   ...(runCtx?.holdForTurn ? { holdForTurn: runCtx.holdForTurn } : {}),
                   ...(runCtx?.runKey ? { runKey: runCtx.runKey } : {}),
                   ...(runCtx?.elicitations ? { elicitations: runCtx.elicitations } : {}),
+                  ...(runCtx?.modelRun ? { root: runCtx.modelRun } : {}),
                 },
               )
         ).catch((err: unknown) => {

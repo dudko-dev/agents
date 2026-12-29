@@ -1816,6 +1816,27 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
   not a check of what it writes: a host that wants that checks the answer itself (the app marks a
   path it claims and the run did not write).
 
+## Whose call a model request is: a mark on the options
+
+A host watches its model with middleware around ONE object that every run shares, and needs the run
+of each failed call (to tell the right chat). The ways that were considered:
+
+- **`providerOptions` or a header** - both travel: a gateway forwards the options of providers it
+  does not know, so the ids would leave the page unless every provider stripped them.
+- **A model object per run** - the host owns the model and wraps it itself; the agent cannot give it
+  another one without the host's knowledge.
+- **A context that follows asynchronous code** (`AsyncLocalStorage`) - the browser has none.
+- **A mark on the call's options** (`Symbol.for`, in `model-run.ts`) - chosen. Each call site hands
+  the SDK the same model in a wrapper made for that one call, whose `transformParams` adds the
+  symbol to the options; the host's middleware, inside, sees it. A symbol key is not written by
+  `JSON.stringify` or `structuredClone` and no provider reads it, and it survives the SDK's retries
+  because every attempt goes through the same wrapper. Each provider's requests are tested to
+  carry nothing of the run.
+
+The wrapper is made at the call, never stored: the run's model objects stay the ones the host gave,
+so what compares them or reads their settings (a tier's model, a WebLLM model's window) is
+unaffected.
+
 ## Build & packaging
 
 **tsup** → `dist/` as ESM + CJS + `.d.ts`, six entries: `.` (core), `./mcp`

@@ -12,6 +12,7 @@ import type { AgentEvent } from '../events.js'
 import { fileToolBindingOf } from '../files/tools.js'
 import { normalizePath, type VirtualFile, type VirtualFileSystem } from '../files/vfs.js'
 import type { RunFile } from '../images.js'
+import { runMediaModel, type ModelRunContext } from '../model-run.js'
 import {
   buildMediaModelFromSpec,
   resolveStage,
@@ -205,6 +206,8 @@ export interface IMediaRun {
   /** The run's usage so far: the cap counts the media calls in it (a resumed run's included). */
   usage?: () => IUsage
   runId?: string
+  /** What a media model is told of the run (`modelRunContextOf`). */
+  modelRun?: ModelRunContext
   /** The run's pictures for its model (`media.viewGenerated`). */
   pictures?: IGeneratedPictures
 }
@@ -574,7 +577,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
       signal,
       (abortSignal) =>
         transcribe({
-          model: transcription as MediaTranscriptionModel,
+          model: runMediaModel(transcription as MediaTranscriptionModel, run.modelRun),
           audio: bytes,
           maxRetries: 0,
           abortSignal,
@@ -645,7 +648,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
           signalOf(options),
           (signal) =>
             generateImage({
-              model: image,
+              model: runMediaModel(image, run.modelRun),
               prompt: refs ? { text, images: refs.bytes } : text,
               n: 1,
               ...(mediaSize(size) ? { size: mediaSize(size) } : {}),
@@ -728,7 +731,7 @@ export const createMedia = async (o: IMediaOptions): Promise<IMedia | undefined>
           signalOf(options),
           (signal) =>
             generateSpeech({
-              model: speech,
+              model: runMediaModel(speech, run.modelRun),
               text: spoken,
               ...(useVoice ? { voice: useVoice } : {}),
               ...(speechFormat ? { outputFormat: speechFormat } : {}),

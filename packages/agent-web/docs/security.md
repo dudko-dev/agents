@@ -70,6 +70,12 @@ await vault.listSecretIds()
 tell you which providers even *allow* a direct browser call; use a proxy for the
 rest regardless of key ownership.
 
+## A run's id on a model call stays in the page
+
+`modelRunContextOf` reads the run of a call from a symbol on the call's options. It is never part of
+a request: not in `providerOptions`, not a header, not the body - so a provider or a gateway learns
+neither run nor session ids from it. Do not copy it into either in a middleware of your own.
+
 ## Defense-in-depth checklist
 
 - Serve over HTTPS and set a strict **Content-Security-Policy** — your best

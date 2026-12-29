@@ -2,6 +2,7 @@ import { asSchema, type Tool, type ToolSet } from 'ai'
 import type { IPlanStep, IUsage } from '../agent/loop-types.js'
 import type { RunControlPort } from '../agent/control.js'
 import type { AgentEvent, UsagePhase } from '../events.js'
+import type { ModelRunContext } from '../model-run.js'
 import { ToolBudgetError } from '../limits.js'
 import {
   approvalModeOf,
@@ -58,6 +59,11 @@ export interface ToolRunContext {
   control?: RunControlPort
   /** The run's id (for provenance). */
   runId?: string
+  /**
+   * Internal - what a model call, or a search, made inside this tool call says of its run
+   * (`modelRunContextOf`): the run the HOST started is in it, for a helper's tools too.
+   */
+  modelRun?: ModelRunContext
   /**
    * The session (chat) the call belongs to: the one of the run the host started, for a helper's
    * and a subagent's tools too. With several runs at once this is how a tool knows whose "the
@@ -178,6 +184,8 @@ export interface WrapToolsOptions {
   /** The run's control, handed to tools through their run context. */
   control?: RunControlPort
   runId?: string
+  /** See `ToolRunContext.modelRun`. */
+  modelRun?: ModelRunContext
   /** The session its calls belong to (`ToolRunContext.sessionId`). */
   sessionId?: string
   /** See `ToolRunContext.holdForTurn`. */
@@ -438,6 +446,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               gate(toolName, toolInput, ro, undefined, undefined, undefined, summarize),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
+            ...(o.modelRun ? { modelRun: o.modelRun } : {}),
             ...(o.sessionId !== undefined ? { sessionId: o.sessionId } : {}),
             ...(o.fetched ? { fetched: o.fetched } : {}),
             ...(o.spawn ? { spawn: o.spawn } : {}),

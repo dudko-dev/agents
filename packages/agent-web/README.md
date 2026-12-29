@@ -942,6 +942,12 @@ puts a message in front of the model at the next boundary (the replanner re-chec
 against it), `stopSubagent(id)` stops one subagent. `egress` (off by default) gives the model one safe `web_fetch` tool with allow / deny lists. `search` (off by default) adds `web_search` over a function of yours (any search API — recipes for Tavily, Brave and SearXNG are in the docs) or the built-in Google Search through Gemini grounding, which needs only a Gemini key and spends its tokens — the key stays in the credential store. `sandbox` (off by default) gives the model `run_js`: the code it wrote runs in QuickJS-in-WebAssembly inside a Web Worker that is killed at the deadline, so "I ran it" is a tool call you can see. `media` (off by default) mounts `generate_image`, `generate_speech` and `transcribe_audio` — each only when you configure its model — writes what they make into the virtual file system instead of the context, and turns attached audio into text for a model that cannot listen. `learning` (off by default) lets the agent write down what it figured out as skills of its own — in memory, or in the file system across sessions. `askUser` (off by default) lets the model ask the person one closed question with 2-6 options (`ask_user`) instead of guessing — your `onQuestion` shows the buttons and answers, at most 3 per run. Details, defaults and events:
 **[docs/capabilities.md](docs/capabilities.md)**.
 
+With several runs going on one model, `modelRunContextOf(params)` in a middleware of yours says
+whose call it is - `{ runId, rootRunId, sessionId }`; the same for an image, speech, transcription
+or decision model and for your search engine. It stays in the page: nothing of it is sent to a
+provider. See
+[Whose call it is](docs/capabilities.md#whose-call-it-is-the-run-of-a-model-call).
+
 ## Pipelines: a graph of agents
 
 A pipeline is a graph of agents - each node an agent with its own role, model and tools, each edge

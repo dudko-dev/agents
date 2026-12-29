@@ -17,6 +17,7 @@ import {
 import type { AgentEvent, Phase } from '../events.js'
 import { normalizeUsage, usageOfError } from '../llm/util.js'
 import type { StoredMessage } from '../memory/store.js'
+import type { ModelRunContext } from '../model-run.js'
 import type { Prompts, ToolCallMode } from '../prompts.js'
 import { withSystem } from '../prompts.js'
 import type { Skill } from '../skills.js'
@@ -71,6 +72,12 @@ export interface ExecutorTiers {
 export interface AgentContext {
   config: ResolvedConfig
   raw: BrowserAgentConfig
+  /**
+   * What this run's calls say of it (`modelRunContextOf`): every model a phase calls is wrapped
+   * in it (`runLanguageModel`), so a host's middleware knows whose call it is. Absent outside a
+   * run (`chooseMode`).
+   */
+  modelRun?: ModelRunContext
   plannerModel: LanguageModel
   executorModel: LanguageModel
   /**
