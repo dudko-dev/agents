@@ -1028,6 +1028,8 @@ chat's sheet over its tokens; an unknown id is ignored (a warning in development
 | `<FilesPanel>` | A `VirtualFileSystem`, live: preview, download, delete, upload. `headerEnd`: a node at the end of its header row (as above). |
 | `<LearnedSkills>` | The agent's notebook (`learning`): its lessons, where each came from, forget. |
 | `<MemoryCard>` | A fact your app remembered, changed or forgot about the user, as a card in the answer: what happened, the fact as text, Undo (`kind`, `text`, `onUndo`, `undone`, `problem`). Placed by `<AgentChat renderToolCard>` (a tool call drawn in the answer, outside the folded activity). See [docs/chat.md](docs/chat.md#tool-cards-a-call-drawn-in-the-answer). |
+| `<HostChangeNote>` | A change the assistant made to your app (the core's `createHostSettings`), as a line under the answer: what changed, "Undo" while it can go back (`change`, `hostSettings`, `allowUndo`). `<AgentChat hostSettings>` places it. See [docs/chat.md](docs/chat.md#the-assistant-changes-your-app-with-consent-every-time). |
+| `<HostSettingsCard>` | The built-in "App settings" card for a settings page: the switch and each tool with "Ask every time" or "Off" (`entries`, `enabled`, `off`). |
 | `<ContextMeter>` | Tokens by kind, budget bar, last compaction, Compact. |
 | `<PlanView>` | A plan's reasoning + step list. |
 | `<ModelLoadBar>` | WebLLM download/init progress. |

@@ -2042,6 +2042,48 @@ nothing. The queue is exported for a host that builds the core's agent itself:
 `<ContextMeter>` shows tokens against `budgetTokens` and, with
 `onCompact` (e.g. `agent.compact`), a "Compact" button — `compacting` disables it while it runs.
 
+### The assistant changes your app, with consent every time
+
+With the core's `createHostSettings` (`@dudko.dev/agent-web/host-settings`: you declare the
+settings and actions) the assistant can switch a theme or connect a server when the person asks.
+The chat draws the rest:
+
+```tsx
+const appSettings = createHostSettings(declaration, { off })
+const agent = useAgent({ ...config, tools: { ...tools, ...appSettings.tools } })
+
+<AgentChat agent={agent} hostSettings={appSettings} />
+```
+
+- **The consent card** needs no prop. A request with `change` shows your own name of the setting,
+  "Now" and "Will be" (or an action's address with its host marked), your note, "Allow once" and
+  "Deny". There is no "Always allow", whatever `allowRemember` says: every change is asked, also
+  in autopilot.
+- **The line under the answer** (`hostSettings`, `showHostChanges`): what changed, with "Undo"
+  while the setting can still go back, "Undone" after, "Changed again since" when something else
+  changed it. It reads how things stand from your `read()`, so it is right after a reload.
+  `<HostChangeNote change hostSettings>` is the same line for your own transcript; a card your
+  `renderToolCard` returns for that call wins.
+- **`<HostSettingsCard>`** is the built-in "App settings" card for a settings page, beside your
+  MCP servers: the switch of the feature and each tool with "Ask every time" or "Off" - never
+  "Allow". You store the two values (`enabled`, `off`) and pass `off` to `createHostSettings`;
+  with the switch off, do not add the tools.
+
+```tsx
+<HostSettingsCard
+  entries={appSettings.entries}
+  enabled={stored.enabled}
+  onEnabledChange={(enabled) => save({ ...stored, enabled })}
+  off={stored.off}
+  onOffChange={(name, off) => save({ ...stored, off: toggle(stored.off, name, off) })}
+/>
+```
+
+Labels: `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`, `changeAddress`,
+`valueOn`, `valueOff`, `changeMade`, `changeDone`, `changeSince`, `changeNextMessage` and the
+`hostSettings…` set, in all 33 languages. What a host must never declare, and the threat model:
+[the core's security notes](https://agent.dudko.dev/docs/browser/security/).
+
 ## An agent on a server (the swarm's gateway)
 
 The chat can talk to an agent that runs on a SERVER instead of building one in the page: the
@@ -2798,6 +2840,12 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Notebook and fetches:** `learnedNow` *(fn: names)*, `fetches` *(fn: n)*, `fetchRefused` *(fn: reason)*,
   `notebookTitle`, `notebookEmpty`, `notebookForget`, `notebookRevision` *(fn: n)*, `notebookFrom`.
 - **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
+- **A change of the app:** `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`,
+  `changeAddress`, `valueOn`, `valueOff` (the consent card); `changeMade`, `changeDone`,
+  `changeSince`, `changeNextMessage` (the line under the answer); `hostSettingsTitle`,
+  `hostSettingsBuiltIn`, `hostSettingsLead`, `hostSettingsSwitch`, `hostSettingsNote`,
+  `hostSettingsAsk`, `hostSettingsReads`, `hostSettingsLook`, `hostSettingsLookText`,
+  `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` *(fn: name)* (the settings card).
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
