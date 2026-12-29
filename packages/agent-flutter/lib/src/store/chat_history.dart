@@ -121,6 +121,14 @@ abstract interface class ChatHistory {
   Stream<List<ChatRecord>> watch();
 }
 
+/// A history that can read a chat for looking only, as the search of the chats does: without
+/// what [ChatHistory.get] does for a chat that is then shown and saved. A history that is not one
+/// is read with [ChatHistory.get].
+abstract interface class ChatPeek {
+  /// The chat with its messages as it is stored, or null; nothing about it changes.
+  Future<ChatRecord?> peek(String id);
+}
+
 // Control characters that are not white space: pasted terminal or PDF text brings them.
 final _controls = RegExp(r'[\u0000-\u0008\u000e-\u001f\u007f]');
 

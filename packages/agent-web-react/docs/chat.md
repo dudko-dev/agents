@@ -2920,6 +2920,10 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).
+- **Search over chats and files:** `searchChats`, `searchFiles`, `searchClear`, `searching`,
+  `searchNothing`, `searchUnread`, `searchInTitle` *(fn: n)*, `searchInMessages` *(fn: n)*,
+  `searchByName` *(fn: n)*, `searchInText` *(fn: n)*, `searchMatches` *(fn: n)*, `searchResults`
+  *(fn: n - said to a screen reader)*.
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
   `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
   `subagentStarting`, `subagentStep` *(fn: place, step)*, `subagentWriting` (what a running one is

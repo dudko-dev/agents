@@ -222,6 +222,26 @@ export interface AgentLabels {
   preview: string
   bytes: (n: number) => string
 
+  // ── search over chats and files ───────────────────────────────────────────
+  /** The chats panel's search field: its name and placeholder. */
+  searchChats: string
+  /** The Files panel's search field. */
+  searchFiles: string
+  searchClear: string
+  searching: string
+  searchNothing: string
+  /** Under the results: a chat or a file could not be read. */
+  searchUnread: string
+  /** Headings of the groups of results. */
+  searchInTitle: (count: number) => string
+  searchInMessages: (count: number) => string
+  searchByName: (count: number) => string
+  searchInText: (count: number) => string
+  /** Under a chat found with its messages: how many places hold a word looked for. */
+  searchMatches: (count: number) => string
+  /** Said to a screen reader when a search ends with results. */
+  searchResults: (count: number) => string
+
   // ── chat history ───────────────────────────────────────────────────────────
   historyEmpty: string
   /**
@@ -1104,6 +1124,19 @@ export const defaultLabels: AgentLabels = {
   delete: 'Delete',
   preview: 'Preview',
   bytes: kb,
+
+  searchChats: 'Search chats',
+  searchFiles: 'Search files',
+  searchClear: 'Clear search',
+  searching: 'Searching…',
+  searchNothing: 'Nothing found',
+  searchUnread: 'Not everything could be read.',
+  searchInTitle: (n) => `In the title · ${n}`,
+  searchInMessages: (n) => `In messages · ${n}`,
+  searchByName: (n) => `By name · ${n}`,
+  searchInText: (n) => `In the text · ${n}`,
+  searchMatches: (n) => `matches: ${n}`,
+  searchResults: (n) => plural(n, 'result', 'results'),
 
   historyEmpty: 'No saved chats yet.',
   chatNotHere:

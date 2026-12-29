@@ -4,6 +4,7 @@
 // A stopped answer that wrote nothing shows `answerStopped`. While the view is at the end it
 // follows the answer; once the person scrolls up, nothing that arrives moves what they read.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -20,7 +21,9 @@ import 'graph.dart';
 import 'icons.dart';
 import 'markdown_view.dart';
 import 'media.dart';
+import 'motion.dart';
 import 'parts.dart';
+import 'reveal.dart';
 import 'steps.dart';
 
 /// Builds one message yourself; [fallback] is the default.
@@ -150,8 +153,12 @@ class MessageList extends StatefulWidget {
     this.mediaBuilder,
     this.contentBuilder,
     this.readAloud,
+    this.reveal,
   });
   final AgentUiState state;
+
+  /// A message to bring into view (a search result opened).
+  final MessageReveal? reveal;
 
   /// More room on each side (a host's readable column, [AgentChat.columnMaxWidth]).
   final double inset;
@@ -203,9 +210,67 @@ class MessageList extends StatefulWidget {
   State<MessageList> createState() => _MessageListState();
 }
 
-class _MessageListState extends State<MessageList> {
+class _MessageListState extends State<MessageList> with SingleTickerProviderStateMixin {
   final _scroll = FollowScrollController();
   ReadAloudController? _reader;
+
+  // A message asked to be shown: every message is laid out while it is scrolled to.
+  final _frames = <String, BuildContext>{};
+  MessageReveal? _revealing;
+  RevealFlash? _flash;
+  late final _appear = AnimationController(vsync: this, value: 1);
+
+  void _maybeReveal() {
+    final reveal = widget.reveal;
+    if (reveal == null || reveal.done || identical(reveal, _revealing)) return;
+    if (!widget.state.messages.any((m) => m.id == reveal.messageId)) return;
+    _revealing = reveal;
+    // A conversation opened for it is not seen at its end first.
+    if (reveal.opened) _appear.value = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_show(reveal)));
+  }
+
+  Future<void> _show(MessageReveal reveal) async {
+    bool stale() => !mounted || !identical(reveal, _revealing) || !_scroll.hasClients;
+    if (stale()) return;
+    final box = _frames[reveal.messageId]?.findRenderObject();
+    if (box is! RenderBox) return _shown(reveal);
+    final motion = ChatMotion.of(context);
+    final position = _scroll.position;
+    final view = position.viewportDimension;
+    double within(double v) => v.clamp(position.minScrollExtent, position.maxScrollExtent);
+    final rect = matchRectIn(box, reveal.words) ?? (Offset.zero & Size(box.size.width, 0));
+    final at = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0, rect: rect).offset;
+    // The match a third of the way down.
+    final target = within(at - view * 0.3);
+    _scroll.release();
+    void light() => setState(() => _flash = RevealFlash(reveal.messageId));
+    _appear.duration = motion.fade;
+    if (motion.move == Duration.zero) {
+      position.jumpTo(target);
+      light();
+      await _appear.forward();
+    } else {
+      // Far off: fade, come in near it, and glide the rest - the chat's curve takes a third of
+      // the way in its first frame, so the way is kept short.
+      if (reveal.opened || (target - position.pixels).abs() > view * 0.5) {
+        if (!reveal.opened) await _appear.reverse();
+        if (stale()) return;
+        position.jumpTo(within(target - (target - position.pixels).sign * view * 0.25));
+        unawaited(_appear.forward());
+      }
+      light();
+      await position.animateTo(target, duration: motion.move, curve: motion.curve);
+    }
+    _shown(reveal);
+  }
+
+  void _shown(MessageReveal reveal) {
+    if (!mounted || !identical(reveal, _revealing)) return;
+    reveal.done = true;
+    _appear.value = 1;
+    setState(() => _revealing = null);
+  }
 
   /// One reading at a time over the answers; a new engine (another voice chosen) stops it.
   void _follow(ReadAloudOptions? options) {
@@ -237,6 +302,7 @@ class _MessageListState extends State<MessageList> {
     // A conversation read back onto the screen: shown at its end, and its parts that keep
     // arriving after the first drawing (pictures) are followed until the person touches it.
     if (s.messages.isNotEmpty && !_scroll.live) _scroll.opened();
+    _maybeReveal();
   }
 
   @override
@@ -256,12 +322,14 @@ class _MessageListState extends State<MessageList> {
       // Another conversation was opened (a saved chat, a session replayed).
       _scroll.opened();
     }
+    _maybeReveal();
   }
 
   @override
   void dispose() {
     _reader?.dispose();
     _scroll.dispose();
+    _appear.dispose();
     super.dispose();
   }
 
@@ -309,51 +377,61 @@ class _MessageListState extends State<MessageList> {
     return Listener(
       onPointerDown: (_) => _scroll.touched(),
       onPointerSignal: (_) => _scroll.touched(),
-      child: ListView.builder(
-        controller: _scroll,
-        padding: padding,
-        itemCount: messages.length + after.length,
-        itemBuilder: (context, i) {
-          if (i >= messages.length) {
+      child: FadeTransition(
+        opacity: _appear,
+        child: ListView.builder(
+          controller: _scroll,
+          padding: padding,
+          // ignore: deprecated_member_use
+          cacheExtent: _revealing == null ? null : 1e7,
+          itemCount: messages.length + after.length,
+          itemBuilder: (context, i) {
+            if (i >= messages.length) {
+              return Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(12)),
+                child: after[i - messages.length],
+              );
+            }
+            final m = messages[i];
+            final isRun = m.id == widget.state.runMessageId;
+            final fallback = m.isUser
+                ? _UserMessage(message: m, phone: phone)
+                : _AssistantMessage(
+                    message: m,
+                    phone: phone,
+                    plan: isRun ? widget.state.plan : null,
+                    planThought: isRun ? widget.state.planThought : null,
+                    replan: isRun ? widget.state.replan : null,
+                    options: widget.options,
+                    toolCallBuilder: widget.toolCallBuilder,
+                    blockedText: widget.blockedText,
+                    toolCardBuilder: widget.toolCardBuilder,
+                    appBuilder: widget.appBuilder,
+                    filesBuilder: widget.filesBuilder,
+                    mediaBuilder: widget.mediaBuilder,
+                    contentBuilder: widget.contentBuilder,
+                    reader: reader,
+                    readText: widget.readAloud?.textOf,
+                    onOpenLink: widget.onOpenLink,
+                    onOpenFile: widget.onOpenFile,
+                    onStopSubagent: widget.onStopSubagent,
+                    onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
+                        ? null
+                        : (focus) => widget.onOpenGraph!(m.id, focus),
+                  );
+            final built = widget.messageBuilder?.call(context, m, fallback) ?? fallback;
             return Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(12)),
-              child: after[i - messages.length],
+              key: ValueKey(m.id),
+              padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(10)),
+              child: MessageFrame(
+                id: m.id,
+                flash: _flash?.messageId == m.id ? _flash : null,
+                frames: _frames,
+                child: built,
+              ),
             );
-          }
-          final m = messages[i];
-          final isRun = m.id == widget.state.runMessageId;
-          final fallback = m.isUser
-              ? _UserMessage(message: m, phone: phone)
-              : _AssistantMessage(
-                  message: m,
-                  phone: phone,
-                  plan: isRun ? widget.state.plan : null,
-                  planThought: isRun ? widget.state.planThought : null,
-                  replan: isRun ? widget.state.replan : null,
-                  options: widget.options,
-                  toolCallBuilder: widget.toolCallBuilder,
-                  blockedText: widget.blockedText,
-                  toolCardBuilder: widget.toolCardBuilder,
-                  appBuilder: widget.appBuilder,
-                  filesBuilder: widget.filesBuilder,
-                  mediaBuilder: widget.mediaBuilder,
-                  contentBuilder: widget.contentBuilder,
-                  reader: reader,
-                  readText: widget.readAloud?.textOf,
-                  onOpenLink: widget.onOpenLink,
-                  onOpenFile: widget.onOpenFile,
-                  onStopSubagent: widget.onStopSubagent,
-                  onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
-                      ? null
-                      : (focus) => widget.onOpenGraph!(m.id, focus),
-                );
-          final built = widget.messageBuilder?.call(context, m, fallback) ?? fallback;
-          return Padding(
-            key: ValueKey(m.id),
-            padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(10)),
-            child: built,
-          );
-        },
+          },
+        ),
       ),
     );
   }
