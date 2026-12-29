@@ -780,6 +780,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The person's own choice for the chats' panel; none yet: open beside a wide chat.
   late bool? _historyChoice = widget.defaultHistoryOpen;
   late bool _filesOpen = widget.defaultFilesOpen;
+  // Over a narrow chat one panel shows: the files', when they were opened last.
+  bool _filesOnTop = false;
+  // The chats' panel was shown: hidden by a narrow chat it stays built, with its place and search.
+  bool _historyBuilt = false;
+  bool _historyShown = false;
+  final _historyFocus = FocusNode(debugLabel: 'chats panel');
   // The file the files' panel opens at ("Show in Files", a link of an answer), and how many times
   // one was asked for (the same file again).
   String? _filesPath;
@@ -900,7 +906,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _filesPath = path;
       _openRequest++;
       _filesOpen = true;
-      if (_narrow) _historyChoice = false;
+      _filesOnTop = true;
+      if (_narrow && _historyShown) _historyChoice = false;
     });
   }
 
@@ -1098,6 +1105,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     _filesView.dispose();
     _ownContext?.dispose();
     _sharing.dispose();
+    _historyFocus.dispose();
     super.dispose();
   }
 
@@ -1388,10 +1396,19 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < widget.narrowWidth;
+        // What has the keyboard stays in view when the window narrows under it.
+        if (narrow && !_narrow && _historyFocus.hasFocus) {
+          _historyChoice = true;
+          _filesOnTop = false;
+        }
         _narrow = narrow;
-        // Beside a wide chat both panels may be open; over a narrow one, one at a time.
-        final historyOpen = history && (_historyChoice ?? !narrow);
-        final filesOpen = files && _filesOpen && !(narrow && historyOpen);
+        // Beside a wide chat both panels may be open; over a narrow one, one shows at a time.
+        final filesWanted = files && _filesOpen;
+        final historyOpen =
+            history && (_historyChoice ?? !narrow) && !(narrow && filesWanted && _filesOnTop);
+        final filesOpen = filesWanted && !(narrow && historyOpen);
+        _historyShown = historyOpen;
+        _historyBuilt = history && _historyChoice != false && (historyOpen || _historyBuilt);
         final main = _main(context, t, l, s, remote, history, narrow, historyOpen, filesOpen);
         // `.awr-chat--narrow > .awr-chat__sidebar`: min(88%, 360px).
         final over = math.min(box.maxWidth * 0.88, 360.0);
@@ -1408,9 +1425,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         );
         const shadow = [BoxShadow(color: Color(0x2e000000), offset: Offset(0, 8), blurRadius: 24)];
         Widget aside(Widget child, {required bool start}) {
+          // The chat's layout gives the width (beside a wide chat the line comes on top of it).
           final pane = Container(
-            // Beside a wide chat the panels' row gives the width (the line comes on top of it).
-            width: narrow ? over : null,
             decoration: BoxDecoration(
               color: t.isGlass ? t.composerBg : t.subtle,
               border: BorderDirectional(
@@ -1437,17 +1453,42 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           );
         }
 
-        // A panel that opens comes in from its side (beside the chat a little, over it too).
-        Widget enter(Widget pane, {required bool start}) => _Enter(
-          key: ValueKey(start ? 'chat-enter-history' : 'chat-enter-files'),
-          from: start ? -16 : 16,
-          animate: _drawn,
-          child: pane,
-        );
+        // Esc and the shade close the panel over a narrow chat.
+        void closeOverlay() => setState(() {
+          if (historyOpen) _historyChoice = false;
+          _filesOpen = false;
+        });
+        // A panel that opens comes in from its side (beside the chat a little, over it too). The
+        // same widgets beside the chat and over it, shown or hidden: what is in it stays.
+        Widget slot(Widget pane, {required bool start, required bool shown}) {
+          final over = narrow && shown;
+          return Offstage(
+            offstage: !shown,
+            child: TickerMode(
+              enabled: shown,
+              child: ExcludeFocus(
+                excluding: !shown,
+                child: CallbackShortcuts(
+                  bindings: {
+                    if (over) const SingleActivator(LogicalKeyboardKey.escape): closeOverlay,
+                  },
+                  child: _Enter(
+                    key: ValueKey(start ? 'chat-enter-history' : 'chat-enter-files'),
+                    from: start ? -16 : 16,
+                    animate: _drawn,
+                    shown: shown,
+                    child: _OverlayFocus(active: over, child: pane),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
         if (!_drawn) {
           WidgetsBinding.instance.addPostFrameCallback((_) => _drawn = true);
         }
-        final sidebar = historyOpen
+        final sidebar = _historyBuilt
             ? aside(
                 start: true,
                 Semantics(
@@ -1479,7 +1520,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 ),
               )
             : null;
-        final filesPanel = filesOpen
+        final filesPanel = filesWanted
             ? aside(
                 start: false,
                 Semantics(
@@ -1505,68 +1546,49 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 ),
               )
             : null;
-        Widget panel;
-        if (!narrow) {
-          panel = ChatPanels(
-            main: main,
-            history: sidebar == null ? null : enter(sidebar, start: true),
-            files: filesPanel == null ? null : enter(filesPanel, start: false),
-            defaultHistoryWidth: t.sidebarWidth,
-            defaultFilesWidth: t.filesWidth,
-            historyLimits: (min: t.sidebarMinWidth, max: t.sidebarMaxWidth),
-            filesLimits: (min: t.filesMinWidth, max: t.filesMaxWidth),
-            chatMin: t.chatMinWidth,
-            historyWidth: _historyWidth,
-            filesWidth: _filesWidth,
-            resizableHistory: widget.resizableHistory,
-            resizableFiles: widget.resizableFiles,
-            onHistoryWidthChange: (w) {
-              _historyWidth = w;
-              widget.onHistoryWidthChange?.call(w);
-            },
-            onFilesWidthChange: (w) {
-              _filesWidth = w;
-              widget.onFilesWidthChange?.call(w);
-            },
-            coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
-          );
-        } else {
-          final overlay = sidebar ?? filesPanel;
-          void closeOverlay() => setState(() {
-            _historyChoice = false;
-            _filesOpen = false;
-          });
-          panel = Stack(
-            children: [
-              Positioned.fill(
-                child: ExcludeSemantics(excluding: overlay != null, child: main),
-              ),
-              if (overlay != null) ...[
-                Positioned.fill(
-                  child: GestureDetector(
-                    key: const ValueKey('panel-scrim'),
-                    onTap: closeOverlay,
-                    child: _Enter(
-                      from: 0,
-                      animate: _drawn,
-                      child: ColoredBox(color: t.scrim),
-                    ),
+        final overlay = narrow && (historyOpen || filesOpen);
+        Widget panel = ChatPanels(
+          main: ExcludeSemantics(excluding: overlay, child: main),
+          history: sidebar == null
+              ? null
+              : slot(
+                  Focus(
+                    focusNode: _historyFocus,
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    child: sidebar,
                   ),
+                  start: true,
+                  shown: historyOpen,
                 ),
-                PositionedDirectional(
-                  top: 0,
-                  bottom: 0,
-                  start: sidebar != null ? 0 : null,
-                  end: sidebar != null ? null : 0,
-                  child: CallbackShortcuts(
-                    bindings: {const SingleActivator(LogicalKeyboardKey.escape): closeOverlay},
-                    child: enter(_OverlayFocus(child: overlay), start: sidebar != null),
-                  ),
-                ),
-              ],
-            ],
-          );
-        }
+          files: filesPanel == null ? null : slot(filesPanel, start: false, shown: filesOpen),
+          over: narrow ? over : null,
+          scrim: overlay
+              ? GestureDetector(
+                  key: const ValueKey('panel-scrim'),
+                  onTap: closeOverlay,
+                  child: _Enter(from: 0, animate: _drawn, child: ColoredBox(color: t.scrim)),
+                )
+              : null,
+          defaultHistoryWidth: t.sidebarWidth,
+          defaultFilesWidth: t.filesWidth,
+          historyLimits: (min: t.sidebarMinWidth, max: t.sidebarMaxWidth),
+          filesLimits: (min: t.filesMinWidth, max: t.filesMaxWidth),
+          chatMin: t.chatMinWidth,
+          historyWidth: _historyWidth,
+          filesWidth: _filesWidth,
+          resizableHistory: widget.resizableHistory,
+          resizableFiles: widget.resizableFiles,
+          onHistoryWidthChange: (w) {
+            _historyWidth = w;
+            widget.onHistoryWidthChange?.call(w);
+          },
+          onFilesWidthChange: (w) {
+            _filesWidth = w;
+            widget.onFilesWidthChange?.call(w);
+          },
+          coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
+        );
         panel = ChatPointerScope(
           coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
           child: panel,
@@ -1992,7 +2014,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           tooltip: l.t('showHistory'),
           onPressed: () => setState(() {
             _historyChoice = !historyOpen;
-            if (narrow && !historyOpen) _filesOpen = false;
+            if (historyOpen) return;
+            _filesOnTop = false;
+            if (narrow) _filesOpen = false;
           }),
         ),
       // A host's brand: cut (its own ellipsis) when a phone has no room for every part.
@@ -2054,7 +2078,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           onPressed: () => setState(() {
             _filesOpen = !filesOpen;
             _filesPath = null;
-            if (narrow && _filesOpen) _historyChoice = false;
+            if (!_filesOpen) return;
+            _filesOnTop = true;
+            if (narrow && historyOpen) _historyChoice = false;
           }),
         ),
       ?widget.headerEnd,
@@ -2171,9 +2197,16 @@ class ChatHeaderStyle {
 /// The web's entrance of a panel: a fade, and [from] px (from the start side when negative,
 /// mirrored right to left) on the way in. With less motion asked for, the fade alone.
 class _Enter extends StatefulWidget {
-  const _Enter({super.key, required this.from, required this.animate, required this.child});
+  const _Enter({
+    super.key,
+    required this.from,
+    required this.animate,
+    this.shown = true,
+    required this.child,
+  });
   final double from;
   final bool animate;
+  final bool shown;
   final Widget child;
 
   @override
@@ -2189,6 +2222,17 @@ class _EnterState extends State<_Enter> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    _comeIn();
+  }
+
+  @override
+  void didUpdateWidget(_Enter old) {
+    super.didUpdateWidget(old);
+    // Shown again after it was hidden: it comes in as one just opened.
+    if (widget.shown && !old.shown) _comeIn();
+  }
+
+  void _comeIn() {
     final motion = ChatMotion.of(context);
     final duration = motion.move > Duration.zero ? motion.move : motion.fade;
     if (!widget.animate || duration == Duration.zero) return;
@@ -2223,9 +2267,11 @@ class _EnterState extends State<_Enter> with SingleTickerProviderStateMixin {
 }
 
 /// A panel over the chat (a narrow screen) takes the focus as it opens, so Esc closes it: the
-/// button that opened it holds the focus, and `autofocus` does not take it from there.
+/// button that opened it holds the focus, and `autofocus` does not take it from there. Beside the
+/// chat it is no scope of its own; its content keeps its state either way.
 class _OverlayFocus extends StatefulWidget {
-  const _OverlayFocus({required this.child});
+  const _OverlayFocus({required this.active, required this.child});
+  final bool active;
   final Widget child;
 
   @override
@@ -2234,12 +2280,23 @@ class _OverlayFocus extends StatefulWidget {
 
 class _OverlayFocusState extends State<_OverlayFocus> {
   final _node = FocusScopeNode(debugLabel: 'chat overlay');
+  final _content = GlobalKey(debugLabel: 'chat panel');
 
   @override
   void initState() {
     super.initState();
+    if (widget.active) _take();
+  }
+
+  @override
+  void didUpdateWidget(_OverlayFocus old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _take();
+  }
+
+  void _take() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _node.requestFocus();
+      if (mounted && widget.active && !_node.hasFocus) _node.requestFocus();
     });
   }
 
@@ -2250,5 +2307,8 @@ class _OverlayFocusState extends State<_OverlayFocus> {
   }
 
   @override
-  Widget build(BuildContext context) => FocusScope(node: _node, child: widget.child);
+  Widget build(BuildContext context) {
+    final content = KeyedSubtree(key: _content, child: widget.child);
+    return widget.active ? FocusScope(node: _node, child: content) : content;
+  }
 }
