@@ -734,7 +734,7 @@ class Agent implements HelperAgent {
     final id = sessionId ?? _cfg.sessionId;
     final hold = await _lockSession(
       RunOptions(sessionId: id, signal: signal),
-      !wait || _lockMode == 'fail' ? 'fail' : 'wait',
+      mode: !wait || _lockMode == 'fail' ? 'fail' : 'wait',
     );
     try {
       return await _compactSession(id, signal, force);
@@ -909,7 +909,7 @@ class Agent implements HelperAgent {
         : null;
     SessionHold? hold;
     try {
-      hold = await _lockSession(opts);
+      hold = await _lockSession(opts, held: caller?.sessionLocks);
     } catch (err) {
       consent?.end();
       if (opts.signal?.aborted != true) rethrow;
@@ -988,7 +988,7 @@ class Agent implements HelperAgent {
   /// that what the lookups see is what the run before it left. Null when nothing is locked (no
   /// shared memory, `'off'`, no lock manager, or the caller already holds it - a subagent).
   /// Throws [SessionBusyError] (`'fail'`) and an [AbortError] (stopped while it waited).
-  Future<SessionHold?> _lockSession(RunOptions given, [String? mode]) async {
+  Future<SessionHold?> _lockSession(RunOptions given, {String? mode, List<String>? held}) async {
     final scope = _sharedScope;
     if (scope == null || _lockMode == 'off') return null;
     // A malformed id is refused before any wait, as without the lock.
@@ -997,7 +997,7 @@ class Agent implements HelperAgent {
         ? (await resolveResume(config.persistence, given.resumeFromRunId))!.sessionId
         : (given.sessionId ?? _cfg.sessionId);
     final name = sessionLockName(scope.dbName, sessionId);
-    if (sessionLocksOf().contains(name)) return null;
+    if (held?.contains(name) ?? false) return null;
     final locks = scope.tab.locks;
     if (locks == null) return _noLocks('this platform has no lock manager');
     final taken = await acquireSessionLock(
@@ -1080,7 +1080,7 @@ class Agent implements HelperAgent {
     final toolSessionId = caller?.sessionId ?? sessionId;
     final runKey = caller?.runKey ?? Object();
     // What the run's subagents run under: its callers' locks and its own.
-    final sessionLocks = <String>[...sessionLocksOf(), ?hold?.name];
+    final sessionLocks = <String>[...?caller?.sessionLocks, ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
     // one attempt from 1 - (attempt, seq) is their total order across crashes.
     final attempt = resumed != null ? resumeAttemptOf(resumed) : 1;

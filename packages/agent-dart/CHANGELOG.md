@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A run started from a subagent's event holds none of its parent's session.** A run or a
+  `compact()` the host started from an event of a subagent's run was taken for the subagent's and
+  did not wait for the session its parent holds, so the two could write one transcript at once. It
+  now waits, or throws `SessionBusyError`, like any other.
+
 ## 0.3.3
 
 _2026-12-27_

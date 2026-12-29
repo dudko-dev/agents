@@ -120,13 +120,7 @@ export 'src/skills.dart';
 export 'src/sync/memory_sync.dart';
 export 'src/sync/notices.dart';
 export 'src/sync/session.dart'
-    hide
-        WatcherMessage,
-        watcherMessageOf,
-        HolderMessage,
-        holderMessageOf,
-        withSessionLocks,
-        sessionLocksOf;
+    hide WatcherMessage, watcherMessageOf, HolderMessage, holderMessageOf;
 export 'src/sync/tab.dart' hide untilAborted, isRecord;
 export 'src/subagent/dynamic.dart' show HelperAgent, saveSkillTool, forgetSkillTool;
 export 'src/subagent/dynamic_shared.dart'

@@ -18,7 +18,6 @@ import '../agent/runner.dart' as runner;
 import '../config.dart';
 import '../events.dart';
 import '../json.dart';
-import '../sync/session.dart' show withSessionLocks;
 import '../loop_types.dart';
 import '../providers/registry.dart';
 import '../tools/ask_user.dart';
@@ -394,21 +393,17 @@ AgentTool createSubagentTool(
               sessionId: runCtx?.sessionId,
               holdForTurn: runCtx?.holdForTurn,
               runKey: runCtx?.runKey,
+              sessionLocks: runCtx?.sessionLocks?.call() ?? const [],
             ),
-            () => withSessionLocks(
-              runCtx?.sessionLocks?.call() ?? const <String>[],
-              () => agent.runHelper(
-                task,
-                signal: controller.signal,
-                onEvent: (e) {
-                  if (e is ErrorEvent && e.phase == 'run') runError = e.error;
-                  if (e is UsageEvent) spent = spent + e.usage;
-                  waits.see(e.toJson());
-                  emit(
-                    SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)),
-                  );
-                },
-              ),
+            () => agent.runHelper(
+              task,
+              signal: controller.signal,
+              onEvent: (e) {
+                if (e is ErrorEvent && e.phase == 'run') runError = e.error;
+                if (e is UsageEvent) spent = spent + e.usage;
+                waits.see(e.toJson());
+                emit(SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)));
+              },
             ),
           );
           if (result.stopped) throw AbortError('The subagent was aborted');

@@ -5,7 +5,11 @@
 import 'dart:async';
 
 class RunCaller {
-  const RunCaller({this.sessionId, this.holdForTurn, this.runKey});
+  const RunCaller({this.sessionId, this.holdForTurn, this.runKey, this.sessionLocks = const []});
+
+  /// The session locks the callers hold: a run never waits for one of them - its holder waits
+  /// for this run.
+  final List<String> sessionLocks;
 
   /// Which of the runs the host started this is: one object for the run and everything under it.
   /// What a connection that takes one call at a time tells runs apart by.
