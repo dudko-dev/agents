@@ -113,7 +113,7 @@ import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
 import { openInStudio } from './open-in-studio.ts'
 import { appearanceSkin, appearanceTheme, useAppearance } from './appearance.ts'
-import { ChooseModelsNote } from './ModelsInUseNote.tsx'
+import { ChooseModelsNote, UnreadModelsNote } from './ModelsInUseNote.tsx'
 
 // The graph sheet of an Orchestrator run: a chunk of its own, loaded when a graph is opened.
 const GraphView = lazy(() => import('./GraphView.tsx'))
@@ -1450,6 +1450,7 @@ export const ChatScreen = ({
             {HostBar && <HostBar />}
             {/* Why nothing can be sent: the chat's server waits for its models to be chosen. */}
             {!picks && <ChooseModelsNote provider={operator} onChoose={onChooseModels} bar />}
+            {!picks && <UnreadModelsNote provider={operator} />}
             <ScanReadingLine readings={readings} />
             <FitLine fit={fit} />
             {picking && (

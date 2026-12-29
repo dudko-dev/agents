@@ -412,7 +412,11 @@ export const App = ({
       if (document.visibilityState === 'visible') modelsStore.refreshOld()
     }
     document.addEventListener('visibilitychange', seen)
-    return () => document.removeEventListener('visibilitychange', seen)
+    window.addEventListener('online', seen)
+    return () => {
+      document.removeEventListener('visibilitychange', seen)
+      window.removeEventListener('online', seen)
+    }
   }, [])
   // A role's model (Settings → Models): written with the other choices - the first change since
   // version 4 writes down the earlier ones too.

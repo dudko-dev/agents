@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { choiceProblem, type ChoiceProblem } from '../models/in-use.ts'
 import { useModels } from '../models/store.ts'
+import { errorMessageKey } from '../providers/errors.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isOwnEndpoint, type ProviderId } from '../providers/types.ts'
 
@@ -57,6 +58,37 @@ const ServerNote = ({ provider, onChoose, bar = false }: Props) => {
       <p>{problemText(t, provider, choice.problem, choice.total)}</p>
       <button type="button" className="btn btn--small" onClick={() => onChoose(provider)}>
         {t('use.choose')}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * In the chat: the provider's models could not be read, so nothing can answer - why, and a button
+ * that reads them now. Nothing is said while the app is about to try again by itself.
+ */
+export const UnreadModelsNote = ({ provider }: { provider: ProviderId }) => {
+  const { t } = useI18n()
+  const { error, again, refreshing, refresh } = useModels(provider)
+  if (!error || again) return null
+  return (
+    <div
+      className="notice notice--bar choose"
+      role="status"
+      data-testid="unread-models"
+      data-provider={provider}
+    >
+      <p>
+        {PROVIDERS[provider].label}: {t(errorMessageKey(error.code), error.detail)}
+      </p>
+      <button
+        type="button"
+        className="btn btn--small"
+        disabled={refreshing}
+        aria-busy={refreshing}
+        onClick={() => void refresh()}
+      >
+        {t('tiers.refresh')}
       </button>
     </div>
   )
