@@ -1,7 +1,7 @@
 // node --test .github/scripts/release-deps.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { withPublishedDeps } from './release-deps.mjs'
+import { withKnownNames, withPublishedDeps } from './release-deps.mjs'
 
 const ws = (...pkgs) => new Map(pkgs.map((p) => [p.name, p]))
 const ui = { name: '@x/ui', version: '0.0.1' }
@@ -116,7 +116,12 @@ test('guard: a dependency on npm whose source changed since that version holds t
 
 test('guard: anything but a plain true from isCurrent holds the dependant back', () => {
   for (const answer of [false, '', undefined, 'no release tag', 1]) {
-    const r = withPublishedDeps([entry(react)], ws(ui, react, core), () => true, () => answer)
+    const r = withPublishedDeps(
+      [entry(react)],
+      ws(ui, react, core),
+      () => true,
+      () => answer,
+    )
     assert.deepEqual(r.publish, [], String(answer))
     assert.equal(r.held[0].stale.length, 1, String(answer))
   }
@@ -136,4 +141,11 @@ test('the source is compared only for a dependency on npm (one not there is reas
 
 test('guard: the source check cannot be left out', () => {
   assert.throws(() => withPublishedDeps([entry(react)], ws(ui, react, core), () => true), TypeError)
+})
+
+test('a package whose name npm does not have yet is held back, the others still go', () => {
+  const todo = [entry(ui), entry(core)]
+  const r = withKnownNames(todo, (name) => name !== core.name)
+  assert.deepEqual(r.publish, [entry(ui)])
+  assert.deepEqual(r.unborn, [entry(core)])
 })
