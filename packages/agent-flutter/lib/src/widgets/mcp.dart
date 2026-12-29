@@ -652,6 +652,10 @@ class _McpSwitchRow extends StatelessWidget {
   }
 }
 
+/// An address and a name an "add a server" form opens with - what an assistant offered
+/// (`connect_mcp_server`). Nothing else is ever filled in: a key is typed by the person.
+typedef McpPrefill = ({String url, String name});
+
 /// The person's MCP servers: each with its state, tools and a rule per tool; add one (a name,
 /// an https address, the protocol, no authorization / a header kept in the vault / OAuth).
 class McpServersPanel extends StatefulWidget {
@@ -663,6 +667,8 @@ class McpServersPanel extends StatefulWidget {
     this.offerApps = false,
     this.lead = const [],
     this.builtIn,
+    this.prefill,
+    this.onPrefillUsed,
   });
   final McpServers servers;
   final bool showAdd;
@@ -682,6 +688,11 @@ class McpServersPanel extends StatefulWidget {
   /// settings" card ([HostSettingsCard]). Not a server: it is in no count and in no backup.
   final Widget? builtIn;
 
+  /// Open the form with this address, before the servers (it is what the person came for), ready
+  /// for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
+  final McpPrefill? prefill;
+  final VoidCallback? onPrefillUsed;
+
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
 }
@@ -689,6 +700,43 @@ class McpServersPanel extends StatefulWidget {
 class _McpServersPanelState extends State<McpServersPanel> {
   /// "Add a server" pressed: the form is open, with its Cancel (closed at first, as the app's).
   bool _adding = false;
+
+  /// The address the form was opened with, while it is open.
+  McpPrefill? _prefill;
+
+  @override
+  void initState() {
+    super.initState();
+    _takePrefill();
+  }
+
+  @override
+  void didUpdateWidget(McpServersPanel old) {
+    super.didUpdateWidget(old);
+    if (widget.prefill != old.prefill) _takePrefill();
+  }
+
+  void _takePrefill() {
+    final offered = widget.prefill;
+    if (offered == null || !widget.showAdd) return;
+    _prefill = offered;
+    _adding = true;
+    // After the frame: the host may set its own state.
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onPrefillUsed?.call());
+  }
+
+  Widget _form() => McpServerForm(
+    // Keyed: it stays the same form while a server appears above it; another address is
+    // another form.
+    key: ValueKey(_prefill == null ? 'mcp-form' : 'mcp-form-${_prefill!.url}'),
+    servers: widget.servers,
+    offerApps: widget.offerApps,
+    initial: _prefill,
+    onDone: () => setState(() {
+      _adding = false;
+      _prefill = null;
+    }),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -719,6 +767,12 @@ class _McpServersPanelState extends State<McpServersPanel> {
               padding: const EdgeInsets.only(bottom: 10),
               child: builtIn,
             ),
+          if (formOpen && _prefill != null)
+            Padding(
+              key: const ValueKey('mcp-offered'),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _form(),
+            ),
           if (list.isEmpty) ...[
             Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
             SizedBox(height: t.gap(10)),
@@ -731,15 +785,9 @@ class _McpServersPanelState extends State<McpServersPanel> {
               padding: const EdgeInsets.only(bottom: 10),
               child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
             ),
-          if (formOpen)
-            McpServerForm(
-              // Keyed: it stays the same form while a server appears above it.
-              key: const ValueKey('mcp-form'),
-              servers: widget.servers,
-              offerApps: widget.offerApps,
-              onDone: () => setState(() => _adding = false),
-            )
-          else if (widget.showAdd)
+          if (formOpen && _prefill == null)
+            _form()
+          else if (widget.showAdd && !formOpen)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: ChatButton(
@@ -993,8 +1041,18 @@ class _ToolRow extends StatelessWidget {
 /// The form that adds a server. A header's value goes straight to the vault (`McpServers.add`)
 /// and is cleared from the form when saved.
 class McpServerForm extends StatefulWidget {
-  const McpServerForm({super.key, required this.servers, this.offerApps = false, this.onDone});
+  const McpServerForm({
+    super.key,
+    required this.servers,
+    this.offerApps = false,
+    this.initial,
+    this.onDone,
+  });
   final McpServers servers;
+
+  /// An address and a name to start with. The form then asks for a key in a header - it is what
+  /// the server wanted -, the field focused; the person can change everything.
+  final McpPrefill? initial;
 
   /// Offer the switch of the server's MCP Apps (off by default).
   final bool offerApps;
@@ -1018,6 +1076,16 @@ class _McpServerFormState extends State<McpServerForm> {
   bool _skillsDynamic = false;
   bool _apps = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial == null) return;
+    _url.text = initial.url;
+    _name.text = initial.name;
+    _auth = McpAuthKind.headers;
+  }
 
   @override
   void dispose() {
@@ -1163,6 +1231,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 fontSize: 16,
                 key: const ValueKey('mcp-header-value'),
                 controller: _value,
+                autofocus: widget.initial != null,
                 obscureText: true,
                 semanticLabel: l.t('mcpHeaderValue'),
               ),

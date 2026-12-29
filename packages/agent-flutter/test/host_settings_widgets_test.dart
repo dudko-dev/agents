@@ -597,6 +597,84 @@ void main() {
     expect(servers.servers.map((s) => s.spec.name), ['App_settings_2']);
   });
 
+  testWidgets('an address offered to the panel opens the form with it, ready for a key: nothing is '
+      'added, the built-in card stays first', (tester) async {
+    final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
+    addTearDown(servers.dispose);
+    for (var i = 0; i < 6; i++) {
+      await servers.add(McpServerSpec(name: 's$i', url: 'https://s$i.example/mcp', enabled: false));
+    }
+    var used = 0;
+    McpPrefill? offered = (url: _server, name: 'team');
+    late StateSetter redraw;
+    await _pump(
+      tester,
+      StatefulBuilder(
+        builder: (context, set) {
+          redraw = set;
+          return McpServersPanel(
+            servers: servers,
+            builtIn: const Text('built in'),
+            prefill: offered,
+            onPrefillUsed: () {
+              used++;
+              set(() => offered = null);
+            },
+          );
+        },
+      ),
+      // Tall: every card is built, so their order can be read.
+      size: const Size(390, 2400),
+    );
+    await tester.pumpAndSettle();
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(find.text('built in')), lessThan(top(find.byKey(const ValueKey('mcp-add')))));
+    expect(
+      top(find.byKey(const ValueKey('mcp-add'))),
+      lessThan(top(find.byKey(const ValueKey('mcp-server-s0')))),
+    );
+    String field(String key) => tester
+        .widget<EditableText>(
+          find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+    expect(used, 1);
+    expect(field('mcp-url'), _server);
+    expect(field('mcp-name'), 'team');
+    expect(field('mcp-header-value'), '');
+    final value = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('mcp-header-value')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(value.focusNode.hasFocus, isTrue);
+    expect(servers.servers, hasLength(6));
+    expect(find.byKey(const ValueKey('mcp-add-open')), findsNothing);
+
+    // Another address while it is open: another form, with that one.
+    redraw(() => offered = (url: 'https://other.example/mcp', name: 'other'));
+    await tester.pumpAndSettle();
+    expect(field('mcp-url'), 'https://other.example/mcp');
+    expect(used, 2);
+
+    final cancel = find.byKey(const ValueKey('mcp-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mcp-add')), findsNothing);
+    expect(servers.servers, hasLength(6));
+
+    // Opened by hand afterwards, the form is empty.
+    final open = find.byKey(const ValueKey('mcp-add-open'));
+    await tester.scrollUntilVisible(open, 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('mcp-url')));
+    expect(field('mcp-url'), '');
+  });
+
   test(
     'the core writes an address as the MCP Apps here do: a host in another script as punycode',
     () {

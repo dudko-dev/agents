@@ -415,6 +415,11 @@ McpServersPanel(
 )
 ```
 
+- **An action that needs a key** opens your form instead: `McpServersPanel(prefill: (url: url,
+  name: name), onPrefillUsed: ...)` opens "Add a server" with the address filled in and the header's
+  value focused. The person types the key; nothing else is filled in and nothing is added until
+  they save.
+
 Leave the tools out of the agent's config while the switch is off, and nothing of the feature is in
 any request. The card and the line arrive with the chat's motion and stand still where the system
 asks for reduced motion.

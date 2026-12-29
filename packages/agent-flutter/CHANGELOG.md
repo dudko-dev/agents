@@ -9,7 +9,8 @@
   draws each change under its answer with "Undo" (`HostChangeNote`; `showHostChanges: false` hides
   them). `HostSettingsCard` is the built-in "App settings" card - a switch, and each tool "Ask
   every time" or "Off" - and `McpServersPanel(builtIn:)` draws it first, before the person's
-  servers.
+  servers. `McpServersPanel(prefill:, onPrefillUsed:)` / `McpServerForm(initial:)` open the form
+  with an address an action offered, ready for the person's key (`McpPrefill`).
 - `McpServers` keeps the names `app_settings`, `get_app_settings`, `set_app_setting` and
   `run_app_action` for the app (`isReservedServerName`, whatever the case or the separators): a new
   server is not given one; a saved one keeps the name it has.
