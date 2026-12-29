@@ -370,7 +370,7 @@ const useMenuPlacement = (
   const [style, setStyle] = useState<CSSProperties>()
   useIsoLayoutEffect(() => {
     if (!open) return
-    let across: Pick<CSSProperties, 'left' | 'right' | 'width'> | undefined
+    let across: Pick<CSSProperties, 'left' | 'right' | 'width' | 'maxWidth'> | undefined
     const place = () => {
       const el = anchor.current
       if (!el) return
@@ -380,20 +380,31 @@ const useMenuPlacement = (
       const above = r.top - 8
       const below = vh - r.bottom - 8
       const up = above >= 240 || above >= below
+      // Inside the window's safe area too: a notch or a home bar takes a part of it.
+      const inset = (side: 'top' | 'right' | 'bottom' | 'left') =>
+        `env(safe-area-inset-${side}, 0px)`
       const s: CSSProperties = {
-        maxHeight: Math.max(120, (up ? above : below) - 6),
+        maxHeight: `max(120px, calc(${(up ? above : below) - 6}px - ${inset(up ? 'top' : 'bottom')}))`,
         top: up ? 'auto' : r.bottom + 6,
         bottom: up ? vh - r.top + 6 : 'auto',
-        maxWidth: vw - 16,
+        maxWidth: `calc(${vw - 16}px - ${inset('left')} - ${inset('right')})`,
       }
       if (!across) {
         if (align === 'stretch')
-          across = { left: Math.max(8, r.left), width: Math.min(r.width, vw - 16) }
-        else if (align === 'right') across = { left: 'auto', right: Math.max(8, vw - r.right) }
+          across = {
+            left: `max(${Math.max(8, r.left)}px, ${inset('left')})`,
+            width: Math.min(r.width, vw - 16),
+          }
+        else if (align === 'right')
+          across = { left: 'auto', right: `max(${Math.max(8, vw - r.right)}px, ${inset('right')})` }
         else {
           // By the menu's own width: a wide one does not leave the window either.
           const width = el.querySelector<HTMLElement>('.awr-menu')?.offsetWidth || 240
-          across = { left: Math.max(8, Math.min(r.left, vw - Math.min(width, vw - 16) - 8)) }
+          const last = vw - Math.min(width, vw - 16) - 8
+          const left = `max(8px, ${inset('left')}, min(${r.left}px, calc(${last}px - ${inset('right')})))`
+          // Where it goes it may be given more room than where it was measured: it stays
+          // inside the window from there too.
+          across = { left, maxWidth: `calc(${vw}px - ${left} - max(8px, ${inset('right')}))` }
         }
       }
       setStyle({ ...s, ...across })
@@ -638,16 +649,7 @@ export const AgentComposer = ({
     ro.observe(el)
     return () => ro.disconnect()
   }, [compactWidth])
-  // The model chip's `shortLabel` goes in only when the full label is cut: measured with the
-  // full one in place, again whenever the width or the label changes (before the browser paints).
   const chipLabelRef = useRef<HTMLSpanElement>(null)
-  const [chipShort, setChipShort] = useState(false)
-  useLayoutEffect(() => setChipShort(false), [barWidth, model?.label, model?.shortLabel])
-  useLayoutEffect(() => {
-    const el = chipLabelRef.current
-    if (chipShort || !el || !model?.shortLabel) return
-    if (el.scrollWidth > el.clientWidth + 1) setChipShort(true)
-  })
   const fileRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const counterId = useId()
@@ -1682,6 +1684,31 @@ export const AgentComposer = ({
   const thinkingLabel = thinking
     ? (thinkingOptions.find((o) => o.id === thinking.value)?.label ?? thinking.value)
     : undefined
+  // The model chip keeps its name. When it would be cut, the rest of the toolbar gives way, a
+  // step at a time, before the browser paints: its `shortLabel`, then the words beside it (as on
+  // a narrow bar), then the run's clock, then the commands button (typing "/" opens its list).
+  // Measured again whenever the width or the words change.
+  const [squeeze, setSqueeze] = useState(0)
+  useLayoutEffect(
+    () => setSqueeze(0),
+    [
+      barWidth,
+      model?.label,
+      model?.shortLabel,
+      thinkingLabel,
+      MODE_CHIP[agent.approvalMode].label,
+      L.agents(runningAgents.length),
+      busy,
+      elapsed === undefined,
+    ],
+  )
+  useLayoutEffect(() => {
+    const el = chipLabelRef.current
+    if (!el || squeeze >= 4 || el.scrollWidth <= el.clientWidth + 1) return
+    setSqueeze(squeeze === 0 && !model?.shortLabel ? 2 : squeeze + 1)
+  })
+  const chipShort = squeeze >= 1
+  const tight = compactBar || squeeze >= 2
   // While the agent starts, a send is accepted (and remembered): the button takes the click.
   const canSend =
     (ready || starting) && !recordingOn && !saving && (text.trim().length > 0 || pending.length > 0)
@@ -1694,7 +1721,7 @@ export const AgentComposer = ({
         {agent.queued.map((q) => (
           <div key={q.id} className="awr-queued__item" role="status">
             <ClockIcon size={13} className="awr-queued__icon" />
-            <span className="awr-queued__text" title={q.text}>
+            <span className="awr-queued__text" dir="auto" title={q.text}>
               {q.text}
             </span>
             {q.origin === 'another-tab' && (
@@ -1731,7 +1758,7 @@ export const AgentComposer = ({
       className={[
         'awr-composer2',
         dragging ? 'is-dragging' : '',
-        compactBar ? 'awr-composer2--compact' : '',
+        tight ? 'awr-composer2--compact' : '',
         className,
       ]
         .filter(Boolean)
@@ -1932,6 +1959,8 @@ export const AgentComposer = ({
           ref={inputRef}
           className="awr-composer2__input"
           value={text}
+          // Its own text's direction once there is some; the page's while it is empty.
+          dir={text ? 'auto' : undefined}
           onChange={(e) => onBoxChange(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
@@ -2018,7 +2047,7 @@ export const AgentComposer = ({
         </div>
       )}
 
-      <div className="awr-toolbar">
+      <div className={squeeze >= 4 ? 'awr-toolbar awr-toolbar--tight' : 'awr-toolbar'}>
         {attachments !== false && (
           <>
             <button
@@ -2057,7 +2086,8 @@ export const AgentComposer = ({
             />
           </>
         )}
-        {showCommands && allCommands.length > 0 && (
+        {/* The tightest bar gives up the commands button: typing "/" opens the same list. */}
+        {showCommands && allCommands.length > 0 && squeeze < 4 && (
           <button
             type="button"
             className={`awr-iconbtn${menu === 'commands' ? ' is-on' : ''}`}
@@ -2071,14 +2101,14 @@ export const AgentComposer = ({
         {toolbarExtra}
         {/* On a narrow bar (a phone) the last run's time gives way when idle - each answer
             shows its own - so the model chip keeps its words; the running clock stays. */}
-        {showTimer && elapsed !== undefined && (busy || !compactBar) && (
+        {showTimer && elapsed !== undefined && (busy || !tight) && squeeze < 3 && (
           <span className="awr-tchip" title={busy ? L.timerRunning : L.timerLast}>
             <ClockIcon size={14} /> {formatElapsed(elapsed)}
           </span>
         )}
         {/* On a narrow bar (a phone) the chip shows once the run has agents: there its room is the
             model chip's words, and an empty menu tells nothing. */}
-        {showAgents && (!compactBar || agent.subagents.length > 0 || Boolean(agent.graph)) && (
+        {showAgents && (!tight || agent.subagents.length > 0 || Boolean(agent.graph)) && (
           <span
             className="awr-popwrap awr-popwrap--agents"
             ref={agentsRef}
@@ -2092,7 +2122,7 @@ export const AgentComposer = ({
           >
             <button
               type="button"
-              className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}${compactBar ? ' awr-agents--compact' : ''}`}
+              className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}${tight ? ' awr-agents--compact' : ''}`}
               title={L.agentsTitle}
               aria-label={`${L.agentsTitle}: ${L.agents(runningAgents.length)}`}
               aria-haspopup="dialog"
@@ -2101,11 +2131,11 @@ export const AgentComposer = ({
             >
               {/* On a narrow bar (a phone) an idle chip is its icon alone: the model chip keeps
                   its words. While agents run: the pulsing dot and their count. */}
-              {(!compactBar || runningAgents.length > 0) && (
+              {(!tight || runningAgents.length > 0) && (
                 <span className="awr-agents__dot" aria-hidden="true" />
               )}
               <BotIcon size={14} />
-              {compactBar ? (
+              {tight ? (
                 runningAgents.length > 0 && <span aria-hidden="true">{runningAgents.length}</span>
               ) : (
                 <span aria-hidden="true"> {L.agents(runningAgents.length)}</span>
@@ -2167,9 +2197,7 @@ export const AgentComposer = ({
               <span className="awr-tchip__label" ref={chipLabelRef}>
                 {model ? (chipShort && model.shortLabel) || model.label : L.thinking}
               </span>
-              {thinkingLabel && !compactBar && (
-                <span className="awr-tchip__sub">{thinkingLabel}</span>
-              )}
+              {thinkingLabel && !tight && <span className="awr-tchip__sub">{thinkingLabel}</span>}
             </button>
             {menu === 'model' && (
               <div
@@ -2274,7 +2302,7 @@ export const AgentComposer = ({
               aria-label={`${L.toolConsent}: ${MODE_CHIP[agent.approvalMode].label}`}
             >
               <ModeIcon mode={agent.approvalMode} />
-              {!compactBar && ` ${MODE_CHIP[agent.approvalMode].label}`}
+              {!tight && ` ${MODE_CHIP[agent.approvalMode].label}`}
             </button>
             {menu === 'mode' && (
               <div

@@ -5,6 +5,10 @@
 
 ### :bug: Fixes
 - **The chat's header keeps its buttons in a narrow or low window**: `<UsageBadge>` draws each part of its line as an element of its own (`awr-usage__tokens`, `awr-usage__part`), so that a tight header leaves out the last ones whole (with the styles of this `@dudko.dev/agent-web-ui`). Its text and its tooltip are the same
+- **A low chat keeps the header and Send on the screen**: `<AgentChat>` takes `awr-chat--short` under 430 px of its own height and `awr-chat--tiny` under 240 px (with the styles of this `@dudko.dev/agent-web-ui`)
+- **The model's chip keeps its name** on a narrow bar: the other chips give way first, then the run's clock and the "/" button
+- The composer's menus stay inside a notch's safe area
+- `dir="auto"` on messages, Markdown answers, waiting messages and the message box
 
 # 1.13.1 / 2026-12-29
 

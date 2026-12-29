@@ -1708,7 +1708,9 @@ button.awr-pvisit__file {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  /* Clear of a notch and a home bar. */
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px))
+    max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   background: rgb(15 17 21 / 0.4);
   color: var(--awr-fg, #111);
   font-family: var(--awr-font, system-ui, sans-serif);
@@ -2100,7 +2102,9 @@ button.awr-pvisit__file {
 }
 @media (max-width: 760px) {
   .awr-graph {
-    padding: 0;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: var(--awr-bg, #fff);
   }
   .awr-graph__panel {
     width: 100%;

@@ -5,6 +5,12 @@
 
 ### :bug: Fixes
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
+- **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)
+- A file deep in the folders keeps its name readable
+- On a phone with a notch the graph window stays inside the safe area
+- The model's chip never lies over the chip beside it
+- Each message and paragraph reads in its own text's direction (Arabic and Hebrew beside English)
+- On a touch screen the icon buttons take 44 px
 
 # 1.15.1 / 2026-12-29
 

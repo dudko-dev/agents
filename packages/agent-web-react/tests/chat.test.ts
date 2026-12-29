@@ -430,7 +430,8 @@ test('MessageList: a run stopped before it wrote anything shows the answerStoppe
     stopped: true,
     ...over,
   })
-  const bubble = (out: string) => /<div class="awr-msg__bubble">([\s\S]*?)<\/div>/.exec(out)?.[1]
+  const bubble = (out: string) =>
+    /<div class="awr-msg__bubble"[^>]*>([\s\S]*?)<\/div>/.exec(out)?.[1]
   const out = html(createElement(MessageList, { messages: [stopped()] }))
   assert.equal(bubble(out), '<span class="awr-msg__stopped">Stopped.</span>')
   const relabelled = html(
