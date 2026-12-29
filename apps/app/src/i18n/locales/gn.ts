@@ -531,6 +531,7 @@ const gn: Catalog = {
   'set.connected': 'Ojoajúma',
   'set.connect': 'Embojoaju',
   'set.recheck': 'Ehechajey clave',
+  'set.replaceKey': 'Emoambue clave',
   'set.keyOk': 'Clave omba’apo.',
   'set.remove': 'Enohẽ clave',
   'set.removeConfirm': '¿Renohẽtapa {provider} clave ko aparato-gui?',

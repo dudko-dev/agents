@@ -544,6 +544,7 @@ const el: Catalog = {
   'set.connected': 'Συνδεδεμένος',
   'set.connect': 'Σύνδεση',
   'set.recheck': 'Έλεγχος κλειδιού',
+  'set.replaceKey': 'Αντικατάσταση κλειδιού',
   'set.keyOk': 'Το κλειδί λειτουργεί.',
   'set.remove': 'Αφαίρεση κλειδιού',
   'set.removeConfirm': 'Να αφαιρεθεί το κλειδί για {provider} από αυτή τη συσκευή;',

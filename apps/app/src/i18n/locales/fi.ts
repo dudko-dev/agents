@@ -534,6 +534,7 @@ const fi: Catalog = {
   'set.connected': 'Yhdistetty',
   'set.connect': 'Yhdistä',
   'set.recheck': 'Tarkista avain',
+  'set.replaceKey': 'Vaihda avain',
   'set.keyOk': 'Avain toimii.',
   'set.remove': 'Poista avain',
   'set.removeConfirm': 'Poistetaanko tarjoajan {provider} avain tältä laitteelta?',

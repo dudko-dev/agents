@@ -526,6 +526,7 @@ const tr: Catalog = {
   'set.connected': 'Bağlı',
   'set.connect': 'Bağla',
   'set.recheck': 'Anahtarı denetle',
+  'set.replaceKey': 'Anahtarı değiştir',
   'set.keyOk': 'Anahtar çalışıyor.',
   'set.remove': 'Anahtarı kaldır',
   'set.removeConfirm': '{provider} anahtarı bu cihazdan kaldırılsın mı?',

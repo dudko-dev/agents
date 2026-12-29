@@ -546,6 +546,7 @@ const ptBR: Catalog = {
   'set.connected': 'Conectado',
   'set.connect': 'Conectar',
   'set.recheck': 'Verificar a chave',
+  'set.replaceKey': 'Trocar a chave',
   'set.keyOk': 'A chave funciona.',
   'set.remove': 'Remover a chave',
   'set.removeConfirm': 'Remover a chave de {provider} deste dispositivo?',

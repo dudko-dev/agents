@@ -538,6 +538,7 @@ const bg: Catalog = {
   'set.connected': 'Свързан',
   'set.connect': 'Свържи',
   'set.recheck': 'Провери ключа',
+  'set.replaceKey': 'Замени ключа',
   'set.keyOk': 'Ключът работи.',
   'set.remove': 'Премахни ключа',
   'set.removeConfirm': 'Да се премахне ли ключът за {provider} от това устройство?',

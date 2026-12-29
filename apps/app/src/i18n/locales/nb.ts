@@ -532,6 +532,7 @@ const nb: Catalog = {
   'set.connected': 'Tilkoblet',
   'set.connect': 'Koble til',
   'set.recheck': 'Sjekk nøkkelen',
+  'set.replaceKey': 'Bytt ut nøkkelen',
   'set.keyOk': 'Nøkkelen virker.',
   'set.remove': 'Fjern nøkkelen',
   'set.removeConfirm': 'Fjerne nøkkelen for {provider} fra denne enheten?',

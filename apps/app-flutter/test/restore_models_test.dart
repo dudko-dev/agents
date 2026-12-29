@@ -302,6 +302,29 @@ void main() {
     expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
   });
 
+  testWidgets('delete everything: a keychain that goes on refusing is told with its own words', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final vault = _Refusing();
+    final again = Harness(h.db, vault);
+    await again.keys.saveKey(ref: 'google', providerType: 'google', apiKey: 'not-a-key');
+    await pumpApp(tester, again);
+    await openSettings(tester, 'app');
+    vault.refusals = 1000;
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('Bad state: busy'), findsOneWidget);
+    // Asked again, and it goes this time.
+    vault.refusals = 0;
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    expect(vault.raw, isEmpty);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+  });
+
   test('the role choices are in the settings: what is not a choice is left out', () {
     final settings = withRoleSettings(
       {

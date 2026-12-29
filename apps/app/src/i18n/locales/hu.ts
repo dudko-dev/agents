@@ -538,6 +538,7 @@ const hu: Catalog = {
   'set.connected': 'Csatlakoztatva',
   'set.connect': 'Csatlakozás',
   'set.recheck': 'Kulcs ellenőrzése',
+  'set.replaceKey': 'Kulcs cseréje',
   'set.keyOk': 'A kulcs működik.',
   'set.remove': 'Kulcs eltávolítása',
   'set.removeConfirm': 'Eltávolítja a(z) {provider} kulcsát erről az eszközről?',

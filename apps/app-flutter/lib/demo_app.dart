@@ -3397,39 +3397,41 @@ class DemoAppState extends State<DemoApp> {
       // Judged by the sweep too.
     }
     // Whatever else either vault holds, a record that could not be read among it.
+    final keys = await _emptied(_deps.vault);
+    final mcp = await _emptied(_deps.mcp.vault);
     final left = [
-      if (!await _emptied(_deps.vault)) tr('fl.delete.leftKeys'),
-      if (!await _emptied(_deps.mcp.vault)) tr('fl.delete.leftMcp'),
+      if (keys != null) tr('fl.delete.leftKeys'),
+      if (mcp != null) tr('fl.delete.leftMcp'),
     ];
-    if (left.isNotEmpty) throw _SecretsLeft(left.join(', '));
+    if (left.isNotEmpty) throw _SecretsLeft(left.join(', '), (keys ?? mcp)!);
   }
 
-  /// False when something of [vault] could not be listed or removed, after a few tries: a
-  /// keychain may refuse for a moment.
-  static Future<bool> _emptied(SecretVault vault) async {
+  /// Why something of [vault] could not be listed or removed, after a few tries (a keychain may
+  /// refuse for a moment); null: nothing is left.
+  static Future<Object?> _emptied(SecretVault vault) async {
     for (var left = 3; ; left--) {
-      if (await _empty(vault)) return true;
-      if (left == 0) return false;
+      final cause = await _empty(vault);
+      if (cause == null || left == 0) return cause;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }
 
-  static Future<bool> _empty(SecretVault vault) async {
-    var all = true;
+  static Future<Object?> _empty(SecretVault vault) async {
+    Object? cause;
     try {
       for (final id in await vault.listSecretIds()) {
         try {
           await vault.deleteSecret(id);
         } catch (e) {
           developer.log('A secret could not be removed: $e', name: 'vault');
-          all = false;
+          cause = e;
         }
       }
     } catch (e) {
       developer.log('The secrets could not be listed: $e', name: 'vault');
-      return false;
+      return e;
     }
-    return all;
+    return cause;
   }
 
   /// The page after everything was deleted: every store read again (empty), the settings back to
@@ -5004,10 +5006,17 @@ class _ScreenRoute extends PageRoute<void> {
 
 /// Secrets "Delete everything" could not remove: [what] is still on this device.
 class _SecretsLeft implements Exception {
-  const _SecretsLeft(this.what);
+  const _SecretsLeft(this.what, this.cause);
   final String what;
+
+  /// What the system's store of secrets said: never a secret, only its error.
+  final Object cause;
   @override
-  String toString() => tr('fl.delete.left', {'what': what});
+  String toString() {
+    final said = '$cause';
+    return '${tr('fl.delete.left', {'what': what})} '
+        '(${said.length > 200 ? '${said.substring(0, 200)}…' : said})';
+  }
 }
 
 /// Calls [run] when it is first shown with [enabled] true, and each time [enabled] turns true

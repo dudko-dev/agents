@@ -547,6 +547,7 @@ const es: Catalog = {
   'set.connected': 'Conectado',
   'set.connect': 'Conectar',
   'set.recheck': 'Comprobar la clave',
+  'set.replaceKey': 'Cambiar la clave',
   'set.keyOk': 'La clave funciona.',
   'set.remove': 'Quitar la clave',
   'set.removeConfirm': '¿Quitar la clave de {provider} de este dispositivo?',

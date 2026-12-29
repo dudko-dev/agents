@@ -539,6 +539,7 @@ const nl: Catalog = {
   'set.connected': 'Gekoppeld',
   'set.connect': 'Koppelen',
   'set.recheck': 'Sleutel controleren',
+  'set.replaceKey': 'Sleutel vervangen',
   'set.keyOk': 'De sleutel werkt.',
   'set.remove': 'Sleutel verwijderen',
   'set.removeConfirm': 'De sleutel voor {provider} van dit apparaat verwijderen?',
