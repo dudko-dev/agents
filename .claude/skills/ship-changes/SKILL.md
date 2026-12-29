@@ -61,7 +61,9 @@ hour, it goes in alone.
 
    It runs the gate on the combined tree here, because two green pull requests can break each
    other (a test that names a line another one changed, a generated file), and pushes the branch
-   only when the gate is green; else it names what failed. Then open one draft pull request with
+   only when the gate is green; else it names what failed. The gate leaves out the Flutter tests
+   and the browsers, so the script refuses a pull request whose `CI result` is not green at that
+   very commit: a cancelled or missing run is not a pass. Then open one draft pull request with
    the body it printed (the command is printed too).
 5. **Watch** it (below).
 6. Green: **Rebase and merge**, so each task stays its own commit. Never squash a batch.
