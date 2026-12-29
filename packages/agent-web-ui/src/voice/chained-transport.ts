@@ -64,6 +64,8 @@ export interface ChainedTransportOptions extends Pick<
 const RENEW_MS = 2000
 /** A recording has the beginning of an utterance when it runs this long before: detectors are late. */
 const ONSET_MS = 300
+/** One that runs less than this before it may lack its first word: detectors and recorders are late. */
+const WHOLE_MS = 100
 
 interface Take {
   recording: Promise<Recording>
@@ -244,7 +246,8 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       /** Sound before this must not be read with an utterance that began after it. */
       let clean = -Infinity
       let utterance:
-        { id: string; take?: Take; over: boolean; turn?: Turn; bargedIn: boolean } | undefined
+        | { id: string; at: number; take?: Take; over: boolean; turn?: Turn; bargedIn: boolean }
+        | undefined
       /** Recognition in order: the second utterance never answers before the first. */
       let reading: Promise<void> = Promise.resolve()
 
@@ -292,8 +295,13 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         )
       }
 
-      const read = async (id: string, audio: Promise<RecordedAudio> | undefined) => {
+      const read = async (
+        id: string,
+        audio: Promise<RecordedAudio> | undefined,
+        clipped: boolean,
+      ) => {
         let text = ''
+        let incomplete = clipped || !audio
         try {
           const recorded = await audio
           if (recorded && !closed() && recorded.blob.size > 0)
@@ -301,8 +309,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         } catch (err) {
           if (!closed()) handlers.onError(err, { fatal: false })
           text = ''
+          incomplete = true
         }
-        if (!closed()) handlers.onTranscript(id, text)
+        if (!closed()) handlers.onTranscript(id, text, { incomplete })
       }
 
       const begin = (agoMs: number) => {
@@ -311,6 +320,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         drop(takes.filter((t) => t !== take))
         utterance = {
           id: `utterance-${++ids}`,
+          at,
           take,
           // Others in a call are not the agent's echo: they are always heard.
           over: source === 'owner' && queue.interruptible,
@@ -322,13 +332,15 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       }
 
       const finish = (durationMs: number) => {
-        const { id, take, over, turn: under, bargedIn } = utterance!
+        const { id, at, take, over, turn: under, bargedIn } = utterance!
         // Said under the agent's voice and too short to stop it - its echo, an "uh-huh": not a
         // question, also when the sentence it was said under has ended since. Not so when it did
         // stop the agent, went on for long, or the answer is over.
         const goesOn = under ? turn === under : queue.pending
         const ignored =
           over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
+        // The recording began after the words did, or too close to tell.
+        const clipped = take?.from === undefined || take.from > at - WHOLE_MS
         utterance = undefined
         talking.delete(id)
         start()
@@ -349,7 +361,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         } else drop([take])
         handlers.onUtteranceEnd(id)
         if (ignored) handlers.onTranscript(id, '')
-        else reading = reading.then(() => read(id, audio))
+        else reading = reading.then(() => read(id, audio, clipped))
         queue.kick()
       }
 

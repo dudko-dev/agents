@@ -330,13 +330,13 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
         r.recognizing.add(id)
         update()
       },
-      onTranscript(id, text) {
+      onTranscript(id, text, { incomplete = false } = {}) {
         const source = r.talking.get(id)
         if (!live() || !source) return
         r.talking.delete(id)
         r.recognizing.delete(id)
         const words = text.trim()
-        const forApproval = r.approvals.utteranceEnded(id, words)
+        const forApproval = r.approvals.utteranceEnded(id, words, incomplete)
         if (words) {
           emit({ type: 'user', id, source, text: words, forApproval })
           if (!forApproval && live() && !r.closing) transport.respond({ id, text: words, source })

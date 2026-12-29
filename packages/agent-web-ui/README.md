@@ -469,8 +469,19 @@ rest is still being written.
 `record` starts a recording (default: the device's microphone, one stream for the session). It is
 called often - a new recording for every utterance, and every two seconds of quiet, whose audio is
 thrown away; two run side by side for a moment - so give it clones of one stream: `record: () => startRecording({ getUserMedia: async () => stream.clone() })`, and stop
-the stream itself in your detector's `stop`. Ask for `echoCancellation` on it: without that the
+the stream itself in your detector's `stop`. A detector that opens a stream of its own beside the
+default `record` means two `getUserMedia` calls; with one shared stream there is one. Ask for `echoCancellation` on it: without that the
 agent hears itself and stops.
+
+What to know about it:
+
+- it is about 900 clones and `MediaRecorder` starts per input in a session of 30 minutes. What that
+  costs a phone's battery has not been measured;
+- a recording cannot be cut by time, so the one for what follows the agent's voice starts only when
+  its echo has passed (`echoGuardMs`). Somebody who answers 250-400 ms after the agent can lose the
+  beginning, as much as the recorder needs to start;
+- it is tested in Chromium with a fake microphone. Safari and iOS are untested: two captures of one
+  microphone and two recorders side by side may not work there.
 
 The detector hands over every frame (`{ speech, ms }`) as soon as it is judged. One that works in
 batches or runs behind adds `lagMs`, how long ago the frame ended: without it a "yes" said over a
@@ -514,6 +525,9 @@ accepted only when all of this holds:
 - it began after the agent had finished the question, and at least `echoGuardMs` after the agent
   last made a sound, so neither an echo nor something said earlier can approve;
 - it came from an input with `source: 'owner'`, never from `'other'`;
+- all of it was recorded: when the recorder began after the person did, or the recognition of a
+  later utterance failed, a "no" still refuses and a "yes" has the question asked again ("don't send
+  it" without its first word is "send it");
 - the request is still pending and in time when `read` answers, and the owner is not saying
   something else and has not since ("yes... no, wait");
 - `strict` is satisfied.

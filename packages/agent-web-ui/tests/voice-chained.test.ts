@@ -27,6 +27,7 @@ const fakeInput = (source?: VoiceSource) => {
     failRecord: undefined as Error | undefined,
     stopping: Promise.resolve(),
     cancelled: 0,
+    starting: async () => {},
   }
   const input: VoiceInput = {
     source,
@@ -42,6 +43,7 @@ const fakeInput = (source?: VoiceSource) => {
     record: async (): Promise<Recording> => {
       if (state.failRecord) throw state.failRecord
       state.recordings++
+      await state.starting()
       const mine = { words: [] as string[] }
       running.add(mine)
       let cancelled = false
@@ -649,4 +651,135 @@ test('guard: a reply right after the echo window is read without what the window
     h.session.stop()
     assert.equal((await result).decision, 'deny')
   }
+})
+
+// A recorder that takes `startupMs` to run, and somebody who says "don't send it" word by word.
+const refusal = async (startupMs: number, replyAfterMs: number, lagMs = 0, first?: string) => {
+  const h = setup(
+    {},
+    {
+      approvals: {
+        read: async ({ reply }) =>
+          /don't/.test(reply) ? 'deny' : /send it/.test(reply) ? 'allow' : 'unclear',
+      },
+    },
+  )
+  h.mic.state.starting = () =>
+    new Promise((resolve) => void h.clock.setTimer(() => resolve(), startupMs))
+  const starting = h.session.start()
+  await h.clock.advance(startupMs)
+  await starting
+  const asking = h.session.requestApproval({ id: 'a', question: 'Send the report?' })
+  // The frames of 10 ms; the detector tells of each `lagMs` after it was heard.
+  const late: { speech: boolean; at: number }[] = []
+  const hear = async (speech: boolean, ms: number) => {
+    for (let t = 0; t < ms; t += 10) {
+      await h.clock.advance(10)
+      late.push({ speech, at: h.clock.now() })
+      while (late.length && late[0].at + lagMs <= h.clock.now())
+        h.mic.frame({ speech: late.shift()!.speech, ms: 10, lagMs })
+    }
+  }
+  await hear(false, 1500)
+  await h.audio.end()
+  await hear(false, replyAfterMs)
+  if (first) {
+    await hear(true, 200)
+    h.mic.say(first)
+    // The pause that ends an utterance, and the next one begins at once.
+    await hear(false, 720)
+  }
+  h.mic.say("don't")
+  await hear(true, 200)
+  h.mic.say('send it')
+  await hear(true, 200)
+  await hear(false, 900 + lagMs)
+  const answer = {
+    read: [...h.read],
+    attempt: h.session.getSnapshot().approval?.attempt,
+    allowed: h.of('approval').some((e) => e.decision === 'allow'),
+    denied: h.of('approval').some((e) => e.decision === 'deny'),
+  }
+  h.session.stop()
+  await asking
+  return answer
+}
+
+test(
+  'guard: "don’t send it" without its first word is never a yes',
+  { timeout: 60_000 },
+  async () => {
+    let clipped = 0
+    for (const startupMs of [0, 80, 150, 400])
+      for (const replyAfterMs of [250, 260, 300, 400, 600])
+        for (const lagMs of [0, 600]) {
+          const a = await refusal(startupMs, replyAfterMs, lagMs)
+          const what = JSON.stringify({ startupMs, replyAfterMs, lagMs, ...a })
+          assert.equal(a.allowed, false, what)
+          if (a.read.some((r) => /send it/.test(r) && !/don't/.test(r))) {
+            clipped++
+            assert.equal(a.attempt, 2, `asked again: ${what}`)
+          } else if (/don't/.test(a.read.join())) assert.equal(a.denied, true, what)
+        }
+    assert.ok(clipped > 5, `${clipped} clipped`)
+  },
+)
+
+test('guard: the same for a refusal right after another utterance', async () => {
+  let clipped = 0
+  for (const startupMs of [80, 150, 400])
+    for (const lagMs of [0, 600]) {
+      const a = await refusal(startupMs, 600, lagMs, 'hm')
+      assert.equal(a.allowed, false, JSON.stringify({ startupMs, lagMs, ...a }))
+      if (a.read.includes('send it')) clipped++
+    }
+  assert.ok(clipped > 0)
+})
+
+test('a slow recorder and a reply in good time: a yes allows at the first try', async () => {
+  const h = setup()
+  h.mic.state.starting = () => new Promise((resolve) => void h.clock.setTimer(() => resolve(), 80))
+  const starting = h.session.start()
+  await h.clock.advance(80)
+  await starting
+  const asking = h.session.requestApproval({ id: 'a', question: 'Send the report?' })
+  await h.feed(h.mic, false, 1500)
+  await h.audio.end()
+  await h.feed(h.mic, false, 500)
+  await h.say('yes')
+  assert.equal((await asking).decision, 'allow')
+})
+
+test('guard: a "no" whose recognition failed does not leave the yes before it standing', async () => {
+  let broken = false
+  const h = setup(
+    {
+      transcribe: async (recorded) => {
+        const text = await recorded.blob.text()
+        if (broken) throw new Error('stt')
+        return text
+      },
+    },
+    {
+      approvals: {
+        read: async () => {
+          return h.of('error').length ? 'allow' : new Promise(() => {})
+        },
+      },
+    },
+  )
+  await h.session.start()
+  const asking = h.session.requestApproval({ id: 'a', question: 'Send the report?' })
+  await h.feed(h.mic, false, 1500)
+  await h.audio.end()
+  await h.feed(h.mic, false, 500)
+  await h.say('yes')
+  broken = true
+  await h.say('no, wait')
+  await settled()
+  assert.equal(h.of('error').length, 1)
+  assert.equal(h.of('approval').length, 0)
+  assert.equal(h.session.getSnapshot().approval?.attempt, 2)
+  h.session.stop()
+  await asking
 })

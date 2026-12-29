@@ -412,11 +412,15 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   a deny of the owner always; anything else is unclear or a deny. The transport's half: an utterance
   that begins after the echo window (`forget`, the session's `echoGuardMs`) or after a discarded
   noise gets a recording ASKED FOR after it, or none (`clean`, `takeFor`), so a reply is never
-  transcribed together with older sound; quiet before an utterance is bounded (`RENEW_MS`); with
+  transcribed together with older sound; quiet before an utterance is bounded (`RENEW_MS`); a
+  transcript that may lack words (`incomplete`: the recording began less than `WHOLE_MS` before the
+  words, or after them; the recognition failed) can only refuse, and voids a "yes" before it; with
   several inputs each must name its `source`; and a question is said as given, not through
-  `speakableText`. Never let `respond`, a function call or another participant approve. Tests:
-  `tests/voice-approvals.test.ts`, `voice-chained.test.ts`, `voice-session.test.ts` (`guard: ...`),
-  a mutation check each.
+  `speakableText`. Never let `respond`, a function call or another participant approve. A transport
+  never lets the model act - answer or call a function - on words not released with `respond`.
+  Tests: `tests/voice-approvals.test.ts`, `voice-chained.test.ts`, `voice-session.test.ts` (`guard:
+  ...`, with recorders that start slowly too), a mutation check each. The browser's own microphone
+  and recorder: the React package's `e2e/voice-session.spec.ts` (Chromium, a fake device).
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).

@@ -555,3 +555,27 @@ test('a request made while another is being decided takes its turn: every one is
   await settled()
   assert.deepEqual(results, ['a button', 'b button', 'c button', 'd button'])
 })
+
+test('guard: a reply with words missing can only refuse', async () => {
+  const hear = async (h: ReturnType<typeof setup>, text: string, incomplete: boolean) => {
+    h.approvals.utteranceStarted({ id: 'p', source: 'owner', at: h.clock.now() })
+    h.approvals.utteranceEnded('p', text, incomplete)
+    await settled()
+  }
+  const yes = setup()
+  yes.request()
+  await yes.ask()
+  await hear(yes, 'yes', true)
+  assert.equal(yes.result(), undefined)
+  assert.equal(yes.approvals.pending?.attempt, 2)
+  // Said whole, after the question was asked again, it counts.
+  await yes.ask()
+  await hear(yes, 'yes', false)
+  assert.equal(yes.result()?.decision, 'allow')
+
+  const no = setup()
+  no.request()
+  await no.ask()
+  await hear(no, 'no', true)
+  assert.equal(no.result()?.decision, 'deny')
+})

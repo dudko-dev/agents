@@ -4,24 +4,26 @@ import type { VoiceSource } from './approvals.js'
  * How a voice session hears and speaks. The session decides WHAT happens - who is answered, when
  * it closes, which "yes" counts; a transport carries it: audio in, words and audio out.
  *
- * One is here: `createChainedTransport` (speech to text, the host's answer, text to speech). A
- * realtime model (Gemini Live, OpenAI Realtime) is another implementation of this interface, not
- * written yet. What one will need:
+ * `createChainedTransport` is one of separate calls: speech to text, the host's answer, text to
+ * speech. A realtime model (Gemini Live, OpenAI Realtime) is another implementation.
+ *
+ * The rule for every one: the model must not ACT on words the session has not released with
+ * `respond` - no answer heard, no function called. The session sees an utterance first; a "yes" to
+ * a request for approval is never released, and a model that hears it anyway could run the very
+ * action that is being asked about. What a realtime one needs:
  * - its connection, and a short-lived key or a server of the host's for it;
- * - the provider's automatic answers OFF (OpenAI: `turn_detection.create_response: false`), or
- *   held until `respond` (which names the utterance, `id`, whose audio the model already has): the
- *   session must see an utterance before the model answers it, or an answer to an approval would
- *   go to the model. A model that answers by itself and cannot be told not to (Gemini Live) needs
- *   its audio buffered until `respond`, and thrown away when none comes; it may call functions
- *   before that too - they are passed on as they come;
+ * - the provider's automatic answers OFF (OpenAI: `turn_detection.create_response: false`). A model
+ *   that answers by itself and cannot be told not to (Gemini Live) has its audio AND its function
+ *   calls held until `respond` (which names the utterance, `id`), and thrown away when none comes;
  * - `onUtteranceStart` from the provider's own speech events, with the time the speech BEGAN;
+ * - `onTranscript` with `incomplete` when words may be missing;
  * - `onAgentSpeech` from what is PLAYED, not from what has arrived: a model sends audio faster
  *   than it is heard - and, on barge-in, the provider told how much was played
  *   (`conversation.item.truncate`);
  * - `ask` as a response outside the conversation, its words exactly the text given, checked
  *   against the transcript: `completed: false` when they differ;
- * - its function calls through `onFunctionCall` / `sendFunctionResult`, those it takes back through
- *   `onFunctionCallCancelled`; none of them may approve;
+ * - its released function calls through `onFunctionCall` / `sendFunctionResult`, those it takes
+ *   back through `onFunctionCallCancelled`; none of them may approve;
  * - reconnecting within the provider's session limit: `onReconnecting` while it does.
  */
 export interface VoiceTransport {
@@ -87,15 +89,24 @@ export interface VoiceTransportHandlers {
   onUtteranceStart(utterance: { id: string; source: VoiceSource; agoMs: number }): void
   /** They stopped; the words are being recognized. */
   onUtteranceEnd(id: string): void
-  /** What they said; '' when nothing was (a noise, a failed recognition). */
-  onTranscript(id: string, text: string): void
+  /**
+   * What they said; '' when nothing was (a noise, a failed recognition). `incomplete`: words may
+   * be missing, at either end - the recording began after the speech did, the recognition failed,
+   * the connection was lost, words were still to come. A transport must say so: "don't send it"
+   * without its first word is a yes. An approval takes only a refusal from such a reply, and asks
+   * again for anything else.
+   */
+  onTranscript(id: string, text: string, context?: { incomplete?: boolean }): void
   /** The agent began or stopped being HEARD. */
   onAgentSpeech(speaking: boolean): void
   /** The person spoke over the agent and it stopped. The turn it stopped ends just before. */
   onBargeIn(): void
   onTurnStart(id: string): void
   onTurnEnd(turn: VoiceTurn): void
-  /** The model asks the host to run a function; answer with `sendFunctionResult`. */
+  /**
+   * The model asks the host to run a function; answer with `sendFunctionResult`. Only for words
+   * released with `respond`: a call made before that is held.
+   */
   onFunctionCall(call: { id: string; name: string; arguments: unknown }): void
   /** The model no longer wants the result of a call (it was spoken over). */
   onFunctionCallCancelled(id: string): void

@@ -124,8 +124,11 @@ export interface VoiceApprovals {
   agentSpeaking(speaking: boolean): void
   /** Somebody began to speak at `at` (`now`'s clock; when the speech BEGAN, not when noticed). */
   utteranceStarted(utterance: { id: string; source: VoiceSource; at: number }): void
-  /** What they said ('' for nothing). True: it was the answer's, not the conversation's. */
-  utteranceEnded(id: string, text: string): boolean
+  /**
+   * What they said ('' for nothing); `incomplete`: words of it may be missing. True: it was the
+   * answer's, not the conversation's.
+   */
+  utteranceEnded(id: string, text: string, incomplete?: boolean): boolean
   readonly pending: PendingVoiceApproval | undefined
 }
 
@@ -166,6 +169,8 @@ interface Current {
   deadline: number
   /** What the owner has said since. */
   said: string[]
+  /** Words of it may be missing: only a refusal is taken from it. */
+  incomplete: boolean
   /** Counts what the owner says, begun and ended: an "allow" read before the last is out of date. */
   version: number
   earlyAsked: boolean
@@ -232,6 +237,7 @@ export const createVoiceApprovals = (
       attempt: 0,
       deadline: Infinity,
       said: [],
+      incomplete: false,
       version: 0,
       earlyAsked: false,
       controller: new AbortController(),
@@ -245,6 +251,7 @@ export const createVoiceApprovals = (
     c.askedAt = undefined
     c.deadline = Infinity
     c.said = []
+    c.incomplete = false
     c.version++
     if (strict === 'code') {
       const last = c.code
@@ -316,7 +323,8 @@ export const createVoiceApprovals = (
       return
     }
     if (verdict === 'allow' && strict === 'button-only') return
-    if (verdict === 'allow' && (strict !== 'code' || saysCode(reply, c.code!)))
+    // "Send it" may have been "don't send it": asked again.
+    if (verdict === 'allow' && !c.incomplete && (strict !== 'code' || saysCode(reply, c.code!)))
       return settle(c, 'allow', 'spoken', reply)
     if (c.attempt >= maxAsks) return settle(c, 'deny', 'unclear', reply)
     ask(c)
@@ -366,7 +374,7 @@ export const createVoiceApprovals = (
       live.set(id, { source, at })
       if (source === 'owner' && current) current.version++
     },
-    utteranceEnded(id, text) {
+    utteranceEnded(id, text, incomplete = false) {
       const utterance = live.get(id)
       live.delete(id)
       const c = current
@@ -376,12 +384,12 @@ export const createVoiceApprovals = (
       // Begun before the question was: it answers something else.
       const mine = c.startedAt !== undefined && utterance.at >= c.startedAt
       const reply = text.trim()
-      if (mine && reply) {
-        const counts =
-          !speaking && utterance.at >= Math.max(c.askedAt ?? Infinity, quietAt) + echoGuardMs
-        if (counts) c.said.push(reply)
-        else void read(c, reply, false)
-      }
+      const counts =
+        mine && !speaking && utterance.at >= Math.max(c.askedAt ?? Infinity, quietAt) + echoGuardMs
+      // Also when nothing is left of it: a lost "no" must not leave the "yes" before it standing.
+      if (incomplete && (counts || (mine && c.said.length))) c.incomplete = true
+      if (counts && reply) c.said.push(reply)
+      else if (mine && reply) void read(c, reply, false)
       // Read as a whole, and again after a noise: "yes" is not lost by a cough.
       if (c.said.length) void read(c, c.said.join(' '), true)
       return mine
