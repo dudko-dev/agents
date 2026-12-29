@@ -139,13 +139,30 @@ jobs:
         run: |
           helm lint --strict "$CHART"
           helm lint --strict "$CHART" -f "$CHART/ci/all-on-values.yaml"
+      # The schemas are pinned by commit in the job's `env`.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-${{ hashFiles('.github/workflows/swarm.yml', 'examples/swarm/deploy/helm/**') }}
+          restore-keys: kubeconform-
       - name: Template and kubeconform
         run: |
           helm template swarm "$CHART" > default.yaml
           helm template swarm "$CHART" -f "$CHART/ci/all-on-values.yaml" > all-on.yaml
+          mkdir -p ~/.cache/kubeconform
+          # Again only for a schema that did not download (what did is kept); a refused manifest is
+          # an answer.
           for f in default.yaml all-on.yaml; do
-            kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-              -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" "$f"
+            for attempt in 1 2 3 4 5; do
+              if kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+                -cache ~/.cache/kubeconform \
+                -schema-location "$K8S_SCHEMAS" -schema-location "$CRD_SCHEMAS" "$f" > out.txt 2>&1
+              then cat out.txt; break; fi
+              cat out.txt
+              grep -q 'failed downloading schema' out.txt || exit 1
+              [ "$attempt" -lt 5 ] || exit 1
+              sleep $((attempt * 20))
+            done
           done
       - name: The values schema refuses what it should
         run: |
