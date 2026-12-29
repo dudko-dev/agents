@@ -381,6 +381,74 @@ test('OpenAI transcribes while Google chats: each provider gets its own key, nev
   for (const r of openaiAll) expect(r).not.toContain(GOOGLE_KEY)
 })
 
+/** Connect OpenAI from Settings (Google chats) and open Settings → Voice. */
+const connectOpenAIForVoice = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('[data-provider="openai"]').getByRole('button', { name: 'Connect' }).click()
+  await page.getByLabel('API key').fill(OPENAI_KEY)
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('tab', { name: 'Voice' }).click()
+}
+
+test("OpenAI's speech models are gone though listed: Listen reads with the device's voice and says so; then OpenAI is not offered and another voice reads", async ({
+  page,
+}) => {
+  const gemini = await mockGemini(page, script)
+  await mockChatApi(page, 'https://api.openai.com/v1', fixture('openai-models.json'))
+  const openai = await mockOpenAIAudio(
+    page,
+    () => HEARD,
+    (model) => /tts/.test(model),
+  )
+  await start(page)
+  await send(page, 'Book it')
+  await expect(answer(page).getByRole('button', { name: 'Listen' })).toBeVisible()
+  await connectOpenAIForVoice(page)
+  await page.getByTestId('tts-provider').selectOption('openai')
+  await expect(page.getByTestId('tts-sends')).toContainText('OpenAI')
+  await backToChat(page)
+  await answer(page).getByRole('button', { name: 'Listen' }).click()
+  // Every listed speech model is asked once, then the device reads the same answer.
+  await expect(page.getByTestId('read-replaced')).toContainText('OpenAI')
+  await expect.poll(() => said(page)).toContain('A table for two at Luigi.')
+  await expect(answer(page).locator('.awr-readaloud__error')).toHaveCount(0)
+  expect(openai.speeches.map((s) => s.model).sort()).toEqual(['gpt-4o-mini-tts', 'tts-1'])
+  await page.evaluate(() => (window as unknown as { __finishSpeech: () => void }).__finishSpeech())
+  await expect(answer(page).getByRole('button', { name: 'Listen' })).toBeVisible()
+  // The next press: the voice of another connected provider, and no more calls to OpenAI.
+  await page.getByTestId('read-replaced').getByRole('button').click()
+  await openVoice(page)
+  await expect(page.getByTestId('tts-provider').locator('option[value="openai"]')).toHaveCount(0)
+  await backToChat(page)
+  await answer(page).getByRole('button', { name: 'Listen' }).click()
+  await expect.poll(() => gemini.speeches.length).toBe(1)
+  await expect(page.getByTestId('read-replaced')).toContainText('OpenAI')
+  expect(openai.speeches).toHaveLength(2)
+})
+
+test('a transcription model that is gone: the recording goes to the next listed one, the words land in the box', async ({
+  page,
+}) => {
+  await mockGemini(page, script)
+  await mockChatApi(page, 'https://api.openai.com/v1', fixture('openai-models.json'))
+  const openai = await mockOpenAIAudio(
+    page,
+    () => HEARD,
+    (model) => model === 'gpt-transcribe',
+  )
+  await start(page)
+  await connectOpenAIForVoice(page)
+  await page.getByTestId('stt-provider').selectOption('openai')
+  await backToChat(page)
+  await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+  await recorded(page)
+  await page.getByRole('button', { name: 'Listening — tap to finish' }).click()
+  await expect(box(page)).toHaveValue(HEARD)
+  expect(openai.transcriptions.map((c) => c.model)).toEqual(['gpt-transcribe', 'gpt-4o-transcribe'])
+})
+
 for (const width of [320, 390]) {
   test(`a phone ${width} px: recording in the composer and Settings → Voice without sideways scroll`, async ({
     page,

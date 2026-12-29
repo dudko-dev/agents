@@ -457,8 +457,7 @@ const ca: Catalog = {
   'voice.sttModel': 'Model de veu a text',
   'voice.sttSends':
     'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
-  'voice.sttCostOpenai':
-    'OpenAI cobra per minut d’àudio: uns $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio: uns $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
   'voice.sttCostOpenrouter':
@@ -517,6 +516,8 @@ const ca: Catalog = {
   'voice.ttsCostLocal': 'Gratis: llegeix el teu propi servidor.',
   'voice.readFallback':
     'El teu servidor no ha respost, així que aquesta resposta es llegeix amb la veu d’aquest dispositiu.',
+  'voice.readReplaced':
+    '{provider} ara no té cap veu disponible, així que aquesta resposta es llegeix amb una altra veu.',
   'voice.readFailed': 'La lectura en veu alta no ha funcionat: {reason}',
   'voice.notTranscript':
     'El model no ha respost amb una transcripció del que s’ha dit: trieu un altre model de veu a text a Configuració → Veu.',

@@ -140,6 +140,24 @@
       "owned_by": "system"
     },
     {
+      "id": "gpt-transcribe",
+      "object": "model",
+      "created": 1784000000,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-live-transcribe",
+      "object": "model",
+      "created": 1784000100,
+      "owned_by": "system"
+    },
+    {
+      "id": "gpt-realtime-2.1-mini",
+      "object": "model",
+      "created": 1784000200,
+      "owned_by": "system"
+    },
+    {
       "id": "text-embedding-3-large",
       "object": "model",
       "created": 1776089600,

@@ -1244,16 +1244,23 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
 - **Voice messages** (on by default): an audio file you attach is turned into text by a connected
   provider's speech-to-text first - the one you chose, else the chat's provider, else the first
   that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper,
-  your gateway's Whisper large v3 turbo), picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
+  your gateway's Whisper large v3 turbo), picked from its listing as the app picks it
+  (`gpt-transcribe` first at OpenAI; never a live one). That is the core's `media.transcriptionModel`,
   reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
   shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
 - **Dictation**: the composer's microphone button (below), recognised by the platform's own
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
   device's voices (free; the default), by a provider's voice you choose (Google's Gemini TTS
-  models, OpenAI's GPT TTS and `tts-1`; one of your servers' speech model; your gateway's
-  Deepgram Aura voices, which each have one speaker; the answer's text goes to that provider with
-  your key at each press, and nothing is retried), or by a voice model on this device (below). Code blocks are not read. Pause, Resume and Stop.
+  models, OpenAI's speech models where your key lists one; one of your servers' speech model; your
+  gateway's Deepgram Aura voices, which each have one speaker; the answer's text goes to that
+  provider with your key at each press), or by a voice model on this device (below). Code blocks
+  are not read. Pause, Resume and Stop.
+
+A call refused because the model is no longer served, or is not your key's, goes to the next one
+the provider lists; nothing else is retried. A provider with no speech model left is not offered to
+read by: Listen reads with another provider's voice, else the device's, and says so. Your own
+servers and your gateway are asked for the chosen model, and what they say of a refusal is shown.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device

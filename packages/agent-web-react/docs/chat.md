@@ -424,7 +424,7 @@ const createRecognizer = useMemo(
   () =>
     createRecordingRecognizer({
       transcribe: async (audio, { signal }) => {
-        const { text } = await transcribe({ model: openai.transcription('gpt-4o-mini-transcribe'),
+        const { text } = await transcribe({ model: openai.transcription('gpt-transcribe'),
           audio: new Uint8Array(await audio.blob.arrayBuffer()), abortSignal: signal })
         return text
       },

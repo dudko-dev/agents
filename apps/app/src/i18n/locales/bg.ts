@@ -448,8 +448,7 @@ const bg: Catalog = {
   'voice.sttModel': 'Модел за реч към текст',
   'voice.sttSends':
     'Записът отива към {provider} с вашия ключ, само когато използвате микрофона. Не се пази на това устройство, освен ако не го изпратите като гласово съобщение.',
-  'voice.sttCostOpenai':
-    'OpenAI таксува по минута аудио: около $0.003 (gpt-4o-mini-transcribe) до $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI таксува по минута аудио: около $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google таксува аудиото като входни токени на модела (около 25 в секунда); безплатният ключ има дневен лимит.',
   'voice.sttCostOpenrouter':
@@ -508,6 +507,8 @@ const bg: Catalog = {
   'voice.ttsCostLocal': 'Безплатно: чете собственият ви сървър.',
   'voice.readFallback':
     'Сървърът ви не отговори, затова този отговор се чете с гласа на това устройство.',
+  'voice.readReplaced':
+    '{provider} в момента няма наличен глас, затова този отговор се чете с друг глас.',
   'voice.readFailed': 'Четенето на глас не проработи: {reason}',
   'voice.notTranscript':
     'Моделът не отговори с препис на казаното: изберете друг модел за реч в текст в Настройки → Глас.',
