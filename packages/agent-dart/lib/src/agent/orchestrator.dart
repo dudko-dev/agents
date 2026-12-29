@@ -478,6 +478,7 @@ class OrchestratorNodeRun {
     this.elicitations,
     this.mcpSkills,
     this.askUser,
+    this.steer = false,
     required this.addUsage,
   });
   final SpawnRun scope;
@@ -489,7 +490,19 @@ class OrchestratorNodeRun {
   /// too, so a tool of its that runs code is always asked.
   final List<String> Function()? mcpSkills;
   final AskUserChannel? askUser;
+
+  /// `orchestrator.steerNodes`: the person's messages reach the nodes at work.
+  final bool steer;
   final void Function(Usage usage, [UsagePhase? phase]) addUsage;
+}
+
+/// What the person has sent and this node was not told yet, each message once.
+List<QueuedMessage> Function() _steerOf(RunControl control) {
+  final told = <String>{};
+  return () => [
+    for (final m in control.peek())
+      if (told.add(m.id)) m,
+  ];
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -615,6 +628,7 @@ Future<NodeAnswer> runAgentNode(
       mcpSkills: run.mcpSkills,
       mcpSkillSources: deps.mcpSkillSources?.call(),
       askUser: run.askUser,
+      steer: run.steer && run.control != null ? _steerOf(run.control!) : null,
     ),
   );
   final reservation = SpawnReservation(

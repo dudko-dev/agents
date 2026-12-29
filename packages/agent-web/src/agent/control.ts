@@ -1,5 +1,6 @@
 import { copyPageContext, type PageContext } from '../page-context-shared.js'
 import type { AgentEvent } from '../events.js'
+import type { SharedRunBudget } from '../limits.js'
 
 /**
  * Steering a run that is already going.
@@ -88,6 +89,10 @@ export interface RunControlPort {
   detach(): string[]
   /** Take every queued message, oldest first. */
   drain(): QueuedMessage[]
+  /** The messages still queued, left in the queue: what a node at work is told (`seed.steer`). */
+  peek(): readonly QueuedMessage[]
+  /** The budget the run shares with others (a task board's), checked with its own limits. */
+  budget?: SharedRunBudget
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
   /** `send`, for a message another tab sent (the session relay): marked as such on its events. */
@@ -174,6 +179,7 @@ export const createRunControl = (): RunControl => {
       queue = []
       return out
     },
+    peek: () => [...queue],
     sendFrom: (text, origin) => queueMessage(text, origin),
     registerSubagent(info, stop) {
       children.set(info.id, { info, stop })

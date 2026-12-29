@@ -177,7 +177,8 @@ type AgentEventBody =
   | { type: 'usage'; phase: UsagePhase; usage: IUsage }
   | { type: 'retry'; phase: Phase; attempt: number; error: string }
   /** A run-level limit was reached; the run stops executing and writes its answer. */
-  | { type: 'budget.exceeded'; kind: LimitKind; tokens: number; cap: number }
+  /** `scope: 'tasks'`: it is the budget the tasks of a board share (`createTaskBoard`), not the run's. */
+  | { type: 'budget.exceeded'; kind: LimitKind; tokens: number; cap: number; scope?: 'tasks' }
   /** Older context was summarised to fit the window. */
   | {
       type: 'context.compacted'

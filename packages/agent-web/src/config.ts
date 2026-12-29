@@ -356,7 +356,14 @@ export interface BrowserAgentConfig {
    */
   mode?: AgentMode
   /** The Orchestrator mode's caps and settings (all optional; see `IOrchestratorConfig`). */
-  orchestrator?: IOrchestratorConfig
+  orchestrator?: IOrchestratorConfig & {
+    /**
+     * A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
+     * next tool-calling round (default true). The graph editor weighs it at the wave's boundary
+     * either way (`reviseOn`); `false`: only there, as the nodes at work finish.
+     */
+    steerNodes?: boolean
+  }
   /** Master switch for the replan phase (default true). */
   replan?: boolean
   /** What triggers the replanner when it is on (default 'failure'). */

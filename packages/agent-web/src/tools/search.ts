@@ -1,5 +1,6 @@
 import { jsonSchema, tool, type Tool, type ToolSet } from 'ai'
 import { isReadOnlyTool } from './approval.js'
+import { hasForeignName } from './foreign-name.js'
 
 /**
  * Tool search for large catalogues. Several MCP servers easily add up to
@@ -14,6 +15,8 @@ export interface ToolCatalogEntry {
   /** The MCP server a tool came from ("server__tool" prefix), when known. */
   server?: string
   readOnly?: boolean
+  /** The name is a third party's own words (a page's WebMCP tool): never put where it is obeyed. */
+  foreignName?: true
 }
 
 export const FIND_TOOLS_NAME = 'find_tools'
@@ -27,6 +30,7 @@ export const toolCatalogOf = (tools: ToolSet): ToolCatalogEntry[] =>
       description: typeof t.description === 'string' ? t.description : '',
       ...(sep > 0 ? { server: name.slice(0, sep) } : {}),
       readOnly: isReadOnlyTool(t as Tool),
+      ...(hasForeignName(t) ? { foreignName: true as const } : {}),
     }
   })
 

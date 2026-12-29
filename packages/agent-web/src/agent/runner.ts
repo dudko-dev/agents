@@ -107,7 +107,7 @@ import {
 } from '../tools/ask-user.js'
 import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
 
-import { portOf, type RunControl, type RunControlPort } from './control.js'
+import { portOf, type QueuedMessage, type RunControl, type RunControlPort } from './control.js'
 import {
   CUT_STEP_NOTE,
   executeStep,
@@ -395,6 +395,8 @@ interface RunTrack {
   error?: string
   /** Set while the run holds its session's lock: tells the other tabs it is over, then frees it. */
   end?: (stopped: boolean) => Promise<void>
+  /** Set while the run shares a budget (`RunControlPort.budget`): nothing of it is in flight now. */
+  settle?: () => void
 }
 
 const newRunId = (): string =>
@@ -1277,7 +1279,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const state = async (): Promise<string | undefined> =>
       config.describeState ? config.describeState() : undefined
     const isAborted = (): boolean => opts.signal?.aborted === true
+    // The budget this run shares with others (a task board's): a helper's is its caller's.
+    const sharedBudget = (port ?? seed?.control)?.budget
+    if (sharedBudget) track.settle = () => sharedBudget.settle(track)
     const bumpUsage = (u: IUsage, phase: UsagePhase): void => {
+      // What the step had in flight is charged from here on, not counted twice.
+      if (phase === 'execute') track.settle?.()
       usage = addUsage(usage, u)
       charge(sessionId, u)
       result.usage = usage
@@ -1542,6 +1549,21 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       }
       return taken.map((m) => m.text)
     }
+    // A node of a graph at work is told what the person sent the run, at its own next round. It
+    // needs no weighing here: the graph editor of the run weighs it at the wave's boundary.
+    const steered = (steer: () => QueuedMessage[]): string[] =>
+      steer().map((m) => {
+        userUpdates.push({ text: m.text, reconciled: true })
+        emit({
+          type: 'message.delivered',
+          id: m.id,
+          text: m.text,
+          at: 'round',
+          ...(m.origin ? { origin: m.origin } : {}),
+        })
+        return m.text
+      })
+    const steer = seed?.steer
 
     let budgetExceeded: LimitBreach | undefined
     const breach = (extra?: IUsage): LimitBreach | undefined => {
@@ -1549,7 +1571,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       if (b) return b
       if (counter.exhausted)
         return { kind: 'tool-calls', tokens: counter.calls, cap: cfg.maxToolCalls }
-      return undefined
+      return sharedBudget?.breach(track, extra)
     }
 
     emit({
@@ -1722,7 +1744,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         : {}),
       userUpdates: () => userUpdates.map((u) => u.text),
       pageContext: () => renderPageContext(pageContext),
-      ...(port ? { takeRoundUpdates: () => deliver('round') } : {}),
+      ...(port
+        ? { takeRoundUpdates: () => deliver('round') }
+        : steer
+          ? { takeRoundUpdates: () => steered(steer) }
+          : {}),
     }
     // Memory is text: an image is remembered by its name, not its pixels.
     if (!resumed)
@@ -2053,6 +2079,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           scope: spawnRun as NonNullable<typeof spawnRun>,
           run: {
             ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
+            steer: config.orchestrator?.steerNodes !== false,
             runId,
             elicitations,
             mcpSkills: mcpSkillsActing,
@@ -2646,6 +2673,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       return result
     } finally {
       consent?.end()
+      track.settle?.()
       // Its last write is done: the other tabs hear it is over, and the session is free - before
       // run() resolves, so the next run of the session finds it free.
       await track.end?.(stopped)

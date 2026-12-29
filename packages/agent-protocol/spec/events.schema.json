@@ -2501,6 +2501,10 @@
             },
             "cap": {
               "type": "number"
+            },
+            "scope": {
+              "const": "tasks",
+              "description": "Set when it is the budget the tasks of a board share (`createTaskBoard`), not the run's own."
             }
           }
         }

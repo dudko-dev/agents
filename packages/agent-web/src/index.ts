@@ -15,6 +15,23 @@ export type {
 export { createRunControl } from './agent/control.js'
 export type { RunControl, RunControlSendOptions, SubagentInfo } from './agent/control.js'
 export {
+  createTaskBoard,
+  DEFAULT_KEEP_FINISHED_TASKS,
+  DEFAULT_MAX_CONCURRENT_TASKS,
+  DEFAULT_MAX_QUEUED_TASKS,
+} from './agent/tasks.js'
+export type {
+  TaskAgent,
+  TaskBoard,
+  TaskBoardLimits,
+  TaskBoardOptions,
+  TaskInfo,
+  TaskOutcome,
+  TaskStartOptions,
+} from './agent/tasks.js'
+export { renderTaskSummary, TASK_STEP_TITLE_CHARS } from './agent/task-progress.js'
+export type { TaskPending, TaskProgress, TaskState, TaskToolName } from './agent/task-progress.js'
+export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,
   PAGE_CONTEXT_DEFAULT_MAX_CHARS,

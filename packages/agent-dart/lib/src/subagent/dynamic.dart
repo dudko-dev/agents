@@ -55,6 +55,7 @@ class SpawnSeed {
     this.mcpSkills,
     this.mcpSkillSources,
     this.sandboxNotes,
+    this.steer,
   });
 
   /// The calling run's approval state itself: one gate, in one mode, for its whole tree.
@@ -98,6 +99,11 @@ class SpawnSeed {
 
   /// The caller's sandbox sentences, when the helper was given the caller's own `run_js`.
   final SandboxNotes? sandboxNotes;
+
+  /// A node of a graph (the Orchestrator mode): what the person sent the run since this node last
+  /// asked, for the node's next tool-calling round. The run's own queue is not touched - the
+  /// graph editor takes the messages at the wave's boundary as ever.
+  final List<QueuedMessage> Function()? steer;
 }
 
 final _seeds = Expando<SpawnSeed>('spawnSeed');

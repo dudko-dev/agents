@@ -7,6 +7,7 @@
 
 import '../events.dart';
 import '../json.dart';
+import '../limits.dart';
 import '../page_context.dart';
 
 class QueuedMessage {
@@ -134,6 +135,13 @@ class RunControl {
     _children.clear();
     return pending();
   }
+
+  /// The messages still queued, left in the queue: what a node at work is told
+  /// (`SpawnSeed.steer`).
+  List<QueuedMessage> peek() => List.of(_queue);
+
+  /// The budget the run shares with others (a task board's), checked with its own limits.
+  SharedRunBudget? budget;
 
   /// Take every queued message, oldest first.
   List<QueuedMessage> drain() {

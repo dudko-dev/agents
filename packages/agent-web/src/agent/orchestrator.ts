@@ -44,6 +44,7 @@ import { isReadOnlyTool } from '../tools/approval.js'
 import type { ToolCatalogEntry } from '../tools/search.js'
 import type { AgentToolSet } from '../tools/types.js'
 import type { ToolRunContext } from '../tools/wrap.js'
+import type { QueuedMessage, RunControlPort } from './control.js'
 import { stageCall, withReasoningRoom, type AgentContext } from './internal.js'
 import {
   addUsage,
@@ -383,7 +384,20 @@ export interface OrchestratorNodeRun {
   run: Pick<
     ToolRunContext,
     'control' | 'runId' | 'elicitations' | 'mcpSkills' | 'askUser' | 'addUsage'
-  >
+  > & {
+    /** `orchestrator.steerNodes`: the person's messages reach the nodes at work. */
+    steer?: boolean
+  }
+}
+
+/** What the person has sent and this node was not told yet, each message once. */
+const steerOf = (control: RunControlPort): (() => QueuedMessage[]) => {
+  const told = new Set<string>()
+  return () => {
+    const fresh = control.peek().filter((m) => !told.has(m.id))
+    for (const m of fresh) told.add(m.id)
+    return fresh
+  }
 }
 
 let seq = 0
@@ -505,6 +519,7 @@ export const runAgentNode = async (
     ...(run.mcpSkills ? { mcpSkills: run.mcpSkills } : {}),
     mcpSkillSources: deps.mcpSkillSources(),
     ...(run.askUser ? { askUser: run.askUser } : {}),
+    ...(run.control && run.steer ? { steer: steerOf(run.control) } : {}),
   }
   seedHelperConfig(config, seed)
   const reservation: ISpawnReservation = {

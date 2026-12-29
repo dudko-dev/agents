@@ -42,6 +42,7 @@ class OrchestratorConfig {
     this.defaultTools,
     this.nodePlanning,
     this.reviseOn,
+    this.steerNodes = true,
   });
 
   /// Nodes of the graph the planner lays out (default 16).
@@ -75,6 +76,11 @@ class OrchestratorConfig {
   /// When the graph editor is asked, at a pause between waves (default failure, review, message).
   /// `[]`: the graph never changes while it runs.
   final List<Object?>? reviseOn;
+
+  /// A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
+  /// next tool-calling round (default true). The graph editor weighs it at the wave's boundary
+  /// either way ([reviseOn]); false: only there, as the nodes at work finish.
+  final bool steerNodes;
 }
 
 /// The effective settings (`IResolvedOrchestrator`).

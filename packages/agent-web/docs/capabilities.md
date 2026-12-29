@@ -22,6 +22,7 @@ implements the same features with the same field and event names.
 - [Virtual file system](#virtual-file-system)
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
+- [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2415,6 +2416,12 @@ write); the message waits for the next boundary and is then shown to the model:
 - Prompted mode (small local models) gets the message in the same turn as the tool
   results, before the "continue this step" contract; native mode adds it as a user turn
   after the tool results, which is the order Anthropic, OpenAI and Gemini all accept.
+- In the Orchestrator mode the message also reaches the **nodes at work**, each at its own next
+  tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
+  a correction does not wait for a wave to end. The wave's boundary is unchanged: the run's own
+  `message.delivered` comes there, and the graph editor weighs the message (`reviseOn`). A node past
+  its last tool round, or a subagent worker, does not see it. `orchestrator.steerNodes: false`: only
+  the boundary.
 - Use one control per run. A hand-made object in its place is refused: only the ones
   `createRunControl()` makes are read.
 
@@ -2427,6 +2434,75 @@ individually stoppable — stopping the child stops them with it; helpers the mo
 ([dynamic subagents](#dynamic-subagents-helpers-the-model-starts-itself)) register in the
 run's control at every depth. The log of what each
 child does is the `subagent.event` stream, the same events the parent emits.
+
+## Background tasks: a board of runs
+
+A person who asks for something long should be able to go on talking: ask how it goes, correct it,
+start another, stop one. `createTaskBoard` keeps an agent's runs going in the background and
+answers those questions **without a model call**. Nothing of it exists until you make a board: an
+agent without one sends and does exactly what it did.
+
+```ts
+import { createTaskBoard } from '@dudko.dev/agent-web'
+
+const board = createTaskBoard({ agent, maxConcurrent: 3, limits: { maxTotalTokens: 500_000 } })
+
+const task = board.start('Compare the three quotes in /inbox', { title: 'Compare the quotes' })
+board.get(task.id)?.summary
+// 'Working: 1 of 3 steps done; now: "Read the second quote"; last tool: fs_read.'
+board.send(task.id, 'Leave the delivery cost out') // RunControl.send to that run
+board.stop(task.id)
+const done = await board.wait(task.id)
+board.outcome(task.id)?.result?.final // the answer, kept to be reported later
+```
+
+A task **is** an `agent.run()`: the same consent gate, limits, events and persistence. Its `id` is
+the run's `runId`, so `agent.setToolApprovalMode(mode, { runId: task.id })` works. `start(goal,
+{ title, ... })` takes the options of `run` (`onEvent`, `signal`, `mode`, `images`,
+`toolApprovalMode`, ...) but `control`, `runId` and `resumeFromRunId`, which are the board's. It
+runs in a memory session of its own (`task-<id>`) unless you name a `sessionId`: runs of one session
+take turns, so a task in the conversation's session would hold the conversation up.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `agent` | required | the agent, or a function that answers with one, asked at every start (a host that rebuilds its agent keeps the board) |
+| `maxConcurrent` | 3 | tasks running at once; the others wait in order. A task that waits for a person keeps its place |
+| `maxQueued` | 20 | tasks waiting at once; `start` throws beyond it |
+| `limits` | none | `maxInputTokens`, `maxOutputTokens`, `maxReasoningTokens`, `maxTotalTokens` for **all tasks together**, on top of each run's own `limits` |
+| `keepFinished` | 20 | finished tasks kept with their results, the newest |
+
+`list()` and `get(id)` answer with snapshots (`TaskInfo`): `id`, `title`, `state`, `createdAt` /
+`startedAt` / `finishedAt`, `usage` so far (subagents included), `progress`, `pending`,
+`budgetExceeded`, `summary`. The states: `queued`, `running`, `waiting-for-approval`,
+`waiting-for-answer` (`ask_user`, or an MCP server's question), `done`, `failed`, `stopped`.
+`subscribe(listener)` hears every change; `subagents(id)` / `stopSubagent(id, subagentId)` are the
+run's; `stopAll()` ends everything. `requests(id)` gives the pending consent requests and questions
+whole, for your screen; they are answered where they always are (`toolApproval.onRequest`,
+`askUser.onQuestion`). Tasks live in memory: a reload ends them.
+
+**The shared budget** is checked wherever a run checks its own - between steps and at every
+tool-calling round, by the task's helpers and graph nodes too, with what the other tasks have in
+flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
+writes its answer from what was done; a task still waiting becomes `failed` without starting.
+`board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
+soft: calls already sent may take it past the number.
+
+**What the summary can say.** `progress`, `pending` and `summary` are meant to be read by a model
+(a dispatcher that talks to the person), so they are built from the run's own events under fixed
+rules, and nothing a tool, a page or a server returned is in them:
+
+- numbers counted by the core: steps done, planned and running, subagents at work, tool calls;
+- step titles of the run's **first** plan or graph only, written before any tool was called: one
+  cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
+  counted, not named; neither is the single step of a run without a planner (it is the goal);
+- names of tools and subagents that are in the agent's own catalogue. An MCP tool shows as its
+  **server's label** (your word, not the server's); a page's WebMCP tool, a name the model made up
+  and a helper the model started are counted, not named.
+
+The answer, errors and the text of requests are in `outcome(id)` and `requests(id)` only: treat them
+as data. `renderTaskSummary` is the English template; for another language, build the sentence from
+`state`, `progress` and `pending`. See
+[security.md](security.md#background-tasks-what-a-dispatcher-may-read).
 
 ## Several tabs
 
@@ -3761,7 +3837,8 @@ const agent = await createAgent({
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
   direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
-  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`true`:
+  a message sent to the run also reaches the nodes at work, at their next round). A bad value throws at
   `createAgent`.
 
 ## Running without a planner
@@ -3927,7 +4004,7 @@ neither.
 | --- | --- |
 | `decision` | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead |
 | `usage` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
-| `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap` |
+| `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap, scope?: 'tasks'` — `scope: 'tasks'`: the budget the tasks of a [board](#background-tasks-a-board-of-runs) share |
 | `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens` |
 
 **Tools, skills and consent**

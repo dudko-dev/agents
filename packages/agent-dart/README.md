@@ -347,7 +347,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   keep, edit or finish the rest of the graph: nodes that ran are frozen, an edit is checked like a
   planned graph, one that widens what the run does (a tool that writes or reads the open web, a
   subagent worker, more visits) or follows untrusted input passes the consent gate as
-  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). One
+  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). A
+  message sent to the run also reaches the nodes at work, each at its next tool-calling round
+  (`steerNodes: false`: only the pause between waves). One
   terminal visit with `synthesize: 'auto'` is the answer; a graph that failed is told to the
   synthesizer plainly (which node, why, what never ran). A checkpoint keeps the graph, the visits
   and the applied edits (`RunSnapshot.orchestrator`): a resume answers the finished visits from it
@@ -494,6 +496,22 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   the model reads pictures. Events `media.generated` (paths and a count of references, never
   pictures), `media.transcribed`, `usage` (phase `media`: `mediaCalls`, `imagesGenerated`,
   `speechCharacters`, `transcriptionSeconds` - never tokens). A helper never has these tools.
+- **Background tasks** (`createTaskBoard(agent: () => agent)`): runs of the agent in the background,
+  so that a conversation goes on while they work. `board.start(goal, title:, options:)` answers at
+  once with a `TaskInfo`; `list()` / `get(id)` say the `state` (queued, running, waiting for an
+  approval or an answer, done, failed, stopped), the `usage`, the `progress` and a `summary` in
+  words - made from the run's events, **without a model call**; `send(id, text)`, `stop(id)`,
+  `stopAll()`, `subagents(id)` / `stopSubagent(id, subagentId)` steer it; `wait(id)`, `outcome(id)`
+  (the `RunResult`, or the error) and `subscribe(listener)` report it; `requests(id)` are the
+  pending requests whole, for the screen. A task is an ordinary run: its id is the `runId`, its
+  session is its own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20:
+  `start` throws beyond), `keepFinished` (20 results), `limits: TaskBoardLimits(...)` (one token
+  budget for all tasks together, on top of each run's own: `budget.exceeded` with
+  `scope: 'tasks'`, then the answer from what was done; `usage`, `resetUsage()`). Nothing exists
+  until a board is made. The summary may be given to a model that talks to the person: it holds
+  counts, the step titles of the run's FIRST plan (one cleaned line, 80 characters) and names from
+  the agent's own catalogue (an MCP tool by its server's label) - never a tool's result, a
+  question, an error or a later plan's words. `outcome` and `requests` are not filtered.
 - **Page context** (`RunOptions(context: {...})`, `control.send(text, context: {...})`,
   `pageContext: PageContextConfig(maxChars, include, exclude)`): what the user is looking at - a
   Flutter app passes what the current screen shows (its title, route, the selected item, a form's
