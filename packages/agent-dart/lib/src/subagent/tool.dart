@@ -317,6 +317,19 @@ AgentTool createSubagentTool(
       );
       try {
         if (opts.worker != null) {
+          // A host tool runs here for the child in the worker, with no run of its own: the mark
+          // says it is this run's subagent's, and what of this run it waits with.
+          final marked = runCtx == null
+              ? null
+              : SubagentCall(
+                  id: id,
+                  depth: 1,
+                  emit: emit,
+                  pause: clock.pause,
+                  holdForTurn: runCtx.holdForTurn,
+                  runKey: runCtx.runKey,
+                  sessionId: runCtx.sessionId,
+                );
           final outcome =
               await _runInWorker(
                 opts,
@@ -331,6 +344,7 @@ AgentTool createSubagentTool(
                 gatedHostTools(runCtx),
                 profile,
                 clock,
+                marked,
               ).catchError((Object err) {
                 if (stoppedByUser) {
                   throw StateError(
@@ -482,6 +496,7 @@ Future<({String text, Usage usage})> _runInWorker(
   ToolSet hostTools,
   SubagentProfile? profile,
   WaitClock clock,
+  SubagentCall? marked,
 ) async {
   if (signal.aborted) throw AbortError('The subagent was aborted');
   final config = await _workerConfigFor(opts, profile);
@@ -507,10 +522,9 @@ Future<({String text, Usage usage})> _runInWorker(
     final t = name is String ? hostTools[name] : null;
     try {
       if (t == null || t.execute == null) throw StateError('unknown host tool "$name"');
-      final output = await t.execute!(
-        input,
-        ToolCallOptions(toolCallId: '$callId', abortSignal: signal),
-      );
+      final options = ToolCallOptions(toolCallId: '$callId', abortSignal: signal);
+      if (marked != null) markSubagentCall(options, marked);
+      final output = await t.execute!(input, options);
       if (!settled) {
         worker.post(
           toCloneable({'type': 'tool-result', 'callId': callId, 'ok': true, 'output': output}),

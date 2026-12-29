@@ -1242,7 +1242,10 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   tools of its server run without a prompt, as for the model), under `'ask-all'` everything
   does, `'read-only'` refuses its writes. Under `'autopilot'` NOTHING is asked - an app's write
   and a destructive tool run as the model's do. Auto is the person's explicit choice of a mode
-  that never asks; a host that turns it on for them - as a
+  that never asks. With several chats on one agent, autopilot chosen for one of them does not
+  reach an app of another: the host names the app's chat (`runId`, `mode`), and a call that names
+  none is judged by the agent's own mode, which no choice made for one run loosens. A host that
+  turns autopilot on for them - as a
   default, or by offering it - should say what it means for apps where it is chosen, as the React
   package's labels and the demo's settings do. (Earlier versions held apps to `'ask-writes'`
   under autopilot; an app that asked before every action made "never ask" untrue and taught

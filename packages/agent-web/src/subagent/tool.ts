@@ -10,7 +10,7 @@ import { isReadOnlyTool } from '../tools/approval.js'
 import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
 import { withCaller, type RunCaller } from '../tools/run-caller.js'
-import { toolRunContextOf } from '../tools/wrap.js'
+import { toolRunContextOf, type ToolRunContext } from '../tools/wrap.js'
 import { createWaitClock, followClock, followHumanWaits, type IWaitClock } from '../wait-clock.js'
 import { routeAskUser, type AskUserChannel } from '../tools/ask-user.js'
 import { adoptSubagentEvent } from './dynamic-shared.js'
@@ -224,13 +224,15 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   // `elicitations` the parent run's count of such questions, so the child's count on it too;
   // `pause` stops the parent run's clock while such a question waits (an MCP tool uses it when
   // the call reaches it without a run of its own: a host tool called from a worker), and
-  // `holdForTurn` likewise while the call waits behind another run's.
+  // `holdForTurn` likewise while the call waits behind another run's, which it says with the
+  // parent's `emit` and `sessionId`.
   const asSubagentCalls = (
     tools: ToolSet | undefined,
     id: string,
     elicitations: { count: number } | undefined,
     clock?: IWaitClock,
     holdForTurn?: () => () => void,
+    parent?: Pick<ToolRunContext, 'emit' | 'sessionId'>,
   ): ToolSet => {
     const subagentCall = {
       id,
@@ -238,6 +240,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       ...(elicitations ? { elicitations } : {}),
       ...(clock ? { pause: clock.pause } : {}),
       ...(holdForTurn ? { holdForTurn } : {}),
+      ...(parent ? { emit: parent.emit, sessionId: parent.sessionId } : {}),
     }
     return Object.fromEntries(
       Object.entries(tools ?? {}).map(([name, t]) => {
@@ -264,8 +267,9 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     elicitations: { count: number } | undefined,
     clock: IWaitClock,
     holdForTurn?: () => () => void,
+    parent?: Pick<ToolRunContext, 'emit' | 'sessionId'>,
   ): ToolSet => {
-    const marked = asSubagentCalls(opts.tools, id, elicitations, clock, holdForTurn)
+    const marked = asSubagentCalls(opts.tools, id, elicitations, clock, holdForTurn, parent)
     if (!approve) return marked
     return Object.fromEntries(
       Object.entries(marked).map(([name, t]) => {
@@ -554,6 +558,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
           runCtx?.elicitations,
           clock,
           runCtx?.holdForTurn,
+          runCtx,
         )
         const out = await (
           opts.worker

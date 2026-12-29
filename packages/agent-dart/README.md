@@ -156,9 +156,12 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   small local models; `selectToolMode` picks per model, `toolMode` forces one.
 - **Tools**: `defineTool`, the consent gate (`toolApproval`: `autopilot` / `ask-writes` / `ask-all`
   / `read-only`, rules by name or glob, "always allow", a bounded wait; with several runs at once
-  `setToolApprovalMode(mode, forRun: (runId: id))` - a stricter mode reaches every run at once, a
-  looser one only the run named (without `forRun`: the one run going, none when there are two) -
-  and `RunOptions(toolApprovalMode:)`), `toolRunContextOf(options)` (`runId`, `sessionId`), the tool-call budget
+  `setToolApprovalMode(mode, forRun: (runId: id))` - the run named takes the mode (without
+  `forRun`: the one run there is, none when there are two), every other only what is stricter
+  than both the agent's mode was and that run's; `RunOptions(toolApprovalMode:)`;
+  `toolApprovalModeOf(runId)`. An app's call names its chat (`approveAppToolCall(runId:, mode:)`),
+  else it is judged by the agent's own mode, which a choice made for one run never loosens),
+  `toolRunContextOf(options)` (`runId`, `sessionId`), the tool-call budget
   (`maxToolCalls`), the cap on what the model sees of a result, `ask_user` (`askUser`).
 - **The agent**: planner, executor (with `executorTiers` and escalation), replanner, synthesizer;
   `planning: false`, `synthesize: 'auto'`, `replanAfter`; per-call output caps as shares of the
@@ -440,7 +443,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   per call (5) and per run (20), a time limit (300 s, the step's own limit paused meanwhile), a
   failed handler said by its kind, a helper's call refused unless `subagents`, the link https (or
   loopback) without credentials and never opened here; 2025: `elicitation/create` with a server's
-  calls one at a time (waiting behind another run's call does not spend the step's time), 2026-07-28: `input_required` rounds with the answers and `requestState`
+  calls one at a time (a call waiting behind another run's, or an app's, does not spend the step's
+  time and says so: `mcp.call-waiting` with `holderSessionId`, then `mcp.call-resumed`),
+  2026-07-28: `input_required` rounds with the answers and `requestState`
   sent back as received. Without a handler nothing is declared. Events
   `mcp.elicitation-requested` / `mcp.elicitation-answered` carry field names, never a value.
 

@@ -17,7 +17,7 @@ import '../abort.dart';
 import '../json.dart' show asJson;
 import '../tools/schema.dart';
 import '../tools/tool.dart';
-import '../tools/wrap.dart' show ToolRunContext, toolRunContextOf;
+import '../tools/wrap.dart' show ToolRunContext, subagentCallOf, toolRunContextOf;
 import '../events.dart' show JsonAgentEvent;
 import 'elicitation.dart';
 import 'apps.dart';
@@ -722,6 +722,11 @@ Future<ConnectedMcp> connectMcpHttp(
         final counter = run?.elicitations;
         final step = run?.step;
         final emit = run?.emit;
+        // A worker subagent's host tool comes without a run: the mark says whose call it is.
+        final marked = options == null ? null : subagentCallOf(options);
+        final say = run?.emit ?? marked?.emit;
+        final helper =
+            run?.subagent ?? (marked == null ? null : (id: marked.id, depth: marked.depth));
         return await session.call(
           transport.era,
           McpElicitationCallInfo(
@@ -740,9 +745,34 @@ Future<ConnectedMcp> connectMcpHttp(
             runId: run?.runId,
             subagent: run?.subagent,
             run: counter == null ? null : (get: () => counter.count, add: () => counter.count++),
-            pause: run?.clock?.pause,
-            runKey: run?.runKey,
-            holdForTurn: run?.holdForTurn,
+            pause: run?.clock?.pause ?? marked?.pause,
+            runKey: run?.runKey ?? marked?.runKey,
+            sessionId: run?.sessionId ?? marked?.sessionId,
+            holdForTurn: run?.holdForTurn ?? marked?.holdForTurn,
+            // A call that waits behind another run's says so on its own run's events.
+            onWait: say == null
+                ? null
+                : (id, holderSessionId) {
+                    say(
+                      JsonAgentEvent({
+                        'type': 'mcp.call-waiting',
+                        'id': id,
+                        'server': server,
+                        'tool': key,
+                        'holderSessionId': ?holderSessionId,
+                        'step': ?step?.toJson(),
+                        if (helper != null) 'subagent': {'id': helper.id, 'depth': helper.depth},
+                      }),
+                    );
+                    return () => say(
+                      JsonAgentEvent({
+                        'type': 'mcp.call-resumed',
+                        'id': id,
+                        'server': server,
+                        'tool': key,
+                      }),
+                    );
+                  },
           ),
           (leg) => transport.request(
             'tools/call',

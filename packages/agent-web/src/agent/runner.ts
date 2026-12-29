@@ -323,9 +323,11 @@ export interface RunOptions {
    */
   thinking?: ThinkingSetting
   /**
-   * This run's consent mode, its own: in place of the agent's at its start, and without changing
-   * the agent's. A STRICTER `setToolApprovalMode` chosen while the run waits or goes applies to
-   * it too; a looser one only when it names this run. Its helpers are gated as it is; a subagent
+   * This run's consent mode, its own: in place of the agent's, and without changing the agent's.
+   * A STRICTER `setToolApprovalMode` chosen while the run waits or goes applies to it too; a
+   * looser one only when it names this run, or names none and there is no other run. Without
+   * it, the run keeps the agent's mode as it was when it was asked for, under the same rule. Its
+   * helpers are gated as it is; a subagent
    * the host defined keeps its own config (the host tools given to it go through this run's
    * gate). Applies on resume too (it is not part of the checkpoint).
    */
@@ -411,17 +413,25 @@ export interface Agent {
    * Switch the consent policy — e.g. the "autopilot" toggle. It is what the next run starts with,
    * and applies to the next tool call of the runs that are going:
    *
-   * - STRICTER (more is asked or refused) - of every run, at once;
-   * - LOOSER (less) - only of the run `options.runId` names (none, when it names no run that is
-   *   going or waiting), or, without `options`, of the one run that is going when there is just
-   *   one. With several, choosing 'autopilot' in one chat never runs another's next call unseen.
+   * - the run `options.runId` names (none, when it names no run that is going or waiting) takes
+   *   it as it is; without `options`, the one run there is, when there is just one;
+   * - every other run takes only what is STRICTER (more is asked or refused) than both the
+   *   agent's mode was and the named run's was. A looser or repeated mode changes nothing for
+   *   them: with several runs, choosing 'autopilot' in one chat never runs another's next call
+   *   unseen.
    *
    * A host that answers several chats at once passes `{ runId }` of the chat the mode was chosen
-   * in, also when that is undefined (the chat has no run). `approveAppToolCall` follows the
-   * agent's mode, `toolApprovalMode`.
+   * in, also when that is undefined (the chat has no run). A choice made with `options` never
+   * loosens what `approveAppToolCall` asks about on its own: name the run or the mode there.
    */
   setToolApprovalMode(mode: ToolApprovalMode, options?: { runId?: string | undefined }): void
   readonly toolApprovalMode: ToolApprovalMode
+  /**
+   * The mode a write of that run is judged by now (`readOnly`: a read - they can differ once both
+   * `ask-all` and `read-only` were chosen). Undefined: no run of the agent's, going or waiting,
+   * has this id.
+   */
+  toolApprovalModeOf(runId: string, readOnly?: boolean): ToolApprovalMode | undefined
   /** The tool catalogue (host + MCP tools after filtering). */
   listTools(): ToolCatalogEntry[]
   /**
@@ -555,6 +565,17 @@ export interface AppToolCallOptions {
    * the grant across new agents. Absent: a set of this agent's.
    */
   remembered?: Set<string>
+  /**
+   * The run of the chat the app is shown in: while it goes or waits, the call is judged by that
+   * run's consent mode.
+   */
+  runId?: string | undefined
+  /**
+   * The mode of that chat, for when `runId` names no run. With neither, the call is judged by the
+   * agent's own mode: what was last chosen without naming a run, tightened by whatever stricter
+   * was chosen since - never loosened by a choice made for one run.
+   */
+  mode?: ToolApprovalMode | undefined
 }
 
 /**
@@ -2596,7 +2617,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // has its caller's.
     const consent = seed
       ? undefined
-      : runApprovals.open(opts.toolApprovalMode, opts.runId ?? opts.resumeFromRunId)
+      : runApprovals.open(opts.toolApprovalMode, opts.runId ?? opts.resumeFromRunId, opts.signal)
     let stopped = false
     try {
       let result: RunResult
@@ -2685,6 +2706,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     get toolApprovalMode() {
       return approval.mode
     },
+    toolApprovalModeOf: (runId: string, readOnly = false) => runApprovals.modeOf(runId, readOnly),
     listTools: () => catalog.map((e) => ({ ...e })),
     toolStrategy: strategy,
     get usage() {
@@ -2711,6 +2733,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const grants = options?.remembered instanceof Set ? options.remembered : appRemembered
       const readOnly = call.readOnly === true
       const key = appGrantKey(call)
+      if (options?.mode !== undefined) assertApprovalMode(options.mode)
+      // The mode of the run the app is shown beside, else the one named, else the agent's own.
+      const mode =
+        (options?.runId === undefined ? undefined : runApprovals.modeOf(options.runId, readOnly)) ??
+        options?.mode ??
+        runApprovals.ownMode(readOnly)
       // The agent's policy as it is ('autopilot' asks nothing, for an app too: the person's
       // choice), in the gate's one order (`decideToolPermission`): a rule - 'deny' refuses,
       // 'ask' asks every time -, then a refusal of the mode ('read-only' for a write), and only
@@ -2719,7 +2747,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const remembered = new Set<string>(grants.has(key) ? [call.tool] : [])
       await gateToolCall(
         {
-          mode: approval.mode,
+          mode,
           config: approval.config,
           timeoutMs: approval.timeoutMs,
           remembered,

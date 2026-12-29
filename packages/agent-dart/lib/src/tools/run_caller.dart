@@ -1,6 +1,6 @@
 // What a run takes from the run that started it - a helper, a subagent tool's child
 // (`tools/run-caller.ts`, ported). Handed over with a helper's seed or through the zone a child's
-// run is started in, never an option: not API.
+// run is started in, where that run takes it; never an option: not API.
 
 import 'dart:async';
 
@@ -21,9 +21,22 @@ class RunCaller {
 
 final Object _caller = Object();
 
-/// Internal: run [body] as runs [caller] started.
-Future<T> withCaller<T>(RunCaller caller, Future<T> Function() body) =>
-    runZoned(body, zoneValues: {_caller: caller});
+/// The caller waiting to be taken by the run it was set up for.
+class _Handover {
+  _Handover(this.caller);
+  RunCaller? caller;
+}
 
-/// Internal: the caller of a run, when it has one.
-RunCaller? callerOf() => Zone.current[_caller] as RunCaller?;
+/// Internal: run [body], whose first run is one [caller] started.
+Future<T> withCaller<T>(RunCaller caller, Future<T> Function() body) =>
+    runZoned(body, zoneValues: {_caller: _Handover(caller)});
+
+/// Internal: the caller of the run that asks, once. A zone is inherited by whatever starts inside
+/// it - a run the host starts from an event of a subagent's among them - so the first run to ask,
+/// the one the subagent tool starts, takes it and leaves none.
+RunCaller? takeCaller() {
+  final handover = Zone.current[_caller] as _Handover?;
+  final caller = handover?.caller;
+  handover?.caller = null;
+  return caller;
+}

@@ -191,6 +191,70 @@ class _Gated {
   }
 }
 
+const _appWrite = AppToolCallRequest(
+  tool: 'srv__write',
+  toolName: 'write',
+  server: 'srv',
+  resourceUri: 'ui://srv/app',
+  input: <String, Object?>{},
+  readOnly: false,
+);
+
+/// What the gate did with an app's call: the tools it asked a person about.
+Future<List<String>> _appAsked(Agent agent, {String? runId, ToolApprovalMode? mode}) async {
+  final events = <AgentEvent>[];
+  await agent.approveAppToolCall(_appWrite, onEvent: events.add, runId: runId, mode: mode);
+  return _asked(events);
+}
+
+/// The waits a run's events say: what waited, and behind whose session.
+List<String> _waitsOf(List<AgentEvent> events) {
+  final open = <Object?>{};
+  final said = <String>[];
+  for (final e in _flatten(events)) {
+    if (e['type'] == 'mcp.call-waiting') {
+      open.add(e['id']);
+      said.add('${e['server']} ${e['tool']} waits behind ${e['holderSessionId'] ?? 'no run'}');
+    } else if (e['type'] == 'mcp.call-resumed') {
+      if (!open.remove(e['id'])) throw StateError('a wait that never began: ${e['id']}');
+      said.add('${e['server']} ${e['tool']} goes on');
+    }
+  }
+  return said;
+}
+
+const _echoWaited = ['wx wx__echo waits behind a', 'wx wx__echo goes on'];
+
+/// A worker that, told its task, calls one host tool back and ends with its answer.
+class _CallingWorker extends SubagentWorkerPort {
+  _CallingWorker(this.tool, this.input);
+  final String tool;
+  final Map<String, Object?> input;
+  void Function(Object? message)? _on;
+
+  @override
+  void post(Object? message) {
+    if (message is! Map) return;
+    switch (message['type']) {
+      case 'run':
+        scheduleMicrotask(
+          () => _on?.call({'type': 'tool-call', 'callId': 'c1', 'name': tool, 'input': input}),
+        );
+      case 'tool-result':
+        _on?.call({
+          'type': 'done',
+          'text': message['ok'] == true ? 'it answered' : 'failed: ${message['output']}',
+          'usage': <String, Object?>{},
+          'steps': 1,
+        });
+    }
+  }
+
+  @override
+  void listen(void Function(Object? message) onMessage, [void Function(String reason)? onClose]) =>
+      _on = onMessage;
+}
+
 void main() {
   group('the session a tool is told of', () {
     test('two runs at once, and a run that names none', () async {
@@ -280,6 +344,66 @@ void main() {
       await _run(agent, '[[A]] delegate', sessionId: 'chat-a').done;
       expect(sessions, ['chat-a', 'chat-a', 'chat-a']);
     });
+  });
+
+  test("a run the host starts from a subagent's event is a run of its own", () async {
+    final seen = <String, String?>{};
+    Future<RunResult>? second;
+    late Agent agent;
+    agent = await createAgent(
+      AgentConfig(
+        model: _scripted({
+          '[[A]]': [
+            [
+              ('researcher', {'task': '[[H]] note'}),
+            ],
+          ],
+          '[[B]]': [
+            [('whoami', <String, Object?>{})],
+          ],
+        }),
+        toolMode: 'native',
+        logLevel: 'silent',
+        tools: {
+          'whoami': _tool(readOnly: true, (o) {
+            final run = toolRunContextOf(o)!;
+            seen[run.runId!] = run.sessionId;
+            return 'ok';
+          }),
+          'researcher': createSubagentTool(
+            SubagentToolOptions(
+              name: 'researcher',
+              description: 'Delegate a task',
+              config: AgentConfig(
+                model: _scripted({
+                  '[[H]]': [
+                    [('own', <String, Object?>{})],
+                  ],
+                }),
+                toolMode: 'native',
+                logLevel: 'silent',
+                tools: {'own': _tool(readOnly: true, (_) => 'ok')},
+              ),
+            ),
+          ),
+        },
+      ),
+    );
+    await agent.run(
+      '[[A]] delegate',
+      RunOptions(
+        sessionId: 'chat-a',
+        runId: 'run-a',
+        onEvent: (e) {
+          // The host reacts to the subagent's progress by sending another chat's message.
+          if (e is SubagentEventEvent) {
+            second ??= agent.run('[[B]] who', RunOptions(sessionId: 'chat-b', runId: 'run-b'));
+          }
+        },
+      ),
+    );
+    await second;
+    expect(seen, {'run-b': 'chat-b'});
   });
 
   group('the consent mode, per run', () {
@@ -438,6 +562,159 @@ void main() {
       }
       expect(_asked(a.events), ['gate', 'look']);
       expect(_asked(b.events), ['gate']);
+    });
+
+    test('askAll chosen over askWrites reaches the writes of a run in autopilot too', () async {
+      // For writes the two decide alike; the choice is stricter as a whole, and is taken whole.
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 2);
+      final a = _run(
+        g.agent,
+        '[[A]] write',
+        runId: 'run-a',
+        sessionId: 'a',
+        mode: ToolApprovalMode.autopilot,
+      );
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      await g.inGate;
+      g.agent.setToolApprovalMode(ToolApprovalMode.askAll, forRun: (runId: 'run-b'));
+      g.open();
+      await Future.wait([a.done, b.done]);
+      expect(
+        [_asked(a.events), _asked(b.events)],
+        [
+          ['look', 'write'],
+          ['look', 'write'],
+        ],
+      );
+    });
+
+    test('a looser or a repeated mode chosen in one chat asks nothing more of another', () async {
+      // run-a has a mode of its own; what is chosen elsewhere is the agent's mode again.
+      final same = await _Gated.make(ToolApprovalMode.askWrites, 2);
+      final a = _run(
+        same.agent,
+        '[[A]] write',
+        runId: 'run-a',
+        sessionId: 'a',
+        mode: ToolApprovalMode.autopilot,
+      );
+      final b = _run(same.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      await same.inGate;
+      same.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-b'));
+      same.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: null));
+      same.open();
+      await Future.wait([a.done, b.done]);
+      expect(
+        [_asked(a.events), _asked(b.events)],
+        [
+          <String>[],
+          ['write'],
+        ],
+      );
+
+      // Autopilot given to run-a, then a mode for run-b that is looser than run-b had.
+      final looser = await _Gated.make(ToolApprovalMode.askAll, 2);
+      final c = _run(looser.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      final d = _run(looser.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      await looser.inGate;
+      looser.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-a'));
+      looser.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-b'));
+      looser.open();
+      await Future.wait([c.done, d.done]);
+      expect(
+        [_asked(c.events), _asked(d.events)],
+        [
+          ['gate'],
+          ['gate', 'write'],
+        ],
+      );
+    });
+
+    test('... one stricter than what its chat had reaches the runs started since', () async {
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 2);
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-b'));
+      // Started with the autopilot chosen in the other chat.
+      final c = _run(g.agent, '[[C]] write', runId: 'run-c', sessionId: 'c');
+      await g.inGate;
+      g.agent.setToolApprovalMode(ToolApprovalMode.askWrites, forRun: (runId: 'run-b'));
+      g.open();
+      await Future.wait([b.done, c.done]);
+      expect(
+        [_asked(b.events), _asked(c.events)],
+        [
+          ['write'],
+          ['write'],
+        ],
+      );
+    });
+
+    test('a run still waiting to start does not take a looser mode chosen for another', () async {
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 1);
+      final first = _run(g.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      await g.inGate;
+      final second = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-a'));
+      g.open();
+      await Future.wait([first.done, second.done]);
+      expect(
+        [_asked(first.events), _asked(second.events)],
+        [
+          <String>[],
+          ['write'],
+        ],
+      );
+    });
+
+    test('a host reads the mode of each run', () async {
+      final g = await _Gated.make(ToolApprovalMode.askAll, 2);
+      final a = _run(g.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      await g.inGate;
+      List<ToolApprovalMode?> modes(String id) => [
+        g.agent.toolApprovalModeOf(id),
+        g.agent.toolApprovalModeOf(id, readOnly: true),
+      ];
+      expect(modes('run-a'), [ToolApprovalMode.askAll, ToolApprovalMode.askAll]);
+      g.agent.setToolApprovalMode(ToolApprovalMode.readOnly, forRun: (runId: 'run-b'));
+      expect(modes('run-a'), [ToolApprovalMode.readOnly, ToolApprovalMode.askAll]);
+      expect(modes('run-b'), [ToolApprovalMode.readOnly, ToolApprovalMode.readOnly]);
+      expect(modes('no-such-run'), [null, null]);
+      g.open();
+      await Future.wait([a.done, b.done]);
+      expect(modes('run-a'), [null, null]);
+    });
+
+    test('a looser mode given to one run loosens no app call made elsewhere', () async {
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 2);
+      final a = _run(g.agent, '[[A]] write', runId: 'run-a', sessionId: 'a');
+      final b = _run(g.agent, '[[B]] write', runId: 'run-b', sessionId: 'b');
+      await g.inGate;
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-b'));
+      // Nothing named: the agent's own mode, which that choice did not loosen.
+      expect(await _appAsked(g.agent), ['srv__write']);
+      expect(await _appAsked(g.agent, runId: 'run-a'), ['srv__write']);
+      expect(await _appAsked(g.agent, runId: 'run-b'), isEmpty);
+      // The mode of a chat with no run going is named; a run that is going is asked as it is.
+      const autopilot = ToolApprovalMode.autopilot;
+      expect(await _appAsked(g.agent, runId: 'run-over', mode: autopilot), isEmpty);
+      expect(await _appAsked(g.agent, runId: 'run-over'), ['srv__write']);
+      expect(await _appAsked(g.agent, runId: 'run-a', mode: autopilot), ['srv__write']);
+      g.open();
+      await Future.wait([a.done, b.done]);
+    });
+
+    test('... a stricter one reaches it, and one that names no run is its own', () async {
+      final g = await _Gated.make(ToolApprovalMode.askWrites, 1);
+      final refused = throwsA(isA<ToolDeniedError>());
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot);
+      expect(await _appAsked(g.agent), isEmpty);
+      g.agent.setToolApprovalMode(ToolApprovalMode.readOnly, forRun: (runId: null));
+      await expectLater(_appAsked(g.agent), refused);
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: null));
+      await expectLater(_appAsked(g.agent), refused);
+      g.agent.setToolApprovalMode(ToolApprovalMode.autopilot);
+      expect(await _appAsked(g.agent), isEmpty);
     });
 
     test("a helper is asked as its own run is, not as the agent's last choice says", () async {
@@ -709,6 +986,96 @@ void main() {
       final r = await queued(c.asked, c.answer, c.echoCalled, agent, '[[B]] echo');
       expect(r.b.trace.first.blocked, isFalse, reason: r.b.trace.first.summary);
       expect([for (final t in r.b.trace.first.toolCalls) (t.name, t.ok)], [('wx__echo', true)]);
+      // The waiting run says what it waits for, and that it went on before the call's result.
+      expect(_waitsOf(r.events), _echoWaited);
+      final types = [for (final e in r.events) e.type];
+      expect(types.indexOf('mcp.call-resumed'), lessThan(types.indexOf('step.tool-result')));
+    });
+
+    test("a call waiting behind an app's question does not spend its step's time either", () async {
+      final c = await connect();
+      final agent = await agentFor({'[[B]]': echo}, {...c.mcp.tools, 'wx__echo': c.echo});
+      // A call of no run, as an MCP App's own.
+      final app = Future.sync(
+        () => c.mcp.tools['wx__elicit_form']!.execute!(
+          <String, Object?>{},
+          ToolCallOptions(toolCallId: 'app'),
+        ),
+      );
+      await c.asked;
+      final b = _run(agent, '[[B]] echo', sessionId: 'b');
+      await c.echoCalled;
+      await Future<void>.delayed(held);
+      c.answer();
+      await app;
+      final rb = await b.done;
+      expect(rb.trace.first.blocked, isFalse, reason: rb.trace.first.summary);
+      expect(_resultsOf(b.events, 'wx__echo'), [true]);
+      expect(_waitsOf(b.events), ['wx wx__echo waits behind no run', 'wx wx__echo goes on']);
+    });
+
+    test('a wait ends when its run is stopped', () async {
+      final c = await connect();
+      final agent = await agentFor(
+        {'[[A]]': form, '[[B]]': echo},
+        {...c.mcp.tools, 'wx__echo': c.echo},
+      );
+      final a = _run(agent, '[[A]] fill in', sessionId: 'a');
+      await c.asked;
+      final stop = AbortController();
+      final b = _run(agent, '[[B]] echo', sessionId: 'b', signal: stop.signal);
+      await c.echoCalled;
+      await pumpEventQueue();
+      stop.abort();
+      await b.done;
+      await pumpEventQueue();
+      expect(_waitsOf(b.events), _echoWaited);
+      c.answer();
+      await a.done;
+    });
+
+    test("... nor a worker subagent's host tool, queued behind another run's call", () async {
+      // The host tool runs here for the child in the worker, with no run of its own: the mark the
+      // subagent tool puts on the call stops the calling run's clock, and the worker follows it.
+      final c = await connect();
+      final agent = await agentFor(
+        {
+          '[[A]]': form,
+          '[[B]]': [
+            [
+              ('researcher', {'task': '[[H]] echo'}),
+            ],
+          ],
+        },
+        {
+          ...c.mcp.tools,
+          'researcher': createSubagentTool(
+            SubagentToolOptions(
+              name: 'researcher',
+              description: 'Delegate a task',
+              worker: () => _CallingWorker('wx__echo', const {'text': 'hi'}),
+              workerConfig: const SubagentWorkerConfig(
+                model: ProviderModelSpec(
+                  providerType: 'openai-compatible',
+                  model: 'child',
+                  baseURL: 'http://127.0.0.1:9/v1',
+                ),
+              ),
+              tools: {'wx__echo': c.echo},
+            ),
+          ),
+        },
+      );
+      final r = await queued(c.asked, c.answer, c.echoCalled, agent, '[[B]] delegate');
+      expect(r.b.trace.first.blocked, isFalse, reason: r.b.trace.first.summary);
+      expect([for (final t in r.b.trace.first.toolCalls) (t.name, t.ok)], [('researcher', true)]);
+      expect(r.b.trace.first.toolCalls.single.output, 'it answered');
+      // Said on the calling run: the worker's own events know nothing of the queue.
+      expect(_waitsOf(r.events), _echoWaited);
+      expect(
+        _flatten(r.events).where((e) => e['type'] == 'mcp.call-waiting').single['subagent'],
+        isNotNull,
+      );
     });
 
     test("... nor the time of the run whose helper's call is the one waiting", () async {
@@ -734,6 +1101,11 @@ void main() {
       final r = await queued(c.asked, c.answer, c.echoCalled, agent, '[[B]] delegate');
       expect(r.b.trace.first.blocked, isFalse, reason: r.b.trace.first.summary);
       expect(_resultsOf(r.events, 'wx__echo'), [true]);
+      expect(_waitsOf(r.events), _echoWaited);
+      expect(
+        _flatten(r.events).where((e) => e['type'] == 'mcp.call-waiting').single['subagent'],
+        isNotNull,
+      );
     });
 
     test('... and the same for the tool of a subagent the host defined', () async {
@@ -767,6 +1139,7 @@ void main() {
       final r = await queued(c.asked, c.answer, c.echoCalled, agent, '[[B]] delegate');
       expect(r.b.trace.first.blocked, isFalse, reason: r.b.trace.first.summary);
       expect(_resultsOf(r.events, 'wx__echo'), [true]);
+      expect(_waitsOf(r.events), _echoWaited);
     });
   });
 
@@ -888,7 +1261,7 @@ void main() {
       expect(held, hasLength(4));
     });
 
-    test('behind a call of its own run, or of none, the clock runs', () async {
+    test('behind a call of its own run the clock runs', () async {
       final s = session();
       final a = Object();
       final held = <String>[];
@@ -896,6 +1269,7 @@ void main() {
       final calls = [
         call(s, a, held, 'a1', gate.future),
         call(s, a, held, 'a2', gate.future),
+        // A call of no run has no clock to stop.
         call(s, null, held, 'app', gate.future),
       ];
       await pumpEventQueue();
@@ -903,14 +1277,22 @@ void main() {
       gate.complete();
       await Future.wait(calls);
       expect(held, isEmpty);
+    });
 
-      // A run behind an app's call: as before, its time counts.
+    test("behind a call of no run - an app's - the clock stops", () async {
+      final s = session();
+      final a = Object();
+      final held = <String>[];
       final app = Completer<void>();
-      final later = [call(s, null, held, 'app2', app.future), call(s, a, held, 'a3', gate.future)];
+      final run = Completer<void>();
+      final calls = [call(s, null, held, 'app', app.future), call(s, a, held, 'a1', run.future)];
       await pumpEventQueue();
-      expect(held, isEmpty);
+      expect(held, ['stop a1']);
       app.complete();
-      await Future.wait(later);
+      await pumpEventQueue();
+      expect(held, ['stop a1', 'start a1']);
+      run.complete();
+      await Future.wait(calls);
     });
   });
 }

@@ -2,23 +2,46 @@
  * The consent mode of each run that is going.
  *
  * One agent may answer several chats at once, and the mode is chosen in one of them. A STRICTER
- * choice holds for every run at once; a LOOSER one only for the run it is given to, and for the
+ * choice holds for everything at once; a LOOSER one only for the run it is given to, and for the
  * runs started after it: choosing autopilot in one chat never runs another chat's next call
  * unseen. Only the mode is a run's own - the rules, the handler, "always allow" and the skill
  * grants stay the agent's, shared by all.
  *
+ * A call of no run (an MCP App's) that names none is judged by the agent's own mode: what was last
+ * chosen without naming a run, which a choice made for one run only ever tightens.
+ *
  * "Stricter" is judged for reads and for writes apart (`ask-all` asks about a read that
- * `read-only` allows), so a run keeps every mode that was chosen for it and judges each call by
- * the strictest of them for that kind of call.
+ * `read-only` allows), against both the agent's mode and the mode of the run the choice was made
+ * for: one that loosens either of them, or repeats it, changes nothing for the others.
  */
 import { decideToolPermission, type ApprovalState, type ToolApprovalMode } from './approval.js'
 
 const STRICTNESS = { allow: 0, ask: 1, deny: 2 } as const
 
-const strictest = (modes: readonly ToolApprovalMode[], readOnly: boolean): ToolApprovalMode => {
-  const of = (mode: ToolApprovalMode): number =>
-    STRICTNESS[decideToolPermission({ toolName: '', readOnly, mode })]
-  return modes.reduce((a, b) => (of(b) > of(a) ? b : a))
+const rank = (mode: ToolApprovalMode, readOnly: boolean): number =>
+  STRICTNESS[decideToolPermission({ toolName: '', readOnly, mode })]
+
+/** The stricter of two for a kind of call; of two that decide alike, the later one. */
+const stricter = (a: ToolApprovalMode, b: ToolApprovalMode, readOnly: boolean): ToolApprovalMode =>
+  rank(b, readOnly) >= rank(a, readOnly) ? b : a
+
+/** What writes are judged by, and what reads are. */
+interface Modes {
+  write: ToolApprovalMode
+  read: ToolApprovalMode
+}
+
+const both = (mode: ToolApprovalMode): Modes => ({ write: mode, read: mode })
+
+/** What a choice made elsewhere changes here: only what it raises over `before`. */
+const tighten = (modes: Modes, before: Modes, next: ToolApprovalMode): Modes => {
+  const writes = rank(next, false) - rank(before.write, false)
+  const reads = rank(next, true) - rank(before.read, true)
+  const raised = writes > 0 || reads > 0
+  return {
+    write: raised && writes >= 0 ? stricter(modes.write, next, false) : modes.write,
+    read: raised && reads >= 0 ? stricter(modes.read, next, true) : modes.read,
+  }
 }
 
 export interface RunApproval {
@@ -34,38 +57,42 @@ interface Run {
   runId: string | undefined
   signal: AbortSignal | undefined
   started: boolean
-  /** What was chosen for it; empty while it waits with no choice of its own. */
-  modes: ToolApprovalMode[]
+  modes: Modes
 }
 
 /** The runs of one agent, over its consent state (whose `mode` is what a new run starts with). */
 export const createRunApprovals = (agent: ApprovalState) => {
   const runs = new Set<Run>()
+  /** The agent's own mode: for a call of no run that names none. */
+  let own = both(agent.mode)
   return {
     /** A run that was asked for, with a mode of its own (`RunOptions.toolApprovalMode`) or none. */
-    open(own: ToolApprovalMode | undefined, runId: string | undefined): RunApproval {
-      const run: Run = { runId, signal: undefined, started: false, modes: own ? [own] : [] }
+    open(
+      mode: ToolApprovalMode | undefined,
+      runId: string | undefined,
+      signal: AbortSignal | undefined,
+    ): RunApproval {
+      // The mode it was asked for with is kept while it waits for its session: a looser one
+      // chosen meanwhile is for another run, unless it names this one.
+      const run: Run = { runId, signal, started: false, modes: both(mode ?? agent.mode) }
       runs.add(run)
-      const mode = (readOnly: boolean): ToolApprovalMode =>
-        strictest(run.modes.length ? run.modes : [agent.mode], readOnly)
       return {
         state: {
           get mode() {
-            return mode(false)
+            return run.modes.write
           },
           get readMode() {
-            return mode(true)
+            return run.modes.read
           },
           config: agent.config,
           timeoutMs: agent.timeoutMs,
           remembered: agent.remembered,
           mcpSkillGrants: agent.mcpSkillGrants,
         },
-        start(id, signal) {
+        start(id, going) {
           run.runId = id
-          run.signal = signal
+          run.signal = going
           run.started = true
-          if (!run.modes.length) run.modes = [agent.mode]
         },
         end() {
           runs.delete(run)
@@ -73,18 +100,43 @@ export const createRunApprovals = (agent: ApprovalState) => {
       }
     },
 
+    /** `Agent.toolApprovalModeOf`. */
+    modeOf(runId: string, readOnly: boolean): ToolApprovalMode | undefined {
+      let found: ToolApprovalMode | undefined
+      for (const run of runs) {
+        if (run.runId !== runId) continue
+        const mode = readOnly ? run.modes.read : run.modes.write
+        found = found === undefined ? mode : stricter(found, mode, readOnly)
+      }
+      return found
+    },
+
+    /** The agent's own mode for a read or a write: what a call of no run is judged by. */
+    ownMode: (readOnly: boolean): ToolApprovalMode => (readOnly ? own.read : own.write),
+
     /** `Agent.setToolApprovalMode`: see there for which run a looser mode reaches. */
     choose(next: ToolApprovalMode, to: { runId?: string | undefined } | undefined): void {
-      const going = [...runs].filter((r) => r.started && !r.signal?.aborted)
+      const live = [...runs].filter((r) => !r.signal?.aborted)
+      const going = live.filter((r) => r.started)
+      // With no run named: the one that is going - none going, the one waiting to - if just one.
+      const only = going.length ? going : live
       const given = to
         ? [...runs].filter((r) => to.runId !== undefined && r.runId === to.runId)
-        : going.length === 1
-          ? going
+        : only.length === 1
+          ? only
           : []
+      // What the choice is compared with: the agent's mode, or where it was made if stricter.
+      const before = given.reduce(
+        (b, r) => ({
+          write: stricter(b.write, r.modes.write, false),
+          read: stricter(b.read, r.modes.read, true),
+        }),
+        both(agent.mode),
+      )
       agent.mode = next
+      own = to ? tighten(own, before, next) : both(next)
       for (const run of runs) {
-        if (given.includes(run)) run.modes = [next]
-        else if (run.modes.length && !run.modes.includes(next)) run.modes.push(next)
+        run.modes = given.includes(run) ? both(next) : tighten(run.modes, before, next)
       }
     },
   }

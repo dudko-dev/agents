@@ -108,6 +108,40 @@ class ToolRunContext {
   final GeneratedPictures? pictures;
 }
 
+/// What a tool call made for a subagent outside any run of its own carries (the browser core's
+/// `options.subagentCall`): a worker subagent's host tool, run here for the child. It holds what
+/// of the run that delegated such a call needs while it waits on an MCP server. Not API.
+class SubagentCall {
+  const SubagentCall({
+    required this.id,
+    required this.depth,
+    required this.emit,
+    this.pause,
+    this.holdForTurn,
+    this.runKey,
+    this.sessionId,
+  });
+  final String id;
+  final int depth;
+
+  /// The delegating run's events.
+  final void Function(AgentEvent event) emit;
+
+  /// Stop its clock while the person is asked.
+  final void Function() Function()? pause;
+  final void Function() Function()? holdForTurn;
+  final Object? runKey;
+  final String? sessionId;
+}
+
+final _subagentCalls = Expando<SubagentCall>('subagentCall');
+
+/// Internal: mark the call [options] are of as made for [call].
+void markSubagentCall(ToolCallOptions options, SubagentCall call) => _subagentCalls[options] = call;
+
+/// Internal: the mark of a call, when it has one.
+SubagentCall? subagentCallOf(ToolCallOptions options) => _subagentCalls[options];
+
 /// The run context the agent passes to a tool's execute (null outside a run).
 ToolRunContext? toolRunContextOf(ToolCallOptions options) =>
     options.agentRun is ToolRunContext ? options.agentRun as ToolRunContext : null;

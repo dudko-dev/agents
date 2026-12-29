@@ -44,7 +44,7 @@ import {
   type McpElicitationSession,
   type McpToolCallLeg,
 } from './elicitation.js'
-import { mcpCallTurnsOf } from './call-turns.js'
+import { mcpCallTurnsOf, type McpTurnCaller } from './call-turns.js'
 import { createMcpListenSupervisor, type McpListenSupervisor } from './listen.js'
 import {
   createMcpSseReconnector,
@@ -439,6 +439,8 @@ interface ToolCallOptions {
     step?: unknown
     signal?: AbortSignal
     runId?: string
+    /** The session of the run the host started: told to the runs that wait for this call. */
+    sessionId?: string
     subagent?: { id: string; depth: number }
     elicitations?: { count: number }
     /** The run's clock: stopped while a question waits, so the step's limit does not run. */
@@ -453,6 +455,9 @@ interface ToolCallOptions {
     /** Stops the clock of the run that delegated, for a call that reaches here without a run. */
     pause?: () => () => void
     holdForTurn?: () => () => void
+    /** That run's events and session, for the same call: what a wait is said on. */
+    emit?: (event: never) => void
+    sessionId?: string
   }
 }
 
@@ -1455,8 +1460,28 @@ export const connectMcpHttp = async (
           ) as Promise<CallToolResult>
         if (era === 'modern') return await elicitation.call(era, info, send)
         // The 2025 revisions take one call at a time: a call behind another run's stops its
-        // clocks until its turn (call-turns.ts).
-        return await mcpCallTurnsOf(elicitation).follow(counter, holdForTurn, (taken) =>
+        // clocks until its turn, and says on its run's events what it waits for (call-turns.ts).
+        const say = (run?.emit ?? call?.subagentCall?.emit) as ((e: unknown) => void) | undefined
+        const turn: McpTurnCaller = {
+          run: counter,
+          sessionId: run?.sessionId ?? call?.subagentCall?.sessionId,
+          holdForTurn,
+          waiting:
+            say &&
+            ((id, holderSessionId) => {
+              say({
+                type: 'mcp.call-waiting',
+                id,
+                server: name,
+                tool: key,
+                ...(holderSessionId === undefined ? {} : { holderSessionId }),
+                ...(step ? { step } : {}),
+                ...(helper ? { subagent: { id: helper.id, depth: helper.depth } } : {}),
+              })
+              return () => say({ type: 'mcp.call-resumed', id, server: name, tool: key })
+            }),
+        }
+        return await mcpCallTurnsOf(elicitation).follow(turn, (taken) =>
           elicitation.call(era, info, (leg) => {
             taken()
             return send(leg)

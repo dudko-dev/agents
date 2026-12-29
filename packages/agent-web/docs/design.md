@@ -1427,8 +1427,10 @@ source of the agent's skills, beside the host's and the lessons. The choices:
 - **A turn waited for behind another run stops the clock.** A question stops only its own run's
   clock. With two runs on one agent, the second run's call would wait behind the first run's
   unanswered form and its step would time out for a question its person cannot see. So the queue
-  pauses the waiting run's clock (and its callers') while the connection is held by another run,
-  and only then: behind its own run's call the time is the step's, as with one run.
+  pauses the waiting run's clock (and its callers') while the connection is held by another run -
+  or by a call of no run, an MCP App's - and only then: behind its own run's call the time is the
+  step's, as with one run. It says so on the waiting run (`mcp.call-waiting` /
+  `mcp.call-resumed`), or a UI would show a call that does nothing for no reason.
   It lives in `mcp/call-turns.ts`, outside `elicitation.ts`, which stays the Node package's file.
 - **Run context read structurally.** The `./mcp` entry does not import the core. A tool reads
   what the agent passes it as `options.agentRun` (the event sink, the step, the run id, the
@@ -1459,12 +1461,16 @@ source of the agent's skills, beside the host's and the lessons. The choices:
 ## The consent mode of one run
 
 The mode was one mutable value of the agent, so autopilot chosen in one chat ran another chat's
-next call unseen. Each run now keeps the modes chosen for it and judges every call by the strictest
-of them for that kind of call (reads and writes apart: no single mode is both `ask-all` for a read
-and `read-only` for a write). Stricter is pushed to every run at once; looser replaces the modes of
-the one run it is given to. The alternative - a mode per session kept by the agent - was not taken:
-the host already knows which run a chat shows, and a session-keyed store would be a second source
-of truth for it. `tools/run-approval.ts` holds the whole rule.
+next call unseen. Each run now keeps its own, one mode for writes and one for reads (no single mode
+is both `ask-all` for a read and `read-only` for a write), taken when the run is asked for. A choice
+goes whole to the run it names. It reaches the others only where it is stricter than **both** the
+agent's previous mode and the named run's: against the agent's alone, a chat loosening its own
+`ask-all` would tighten one that was given autopilot; against the named run's alone, repeating the
+agent's mode would. An MCP App's call belongs to no run, so it names its chat (`runId`, `mode`) or
+is judged by the agent's own mode, which only a choice naming no run loosens. The alternative - a
+mode per session kept by the agent - was not taken: the host already knows which run a chat shows,
+and a session-keyed store would be a second source of truth for it. `tools/run-approval.ts` holds
+the whole rule.
 
 ## Time a person takes is not a step's time
 

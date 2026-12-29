@@ -1,34 +1,55 @@
 // The consent mode of each run that is going (`tools/run-approval.ts`, ported).
 //
 // One agent may answer several chats at once, and the mode is chosen in one of them. A STRICTER
-// choice holds for every run at once; a LOOSER one only for the run it is given to, and for the
+// choice holds for everything at once; a LOOSER one only for the run it is given to, and for the
 // runs started after it: choosing autopilot in one chat never runs another chat's next call
 // unseen. Only the mode is a run's own - the rules, the handler, "always allow" and the skill
 // grants stay the agent's, shared by all.
 //
+// A call of no run (an MCP App's) that names none is judged by the agent's own mode: what was last
+// chosen without naming a run, which a choice made for one run only ever tightens.
+//
 // "Stricter" is judged for reads and for writes apart (`askAll` asks about a read that `readOnly`
-// allows), so a run keeps every mode that was chosen for it and judges each call by the strictest
-// of them for that kind of call.
+// allows), against both the agent's mode and the mode of the run the choice was made for: one that
+// loosens either of them, or repeats it, changes nothing for the others.
 
 import '../abort.dart';
 import '../mcp/skills.dart';
 import 'approval.dart';
 
-int _strictness(ToolApprovalMode mode, bool readOnly) =>
+int _rank(ToolApprovalMode mode, bool readOnly) =>
     switch (decideToolPermission(toolName: '', readOnly: readOnly, mode: mode)) {
       ToolPermission.allow => 0,
       ToolPermission.ask => 1,
       ToolPermission.deny => 2,
     };
 
+/// The stricter of two for a kind of call; of two that decide alike, the later one.
+ToolApprovalMode _stricter(ToolApprovalMode a, ToolApprovalMode b, bool readOnly) =>
+    _rank(b, readOnly) >= _rank(a, readOnly) ? b : a;
+
+/// What writes are judged by, and what reads are.
+typedef _Modes = ({ToolApprovalMode write, ToolApprovalMode read});
+
+_Modes _both(ToolApprovalMode mode) => (write: mode, read: mode);
+
+/// What a choice made elsewhere changes here: only what it raises over [before].
+_Modes _tighten(_Modes modes, _Modes before, ToolApprovalMode next) {
+  final writes = _rank(next, false) - _rank(before.write, false);
+  final reads = _rank(next, true) - _rank(before.read, true);
+  final raised = writes > 0 || reads > 0;
+  return (
+    write: raised && writes >= 0 ? _stricter(modes.write, next, false) : modes.write,
+    read: raised && reads >= 0 ? _stricter(modes.read, next, true) : modes.read,
+  );
+}
+
 class _Run {
-  _Run(this.runId, this.modes);
+  _Run(this.runId, this.signal, this.modes);
   String? runId;
   AbortSignal? signal;
   bool started = false;
-
-  /// What was chosen for it; empty while it waits with no choice of its own.
-  List<ToolApprovalMode> modes;
+  _Modes modes;
 }
 
 /// What a run's gate reads: the agent's consent state, in the run's own mode.
@@ -38,15 +59,14 @@ class _RunState implements ApprovalState {
   final _Run _run;
 
   @override
-  ToolApprovalMode get mode => modeFor(false);
+  ToolApprovalMode get mode => _run.modes.write;
 
   @override
   set mode(ToolApprovalMode _) =>
       throw UnsupportedError("a run's mode is chosen with setToolApprovalMode");
 
   @override
-  ToolApprovalMode modeFor(bool readOnly) => (_run.modes.isEmpty ? [_agent.mode] : _run.modes)
-      .reduce((a, b) => _strictness(b, readOnly) > _strictness(a, readOnly) ? b : a);
+  ToolApprovalMode modeFor(bool readOnly) => readOnly ? _run.modes.read : _run.modes.write;
 
   @override
   ToolApprovalConfig get config => _agent.config;
@@ -66,13 +86,10 @@ class RunApproval {
   final ApprovalState state;
 
   /// The run has its session and goes: from here a looser choice can be its own.
-  void start(String runId, AbortSignal? signal) {
-    _run
-      ..runId = runId
-      ..signal = signal
-      ..started = true;
-    if (_run.modes.isEmpty) _run.modes = [_approvals._agent.mode];
-  }
+  void start(String runId, AbortSignal? signal) => _run
+    ..runId = runId
+    ..signal = signal
+    ..started = true;
 
   /// The run is over.
   void end() => _approvals._runs.remove(_run);
@@ -80,38 +97,68 @@ class RunApproval {
 
 /// The runs of one agent, over its consent state (whose `mode` is what a new run starts with).
 class RunApprovals {
-  RunApprovals(this._agent);
+  RunApprovals(this._agent) : _own = _both(_agent.mode);
   final ApprovalState _agent;
   final Set<_Run> _runs = {};
 
+  /// The agent's own mode: for a call of no run that names none.
+  _Modes _own;
+
   /// A run that was asked for, with a mode of its own (`RunOptions.toolApprovalMode`) or none.
-  RunApproval open(ToolApprovalMode? own, String? runId) {
-    final run = _Run(runId, [?own]);
+  RunApproval open(ToolApprovalMode? mode, String? runId, AbortSignal? signal) {
+    // The mode it was asked for with is kept while it waits for its session: a looser one chosen
+    // meanwhile is for another run, unless it names this one.
+    final run = _Run(runId, signal, _both(mode ?? _agent.mode));
     _runs.add(run);
     return RunApproval._(this, run);
   }
 
+  /// `Agent.toolApprovalModeOf`.
+  ToolApprovalMode? modeOf(String runId, bool readOnly) {
+    ToolApprovalMode? found;
+    for (final run in _runs) {
+      if (run.runId != runId) continue;
+      final mode = readOnly ? run.modes.read : run.modes.write;
+      found = found == null ? mode : _stricter(found, mode, readOnly);
+    }
+    return found;
+  }
+
+  /// The agent's own mode for a read or a write: what a call of no run is judged by.
+  ToolApprovalMode ownMode(bool readOnly) => readOnly ? _own.read : _own.write;
+
   /// `Agent.setToolApprovalMode`: see there for which run a looser mode reaches.
   void choose(ToolApprovalMode next, ({String? runId})? to) {
-    final going = [
+    final live = [
       for (final r in _runs)
-        if (r.started && r.signal?.aborted != true) r,
+        if (r.signal?.aborted != true) r,
     ];
+    final going = [
+      for (final r in live)
+        if (r.started) r,
+    ];
+    // With no run named: the one that is going - none going, the one waiting to - if just one.
+    final only = going.isNotEmpty ? going : live;
     final given = to != null
         ? [
             for (final r in _runs)
               if (to.runId != null && r.runId == to.runId) r,
           ]
-        : going.length == 1
-        ? going
+        : only.length == 1
+        ? only
         : const <_Run>[];
+    // What the choice is compared with: the agent's mode, or where it was made if stricter.
+    final before = given.fold(
+      _both(_agent.mode),
+      (b, r) => (
+        write: _stricter(b.write, r.modes.write, false),
+        read: _stricter(b.read, r.modes.read, true),
+      ),
+    );
     _agent.mode = next;
+    _own = to != null ? _tighten(_own, before, next) : _both(next);
     for (final run in _runs) {
-      if (given.contains(run)) {
-        run.modes = [next];
-      } else if (run.modes.isNotEmpty && !run.modes.contains(next)) {
-        run.modes.add(next);
-      }
+      run.modes = given.contains(run) ? _both(next) : _tighten(run.modes, before, next);
     }
   }
 }

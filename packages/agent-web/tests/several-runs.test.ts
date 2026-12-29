@@ -414,6 +414,148 @@ test("a helper is asked as its own run is, not as the agent's last choice says",
   assert.deepEqual([askedOf(a.events), askedOf(b.events)], [['write'], []])
 })
 
+test('... ask-all chosen over ask-writes reaches the writes of a run in autopilot too', async () => {
+  // For writes the two decide alike; the choice is stricter as a whole, and is taken whole.
+  const { agent, inGate, open } = await gated('ask-writes', 2)
+  const a = run(agent, '[[A]] write', {
+    runId: 'run-a',
+    sessionId: 'a',
+    toolApprovalMode: 'autopilot',
+  })
+  const b = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  await inGate()
+  agent.setToolApprovalMode('ask-all', { runId: 'run-b' })
+  open()
+  await Promise.all([a.done, b.done])
+  assert.deepEqual(
+    [askedOf(a.events), askedOf(b.events)],
+    [
+      ['look', 'write'],
+      ['look', 'write'],
+    ],
+  )
+})
+
+test('a looser or a repeated mode chosen in one chat asks nothing more of another', async () => {
+  // run-a has a mode of its own; what is chosen elsewhere is the agent's mode again.
+  const same = await gated('ask-writes', 2)
+  const a = run(same.agent, '[[A]] write', {
+    runId: 'run-a',
+    sessionId: 'a',
+    toolApprovalMode: 'autopilot',
+  })
+  const b = run(same.agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  await same.inGate()
+  same.agent.setToolApprovalMode('ask-writes', { runId: 'run-b' })
+  same.agent.setToolApprovalMode('ask-writes', { runId: undefined })
+  same.open()
+  await Promise.all([a.done, b.done])
+  assert.deepEqual([askedOf(a.events), askedOf(b.events)], [[], ['write']])
+
+  // Autopilot given to run-a, then a mode for run-b that is looser than run-b had.
+  const looser = await gated('ask-all', 2)
+  const c = run(looser.agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  const d = run(looser.agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  await looser.inGate()
+  looser.agent.setToolApprovalMode('autopilot', { runId: 'run-a' })
+  looser.agent.setToolApprovalMode('ask-writes', { runId: 'run-b' })
+  looser.open()
+  await Promise.all([c.done, d.done])
+  assert.deepEqual([askedOf(c.events), askedOf(d.events)], [['gate'], ['gate', 'write']])
+})
+
+test('... one stricter than what its chat had reaches the runs started since', async () => {
+  const { agent, inGate, open } = await gated('ask-writes', 2)
+  const b = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  agent.setToolApprovalMode('autopilot', { runId: 'run-b' })
+  // Started with the autopilot chosen in the other chat.
+  const c = run(agent, '[[C]] write', { runId: 'run-c', sessionId: 'c' })
+  await inGate()
+  agent.setToolApprovalMode('ask-writes', { runId: 'run-b' })
+  open()
+  await Promise.all([b.done, c.done])
+  assert.deepEqual([askedOf(b.events), askedOf(c.events)], [['write'], ['write']])
+})
+
+test('a run still waiting to start does not take a looser mode chosen for another', async () => {
+  const { agent, inGate, open } = await gated('ask-writes', 1)
+  const first = run(agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  await inGate()
+  const second = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  agent.setToolApprovalMode('autopilot', { runId: 'run-a' })
+  open()
+  await Promise.all([first.done, second.done])
+  assert.deepEqual([askedOf(first.events), askedOf(second.events)], [[], ['write']])
+})
+
+test('a host reads the mode of each run', async () => {
+  const { agent, inGate, open } = await gated('ask-all', 2)
+  const a = run(agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  const b = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  await inGate()
+  const modes = (id: string) => [agent.toolApprovalModeOf(id), agent.toolApprovalModeOf(id, true)]
+  assert.deepEqual(modes('run-a'), ['ask-all', 'ask-all'])
+  agent.setToolApprovalMode('read-only', { runId: 'run-b' })
+  assert.deepEqual(modes('run-a'), ['read-only', 'ask-all'])
+  assert.deepEqual(modes('run-b'), ['read-only', 'read-only'])
+  assert.deepEqual(modes('no-such-run'), [undefined, undefined])
+  open()
+  await Promise.all([a.done, b.done])
+  assert.deepEqual(modes('run-a'), [undefined, undefined])
+})
+
+// ── an MCP App's calls, which are of no run ─────────────────────────────────
+
+const appWrite = {
+  tool: 'srv__write',
+  toolName: 'write',
+  server: 'srv',
+  resourceUri: 'ui://srv/app',
+  input: {},
+  readOnly: false,
+}
+
+/** What the gate did with an app's call: the tools it asked a person about. */
+const appAsked = async (agent: Agent, options?: Parameters<Agent['approveAppToolCall']>[3]) => {
+  const events: AgentEvent[] = []
+  await agent.approveAppToolCall(appWrite, (e) => events.push(e), undefined, options)
+  return askedOf(events)
+}
+
+test('a looser mode given to one run loosens no app call made elsewhere', async () => {
+  const { agent, inGate, open } = await gated('ask-writes', 2)
+  const a = run(agent, '[[A]] write', { runId: 'run-a', sessionId: 'a' })
+  const b = run(agent, '[[B]] write', { runId: 'run-b', sessionId: 'b' })
+  await inGate()
+  agent.setToolApprovalMode('autopilot', { runId: 'run-b' })
+  // Nothing named: the agent's own mode, which that choice did not loosen.
+  assert.deepEqual(await appAsked(agent), ['srv__write'])
+  assert.deepEqual(await appAsked(agent, { runId: 'run-a' }), ['srv__write'])
+  assert.deepEqual(await appAsked(agent, { runId: 'run-b' }), [])
+  // The mode of a chat with no run going is named; a run that is going is asked as it is.
+  assert.deepEqual(await appAsked(agent, { runId: 'run-over', mode: 'autopilot' }), [])
+  assert.deepEqual(await appAsked(agent, { runId: 'run-over' }), ['srv__write'])
+  assert.deepEqual(await appAsked(agent, { runId: 'run-a', mode: 'autopilot' }), ['srv__write'])
+  await assert.rejects(
+    appAsked(agent, { mode: 'yolo' as never }),
+    /unknown tool approval mode "yolo"/,
+  )
+  open()
+  await Promise.all([a.done, b.done])
+})
+
+test('... a stricter one reaches it, and one that names no run is its own', async () => {
+  const { agent } = await gated('ask-writes', 1)
+  agent.setToolApprovalMode('autopilot')
+  assert.deepEqual(await appAsked(agent), [])
+  agent.setToolApprovalMode('read-only', { runId: undefined })
+  await assert.rejects(appAsked(agent), /read-only/)
+  agent.setToolApprovalMode('autopilot', { runId: undefined })
+  await assert.rejects(appAsked(agent), /read-only/)
+  agent.setToolApprovalMode('autopilot')
+  assert.deepEqual(await appAsked(agent), [])
+})
+
 // ── the Orchestrator mode's nodes ───────────────────────────────────────────
 
 test("an Orchestrator node's tools are its own run's: its session, its consent mode", async () => {
@@ -608,6 +750,22 @@ const mcpAgent = (scripts: Scripts, config: Partial<BrowserAgentConfig>) =>
 const okCalls = (result: RunResult) =>
   result.trace.flatMap((s) => s.toolCalls.map((c) => [c.name, c.ok]))
 
+/** The waits a run's events say: what waited, and behind whose session. */
+const waitsOf = (events: AgentEvent[]): string[] => {
+  const open = new Set<string>()
+  return flatten(events).flatMap((e) => {
+    if (e.type === 'mcp.call-waiting') {
+      open.add(e.id)
+      return [`${e.server} ${e.tool} waits behind ${e.holderSessionId ?? 'no run'}`]
+    }
+    if (e.type !== 'mcp.call-resumed') return []
+    assert.ok(open.delete(e.id), `a wait that never began: ${e.id}`)
+    return [`${e.server} ${e.tool} goes on`]
+  })
+}
+
+const ECHO_WAITED = ['wx wx__echo waits behind a', 'wx wx__echo goes on']
+
 const FORM: Calls = [{ name: 'wx__elicit_form', args: {} }]
 const ECHO: Calls = [{ name: 'wx__echo', args: { text: 'hi' } }]
 
@@ -631,6 +789,57 @@ test("a call waiting behind another run's question does not spend its step's tim
     assert.equal(rb.trace[0].blocked, false, rb.trace[0].summary)
     assert.deepEqual(okCalls(ra), [['wx__elicit_form', true]])
     assert.deepEqual(okCalls(rb), [['wx__echo', true]])
+    // The waiting run says what it waits for, and that it went on before the call's result.
+    assert.deepEqual(waitsOf(b.events), ECHO_WAITED)
+    assert.deepEqual(waitsOf(a.events), [])
+    const at = (type: AgentEvent['type']) => b.events.findIndex((e) => e.type === type)
+    assert.ok(at('mcp.call-resumed') < at('step.tool-result'))
+  })
+})
+
+test("a call waiting behind an app's question does not spend its step's time either", async (t) => {
+  const time = useVirtualTime(t)
+  await withMcp(async ({ mcp, asked, answer }) => {
+    const echo = spied(mcp, 'wx__echo')
+    const agent = await mcpAgent(
+      { '[[B]]': [ECHO] },
+      { tools: { ...mcp.tools, wx__echo: echo.tool } },
+    )
+    // A call of no run, as an MCP App's own.
+    const form = mcp.tools.wx__elicit_form.execute as (i: unknown, o: unknown) => Promise<unknown>
+    const app = form({}, { toolCallId: 'app', messages: [] })
+    await asked
+    const b = run(agent, '[[B]] echo', { sessionId: 'b' })
+    await echo.called
+    await reachTheQueue()
+    time.tick(5 * STEP_MS)
+    answer()
+    const [, rb] = await Promise.all([app, b.done])
+    assert.equal(rb.trace[0].blocked, false, rb.trace[0].summary)
+    assert.deepEqual(okCalls(rb), [['wx__echo', true]])
+    assert.deepEqual(waitsOf(b.events), ['wx wx__echo waits behind no run', 'wx wx__echo goes on'])
+  })
+})
+
+test('a wait ends when its run is stopped', async () => {
+  await withMcp(async ({ mcp, asked, answer }) => {
+    const echo = spied(mcp, 'wx__echo')
+    const agent = await mcpAgent(
+      { '[[A]]': [FORM], '[[B]]': [ECHO] },
+      { tools: { ...mcp.tools, wx__echo: echo.tool } },
+    )
+    const a = run(agent, '[[A]] fill in', { sessionId: 'a' })
+    await asked
+    const stop = new AbortController()
+    const b = run(agent, '[[B]] echo', { sessionId: 'b', signal: stop.signal })
+    await echo.called
+    await reachTheQueue()
+    stop.abort()
+    await b.done
+    await reachTheQueue()
+    assert.deepEqual(waitsOf(b.events), ECHO_WAITED)
+    answer()
+    await a.done
   })
 })
 
@@ -665,6 +874,8 @@ test("... nor the time of the run whose helper's call is the one waiting", async
       e.type === 'step.tool-result' && e.name === 'wx__echo' ? [e.ok] : [],
     )
     assert.deepEqual(helper, [true])
+    assert.deepEqual(waitsOf(b.events), ECHO_WAITED)
+    assert.ok(flatten(b.events).some((e) => e.type === 'mcp.call-waiting' && e.subagent))
   })
 })
 
@@ -705,6 +916,8 @@ test('... and the same for the tool of a subagent the host defined', async (t) =
       e.type === 'step.tool-result' && e.name === 'wx__echo' ? [e.ok] : [],
     )
     assert.deepEqual(childCalls, [true])
+    assert.deepEqual(waitsOf(b.events), ECHO_WAITED)
+    assert.ok(flatten(b.events).some((e) => e.type === 'mcp.call-waiting' && e.subagent))
   })
 })
 
@@ -763,6 +976,9 @@ test("... and a worker subagent's host tool, queued behind another run's call", 
         e.type === 'step.tool-result' && e.name === 'wx__echo' ? [e.ok] : [],
       )
       assert.deepEqual(childCalls, [true])
+      // Said on the calling run: the worker's own events know nothing of the queue.
+      assert.deepEqual(waitsOf(b.events), ECHO_WAITED)
+      assert.ok(b.events.some((e) => e.type === 'mcp.call-waiting' && e.subagent))
     } finally {
       for (const port of opened) port.close()
     }
@@ -813,6 +1029,7 @@ test("within one run, waiting behind its own call is the step's time as before",
       const ra = await a.done
       assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
       assert.match(ra.trace[0].summary, /this step ran out of time/)
+      assert.deepEqual(waitsOf(a.events), [])
     },
     { fetch: slow },
   )
@@ -866,6 +1083,7 @@ test("... and so does a helper's or a subagent's call behind a call of its own r
       const ra = await a.done
       assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
       assert.match(ra.trace[0].summary, /this step ran out of time/)
+      assert.deepEqual(waitsOf(a.events), [])
     },
     { fetch: slow },
   )
