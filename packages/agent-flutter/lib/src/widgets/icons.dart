@@ -68,6 +68,7 @@ abstract final class AwrIcons {
   static const trash = AwrIconData([
     'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
   ]);
+  static final search = AwrIconData([_circle(11, 11, 7), 'm21 21-4.3-4.3']);
   static const file = AwrIconData([
     'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z',
     'M14 3v6h6',

@@ -175,10 +175,14 @@ Future<void> _press(WidgetTester tester, Pattern label) async {
   await settle(tester);
 }
 
-/// The text field a screen reader reaches: focused by its press, then given [text].
+/// The text field a screen reader reaches (the side panels' search fields aside): focused by its
+/// press, then given [text].
 Future<void> _write(WidgetTester tester, String text) async {
   final field = find.semantics.byPredicate(
-    (n) => !n.isMergedIntoParent && n.getSemanticsData().flagsCollection.isTextField,
+    (n) =>
+        !n.isMergedIntoParent &&
+        n.getSemanticsData().flagsCollection.isTextField &&
+        !n.getSemanticsData().label.startsWith('Search '),
   );
   tester.semantics.tap(field);
   await settle(tester);

@@ -229,7 +229,8 @@ void main() {
   testWidgets('a preview grows frame by frame; opening another one does not move the clicked '
       'row', (tester) async {
     final files = await workspace(tester, some);
-    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 900));
+    // Tall enough for the search field and both previews, so that nothing needs scrolling to.
+    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 960));
     await tester.tap(row('/notes/a.md'));
     final growing = await sample(tester, () => top(tester, row('/r.csv')), frames: 30);
     expectSmooth(growing, reason: 'a row under a preview');

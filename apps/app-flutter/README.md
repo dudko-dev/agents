@@ -619,6 +619,12 @@ go to `/media` and show under the answer. Turning it off deletes nothing: the fi
 it is on again. Tested in this app's tests (`test/tools_test.dart`, the switch in
 `test/demo_app_test.dart`).
 
+The saved chats' panel and the Files panel each have a search field - the chat library's, on by
+default, each switched off under the chat's parts in Settings: plain words matched on this device,
+in titles and messages, in names and in the text of text files
+([how it searches](../../packages/agent-flutter/README.md#search-in-the-panels)). It is for the
+person; the agent's own `search_files` / `search_chats` are the ones under Memory.
+
 ## PDFs
 
 As the app has it: EVERY attached PDF is read as text on the device (the composer's
