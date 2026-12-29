@@ -219,7 +219,12 @@ const useScreen = () => {
     if (at.current.depth > 0) window.history.go(-at.current.depth)
     else open(HOME, true)
   }, [open])
-  return { screen: entry.screen, open, start, back, close }
+  /** Leaving the screen shown now would drop what is typed on it (the chat keeps its draft). */
+  const typing = useCallback(
+    () => at.current.screen.name !== 'home' && hasUnsavedInput(document),
+    [],
+  )
+  return { screen: entry.screen, open, start, back, close, typing }
 }
 
 /** The message field of the chat (the React package's composer). */
@@ -262,7 +267,7 @@ export const App = ({
     (approvalMode: ToolApprovalMode) => update({ approvalMode }),
     [update],
   )
-  const { screen, open, start, back, close } = useScreen()
+  const { screen, open, start, back, close, typing } = useScreen()
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
@@ -850,15 +855,24 @@ export const App = ({
       setSkillsOff,
       mcp: { records: readRecords, manager: loadMcpManager, oauth: host.features.mcpOAuth },
       hostTab: host.settingsTab,
+      // The person may have gone on to a form meanwhile: what they typed there is theirs.
       openSettings: (tab) => {
+        if (typing()) return false
         setSettingsTab(tab)
         open({ name: 'settings' })
+        return true
       },
-      openProvider: (provider) => open({ name: 'connect', provider }),
+      openProvider: (provider) => {
+        if (typing()) return false
+        open({ name: 'connect', provider })
+        return true
+      },
       openMcpForm: (form) => {
+        if (typing()) return false
         setMcpPrefill(form)
         setSettingsTab('mcp')
         open({ name: 'settings' })
+        return true
       },
     },
   }

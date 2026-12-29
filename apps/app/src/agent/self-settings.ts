@@ -95,9 +95,10 @@ export interface SelfControls {
   }
   /** The host's own Settings tab, when it has one. */
   hostTab: { label: string } | undefined
-  openSettings: (tab: SettingsTab) => void
-  openProvider: (id: ProviderId) => void
-  openMcpForm: (form: McpPrefill) => void
+  /** The three that show a screen: false, and nothing shown, where text typed would be lost. */
+  openSettings: (tab: SettingsTab) => boolean
+  openProvider: (id: ProviderId) => boolean
+  openMcpForm: (form: McpPrefill) => boolean
 }
 
 /** What only the chat knows. */
@@ -180,17 +181,19 @@ const connectServer = async (
     if (got.id !== undefined) {
       if (got.status === 'connected') return done
       if (got.status === 'needs-authorization') {
-        controls.openSettings('mcp')
         return notFinished(
-          'added; it needs a sign-in: the app opened Settings → MCP servers, where the user presses "Sign in"',
+          controls.openSettings('mcp')
+            ? 'added; it needs a sign-in: the app opened Settings → MCP servers, where the user presses "Sign in"'
+            : 'added; it needs a sign-in: the user presses "Sign in" in Settings → MCP servers',
         )
       }
       await manager.remove(got.id)
     }
   }
-  controls.openMcpForm({ url, name })
   return notFinished(
-    'the server needs a key: the app opened its own form with the address, the user fills it in there',
+    controls.openMcpForm({ url, name })
+      ? 'the server needs a key: the app opened its own form with the address, the user fills it in there'
+      : 'the server needs a key: the user adds it in Settings → MCP servers',
   )
 }
 
@@ -325,8 +328,14 @@ const actionsOf = (t: Translate, c: () => SelfControls): HostAction[] => {
       }),
       run: (input) => {
         const id = String(input.provider)
-        c().openProvider(id === 'add-server' ? newServerProvider() : (id as ProviderId))
-        return notFinished('the form is open: the user enters the key there')
+        const shown = c().openProvider(
+          id === 'add-server' ? newServerProvider() : (id as ProviderId),
+        )
+        return notFinished(
+          shown
+            ? 'the form is open: the user enters the key there'
+            : 'the user is typing in another form: ask them to open this one themselves',
+        )
       },
     },
     {
@@ -343,8 +352,9 @@ const actionsOf = (t: Translate, c: () => SelfControls): HostAction[] => {
         ],
       }),
       run: (input) => {
-        c().openSettings(input.page as SettingsTab)
-        return { status: 'done', message: 'the page is open' }
+        return c().openSettings(input.page as SettingsTab)
+          ? { status: 'done', message: 'the page is open' }
+          : notFinished('the user is typing in a form: ask them to open that page')
       },
     },
   ]

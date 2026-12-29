@@ -235,6 +235,45 @@ test('a server that wants a key: the app’s own form opens with the address; th
   expect(raw.filter((r) => r.includes(SECRET))).toEqual([])
 })
 
+test('the person went on to a form meanwhile: what they type there stays; a draft in the chat is no such form', async ({
+  page,
+}) => {
+  const mcp = await startMcp({ cors: '*', requireAuth: true })
+  let release = () => {}
+  let held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`${mcp.url}**`, async (route) => {
+    await held
+    await route.fallback()
+  })
+  const ask = {
+    name: 'run_app_action',
+    args: { action: 'connect_mcp_server', url: mcp.url, name: 'guarded' },
+  }
+  const { calls } = await start(page, { 'Connect it': [ask], 'Connect it again': [ask] })
+  await send(page, 'Connect it')
+  await card(page).getByRole('button', { name: 'Allow once' }).click()
+  await openMcp(page)
+  await page.getByRole('button', { name: 'Add a server' }).click()
+  const form = page.getByTestId('mcp-form')
+  await form.getByLabel('Address').fill('https://mine.example.com/mcp')
+  release()
+  await expect.poll(() => told(calls, 'run_app_action')).toContain('Settings → MCP servers')
+  await expect(form.getByLabel('Address')).toHaveValue('https://mine.example.com/mcp')
+
+  await form.getByLabel('Address').fill('')
+  await back(page)
+  await expect(answer(page)).toHaveText('Done: Connect it')
+  held = new Promise<void>((resolve) => (release = resolve))
+  await send(page, 'Connect it again')
+  await card(page).getByRole('button', { name: 'Allow once' }).click()
+  await box(page).fill('a draft')
+  release()
+  await expect(form.getByLabel('Address')).toHaveValue(mcp.url)
+  page.once('dialog', (d) => void d.accept())
+  await back(page)
+  await expect(box(page)).toHaveValue('a draft')
+})
+
 test('the MCP servers tab: the built-in card first; a tool set to Off and the switch take the tools away; App and data leads there', async ({
   page,
 }) => {
