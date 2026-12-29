@@ -1429,6 +1429,8 @@ is built from the run's events under these guards, each with a test (`tests/task
   or double quotes.
 - A tool is named only when it is in the agent's catalogue; an MCP server's by the label the host
   gave the server; a WebMCP tool never (the page chose its name).
+- `actions(id)` names tools by the same rule, and a call's id only when it is a plain id (letters,
+  digits, `_ . : -`, at most 128); arguments and results are never kept.
 
 What is left: a first plan's titles are still the planner's words, and the planner reads the goal,
 the conversation, a page context and the servers' instructions and tool descriptions. Hand the

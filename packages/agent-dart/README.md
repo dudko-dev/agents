@@ -503,7 +503,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   words - made from the run's events, **without a model call**; `send(id, text)`, `stop(id)`,
   `stopAll()`, `subagents(id)` / `stopSubagent(id, subagentId)` steer it; `wait(id)`, `outcome(id)`
   (the `RunResult`, or the error) and `subscribe(listener)` report it; `requests(id)` are the
-  pending requests whole, for the screen. A task is an ordinary run: its id is the `runId`, its
+  pending requests whole, for the screen; `actions(id)` are the tool calls it made, in order (name,
+  `callId`, times, `ok`; the newest 200, never an argument or a result), kept after a stop: null
+  `ok` is a call that never answered, which may have taken effect. A stop undoes nothing. A task is an ordinary run: its id is the `runId`, its
   session is its own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20:
   `start` throws beyond), `keepFinished` (20 results), `limits: TaskBoardLimits(...)` (one token
   budget for all tasks together, on top of each run's own: `budget.exceeded` with

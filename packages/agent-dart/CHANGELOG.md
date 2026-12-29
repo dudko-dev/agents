@@ -4,13 +4,15 @@
 
 - **Background tasks**, as in the browser core: `createTaskBoard(agent: () => agent)` runs goals as
   background tasks (`TaskBoard.start`, `list`, `get`, `send`, `stop`, `stopSubagent`, `wait`,
-  `outcome`), at most `maxConcurrent` (3) at once, under one budget they share (`limits`:
+  `outcome`, `actions`: the calls a task made, kept after a stop), at most `maxConcurrent` (3) at once, under one budget they share (`limits`:
   `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
   are made from the run's events without a model call; nothing a tool, a page or an MCP server
   returned can appear in them.
 - **A message reaches the graph's nodes at work**: in the Orchestrator mode `RunControl.send` is
   also read by the running nodes at their next tool-calling round, not only at the end of the wave;
   `OrchestratorConfig(steerNodes: false)` turns it off.
+- `StepToolCallEvent` / `StepToolResultEvent` carry `callId`, the id the tool was called with (null in
+  the prompted tool mode); `ToolLoopCallbacks.onToolCallId`.
 - **The agent sets up its own app**, as the browser core's `host-settings` does:
   `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
   `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a

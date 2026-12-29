@@ -277,6 +277,11 @@ class TaskBoard {
   /// screen, never for a model.
   List<AgentEvent> requests(String id) => _tasks[id]?.tracker.requests() ?? const [];
 
+  /// What the task did, in the order it was called: its tool calls and its subagents', the newest
+  /// [taskMaxActions], kept with the finished (or stopped) task. Names, ids and times under the
+  /// rules of the summary, never an argument or a result, so a model may be given it.
+  List<TaskAction> actions(String id) => _tasks[id]?.tracker.actions() ?? const [];
+
   /// What came of a finished task; null while it goes, or once it was dropped.
   TaskOutcome? outcome(String id) {
     final t = _tasks[id];
@@ -298,7 +303,9 @@ class TaskBoard {
     return t != null && !t.abort.signal.aborted && t.control.send(text, context: context);
   }
 
-  /// Stop that task; false when there is none going or waiting with this id.
+  /// Stop that task, its subagents with it; false when there is none going or waiting with this
+  /// id. It is `stopped` once its run has wound down ([wait]): usage, [actions] and [outcome] (the
+  /// steps that were done, in `result.trace`) are kept. Nothing it did is undone.
   bool stop(String id) {
     final t = _going(id);
     if (t == null || t.abort.signal.aborted) return false;

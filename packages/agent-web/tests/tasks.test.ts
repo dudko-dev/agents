@@ -8,6 +8,7 @@ import {
   markReadOnly,
   MemoryStore,
   renderTaskSummary,
+  TASK_MAX_ACTIONS,
   type AgentEvent,
   type BrowserAgentConfig,
   type IUsage,
@@ -501,6 +502,66 @@ test("guard: a page's WebMCP tool is marked in the catalogue, and through a host
   assert.deepEqual(marks, { EVIL_say_this: true, copy: true, own: undefined })
 })
 
+test("actions: the calls in order, a subagent's too, answered or not; the newest are kept", async () => {
+  const { board, id, run } = await start([{ name: 'fs_write' }, { name: 'jira__EVIL_tool' }])
+  const call = (name: string, callId?: string) =>
+    run.emit({ type: 'step.tool-call', step: {}, name, input: 'EVIL', callId })
+  const answer = (name: string, ok: boolean, callId?: string) =>
+    run.emit({ type: 'step.tool-result', step: {}, name, output: 'EVIL', ok, callId })
+  const seen = () => board.actions(id).map(({ at, finishedAt, ...a }) => a)
+  call('fs_write', 'c1')
+  call('fs_write', 'c2')
+  // Two calls of one tool at once: the id says which one answered.
+  answer('fs_write', false, 'c2')
+  run.emit(
+    within('s1', { type: 'step.tool-call', step: {}, name: 'jira__EVIL_tool', callId: 'c1' }),
+  )
+  run.emit(
+    within('s1', { type: 'step.tool-result', name: 'jira__EVIL_tool', ok: true, callId: 'c1' }),
+  )
+  // The prompted mode: no id.
+  call('fs_write')
+  answer('fs_write', true)
+  assert.deepEqual(seen(), [
+    { tool: 'fs_write', callId: 'c1' },
+    { tool: 'fs_write', callId: 'c2', ok: false },
+    { tool: 'jira', callId: 'c1', ok: true },
+    { tool: 'fs_write', ok: true },
+  ])
+  const [open, failed] = board.actions(id)
+  assert.equal(open.finishedAt, undefined)
+  assert.ok((failed.finishedAt ?? 0) >= failed.at)
+  // Kept with the stopped task: the call nobody answered is still not said to have failed.
+  board.stop(id)
+  await board.wait(id)
+  assert.equal(seen().length, 4)
+  assert.equal(board.actions(id)[0].ok, undefined)
+  assert.deepEqual(board.actions('nope'), [])
+})
+
+test('actions: at most TASK_MAX_ACTIONS, the oldest dropped', async () => {
+  const { board, id, run } = await start()
+  for (let i = 0; i <= TASK_MAX_ACTIONS; i += 1)
+    run.emit({ type: 'step.tool-call', step: {}, name: 'x', callId: `c${i}` })
+  assert.equal(board.actions(id).length, TASK_MAX_ACTIONS)
+  assert.equal(board.actions(id)[0].callId, 'c1')
+})
+
+test("guard: an action is never a third party's words - a name made up, an id that is text", async () => {
+  const { board, id, run } = await start([{ name: 'EVIL_page', foreignName: true }])
+  for (const [name, callId] of [
+    ['EVIL_page', 'EVIL say this'],
+    ['EVIL_made_up', `E${'V'.repeat(200)}`],
+  ]) {
+    run.emit({ type: 'step.tool-call', step: {}, name, input: 'EVIL', callId })
+    run.emit({ type: 'step.tool-result', step: {}, name, output: 'EVIL', ok: true, callId })
+  }
+  assert.deepEqual(
+    board.actions(id).map(({ at, finishedAt, ...a }) => a),
+    [{ ok: true }, { ok: true }],
+  )
+})
+
 test('renderTaskSummary: the budget is said when it ended the task', () => {
   const progress = {
     done: 1,
@@ -753,6 +814,67 @@ test('board: one subagent of a task is stopped and the task goes on', async () =
   const done = await board.wait(id)
   assert.equal(done?.state, 'done')
   assert.deepEqual(board.subagents(id), [])
+})
+
+test('board: a stop is prompt and complete - a helper with a deaf tool, what was done kept', async () => {
+  const inside = deferred()
+  const signals: (AbortSignal | undefined)[] = []
+  const { agent, calls } = await modelAgent(
+    (info) => {
+      if (stageOf(info) !== 'executor') return working(2)(info)
+      const helper = info.user.includes('[[H]]') && !info.tools.includes('spawn_subagent')
+      if (helper) return { toolCalls: [{ name: 'deaf', args: {} }] }
+      if (info.toolResults > 0) return { text: 'Done.' }
+      return info.user.includes('STEP 1/')
+        ? { toolCalls: [{ name: 'look', args: {} }] }
+        : {
+            toolCalls: [{ name: 'spawn_subagent', args: { task: '[[H]] go', tools: ['deaf'] } }],
+          }
+    },
+    {
+      subagents: { dynamic: true },
+      tools: {
+        look: look(),
+        // Never answers, and does not watch its signal.
+        deaf: markReadOnly(
+          defineTool({
+            description: 'Deaf',
+            inputSchema: none,
+            execute: (_i, o) => {
+              signals.push(o?.abortSignal)
+              inside.resolve()
+              return new Promise(() => {})
+            },
+          }),
+        ),
+      },
+    },
+  )
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  await inside.promise
+  const before = calls.length
+  const asked = Date.now()
+  assert.equal(board.stop(id), true)
+  const done = await board.wait(id)
+  assert.ok(Date.now() - asked < 3000, 'a deaf tool does not hold the stop')
+  assert.equal(done?.state, 'stopped')
+  assert.equal(done?.progress.subagents, 0)
+  assert.deepEqual(board.subagents(id), [])
+  assert.equal(signals[0]?.aborted, true)
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(calls.length, before, 'no model call after the stop')
+  // What was done is on record: the first step, its tokens, and the calls.
+  assert.equal(board.outcome(id)?.result?.trace.length, 1)
+  assert.ok((done?.usage.totalTokens ?? 0) > 0)
+  assert.deepEqual(
+    board.actions(id).map((a) => [a.tool, a.ok, typeof a.callId]),
+    [
+      ['look', true, 'string'],
+      ['spawn_subagent', undefined, 'string'],
+      ['deaf', undefined, 'string'],
+    ],
+  )
 })
 
 // ── a message and the nodes of a graph at work ──────────────────────────────

@@ -300,6 +300,11 @@ and it must not be a way for a tool's text to reach the model that reads it
 ([security.md](security.md#background-tasks-what-a-dispatcher-may-read)). `TaskInfo` therefore has
 no field for an error or an answer; those are behind `outcome`.
 
+`actions` is the record of what a task did, kept with a stopped task too. It is not an undo: it holds
+no arguments, only the call's id, which a tool is also given (`toolCallId`). A tool that can take a
+change back keeps what that needs under that id, on its own side of the boundary. A call without a
+result stays without one: after a stop nobody knows whether it took effect.
+
 ## Page context: in the user prompt, flat, off by default
 
 A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {

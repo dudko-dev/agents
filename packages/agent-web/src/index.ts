@@ -29,8 +29,18 @@ export type {
   TaskOutcome,
   TaskStartOptions,
 } from './agent/tasks.js'
-export { renderTaskSummary, TASK_STEP_TITLE_CHARS } from './agent/task-progress.js'
-export type { TaskPending, TaskProgress, TaskState, TaskToolName } from './agent/task-progress.js'
+export {
+  renderTaskSummary,
+  TASK_MAX_ACTIONS,
+  TASK_STEP_TITLE_CHARS,
+} from './agent/task-progress.js'
+export type {
+  TaskAction,
+  TaskPending,
+  TaskProgress,
+  TaskState,
+  TaskToolName,
+} from './agent/task-progress.js'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,

@@ -2487,6 +2487,16 @@ writes its answer from what was done; a task still waiting becomes `failed` with
 `board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
 soft: calls already sent may take it past the number.
 
+**Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once: no
+further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
+task is `stopped` when `wait(id)` answers. Its `usage` stays, `outcome(id)` holds the steps that were
+done (`result.trace`), and nothing is undone. `actions(id)` lists the task's tool calls and its
+subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
+(`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). `ok: false` is a call that failed
+or was refused; **no `ok`** is a call that never answered - after a stop it may have taken effect all
+the same, so say "not known", not "not done". `callId` is the id the tool was called with
+(`toolCallId`; none in the prompted tool mode). Arguments and results are not in the list.
+
 **What the summary can say.** `progress`, `pending` and `summary` are meant to be read by a model
 (a dispatcher that talks to the person), so they are built from the run's own events under fixed
 rules, and nothing a tool, a page or a server returned is in them:
@@ -2498,6 +2508,8 @@ rules, and nothing a tool, a page or a server returned is in them:
 - names of tools and subagents that are in the agent's own catalogue. An MCP tool shows as its
   **server's label** (your word, not the server's); a page's WebMCP tool, a name the model made up
   and a helper the model started are counted, not named.
+
+`actions(id)` follows the same rules, so it may be read by that model too.
 
 The answer, errors and the text of requests are in `outcome(id)` and `requests(id)` only: treat them
 as data. `renderTaskSummary` is the English template; for another language, build the sentence from
@@ -3983,7 +3995,7 @@ neither.
 | `step.escalated` | `step, from, to, model, reason: 'blocked' \| 'empty-result' \| 'tool-arguments' \| 'output-cut' \| 'error'` - the step failed on tier `from` and is retried on the stronger tier `to` ([escalation](#model-tiers-and-escalation)) |
 | `step.text-delta` | `step, delta` |
 | `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking)) |
-| `step.tool-call` / `step.tool-result` | `step, name, input` / `step, name, output, ok` |
+| `step.tool-call` / `step.tool-result` | `step, name, input, callId?` / `step, name, output, ok, callId?` - `callId`: the id the tool was called with, the same in both; absent in the prompted tool mode |
 | `step.complete` | `step, result` - with tiers the result carries `tier`, `model` and `escalations` |
 | `triage.decided` | `planning, reason, by: 'decision-model' \| 'model' \| 'fallback'` — [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts (`planning: false` = one direct step); before `plan.created`, not on a resume |
 | `orchestrator.graph` | `version, graph, definition, thought` — [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph; before `plan.created` (the nodes as steps), again on a resume |

@@ -35,8 +35,9 @@ export interface ToolLoopCallbacks {
   onTextDelta?: (delta: string) => void
   /** The model's streamed thoughts (native mode, thinking enabled). */
   onReasoningDelta?: (delta: string) => void
-  onToolCall?: (name: string, input: unknown) => void
-  onToolResult?: (name: string, output: unknown, ok: boolean) => void
+  /** `callId`: the provider's id of the call; the prompted mode has none. */
+  onToolCall?: (name: string, input: unknown, callId?: string) => void
+  onToolResult?: (name: string, output: unknown, ok: boolean, callId?: string) => void
   /** Older tool results were replaced with stubs (see `clearToolResults`). */
   onToolResultsCleared?: (info: ClearedInfo) => void
   /**
@@ -232,7 +233,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
         break
       case 'tool-call':
         pending.set(part.toolCallId, { name: part.toolName, input: part.input })
-        opts.callbacks?.onToolCall?.(part.toolName, part.input)
+        opts.callbacks?.onToolCall?.(part.toolName, part.input, part.toolCallId)
         break
       case 'tool-result': {
         const known = pending.get(part.toolCallId)
@@ -242,7 +243,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
           output: part.output,
           ok: true,
         })
-        opts.callbacks?.onToolResult?.(part.toolName, part.output, true)
+        opts.callbacks?.onToolResult?.(part.toolName, part.output, true, part.toolCallId)
         pending.delete(part.toolCallId)
         break
       }
@@ -254,7 +255,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
           output: part.error,
           ok: false,
         })
-        opts.callbacks?.onToolResult?.(part.toolName, part.error, false)
+        opts.callbacks?.onToolResult?.(part.toolName, part.error, false, part.toolCallId)
         pending.delete(part.toolCallId)
         break
       }

@@ -14,6 +14,7 @@ import {
   createTaskTracker,
   renderTaskSummary,
   taskToolLabels,
+  type TaskAction,
   type TaskPending,
   type TaskProgress,
   type TaskState,
@@ -118,13 +119,23 @@ export interface TaskBoard {
   get(id: string): TaskInfo | undefined
   /** The events that ask the person something now (`pending`), whole: for the host's screen. */
   requests(id: string): AgentEvent[]
+  /**
+   * What the task did, in the order it was called: its tool calls and its subagents', the newest
+   * `TASK_MAX_ACTIONS`, kept with the finished (or stopped) task. Names, ids and times under the
+   * rules of the summary, never an argument or a result, so a model may be given it.
+   */
+  actions(id: string): TaskAction[]
   /** What came of a finished task; undefined while it goes, or once it was dropped. */
   outcome(id: string): TaskOutcome | undefined
   /** Resolves with the task once it is finished (undefined for an unknown id). */
   wait(id: string): Promise<TaskInfo | undefined>
   /** `RunControl.send` to that task; one that waits to start is told when it starts. */
   send(id: string, text: string, options?: RunControlSendOptions): boolean
-  /** Stop that task; `false` when there is none going or waiting with this id. */
+  /**
+   * Stop that task, its subagents with it; `false` when there is none going or waiting with this
+   * id. It is `stopped` once its run has wound down (`wait`): usage, `actions` and `outcome` (the
+   * steps that were done, in `result.trace`) are kept. Nothing it did is undone.
+   */
   stop(id: string): boolean
   /** Stop every task that goes or waits. */
   stopAll(): void
@@ -428,6 +439,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       return t && infoOf(t)
     },
     requests: (id) => tasks.get(id)?.tracker.requests() ?? [],
+    actions: (id) => tasks.get(id)?.tracker.actions() ?? [],
     outcome: (id) => {
       const t = tasks.get(id)
       return t?.finished ? { ...t.outcome } : undefined

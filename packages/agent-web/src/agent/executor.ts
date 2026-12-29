@@ -249,17 +249,24 @@ export const executeStep = async (
           ),
         onTextDelta: (delta) => ctx.emit({ type: 'step.text-delta', step, delta }),
         onReasoningDelta: (delta) => ctx.emit({ type: 'step.reasoning-delta', step, delta }),
-        onToolCall: (name, input) => {
+        onToolCall: (name, input, callId) => {
           ctx.log.info(`tool call: ${name}`, input)
-          ctx.emit({ type: 'step.tool-call', step, name, input })
+          ctx.emit({ type: 'step.tool-call', step, name, input, ...(callId ? { callId } : {}) })
           if (attempt.calls) inFlight.push({ name, input })
         },
-        onToolResult: (name, output, ok) => {
+        onToolResult: (name, output, ok, callId) => {
           ctx.log.debug(
             `tool result: ${name} ${ok ? 'ok' : 'FAILED'}`,
             toolResultForLog(name, output),
           )
-          ctx.emit({ type: 'step.tool-result', step, name, output, ok })
+          ctx.emit({
+            type: 'step.tool-result',
+            step,
+            name,
+            output,
+            ok,
+            ...(callId ? { callId } : {}),
+          })
           if (attempt.calls) {
             const at = inFlight.findIndex((c) => c.name === name)
             const [call] = at >= 0 ? inFlight.splice(at, 1) : [{ name, input: undefined }]

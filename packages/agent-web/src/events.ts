@@ -89,8 +89,19 @@ type AgentEventBody =
   | { type: 'step.text-delta'; step: IPlanStep; delta: string }
   /** The executor model's streamed thoughts (thinking enabled + provider support). */
   | { type: 'step.reasoning-delta'; step: IPlanStep; delta: string }
-  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown }
-  | { type: 'step.tool-result'; step: IPlanStep; name: string; output: unknown; ok: boolean }
+  /**
+   * `callId`: the id the tool is called with (`toolCallId`), the same in the call's result. Absent in
+   * the prompted tool mode, where a call has none.
+   */
+  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown; callId?: string }
+  | {
+      type: 'step.tool-result'
+      step: IPlanStep
+      name: string
+      output: unknown
+      ok: boolean
+      callId?: string
+    }
   | { type: 'step.complete'; step: IPlanStep; result: IStepResult }
   /**
    * `byUser`: the replanner ran because the user sent a message (`RunControl.send`), not because a

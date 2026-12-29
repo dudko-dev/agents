@@ -24,6 +24,7 @@ class ToolLoopCallbacks {
   const ToolLoopCallbacks({
     this.onTextDelta,
     this.onReasoningDelta,
+    this.onToolCallId,
     this.onToolCall,
     this.onToolResult,
     this.onToolResultsCleared,
@@ -31,6 +32,10 @@ class ToolLoopCallbacks {
   });
   final void Function(String delta)? onTextDelta;
   final void Function(String delta)? onReasoningDelta;
+
+  /// The provider's id of the call the next [onToolCall] or [onToolResult] is about, said just
+  /// before it. Not in the prompted mode: a call has no id there.
+  final void Function(String callId)? onToolCallId;
   final void Function(String name, Object? input)? onToolCall;
   final void Function(String name, Object? output, bool ok)? onToolResult;
   final void Function(ClearedInfo info)? onToolResultsCleared;
@@ -302,6 +307,7 @@ Future<ToolLoopResult> _runNative(
         }
       }
       parsedCalls.add((call: c, input: input, error: error));
+      opts.callbacks.onToolCallId?.call(c.toolCallId);
       opts.callbacks.onToolCall?.call(c.toolName, input);
     }
     final results = await Future.wait([
@@ -335,6 +341,7 @@ Future<ToolLoopResult> _runNative(
       toolCalls.add(
         ToolCall(name: r.p.call.toolName, input: r.p.input, output: r.output, ok: r.ok),
       );
+      opts.callbacks.onToolCallId?.call(r.p.call.toolCallId);
       opts.callbacks.onToolResult?.call(r.p.call.toolName, r.output, r.ok);
       final tool = opts.tools[r.p.call.toolName];
       final ToolResultOutput shown;

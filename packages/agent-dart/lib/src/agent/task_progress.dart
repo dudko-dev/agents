@@ -102,6 +102,32 @@ class TaskPending {
   Map<String, Object?> toJson() => compact({'kind': kind, 'id': id, 'tool': tool});
 }
 
+/// One tool call of the task, a subagent's included: `TaskBoard.actions(id)`.
+class TaskAction {
+  const TaskAction({this.tool, this.callId, required this.at, this.finishedAt, this.ok});
+
+  /// The tool, where it may be named (the rules of [TaskProgress.lastTool]).
+  final String? tool;
+
+  /// The id the tool was called with (`callId` of the events), when it is a plain id.
+  final String? callId;
+
+  /// When it was called, and when it answered (milliseconds since the epoch).
+  final int at;
+  final int? finishedAt;
+
+  /// false: it failed or was refused. Null: no answer came (yet) - after a stop, a call that may
+  /// have taken effect all the same.
+  final bool? ok;
+
+  Map<String, Object?> toJson() =>
+      compact({'tool': tool, 'callId': callId, 'at': at, 'finishedAt': finishedAt, 'ok': ok});
+}
+
+/// Tool calls kept for one task, the newest; [TaskProgress.toolCalls] counts every answered one.
+const taskMaxActions = 200;
+final _callId = RegExp(r'^[A-Za-z0-9_.:-]{1,128}$');
+
 /// The longest title of a step, and name of a tool.
 const taskStepTitleChars = 80;
 const _nameChars = 64;
@@ -155,6 +181,7 @@ class TaskTracker {
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   final _subagents = <String, String?>{};
   final _asked = <String, ({TaskPending pending, AgentEvent request})>{};
+  final _actions = <({String key, TaskAction action})>[];
   int _toolCalls = 0;
   String? _lastTool;
   bool _waitsForSession = false;
@@ -178,6 +205,40 @@ class TaskTracker {
       request: request,
     );
     return true;
+  }
+
+  // A call and its result share the id; without one (the prompted mode: a call at a time) the name.
+  String _keyOf(String path, String name, Object? callId) =>
+      callId == null ? '$path/$name' : '$path/#$callId';
+
+  void _called(String path, Map<Object?, Object?> e) {
+    final id = e['callId'];
+    _actions.add((
+      key: _keyOf(path, '${e['name']}', id),
+      action: TaskAction(
+        tool: _labelOf(e['name']),
+        callId: id is String && _callId.hasMatch(id) ? id : null,
+        at: DateTime.now().millisecondsSinceEpoch,
+      ),
+    ));
+    if (_actions.length > taskMaxActions) _actions.removeAt(0);
+  }
+
+  void _answered(String path, String name, Object? callId, bool ok) {
+    final key = _keyOf(path, name, callId);
+    final at = _actions.indexWhere((a) => a.key == key && a.action.ok == null);
+    if (at < 0) return;
+    final a = _actions[at].action;
+    _actions[at] = (
+      key: key,
+      action: TaskAction(
+        tool: a.tool,
+        callId: a.callId,
+        at: a.at,
+        finishedAt: DateTime.now().millisecondsSinceEpoch,
+        ok: ok,
+      ),
+    );
   }
 
   /// Take one event of the run; true when something of the task changed.
@@ -204,10 +265,18 @@ class TaskTracker {
         _forget('$path/${json()['id']}');
         return true;
       case 'step.tool-call':
-        _lastTool = _labelOf(json()['name']) ?? _lastTool;
+        final e = json();
+        _lastTool = _labelOf(e['name']) ?? _lastTool;
+        _called(path, e);
         return true;
       case 'step.tool-result':
         _toolCalls += 1;
+        if (event is StepToolResultEvent) {
+          _answered(path, event.name, event.callId, event.ok);
+        } else {
+          final e = json();
+          _answered(path, '${e['name']}', e['callId'], e['ok'] == true);
+        }
         return true;
       case 'tool.approval-requested':
         return _ask(path, 'approval', event, json());
@@ -295,6 +364,7 @@ class TaskTracker {
   }
 
   List<TaskPending> pending() => [for (final a in _asked.values) a.pending];
+  List<TaskAction> actions() => [for (final a in _actions) a.action];
   List<AgentEvent> requests() => [for (final a in _asked.values) a.request];
 
   /// The run is over: nothing is running and nobody is asked any more.

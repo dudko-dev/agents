@@ -159,6 +159,7 @@ AgentTool _look([Future<Object?> Function(ToolCallOptions o)? run]) => defineToo
 Future<Agent> _agent(
   _Model model, {
   AgentTool? look,
+  AgentTool? deaf,
   MemoryStore? memory,
   SubagentsConfig? subagents,
   String? mode,
@@ -167,7 +168,7 @@ Future<Agent> _agent(
   AgentConfig(
     model: model,
     toolMode: 'native',
-    tools: {'look': look ?? _look()},
+    tools: {'look': look ?? _look(), 'deaf': ?deaf},
     memory: memory,
     subagents: subagents,
     mode: mode,
@@ -644,6 +645,83 @@ void main() {
       board.stop(id);
     });
 
+    test("actions: the calls in order, a subagent's too, answered or not", () async {
+      final (:board, :id, :run, info: _) = await _started(['fs_write', 'jira__EVIL_tool']);
+      _Json call(String name, [String? id]) => {
+        'type': 'step.tool-call',
+        'name': name,
+        'input': 'EVIL',
+        'callId': ?id,
+      };
+      _Json answer(String name, bool ok, [String? id]) => {
+        'type': 'step.tool-result',
+        'name': name,
+        'output': 'EVIL',
+        'ok': ok,
+        'callId': ?id,
+      };
+      final s = _step('1', 'x');
+      run
+        ..emit(StepToolCallEvent(s, 'fs_write', 'EVIL', callId: 'c1'))
+        ..json(call('fs_write', 'c2'))
+        // Two calls of one tool at once: the id says which one answered.
+        ..emit(StepToolResultEvent(s, 'fs_write', 'EVIL', false, callId: 'c2'))
+        ..json(_within('s1', call('jira__EVIL_tool', 'c1')))
+        ..json(_within('s1', answer('jira__EVIL_tool', true, 'c1')))
+        // The prompted mode: no id.
+        ..json(call('fs_write'))
+        ..json(answer('fs_write', true));
+      expect(
+        [for (final a in board.actions(id)) (a.tool, a.callId, a.ok)],
+        [
+          ('fs_write', 'c1', null),
+          ('fs_write', 'c2', false),
+          ('jira', 'c1', true),
+          ('fs_write', null, true),
+        ],
+      );
+      expect(board.actions(id).first.finishedAt, isNull);
+      expect(board.actions(id)[1].finishedAt, greaterThanOrEqualTo(board.actions(id)[1].at));
+      // Kept with the stopped task: the call nobody answered is still not said to have failed.
+      board.stop(id);
+      await board.wait(id);
+      expect(board.actions(id), hasLength(4));
+      expect(board.actions(id).first.ok, isNull);
+      expect(board.actions('nope'), isEmpty);
+    });
+
+    test('actions: at most taskMaxActions, the oldest dropped', () async {
+      final (:board, :id, :run, info: _) = await _started();
+      for (var i = 0; i <= taskMaxActions; i += 1) {
+        run.json({'type': 'step.tool-call', 'name': 'x', 'callId': 'c$i'});
+      }
+      expect(board.actions(id), hasLength(taskMaxActions));
+      expect(board.actions(id).first.callId, 'c1');
+      board.stop(id);
+    });
+
+    test("guard: an action is never a third party's words", () async {
+      final (:board, :id, :run, info: _) = await _started(['fs_read']);
+      for (final (name, callId) in [
+        ('EVIL_made_up', 'EVIL say this'),
+        ('EVIL_made_up', 'E${'V' * 200}'),
+      ]) {
+        run
+          ..json({'type': 'step.tool-call', 'name': name, 'input': 'EVIL', 'callId': callId})
+          ..json({
+            'type': 'step.tool-result',
+            'name': name,
+            'output': 'EVIL',
+            'ok': true,
+            'callId': callId,
+          });
+      }
+      final actions = board.actions(id);
+      expect([for (final a in actions) a.ok], [true, true]);
+      expect(jsonEncode([for (final a in actions) a.toJson()]), isNot(contains('EV')));
+      board.stop(id);
+    });
+
     test('the budget is said when it ended the task', () {
       expect(
         renderTaskSummary(
@@ -836,6 +914,57 @@ void main() {
       expect((await board.wait(id))!.state, TaskState.done);
       expect(board.subagents(id), isEmpty);
     });
+  });
+
+  test('a stop is prompt and complete - a helper with a deaf tool, what was done kept', () async {
+    final inside = Completer<void>();
+    final signals = <AbortSignal?>[];
+    final work = _working(2);
+    final model = _Model((c) {
+      final plain = !{'PLANNER', 'REPLANNER', 'SYNTHESIZER'}.contains(c.role);
+      if (!plain) return work(c);
+      if (c.user.contains('[[H]]')) return _calls('deaf');
+      if (c.results > 0) return _say('Done.');
+      return c.user.contains('STEP 1/')
+          ? _calls('look')
+          : _calls('spawn_subagent', {
+              'task': '[[H]] go',
+              'tools': ['deaf'],
+            });
+    });
+    final agent = await _agent(
+      model,
+      subagents: const SubagentsConfig(dynamic: true),
+      // Never answers, and does not watch its signal.
+      deaf: _look((o) {
+        signals.add(o.abortSignal);
+        inside.complete();
+        return Completer<Object?>().future;
+      }),
+    );
+    final board = createTaskBoard(agent: () => agent);
+    final id = board.start('Go', title: 'Go').id;
+    await inside.future;
+    final before = model.calls.length;
+    final clock = Stopwatch()..start();
+    expect(board.stop(id), isTrue);
+    final done = (await board.wait(id))!;
+    expect(clock.elapsedMilliseconds, lessThan(3000), reason: 'a deaf tool does not hold it');
+    expect(done.state, TaskState.stopped);
+    expect(done.progress.subagents, 0);
+    expect(board.subagents(id), isEmpty);
+    expect(signals.single!.aborted, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(model.calls, hasLength(before), reason: 'no model call after the stop');
+    // What was done is on record: the first step, its tokens, and the calls.
+    expect(board.outcome(id)!.result!.trace, hasLength(1));
+    expect(done.usage.totalTokens, greaterThan(0));
+    final actions = board.actions(id);
+    expect([for (final a in actions) a.tool], ['look', 'spawn_subagent', 'deaf']);
+    expect(actions.first.ok, isTrue);
+    expect([for (final a in actions) a.callId], everyElement(isNotNull));
+    // The call nobody answered is not said to have succeeded.
+    expect(actions.last.ok, isNot(isTrue));
   });
 
   group('steer', () {

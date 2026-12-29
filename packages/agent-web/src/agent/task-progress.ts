@@ -58,6 +58,26 @@ export interface TaskPending {
   tool?: string
 }
 
+/** One tool call of the task, a subagent's included: `TaskBoard.actions(id)`. */
+export interface TaskAction {
+  /** The tool, where it may be named (the rules of `lastTool`). */
+  tool?: string
+  /** The id the tool was called with (`callId` of the events), when it is a plain id. */
+  callId?: string
+  /** When it was called, and when it answered. */
+  at: number
+  finishedAt?: number
+  /**
+   * `false`: it failed or was refused. Absent: no answer came (yet) - after a stop, a call that may
+   * have taken effect all the same.
+   */
+  ok?: boolean
+}
+
+/** Tool calls kept for one task, the newest; `progress.toolCalls` counts every answered one. */
+export const TASK_MAX_ACTIONS = 200
+const CALL_ID = /^[A-Za-z0-9_.:-]{1,128}$/
+
 /** The longest title of a step, and name of a tool. */
 export const TASK_STEP_TITLE_CHARS = 80
 const NAME_CHARS = 64
@@ -100,6 +120,7 @@ export interface TaskTracker {
   progress(): TaskProgress
   pending(): TaskPending[]
   requests(): AgentEvent[]
+  actions(): TaskAction[]
   /** The run waits for its session (`session.busy`): it has not started. */
   readonly waitsForSession: boolean
   /** The run is over: nothing is running and nobody is asked any more. */
@@ -118,6 +139,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
+  const actions: { key: string; action: TaskAction }[] = []
   let toolCalls = 0
   let lastTool: string | undefined
   let waitsForSession = false
@@ -138,6 +160,27 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     return true
   }
 
+  // A call and its result share the id; without one (the prompted mode: a call at a time) the name.
+  const keyOf = (path: string, name: string, callId?: string): string =>
+    callId ? `${path}/#${callId}` : `${path}/${name}`
+  const called = (path: string, name: string, callId?: string): void => {
+    const tool = labelOf(name)
+    actions.push({
+      key: keyOf(path, name, callId),
+      action: {
+        ...(tool ? { tool } : {}),
+        ...(callId && CALL_ID.test(callId) ? { callId } : {}),
+        at: Date.now(),
+      },
+    })
+    if (actions.length > TASK_MAX_ACTIONS) actions.shift()
+  }
+  const answered = (path: string, name: string, ok: boolean, callId?: string): void => {
+    const key = keyOf(path, name, callId)
+    const open = actions.find((a) => a.key === key && a.action.ok === undefined)
+    if (open) open.action = { ...open.action, finishedAt: Date.now(), ok }
+  }
+
   const observe = (event: AgentEvent, path: string): boolean => {
     switch (event.type) {
       case 'subagent.event':
@@ -154,9 +197,11 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return true
       case 'step.tool-call':
         lastTool = labelOf(event.name) ?? lastTool
+        called(path, event.name, event.callId)
         return true
       case 'step.tool-result':
         toolCalls += 1
+        answered(path, event.name, event.ok === true, event.callId)
         return true
       case 'tool.approval-requested':
         return ask(path, 'approval', event.id, event)
@@ -242,6 +287,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     pending: () =>
       [...asked.values()].map(({ kind, id, tool }) => ({ kind, id, ...(tool ? { tool } : {}) })),
     requests: () => [...asked.values()].map((a) => a.request),
+    actions: () => actions.map((a) => ({ ...a.action })),
     get waitsForSession() {
       return waitsForSession
     },
