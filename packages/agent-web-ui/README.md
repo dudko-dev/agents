@@ -455,7 +455,7 @@ rest is still being written.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` (default) or `'other'`: another participant of a call. Only the owner's voice stops the agent or approves |
+| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` (default) or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves |
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
@@ -507,7 +507,7 @@ accepted only when all of this holds:
 
 - it began after the agent had finished the question, and at least `echoGuardMs` after the agent
   last made a sound, so neither an echo nor something said earlier can approve;
-- it came from the owner's own input, never from `source: 'other'`;
+- it came from an input with `source: 'owner'`, never from `'other'`;
 - the request is still pending and in time when `read` answers, and the owner has not begun to say
   something else ("yes... no, wait");
 - `strict` is satisfied.
@@ -519,7 +519,7 @@ but the three words, the reply is unclear.
 
 `requestApproval` always resolves, with `decision` (`allow`, `deny`), `reason` (`spoken`, `button`,
 `timeout`, `unclear`, `not-spoken`, `cancelled`, `closed`) and the `reply`. While a request is asked
-the answer under way waits, and the owner's words go to `read`, not to `respond`. Requests are asked
+the answer under way waits, and what the owner says goes to `read`, not to `respond`. Requests are asked
 one at a time. `answerApproval(id, 'allow' | 'deny')` is for a button on your screen; it counts at
 any time while the request is pending.
 
@@ -532,7 +532,7 @@ any time while the request is pending.
 | `echoGuardMs` | 250 | the quiet needed between the agent's voice and a reply |
 | `createCode` | random | the code, for tests |
 
-What this cannot do: tell who is speaking into the owner's microphone. A person in the same room,
+What this cannot do: tell who is speaking into the microphone of an `'owner'` input. A person in the same room,
 or a recording, can say "yes". Where that matters use `'code'` or `'button-only'`. The reply is
 whatever a microphone heard: give it to your model as data, with no tools.
 
