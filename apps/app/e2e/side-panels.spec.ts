@@ -238,7 +238,7 @@ for (const width of [320, 390]) {
       await expect(panel).toBeVisible()
       await atRest(page)
       await expect(page.getByRole('complementary', { name: 'Files' })).toBeFocused()
-      // 30 files and an HTML page; its preview under the list, the workspace's buttons under it.
+      // 30 files and an HTML page; its preview under its row, the panel's note under the list.
       await page.getByTestId('workspace-upload').setInputFiles([
         ...Array.from({ length: 30 }, (_, i) => ({
           name: `note-${String(i + 1).padStart(2, '0')}.txt`,
@@ -253,7 +253,7 @@ for (const width of [320, 390]) {
       ])
       await expect(panel.locator('.awr-filelist__item')).toHaveCount(31)
       await panel.locator('.awr-filelist__open').filter({ hasText: 'page.html' }).click()
-      await expect(panel.locator('.workspace__html')).toBeVisible()
+      await expect(panel.locator('.awr-filepreview--html')).toBeVisible()
 
       const bar = await rect(head(panel))
       expect(bar.top).toBeGreaterThanOrEqual(INSETS.top)
@@ -266,13 +266,12 @@ for (const width of [320, 390]) {
       await reachable(row.locator('.awr-filelist__open'))
       await reachable(row.getByRole('button', { name: /^Delete / }))
 
-      // At the end of the panel the list is scrolled past, and the head is still where it was:
-      // it stays over the workspace's own parts, not only over the package's list.
+      // Scrolled to the end of the panel, the head is still where it was.
       await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-      const listEnd = (await rect(panel.locator('.awr-filelist'))).bottom
-      expect(listEnd, 'the list is scrolled past (else this proves nothing)').toBeLessThan(
-        bar.bottom,
-      )
+      expect(
+        await panel.evaluate((el) => el.scrollTop),
+        'the panel is scrolled (else this proves nothing)',
+      ).toBeGreaterThan(200)
       expect(await rect(head(panel))).toEqual(bar)
       await reachable(panel.getByRole('button', { name: 'Add files' }))
       const panelBox = await rect(panel)

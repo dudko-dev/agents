@@ -11,6 +11,7 @@ import {
 } from './providers.ts'
 import { openTab } from './tabs.ts'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 import { SEARCH_DB, deafDatabasesScript, readIndex } from './saved.ts'
 
 /**
@@ -105,7 +106,7 @@ test('search_files and search_chats: a file and an old chat are found without a 
     'invoice.md',
     '# Invoice\n\nInvoice 4417 for the compost bin, paid in March.\n',
   )
-  await expect(page.locator('.awr-filelist__path')).toHaveText(['/uploads/invoice.md'])
+  await expect.poll(() => filePaths(page)).toEqual(['/uploads/invoice.md'])
   await expect
     .poll(() => indexed(page))
     .toEqual(expect.arrayContaining(['file:/uploads/invoice.md']))
@@ -166,7 +167,7 @@ test('another tab\'s new file is found; "Delete everything" drops the index', as
   await expect(box(b)).toBeVisible()
   await openFiles(b)
   await upload(b, 'allotment.md', 'The allotment gate code is kept by the shed.\n')
-  await expect(b.locator('.awr-filelist__path')).toHaveText(['/uploads/allotment.md'])
+  await expect.poll(() => filePaths(b)).toEqual(['/uploads/allotment.md'])
   // A heard it (another tab's `files` notice) and indexed the file.
   await expect.poll(() => indexed(a)).toContain('file:/uploads/allotment.md')
   const before = calls.length

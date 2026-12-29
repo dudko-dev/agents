@@ -535,6 +535,19 @@ const Map<String, Object> catalogSq = {
   'subagentTools': 'mjete: {names}',
   'subagentNoTools': 'pa mjete',
   'stopSubagent': 'Ndale këtë nënagjent',
+  'subagentStarting': 'po niset',
+  'subagentStep': 'hapi {place}: {step}',
+  'filesMenu': 'Më shumë veprime me skedarët',
+  'filesDownloadAll': 'Shkarko të gjitha (.zip)',
+  'filesDeleteAll': 'Fshi të gjithë skedarët',
+  'filesDeleteAllConfirm':
+      'Të fshihen të gjithë skedarët nga kjo pajisje? Kjo nuk mund të zhbëhet.',
+  'filesZipTooLarge':
+      'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm në këtë shfletues. Shkarkojini një nga një.',
+  'filesZipFailed': 'Arkivi nuk mund të krijohej.',
+  'filesDeleteFailed': 'Nuk u fshi dot. Provoni sërish.',
+  'resizeHistory': 'Ndrysho gjerësinë e panelit të bisedave',
+  'resizeFiles': 'Ndrysho gjerësinë e panelit të skedarëve',
   'contextMeter': '{used} nga {budget} token-a',
   'contextTokenLimit':
       'U arrit kufiri i token-ave ({kind}): {used}/{cap} – asistenti u ndal para kohe.',
@@ -650,6 +663,8 @@ const Map<String, Object> catalogSq = {
   'notebookForget': 'Harroje',
   'notebookRevision': 'rishikimi {n}',
   'notebookFrom': 'nga',
+  'filesNote':
+      'Skedarët mbeten në këtë pajisje. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
 };
 
 /// The plural categories of `sq` (`Intl.PluralRules`).

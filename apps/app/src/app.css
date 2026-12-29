@@ -1460,7 +1460,8 @@ button.inuse__head {
 }
 
 /* The panel is as tall as what is in it, and the side panel around it scrolls: a long list never
-   lies over the preview or the buttons under it. */
+   lies over what is under it. On a phone the panel's header row stays on top of the WHOLE
+   workspace (the React package makes a `.awr-filespanel` step aside there). */
 .app .workspace {
   display: flex;
   flex-direction: column;
@@ -1469,42 +1470,10 @@ button.inuse__head {
 .app .workspace .awr-filespanel {
   flex: none;
 }
-/* On a phone the panel's header row stays on top of the WHOLE workspace - the list, the preview
-   and the buttons under them scroll beneath it: the React package's narrow rules make a
-   `.awr-filespanel` inside the Files panel step aside (`display: contents`), so the row's box is
-   the workspace. */
-.app .workspace .awr-filepreview {
-  max-height: 320px;
-}
-.app .workspace__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
-}
-.app .workspace__actions .btn {
-  min-height: 40px;
-}
-/* On a phone the panel's buttons are 44 px targets, as its header and rows are. */
-.app .awr-chat--narrow .workspace__actions .btn {
-  min-height: 44px;
-}
 .app .workspace__problem {
-  padding: 0 10px;
-  color: var(--c-danger);
-}
-.app .workspace__note {
   margin: 0;
-  padding: 0 10px 12px;
-}
-/* A path is long and has no spaces: it wraps inside the panel instead of widening it. */
-.app .awr-filelist__path {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
+  padding: 0 10px 8px;
+  color: var(--c-danger);
 }
 /* An attachment's note is read whole: a scan's says how many pages the assistant sees
    ("Scan · pages the assistant sees: 3 of 3"), and the number is at its end. */
@@ -1535,27 +1504,6 @@ button.inuse__head {
 .app .awr-media__img {
   max-width: 100%;
   height: auto;
-}
-/* An HTML file of the Files panel: the sandboxed frame stands where the package's text preview
-   would (that one is hidden while the frame is open: the frame has its own Source view). */
-.app .workspace--html .awr-filepreview {
-  display: none;
-}
-.app .workspace__html {
-  flex: none;
-  margin: 8px 10px;
-}
-.app .workspace__html .awr-frame__head {
-  gap: 6px;
-  padding: 4px 6px 4px 10px;
-}
-.app .workspace__htmlswitch {
-  flex: none;
-  min-height: 40px;
-}
-.app .workspace__html .awr-frame__source {
-  max-height: 320px;
-  overflow: auto;
 }
 /* A problem keeping a file, above the composer. */
 .app .notice--bar {

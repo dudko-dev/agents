@@ -109,7 +109,8 @@ import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
-import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
+import { HTML_PREVIEW } from './html-preview.ts'
+import { keepPanelPrefs, readPanelPrefs } from '../state/panel-prefs.ts'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
 import { openInStudio } from './open-in-studio.ts'
@@ -869,6 +870,8 @@ export const ChatScreen = ({
 }) => {
   const { t, labels, locale } = useI18n()
   const appearance = useAppearance()
+  // Read once: the chat holds what changes while it is up.
+  const [panels] = useState(readPanelPrefs)
   const latest = useRef(agent)
   latest.current = agent
   const track = useCallback(async <T,>(go: () => Promise<T>): Promise<T> => {
@@ -1184,7 +1187,15 @@ export const ChatScreen = ({
       // The workspace off: no Files panel (nor its button); the chat still reads the pictures an
       // answer made from it.
       showFilesPanel={workspace}
-      // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
+      // The panels' widths, dragged or set by the keyboard, kept on this device.
+      historyWidth={panels.historyWidth ?? null}
+      filesWidth={panels.filesWidth ?? null}
+      onHistoryWidthChange={(historyWidth) => keepPanelPrefs({ historyWidth })}
+      onFilesWidthChange={(filesWidth) => keepPanelPrefs({ filesWidth })}
+      // ...and which folders of the Files panel are open.
+      openFolders={panels.openFolders}
+      onOpenFoldersChange={(openFolders) => keepPanelPrefs({ openFolders })}
+      // An HTML file - under an answer and in Files - is drawn in the sandboxed frame, scripts off.
       htmlPreview={HTML_PREVIEW}
       // The workspace files an answer names (an attachment, a picture of an earlier turn, what
       // `search_files` found) as chips under it, like the ones it wrote.

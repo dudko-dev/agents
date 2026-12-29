@@ -109,8 +109,8 @@ export interface MessageListProps {
   files?: VirtualFileSystem
   /** How an `.html` file is previewed (see `FileChips`); `false` shows HTML as source only. */
   htmlPreview?: FileChipsProps['htmlPreview']
-  /** Adds a "Show in Files" link above the chips. */
-  onShowFiles?: () => void
+  /** Adds a "Show in Files" link above the chips; given those files' paths. */
+  onShowFiles?: (paths: string[]) => void
   /** A file chip; `fallback` is the built-in one. */
   renderFile?: (file: WrittenFileView, message: ChatMessage, fallback: ReactNode) => ReactNode
   /** A text file rendered your way (Markdown through your renderer); `undefined` = as source. */

@@ -40,9 +40,15 @@ const TOKENS = [
   '--awr-motion-shift',
   '--awr-motion-sheet',
   '--awr-motion-scale',
+  '--awr-motion-travel',
 ]
 const DURATIONS = TOKENS.filter((t) => t.includes('duration'))
-const DISTANCES = ['--awr-motion-rise', '--awr-motion-shift', '--awr-motion-sheet']
+const DISTANCES = [
+  '--awr-motion-rise',
+  '--awr-motion-shift',
+  '--awr-motion-sheet',
+  '--awr-motion-travel',
+]
 
 const ms = (value: string): number =>
   value.endsWith('ms') ? Number.parseFloat(value) : Number.parseFloat(value) * 1000

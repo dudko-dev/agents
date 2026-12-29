@@ -206,7 +206,7 @@ test('no entry bundles the ui package: it is imported, one copy on a page', () =
   }
 })
 
-test('the main entry reaches the ui package through its main entry, ./controller (useAgent) and ./mcp-app only', () => {
+test('the main entry reaches the ui package through its main entry, ./controller (useAgent), ./mcp-app and ./zip (the files panel) only', () => {
   const targets = new Set<string>()
   for (const file of mainGraph()) {
     for (const [, target] of read(file).matchAll(
@@ -219,6 +219,7 @@ test('the main entry reaches the ui package through its main entry, ./controller
     '@dudko.dev/agent-web-ui',
     '@dudko.dev/agent-web-ui/controller',
     '@dudko.dev/agent-web-ui/mcp-app',
+    '@dudko.dev/agent-web-ui/zip',
   ])
 })
 

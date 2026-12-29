@@ -85,11 +85,14 @@ describe('the HTML preview: what holds it, pinned', () => {
       assert.equal(/srcDoc|srcdoc/.test(code), false, `${path}: a srcdoc of its own`)
     }
     assert.match(
-      read('src/ui/HtmlFilePreview.tsx'),
+      read('src/ui/html-preview.ts'),
       /HTML_PREVIEW: HtmlPreviewOptions = Object\.freeze\(\{ scripts: false \}\)/,
     )
+    // One setting for the frame under an answer and in the Files panel: the chat passes it to
+    // both, and the app's Files panel hands it on unchanged.
     assert.match(read('src/ui/ChatScreen.tsx'), /htmlPreview=\{HTML_PREVIEW\}/)
-    assert.match(read('src/ui/HtmlFilePreview.tsx'), /scripts=\{false\}/)
+    assert.doesNotMatch(read('src/ui/WorkspacePanel.tsx'), /htmlPreview/)
+    assert.match(read('src/ui/WorkspacePanel.tsx'), /<FilesPanel\s+\{\.\.\.props\}/)
   })
   test('what the React package frames a page in, as the app uses it (scripts off)', () => {
     assert.equal(

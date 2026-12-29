@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mergeChatRecord, previewValue, type ChatRecord } from '../dist/index.js'
+import { mergeChatRecord, plainText, previewValue, type ChatRecord } from '../dist/index.js'
 
 type Message = ChatRecord['messages'][number]
 type Usage = NonNullable<Message['usage']>
@@ -109,4 +109,25 @@ test('previewValue: the same preview whether or not it reads all of a long text'
   }
   assert.equal(previewValue(undefined), '')
   assert.equal(previewValue(null), 'null')
+})
+
+test('plainText: a line of preview reads as words, not as Markdown', () => {
+  assert.equal(
+    plainText('**Вода** кипит при *100 °C* на `уровне моря`'),
+    'Вода кипит при 100 °C на уровне моря',
+  )
+  assert.equal(
+    plainText(
+      '## Итог\n\n> см. [статью](https://example.org/a_(b)) и ![схему](x.png)\n- раз\n- ~~два~~',
+    ),
+    'Итог\n\nсм. статью и схему\n• раз\n• два',
+  )
+  // Code keeps what it holds; arithmetic, snake_case and a lone star are not emphasis.
+  assert.equal(
+    plainText('`a**b` 2**10, snake_case_name, 3 * 4 * 5'),
+    'a**b 2**10, snake_case_name, 3 * 4 * 5',
+  )
+  assert.equal(plainText('```js\nconst a = 1 // **x**\n```'), 'const a = 1 // **x**\n')
+  // A text cut short (or still streaming) keeps no orphan mark.
+  assert.equal(plainText('Ответ: **Вода кип'), 'Ответ: Вода кип')
 })

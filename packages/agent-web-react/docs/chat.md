@@ -194,8 +194,39 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
 | `showUnsaved` | `true` | the line above the composer while a saved chat [could not be saved or deleted](#a-chat-that-could-not-be-saved) (`labels.chatUnsaved` and the labels beside it) |
 | `showFilesPanel` | `true` | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved |
+| `fileFolders` | `true` | the Files panel groups the files by their folders ([Workspace](#workspace-virtual-file-system)); false: one list with full paths |
+| `openFolders`, `onOpenFoldersChange` | none | folders a person opened or closed (`{ '/reports': false }`): your store's, and what changed |
+| `showFilesMenu` | `true` | the Files panel's header "⋯": download all as a ZIP, delete all (asked first) |
+| `showFilesNote` | `true` | the Files panel's line saying that the files stay on this device (`labels.filesNote`) |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
+| `resizableHistory` | `true` | a handle on the chats panel's inner edge drags its width ([Panel widths](#panel-widths)) |
+| `resizableFiles` | `true` | the same on the Files panel |
+| `historyWidth`, `filesWidth` | the theme's | a width a person chose before, from your store (`null`: the theme's) |
+| `onHistoryWidthChange`, `onFilesWidthChange` | none | `(width \| null)`: a person changed one - keep it (`null`: back to the default) |
 | `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
+
+### Panel widths
+
+On a wide chat each side panel has a handle on its inner edge (`role="separator"` with
+`aria-valuenow` / `-min` / `-max`): drag it, or focus it and press the arrow keys (Shift: a
+bigger step), Home / End (the bounds), Enter or a double click (the theme's width again). The
+edge follows the pointer frame for frame; past a bound it gives a few pixels and stops. The
+bounds are `--awr-sidebar-min-width` / `-max-width` (200 - 480 px) and `--awr-files-min-width` /
+`-max-width` (240 - 640 px), and the chat's column keeps `--awr-chat-min-width` (360 px): when
+the window is made narrower the panels give way before the chat does. Under `narrowWidth` the
+panels are overlays with no handle. `resizableHistory={false}` / `resizableFiles={false}` turn a
+handle off; to keep the widths across visits:
+
+```tsx
+<AgentChat
+  history
+  files={workspace}
+  historyWidth={stored.history}
+  filesWidth={stored.files}
+  onHistoryWidthChange={(width) => store('history', width)}
+  onFilesWidthChange={(width) => store('files', width)}
+/>
+```
 
 ## Composer
 
@@ -1970,13 +2001,35 @@ works. The goal names where each saved picture or file is ("Also attached: - pic
 `generate_image` sends it to an image model that takes reference pictures ("a picture of me
 riding a dinosaur").
 
+The files are grouped by their folders: each folder's header (name, how many files and their size
+under it) opens and closes it; nested folders nest; files at the top are listed without one. A
+row shows the file's name, cut in the middle where it does not fit (its beginning, end and
+extension stay; a very narrow row keeps less of the end), with the full path in its tooltip and accessible name. With up to 12 files every folder starts
+open, else the one with the newest file. A file that appears (written by the agent, attached,
+uploaded) opens its folders; the list scrolls to it only while no preview is open and the person
+is not in the list (no pointer over it, no focus in it, not scrolled by them away from its top) -
+otherwise what is in view, or the open file's row, stays where it is on screen. "Show in Files"
+always scrolls to its file. Heights open and close smoothly (at once with reduced motion).
+`folders={false}` (`fileFolders` on `<AgentChat>`) is one list with each file's full path.
+
+A file's preview opens right under its row, by its height (at once with reduced motion), and the
+row clicked stays where it is: text as text, a picture as a picture, an `.html` page in the
+sandboxed frame (`htmlPreview`, as under an answer; headed by the file's name here, and as wide
+as the panel however deep its folder). The header has "+" (add files) and "⋯" with
+"Download all (.zip)" (made in the browser) and "Delete all files" (asked first).
+
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
-`uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
-the preview), `removeErrorText(path, error)` (what to say when a delete failed; default: the error's
+`uploadDir` (where uploads go, default `/uploads`), `onUpload(files)` to store picked files
+yourself, `uploadInputProps` (the hidden file input's `accept` and the like), `showMenu` /
+`showNote` (the "⋯" and the line under the list, default true), `folders` (default true),
+`openFolders` / `onOpenFoldersChange`, `initialPath` / `openRequest` (bring a file into view), `htmlPreview`, `notice` (a
+problem of your own, under the header), `onOpen(file)` (a row was clicked, in addition to the
+preview), `removeErrorText(path, error)` (what to say when a delete failed; default: the error's
 message), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
 end of its header row). A picture's preview opens the
 [image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
-follows `imageViewer` / `renderImageViewer`).
+follows `imageViewer` / `renderImageViewer`). The ZIP writer is `@dudko.dev/agent-web-ui/zip`
+(`zipFiles(workspace)`).
 
 ## Tool consent
 
@@ -2869,7 +2922,15 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   not saved in this browser).
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
   `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
-  `approvalLeadHelper` *(fn: role?, depth)*.
+  `subagentStarting`, `subagentStep` *(fn: place, step)*, `subagentWriting` (what a running one is
+  doing), `approvalLeadHelper` *(fn: role?, depth)*.
+- **Graph node cards** (the graph window; a `PipelineLabelsProvider` above the chat wins):
+  `graphEntry`, `graphDefaultModel`, `graphPlanning`, `graphReplanning`, `graphAnswering`,
+  `graphUsingTool` *(fn: name)*, `graphSkippedBy` *(map by `maxRuns` / `maxNodeVisits`)*.
+- **Files panel menu:** `filesMenu`, `filesDownloadAll`, `filesDeleteAll`,
+  `filesDeleteAllConfirm`, `filesZipTooLarge` *(fn: mb)*, `filesZipFailed`, `filesDeleteFailed`,
+  `filesNote`.
+- **Side panels' resize handles:** `resizeHistory`, `resizeFiles`.
 - **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
   *(fn: path)*, `mediaReferences` *(fn: names)*, `mediaReferencesUnused` *(fn: names)*,
