@@ -59,8 +59,11 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     start(offsetMs: number) {
       this.say({ voiceActivity: { type: 'ACTIVITY_START', audioOffset: `${offsetMs / 1000}s` } })
     }
+    words(text: string) {
+      this.say({ serverContent: { inputTranscription: { text } } })
+    }
     end(text: string) {
-      if (text) this.say({ serverContent: { inputTranscription: { text } } })
+      if (text) this.words(text)
       this.say({ voiceActivity: { type: 'ACTIVITY_END', audioOffset: '0s' } })
     }
     speak(text: string, ms: number, loud = true) {

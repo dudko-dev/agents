@@ -543,7 +543,7 @@ const voice = createVoiceSession({
 | `instructions` | - | the system instruction |
 | `functions` | none | what the model may ask you to run (below) |
 | `thinkingLevel` | `minimal` | `low`, `medium`, `high`. Above `minimal` functions never block and `scheduling` has no effect |
-| `turnDetection` | the model's | Google decides when a turn begins and ends: `startSensitivity`, `endSensitivity`, `silenceMs`, `prefixMs` (300) |
+| `turnDetection` | the model's | Google decides when a turn begins and ends: `startSensitivity`, `endSensitivity`, `silenceMs`, `prefixMs` (300: how much sound from before the speech was noticed belongs to it) |
 | `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it Gemini reads them |
 | `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
@@ -569,18 +569,37 @@ function of the result. When the model takes a call back the session sends
 `function-call-cancelled`, and a result that comes later is not sent. The model decides to call a
 function by itself: ask for approval in your code before anything that matters.
 
-**Approvals.** The model hears the "yes" as well. What it says or calls in answer to such a reply is
-thrown away: only `requestApproval` decides. Gemini reads the question on a connection of its own,
+**Approvals.** Only `requestApproval` decides, but the model hears the "yes" as well. What it says
+in answer to such a reply is thrown away and what it calls is refused (the model is told `Not
+run`), until the person's next request. The result of a function sent in between is still told
+aloud, and calls are refused then too: a chain of functions stops there until the person speaks
+again. Gemini reads the question on a connection of its own,
 and what it said is compared with your text. While nothing of a question has been heard a
 wrong reading is tried again, three times in all; after that it is a "no" (`not-spoken`). Numbers are
 the usual reason: the transcript may have "twelve" for "12". For questions with numbers give
 `synthesize`.
 
+Google does not promise in which order a transcript and the rest arrive. So a spoken "yes" is taken
+0.8 s after the end of the speech, in case more words come, and one that follows other speech or a
+noise too closely has the question asked again. The same happens when the connection was lost
+during the reply.
+
+What this cannot prevent:
+
+- words of a reply that arrive later than that ("yes" ... "no, don't") come after the approval;
+- the model remembers the "yes". In its answer to the person's NEXT request it may call the function
+  on its strength. A function that matters must ask for its own approval on every call;
+- a model that does not report when speech begins cannot take a spoken approval: use the button.
+  `gemini-live-1` reports it.
+
 **Long conversations.** Google ends a connection from time to time. The transport connects again,
 in a pause when it can, and the conversation goes on where it was; `reconnecting` is `true`
 meanwhile, and what the person says then is sent afterwards. The oldest part of a long conversation
 is dropped from the model's memory. When the conversation cannot be continued the session ends with
-`error`.
+`error`. So it does when the browser or the system stops the sound for more than 5 seconds, by a
+phone call for example: the microphone is never shown as open while nothing is heard.
+
+It has been tried in Chromium; Safari, iOS and Firefox are untested.
 
 ### Approvals by voice
 

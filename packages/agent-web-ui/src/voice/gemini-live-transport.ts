@@ -102,8 +102,16 @@ const CHARACTER = 70 * OUT
 const WORDS_MS = 3000
 /** An answer that has not begun by then never will. */
 const ANSWER_MS = 20_000
-/** The model answers an utterance the session keeps for itself within this, or not at all. */
-const REPLY_MS = 5000
+/**
+ * More words may come after the end of an utterance: Google promises no order. Waited for until the
+ * model answers - and, while a question for approval is open, this long whatever it does.
+ */
+const TAIL_MS = 300
+const APPROVAL_TAIL_MS = 800
+/** Words that come this soon after an utterance may still be its last ones. */
+const LATE_MS = 1500
+/** Google does not always tell that the model has finished: silent for this long, it has. */
+const IDLE_MS = 10_000
 /** No sound for this long: the agent is not heard any more, though more may come. */
 const DRAINED_MS = 300
 /** Held up, the voice stops at its next pause within this. */
@@ -140,6 +148,8 @@ interface Turn {
   told: boolean
   /** The model speaks on its own account: nobody asked for it. */
   own?: boolean
+  /** What it calls is refused: it may answer words that were not said to it. */
+  noCalls?: boolean
   /** The model has begun it. */
   begun: boolean
   /** Google stopped it. */
@@ -157,6 +167,10 @@ interface Saying {
 interface Utterance {
   id: string
   text: string
+  /** When it began, at the earliest. */
+  start: number
+  /** Its words may be older than its sound. */
+  doubtful: boolean
   ended: boolean
   /** Google tells when it ends. */
   bounded: boolean
@@ -221,6 +235,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
   const functions = new Map((options.functions ?? []).map((f) => [f.name, f]))
   const thinks = !!options.thinkingLevel && options.thinkingLevel !== 'minimal'
   const prefixMs = Math.max(0, options.turnDetection?.prefixMs ?? PREFIX_MS)
+  /** Speech is noticed late whatever Google is asked to look back. */
+  const datedBackMs = Math.max(PREFIX_MS, prefixMs)
+  /** The model says nothing until it has the result. */
+  const blocks = (name: string) => !thinks && functions.get(name)?.behavior === 'BLOCKING'
 
   /** What the conversation and a reading of a text have in common. */
   const voiceSetup = () => ({
@@ -424,8 +442,18 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
 
     /** What the model is saying now. */
     let current: Turn | undefined
-    /** Until when what the model begins to say answers an utterance nobody gave to the agent. */
-    let keptUntil = 0
+    /**
+     * What the model begins to say now, unasked, answers - whenever it comes, in however many parts:
+     * - `kept`: an utterance the session did not give it, or a question that was called off. It is
+     *   dropped.
+     * - `result`: a function's result, after such an utterance. It is said, but it may still act on
+     *   what it overheard: its calls are refused.
+     * - `free`: what it was given.
+     */
+    let answers: 'kept' | 'result' | 'free' = 'free'
+    /** A result was sent that the model has not spoken of. */
+    let owed = false
+    let stopIdle: (() => void) | undefined
 
     const newTurn = (): Turn => {
       const turn: Turn = {
@@ -448,6 +476,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       turn.told = true
       turns.push(turn)
       handlers.onTurnStart(turn.id)
+      if (turn.noCalls) refuseHeld(turn)
       for (const call of turn.calls.splice(0)) if (!turn.over) callFunction(call)
       if (turn.clip.complete && turn.clip.samples === 0) endTurn(turn, turn.cut)
     }
@@ -482,8 +511,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       turn.over = true
       turn.stopWaiting?.()
       // Its answer may still come: it is nobody's.
-      if (turn.told && !turn.begun) keptUntil = now() + REPLY_MS
-      for (const { id, name } of turn.calls.splice(0)) refuse(id, name)
+      if (turn.told && !turn.begun) answers = 'kept'
+      refuseHeld(turn)
       if (!turn.told) return
       const spoken = spokenOf(turn)
       turns = turns.filter((t) => t !== turn)
@@ -506,6 +535,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
 
     /** Everything that may be spoken over: over. */
     const drop = () => {
+      // The rest of it may still come.
+      if (current) answers = 'kept'
       for (const turn of [...turns]) endTurn(turn, true)
       for (const saying of [...sayings]) endSaying(saying, false)
       if (current && !current.told) endTurn(current, true)
@@ -516,29 +547,43 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (current) return current
       const [asked] = turns.filter((t) => !t.begun)
       current = asked ?? newTurn()
-      if (!asked) current.own = !(utterance || now() < keptUntil)
+      if (!asked) {
+        current.own = !utterance && answers !== 'kept'
+        current.noCalls = answers === 'result'
+      }
+      owed = false
       current.begun = true
       current.stopWaiting?.()
       const turn = current
+      const u = utterance
       // A model that does not tell when they stopped has begun to answer: they have.
-      if (utterance && !utterance.bounded) finishUtterance()
+      if (u && (!u.bounded || (u.ended && u.text.trim() && !held))) finishUtterance()
       return turn
     }
     const finishSpeech = (cut: boolean) => {
       const turn = current
       if (!turn) return
       current = undefined
+      stopIdle?.()
       turn.cut ||= cut
-      if (!turn.told) {
-        // Nobody asked for it. It was the one answer to what the session kept.
-        keptUntil = 0
-        endTurn(turn, true)
-      } else if (!turn.over) {
+      // Nobody asked for it.
+      if (!turn.told) endTurn(turn, true)
+      else if (!turn.over) {
         if (turn.clip.samples === 0) endTurn(turn, turn.cut)
         else complete(turn.clip)
       }
       sendNotes()
       leaveIfQuiet()
+    }
+    /** The model gave a sign: another is due, unless it waits for a result. */
+    const awaitMore = () => {
+      stopIdle?.()
+      if (current)
+        stopIdle = timer(() => {
+          if ([...called.values()].some(blocks)) return awaitMore()
+          finishSpeech(false)
+          pump()
+        }, IDLE_MS)
     }
     /** Google stopped what it was saying. */
     const cutSpeech = () => {
@@ -572,31 +617,54 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         typeof response === 'object' && response !== null && !Array.isArray(response)
           ? response
           : { result: response ?? null }
-      const blocks = !thinks && functions.get(name)?.behavior === 'BLOCKING'
       send({
         toolResponse: {
           functionResponses: [
-            { id, name, response: object, ...(!thinks && !blocks && { scheduling }) },
+            { id, name, response: object, ...(!thinks && !blocks(name) && { scheduling }) },
           ],
         },
       })
     }
     const refuse = (id: string, name: string) =>
       respondTo(id, name, { error: 'Not run: this was not said to the assistant.' }, 'SILENT')
+    /** At once: a model whose function blocks says nothing until then. */
+    const refuseHeld = (turn: Turn) => {
+      for (const { id, name } of turn.calls.splice(0)) refuse(id, name)
+    }
 
     // ── the person ──
 
     let utterance: Utterance | undefined
     /** The last thing they said: the model has heard it, `respond` need not send it. */
-    let said: { id: string; text: string } | undefined
-    /** What was heard before is not in an utterance that Google did not date. */
-    let undatedSince = now()
+    let said: Utterance | undefined
+    /** The utterance before: words that come late may be its. */
+    let last = { start: now(), endedAt: -Infinity, words: true }
+    /** When the question for approval that is open began to be heard. */
+    let askedAt: number | undefined
+
+    /**
+     * When an utterance began whose sound was heard at `at`. Transcripts come in no promised order,
+     * and nothing says whose they are: words without an utterance, and those of one that follows
+     * another too soon or one that has no words yet, may be as old as the utterance BEFORE.
+     */
+    const datedAt = (at: number | undefined) => {
+      const doubtful = at === undefined || !last.words || at - last.endedAt < LATE_MS
+      if (!doubtful) return { start: at, doubtful }
+      const start = Math.min(at ?? Infinity, last.start)
+      // Heard after the question began, it is no request to the model either: dated to the
+      // question's start it approves nothing, a "no" counts, and a "yes" has it asked again.
+      return {
+        start: askedAt !== undefined && (at ?? now()) >= askedAt ? Math.max(start, askedAt) : start,
+        doubtful,
+      }
+    }
 
     const beginUtterance = (at: number | undefined, bounded: boolean) => {
       if (utterance) finishUtterance()
-      utterance = { id: `utterance-${++ids}`, text: '', ended: false, bounded }
+      const dated = datedAt(at)
+      utterance = { id: `utterance-${++ids}`, text: '', ended: false, bounded, ...dated }
       const { id } = utterance
-      const agoMs = Math.max(0, now() - (at ?? undatedSince))
+      const agoMs = Math.max(0, now() - dated.start)
       if (bounded && current && !current.told) endTurn(current, true)
       if (held) {
         // What they asked before is answered together with this, if at all.
@@ -604,6 +672,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         // The answer waits; so does its sound, while they speak.
         if (playing && !asking()) halt()
         if (!playing) setSpeaking(false)
+        // What the model says from here on answers this, whether Google tells of the end or not.
+        if (bounded) finishSpeech(true)
         return handlers.onUtteranceStart({ id, source, agoMs })
       }
       const stopped = audible()
@@ -620,6 +690,15 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
           endTurn(turn, false)
         pump()
       }
+      if (!bounded || closed) return
+      if (current) endTurn(current, true)
+      finishSpeech(true)
+    }
+    const waitForWords = (u: Utterance) => {
+      u.stopWaiting?.()
+      const ms = !u.text.trim() ? WORDS_MS : held ? APPROVAL_TAIL_MS : current ? 0 : TAIL_MS
+      if (ms) u.stopWaiting = timer(() => finishUtterance(), ms)
+      else finishUtterance()
     }
     const endUtterance = () => {
       const u = utterance
@@ -627,11 +706,11 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       u.ended = true
       handlers.onUtteranceEnd(u.id)
       if (utterance !== u) return
-      if (u.text.trim()) finishUtterance()
-      else u.stopWaiting = timer(finishUtterance, WORDS_MS)
+      waitForWords(u)
       pump()
     }
-    const finishUtterance = () => {
+    /** `cut`: the connection was lost, and what it had still to bring. */
+    const finishUtterance = (cut = false) => {
       const u = utterance
       if (!u) return
       u.stopWaiting?.()
@@ -641,12 +720,15 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       }
       if (utterance !== u) return
       utterance = undefined
-      undatedSince = now()
       const text = u.text.trim()
-      said = { id: u.id, text }
-      keptUntil = text ? now() + REPLY_MS : 0
-      handlers.onTranscript(u.id, text)
+      last = { start: u.start, endedAt: now(), words: !!text }
+      said = { ...u, text }
+      // Until `respond` says otherwise. A noise takes nothing back from a result.
+      answers = !text && owed ? 'result' : 'kept'
+      // Speech without words may have had some.
+      handlers.onTranscript(u.id, text, { incomplete: cut || !text })
       if (closed) return
+      if (current && !current.told) refuseHeld(current)
       pump()
       leaveIfQuiet()
     }
@@ -655,10 +737,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       const u = utterance
       if (!u) return
       u.text += text
-      if (u.ended) finishUtterance()
+      if (u.ended) waitForWords(u)
       else if (!u.bounded) {
         u.stopWaiting?.()
-        u.stopWaiting = timer(finishUtterance, WORDS_MS)
+        u.stopWaiting = timer(() => finishUtterance(), WORDS_MS)
       }
     }
 
@@ -715,7 +797,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       // A resumed session counts on from the connections before. What was lost with them makes
       // this too early, never too late.
       if (ms >= sentBefore) ms -= sentBefore
-      ms -= prefixMs
+      ms -= datedBackMs
       const piece = sent.find((s) => s.endMs >= ms)
       return piece && piece.at - Math.max(0, piece.endMs - ms)
     }
@@ -777,7 +859,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         return handlers.onError(error, { fatal: true })
       if (wasLive) handlers.onReconnecting(true)
       if (closed) return
-      if (utterance) finishUtterance()
+      if (utterance) finishUtterance(true)
       finishSpeech(true)
       if (closed) return
       pump()
@@ -822,8 +904,9 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       for (const { id, name, args } of message.toolCall?.functionCalls ?? []) {
         if (!id || !name || closed) continue
         const turn = speech()
-        tellOwn(turn)
-        if (turn.over) refuse(id, name)
+        if (!turn.noCalls) tellOwn(turn)
+        // Held only while the session may still give the model what it answers.
+        if (turn.over || turn.noCalls || (!turn.told && !utterance)) refuse(id, name)
         else if (turn.told) callFunction({ id, name, args: args ?? {} })
         else turn.calls.push({ id, name, args: args ?? {} })
       }
@@ -833,6 +916,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       }
       if (closed) return
       if (content?.generationComplete || content?.turnComplete) finishSpeech(false)
+      else if (content || message.toolCall) awaitMore()
       if (message.goAway) {
         leaving = true
         const left = parseFloat(message.goAway.timeLeft ?? '') * 1000 || 0
@@ -905,7 +989,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
             resolve({ completed, spoken })
           },
         }
-        saying.clip.onStart = onStart
+        saying.clip.onStart = () => {
+          if (question) askedAt = now()
+          onStart?.()
+        }
         ;(question ? questions : sayings).push(saying)
         signal?.addEventListener('abort', stop, { once: true })
         const stopMaking = voice(saying, (err) => {
@@ -952,15 +1039,18 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       respond(to: { id?: string; text: string; source: VoiceSource }) {
         if (closed) return
         const mine = said && (to.id === undefined ? said.text === to.text : said.id === to.id)
+        // While a question is open, words of uncertain age may be the reply to it.
+        const noCalls = !!(mine && said?.doubtful && held)
         said = undefined
         for (const turn of [...turns]) endTurn(turn, true)
         if (closed) return
         let turn = current
-        if (mine) keptUntil = 0
+        answers = noCalls ? 'result' : 'free'
         if (!mine || !turn || turn.told || turn.over) {
           // Text the model has not heard stops what it says (`interrupted` follows).
           if (!mine) send({ realtimeInput: { text: to.text } })
           turn = newTurn()
+          turn.noCalls = noCalls
           tell(turn)
           const asked = turn
           asked.stopWaiting = timer(() => {
@@ -968,7 +1058,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
             sendNotes()
             pump()
           }, ANSWER_MS)
-        } else tell(turn)
+        } else {
+          turn.noCalls = noCalls
+          tell(turn)
+        }
         pump()
       },
       say: (text: string) => sayText(text, { question: false }),
@@ -976,6 +1069,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         sayText(text, { question: true, ...context }),
       hold(on: boolean) {
         held = on
+        if (!on) askedAt = undefined
         if (on && playing && !asking()) {
           playing.pauseFrom ??= heardOf(playing.clip)
           tick()
@@ -986,6 +1080,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         pump()
       },
       interrupt() {
+        // Only more words were waited for: this is the answer that is not wanted.
+        if (utterance?.ended && utterance.text.trim() && !held) finishUtterance()
         drop()
         pump()
       },
@@ -996,8 +1092,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         const { scheduling } = functions.get(name) ?? {}
         const how =
           (typeof scheduling === 'function' ? scheduling(output) : scheduling) ?? 'WHEN_IDLE'
-        // From here on the model may speak of the result in the same breath.
-        if (how !== 'SILENT' && !current) keptUntil = 0
+        if (how !== 'SILENT') {
+          owed = true
+          if (answers === 'kept') answers = 'result'
+        }
         resultInterrupts = how === 'INTERRUPT' && !!current
         respondTo(id, name, output, how)
       },

@@ -254,8 +254,8 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   on a connection of its own, its transcript held to the text), `gemini-live-transport.ts` (what is
   PLAYED, turns kept until `respond`, resumption). `tests/voice-gemini-live.test.ts` plays Google's
   messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
-  needs a key. The browser's audio has no test: try it in Chromium after a change
-  (`--use-fake-device-for-media-stream`).
+  needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
+  stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
