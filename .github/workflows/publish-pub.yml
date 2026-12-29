@@ -71,7 +71,7 @@ concurrency:
 env:
   # The same pins as ci.yml's "Dart core" and "Flutter" jobs: bump them together.
   DART_VERSION: 3.14.3
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   # Which package the tag names, and whether it may be published: the tag's version is the

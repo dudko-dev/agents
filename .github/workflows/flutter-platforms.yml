@@ -5,9 +5,10 @@ name: Flutter platform builds
 # the native model engine (`dudko_agent_flutter_llamadart`: llamadart's build hook downloads the
 # llama.cpp libraries for Android and Windows into pub's cache, Swift Package Manager the
 # XCFramework for iOS and macOS - both from GitHub release assets) and the app's platform folders
-# still BUILD on each one; nothing is run, signed, uploaded or
-# deployed, and there are no secrets in this workflow (none must be added: no keystore, no signing
-# identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
+# still BUILD on each one. It also runs what only these systems can run - the app's integration
+# tests (macOS, Windows) and the Android unit tests of this repository's plugin. Nothing is signed,
+# uploaded or deployed, and there are no secrets in this workflow (none must be added: no keystore,
+# no signing identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
 # Studio) can turn it red with no change of ours.
 on:
   # ci.yml calls it for a pull request and the merge queue, after its gate.
@@ -18,6 +19,7 @@ on:
       - 'packages/agent-dart/**'
       - 'packages/agent-flutter/**'
       - 'packages/agent-flutter-llamadart/**'
+      - 'packages/agent-flutter-tts/**'
       - 'packages/agent-dart-sqlite/**'
       - 'packages/agent-dart-quickjs/**'
       - 'apps/app-flutter/**'
@@ -35,7 +37,7 @@ permissions:
 env:
   # The pin is apps/app-flutter/flutter-sdk.json (CI's Linux jobs and the site's build read it):
   # bump this with it - apps/site/tests/app-flutter.test.ts fails while they differ.
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   build:
@@ -155,6 +157,18 @@ jobs:
       - run: flutter pub get
       - name: Build (${{ matrix.build }})
         run: ${{ matrix.build }}
+
+      # The reading-aloud plugin's own logic (packages/agent-flutter-tts/android), on the JVM; the
+      # Gradle wrapper is the one the build above wrote.
+      - name: The text-to-speech plugin's unit tests
+        if: matrix.platform == 'android'
+        working-directory: apps/app-flutter/android
+        run: ./gradlew :dudko_agent_flutter_tts:testDebugUnitTest
+
+      # The same plugin for real, with the system's own voices.
+      - name: Text-to-speech
+        if: matrix.platform == 'macos' || matrix.platform == 'windows'
+        run: flutter test integration_test/tts_test.dart -d ${{ matrix.platform }}
 
       # The self-update's helpers (lib/update/scripts.dart) on the systems they swap the app on:
       # Windows PowerShell 5.1, and macOS's own sh, mv and df (codesign, ditto and open stood in).

@@ -1,5 +1,5 @@
-// Read aloud off the web: the device's voices through flutter_tts (Android, iOS, macOS, Windows)
-// or speech-dispatcher's spd-say (Linux, when it is installed); a provider's voice through
+// Read aloud off the web: the device's voices through dudko_agent_flutter_tts (Android, iOS,
+// macOS, Windows) or speech-dispatcher's spd-say (Linux, when it is installed); a provider's voice through
 // audioplayers - from the bytes on Android and Windows, from a file of its own on iOS, macOS and
 // Linux (their players read files), deleted once the piece is over.
 
@@ -22,7 +22,7 @@ DeviceSpeechEngine? platformSpeechEngine({TargetPlatform? platform}) =>
       TargetPlatform.android ||
       TargetPlatform.iOS ||
       TargetPlatform.macOS ||
-      TargetPlatform.windows => FlutterTtsEngine(),
+      TargetPlatform.windows => PluginSpeechEngine(),
       TargetPlatform.linux => switch (findSpdSay()) {
         final String path => SpdSayEngine(path),
         null => null,

@@ -46,7 +46,7 @@ permissions:
 env:
   # The pin is apps/app-flutter/flutter-sdk.json: bump it with the others (the site's test
   # apps/site/tests/app-flutter.test.ts fails while they differ).
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   desktop:
