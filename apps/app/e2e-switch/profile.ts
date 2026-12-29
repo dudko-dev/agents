@@ -220,10 +220,14 @@ const still = (text: string) =>
 const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voice']
 
 /**
- * Providers added since the releases before the switch: they have no row in those builds, so it is
- * hidden where the screens of the two are compared.
+ * Added to Settings → Providers since the releases before the switch: a provider's row, a button of
+ * a row. Those builds do not have them, so they are hidden where the screens of the two are
+ * compared.
  */
-const ADDED_SINCE = ['cloudflare-gateway']
+const ADDED_SINCE = {
+  rows: ['cloudflare-gateway'],
+  buttons: ['Replace the key'],
+}
 
 /**
  * `shown` by a release before the switch, as this build reads the same records. One reading has
@@ -283,10 +287,13 @@ export const screens = async (page: Page) => {
     await page.getByRole('tab', { name: tab }).click()
     await page.waitForTimeout(700)
     if (tab === 'Providers')
-      for (const id of ADDED_SINCE)
-        await page
-          .locator(`[data-provider="${id}"]`)
-          .evaluateAll((rows) => rows.forEach((r) => ((r as HTMLElement).style.display = 'none')))
+      for (const added of [
+        ...ADDED_SINCE.rows.map((id) => page.locator(`[data-provider="${id}"]`)),
+        ...ADDED_SINCE.buttons.map((name) => page.getByRole('button', { name, exact: true })),
+      ])
+        await added.evaluateAll((all) =>
+          all.forEach((el) => ((el as HTMLElement).style.display = 'none')),
+        )
     out[`settings ${tab}`] = still(await page.getByRole('tabpanel').innerText())
   }
   await page.getByRole('tab', { name: 'App and data' }).click()
