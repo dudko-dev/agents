@@ -441,7 +441,7 @@ const tr: Catalog = {
   'voice.sttSends':
     'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
   'voice.sttCostOpenai':
-    'OpenAI ses dakikası başına ücret alır: yaklaşık $0.003 (gpt-4o-mini-transcribe) ile $0.006 (gpt-4o-transcribe, whisper-1).',
+    'OpenAI ses dakikası başına ücret alır: yaklaşık $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google sesi modelin girdi tokenleri olarak ücretlendirir (saniyede yaklaşık 25); ücretsiz anahtarın günlük sınırı vardır.',
   'voice.sttCostOpenrouter':
@@ -496,6 +496,8 @@ const tr: Catalog = {
   'voice.failed': 'Konuşmadan metne çalışmadı: {reason}',
   'voice.ttsCostLocal': 'Ücretsiz: kendi sunucunuz okur.',
   'voice.readFallback': 'Sunucunuz yanıt vermedi, bu yüzden bu yanıt bu cihazın sesiyle okunuyor.',
+  'voice.readReplaced':
+    '{provider} şu anda kullanılabilir bir ses sunmuyor, bu yüzden bu yanıt başka bir sesle okunuyor.',
   'voice.readFailed': 'Sesli okuma çalışmadı: {reason}',
   'voice.notTranscript':
     'Model, söylenenin dökümüyle yanıt vermedi: Ayarlar → Ses bölümünden başka bir konuşmadan metne modeli seçin.',

@@ -8,6 +8,7 @@ import {
   pickVoiceModel,
   providerVoice,
   resolveVoiceProvider,
+  voicelessProvider,
   voiceModels,
 } from '../models/voice.ts'
 import { useDeviceModel, useDeviceModelStates } from '../device-models/client.ts'
@@ -83,6 +84,11 @@ export interface ChatVoice {
     | undefined
   /** The person's server a voice of their own is made on (`make_voice`); none without a server. */
   ownServer: ServerProviderId | undefined
+  /**
+   * The provider the person chose to read by whose list has no speech model: another voice reads,
+   * and Listen says so.
+   */
+  voiceless?: ProviderId
 }
 
 /** Settings → Voice: what it shows and changes. */
@@ -288,6 +294,10 @@ export const useVoice = (input: {
     ? (DEVICE_MODELS[readModel].voices?.find((v) => v === settings.readModelVoice) ??
       DEVICE_MODELS[readModel].voices?.[0])
     : undefined
+  const voiceless =
+    readOn && readEngine === 'provider'
+      ? voicelessProvider(settings.roles.speech ?? operator, connected, listings)
+      : undefined
   const readAloud = useMemo<ChatVoice['readAloud']>(
     () =>
       !readOn
@@ -317,8 +327,9 @@ export const useVoice = (input: {
       voiceMessages: settings.voiceMessages ? sttOf : undefined,
       readAloud,
       ownServer,
+      ...(voiceless ? { voiceless } : {}),
     }),
-    [dictation, settings.voiceMessages, sttOf, readAloud, ownServer],
+    [dictation, settings.voiceMessages, sttOf, readAloud, ownServer, voiceless],
   )
 
   // What Settings chose, ready or not: the registry's `selected`. Routing reads the registry.
@@ -352,6 +363,7 @@ export const useVoice = (input: {
       voiceMessages: settings.voiceMessages,
       readAloud: readOn,
       ownServer,
+      voiceless,
       versions,
       deviceVoice,
       providerVoice: ttsVoice,
@@ -366,6 +378,7 @@ export const useVoice = (input: {
       settings.voiceMessages,
       readOn,
       ownServer,
+      voiceless,
       versionsKey,
       deviceVoice,
       ttsVoice,

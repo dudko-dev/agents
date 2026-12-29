@@ -455,8 +455,7 @@ const de: Catalog = {
   'voice.sttModel': 'Sprache-zu-Text-Modell',
   'voice.sttSends':
     'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
-  'voice.sttCostOpenai':
-    'OpenAI rechnet pro Minute Audio ab: etwa $0.003 (gpt-4o-mini-transcribe) bis $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI rechnet pro Minute Audio ab: etwa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google berechnet das Audio als Eingabe-Tokens des Modells (etwa 25 pro Sekunde); ein kostenloser Schlüssel hat ein Tageslimit.',
   'voice.sttCostOpenrouter':
@@ -516,6 +515,8 @@ const de: Catalog = {
   'voice.ttsCostLocal': 'Kostenlos: Ihr eigener Server liest vor.',
   'voice.readFallback':
     'Ihr Server hat nicht geantwortet, daher wird diese Antwort mit der Stimme dieses Geräts vorgelesen.',
+  'voice.readReplaced':
+    '{provider} hat gerade keine Stimme verfügbar, daher wird diese Antwort mit einer anderen Stimme vorgelesen.',
   'voice.readFailed': 'Das Vorlesen hat nicht funktioniert: {reason}',
   'voice.notTranscript':
     'Das Modell hat nicht mit einer Abschrift des Gesagten geantwortet: Wählen Sie unter Einstellungen → Sprache ein anderes Sprache-zu-Text-Modell.',

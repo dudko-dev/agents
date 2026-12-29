@@ -449,8 +449,7 @@ const sr: Catalog = {
   'voice.sttModel': 'Модел говора у текст',
   'voice.sttSends':
     'Снимак иде у {provider} са вашим кључем, само када користите микрофон. Не чува се на овом уређају осим ако га не пошаљете као гласовну поруку.',
-  'voice.sttCostOpenai':
-    'OpenAI наплаћује по минуту звука: око $0.003 (gpt-4o-mini-transcribe) до $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI наплаћује по минуту звука: око $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google наплаћује звук као улазне токене модела (око 25 у секунди); бесплатни кључ има дневно ограничење.',
   'voice.sttCostOpenrouter':
@@ -508,6 +507,8 @@ const sr: Catalog = {
   'voice.failed': 'Говор у текст није успео: {reason}',
   'voice.ttsCostLocal': 'Бесплатно: чита ваш сопствени сервер.',
   'voice.readFallback': 'Ваш сервер није одговорио, па се овај одговор чита гласом овог уређаја.',
+  'voice.readReplaced':
+    '{provider} тренутно нема доступан глас, па се овај одговор чита другим гласом.',
   'voice.readFailed': 'Читање наглас није успело: {reason}',
   'voice.notTranscript':
     'Модел није одговорио транскриптом онога што је речено: изаберите други модел говора у текст у Подешавања → Глас.',

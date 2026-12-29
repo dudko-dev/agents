@@ -448,8 +448,7 @@ const hu: Catalog = {
   'voice.sttModel': 'Beszédfelismerő modell',
   'voice.sttSends':
     'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
-  'voice.sttCostOpenai':
-    'Az OpenAI a hang perce szerint számláz: kb. $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz: kb. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
   'voice.sttCostOpenrouter':
@@ -508,6 +507,8 @@ const hu: Catalog = {
   'voice.ttsCostLocal': 'Ingyenes: a saját szervered olvas fel.',
   'voice.readFallback':
     'A szervered nem válaszolt, ezért ezt a választ az eszköz hangja olvassa fel.',
+  'voice.readReplaced':
+    'A(z) {provider} most nem kínál hangot, ezért ezt a választ egy másik hang olvassa fel.',
   'voice.readFailed': 'A felolvasás nem sikerült: {reason}',
   'voice.notTranscript':
     'A modell nem az elhangzottak átiratával válaszolt: válasszon másik beszéd-szöveg modellt a Beállítások → Hang menüben.',

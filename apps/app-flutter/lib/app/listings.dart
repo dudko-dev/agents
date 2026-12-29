@@ -71,6 +71,11 @@ class ModelListings extends ChangeNotifier {
   Map<String, OwnServer> _servers = const {};
   GatewayConnection? _gateway;
   final Map<String, (Listing?, Listing)> _withTyped = {};
+
+  /// The speech and speech-to-text models a call was refused since the app started
+  /// ([refuseVoice]): not stored - such an answer can be wrong for a while, and a retired model
+  /// leaves the provider's list itself.
+  final Map<String, Set<String>> _refusedVoice = {};
   final Map<String, ({Listing all, ModelUse? use, String hand, Listing used})> _inUse = {};
 
   /// What changed since: a cache of what is made from the listings and the choices holds while
@@ -129,6 +134,24 @@ class ModelListings extends ChangeNotifier {
           );
     _inUse[provider] = (all: all, use: use, hand: key, used: used);
     return used;
+  }
+
+  /// [of]'s models for speech and speech to text: without the ones a call was refused. Null
+  /// while the list was not read.
+  List<ModelInfo>? forVoice(String provider) {
+    final models = of(provider)?.models;
+    final refused = _refusedVoice[provider];
+    if (models == null || refused == null) return models;
+    return [
+      for (final m in models)
+        if (!refused.contains(m.id)) m,
+    ];
+  }
+
+  /// A voice call was refused these models of [provider]: not picked again while the app runs.
+  void refuseVoice(String provider, Set<String> ids) {
+    (_refusedVoice[provider] ??= {}).addAll(ids);
+    notifyListeners();
   }
 
   /// The person's own picks of [provider]'s models (`handPicked`): a role, the chat's one model,
@@ -440,6 +463,7 @@ class ModelListings extends ChangeNotifier {
   Future<void> forget(String provider) async {
     _listings.remove(provider);
     _errors.remove(provider);
+    _refusedVoice.remove(provider);
     notifyListeners();
     await records.delete(provider);
   }
