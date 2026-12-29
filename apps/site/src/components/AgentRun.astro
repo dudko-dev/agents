@@ -240,9 +240,9 @@ const answer =
 </style>
 
 <script>
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  import { replayWhileVisible, type Wait } from '../scripts/replay'
 
-  const play = async (root: HTMLElement, alive: () => boolean) => {
+  const play = async (root: HTMLElement, wait: Wait) => {
     const status = root.querySelector<HTMLElement>('[data-status]')!
     const goal = root.querySelector<HTMLElement>('[data-part="goal"]')!
     const steps = [...root.querySelectorAll<HTMLElement>('[data-part="step"]')]
@@ -251,10 +251,6 @@ const answer =
     const meta = root.querySelector<HTMLElement>('[data-part="meta"]')!
     const full = answerText.dataset.full ?? (answerText.dataset.full = answerText.textContent ?? '')
     const say = (text: string) => (status.textContent = text)
-    const wait = async (ms: number) => {
-      await sleep(ms)
-      if (!alive()) throw new Error('stopped')
-    }
 
     // Reset to "nothing has happened yet".
     for (const part of root.querySelectorAll<HTMLElement>('[data-part]')) part.dataset.hidden = ''
@@ -302,29 +298,6 @@ const answer =
   }
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-run]')) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) continue
-    let visible = false
-    let running = false
-    const loop = async () => {
-      if (running) return
-      running = true
-      root.dataset.playing = ''
-      try {
-        while (visible && !document.hidden) await play(root, () => visible && !document.hidden)
-      } catch {
-        /* left the screen mid-run: stop where it is, start over when it comes back */
-      }
-      running = false
-    }
-    new IntersectionObserver(
-      ([entry]) => {
-        visible = Boolean(entry?.isIntersecting)
-        if (visible) void loop()
-      },
-      { threshold: 0.35 },
-    ).observe(root)
-    document.addEventListener('visibilitychange', () => {
-      if (visible && !document.hidden) void loop()
-    })
+    replayWhileVisible(root, play)
   }
 </script>

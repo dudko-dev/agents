@@ -75,6 +75,85 @@ export function Assistant() {
 }`,
   },
   {
+    id: 'flutter',
+    label: 'Flutter',
+    lang: 'dart',
+    code: `import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+
+// The person's own key, in the platform's secure storage.
+final keys = ProviderCredentialStore(defaultVault());
+await keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: typedKey);
+
+final controller = LocalAgentController(AgentConfig(
+  model: const ProviderModelSpec(
+    providerType: 'anthropic',
+    model: 'claude-haiku-4-5',
+    credentialRef: 'anthropic',
+  ),
+  credentials: keys,
+));
+
+// The whole chat, as a widget.
+AgentChat(controller: controller, title: 'Assistant')`,
+  },
+  {
+    id: 'dart',
+    label: 'Dart',
+    lang: 'dart',
+    code: `import 'package:dudko_agent/dudko_agent.dart';
+
+final agent = await createAgent(AgentConfig(
+  model: const ProviderModelSpec(
+    providerType: 'anthropic',
+    model: 'claude-haiku-4-5',
+    credentialRef: 'anthropic',
+  ),
+  credentials: myCredentialStore, // implements CredentialStore
+  tools: {
+    'lookup': defineTool(
+      description: 'Look up an order by id.',
+      inputSchema: const {
+        'type': 'object',
+        'properties': {'id': {'type': 'string'}},
+        'required': ['id'],
+      },
+      execute: (input, options) async => lookup((input as Map)['id'] as String), // your code
+    ),
+  },
+));
+
+final result = await agent.run('Where is order 42?');
+print(result.finalText);`,
+  },
+  {
+    id: 'rust',
+    label: 'Rust',
+    lang: 'rust',
+    code: `use dudko_agent::{
+    AgentConfig, MapCredentialStore, ProviderModelSpec, RunOptions, create_agent, define_tool,
+};
+use serde_json::json;
+use std::sync::Arc;
+
+let spec = ProviderModelSpec::new("anthropic", "claude-haiku-4-5").credential_ref("anthropic");
+let mut config = AgentConfig::new(spec);
+let key = std::env::var("ANTHROPIC_API_KEY")?;
+config.credentials = Some(Arc::new(MapCredentialStore([("anthropic".to_string(), key)].into())));
+config.tools.insert(
+    "lookup".into(),
+    define_tool(
+        "Look up an order by id.",
+        json!({"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}),
+        |input, _ctx| async move { Ok(json!({"id": input["id"], "status": "shipped"})) },
+    ),
+);
+
+let agent = create_agent(config).await?;
+let result = agent.run("Where is order 42?", RunOptions::default()).await?;
+println!("{}", result.final_text);`,
+  },
+  {
     id: 'element',
     label: 'Any page',
     lang: 'html',

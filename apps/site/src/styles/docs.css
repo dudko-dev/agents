@@ -166,7 +166,7 @@ header.header {
   padding-inline-start: var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
-  background: rgb(11 16 26 / 0.72);
+  background: rgb(11 16 26 / 0.97);
   backdrop-filter: blur(14px);
 }
 header.header .site-title img {
