@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arşiv oluşturulamadı.",
  "filesDeleteFailed": "Silinemedi. Yeniden dene.",
  "resizeHistory": "Sohbet panelinin genişliğini değiştir",
- "resizeFiles": "Dosya panelinin genişliğini değiştir"
+ "resizeFiles": "Dosya panelinin genişliğini değiştir",
+ "filesNote": "Dosyalar bu cihazda kalır. Asistan onları okuyabilir ve yenilerini yazabilir."
 }

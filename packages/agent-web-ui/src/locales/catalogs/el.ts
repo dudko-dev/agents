@@ -646,4 +646,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Να ξεχαστεί',
   notebookRevision: 'αναθεώρηση {n}',
   notebookFrom: 'από',
+  filesNote:
+    'Τα αρχεία μένουν σε αυτή τη συσκευή. Ο βοηθός μπορεί να τα διαβάζει και να γράφει νέα.',
 }

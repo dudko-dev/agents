@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arkistoa ei voitu luoda.",
  "filesDeleteFailed": "Poistaminen ei onnistunut. Yritä uudelleen.",
  "resizeHistory": "Muuta keskustelupaneelin leveyttä",
- "resizeFiles": "Muuta tiedostopaneelin leveyttä"
+ "resizeFiles": "Muuta tiedostopaneelin leveyttä",
+ "filesNote": "Tiedostot pysyvät tällä laitteella. Avustaja voi lukea niitä ja kirjoittaa uusia."
 }

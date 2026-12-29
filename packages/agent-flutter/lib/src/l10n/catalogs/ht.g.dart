@@ -496,6 +496,18 @@ const Map<String, Object> catalogHt = {
   'subagentTools': 'zouti: {names}',
   'subagentNoTools': 'san zouti',
   'stopSubagent': 'Kanpe sou-ajan sa a',
+  'subagentStarting': 'ap kòmanse',
+  'subagentStep': 'etap {place}: {step}',
+  'filesMenu': 'Plis aksyon sou fichye yo',
+  'filesDownloadAll': 'Telechaje tout (.zip)',
+  'filesDeleteAll': 'Efase tout fichye yo',
+  'filesDeleteAllConfirm': 'Efase tout fichye yo sou aparèy sa a? Ou pa ka defèt sa.',
+  'filesZipTooLarge':
+      'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv nan navigatè sa a. Telechaje yo youn pa youn.',
+  'filesZipFailed': 'Achiv la pa t kapab fèt.',
+  'filesDeleteFailed': 'Nou pa t kapab efase sa. Eseye ankò.',
+  'resizeHistory': 'Chanje lajè panèl chat yo',
+  'resizeFiles': 'Chanje lajè panèl fichye yo',
   'contextMeter': '{used} sou {budget} token',
   'contextTokenLimit': 'Limit token an ({kind}) rive: {used}/{cap} – asistan an kanpe pi bonè.',
   'contextToolCallLimit': 'Limit apèl zouti yo rive ({used}/{cap}) – asistan an kanpe pi bonè.',
@@ -609,6 +621,7 @@ const Map<String, Object> catalogHt = {
   'notebookForget': 'Bliye',
   'notebookRevision': 'revizyon {n}',
   'notebookFrom': 'soti nan',
+  'filesNote': 'Fichye yo rete sou aparèy sa a. Asistan an ka li yo epi ekri lòt.',
 };
 
 /// The plural categories of `ht` (`Intl.PluralRules`).

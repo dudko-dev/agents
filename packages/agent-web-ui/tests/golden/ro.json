@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arhiva nu a putut fi creată.",
  "filesDeleteFailed": "Nu s-a putut șterge. Încearcă din nou.",
  "resizeHistory": "Redimensionează panoul conversațiilor",
- "resizeFiles": "Redimensionează panoul fișierelor"
+ "resizeFiles": "Redimensionează panoul fișierelor",
+ "filesNote": "Fișierele rămân pe acest dispozitiv. Asistentul le poate citi și poate scrie altele noi."
 }

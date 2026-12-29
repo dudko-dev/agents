@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Não foi possível criar o arquivo compactado.",
  "filesDeleteFailed": "Não foi possível excluir. Tente de novo.",
  "resizeHistory": "Redimensionar o painel de conversas",
- "resizeFiles": "Redimensionar o painel de arquivos"
+ "resizeFiles": "Redimensionar o painel de arquivos",
+ "filesNote": "Os arquivos ficam neste dispositivo. O assistente pode ler esses arquivos e escrever novos."
 }

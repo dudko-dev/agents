@@ -643,4 +643,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Vergeten',
   notebookRevision: 'versie {n}',
   notebookFrom: 'uit',
+  filesNote: 'Bestanden blijven op dit apparaat. De assistent kan ze lezen en nieuwe schrijven.',
 }

@@ -1,10 +1,11 @@
 import type { AgentLabels, PageContextOptions, ThinkingChoice } from '@dudko.dev/agent-web-ui'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
   activeElementOf,
+  CHAT_PANEL_LIMITS,
   ChatHistoryStore,
   isChatRecordStore,
   type ChatRecordStore,
@@ -14,10 +15,12 @@ import {
   chatPresetOf,
   motionAttribute,
   nothingFocused,
+  panelWidthValue,
   rootOf,
   skinAttribute,
   type AgentMotion,
   type AgentSkin,
+  type ChatPanelSide,
   type ChatPresetId,
 } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
@@ -54,6 +57,7 @@ import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { MessageList, type MessageListProps } from './MessageList.js'
 import { ModelLoadBar } from './ModelLoadBar.js'
 import { QuestionPrompt, type QuestionPromptProps } from './QuestionPrompt.js'
+import { ResizeHandle } from './ResizeHandle.js'
 import { decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 import { ToolApprovalPrompt, type ToolApprovalPromptProps } from './ToolApprovalPrompt.js'
@@ -261,6 +265,26 @@ export interface AgentChatProps {
    * offered; give `composer.files: undefined` too when attachments should not be saved there.
    */
   showFilesPanel?: boolean
+  /** The Files panel's "⋯": download all as a ZIP, delete all (default true). */
+  showFilesMenu?: boolean
+  /** The Files panel's line saying that the files stay on this device (default true). */
+  showFilesNote?: boolean
+  /**
+   * A handle on the inner edge of the chats panel (beside a wide chat) drags its width; arrow
+   * keys step it, Home / End go to the bounds, a double click puts the default back
+   * (default true). Bounds: `--awr-sidebar-min-width` / `-max-width` (200 - 480 px), and the
+   * chat's column keeps `--awr-chat-min-width` (360 px).
+   */
+  resizableHistory?: boolean
+  /** The same handle on the files panel (default true; `--awr-files-*-width`, 240 - 640 px). */
+  resizableFiles?: boolean
+  /** The chats panel's width a person chose before (your own store); null: the theme's. */
+  historyWidth?: number | null
+  /** The files panel's. */
+  filesWidth?: number | null
+  /** A person changed the chats panel's width (null: back to the default) - keep it. */
+  onHistoryWidthChange?: (width: number | null) => void
+  onFilesWidthChange?: (width: number | null) => void
   /** Files panel open at first (default false). */
   defaultFilesOpen?: boolean
   /** Below this width (px) side panels overlay the chat instead of sitting beside it (default 760). */
@@ -620,6 +644,14 @@ const AgentChatInner = ({
   showChatNotHere = true,
   files,
   showFilesPanel = true,
+  showFilesMenu = true,
+  showFilesNote = true,
+  resizableHistory = true,
+  resizableFiles = true,
+  historyWidth,
+  filesWidth,
+  onHistoryWidthChange,
+  onFilesWidthChange,
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
@@ -842,6 +874,18 @@ const AgentChatInner = ({
   const sidebarRef = useRef<HTMLElement>(null)
   const filesRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLDivElement>(null)
+  // The side panels' widths a person chose (null: the theme's), from the host's store too.
+  const [historyChosen, setHistoryChosen] = useState(historyWidth ?? null)
+  const [filesChosen, setFilesChosen] = useState(filesWidth ?? null)
+  useEffect(() => setHistoryChosen(historyWidth ?? null), [historyWidth])
+  useEffect(() => setFilesChosen(filesWidth ?? null), [filesWidth])
+  const panelId = useId()
+  // A chosen width is set on the panel itself, for the wide layout: a narrow one's panel is an
+  // overlay of its own width.
+  const sized = (side: ChatPanelSide, width: number | null): CSSProperties | undefined =>
+    narrow || width === null
+      ? undefined
+      : ({ [CHAT_PANEL_LIMITS[side].width]: panelWidthValue(side, width) } as CSSProperties)
   const scrimRef = useRef<HTMLDivElement>(null)
   // The side panels and the shade stay drawn while they close (their exit animation).
   const historyShown = usePresence(Boolean(chats) && historyOpen, sidebarRef, settled)
@@ -1164,6 +1208,8 @@ const AgentChatInner = ({
       {chats && historyShown.shown && (
         <aside
           ref={sidebarRef}
+          id={`${panelId}-history`}
+          style={sized('history', historyChosen)}
           className={cx('awr-chat__sidebar', historyShown.className, classNames.sidebar)}
           tabIndex={narrow ? -1 : undefined}
           aria-label={narrow ? L.history : undefined}
@@ -1200,6 +1246,18 @@ const AgentChatInner = ({
             historyCloses === 0 &&
             cornerClose(() => setHistoryOpen(false))}
         </aside>
+      )}
+      {chats && historyShown.shown && !historyShown.closing && !narrow && resizableHistory && (
+        <ResizeHandle
+          side="history"
+          panel={sidebarRef}
+          controls={`${panelId}-history`}
+          label={L.resizeHistory}
+          onWidth={(width) => {
+            setHistoryChosen(width)
+            onHistoryWidthChange?.(width)
+          }}
+        />
       )}
 
       <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
@@ -1430,16 +1488,36 @@ const AgentChatInner = ({
           })
         : null}
 
+      {panelFiles && filesShown.shown && !filesShown.closing && !narrow && resizableFiles && (
+        <ResizeHandle
+          side="files"
+          panel={filesRef}
+          controls={`${panelId}-files`}
+          label={L.resizeFiles}
+          onWidth={(width) => {
+            setFilesChosen(width)
+            onFilesWidthChange?.(width)
+          }}
+        />
+      )}
       {panelFiles && filesShown.shown && (
         <aside
           ref={filesRef}
+          id={`${panelId}-files`}
+          style={sized('files', filesChosen)}
           className={cx('awr-chat__files', filesShown.className, classNames.files)}
           tabIndex={narrow ? -1 : undefined}
           aria-label={narrow ? L.files : undefined}
         >
           {/* A picture previewed in Files opens the way the transcript's do. */}
           <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
-            <Files files={panelFiles} headerEnd={closeFiles} />
+            <Files
+              files={panelFiles}
+              headerEnd={closeFiles}
+              htmlPreview={htmlPreview}
+              showMenu={showFilesMenu}
+              showNote={showFilesNote}
+            />
           </ImageViewerProvider>
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}
         </aside>

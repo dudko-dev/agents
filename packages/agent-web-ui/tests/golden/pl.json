@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Nie udało się utworzyć archiwum.",
  "filesDeleteFailed": "Nie udało się usunąć. Spróbuj ponownie.",
  "resizeHistory": "Zmień szerokość panelu czatów",
- "resizeFiles": "Zmień szerokość panelu plików"
+ "resizeFiles": "Zmień szerokość panelu plików",
+ "filesNote": "Pliki zostają na tym urządzeniu. Asystent może je czytać i tworzyć nowe."
 }

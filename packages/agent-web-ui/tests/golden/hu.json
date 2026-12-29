@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Az archívumot nem sikerült létrehozni.",
  "filesDeleteFailed": "Nem sikerült törölni. Próbáld újra.",
  "resizeHistory": "A csevegéspanel szélességének módosítása",
- "resizeFiles": "A fájlpanel szélességének módosítása"
+ "resizeFiles": "A fájlpanel szélességének módosítása",
+ "filesNote": "A fájlok ezen az eszközön maradnak. Az asszisztens olvashatja őket, és újakat írhat."
 }

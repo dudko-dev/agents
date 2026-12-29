@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Manam archivota ruwayta atikurqanchu.",
  "filesDeleteFailed": "Manam pichakunchu. Hukmanta ruray.",
  "resizeHistory": "Chat panelpa anchuyninta tikray",
- "resizeFiles": "Archivo panelpa anchuyninta tikray"
+ "resizeFiles": "Archivo panelpa anchuyninta tikray",
+ "filesNote": "Archivokunaqa kay dispositivopi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin."
 }

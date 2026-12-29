@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arkivet kunde inte skapas.",
  "filesDeleteFailed": "Det gick inte att ta bort. Försök igen.",
  "resizeHistory": "Ändra bredden på chattpanelen",
- "resizeFiles": "Ändra bredden på filpanelen"
+ "resizeFiles": "Ändra bredden på filpanelen",
+ "filesNote": "Filerna stannar på den här enheten. Assistenten kan läsa dem och skriva nya."
 }

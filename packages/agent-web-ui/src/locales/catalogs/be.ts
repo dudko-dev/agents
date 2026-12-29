@@ -692,4 +692,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Забыць',
   notebookRevision: 'рэдакцыя {n}',
   notebookFrom: 'з',
+  filesNote: 'Файлы застаюцца на гэтай прыладзе. Асістэнт можа чытаць іх і ствараць новыя.',
 }

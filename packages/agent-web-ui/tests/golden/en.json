@@ -1040,5 +1040,6 @@
  "filesZipFailed": "The archive could not be made.",
  "filesDeleteFailed": "This could not be deleted. Try again.",
  "resizeHistory": "Resize the chats panel",
- "resizeFiles": "Resize the files panel"
+ "resizeFiles": "Resize the files panel",
+ "filesNote": "Files stay on this device. The assistant can read them and write new ones."
 }

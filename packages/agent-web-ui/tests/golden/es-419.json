@@ -1040,5 +1040,6 @@
  "filesZipFailed": "No se pudo crear el archivo comprimido.",
  "filesDeleteFailed": "No se pudo eliminar. Inténtalo de nuevo.",
  "resizeHistory": "Cambiar el ancho del panel de chats",
- "resizeFiles": "Cambiar el ancho del panel de archivos"
+ "resizeFiles": "Cambiar el ancho del panel de archivos",
+ "filesNote": "Los archivos se quedan en este dispositivo. El asistente puede leerlos y escribir otros nuevos."
 }

@@ -624,4 +624,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Glöm',
   notebookRevision: 'version {n}',
   notebookFrom: 'från',
+  filesNote: 'Filerna stannar på den här enheten. Assistenten kan läsa dem och skriva nya.',
 }

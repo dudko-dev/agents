@@ -658,4 +658,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Oblida',
   notebookRevision: 'revisió {n}',
   notebookFrom: 'de',
+  filesNote:
+    'Els fitxers es queden en aquest dispositiu. L’assistent els pot llegir i escriure’n de nous.',
 }

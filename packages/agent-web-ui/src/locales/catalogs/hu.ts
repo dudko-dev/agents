@@ -637,4 +637,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Elfelejtés',
   notebookRevision: '{n}. változat',
   notebookFrom: 'forrás:',
+  filesNote: 'A fájlok ezen az eszközön maradnak. Az asszisztens olvashatja őket, és újakat írhat.',
 }

@@ -660,4 +660,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Uită',
   notebookRevision: 'revizia {n}',
   notebookFrom: 'din',
+  filesNote:
+    'Fișierele rămân pe acest dispozitiv. Asistentul le poate citi și poate scrie altele noi.',
 }

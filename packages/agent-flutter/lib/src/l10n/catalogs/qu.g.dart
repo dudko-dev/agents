@@ -523,6 +523,19 @@ const Map<String, Object> catalogQu = {
   'subagentTools': 'herramientakuna: {names}',
   'subagentNoTools': 'mana herramientayuq',
   'stopSubagent': 'Kay uchuy agenteta sayachiy',
+  'subagentStarting': 'qallarichkan',
+  'subagentStep': 'purichiy {place}: {step}',
+  'filesMenu': 'Archivokunapaq wak ruwaykuna',
+  'filesDownloadAll': 'Llapanta uraykachiy (.zip)',
+  'filesDeleteAll': 'Llapa archivokunata pichay',
+  'filesDeleteAllConfirm':
+      'Kay aparatomanta llapa archivokunata pichankichu? Manam kutichiyta atikunchu.',
+  'filesZipTooLarge':
+      'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: kay navegadorpi huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
+  'filesZipFailed': 'Manam archivota ruwayta atikurqanchu.',
+  'filesDeleteFailed': 'Manam pichakunchu. Hukmanta ruray.',
+  'resizeHistory': 'Chat panelpa anchuyninta tikray',
+  'resizeFiles': 'Archivo panelpa anchuyninta tikray',
   'contextMeter': '{used} / {budget} token',
   'contextTokenLimit':
       'Token tupuman ({kind}) chayasqa: {used}/{cap} – yanapaqqa ñawpaqta sayarqan.',
@@ -640,6 +653,8 @@ const Map<String, Object> catalogQu = {
   'notebookForget': 'Qunqay',
   'notebookRevision': '{n} kaq musuqchay',
   'notebookFrom': 'kaymanta:',
+  'filesNote':
+      'Archivokunaqa kay dispositivopi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin.',
 };
 
 /// The plural categories of `qu` (`Intl.PluralRules`).

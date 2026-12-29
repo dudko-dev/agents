@@ -1025,7 +1025,7 @@ chat's sheet over its tokens; an unknown id is ignored (a warning in development
 | `<ArmedButton>` | A button that says yes to an MCP App (`onActivate`, `armMs` - default `PROMPT_ARM_MS`, 500): it takes a press only once it has been on screen, uncovered and still for `armMs`, `aria-disabled` until then; a move disarms it; a press that began before the arming or a key repeat never counts. The pure rules: `createPromptArming`. `<ToolApprovalPrompt>` uses it for an app's request, `<AppRequestPrompt>` for every one. |
 | `<ApprovalModeSwitch>` | Segmented consent-mode switch. |
 | `<ChatHistoryList>` | Saved chats (from `useChatHistory`; the list follows what other tabs of the site save). `headerEnd`: a node at the end of its header row (`<AgentChat>` puts the panel's × there on a narrow chat). |
-| `<FilesPanel>` | A `VirtualFileSystem`, live: preview, download, delete, upload. `headerEnd`: a node at the end of its header row (as above). |
+| `<FilesPanel>` | A `VirtualFileSystem`, live: preview under each file (text, picture, sandboxed HTML), download, delete, upload, download all (ZIP) / delete all. `headerEnd`: a node at the end of its header row (as above). |
 | `<LearnedSkills>` | The agent's notebook (`learning`): its lessons, where each came from, forget. |
 | `<MemoryCard>` | A fact your app remembered, changed or forgot about the user, as a card in the answer: what happened, the fact as text, Undo (`kind`, `text`, `onUndo`, `undone`, `problem`). Placed by `<AgentChat renderToolCard>` (a tool call drawn in the answer, outside the folded activity). See [docs/chat.md](docs/chat.md#tool-cards-a-call-drawn-in-the-answer). |
 | `<ContextMeter>` | Tokens by kind, budget bar, last compaction, Compact. |

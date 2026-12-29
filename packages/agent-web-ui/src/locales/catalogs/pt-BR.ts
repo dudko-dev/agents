@@ -665,4 +665,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Esquecer',
   notebookRevision: 'revisão {n}',
   notebookFrom: 'de',
+  filesNote:
+    'Os arquivos ficam neste dispositivo. O assistente pode ler esses arquivos e escrever novos.',
 }

@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Non è stato possibile creare l’archivio.",
  "filesDeleteFailed": "Non è stato possibile eliminare. Riprova.",
  "resizeHistory": "Ridimensiona il pannello delle chat",
- "resizeFiles": "Ridimensiona il pannello dei file"
+ "resizeFiles": "Ridimensiona il pannello dei file",
+ "filesNote": "I file restano su questo dispositivo. L’assistente può leggerli e scriverne di nuovi."
 }

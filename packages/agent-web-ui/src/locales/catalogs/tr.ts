@@ -624,4 +624,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Unut',
   notebookRevision: '{n}. sürüm',
   notebookFrom: 'kaynak:',
+  filesNote: 'Dosyalar bu cihazda kalır. Asistan onları okuyabilir ve yenilerini yazabilir.',
 }

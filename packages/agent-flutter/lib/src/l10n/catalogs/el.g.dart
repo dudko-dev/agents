@@ -521,6 +521,18 @@ const Map<String, Object> catalogEl = {
   'subagentTools': 'εργαλεία: {names}',
   'subagentNoTools': 'χωρίς εργαλεία',
   'stopSubagent': 'Διακοπή αυτού του υποπράκτορα',
+  'subagentStarting': 'εκκίνηση',
+  'subagentStep': 'βήμα {place}: {step}',
+  'filesMenu': 'Περισσότερες ενέργειες αρχείων',
+  'filesDownloadAll': 'Λήψη όλων (.zip)',
+  'filesDeleteAll': 'Διαγραφή όλων των αρχείων',
+  'filesDeleteAllConfirm': 'Να διαγραφούν όλα τα αρχεία από αυτή τη συσκευή; Αυτό δεν αναιρείται.',
+  'filesZipTooLarge':
+      'Τα αρχεία ξεπερνούν συνολικά τα {mb} MB: είναι πάρα πολλά για ένα αρχείο συμπίεσης σε αυτό το πρόγραμμα περιήγησης. Κατεβάστε τα ένα ένα.',
+  'filesZipFailed': 'Δεν ήταν δυνατή η δημιουργία του αρχείου συμπίεσης.',
+  'filesDeleteFailed': 'Δεν ήταν δυνατή η διαγραφή. Δοκιμάστε ξανά.',
+  'resizeHistory': 'Αλλαγή πλάτους του πλαισίου συνομιλιών',
+  'resizeFiles': 'Αλλαγή πλάτους του πλαισίου αρχείων',
   'contextMeter': '{used} από {budget} tokens',
   'contextTokenLimit':
       'Συμπληρώθηκε το όριο tokens ({kind}): {used}/{cap} – ο βοηθός σταμάτησε νωρίτερα.',
@@ -638,6 +650,8 @@ const Map<String, Object> catalogEl = {
   'notebookForget': 'Να ξεχαστεί',
   'notebookRevision': 'αναθεώρηση {n}',
   'notebookFrom': 'από',
+  'filesNote':
+      'Τα αρχεία μένουν σε αυτή τη συσκευή. Ο βοηθός μπορεί να τα διαβάζει και να γράφει νέα.',
 };
 
 /// The plural categories of `el` (`Intl.PluralRules`).

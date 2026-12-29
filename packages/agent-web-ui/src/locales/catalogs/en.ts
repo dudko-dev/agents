@@ -629,6 +629,7 @@ export const more = {
   notebookForget: 'Forget',
   notebookRevision: 'revision {n}',
   notebookFrom: 'from',
+  filesNote: 'Files stay on this device. The assistant can read them and write new ones.',
 } satisfies Record<string, AgentLabelEntry>
 
 export const catalog = { ...read, ...more }

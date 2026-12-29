@@ -633,4 +633,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Harroje',
   notebookRevision: 'rishikimi {n}',
   notebookFrom: 'nga',
+  filesNote: 'Skedarët mbeten në këtë pajisje. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
 }

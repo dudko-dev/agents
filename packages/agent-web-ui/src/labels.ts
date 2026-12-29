@@ -443,6 +443,8 @@ export interface AgentLabels {
   filesZipTooLarge: (mb: number) => string
   filesZipFailed: string
   filesDeleteFailed: string
+  /** The line under the files panel's list. */
+  filesNote: string
   /** The handle that changes a side panel's width, on a wide chat. */
   resizeHistory: string
   resizeFiles: string
@@ -1207,6 +1209,7 @@ export const defaultLabels: AgentLabels = {
     `The files are more than ${mb} MB together: too much for one archive in this browser. Download them one by one.`,
   filesZipFailed: 'The archive could not be made.',
   filesDeleteFailed: 'This could not be deleted. Try again.',
+  filesNote: 'Files stay on this device. The assistant can read them and write new ones.',
   resizeHistory: 'Resize the chats panel',
   resizeFiles: 'Resize the files panel',
   approvalLeadHelper: (role) =>

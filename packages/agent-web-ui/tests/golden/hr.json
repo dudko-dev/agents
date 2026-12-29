@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arhivu nije bilo moguće izraditi.",
  "filesDeleteFailed": "Brisanje nije uspjelo. Pokušajte ponovno.",
  "resizeHistory": "Promijeni širinu ploče razgovora",
- "resizeFiles": "Promijeni širinu ploče datoteka"
+ "resizeFiles": "Promijeni širinu ploče datoteka",
+ "filesNote": "Datoteke ostaju na ovom uređaju. Asistent ih može čitati i stvarati nove."
 }

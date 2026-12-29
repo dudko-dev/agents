@@ -649,4 +649,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Zaboravi',
   notebookRevision: 'verzija {n}',
   notebookFrom: 'iz',
+  filesNote: 'Datoteke ostaju na ovom uređaju. Asistent ih može čitati i stvarati nove.',
 }

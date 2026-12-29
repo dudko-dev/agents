@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Archív sa nepodarilo vytvoriť.",
  "filesDeleteFailed": "Nepodarilo sa vymazať. Skúste to znova.",
  "resizeHistory": "Zmeniť šírku panela chatov",
- "resizeFiles": "Zmeniť šírku panela súborov"
+ "resizeFiles": "Zmeniť šírku panela súborov",
+ "filesNote": "Súbory zostávajú v tomto zariadení. Asistent ich môže čítať a vytvárať nové."
 }

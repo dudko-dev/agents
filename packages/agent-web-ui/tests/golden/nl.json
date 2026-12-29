@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Het archief kon niet worden gemaakt.",
  "filesDeleteFailed": "Dit kon niet worden verwijderd. Probeer het opnieuw.",
  "resizeHistory": "Breedte van het chatpaneel aanpassen",
- "resizeFiles": "Breedte van het bestandenpaneel aanpassen"
+ "resizeFiles": "Breedte van het bestandenpaneel aanpassen",
+ "filesNote": "Bestanden blijven op dit apparaat. De assistent kan ze lezen en nieuwe schrijven."
 }

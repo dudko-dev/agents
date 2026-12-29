@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Arkivi nuk mund të krijohej.",
  "filesDeleteFailed": "Nuk u fshi dot. Provoni sërish.",
  "resizeHistory": "Ndrysho gjerësinë e panelit të bisedave",
- "resizeFiles": "Ndrysho gjerësinë e panelit të skedarëve"
+ "resizeFiles": "Ndrysho gjerësinë e panelit të skedarëve",
+ "filesNote": "Skedarët mbeten në këtë pajisje. Asistenti mund t’i lexojë dhe të shkruajë të rinj."
 }

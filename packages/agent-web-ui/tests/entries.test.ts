@@ -323,6 +323,7 @@ test('package.json: every entry for both module systems, the stylesheets, peers 
     './pipeline',
     './canvas',
     './controller',
+    './zip',
   ]) {
     const entry = pkg.exports[key] as {
       import: { types: string; default: string }

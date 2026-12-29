@@ -627,4 +627,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Hesarái',
   notebookRevision: 'jehechajey {n}',
   notebookFrom: 'oúva:',
+  filesNote: 'Archivokuéra opyta ko tembiporúpe. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
 }

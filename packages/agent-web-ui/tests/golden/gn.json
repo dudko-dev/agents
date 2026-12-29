@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Ndaikatúi ojejapo archivo ñembyatypyre.",
  "filesDeleteFailed": "Ndaikatúi oñembogue. Eha’ã jey.",
  "resizeHistory": "Emoambue chatkuéra panel pekue",
- "resizeFiles": "Emoambue archivokuéra panel pekue"
+ "resizeFiles": "Emoambue archivokuéra panel pekue",
+ "filesNote": "Archivokuéra opyta ko tembiporúpe. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva."
 }

@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Achiv la pa t kapab fèt.",
  "filesDeleteFailed": "Nou pa t kapab efase sa. Eseye ankò.",
  "resizeHistory": "Chanje lajè panèl chat yo",
- "resizeFiles": "Chanje lajè panèl fichye yo"
+ "resizeFiles": "Chanje lajè panèl fichye yo",
+ "filesNote": "Fichye yo rete sou aparèy sa a. Asistan an ka li yo epi ekri lòt."
 }

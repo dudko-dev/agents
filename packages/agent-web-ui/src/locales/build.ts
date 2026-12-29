@@ -514,6 +514,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       : {}),
     ...(has('filesZipFailed') ? { filesZipFailed: t('filesZipFailed') } : {}),
     ...(has('filesDeleteFailed') ? { filesDeleteFailed: t('filesDeleteFailed') } : {}),
+    ...(has('filesNote') ? { filesNote: t('filesNote') } : {}),
     ...(has('resizeHistory') ? { resizeHistory: t('resizeHistory') } : {}),
     ...(has('resizeFiles') ? { resizeFiles: t('resizeFiles') } : {}),
     attemptTag: (n) => t('attemptTag', { n }),

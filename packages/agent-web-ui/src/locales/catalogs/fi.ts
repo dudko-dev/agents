@@ -630,4 +630,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Unohda',
   notebookRevision: 'versio {n}',
   notebookFrom: 'lähde:',
+  filesNote: 'Tiedostot pysyvät tällä laitteella. Avustaja voi lukea niitä ja kirjoittaa uusia.',
 }

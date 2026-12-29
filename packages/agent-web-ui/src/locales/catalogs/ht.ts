@@ -619,4 +619,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Bliye',
   notebookRevision: 'revizyon {n}',
   notebookFrom: 'soti nan',
+  filesNote: 'Fichye yo rete sou aparèy sa a. Asistan an ka li yo epi ekri lòt.',
 }

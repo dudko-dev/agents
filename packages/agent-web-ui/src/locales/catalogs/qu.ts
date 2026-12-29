@@ -651,4 +651,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Qunqay',
   notebookRevision: '{n} kaq musuqchay',
   notebookFrom: 'kaymanta:',
+  filesNote:
+    'Archivokunaqa kay dispositivopi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin.',
 }

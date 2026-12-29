@@ -1040,5 +1040,6 @@
  "filesZipFailed": "L’archive n’a pas pu être créée.",
  "filesDeleteFailed": "Impossible de supprimer. Réessayez.",
  "resizeHistory": "Redimensionner le panneau des discussions",
- "resizeFiles": "Redimensionner le panneau des fichiers"
+ "resizeFiles": "Redimensionner le panneau des fichiers",
+ "filesNote": "Les fichiers restent sur cet appareil. L’assistant peut les lire et en écrire de nouveaux."
 }

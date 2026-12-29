@@ -1040,5 +1040,6 @@
  "filesZipFailed": "Das Archiv konnte nicht erstellt werden.",
  "filesDeleteFailed": "Das ließ sich nicht löschen. Versuch es noch einmal.",
  "resizeHistory": "Breite des Chat-Bereichs ändern",
- "resizeFiles": "Breite des Datei-Bereichs ändern"
+ "resizeFiles": "Breite des Datei-Bereichs ändern",
+ "filesNote": "Dateien bleiben auf diesem Gerät. Der Assistent kann sie lesen und neue schreiben."
 }

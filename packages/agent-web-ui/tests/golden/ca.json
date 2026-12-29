@@ -1040,5 +1040,6 @@
  "filesZipFailed": "No s’ha pogut crear l’arxiu.",
  "filesDeleteFailed": "No s’ha pogut suprimir. Torna-ho a provar.",
  "resizeHistory": "Canvia l’amplada del tauler de xats",
- "resizeFiles": "Canvia l’amplada del tauler de fitxers"
+ "resizeFiles": "Canvia l’amplada del tauler de fitxers",
+ "filesNote": "Els fitxers es queden en aquest dispositiu. L’assistent els pot llegir i escriure’n de nous."
 }
