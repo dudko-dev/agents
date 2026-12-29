@@ -17,6 +17,10 @@
 - A skin changed under an open chat (the host's `skin` or `theme`, to or from `glass`) keeps what
   is in it: the typed words, the transcript's place and what is open. The chat was built anew
   before.
+- **One writer for saved chats**, for the chat on screen and any other. In `AgentChat`: a save
+  that failed is kept while the chat widget lives and tried again - once after 5 s, after another
+  save succeeds and with the chat's next change; a chat deleted from the list is not written again
+  by the run it had, nor by a save still on its way.
 
 ## 0.7.6
 

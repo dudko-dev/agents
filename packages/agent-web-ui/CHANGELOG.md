@@ -2,6 +2,7 @@
 
 ### :tada: Enhancements
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
+- `ChatSaver`: the one writer of saved chats, for the chat on screen and any other. It keeps a merge base per chat, writes drafts while an answer comes, holds what could not be saved and tries it again, never writes a chat again after `forget`, and writes nothing after `freeze`. `UnsavedChats` and `saveUnsavedChats` are exported here now
 
 # 1.15.1 / 2026-12-29
 

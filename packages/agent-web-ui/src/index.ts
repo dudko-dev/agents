@@ -39,6 +39,8 @@ export * from './prompt-arming.js'
 
 // ── Saved conversations, several tabs ────────────────────────────────────────
 export * from './chat-history.js'
+export * from './chat-saver.js'
+export * from './unsaved-chats.js'
 export * from './chat-binding.js'
 export * from './util.js'
 export * from './core-later.js'

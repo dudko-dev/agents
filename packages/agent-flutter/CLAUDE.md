@@ -185,7 +185,12 @@ avoided goes in the README.
   APP adds the backend it wants and hands the `StorageBackend` in, and sets
   `hooks: user_defines: sqlite3:` in its own pubspec; `store_boundaries_test.dart` holds it):
   `chat_history.dart` (`ChatRecord`, `chatTitle`, `newChatId`, and `ChatHistory`, the interface
-  `AgentChat.history` takes), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
+  `AgentChat.history` takes), `chat_saver.dart` (`ChatSaver`, a port of agent-web-ui's `chat-saver.ts`: the ONLY writer of
+  chats, `AgentChat` its caller - a change to one is made in the other. The merge base per chat is
+  the history's own. What failed to save lives as long as the saver, never longer: the app may wipe
+  its storage once the chat widget is gone. `drafts` is off in `AgentChat`, which saves after each
+  model call and message only; not exported. `test/chat_saver_test.dart`, each guard
+  mutation-checked), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
   `messages.saveChat` and the base of its last read or save: the header's `changeSeq`, never a
   clock; saves of a chat queue one after another; a listing is headers only (`ChatRecord.loaded`);
   a `merged` answer is what another window saved too), `port_stores.dart` (`PortContextStore` →

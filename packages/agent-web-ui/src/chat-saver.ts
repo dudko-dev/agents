@@ -1,0 +1,1349 @@
+import type { IUsage } from '@dudko.dev/agent-web'
+import {
+  ChatHistoryStore,
+  chatTitle,
+  draftKey,
+  isDraft,
+  mergeChatRecord,
+  ownUnsaved,
+  saveChat,
+  unchangedSince,
+  type AttachmentTexts,
+  type ChatBase,
+  type ChatMark,
+  type ChatRecord,
+  type ChatRecordStore,
+} from './chat-history.js'
+import { asLoaded } from './state.js'
+import type { ChatMessage } from './types.js'
+import { unsavedChatsOf, within, type HeldSave, type UnsavedChats } from './unsaved-chats.js'
+
+/**
+ * The one writer of saved chats: the chat on screen and any other. It decides when a chat is
+ * written (a draft while it is answered, once the answer is in, when the run is over, when it is
+ * left), keeps a merge base per chat, holds what could not be saved, and never writes a chat again
+ * after `forget` or anything at all after `freeze`. It has no UI: a view hands it what it shows.
+ */
+
+/** What the saver reads of a chat as a view shows it (`AgentControllerSnapshot` is one). */
+export interface ChatView {
+  /** The chat's id. */
+  sessionId: string
+  messages: ChatMessage[]
+  totalUsage?: IUsage
+  /** A run of this chat goes on, here or followed from another tab. */
+  isRunning: boolean
+  /** The run of it followed from another tab. */
+  remote?: { running?: boolean }
+  /** A run of this window's waits for the conversation. */
+  sessionBusy?: unknown
+  /** The message the run of this window's answers in. */
+  runMessageId?: string
+}
+
+/** What a saver is made of. Every function is asked at the time it is needed. */
+export interface ChatSaverHost {
+  /** The chat on screen, as it now is. */
+  screen: () => ChatView
+  /** Show a chat in the screen's place (`loadChat`). */
+  load: (chat: { sessionId: string; messages: ChatMessage[]; totalUsage?: IUsage }) => void
+  /** The words of a title of attachments only. */
+  texts?: () => AttachmentTexts | undefined
+  /** The history is on (the default). While it is off nothing is written, as after `freeze`. */
+  enabled?: () => boolean
+  /**
+   * Save while the answer is written too: how far apart at least (`{ intervalMs }`, `true` for
+   * 3 s), or not at all (`false`). Default: on for a `ChatHistoryStore`, off for any other store.
+   */
+  drafts?: () => boolean | { intervalMs: number } | undefined
+  /** A chat of `store` was written (`record`) or is gone (`undefined`): a list follows. */
+  listed?: (store: ChatRecordStore, id: string, record: ChatRecord | undefined) => Promise<void>
+  /** A draft was written: its line of a list follows. */
+  drafted?: (record: ChatRecord) => void
+  /** A save failed: told for every attempt. */
+  failed?: (error: unknown, chatId: string) => void
+  /** A chat is not being answered any more and its save was made. `ran`: a run of it went on. */
+  settled?: (chatId: string, ran: boolean) => Promise<void> | void
+}
+
+/** How long after a failed save it is tried once more by itself. */
+const RETRY_AFTER_MS = 5000
+/** How long a delete, an open or a "try again" waits for a write that does not end. */
+const WAIT_MS = 4000
+/** Drafts: this far apart at least, and this many times what the last one took, up to the most. */
+const DRAFT_EVERY_MS = 3000
+const DRAFT_SLOWDOWN = 20
+const DRAFT_MOST_MS = 30_000
+
+/** `ChatBase.updatedAt` of a view that stands for no stored record: the next save merges. */
+const MERGE = -1
+
+/** A chat saved before that the store no longer has. */
+const GONE = Symbol('gone')
+/** A write that was overtaken: its chat deleted, or dropped with all the others. */
+const SKIPPED = Symbol('skipped')
+/** A write not made because the saver is frozen. */
+const FROZEN = Symbol('frozen')
+/** What the line says of an overtaken write that is held: no store failed it. */
+const overtaken = () => new DOMException('the chat was not written', 'AbortError')
+
+type Written = Awaited<ReturnType<typeof saveChat>>
+
+/** What a view was last read or written as. */
+type Base = ChatBase & {
+  /** The store that has it (none: no store does). */
+  store?: ChatRecordStore
+  /** Found deleted elsewhere: written again only once the person says something in it. */
+  gone?: boolean
+}
+
+interface ChatState {
+  base?: Base
+  createdAt?: number
+  /** A chat that is not on screen, as it was last handed over. */
+  view?: ChatView
+  /** Its host hands every change of it over (`update`): kept until `release`. */
+  followed?: boolean
+  /** What was last handed to a write, and to which store. */
+  handed?: { messages: ChatMessage[]; store: ChatRecordStore }
+  /** The very messages a save last found deleted elsewhere: nothing of them is left to write. */
+  gone?: ChatMessage[]
+  /** How many times the screen was given this chat anew. */
+  shown: number
+  /** The message of the turn last saved while it was answered. */
+  sent?: ChatMessage
+  /** The transcript as the last draft wrote it. */
+  written?: ChatMessage[]
+  /** What the drafts were last scheduled for, the last one made, and the one waiting. */
+  trigger?: string
+  drafted?: { key: string; at: number }
+  timer?: ReturnType<typeof setTimeout>
+  answered?: boolean
+  seen?: Pick<ChatView, 'isRunning' | 'remote' | 'messages' | 'totalUsage'>
+  ran?: boolean
+}
+
+/**
+ * The base of a chat whose state was let go. Its saved messages are held weakly: it keeps no
+ * message alive, and one handed over again is still known as saved.
+ */
+interface Shelved {
+  known: WeakSet<ChatMessage>
+  store?: ChatRecordStore
+  drafts?: ChatBase['drafts']
+  draftKeys?: ChatBase['draftKeys']
+  gone?: boolean
+  createdAt?: number
+}
+
+/** A `ChatHistoryStore` whose `save` is its own: written in one transaction with the delete check. */
+const savesItself = (store: ChatRecordStore): store is ChatHistoryStore =>
+  store instanceof ChatHistoryStore && store.save === ChatHistoryStore.prototype.save
+
+/** Whether a write may still be made, asked as late as the store allows. */
+interface Halt {
+  /** `freeze` was called: nothing is written, also not what a store was already asked. */
+  frozen: () => boolean
+  /** Frozen, or the history is off: nothing more is begun. */
+  off: () => boolean
+}
+
+const WRITING: Halt = { frozen: () => false, off: () => false }
+
+/**
+ * One write of a chat, asked at `at`; nothing here deletes. A record that was saved before and is
+ * not there any more was deleted by someone, and an `existing` one is not brought back.
+ *
+ * `ChatHistoryStore` is asked inside the write's own transaction. IndexedDB runs readwrite
+ * transactions on one store in the order they were made: a write made before a delete cannot land
+ * after it, and one made later sees that it was deleted. A store of another kind is asked right
+ * before the write; one under way when the chat is deleted may land all the same, and the chat is
+ * listed again.
+ */
+const writeChat = async (
+  store: ChatRecordStore,
+  kept: UnsavedChats,
+  view: ChatRecord,
+  base: ChatBase | undefined,
+  texts: AttachmentTexts | undefined,
+  at: number,
+  existing: boolean,
+  halt: Halt = WRITING,
+): Promise<Written | typeof GONE | typeof SKIPPED | typeof FROZEN> => {
+  if (savesItself(store)) {
+    let not: typeof GONE | typeof SKIPPED | typeof FROZEN | undefined
+    let merged = false
+    try {
+      const record = await store.putMerged(
+        view.id,
+        (stored) => {
+          if (stored) kept.found(view.id)
+          not = halt.frozen()
+            ? FROZEN
+            : !kept.stands(view.id, at)
+              ? SKIPPED
+              : existing && !stored
+                ? GONE
+                : undefined
+          if (not) throw new Error('not written')
+          const out = mergeChatRecord(view, stored, base, texts)
+          merged = out.merged
+          return out.record
+        },
+        { draft: isDraft(view) },
+      )
+      return { record, merged }
+    } catch (error) {
+      if (not) return not
+      throw error
+    }
+  }
+  // A delete under way is waited for: how it ends decides whether this is written.
+  await kept.over(view.id)
+  if (existing) {
+    if ((await store.get(view.id)) === undefined) return GONE
+    kept.found(view.id)
+  }
+  if (!kept.wanted(view.id, at)) return SKIPPED
+  if (halt.off()) return FROZEN
+  return saveChat(store, view, base, texts)
+}
+
+/**
+ * Try every chat of `store` that could not be saved once more, with no chat screen open: what a
+ * page does before it loads itself again from a screen that has none. A chat written is let go of,
+ * one that fails again stays held (with its new error), and a delete wins as it does in the saver.
+ * `texts`: the words a title of attachments only is said with. A write that does not end is waited
+ * for 4 s. Resolves `true` when nothing is held any more.
+ */
+export const saveUnsavedChats = async (
+  store: ChatRecordStore,
+  texts?: AttachmentTexts,
+): Promise<boolean> => {
+  const kept = unsavedChatsOf(store)
+  for (const id of kept.ids()) {
+    const at = kept.now()
+    const tried = kept.turn(id, async () => {
+      const held = kept.get(id)
+      if (!held) return
+      try {
+        const out = await writeChat(store, kept, held.view, held.base, texts, at, held.saved)
+        if (out === SKIPPED) return kept.skipped(held, at)
+        kept.drop(id)
+      } catch (error) {
+        if (kept.stands(id, at)) kept.hold({ ...held, error })
+        else kept.skipped({ ...held, error }, at)
+      }
+    })
+    await within(tried, WAIT_MS)
+  }
+  return kept.ids().length === 0
+}
+
+/**
+ * How far the answer being written here has come. A new value is a new draft: a new `now` - the
+ * turn, what the person said to it, a request for consent - at once; a new `later` - a step or a
+ * tool call finished, a request answered - when its time comes. `undefined` while no answer of
+ * this window's is written.
+ */
+const progressOf = (messages: ChatMessage[]): { now: string; later: string } | undefined => {
+  const turn = messages.find((m) => m.pending && !m.remote)
+  if (!turn) return undefined
+  const steps = turn.steps ?? []
+  const approvals = turn.approvals ?? []
+  const said = (turn.queued?.length ?? 0) + (turn.notes?.length ?? 0)
+  return {
+    now: [turn.id, turn.runId, said, approvals.length].join(' '),
+    later: [
+      steps.filter((s) => s.status === 'done').length,
+      steps.reduce((n, s) => n + s.toolCalls.filter((c) => c.status === 'done').length, 0),
+      turn.notes?.length ?? 0,
+      approvals.filter((a) => a.status !== 'pending').length,
+    ].join(' '),
+  }
+}
+
+/**
+ * The answer of this window's run is in and the run is not over yet. What a run does after its
+ * answer (the agent's memory, a summary of a long one) takes time, and a page left in it would
+ * lose the answer: it is saved then.
+ */
+const answeredHere = (view: ChatView): boolean =>
+  view.isRunning &&
+  !view.remote?.running &&
+  !view.sessionBusy &&
+  progressOf(view.messages) === undefined &&
+  view.messages.some((m) => m.id === view.runMessageId && !m.remote)
+
+/**
+ * The id each of `drafts` has in the record written: its own, unless a merge renumbered it. A
+ * message is told by its run and role; two windows' unanswered turns read the same, so by what it
+ * says only when it has no run id - the last such one, where a merge puts this window's.
+ */
+const storedIds = (record: ChatRecord, drafts: ChatMessage[]): Map<string, string> => {
+  const taken = new Set<ChatMessage>()
+  const out = new Map<string, string>()
+  const newestFirst = [...record.messages].reverse()
+  for (const draft of [...drafts].reverse()) {
+    const at = newestFirst.find(
+      (m) =>
+        !taken.has(m) &&
+        m.role === draft.role &&
+        (draft.runId
+          ? m.runId === draft.runId
+          : m.content === draft.content && m.startedAt === draft.startedAt),
+    )
+    if (!at) continue
+    taken.add(at)
+    out.set(draft.id, at.id)
+  }
+  return out
+}
+
+/**
+ * A run followed here from the tab that writes it, and `record` says nothing more than the screen:
+ * each of its messages is shown, or is a copy of that run's turn saved while it was written. Showing
+ * it would add nothing, and would take away what the screen says about that run.
+ */
+const onlyTheFollowed = (record: ChatRecord, messages: ChatMessage[]): boolean => {
+  const followed = new Set(
+    messages.filter((m) => m.remote && m.runId).map((m) => `${m.role} ${m.runId}`),
+  )
+  if (followed.size === 0) return false
+  return record.messages.every(
+    (m) =>
+      ((m.role === 'user' || m.pending) && followed.has(`${m.role} ${m.runId}`)) ||
+      messages.some(
+        (v) => !v.remote && v.id === m.id && v.role === m.role && v.content === m.content,
+      ),
+  )
+}
+
+const sameMessages = (a: ChatMessage[], b: ChatMessage[]): boolean =>
+  a.length === b.length && a.every((m, i) => m === b[i])
+
+/**
+ * What a view goes by once a chat it was saving as it was answered turns out deleted: nothing of
+ * what it shows is written again. Only what the person says afterwards brings the chat back
+ * (`saidSince`) - the run that was under way when it was deleted does not.
+ */
+const deletedUnder = (base: Base, messages: ChatMessage[]): Base => ({
+  ...base,
+  gone: true,
+  drafts: undefined,
+  draftKeys: undefined,
+  mark: undefined,
+  known: new Set(messages),
+})
+
+const saidSince = (messages: ChatMessage[], known: ReadonlySet<ChatMessage>): boolean =>
+  messages.some((m) => m.role === 'user' && !m.remote && !known.has(m))
+
+export class ChatSaver {
+  private readonly host: ChatSaverHost
+  private current: ChatRecordStore
+  private kept: UnsavedChats
+  private readonly chats = new Map<string, ChatState>()
+  private readonly shelved = new Map<string, Shelved>()
+  // The writes and reads of the chat on screen, one at a time and in order: each looks at the view
+  // and the base when its turn comes, never at what they were when it was asked for.
+  private queue: Promise<unknown> = Promise.resolve()
+  /** The chat the screen was last updated with. */
+  private onScreen: string | undefined
+  // A record was handed to the screen and it does not show it yet: the messages shown until then
+  // are what it showed BEFORE - not a change to save, nor unsaved (saved over the record being
+  // loaded, they would drop what it holds). The array of then; any new one ends it.
+  private handingOver: ChatMessage[] | undefined
+  /** Another tab saved the chat on screen while something ran in it: read it once that is over. */
+  private stale: string | undefined
+  /** Chats deleted here, with what their view held when it was first seen after. */
+  private readonly deleted = new Map<string, ReadonlySet<ChatMessage> | undefined>()
+  private readonly retries = new Map<string, ReturnType<typeof setTimeout>>()
+  /** How long the last draft's write took. */
+  private took = 0
+  private frozen = 0
+  /** Chats a write was not made of while frozen. */
+  private readonly missed = new Set<string>()
+  private started = false
+  private stopped = false
+  private unfollow: (() => void) | undefined
+
+  constructor(store: ChatRecordStore, host: ChatSaverHost) {
+    this.current = store
+    this.kept = unsavedChatsOf(store)
+    this.host = host
+  }
+
+  /** Nothing may be written now. */
+  private get off(): boolean {
+    return this.frozen > 0 || this.host.enabled?.() === false
+  }
+
+  private readonly halt: Halt = { frozen: () => this.frozen > 0, off: () => this.off }
+
+  // ── its life ───────────────────────────────────────────────────────────────
+
+  /** Another store from now on. What was asked of the one before is left to it. */
+  use(store: ChatRecordStore): void {
+    if (store === this.current) return
+    this.stopTimers()
+    this.current = store
+    this.kept = unsavedChatsOf(store)
+    this.onScreen = undefined
+    if (this.started) this.follow()
+  }
+
+  /** Begin (or begin again after `stop`): a held write that counts again is tried. */
+  start(): void {
+    this.started = true
+    this.stopped = false
+    this.follow()
+  }
+
+  /** The view is gone: no timer is left and none is made. Writes under way end by themselves. */
+  stop(): void {
+    this.started = false
+    this.stopped = true
+    this.stopTimers()
+    this.onScreen = undefined
+    this.unfollow?.()
+    this.unfollow = undefined
+  }
+
+  private follow(): void {
+    this.unfollow?.()
+    this.unfollow = this.kept.onRetry((id) => void this.retry(id).catch(() => {}))
+  }
+
+  private stopTimers(): void {
+    this.stopRetries()
+    for (const state of this.chats.values()) this.stopDraft(state)
+  }
+
+  /** No failed save is tried by itself again until a new attempt fails. */
+  stopRetries(): void {
+    for (const timer of this.retries.values()) clearTimeout(timer)
+    this.retries.clear()
+  }
+
+  /** Resolves when the writes under way are over, or after a while: one may never end. */
+  waited(): Promise<void> {
+    return this.kept.waited(undefined, WAIT_MS)
+  }
+
+  /**
+   * Nothing is written from now on, nor anything already asked: a restore from a backup, a wipe, a
+   * sign-out. A write a store is making is past stopping. What could not be saved is still
+   * reported. Returns what takes it back, for one that did not happen: what was not written then is
+   * written after all.
+   */
+  freeze(): () => void {
+    this.frozen += 1
+    this.stopTimers()
+    this.onScreen = undefined
+    let over = false
+    return () => {
+      if (over) return
+      over = true
+      this.frozen -= 1
+      if (this.frozen === 0) this.thawed()
+    }
+  }
+
+  private thawed(): void {
+    const missed = [...this.missed]
+    this.missed.clear()
+    for (const id of missed) {
+      const state = this.chats.get(id)
+      const shown = this.host.screen().sessionId === id
+      const view = shown ? this.host.screen() : state?.view
+      if (!view) continue
+      if (state) {
+        state.seen = state.answered = state.trigger = undefined
+      }
+      const at = this.kept.now()
+      void this.ordered(id, () =>
+        within(
+          this.kept.turn(id, () => this.writeOpen(id, at, false, shown ? undefined : view)),
+          WAIT_MS,
+        ),
+      ).catch(() => {})
+    }
+  }
+
+  // ── what a view says ───────────────────────────────────────────────────────
+
+  /** The state of the chat `id`; `messages`: what is now handed over of it. */
+  private state(id: string, messages?: ChatMessage[]): ChatState {
+    let state = this.chats.get(id)
+    if (state) return state
+    this.chats.set(id, (state = { shown: 0 }))
+    const shelf = this.shelved.get(id)
+    if (shelf && messages) {
+      this.shelved.delete(id)
+      state.createdAt = shelf.createdAt
+      state.base = {
+        store: shelf.store,
+        known: new Set(messages.filter((m) => shelf.known.has(m))),
+        // What is stored may hold more than this: the next save merges.
+        updatedAt: MERGE,
+        drafts: shelf.drafts,
+        draftKeys: shelf.draftKeys,
+        gone: shelf.gone,
+      }
+    }
+    return state
+  }
+
+  /** The chat `id` as it is now: the screen's, or what was last handed over of it. */
+  private viewOf(id: string): ChatView | undefined {
+    const screen = this.host.screen()
+    return screen.sessionId === id ? screen : this.chats.get(id)?.view
+  }
+
+  /** Run `task` in the screen's order, when `id` is the chat on screen. */
+  private ordered<T>(id: string, task: () => Promise<T>): Promise<T> {
+    return this.host.screen().sessionId === id ? this.serially(task) : task()
+  }
+
+  /** `task` after the reads and writes of the screen's chat asked for before it. */
+  serially<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(task)
+    this.queue = next.catch(() => {})
+    return next
+  }
+
+  /**
+   * There is no screen to save for now (the list is being read, the history is off): the next
+   * `update` saves as the first one does.
+   */
+  idle(): void {
+    if (this.onScreen === undefined) return
+    const state = this.chats.get(this.onScreen)
+    if (state) this.stopDraft(state)
+    this.onScreen = undefined
+  }
+
+  private stopDraft(state: ChatState): void {
+    clearTimeout(state.timer)
+    state.timer = undefined
+    state.trigger = undefined
+  }
+
+  /**
+   * A chat changed: the screen's (the default), or one that is not shown - then its host calls
+   * this for every change of it, and `release` once it holds it no more. What is written and when
+   * is decided here.
+   */
+  update(view: ChatView = this.host.screen()): void {
+    const id = view.sessionId
+    const shown = this.host.screen().sessionId === id
+    const state = this.state(id, view.messages)
+    if (shown) {
+      state.view = undefined
+      if (this.onScreen !== id) {
+        this.onScreen = id
+        state.seen = state.answered = state.trigger = undefined
+      }
+    } else {
+      state.view = view
+      state.followed = true
+    }
+    if (this.off) {
+      this.missed.add(id)
+      return
+    }
+    this.schedule(id, state, view)
+    const answered = answeredHere(view)
+    if (answered && state.answered !== true) {
+      const at = this.kept.now()
+      void this.ordered(id, () => this.saveStep(id, at)).catch(() => {})
+    }
+    state.answered = answered
+    this.settle(id, state, view)
+  }
+
+  /** The draft the view asks for, now or in its time. */
+  private schedule(id: string, state: ChatState, view: ChatView): void {
+    const every = this.every()
+    const progress =
+      view.isRunning && every !== undefined
+        ? (progressOf(view.messages) ??
+          (view.sessionBusy ? { now: 'waiting', later: '' } : undefined))
+        : undefined
+    const trigger = progress && `${every}\n${progress.now}\n${progress.later}`
+    if (trigger === state.trigger) return
+    this.stopDraft(state)
+    state.trigger = trigger
+    if (!progress || every === undefined) return
+    const key = progress.now
+    const write = () => {
+      state.timer = undefined
+      state.drafted = { key, at: Date.now() }
+      const kept = this.kept
+      const at = kept.now()
+      void this.ordered(id, () =>
+        within(
+          kept.turn(id, () => this.writeDraft(id, at)),
+          WAIT_MS,
+        ),
+      ).catch(() => {})
+    }
+    const last = state.drafted
+    const gap = Math.max(every, Math.min(DRAFT_MOST_MS, DRAFT_SLOWDOWN * this.took))
+    // (At most the gap, also when the clock was set back meanwhile.)
+    const wait = last?.key === key ? Math.min(gap, last.at + gap - Date.now()) : 0
+    if (wait <= 0) return write()
+    // The one that waits takes what has come by then: nothing is left unwritten after a pause.
+    state.timer = setTimeout(write, wait)
+  }
+
+  private every(): number | undefined {
+    const drafts = this.host.drafts?.() ?? savesItself(this.current)
+    return !drafts ? undefined : drafts === true ? DRAFT_EVERY_MS : drafts.intervalMs
+  }
+
+  /** A change of a chat that no run of goes on in: saved, or read again if it is stale. */
+  private settle(id: string, state: ChatState, view: ChatView): void {
+    const { isRunning, remote, messages, totalUsage } = view
+    const seen = state.seen
+    if (
+      seen &&
+      seen.isRunning === isRunning &&
+      seen.remote === remote &&
+      seen.messages === messages &&
+      seen.totalUsage === totalUsage
+    ) {
+      return
+    }
+    state.seen = { isRunning, remote, messages, totalUsage }
+    if (isRunning) {
+      state.ran = true
+      return
+    }
+    const ran = state.ran === true
+    state.ran = false
+    const after = () => this.host.settled?.(id, ran)
+    // Another tab saved it while a run went on here: read it - this tab's own unsaved turn, if
+    // any, saved first (`reread`).
+    if (this.stale === id) {
+      this.stale = undefined
+      void this.reread(id)
+        .then(after)
+        .catch(() => {})
+      return
+    }
+    // Nothing shown, and nothing saved as it was answered that would have to be taken back.
+    if (messages.length === 0 && !state.base?.drafts?.size) return
+    const at = this.kept.now()
+    void this.ordered(id, () => this.saveStep(id, at))
+      .then(after)
+      .catch(() => {})
+  }
+
+  // ── what a view asks ───────────────────────────────────────────────────────
+
+  /**
+   * The screen is about to show another chat: what is unwritten of this one is written, as it is
+   * now. Resolves once that write is over (a new chat has its row then).
+   */
+  leave(): Promise<void> {
+    const view = this.host.screen()
+    const id = view.sessionId
+    const state = this.chats.get(id)
+    if (state) this.stopDraft(state)
+    if (this.isHandingOver() || !this.unwritten(id, view)) return Promise.resolve()
+    const own = this.state(id)
+    own.view = view
+    if (this.off) {
+      this.missed.add(id)
+      return Promise.resolve()
+    }
+    const kept = this.kept
+    const at = kept.now()
+    const answering = view.isRunning && !answeredHere(view)
+    if (answering && this.every() === undefined) return Promise.resolve()
+    return kept.turn(id, () =>
+      answering ? this.writeDraft(id, at, view) : this.writeOpen(id, at, false, view),
+    )
+  }
+
+  /** `view` holds something no write has taken. */
+  private unwritten(id: string, view: ChatView): boolean {
+    const state = this.chats.get(id)
+    const base = state?.base
+    if (this.blocked(id, view.messages)) return false
+    const drafted = !!base?.drafts?.size
+    if (view.messages.length === 0) return drafted
+    if (view.isRunning && !answeredHere(view)) return state?.written !== view.messages
+    if (state?.handed?.messages === view.messages) return false
+    if (!drafted && unchangedSince(view.messages, base)) return false
+    return !view.remote || drafted || ownUnsaved(view.messages, base)
+  }
+
+  /** The host holds the chat `id` (not on screen) no more. */
+  release(id: string): void {
+    const state = this.chats.get(id)
+    if (!state) return
+    state.followed = false
+    this.forgetState(id, state)
+  }
+
+  /** Let a chat's state go once nothing asked for before still needs it. */
+  private forgetState(id: string, state: ChatState): void {
+    const shown = state.shown
+    void this.serially(async () => {
+      void this.kept.turn(id, async () => {
+        if (this.chats.get(id) !== state || state.shown !== shown || state.followed) return
+        if (this.host.screen().sessionId === id) return
+        this.stopDraft(state)
+        this.chats.delete(id)
+        const base = state.base
+        if (!base) return
+        const { store, drafts, draftKeys, gone } = base
+        const known = new WeakSet(base.known)
+        this.shelved.set(id, {
+          known,
+          store,
+          drafts,
+          draftKeys,
+          gone,
+          createdAt: state.createdAt,
+        })
+      })
+    }).catch(() => {})
+  }
+
+  private isHandingOver(): boolean {
+    if (this.handingOver && this.host.screen().messages !== this.handingOver) {
+      this.handingOver = undefined
+    }
+    return this.handingOver !== undefined
+  }
+
+  /** Another tab's run of the chat on screen goes on, or ran: read what it saved once it is over. */
+  markStale(id: string): void {
+    this.stale = id
+  }
+
+  /** The answer of the screen's run is in and the run is not over (`saved` already). */
+  get answered(): boolean {
+    return answeredHere(this.host.screen())
+  }
+
+  /**
+   * A deleted chat is written again only once the person says something more in it: no late write
+   * of a run it had brings it back.
+   */
+  private blocked(id: string, messages: ChatMessage[]): boolean {
+    if (!this.deleted.has(id)) return false
+    let known = this.deleted.get(id)
+    if (!known) this.deleted.set(id, (known = new Set(messages)))
+    if (!saidSince(messages, known)) return true
+    this.deleted.delete(id)
+    return false
+  }
+
+  /**
+   * Show a record read or written (the very objects: showing them is no change). `mark`: what the
+   * store handed out with it, given back with the next save (`ChatBase.mark`).
+   */
+  show(record: ChatRecord, mark: ChatMark | undefined): void {
+    const screen = this.host.screen()
+    if (screen.sessionId !== record.id) void this.leave()
+    const state = this.state(record.id)
+    state.shown += 1
+    state.createdAt = record.createdAt
+    state.view = undefined
+    this.deleted.delete(record.id)
+    // A turn followed here from the tab that runs it, and saved there only as far as it had come:
+    // the copy on the screen is the fuller one, and stays.
+    const followed = new Map(
+      screen.messages.filter((m) => m.remote && m.runId).map((m) => [`${m.role} ${m.runId}`, m]),
+    )
+    // What is shown is what is known: an answer saved while it was written is shown as interrupted,
+    // and that is no change of this window's to save.
+    const messages = record.messages.map((m) =>
+      asLoaded((m.pending && followed.get(`${m.role} ${m.runId}`)) || m),
+    )
+    this.hand(screen, {
+      sessionId: record.id,
+      messages,
+      totalUsage: record.totalUsage,
+    })
+    this.rebase(record.id, {
+      store: this.current,
+      known: new Set(messages),
+      updatedAt: record.updatedAt,
+      mark,
+    })
+  }
+
+  /** Show a chat whose save failed as this window has it (the stored one is older). */
+  showHeld({ view, base, saved }: HeldSave): void {
+    const screen = this.host.screen()
+    if (screen.sessionId !== view.id) void this.leave()
+    const state = this.state(view.id)
+    state.shown += 1
+    state.createdAt = view.createdAt
+    state.view = undefined
+    this.deleted.delete(view.id)
+    this.hand(screen, { sessionId: view.id, messages: view.messages, totalUsage: view.totalUsage })
+    if (base) this.rebase(view.id, { ...base, store: saved ? this.current : undefined })
+    else state.base = undefined
+  }
+
+  private hand(screen: ChatView, chat: Parameters<ChatSaverHost['load']>[0]): void {
+    this.handingOver ??= screen.messages
+    this.host.load(chat)
+  }
+
+  /** The base of the chat `id`. The screen's new one lets those of the chats it left go. */
+  private rebase(id: string, base: Base): void {
+    const state = this.state(id)
+    this.shelved.delete(id)
+    state.base = base
+    if (this.host.screen().sessionId !== id) return
+    for (const [other, left] of this.chats) {
+      if (other !== id && left.base && !left.followed) this.forgetState(other, left)
+    }
+  }
+
+  /**
+   * Open a saved chat: as this window has it while it could not be saved, else as it is stored.
+   * `false` when no chat of that id is saved.
+   */
+  open(id: string): Promise<boolean> {
+    return this.serially(async () => {
+      const kept = this.kept
+      const store = this.current
+      if (kept.get(id)) {
+        // Open already: what shows is what there is to save.
+        if (this.host.screen().sessionId === id) return true
+        const at = kept.now()
+        await within(
+          kept.turn(id, () => this.retryHeld(id, at)),
+          WAIT_MS,
+        )
+        const held = kept.get(id)
+        if (held) {
+          this.showHeld(held)
+          return true
+        }
+      }
+      // A write of this chat under way (from a view that was left) ends first.
+      await kept.waited(id, WAIT_MS)
+      const record = await store.get(id).catch(() => undefined)
+      if (record) this.show(record, record.mark)
+      return Boolean(record)
+    })
+  }
+
+  /**
+   * Read the chat on screen again (another tab saved it). Never over this tab's own unsaved
+   * messages: those are saved first - merged onto that tab's record, which is then shown.
+   */
+  reread(id: string): Promise<void> {
+    return this.serially(async () => {
+      const store = this.current
+      const settled = () => {
+        const view = this.host.screen()
+        if (view.sessionId !== id) return false
+        // A followed run: read once it is over. A run of this tab's: its save merges.
+        if (view.isRunning) {
+          if (view.remote?.running) this.stale = id
+          return false
+        }
+        return true
+      }
+      if (!settled()) return
+      if (this.unsavedHere(this.host.screen().messages, id)) return this.saveStep(id)
+      const record = await store.get(id).catch(() => undefined)
+      // While it was read, a turn of this tab's may have settled here: saved, not replaced.
+      if (!record || !settled()) return
+      if (this.unsavedHere(this.host.screen().messages, id)) return this.saveStep(id)
+      if (onlyTheFollowed(record, this.host.screen().messages)) return
+      this.show(record, record.mark)
+    })
+  }
+
+  /**
+   * Delete a chat of the store. No write asked before lands after it, and what its view still holds
+   * is not written again. The caller stops a run of it first and waits for its end. Rejects when
+   * the store's delete fails: the chat is saved as before.
+   */
+  async forget(id: string): Promise<void> {
+    const kept = this.kept
+    const store = this.current
+    // A write of this chat under way ends first; one that never ends is not waited for.
+    await kept.waited(id, WAIT_MS)
+    // While it is under way no write of this chat starts; once deleted, none asked before is made.
+    const done = kept.deleting(id, WAIT_MS)
+    try {
+      await store.delete(id)
+    } catch (error) {
+      done(false)
+      // What was not written while it was under way is written now.
+      if (id === this.host.screen().sessionId) {
+        void this.serially(() => this.saveStep(id)).catch(() => {})
+      } else if (kept.get(id)) void this.retry(id).catch(() => {})
+      throw error
+    }
+    done(true)
+    this.stopRetry(id)
+    kept.drop(id)
+    const state = this.chats.get(id)
+    if (state) this.stopDraft(state)
+    this.chats.delete(id)
+    this.shelved.delete(id)
+    this.missed.delete(id)
+    this.deleted.set(id, undefined)
+  }
+
+  /** Try a held chat once more. */
+  retry(id: string): Promise<void> {
+    const kept = this.kept
+    const at = kept.now()
+    return this.serially(() =>
+      within(
+        kept.turn(id, () => this.retryHeld(id, at)),
+        WAIT_MS,
+      ),
+    )
+  }
+
+  /** Try every unsaved chat's save again. Resolves `false` while any is still unsaved. */
+  async retryAll(): Promise<boolean> {
+    const kept = this.kept
+    // A write that never ends is not waited for: the answer is that it is not saved.
+    for (const id of kept.ids()) await within(this.retry(id), WAIT_MS)
+    return kept.ids().length === 0
+  }
+
+  /**
+   * Save what the screen and the followed chats hold now. `true` when nothing is left unsaved;
+   * `false` when something is: an answer still being written (saved once it is in), or a chat that
+   * could not be saved.
+   */
+  async saveNow(): Promise<boolean> {
+    // After the saves already asked for, and of what the screen shows now.
+    await this.serially(async () => {
+      const screen = this.host.screen()
+      // Found deleted elsewhere, and nothing said since: writing it again would bring it back.
+      if (this.off || this.chats.get(screen.sessionId)?.gone === screen.messages) return
+      await this.saveStep(screen.sessionId)
+    })
+    const others = () =>
+      [...this.chats].filter(
+        ([id, s]) => s.followed && s.view && id !== this.host.screen().sessionId,
+      )
+    for (const [id] of others()) await within(this.saveStep(id), WAIT_MS)
+    const none = await this.retryAll()
+    const { messages, sessionId } = this.host.screen()
+    const unsaved = (id: string, held: ChatMessage[]): boolean => {
+      const state = this.chats.get(id)
+      const base = state?.base
+      // A chat deleted elsewhere stays in its view and is not written: nothing to wait for.
+      if (state?.gone === held || (!!base?.gone && !saidSince(held, base.known))) return false
+      if (this.blocked(id, held)) return false
+      return this.unsavedHere(held, id)
+    }
+    return (
+      none &&
+      !unsaved(sessionId, messages) &&
+      !others().some(([id, s]) => unsaved(id, s.view!.messages))
+    )
+  }
+
+  /**
+   * The chat `id`, if the agent's memory of it may be one of a deleted chat: read or saved in this
+   * store, `ran` here or found deleted, and nothing said in it since. An opaque token: it is the
+   * same while nothing wrote the chat (`sameSince`).
+   */
+  mayBeGone(id: string, ran: boolean): object | undefined {
+    const base = this.chats.get(id)?.base
+    const messages = this.viewOf(id)?.messages ?? []
+    if (!base || base.store !== this.current || !(ran || base.gone)) return undefined
+    return saidSince(messages, base.known) ? undefined : base
+  }
+
+  sameSince(id: string, token: object): boolean {
+    return this.chats.get(id)?.base === token
+  }
+
+  /** The store that has the chat `id` as this window read or wrote it. */
+  storedIn(id: string): ChatRecordStore | undefined {
+    return this.chats.get(id)?.base?.store
+  }
+
+  // ── the writes ─────────────────────────────────────────────────────────────
+
+  /** This window's view of `id` holds messages of its own that are in no saved record yet. */
+  private unsavedHere(messages: ChatMessage[], id: string): boolean {
+    if (this.host.screen().sessionId === id && this.isHandingOver()) return false
+    return ownUnsaved(messages, this.chats.get(id)?.base)
+  }
+
+  /**
+   * `view` was written after its chat was given anew, or holds less than what was written: what
+   * the write took is not new to the next save, and that one merges onto it rather than replacing
+   * it.
+   */
+  private takeIn(view: ChatRecord, store: ChatRecordStore): void {
+    const base = this.chats.get(view.id)?.base
+    this.rebase(view.id, {
+      store,
+      mark: base?.mark,
+      known: new Set([...(base?.known ?? []), ...view.messages]),
+      updatedAt: MERGE,
+    })
+  }
+
+  private stopRetry(id: string): void {
+    clearTimeout(this.retries.get(id))
+    this.retries.delete(id)
+  }
+
+  private failed(kept: UnsavedChats, held: HeldSave, retried: boolean): void {
+    const id = held.view.id
+    kept.hold(held)
+    this.host.failed?.(held.error, id)
+    // Once by itself, after a while: a passing failure heals without the person. Never after
+    // that try - the next change of the chat tries again.
+    if (retried || this.stopped || this.off) return
+    this.stopRetry(id)
+    this.retries.set(
+      id,
+      setTimeout(() => {
+        this.retries.delete(id)
+        void this.retry(id).catch(() => {})
+      }, RETRY_AFTER_MS),
+    )
+  }
+
+  private saved(kept: UnsavedChats, id: string, retried: boolean): void {
+    this.stopRetry(id)
+    kept.drop(id)
+    // The store takes writes: the other chats held back are tried now, once each.
+    if (retried) return
+    for (const other of kept.ids()) void this.retry(other).catch(() => {})
+  }
+
+  /**
+   * The message saved as it was sent went back to the person before its run began, and nothing is
+   * left of the chat: the chat that it alone made goes with it.
+   */
+  private async withdraw(store: ChatRecordStore, id: string, base: Base): Promise<void> {
+    const drafted = new Set(base.drafts?.values())
+    // By what it is too: another window, or a restored backup, may have put a message at that id.
+    const written = (m: ChatMessage) =>
+      drafted.has(m.id) && (base.draftKeys?.get(m.id) ?? draftKey(m)) === draftKey(m)
+    try {
+      const record = await store.get(id)
+      if (!record || !record.messages.every(written)) return
+      if (this.off) {
+        this.missed.add(id)
+        return
+      }
+      await store.delete(id)
+      const state = this.chats.get(id)
+      if (state?.base === base) state.base = undefined
+      await this.host.listed?.(store, id, undefined)
+    } catch (error) {
+      console.warn('[agent-web-ui] a message taken back is still saved:', error)
+    }
+  }
+
+  /**
+   * Save a chat while its answer is still written here. Nothing is shown from it (the run goes
+   * on), and a failure is left to the save at the run's end to tell of. `left`: the chat as the
+   * screen had it when it moved on.
+   */
+  private async writeDraft(id: string, at: number, left?: ChatView): Promise<void> {
+    const store = this.current
+    const kept = this.kept
+    if (this.off) {
+      this.missed.add(id)
+      return
+    }
+    const current = left ?? this.viewOf(id)
+    if (!current) return
+    if (!left && this.host.screen().sessionId === id && this.isHandingOver()) return
+    const state = this.state(id)
+    if (state.written === current.messages) return
+    const { totalUsage } = current
+    let { messages } = current
+    if (this.blocked(id, messages)) return
+    const base = state.base
+    if (progressOf(messages) === undefined) {
+      // The turn shown as sent went back to wait (another tab has the conversation): its message
+      // stays saved, with no answer under it that nobody is writing.
+      const sent = state.sent
+      if (!current.sessionBusy || !sent || !base?.drafts?.has(sent.id)) return
+      messages = [...messages, sent]
+    }
+    // Deleted while it was answered: only what the person has said since brings it back.
+    if (base?.gone && !saidSince(messages, base.known)) return
+    // What this write builds on: nothing, for a chat that is begun again.
+    const since = base?.gone ? undefined : base
+    const drafts = messages.filter((m) => !m.remote && !since?.known.has(m))
+    const now = Date.now()
+    const createdAt = state.createdAt ?? now
+    state.createdAt = createdAt
+    const view: ChatRecord = {
+      id,
+      title: chatTitle(messages, this.host.texts?.()),
+      createdAt,
+      updatedAt: now,
+      messages,
+      totalUsage,
+    }
+    const existed = !!since && since.store === store
+    const shown = state.shown
+    let out: Awaited<ReturnType<typeof writeChat>>
+    const started = Date.now()
+    try {
+      out = await writeChat(store, kept, view, since, this.host.texts?.(), at, existed, this.halt)
+    } catch (error) {
+      console.warn('[agent-web-ui] a chat was not saved while it was answered:', error)
+      return
+    } finally {
+      this.took = Date.now() - started
+    }
+    if (out === FROZEN) {
+      this.missed.add(id)
+      return
+    }
+    if (out === GONE && base && state.base === base) state.base = deletedUnder(base, messages)
+    if (out === SKIPPED || out === GONE || state.shown !== shown) return
+    state.written = current.messages
+    state.sent = drafts.filter((m) => m.role === 'user').at(-1)
+    const { record, merged, mark } = out
+    const ids = storedIds(record, drafts)
+    this.rebase(id, {
+      store,
+      known: since?.known ?? new Set(),
+      // Another window wrote meanwhile: the next save merges too, over these drafts. What the
+      // store answered is not on the screen, so no mark stands for it: a store that writes
+      // only what changed would take the other window's messages for removed.
+      updatedAt: merged ? MERGE : record.updatedAt,
+      ...(merged ? {} : { mark }),
+      drafts: ids,
+      draftKeys: new Map(
+        drafts.flatMap((m) => {
+          const at = ids.get(m.id)
+          return at === undefined ? [] : [[at, draftKey(m)] as const]
+        }),
+      ),
+    })
+    // Its own line, from what was written: no draft reads all the chats again.
+    if (store === this.current) this.host.drafted?.(record)
+  }
+
+  /**
+   * Write a chat as its view has it NOW. In the chat's turn (`kept.turn`); `at`: when the write
+   * was asked for; `left`: the chat as the screen had it when it moved on.
+   */
+  private async writeOpen(
+    id: string,
+    at: number,
+    retried: boolean,
+    left?: ChatView,
+  ): Promise<void> {
+    const store = this.current
+    const kept = this.kept
+    if (this.off) {
+      this.missed.add(id)
+      return
+    }
+    const current = left ?? this.viewOf(id)
+    // A run going on (this tab's or a followed one) and no answer of it yet: its answer and its
+    // end come back to this.
+    if (!current || (current.isRunning && !answeredHere(current))) return
+    const onScreen = !left && this.host.screen().sessionId === id
+    const { messages, totalUsage, remote } = current
+    if (this.blocked(id, messages)) return
+    const state = this.state(id)
+    const base = state.base
+    if (base?.gone && !saidSince(messages, base.known)) return
+    const loading = onScreen && this.isHandingOver()
+    // Saved while it was answered: written again, however the view reads now.
+    const drafted = !!base?.drafts?.size
+    if (messages.length === 0) {
+      if (drafted && !loading) await this.withdraw(store, id, base!)
+      return
+    }
+    // The same transcript (the very objects read or written): nothing new. A record being
+    // loaded: what shows now is what it replaces (the render that shows it comes back here).
+    if (loading || (!drafted && unchangedSince(messages, base))) return
+    // A run of another tab's is saved by that tab: what this one shows of it is a copy. A turn
+    // of this tab's own that is not saved yet is saved all the same: this tab ran it and heard
+    // that tab's run before its save began (a tab the browser froze, waking to what was posted).
+    if (remote && !drafted && !ownUnsaved(messages, base)) return
+    // These very messages went to the store there was before: its failure stays with that one.
+    // The next change is saved here.
+    if (state.handed?.messages === messages && state.handed.store !== store) return
+    state.handed = { messages, store }
+    const waiting = kept.get(id)
+    // A write that only repeats what is held is a try of the saver's, not a change of the
+    // person's: it brings back no chat that was deleted meanwhile.
+    const again = retried || (!!waiting && sameMessages(waiting.view.messages, messages))
+    const existed = waiting ? waiting.saved : !!base && !base.gone && base.store === store
+    const now = Date.now()
+    const createdAt = state.createdAt ?? now
+    state.createdAt = createdAt
+    const view: ChatRecord = {
+      id,
+      title: chatTitle(messages, this.host.texts?.()),
+      createdAt,
+      updatedAt: now,
+      messages,
+      totalUsage,
+    }
+    // Nothing of this window's is new: all that there is to write is that a message saved as sent
+    // went back to the person.
+    const withdrawal = drafted && !messages.some((m) => !m.remote && !base!.known.has(m))
+    // Another tab may have saved this chat since (it ran a turn while this one waited).
+    const shown = state.shown
+    let out: Awaited<ReturnType<typeof writeChat>>
+    try {
+      // Saved as it was answered, then deleted elsewhere: the end of that run is not a change
+      // the person made since, so it does not bring the chat back.
+      const stays = (again || drafted) && existed
+      const since = base?.gone ? undefined : base
+      out = await writeChat(store, kept, view, since, this.host.texts?.(), at, stays, this.halt)
+    } catch (error) {
+      if (kept.stands(id, at)) this.failed(kept, { view, base, saved: existed, error }, again)
+      else kept.skipped({ view, base, saved: existed, error }, at)
+      return
+    }
+    if (out === FROZEN) {
+      this.missed.add(id)
+      return
+    }
+    if (out === SKIPPED) {
+      return kept.skipped({ view, base, saved: existed, error: overtaken() }, at)
+    }
+    // Deleted in another tab: the chat stays on screen, and its next change saves it again.
+    if (out === GONE) {
+      state.gone = messages
+      if (drafted && base && state.base === base) state.base = deletedUnder(base, messages)
+      return kept.drop(id)
+    }
+    const { record, merged, mark } = out
+    // A write may outlive the queue's limit: the screen may have been given this chat anew since.
+    const moved = state.shown !== shown
+    // Taking a message back shows nothing: drawing the record anew would take the message that
+    // was just handed back off the screen. The next save here merges.
+    const quiet = merged && withdrawal
+    if (moved) this.takeIn(view, store)
+    else {
+      this.rebase(
+        id,
+        quiet
+          ? { store, known: base!.known, updatedAt: MERGE }
+          : {
+              store,
+              known: new Set(merged ? record.messages : messages),
+              updatedAt: record.updatedAt,
+              mark,
+            },
+      )
+    }
+    this.saved(kept, id, again)
+    await this.host.listed?.(store, id, record)
+    // What was saved holds the other tab's turn too: show that.
+    if (!merged || quiet || moved) return
+    const screen = this.host.screen()
+    // Not on screen: nothing shows the other tab's turn, so the next save merges too.
+    if (left || screen.sessionId !== id) return this.takeIn(view, store)
+    // Never over a run that goes on here (`loadChat` stops it), nor over a view that has gone
+    // on since: the next save merges, and the run's end reads what was written.
+    if (!screen.isRunning && screen.messages.every((m) => messages.includes(m))) {
+      return this.show(record, mark)
+    }
+    this.takeIn(view, store)
+    if (screen.isRunning) this.stale = id
+  }
+
+  /** Save a chat, in its turn. `at`: when this was asked for. */
+  private saveOpen(id: string, at: number): Promise<void> {
+    return this.kept.turn(id, () => this.writeOpen(id, at, false))
+  }
+
+  /**
+   * A chat saved, as a step of the queue. A write that does not end holds the queue no longer than
+   * the limit, once it has what the screen shows; what no write has taken is only on the screen,
+   * and the queue stays until it is.
+   */
+  private async saveStep(id: string, at: number = this.kept.now()): Promise<void> {
+    const saving = this.saveOpen(id, at)
+    await within(saving, WAIT_MS)
+    const screen = this.host.screen()
+    if (screen.sessionId !== id || this.chats.get(id)?.handed?.messages === screen.messages) return
+    if (this.unsavedHere(screen.messages, id)) await saving
+  }
+
+  /** Try a held save once more (in the chat's turn). A chat in view is saved as it shows now. */
+  private async retryHeld(id: string, at: number): Promise<void> {
+    const store = this.current
+    const kept = this.kept
+    const held = kept.get(id)
+    if (!held) return
+    if (this.off) {
+      this.missed.add(id)
+      return
+    }
+    const shown = this.host.screen().sessionId === id
+    const state = this.chats.get(id)
+    const current = shown ? this.host.screen() : state?.followed ? state.view : undefined
+    if (current) {
+      // A record being loaded: the render that shows it saves.
+      if (shown && this.isHandingOver()) return
+      // Another tab's run followed here, with nothing of this tab's beside it, is not this tab's
+      // to save: the held copy is written, as for a chat that is not open.
+      if (!current.remote || ownUnsaved(current.messages, state?.base)) {
+        // A run goes on here: its end saves.
+        if (current.isRunning) return
+        if (current.messages.length > 0 && !unchangedSince(current.messages, state?.base)) {
+          return this.writeOpen(id, at, true)
+        }
+      }
+    }
+    let out: Awaited<ReturnType<typeof writeChat>>
+    try {
+      out = await writeChat(
+        store,
+        kept,
+        held.view,
+        held.base,
+        this.host.texts?.(),
+        at,
+        held.saved,
+        this.halt,
+      )
+    } catch (error) {
+      if (kept.stands(id, at)) this.failed(kept, { ...held, error }, true)
+      else kept.skipped({ ...held, error }, at)
+      return
+    }
+    if (out === FROZEN) {
+      this.missed.add(id)
+      return
+    }
+    if (out === SKIPPED) return kept.skipped(held, at)
+    if (out === GONE) return kept.drop(id)
+    this.saved(kept, id, true)
+    await this.host.listed?.(store, id, out.record)
+    const screen = this.host.screen()
+    if (screen.sessionId !== id) {
+      if (this.chats.get(id)?.followed) this.takeIn(held.view, store)
+      return
+    }
+    if (screen.isRunning) return
+    // Show what was written, unless the screen has gone on from it.
+    if (screen.messages.every((m) => held.view.messages.includes(m))) {
+      this.show(out.record, out.mark)
+    } else this.takeIn(held.view, store)
+  }
+}

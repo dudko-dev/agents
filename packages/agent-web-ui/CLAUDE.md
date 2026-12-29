@@ -218,6 +218,21 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts. A draft of
   an earlier save is replaced only while the stored message at its id is still that draft
   (`draftKey`: ids count up in every window, and a restored backup puts other turns at them).
+- `src/chat-saver.ts` — `ChatSaver`, the ONLY writer of saved chats: the chat on screen and any
+  other (`update(view)` for one not shown, until `release`). A view hands it what it shows
+  (`ChatSaverHost`); React's `useChatHistory` is its caller - never a second writer beside it. A
+  merge base per chat (`mergeChatRecord`: the one merge); a chat whose state is let go keeps its base
+  weakly, so it is not added twice when handed over again. It writes when a chat is left, drafts
+  while a run goes, once the answer is in and when the run is over. Its reads and writes go one at a
+  time (`serially`) and look at the view when their turn comes; no whole turn is saved while its run
+  goes on until this window's answer is in (`answeredHere`), and a turn of this tab's own is saved
+  even when a followed run's end reached it first (`ownUnsaved`); a re-read never replaces such a
+  turn (`reread`: merged first). Guards against losing or bringing back chats - `forget`, `freeze`,
+  the retries -: `tests/chat-saver.test.ts`, each mutation-checked, and the React package's
+  `tests/chat-history*.test.ts`. A change to what it does is made in the Flutter port
+  (`lib/src/store/chat_saver.dart`) too.
+- `src/unsaved-chats.ts` — `UnsavedChats`: per store, the saves that failed, a chat's writes one at
+  a time, and the deletes under way. It outlives the view that made it.
 - `src/chat-binding.ts` — `createChatBinding` (the saved chat shown bound to a host: `request` /
   `update` / `intend` / `onChange`, `notHere` and `opening` as a snapshot), `isChatId` (the chat-id
   rule: a lower-case UUID or `chat-<time>-<random>`, `MAX_CHAT_ID`), `chatIdOf`,
