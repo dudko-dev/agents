@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { formatTokens } from '../i18n/format.ts'
 import { UNFIT_TEXT } from '../models/fitness.ts'
@@ -26,6 +36,25 @@ import {
 
 /** Every row is this tall (a finger's target): the list is windowed by it. */
 export const PICKER_ROW = 44
+/**
+ * A phone's sheet (app.css, the same width): a taller row - the name on two lines when it is long,
+ * what the model can do under it -, so ids that differ at their end can be told apart.
+ */
+export const PICKER_ROW_NARROW = 60
+/**
+ * A name's last characters stay in view when it is cut: ids often differ at their end only. On a
+ * phone's two lines a name of up to `WHOLE_NARROW` characters is shown as it is.
+ */
+const NAME_TAIL = 18
+const WHOLE_NARROW = 48
+const NARROW = '(max-width: 600px)'
+const media = () => (typeof matchMedia === 'function' ? matchMedia(NARROW) : undefined)
+const onNarrowChange = (changed: () => void) => {
+  const query = media()
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
+}
+const isNarrow = () => media()?.matches ?? false
 /** Rows drawn beyond the screen on each side, so a fast scroll shows no gap. */
 const OVERSCAN = 8
 /** A list this long gets the picker (the menu and the selects stay for shorter ones). */
@@ -100,6 +129,8 @@ export const ModelPicker = ({
     [models, query, pinned, recent],
   )
   const words = useMemo(() => queryWords(query), [query])
+  const narrow = useSyncExternalStore(onNarrowChange, isNarrow, () => false)
+  const rowHeight = narrow ? PICKER_ROW_NARROW : PICKER_ROW
   const selectable = useMemo(() => rows.flatMap((r, i) => (r.kind === 'model' ? [i] : [])), [rows])
   const [active, setActive] = useState(-1)
   // The first match is the one Enter takes, and a new query starts from it.
@@ -125,11 +156,11 @@ export const ModelPicker = ({
   const reveal = (index: number) => {
     const el = list.current
     if (!el || index < 0) return
-    const y = index * PICKER_ROW
+    const y = index * rowHeight
     // The sticky heading covers the first row's place.
-    if (y < el.scrollTop + PICKER_ROW) el.scrollTop = Math.max(0, y - PICKER_ROW)
-    else if (y + PICKER_ROW > el.scrollTop + el.clientHeight)
-      el.scrollTop = y + PICKER_ROW - el.clientHeight
+    if (y < el.scrollTop + rowHeight) el.scrollTop = Math.max(0, y - rowHeight)
+    else if (y + rowHeight > el.scrollTop + el.clientHeight)
+      el.scrollTop = y + rowHeight - el.clientHeight
   }
   const move = (by: number) => {
     if (!selectable.length) return
@@ -145,16 +176,16 @@ export const ModelPicker = ({
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown') move(1)
     else if (e.key === 'ArrowUp') move(-1)
-    else if (e.key === 'PageDown') move(Math.max(1, Math.floor(height / PICKER_ROW) - 1))
-    else if (e.key === 'PageUp') move(-Math.max(1, Math.floor(height / PICKER_ROW) - 1))
+    else if (e.key === 'PageDown') move(Math.max(1, Math.floor(height / rowHeight) - 1))
+    else if (e.key === 'PageUp') move(-Math.max(1, Math.floor(height / rowHeight) - 1))
     else if (e.key === 'Enter') pick(rows[active])
     else return
     e.preventDefault()
   }
 
-  const first = Math.max(0, Math.floor(top / PICKER_ROW) - OVERSCAN)
-  const last = Math.min(rows.length, Math.ceil((top + height) / PICKER_ROW) + OVERSCAN)
-  const heading = headingAt(rows, Math.floor(top / PICKER_ROW))
+  const first = Math.max(0, Math.floor(top / rowHeight) - OVERSCAN)
+  const last = Math.min(rows.length, Math.ceil((top + height) / rowHeight) + OVERSCAN)
+  const heading = headingAt(rows, Math.floor(top / rowHeight))
   const headingText = (row: PickerRow | undefined) =>
     row?.kind !== 'head'
       ? ''
@@ -221,6 +252,7 @@ export const ModelPicker = ({
         role="listbox"
         aria-label={title}
         tabIndex={-1}
+        style={{ '--picker-row': `${rowHeight}px` } as CSSProperties}
         onScroll={(e) => setTop(e.currentTarget.scrollTop)}
         onKeyDown={onKey}
       >
@@ -229,10 +261,10 @@ export const ModelPicker = ({
             {headingText(heading)}
           </div>
         )}
-        <div className="picker__space" style={{ height: rows.length * PICKER_ROW }}>
+        <div className="picker__space" style={{ height: rows.length * rowHeight }}>
           {rows.slice(first, last).map((row, k) => {
             const i = first + k
-            const style = { top: i * PICKER_ROW }
+            const style = { top: i * rowHeight }
             if (row.kind === 'head')
               return (
                 <div key={row.key} className="picker__head" role="presentation" style={style}>
@@ -241,6 +273,16 @@ export const ModelPicker = ({
               )
             const { model, provider, providerLabel, reason } = row.item
             const choice = { provider, id: model.id }
+            const split = model.label.length > (narrow ? WHOLE_NARROW : NAME_TAIL)
+            const meta = [
+              providerLabel,
+              ...(model.contextWindow && !model.windowAssumed
+                ? [formatTokens(locale, model.contextWindow)]
+                : []),
+              ...(model.tools ? [t('picker.tools')] : []),
+              ...(model.vision ? [t('picker.vision')] : []),
+              ...(reason ? [t(UNFIT_TEXT[reason])] : []),
+            ].join(' · ')
             const isPinned = pinned.some((p) => same(p, choice))
             return (
               <div
@@ -249,24 +291,30 @@ export const ModelPicker = ({
                 role="option"
                 aria-selected={same(value, choice)}
                 data-model={model.id}
+                title={model.label === model.id ? model.id : `${model.label} · ${model.id}`}
+                // A name in two pieces is still one name to a screen reader.
+                aria-label={split ? `${model.label} ${meta}` : undefined}
                 className={`picker__row${i === active ? ' is-active' : ''}${reason ? ' is-hidden' : ''}`}
                 style={style}
                 onPointerMove={() => i !== active && setActive(i)}
                 onClick={() => pick(row)}
               >
-                <span className="picker__name">
-                  <Marked text={model.label} words={words} />
-                </span>
-                <span className="picker__meta">
-                  {[
-                    providerLabel,
-                    ...(model.contextWindow && !model.windowAssumed
-                      ? [formatTokens(locale, model.contextWindow)]
-                      : []),
-                    ...(model.tools ? [t('picker.tools')] : []),
-                    ...(model.vision ? [t('picker.vision')] : []),
-                    ...(reason ? [t(UNFIT_TEXT[reason])] : []),
-                  ].join(' · ')}
+                <span className="picker__text">
+                  {split ? (
+                    <span className="picker__name picker__name--split">
+                      <span className="picker__start">
+                        <Marked text={model.label.slice(0, -NAME_TAIL)} words={words} />
+                      </span>
+                      <span className="picker__end">
+                        <Marked text={model.label.slice(-NAME_TAIL)} words={words} />
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="picker__name">
+                      <Marked text={model.label} words={words} />
+                    </span>
+                  )}
+                  <span className="picker__meta">{meta}</span>
                 </span>
                 <button
                   type="button"

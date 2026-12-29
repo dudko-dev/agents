@@ -79,6 +79,9 @@
           background: rgb(11 16 26 / 0.72); color: #e8ecf3;
           font: 700 17px/1 system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
         .svc-shell__bar svg { flex: none; width: 24px; height: 24px; }
+        /* The description starts under the bar even where no stylesheet arrived (and with it what
+           says that the app did not load, and its Reload). `:where`: the stylesheet's rule wins. */
+        :where(.app-intro) { padding-top: calc(100px + env(safe-area-inset-top, 0px)); }
         @media (min-width: 40.0625rem) {
           .svc-shell__bar { left: max(20px, env(safe-area-inset-left, 0px)); right: max(20px, env(safe-area-inset-right, 0px)); }
         }
