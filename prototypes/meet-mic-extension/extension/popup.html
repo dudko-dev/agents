@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { width: 300px; font: 13px system-ui; }
+  button { margin: 2px 0; }
+  pre { white-space: pre-wrap; font-size: 11px; }
+</style>
+<p>
+  <button id="on">Call mode ON</button> <button id="off">OFF</button>
+  <select id="strategy">
+    <option value="track">track (getUserMedia)</option>
+    <option value="sender">sender (RTCRtpSender)</option>
+  </select>
+</p>
+<p>
+  <button id="tone">Speak: tone 5 s</button> <button id="babble">Speak: babble 5 s</button>
+  <button id="hush">Stop</button>
+</p>
+<p><button id="listen">Listen to this tab</button> <button id="unlisten">Stop listening</button></p>
+<div>Level: <span id="level">-</span></div>
+<pre id="out"></pre>
+<script src="popup.js"></script>

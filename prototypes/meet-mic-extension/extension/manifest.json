@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "PROTOTYPE: speak into and hear a call",
+  "version": "0.0.1",
+  "description": "Throwaway prototype. Mixes a synthesised voice into the microphone of a call page and measures the tab's audio.",
+  "minimum_chrome_version": "119",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_permissions": ["tabCapture", "offscreen"],
+  "host_permissions": ["http://localhost/*", "https://meet.google.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Call prototype" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+J" } } },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "https://meet.google.com/*"],
+      "js": ["main-world.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": ["http://localhost/*", "https://meet.google.com/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ]
+}
