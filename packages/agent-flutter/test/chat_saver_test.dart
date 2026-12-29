@@ -650,6 +650,66 @@ void main() {
     s.saver.stop();
   });
 
+  test('a newer save that fails while a retry reads the list is what stays held', () async {
+    final list = Completer<void>();
+    script({2: full, 3: full, 4: full});
+    final s = _Screen(store)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    s.show(view(a, two));
+    await pumpEventQueue();
+    final saves = backend.interceptor!;
+    backend.interceptor = (op, args) => op == 'chats.list'
+        ? list.future.then((_) => backend.store.call(op, args))
+        : saves(op, args);
+    unawaited(s.saver.retry(a));
+    await pumpEventQueue();
+    s.show(view(a, four));
+    await pumpEventQueue();
+    list.complete();
+    await pumpEventQueue();
+    expect(s.saver.held(a)!.messages, four);
+    s.saver.stop();
+  });
+
+  test('a retry sends the chat as it shows now, not as it was held', () async {
+    final own = _Own()..failing = true;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    own.failing = false;
+    // Changed, and not handed over yet.
+    s.shown = view(a, four);
+    await s.saver.retry(a);
+    expect(own.records[a]!.messages, four);
+    expect(own.saves, 2);
+    s.saver.stop();
+  });
+
+  test('a retry leaves a chat whose run goes on to the run', () async {
+    final own = _Own()..failing = true;
+    final s = _Screen(own)..show(view(a, two, running: true));
+    await pumpEventQueue();
+    await s.saver.retry(a);
+    expect(own.saves, 1);
+    expect(s.saver.unsaved, [a]);
+    s.saver.stop();
+  });
+
+  test('a held chat that was deleted elsewhere is not written again', () async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    own.failing = true;
+    s.show(view(a, two));
+    await pumpEventQueue();
+    own.records.remove(a);
+    own.failing = false;
+    await s.saver.retry(a);
+    expect(own.records, isEmpty);
+    expect(s.saver.unsaved, isEmpty);
+    expect(own.saves, 2);
+    s.saver.stop();
+  });
+
   test('behind a write under way only the latest waits', () async {
     final gate = Completer<void>();
     final own = _Own()..next.add(gate);
@@ -827,6 +887,43 @@ void main() {
     expect(await s.saver.retryAll(), isTrue);
     expect(other.records[a]?.messages, two);
     expect(one.records[a]!.messages, [two.first]);
+    s.saver.stop();
+  });
+
+  test('a merge of the history before is not shown in the new one', () async {
+    final gate = Completer<void>();
+    final one = _Own()
+      ..merging = true
+      ..records[a] = ChatRecord(
+        id: a,
+        title: 'there',
+        createdAt: 1,
+        updatedAt: 1,
+        messages: [user('z1', 'from another window')],
+      )
+      ..next.add(gate);
+    final s = _Screen(one)..show(view(a, [two.first]));
+    s.saver.use(_Own());
+    gate.complete();
+    await pumpEventQueue();
+    expect(one.records[a]!.messages, hasLength(2));
+    expect(s.merges, isEmpty);
+    s.saver.stop();
+  });
+
+  test('what was not written while frozen is not written into another history', () async {
+    final one = _Own();
+    final other = _Own();
+    final s = _Screen(one)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    final thaw = s.saver.freeze();
+    s.show(view(a, two));
+    s.saver.use(other);
+    s.show(view(b, const []));
+    thaw();
+    await pumpEventQueue();
+    expect(other.calls, isEmpty);
+    expect(one.saves, 1);
     s.saver.stop();
   });
 
