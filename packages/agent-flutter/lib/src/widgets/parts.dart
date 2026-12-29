@@ -16,6 +16,7 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'header_row.dart';
 import 'icons.dart';
 
 /// The smallest a row of a list or a card's choice is drawn on a touch screen (the stylesheet's
@@ -1287,7 +1288,29 @@ class _Track extends StatelessWidget {
   );
 }
 
-/// Tokens by kind: ↑ in ↓ out, thinking, cached (`UsageBadge`). The whole record in its tooltip.
+/// What a usage line says after its tokens, in the web's order: thinking, cached, the calls that
+/// are not tokens (pictures made, the decision model's).
+@internal
+List<String> usageParts(UsageView usage, AgentLabels l) => [
+  if (usage.reasoningTokens > 0) '${formatTokens(usage.reasoningTokens)} ${l.t('tokensThink')}',
+  if (usage.cachedInputTokens > 0)
+    '${formatTokens(usage.cachedInputTokens)} ${l.t('tokensCached')}',
+  if (usage.imagesGenerated > 0) l.t('usageMedia', {'count': usage.imagesGenerated}),
+  if (usage.decisionCalls > 0) l.t('usageDecisions', {'count': usage.decisionCalls}),
+];
+
+String _usageDetail(UsageView usage, AgentLabels l, String? title) => [
+  ?title,
+  '${l.formatNumber(usage.inputTokens)} ${l.t('tokensIn')} + ${l.formatNumber(usage.outputTokens)} ${l.t('tokensOut')} = ${l.formatNumber(usage.totalTokens)}',
+  if (usage.reasoningTokens > 0) '${l.formatNumber(usage.reasoningTokens)} ${l.t('tokensThink')}',
+  if (usage.cachedInputTokens > 0)
+    '${l.formatNumber(usage.cachedInputTokens)} ${l.t('tokensCached')}',
+  if (usage.imagesGenerated > 0) l.t('usageMedia', {'count': usage.imagesGenerated}),
+  if (usage.decisionCalls > 0) l.t('usageDecisions', {'count': usage.decisionCalls}),
+].join('\n');
+
+/// Tokens by kind: ↑ in ↓ out, thinking, cached, then the pictures made and the
+/// decision calls (`UsageBadge`). The whole record in its tooltip.
 class UsageBadge extends StatelessWidget {
   const UsageBadge({super.key, required this.usage, this.compact = false, this.title});
   final UsageView usage;
@@ -1305,19 +1328,9 @@ class UsageBadge extends StatelessWidget {
     // The web's line: "12k↑ 456↓ · 120 think · 9.0k cached", in the code font.
     final line = [
       '${formatTokens(usage.inputTokens)}↑ ${formatTokens(usage.outputTokens)}↓',
-      if (!compact && usage.reasoningTokens > 0)
-        '${formatTokens(usage.reasoningTokens)} ${l.t('tokensThink')}',
-      if (!compact && usage.cachedInputTokens > 0)
-        '${formatTokens(usage.cachedInputTokens)} ${l.t('tokensCached')}',
+      if (!compact) ...usageParts(usage, l),
     ].join(' · ');
-    final detail = [
-      ?title,
-      '${l.formatNumber(usage.inputTokens)} ${l.t('tokensIn')} + ${l.formatNumber(usage.outputTokens)} ${l.t('tokensOut')} = ${l.formatNumber(usage.totalTokens)}',
-      if (usage.reasoningTokens > 0)
-        '${l.formatNumber(usage.reasoningTokens)} ${l.t('tokensThink')}',
-      if (usage.cachedInputTokens > 0)
-        '${l.formatNumber(usage.cachedInputTokens)} ${l.t('tokensCached')}',
-    ].join('\n');
+    final detail = _usageDetail(usage, l, title);
     return Tooltip(
       message: detail,
       child: Semantics(
@@ -1327,6 +1340,33 @@ class UsageBadge extends StatelessWidget {
           line,
           style: t.text(mono: true).copyWith(fontFeatures: _tabular),
           overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+}
+
+/// One of [usageParts] in the chat's header, after a compact [UsageBadge], which already reads
+/// the whole record to a screen reader.
+@internal
+class UsagePart extends StatelessWidget {
+  const UsagePart({super.key, required this.usage, required this.index, this.title});
+  final UsageView usage;
+  final int index;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    return ExcludeSemantics(
+      child: Tooltip(
+        message: _usageDetail(usage, l, title),
+        child: Text(
+          ' · ${usageParts(usage, l)[index]}',
+          maxLines: 1,
+          softWrap: false,
+          style: t.text(mono: true).copyWith(fontFeatures: _tabular),
         ),
       ),
     );
@@ -1576,9 +1616,12 @@ class ChatPanelHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final bar = ChatPanelScope.barOf(context);
-    final row = Row(
+    // A long word or large text cuts the buttons' words, not the panel's edge (HeaderRow).
+    final row = HeaderRow(
+      gap: bar ? 4 : 6,
       children: [
-        Expanded(
+        HeaderPart(
+          fit: HeaderFit.fill,
           child: Semantics(
             header: true,
             child: Text(
@@ -1589,7 +1632,8 @@ class ChatPanelHead extends StatelessWidget {
             ),
           ),
         ),
-        for (final c in children) ...[SizedBox(width: bar ? 4 : 6), c],
+        for (final c in children)
+          HeaderPart(fit: c is ChatButton ? HeaderFit.shrink : HeaderFit.fixed, child: c),
       ],
     );
     if (!bar) return Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 6), child: row);

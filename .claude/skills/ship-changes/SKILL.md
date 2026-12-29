@@ -39,7 +39,8 @@ hour, it goes in alone.
 1. Branch from a fresh `main`. One task, its tests and its docs in one draft pull request.
 2. Before each push run the checks of the affected projects (`pnpm affected`). Push once, not per
    commit.
-3. Review the diff. A finding is fixed on the same branch.
+3. Review the diff. A finding is fixed on the same branch. What a person sees is looked at in the
+   sizes and states of [docs/layout-checks.md](../../../docs/layout-checks.md).
 4. Add the label `full-ci` and watch it (below). A change of only `.md` files needs no full run.
 5. Green (the check `CI result`): **Squash and merge**, with the head commit that was reviewed.
 6. After the merge: delete the branch, check that the site was redeployed if the change touches it.

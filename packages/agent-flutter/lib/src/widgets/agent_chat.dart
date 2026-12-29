@@ -2013,19 +2013,36 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               ),
       ),
       // A narrow header keeps the dot and drops the word.
-      if (widget.showStatus) StatusDot(status: status, showText: !narrow),
-      // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
-      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
-      // The conversation's total gives way first where the row has no room for it (the app's
-      // header drops it under 360 px; each answer still shows its own usage under it).
-      if (widget.showTotalUsage && !s.totalUsage.isEmpty)
+      if (widget.showStatus) StatusDot(status: status, showText: false),
+      // ... and so does a chat between two panels, once the usage has given way.
+      if (widget.showStatus && !narrow)
         HeaderPart(
           fit: HeaderFit.drop,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: narrow ? 120 : 420),
-            child: UsageBadge(usage: s.totalUsage, compact: narrow, title: l.t('totalUsage')),
+          joined: true,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: ExcludeSemantics(
+              child: Text(l.t('status.$status'), maxLines: 1, softWrap: false, style: t.text()),
+            ),
           ),
         ),
+      // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
+      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
+      // The conversation's total gives way first where the row has no room for it, each part of
+      // it whole and the last one first (each answer still shows its own usage under it).
+      if (widget.showTotalUsage && !s.totalUsage.isEmpty) ...[
+        HeaderPart(
+          fit: HeaderFit.drop,
+          child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
+        ),
+        if (!narrow)
+          for (var i = 0; i < usageParts(s.totalUsage, l).length; i++)
+            HeaderPart(
+              fit: HeaderFit.drop,
+              joined: true,
+              child: UsagePart(usage: s.totalUsage, index: i, title: l.t('totalUsage')),
+            ),
+      ],
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
           key: const ValueKey('files-open'),
