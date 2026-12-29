@@ -2667,21 +2667,9 @@ void main() {
     expect(find.byType(McpServersPanel), findsOneWidget);
     // The app's lead and its words for the form (English).
     expect(find.byKey(const ValueKey('mcp-lead')), findsOneWidget);
-    final list = find.descendant(
-      of: find.byType(McpServersPanel),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('mcp-add-open')),
-      200,
-      scrollable: list.first,
-    );
     await tap(tester, find.byKey(const ValueKey('mcp-add-open')));
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('mcp-save')),
-      200,
-      scrollable: list.first,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('mcp-save')));
+    await tester.pump();
     expect(find.text('Address'), findsOneWidget);
     expect(find.text('Name (optional)'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
