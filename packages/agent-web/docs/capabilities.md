@@ -738,6 +738,8 @@ const agent = await createAgent({
   },
 })
 agent.setToolApprovalMode('autopilot') // the "autopilot" switch, live — even mid-run
+// several runs at once: a looser mode reaches only the run it names
+agent.setToolApprovalMode('autopilot', { runId: shownChat.runId })
 ```
 
 | Mode | Read-only tools | Other tools |
@@ -758,6 +760,46 @@ UI need not offer "Always allow" there (the React package's card does not). A to
 read-only when its MCP server says so (`annotations.readOnlyHint`) or you marked
 it: `defineTool({ readOnly: true, … })` / `markReadOnly(tool)`. Unknown counts as
 "may write".
+
+**Several runs at once.** One agent may answer several chats, and the switch is pressed in one
+of them. So that the choice never runs another chat's next call unseen:
+
+- The mode goes to the run it names: `agent.setToolApprovalMode('autopilot', { runId })`. A
+  `runId` that is none of the agent's runs names none - pass `{ runId: undefined }` from a chat
+  with nothing running. Without the second argument it goes to the one run that is going, also
+  when others wait for their session (with none going, to the one that waits); with two or more
+  going, to none of them.
+- Every other run takes only what is **stricter** than both the agent's mode was and the named
+  run's was, at once. A looser or repeated mode changes nothing for them.
+- A run started without `toolApprovalMode`, a resumed one too, begins with **the agent's own
+  mode** (`agent.toolApprovalMode` reads it, for writes). Only a choice made without the second
+  argument sets it. One made with it - a `runId`, or `{}` / `{ runId: undefined }` from a chat with
+  no run - only tightens it: a looser one reaches no further than the run it names. So a host with
+  several chats passes its chat's mode on every run.
+- A stricter choice stays in the agent's own mode when that chat goes back to a looser one the same
+  way: only a choice without the second argument, or a mode per run, undoes it.
+- `agent.run(input, { toolApprovalMode })` gives a run a mode of its own from its start and leaves
+  the agent's alone. A stricter choice made later applies to it too. A run keeps the mode it was
+  asked with while it waits for its session.
+- Strictness is judged for reads and for writes apart: `ask-all` followed by `read-only` leaves
+  another run still asked about reads, and refused writes.
+- `agent.toolApprovalModeOf(runId)` (`(runId, true)` for a read) is the mode a run is judged by.
+- A helper the model started follows the run that started it, and so do the host tools given to
+  a subagent; an Orchestrator node and a graph edit follow their run. A subagent's **own** tools
+  (those of its `config` or `workerConfig`) do not: they are gated as its `toolApproval` says -
+  autopilot when it says nothing - whatever mode the calling run is in. The call of the subagent
+  tool itself is the calling run's, gated like any other.
+- An MCP App's call belongs to no run. Name the chat it is shown in:
+  `agent.approveAppToolCall(call, onEvent, signal, { runId, mode })` - the mode of the run `runId`
+  names while it goes, else `mode`. With neither, the call is judged by the agent's own mode: what
+  was last chosen without the second argument, tightened by whatever stricter was chosen since,
+  and never loosened by a choice made for one chat.
+- Everything else of the consent stays the agent's, shared: the rules, `onRequest`, "always
+  allow", the MCP skill grants.
+
+A tool reads whose call it is from `toolRunContextOf(options)`: `runId`, and `sessionId` - the
+run's `sessionId`, else the agent's. A helper's and a subagent's tools are told their caller's (a
+worker subagent's host tools get no run context).
 
 **What the card says.** A tool may give its own words about a call for the person
 to read in place of the raw input: `withApprovalSummary(tool, (input) => string |
@@ -1163,7 +1205,7 @@ request header**.
 | --- | --- | --- |
 | `timeoutMs` | `300000` | How long one question waits for the callback (a person is answering). `0` or `Infinity` = no limit of its own (the question waits until the run is stopped), and so is a value above 2^31 - 1 ms (about 24.8 days, the longest delay a timer holds). A negative number or `NaN` fails the connect. |
 | `maxPerToolCall` | `5` | Questions one tool call may ask. |
-| `maxPerRun` | `20` | Questions one run may be asked, its helpers' calls included. |
+| `maxPerRun` | `20` | Questions one run may be asked, the calls of its helpers and subagents included, at any depth. |
 | `url` | `false` | Also accept URL mode: the server sends a link for the user to open. |
 | `subagents` | `false` | Let a tool call made by a helper (a subagent) ask too. |
 
@@ -1222,6 +1264,11 @@ the run cancels a pending question (`reason: 'aborted'`).
 **Both protocol revisions.** On the 2025 revisions the server sends an `elicitation/create`
 request while the call is open. The request does not say which call it belongs to, so with
 `onElicitation` the calls to that server run **one at a time** (other servers are not affected).
+A call that waits for its turn behind **another run's** call - or behind an MCP App's, which
+belongs to no run - does not spend its step's time: that call may be waiting for a person the
+waiting chat does not see. The wait is said on the waiting run: `mcp.call-waiting` when it begins
+(with the session of the run it waits for), `mcp.call-resumed` when it ends. Behind a call of its
+own run the time counts as before, and nothing is said.
 On 2026-07-28 the call itself answers `input_required`; the connector asks the callback and
 sends the same call again with the answers and the server's `requestState`, byte for byte: the
 server's way of continuing **one** call. Only elicitation is answered - a server that asks for
@@ -1237,7 +1284,8 @@ passed on with a note.
 | A subagent tool's child that was given the tools (`config.tools`, or host `tools` - in-process or behind a worker) | cancelled, callback not called | asks; the request has `subagent` |
 | A worker subagent that connects on its own inside the worker | its own connection, its own `onElicitation` | - |
 
-**Events** (inside a run; outside one the callback is still called, and nothing is emitted):
+**Events** (inside a run; outside one the callback is still called, and nothing is emitted; a
+question during a worker subagent's host tool is said on the calling run):
 `mcp.elicitation-requested` when the callback is called, `mcp.elicitation-answered` when the
 question is settled - see the [event reference](#event-reference). `automatic: true` means nobody
 decided; `reason` is one of `unsupported-schema`, `unsupported-mode`, `insecure-url`,
@@ -1380,6 +1428,8 @@ included; on 2026-07-28 it does not). It does not ask the user: consent is the a
 **Consent: `agent.approveAppToolCall(call, onEvent?, signal?, options?)`.** The agent's own gate -
 `toolApproval.mode`, `rules`, `onRequest`, `timeoutMs` - exactly as for the model's calls:
 
+- the mode is the app's chat's when the call names it (`options.runId` / `options.mode`), else
+  the agent's own ([several runs at once](#tool-consent-and-autopilot));
 - `'autopilot'` asks nothing: an app's read, write and destructive tool alike run (the person
   chose a mode that never asks); `'ask-writes'` runs read-only tools (`readOnlyHint`) and asks
   before the rest; `'ask-all'` asks for everything; `'read-only'` refuses its writes. A rule wins
@@ -3892,6 +3942,8 @@ neither.
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |
 | `mcp.elicitation-requested` | `id, server, tool, mode: 'form' \| 'url', message, requestedSchema?, url?, step?, subagent?` — an MCP server asked the user for input during a tool call and the connection's `onElicitation` is being called. The server's text, cleaned and capped ([elicitation](#mcp-elicitation-a-server-asks-the-user)) |
 | `mcp.elicitation-answered` | `id, server, tool, action: 'accept' \| 'decline' \| 'cancel', automatic, reason?, fields?` — the question was settled. `fields`: the NAMES of the fields an accepted form was answered with, never a value. `automatic`: nobody decided, the tool call fails, `reason` says why |
+| `mcp.call-waiting` | `id, server, tool, holderSessionId?, step?, subagent?` — the call waits for its turn behind another run's call on a server that takes one at a time ([elicitation](#mcp-elicitation-a-server-asks-the-user), the 2025 revisions). `holderSessionId`: that run's session; absent behind an MCP App's call |
+| `mcp.call-resumed` | `id, server, tool` — that wait is over: the call has its turn, or its run gave up |
 | `mcp.app` | `id, server, tool, toolName, resourceUri, input, result?, step?` — a tool that declares an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) returned (a connection with `apps: true`); `result` is what the app is given, absent above 512 000 characters. Never the app's HTML |
 | `egress.request` | `url` (origin + path), `allowed`, `status?`, `reason?` — a `web_fetch` request (or `web_search`'s call to its [search API](#search-finding-the-page-to-fetch)), allowed or refused ([egress](#egress-what-the-model-may-fetch)) |
 | `media.generated` | `kind: 'image' \| 'speech'`, `path`, `mediaType`, `bytes`, `model`, `references?`, `step?` — a media tool wrote a file to the virtual file system; read it with `vfs.readDataUrl(path)`. `references` (`{ used, count, paths, fitted? }`): the reference pictures of a `generate_image` call with `images`, whether they were sent, and which went as a smaller copy ([media](#reference-pictures-a-picture-of-me)) |

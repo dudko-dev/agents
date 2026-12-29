@@ -335,6 +335,25 @@ type AgentEventBody =
       fields?: string[]
     }
   /**
+   * A tool call waits for its turn behind ANOTHER run's call on an MCP server that takes one at a
+   * time (elicitation on, the 2025 revisions): that call may be waiting for a person. The waiting
+   * run's step limit does not run meanwhile. `holderSessionId` is the session of the run whose
+   * call has the turn; absent when it is a call of no run (an MCP App's). `mcp.call-resumed` with
+   * the same `id` ends the wait, however it ends.
+   */
+  | {
+      type: 'mcp.call-waiting'
+      id: string
+      server: string
+      /** The waiting call: the tool's name as the model called it. */
+      tool: string
+      holderSessionId?: string
+      step?: IPlanStep
+      /** Set when a helper's or a subagent's call is the one waiting. */
+      subagent?: { id: string; depth: number }
+    }
+  | { type: 'mcp.call-resumed'; id: string; server: string; tool: string }
+  /**
    * A tool that declares an MCP App (`_meta.ui.resourceUri`) returned a result, on a connection
    * made with `apps: true` (`./mcp`): a UI can show the app next to the call. `tool` is the name
    * the model called, `toolName` the server's own; `input` the call's arguments; `result` what

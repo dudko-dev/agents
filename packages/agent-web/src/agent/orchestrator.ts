@@ -40,7 +40,7 @@ import {
   type ISpawnTokenLimits,
 } from '../subagent/dynamic-shared.js'
 import { seedHelperConfig, type SpawnRun, type SpawnSeed } from '../subagent/dynamic.js'
-import { isReadOnlyTool, type ApprovalState } from '../tools/approval.js'
+import { isReadOnlyTool } from '../tools/approval.js'
 import type { ToolCatalogEntry } from '../tools/search.js'
 import type { AgentToolSet } from '../tools/types.js'
 import type { ToolRunContext } from '../tools/wrap.js'
@@ -366,7 +366,6 @@ export interface OrchestratorNodeDeps {
     synthesizer: StageInput
     tiers?: BrowserAgentConfig['executorTiers']
   }
-  approval: () => ApprovalState
   skills: () => Skill[]
   /** The skill sources of the MCP servers the run has: a node's MCP skills are judged on them. */
   mcpSkillSources: () => readonly McpSkillSource[]
@@ -492,7 +491,8 @@ export const runAgentNode = async (
   let calls = 0
   let spent: IUsage = emptyUsage()
   const seed: SpawnSeed = {
-    approval: deps.approval(),
+    approval: scope.approval,
+    caller: scope.caller,
     subagent: { id, depth: 1 },
     root: scope.root,
     countParent: () => {

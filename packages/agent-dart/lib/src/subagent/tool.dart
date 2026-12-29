@@ -18,7 +18,6 @@ import '../agent/runner.dart' as runner;
 import '../config.dart';
 import '../events.dart';
 import '../json.dart';
-import '../sync/session.dart' show withSessionLocks;
 import '../loop_types.dart';
 import '../providers/registry.dart';
 import '../tools/ask_user.dart';
@@ -27,6 +26,7 @@ import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
 import '../wait_clock.dart';
+import '../tools/run_caller.dart';
 import 'dynamic.dart';
 import 'dynamic_shared.dart';
 import 'protocol.dart';
@@ -318,6 +318,21 @@ AgentTool createSubagentTool(
       );
       try {
         if (opts.worker != null) {
+          // A host tool runs here for the child in the worker, with no run of its own: the mark
+          // says it is this run's subagent's, and what of this run a server's question and a
+          // wait use.
+          final marked = runCtx == null
+              ? null
+              : SubagentCall(
+                  id: id,
+                  depth: 1,
+                  emit: emit,
+                  pause: clock.pause,
+                  holdForTurn: runCtx.holdForTurn,
+                  runKey: runCtx.runKey,
+                  sessionId: runCtx.sessionId,
+                  elicitations: runCtx.elicitations,
+                );
           final outcome =
               await _runInWorker(
                 opts,
@@ -332,6 +347,7 @@ AgentTool createSubagentTool(
                 gatedHostTools(runCtx),
                 profile,
                 clock,
+                marked,
               ).catchError((Object err) {
                 if (stoppedByUser) {
                   throw StateError(
@@ -376,8 +392,18 @@ AgentTool createSubagentTool(
           final agent = await create(childConfig);
           // A child whose config names the parent's session runs under the parent's hold of its
           // lock: waiting for it would wait for the run that waits for the child.
-          result = await withSessionLocks(
-            runCtx?.sessionLocks?.call() ?? const <String>[],
+          // Its run is this one's as far as its tools are concerned: the session they are told,
+          // whose turn a call of its waits behind, and the count of the questions asked. A
+          // server that asks during one of its calls is asking a subagent's call.
+          result = await withCaller(
+            RunCaller(
+              sessionId: runCtx?.sessionId,
+              holdForTurn: runCtx?.holdForTurn,
+              runKey: runCtx?.runKey,
+              sessionLocks: runCtx?.sessionLocks?.call() ?? const [],
+              elicitations: runCtx?.elicitations,
+              delegated: (id: id, depth: 1),
+            ),
             () => agent.runHelper(
               task,
               signal: controller.signal,
@@ -474,6 +500,7 @@ Future<({String text, Usage usage})> _runInWorker(
   ToolSet hostTools,
   SubagentProfile? profile,
   WaitClock clock,
+  SubagentCall? marked,
 ) async {
   if (signal.aborted) throw AbortError('The subagent was aborted');
   final config = await _workerConfigFor(opts, profile);
@@ -499,10 +526,9 @@ Future<({String text, Usage usage})> _runInWorker(
     final t = name is String ? hostTools[name] : null;
     try {
       if (t == null || t.execute == null) throw StateError('unknown host tool "$name"');
-      final output = await t.execute!(
-        input,
-        ToolCallOptions(toolCallId: '$callId', abortSignal: signal),
-      );
+      final options = ToolCallOptions(toolCallId: '$callId', abortSignal: signal);
+      if (marked != null) markSubagentCall(options, marked);
+      final output = await t.execute!(input, options);
       if (!settled) {
         worker.post(
           toCloneable({'type': 'tool-result', 'callId': callId, 'ok': true, 'output': output}),
