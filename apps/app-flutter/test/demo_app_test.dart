@@ -1426,7 +1426,11 @@ void main() {
     ]) {
       await tap(tester, find.byKey(ValueKey('check-$key')));
     }
+    expect(h.built, hasLength(built), reason: 'the chat\'s parts build no agent');
     await choose(tester, 'select-lang', 'Deutsch');
+    // One more: the cards of the assistant's "App settings" tools speak the app's language, as
+    // the web app's do.
+    expect(h.built, hasLength(built + 1));
     await tap(tester, find.byKey(const ValueKey('look-standard')));
     expect(app.settings.skin, 'default');
     expect(lookChosen(tester), 'standard');
@@ -1446,7 +1450,7 @@ void main() {
     expect(chat.preset, 'paper');
     expect(chat.skin, 'default');
     expect(chat.theme, 'light');
-    expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
+    expect(h.built, hasLength(built + 1), reason: 'the chat\'s look builds no agent');
   });
 
   testWidgets('App and data: the app\'s version, without the build number', (tester) async {
