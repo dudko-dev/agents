@@ -329,6 +329,41 @@ void main() {
     }
   });
 
+  testWidgets('by touch, every new control is 40 px or more', (tester) async {
+    for (final size in const [Size(390, 844), Size(1280, 800)]) {
+      final app = _App()..appearance = 'dark';
+      void atLeast40(String key) {
+        final box = tester.getSize(find.byKey(ValueKey(key)));
+        expect(box.width, greaterThanOrEqualTo(40), reason: '$key, width, $size');
+        expect(box.height, greaterThanOrEqualTo(40), reason: '$key, height, $size');
+      }
+
+      final c = FakeController(status: 'running')
+        ..events([
+          ..._answer([
+            _setting('appearance', 'Appearance', 'light', 'dark', fromText: 'L', toText: 'D'),
+          ], done: false),
+          _request('a', _theme),
+        ]);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        AgentChat(controller: c, hostSettings: app.host),
+        size: size,
+      );
+      await _settle(tester);
+      atLeast40('approve-a');
+      atLeast40('deny-a');
+      atLeast40('host-change-undo');
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _Card(app.host.entries), size: size);
+      await _settle(tester);
+      atLeast40('host-settings-switch');
+      atLeast40('host-tool-permission-set_app_setting');
+    }
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
   testWidgets('a change of the skin keeps the chat: typed words, the transcript, no stale card', (
     tester,
   ) async {
