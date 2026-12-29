@@ -223,7 +223,13 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   (`ChatSaverHost`); React's `useChatHistory` is its caller - never a second writer beside it. A
   merge base per chat (`mergeChatRecord`: the one merge); a chat whose state is let go keeps its base
   weakly, so it is not added twice when handed over again. It writes when a chat is left, drafts
-  while a run goes, once the answer is in and when the run is over. Its reads and writes go one at a
+  while a run goes, once the answer is in and when the run is over. The chats left are let go of when
+  the screen is given another one (`letGo`, on `show` / `showHeld` / `update`: a host's `screen()`
+  may follow `load` later). What is not written while frozen is kept as it then was (`missed`, shown
+  by `open` meanwhile) and written at the thaw; with the history off nothing of a chat left is kept.
+  `read(view)`: what a view shows is what is stored. After `stop` no timer is made. The hook's own
+  methods are `@internal`, as are `UnsavedChats`, `unsavedChatsOf` and `within`: `index.ts` names
+  what it exports from these two files. Its reads and writes go one at a
   time (`serially`) and look at the view when their turn comes; no whole turn is saved while its run
   goes on until this window's answer is in (`answeredHere`), and a turn of this tab's own is saved
   even when a followed run's end reached it first (`ownUnsaved`); a re-read never replaces such a

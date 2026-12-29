@@ -2,7 +2,7 @@
 
 ### :tada: Enhancements
 - **The assistant can change the app, with consent every time** (the core's `createHostSettings`): the consent card shows a request's `change` - your name of the setting, "Now" and "Will be", or an action's address with its host marked - with no "Always allow"; `<AgentChat hostSettings>` (and `<HostChangeNote>`) put a line with "Undo" under the answer; `<HostSettingsCard>` is the built-in "App settings" card for a settings page (`showHostChanges`, `allowUndo`)
-- `useChatHistory` writes chats through `ChatSaver` of `@dudko.dev/agent-web-ui`. What the hook does is the same
+- `useChatHistory` writes chats through `ChatSaver` of `@dudko.dev/agent-web-ui`. The hook's options and result are the same; three things it does are not: a chat is written as it is left (the screen shows another one), turning the history off stops the saves that still wait their turn, and whether a run went on in a chat is remembered for each chat, not for the last one only
 
 # 1.13.1 / 2026-12-29
 

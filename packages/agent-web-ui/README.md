@@ -37,7 +37,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   saves of one chat. `ChatSaver` is the one writer of chats, for the chat on screen and any other:
   a draft while an answer comes, the save once it is in and when the chat is left, a failed save kept
   and tried again, `forget` for a delete (no late write brings the chat back) and `freeze` before a
-  restore or a wipe (nothing is written after it). A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
+  restore or a wipe (nothing is written after it). `read(view)` says that what a view shows is what
+  the store holds, for a host that reads a chat again and hands over new message objects. A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
   `chat-<time>-<random>` are valid too. The list is ordered by each record's own times
   (`byRecency`: updated, then created), never by its id. `createChatBinding` binds the chat shown
   to a HOST (its state, its address - opt-in; the chat never changes an address itself): `request`

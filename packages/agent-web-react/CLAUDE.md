@@ -603,7 +603,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   (`saver.update`), with `newChat` / `select` / `remove` calling `leave` / `open` / `forget`. A
   re-read (another tab's save notice, the stale read at a followed run's end) goes through the saver
   too (`reread`), and while a loaded record has not rendered yet nothing is written
-  (`saver.idle`): what shows until then is what it replaces. `tests/chat-history.test.ts` places
+  (the saver's `handingOver`): what shows until then is what it replaces. `tests/chat-history.test.ts` places
   each window frame by frame - the hook rendered under `tests/helpers/render-hook.ts` (React's own
   `scheduler/unstable_mock` in `require.cache`: `commit()` stops before the effects, `flush()` runs
   them; no DOM, no new dependency - import it FIRST), the other tab's notice on mocked

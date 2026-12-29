@@ -134,6 +134,8 @@ interface Shelved {
   draftKeys?: ChatBase['draftKeys']
   gone?: boolean
   createdAt?: number
+  /** The base itself, for `sameSince`. */
+  was: WeakRef<Base>
 }
 
 /** A `ChatHistoryStore` whose `save` is its own: written in one transaction with the delete check. */
@@ -362,8 +364,8 @@ export class ChatSaver {
   /** How long the last draft's write took. */
   private took = 0
   private frozen = 0
-  /** Chats a write was not made of while frozen. */
-  private readonly missed = new Set<string>()
+  /** Chats a write was not made of while frozen, as they then were. */
+  private readonly missed = new Map<string, ChatView>()
   private started = false
   private stopped = false
   private unfollow: (() => void) | undefined
@@ -389,6 +391,8 @@ export class ChatSaver {
     this.stopTimers()
     this.current = store
     this.kept = unsavedChatsOf(store)
+    // What was not written while frozen was for the one before.
+    this.missed.clear()
     this.onScreen = undefined
     if (this.started) this.follow()
   }
@@ -420,7 +424,11 @@ export class ChatSaver {
     for (const state of this.chats.values()) this.stopDraft(state)
   }
 
-  /** No failed save is tried by itself again until a new attempt fails. */
+  /**
+   * No failed save is tried by itself again until a new attempt fails.
+   *
+   * @internal for the React hook.
+   */
   stopRetries(): void {
     for (const timer of this.retries.values()) clearTimeout(timer)
     this.retries.clear()
@@ -453,22 +461,43 @@ export class ChatSaver {
   private thawed(): void {
     const missed = [...this.missed]
     this.missed.clear()
-    for (const id of missed) {
-      const state = this.chats.get(id)
-      const shown = this.host.screen().sessionId === id
-      const view = shown ? this.host.screen() : state?.view
-      if (!view) continue
-      if (state) {
-        state.seen = state.answered = state.trigger = undefined
-      }
-      const at = this.kept.now()
-      void this.ordered(id, () =>
-        within(
-          this.kept.turn(id, () => this.writeOpen(id, at, false, shown ? undefined : view)),
-          WAIT_MS,
-        ),
-      ).catch(() => {})
+    for (const [id, then] of missed) {
+      const screen = this.host.screen()
+      const shown = screen.sessionId === id
+      const view = shown ? screen : (this.chats.get(id)?.view ?? then)
+      // (A chat let go of since it was missed is taken up again, with what it knew as saved.)
+      const state = this.state(id, view.messages)
+      state.seen = state.answered = state.trigger = undefined
+      const kept = this.kept
+      const at = kept.now()
+      // The screen's is read when its turn comes; any other is written as it was handed over.
+      const left = shown && !this.stopped ? undefined : view
+      const write = () =>
+        kept.turn(id, async () => {
+          if (!left || !left.isRunning || answeredHere(left)) {
+            return this.writeOpen(id, at, false, left)
+          }
+          if (this.every() !== undefined) return this.writeDraft(id, at, left)
+        })
+      // A view that is gone waits for nothing and starts no timer.
+      if (this.stopped) void write().catch(() => {})
+      else void this.ordered(id, () => within(write(), WAIT_MS)).catch(() => {})
+      if (!shown && !state.followed) this.forgetState(id, state)
     }
+  }
+
+  /**
+   * `view` is not written because the saver is frozen: kept, as it is now, for the thaw. With the
+   * history off nothing of it is kept.
+   */
+  private miss(id: string, view: ChatView | undefined): void {
+    if (!view || this.frozen === 0 || this.host.enabled?.() === false) return
+    this.missed.set(id, view)
+  }
+
+  /** `miss` by a write asked before: what was handed over since is newer, and stays. */
+  private missWrite(id: string, view: ChatView | undefined): void {
+    if (!this.missed.has(id)) this.miss(id, view)
   }
 
   // ── what a view says ───────────────────────────────────────────────────────
@@ -506,7 +535,11 @@ export class ChatSaver {
     return this.host.screen().sessionId === id ? this.serially(task) : task()
   }
 
-  /** `task` after the reads and writes of the screen's chat asked for before it. */
+  /**
+   * `task` after the reads and writes of the screen's chat asked for before it.
+   *
+   * @internal for the React hook.
+   */
   serially<T>(task: () => Promise<T>): Promise<T> {
     const next = this.queue.then(task)
     this.queue = next.catch(() => {})
@@ -516,6 +549,8 @@ export class ChatSaver {
   /**
    * There is no screen to save for now (the list is being read, the history is off): the next
    * `update` saves as the first one does.
+   *
+   * @internal for the React hook.
    */
   idle(): void {
     if (this.onScreen === undefined) return
@@ -544,13 +579,14 @@ export class ChatSaver {
       if (this.onScreen !== id) {
         this.onScreen = id
         state.seen = state.answered = state.trigger = undefined
+        this.letGo(id)
       }
     } else {
       state.view = view
       state.followed = true
     }
     if (this.off) {
-      this.missed.add(id)
+      this.miss(id, view)
       return
     }
     this.schedule(id, state, view)
@@ -565,7 +601,8 @@ export class ChatSaver {
 
   /** The draft the view asks for, now or in its time. */
   private schedule(id: string, state: ChatState, view: ChatView): void {
-    const every = this.every()
+    // A view that is gone starts no timer.
+    const every = this.stopped ? undefined : this.every()
     const progress =
       view.isRunning && every !== undefined
         ? (progressOf(view.messages) ??
@@ -653,10 +690,12 @@ export class ChatSaver {
     const state = this.chats.get(id)
     if (state) this.stopDraft(state)
     if (this.isHandingOver() || !this.unwritten(id, view)) return Promise.resolve()
-    const own = this.state(id)
+    // With the history off nothing of the chat left is kept.
+    if (this.host.enabled?.() === false) return Promise.resolve()
+    const own = this.state(id, view.messages)
     own.view = view
     if (this.off) {
-      this.missed.add(id)
+      this.miss(id, view)
       return Promise.resolve()
     }
     const kept = this.kept
@@ -679,6 +718,32 @@ export class ChatSaver {
     if (state?.handed?.messages === view.messages) return false
     if (!drafted && unchangedSince(view.messages, base)) return false
     return !view.remote || drafted || ownUnsaved(view.messages, base)
+  }
+
+  /**
+   * What `view` shows (the default: the screen's) is what the store holds: there is nothing of it to
+   * write. For a chat whose messages are given anew - a hidden one the host read again - which
+   * would otherwise be saved a second time, as messages of this window's.
+   */
+  read(view: ChatView = this.host.screen()): void {
+    const id = view.sessionId
+    // Shown from what was not written while frozen (`open`): it still is to be written.
+    if (this.missed.has(id)) return
+    const state = this.state(id)
+    this.stopDraft(state)
+    this.shelved.delete(id)
+    this.deleted.delete(id)
+    if (this.stale === id) this.stale = undefined
+    state.shown += 1
+    state.view = this.host.screen().sessionId === id ? undefined : view
+    state.seen = state.gone = state.written = state.handed = undefined
+    const held = this.kept.get(id)
+    state.base = {
+      store: held && !held.saved ? undefined : this.current,
+      known: new Set(view.messages),
+      // No record says this: what else the store holds is kept by the next save.
+      updatedAt: MERGE,
+    }
   }
 
   /** The host holds the chat `id` (not on screen) no more. */
@@ -709,6 +774,7 @@ export class ChatSaver {
           draftKeys,
           gone,
           createdAt: state.createdAt,
+          was: new WeakRef(base),
         })
       })
     }).catch(() => {})
@@ -721,12 +787,20 @@ export class ChatSaver {
     return this.handingOver !== undefined
   }
 
-  /** Another tab's run of the chat on screen goes on, or ran: read what it saved once it is over. */
+  /**
+   * Another tab's run of the chat on screen goes on, or ran: read what it saved once it is over.
+   *
+   * @internal for the React hook.
+   */
   markStale(id: string): void {
     this.stale = id
   }
 
-  /** The answer of the screen's run is in and the run is not over (`saved` already). */
+  /**
+   * The answer of the screen's run is in and the run is not over (`saved` already).
+   *
+   * @internal for the React hook.
+   */
   get answered(): boolean {
     return answeredHere(this.host.screen())
   }
@@ -747,6 +821,8 @@ export class ChatSaver {
   /**
    * Show a record read or written (the very objects: showing them is no change). `mark`: what the
    * store handed out with it, given back with the next save (`ChatBase.mark`).
+   *
+   * @internal for the React hook.
    */
   show(record: ChatRecord, mark: ChatMark | undefined): void {
     const screen = this.host.screen()
@@ -777,9 +853,14 @@ export class ChatSaver {
       updatedAt: record.updatedAt,
       mark,
     })
+    this.letGo(record.id)
   }
 
-  /** Show a chat whose save failed as this window has it (the stored one is older). */
+  /**
+   * Show a chat whose save failed as this window has it (the stored one is older).
+   *
+   * @internal for the React hook.
+   */
   showHeld({ view, base, saved }: HeldSave): void {
     const screen = this.host.screen()
     if (screen.sessionId !== view.id) void this.leave()
@@ -791,6 +872,19 @@ export class ChatSaver {
     this.hand(screen, { sessionId: view.id, messages: view.messages, totalUsage: view.totalUsage })
     if (base) this.rebase(view.id, { ...base, store: saved ? this.current : undefined })
     else state.base = undefined
+    this.letGo(view.id)
+  }
+
+  /** Show a chat not written while frozen as it was then: what is stored of it is older. */
+  private showMissed({ sessionId: id, messages: then, totalUsage }: ChatView): void {
+    const screen = this.host.screen()
+    void this.leave()
+    const messages = then.map(asLoaded)
+    const state = this.state(id, messages)
+    state.shown += 1
+    state.view = undefined
+    this.hand(screen, { sessionId: id, messages, totalUsage })
+    this.letGo(id)
   }
 
   private hand(screen: ChatView, chat: Parameters<ChatSaverHost['load']>[0]): void {
@@ -803,9 +897,17 @@ export class ChatSaver {
     const state = this.state(id)
     this.shelved.delete(id)
     state.base = base
-    if (this.host.screen().sessionId !== id) return
+    if (this.host.screen().sessionId === id) this.letGo(id)
+  }
+
+  /**
+   * The screen is for `id` now: the chats left for it need no state (what of them is saved is
+   * remembered, `forgetState`). A host whose `screen()` follows `load` later still shows the one
+   * left, which stays until it does.
+   */
+  private letGo(id: string): void {
     for (const [other, left] of this.chats) {
-      if (other !== id && left.base && !left.followed) this.forgetState(other, left)
+      if (other !== id && !left.followed) this.forgetState(other, left)
     }
   }
 
@@ -817,6 +919,11 @@ export class ChatSaver {
     return this.serially(async () => {
       const kept = this.kept
       const store = this.current
+      const missed = this.missed.get(id)
+      if (missed) {
+        if (this.host.screen().sessionId !== id) this.showMissed(missed)
+        return true
+      }
       if (kept.get(id)) {
         // Open already: what shows is what there is to save.
         if (this.host.screen().sessionId === id) return true
@@ -959,6 +1066,8 @@ export class ChatSaver {
    * The chat `id`, if the agent's memory of it may be one of a deleted chat: read or saved in this
    * store, `ran` here or found deleted, and nothing said in it since. An opaque token: it is the
    * same while nothing wrote the chat (`sameSince`).
+   *
+   * @internal for the React hook.
    */
   mayBeGone(id: string, ran: boolean): object | undefined {
     const base = this.chats.get(id)?.base
@@ -967,11 +1076,16 @@ export class ChatSaver {
     return saidSince(messages, base.known) ? undefined : base
   }
 
+  /** @internal for the React hook. */
   sameSince(id: string, token: object): boolean {
-    return this.chats.get(id)?.base === token
+    return (this.chats.get(id)?.base ?? this.shelved.get(id)?.was.deref()) === token
   }
 
-  /** The store that has the chat `id` as this window read or wrote it. */
+  /**
+   * The store that has the chat `id` as this window read or wrote it.
+   *
+   * @internal for the React hook.
+   */
   storedIn(id: string): ChatRecordStore | undefined {
     return this.chats.get(id)?.base?.store
   }
@@ -1042,7 +1156,7 @@ export class ChatSaver {
       const record = await store.get(id)
       if (!record || !record.messages.every(written)) return
       if (this.off) {
-        this.missed.add(id)
+        this.missWrite(id, this.viewOf(id))
         return
       }
       await store.delete(id)
@@ -1063,13 +1177,13 @@ export class ChatSaver {
     const store = this.current
     const kept = this.kept
     if (this.off) {
-      this.missed.add(id)
+      this.missWrite(id, left ?? this.viewOf(id))
       return
     }
     const current = left ?? this.viewOf(id)
     if (!current) return
     if (!left && this.host.screen().sessionId === id && this.isHandingOver()) return
-    const state = this.state(id)
+    const state = this.state(id, current.messages)
     if (state.written === current.messages) return
     const { totalUsage } = current
     let { messages } = current
@@ -1111,7 +1225,7 @@ export class ChatSaver {
       this.took = Date.now() - started
     }
     if (out === FROZEN) {
-      this.missed.add(id)
+      this.missWrite(id, current)
       return
     }
     if (out === GONE && base && state.base === base) state.base = deletedUnder(base, messages)
@@ -1153,7 +1267,7 @@ export class ChatSaver {
     const store = this.current
     const kept = this.kept
     if (this.off) {
-      this.missed.add(id)
+      this.missWrite(id, left ?? this.viewOf(id))
       return
     }
     const current = left ?? this.viewOf(id)
@@ -1163,7 +1277,7 @@ export class ChatSaver {
     const onScreen = !left && this.host.screen().sessionId === id
     const { messages, totalUsage, remote } = current
     if (this.blocked(id, messages)) return
-    const state = this.state(id)
+    const state = this.state(id, messages)
     const base = state.base
     if (base?.gone && !saidSince(messages, base.known)) return
     const loading = onScreen && this.isHandingOver()
@@ -1218,7 +1332,7 @@ export class ChatSaver {
       return
     }
     if (out === FROZEN) {
-      this.missed.add(id)
+      this.missWrite(id, current)
       return
     }
     if (out === SKIPPED) {
@@ -1291,7 +1405,7 @@ export class ChatSaver {
     const held = kept.get(id)
     if (!held) return
     if (this.off) {
-      this.missed.add(id)
+      this.missWrite(id, this.viewOf(id))
       return
     }
     const shown = this.host.screen().sessionId === id
@@ -1328,7 +1442,7 @@ export class ChatSaver {
       return
     }
     if (out === FROZEN) {
-      this.missed.add(id)
+      this.missWrite(id, this.viewOf(id))
       return
     }
     if (out === SKIPPED) return kept.skipped(held, at)

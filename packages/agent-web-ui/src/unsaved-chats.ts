@@ -17,6 +17,8 @@ export interface UnsavedChat {
  * A save that failed: what to write, and over what. `view.messages` are the chat's own message
  * objects, not copies, and nothing limits how many chats are held: each is a chat the person had
  * open in this window.
+ *
+ * @internal
  */
 export interface HeldSave {
   view: ChatRecord
@@ -32,6 +34,8 @@ const NONE: UnsavedChat[] = []
  * What one store could not save, for as long as the window lives. Kept with the STORE object, not
  * with the component that tried: a chat screen that is left and opened again has it still, two
  * views of one store show the same, and another store never sees it.
+ *
+ * @internal
  */
 export class UnsavedChats {
   private readonly dbName: string | undefined
@@ -282,7 +286,11 @@ export class UnsavedChats {
   }
 }
 
-/** Resolves when `promise` settles, or after `ms` - whichever is first. Never rejects. */
+/**
+ * Resolves when `promise` settles, or after `ms` - whichever is first. Never rejects.
+ *
+ * @internal
+ */
 export const within = (promise: Promise<unknown>, ms: number): Promise<void> =>
   new Promise((resolve) => {
     const timer = setTimeout(resolve, ms)
@@ -295,6 +303,7 @@ export const within = (promise: Promise<unknown>, ms: number): Promise<void> =>
 
 const registry = new WeakMap<ChatRecordStore, UnsavedChats>()
 
+/** @internal */
 export const unsavedChatsOf = (store: ChatRecordStore): UnsavedChats => {
   let kept = registry.get(store)
   if (!kept) registry.set(store, (kept = new UnsavedChats(store.dbName)))

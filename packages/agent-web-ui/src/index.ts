@@ -39,8 +39,18 @@ export * from './prompt-arming.js'
 
 // ── Saved conversations, several tabs ────────────────────────────────────────
 export * from './chat-history.js'
-export * from './chat-saver.js'
-export * from './unsaved-chats.js'
+// The one writer of the chats, and what could not be saved.
+export { ChatSaver, saveUnsavedChats, type ChatSaverHost, type ChatView } from './chat-saver.js'
+export {
+  forgetUnsavedChats,
+  watchUnsavedChats,
+  type UnsavedChat,
+  // Not for hosts (`@internal`): the React package's own plumbing.
+  UnsavedChats,
+  unsavedChatsOf,
+  within,
+  type HeldSave,
+} from './unsaved-chats.js'
 export * from './chat-binding.js'
 export * from './util.js'
 export * from './core-later.js'
