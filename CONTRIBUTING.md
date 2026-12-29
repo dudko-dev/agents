@@ -41,6 +41,9 @@ the missing details is always welcome.
 
 By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).
 
+A change of anything a person sees is looked at in the sizes and states of
+[docs/layout-checks.md](docs/layout-checks.md), a phone on its side included.
+
 ## CI
 
 The `CI` workflow has two levels and, in a pull request, two stages; `.github/scripts/ci-scope.mjs`

@@ -1053,103 +1053,117 @@ class _FilesPanelState extends State<FilesPanel> {
     final bar = ChatPanelScope.barOf(context);
     final coarse = ChatPointerScope.coarseOf(context);
     final size = bar ? minTarget : (coarse ? 40.0 : null);
-    return ListenableBuilder(
-      listenable: widget.files,
-      builder: (context, _) {
-        final empty = widget.files.files.isEmpty;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ChatPanelHead(
-              title: l.t('files'),
-              children: [
-                if (widget.allowUpload)
-                  ChatIconButton(
-                    key: const ValueKey('files-add'),
-                    icon: AwrIcons.plus,
-                    size: size,
-                    tooltip: l.t('upload'),
-                    onPressed: () => unawaited(_add()),
+    return LayoutBuilder(
+      builder: (context, box) => ListenableBuilder(
+        listenable: widget.files,
+        builder: (context, _) {
+          // On a low panel (a phone on its side, large text) the words scroll in their share of it:
+          // they never push the list, or themselves, out.
+          Widget words(String text, double size, EdgeInsets padding, double share) =>
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * share),
+                child: SingleChildScrollView(
+                  padding: padding,
+                  child: Text(
+                    text,
+                    style: t.text(size: size, color: t.muted),
                   ),
-                if (widget.showMenu && !empty)
-                  ChatMenuAnchor(
-                    align: ChatMenuAlign.right,
-                    menuKey: const ValueKey('files-menu'),
-                    builder: (context, open, toggle) => ChatIconButton(
-                      key: const ValueKey('files-more'),
-                      icon: AwrIcons.more,
+                ),
+              );
+          final empty = widget.files.files.isEmpty;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ChatPanelHead(
+                title: l.t('files'),
+                children: [
+                  if (widget.allowUpload)
+                    ChatIconButton(
+                      key: const ValueKey('files-add'),
+                      icon: AwrIcons.plus,
                       size: size,
-                      tooltip: l.t('filesMenu'),
-                      onPressed: toggle,
+                      tooltip: l.t('upload'),
+                      onPressed: () => unawaited(_add()),
                     ),
-                    menu: (context, close) => [
-                      ChatMenuItem(
-                        key: const ValueKey('files-download-all'),
-                        leading: const AwrIcon(AwrIcons.download, size: 14),
-                        label: l.t('filesDownloadAll'),
-                        onPressed: () {
-                          close();
-                          unawaited(_downloadAll());
-                        },
+                  if (widget.showMenu && !empty)
+                    ChatMenuAnchor(
+                      align: ChatMenuAlign.right,
+                      menuKey: const ValueKey('files-menu'),
+                      builder: (context, open, toggle) => ChatIconButton(
+                        key: const ValueKey('files-more'),
+                        icon: AwrIcons.more,
+                        size: size,
+                        tooltip: l.t('filesMenu'),
+                        onPressed: toggle,
                       ),
-                      if (widget.allowDelete)
+                      menu: (context, close) => [
                         ChatMenuItem(
-                          key: const ValueKey('files-delete-all-item'),
-                          leading: AwrIcon(AwrIcons.trash, size: 14, color: t.danger),
-                          label: l.t('filesDeleteAll'),
+                          key: const ValueKey('files-download-all'),
+                          leading: const AwrIcon(AwrIcons.download, size: 14),
+                          label: l.t('filesDownloadAll'),
                           onPressed: () {
                             close();
-                            unawaited(_deleteAll());
+                            unawaited(_downloadAll());
                           },
                         ),
-                    ],
+                        if (widget.allowDelete)
+                          ChatMenuItem(
+                            key: const ValueKey('files-delete-all-item'),
+                            leading: AwrIcon(AwrIcons.trash, size: 14, color: t.danger),
+                            label: l.t('filesDeleteAll'),
+                            onPressed: () {
+                              close();
+                              unawaited(_deleteAll());
+                            },
+                          ),
+                      ],
+                    ),
+                  ?widget.headerEnd,
+                ],
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, style: t.text(size: 12, color: t.danger)),
                   ),
-                ?widget.headerEnd,
-              ],
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(_error!, style: t.text(size: 12, color: t.danger)),
                 ),
-              ),
-            if (empty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Text(l.t('filesEmpty'), style: t.text(size: 12, color: t.muted)),
-              ),
-            Expanded(
-              child: FilesList(
-                files: widget.files,
-                view: widget.view ?? _keptHere(),
-                folders: widget.folders,
-                onDelete: widget.allowDelete
-                    ? (path) => unawaited(_deleting(() => widget.files.vfs.delete(path)))
-                    : null,
-                initialPath: widget.initialPath,
-                openRequest: widget.openRequest,
-                preview: (path, onClose, onLoaded) => FilePreview(
-                  key: ValueKey('files-preview-$path'),
+              if (empty)
+                words(
+                  l.t('filesEmpty'),
+                  12,
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  0.4,
+                ),
+              Expanded(
+                child: FilesList(
                   files: widget.files,
-                  path: path,
-                  htmlScripts: widget.htmlScripts,
-                  surfaceFactory: widget.surfaceFactory,
-                  onOpenImage: widget.onOpenImage,
-                  onLoaded: onLoaded,
-                  onClose: onClose,
+                  view: widget.view ?? _keptHere(),
+                  folders: widget.folders,
+                  onDelete: widget.allowDelete
+                      ? (path) => unawaited(_deleting(() => widget.files.vfs.delete(path)))
+                      : null,
+                  initialPath: widget.initialPath,
+                  openRequest: widget.openRequest,
+                  preview: (path, onClose, onLoaded) => FilePreview(
+                    key: ValueKey('files-preview-$path'),
+                    files: widget.files,
+                    path: path,
+                    htmlScripts: widget.htmlScripts,
+                    surfaceFactory: widget.surfaceFactory,
+                    onOpenImage: widget.onOpenImage,
+                    onLoaded: onLoaded,
+                    onClose: onClose,
+                  ),
                 ),
               ),
-            ),
-            if (widget.showNote)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                child: Text(l.t('filesNote'), style: t.text(size: 11, color: t.muted)),
-              ),
-          ],
-        );
-      },
+              if (widget.showNote)
+                words(l.t('filesNote'), 11, const EdgeInsets.fromLTRB(12, 4, 12, 8), 0.25),
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -1,7 +1,7 @@
 // The chat header's row (`.awr-chat__header`): its parts in a line, 8 px apart, the title taking
 // the room left - and, where a phone has no room for all of them, lower-priority parts giving way
 // as the web's do (the title and the host's brand cut with an ellipsis - `min-width: 0`,
-// `text-overflow: ellipsis` -, the conversation's total dropped, as the app does under 360 px).
+// `text-overflow: ellipsis` -, the conversation's total dropped part by part from its end).
 // With room for everything it lays the parts out exactly as a `Row` did.
 
 import 'dart:math' as math;
@@ -26,14 +26,19 @@ enum HeaderFit {
 
 /// A part of [HeaderRow].
 class HeaderPart extends ParentDataWidget<HeaderPartData> {
-  const HeaderPart({super.key, required this.fit, required super.child});
+  const HeaderPart({super.key, required this.fit, this.joined = false, required super.child});
   final HeaderFit fit;
+
+  /// Next to the part before it, without the row's gap: the two read as one line.
+  final bool joined;
 
   @override
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as HeaderPartData;
-    if (data.fit != fit) {
-      data.fit = fit;
+    if (data.fit != fit || data.joined != joined) {
+      data
+        ..fit = fit
+        ..joined = joined;
       renderObject.parent?.markNeedsLayout();
     }
   }
@@ -63,6 +68,7 @@ class HeaderRow extends MultiChildRenderObjectWidget {
 /// [HeaderRow]'s data on a part.
 class HeaderPartData extends ContainerBoxParentData<RenderBox> {
   HeaderFit fit = HeaderFit.fixed;
+  bool joined = false;
   bool shown = true;
 }
 
@@ -86,6 +92,10 @@ class RenderHeaderRow extends RenderBox
     _textDirection = v;
     markNeedsLayout();
   }
+
+  /// The gap before each of [parts] but the first.
+  double _gaps(Iterable<RenderBox> parts) =>
+      _gap * parts.skip(1).where((c) => !_data(c).joined).length;
 
   bool _clipped = false;
 
@@ -123,8 +133,7 @@ class RenderHeaderRow extends RenderBox
     }
     double used() {
       final shown = children.where((c) => _data(c).shown).toList();
-      return shown.fold<double>(0, (sum, c) => sum + natural[c]!) +
-          _gap * math.max(0, shown.length - 1);
+      return shown.fold<double>(0, (sum, c) => sum + natural[c]!) + _gaps(shown);
     }
 
     final width = constraints.hasBoundedWidth ? constraints.maxWidth : used();
@@ -161,6 +170,7 @@ class RenderHeaderRow extends RenderBox
     size = constraints.constrain(Size(width, height));
     _clipped = used() > size.width + 0.5;
     var x = 0.0;
+    var first = true;
     final rtl = _textDirection == TextDirection.rtl;
     for (final c in children) {
       final d = _data(c);
@@ -169,9 +179,11 @@ class RenderHeaderRow extends RenderBox
         continue;
       }
       final w = natural[c]!;
+      if (!first && !d.joined) x += _gap;
+      first = false;
       final dy = (size.height - c.size.height) / 2;
       d.offset = Offset(rtl ? size.width - x - w : x, dy);
-      x += w + _gap;
+      x += w;
     }
   }
 
@@ -182,8 +194,7 @@ class RenderHeaderRow extends RenderBox
   @override
   double computeMaxIntrinsicWidth(double height) {
     final children = _children;
-    return children.fold<double>(0, (s, c) => s + c.getMaxIntrinsicWidth(height)) +
-        _gap * math.max(0, children.length - 1);
+    return children.fold<double>(0, (s, c) => s + c.getMaxIntrinsicWidth(height)) + _gaps(children);
   }
 
   @override
@@ -205,7 +216,7 @@ class RenderHeaderRow extends RenderBox
       height = math.max(height, s.height);
       if (_data(c).fit != HeaderFit.fill) width += s.width;
     }
-    width += _gap * math.max(0, children.length - 1);
+    width += _gaps(children);
     return constraints.constrain(
       Size(constraints.hasBoundedWidth ? constraints.maxWidth : width, height),
     );

@@ -87,7 +87,7 @@ export 'src/widgets/media.dart';
 export 'src/widgets/messages.dart';
 export 'src/widgets/notebook.dart';
 export 'src/widgets/page_context_chip.dart';
-export 'src/widgets/parts.dart';
+export 'src/widgets/parts.dart' hide UsagePart, usageParts;
 export 'src/widgets/prompts.dart';
 export 'src/widgets/steps.dart';
 export 'src/widgets/subagents.dart';
