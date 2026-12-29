@@ -118,7 +118,12 @@ export const TOKEN_GROUPS: TokenGroup[] = [
         step: 0.05,
       },
       px('--awr-sidebar-width', 'Saved chats panel', 180, 360, 10),
+      px('--awr-sidebar-min-width', 'Saved chats panel: narrowest', 160, 320, 10),
+      px('--awr-sidebar-max-width', 'Saved chats panel: widest', 240, 640, 10),
       px('--awr-files-width', 'Files panel', 220, 420, 10),
+      px('--awr-files-min-width', 'Files panel: narrowest', 200, 360, 10),
+      px('--awr-files-max-width', 'Files panel: widest', 320, 800, 10),
+      px('--awr-chat-min-width', 'Chat column: narrowest beside the panels', 280, 560, 10),
     ],
   },
   {
@@ -212,6 +217,7 @@ export const TOKENS_WITHOUT_CONTROL: Record<string, string> = {
   '--awr-glass-surface-strong': 'a surface on a surface: --awr-glass-fill-strong',
   '--awr-glass-filter': 'built from --awr-glass-blur and --awr-glass-saturate',
   '--awr-glass-ring': 'the edge: --awr-glass-edge (the strong line with more contrast)',
+  '--awr-motion-travel': 'set by the motion mode: 0 with reduced motion, where only fades are left',
 }
 
 export const ALL_TOKEN_CONTROLS: TokenControl[] = TOKEN_GROUPS.flatMap((g) => g.tokens)
