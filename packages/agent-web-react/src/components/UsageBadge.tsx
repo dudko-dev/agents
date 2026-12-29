@@ -50,13 +50,28 @@ export const UsageBadge = ({
   ]
     .filter(Boolean)
     .join(' · ')
+  // The parts after the tokens, each one whole: a header without room for all of them leaves out
+  // the last ones (styles.css), never half a word. The full line is in the tooltip.
+  const rest = compact
+    ? []
+    : [
+        reasoning > 0 && `${formatTokens(reasoning)} think`,
+        cached > 0 && `${formatTokens(cached)} cached`,
+        mediaText,
+        decisions > 0 && L.usageDecisions(decisions),
+      ].filter((part): part is string => Boolean(part))
   return (
     <span className={['awr-usage', className].filter(Boolean).join(' ')} title={title}>
-      {formatTokens(usage.inputTokens)}↑ {formatTokens(usage.outputTokens)}↓
-      {!compact && reasoning > 0 && ` · ${formatTokens(reasoning)} think`}
-      {!compact && cached > 0 && ` · ${formatTokens(cached)} cached`}
-      {!compact && mediaText && ` · ${mediaText}`}
-      {!compact && decisions > 0 && ` · ${L.usageDecisions(decisions)}`}
+      <span className="awr-usage__tokens">
+        {formatTokens(usage.inputTokens)}↑ {formatTokens(usage.outputTokens)}↓
+      </span>
+      {rest.length > 0 && (
+        <span className="awr-usage__rest">
+          {rest.map((part, i) => (
+            <span key={i} className="awr-usage__part">{` · ${part}`}</span>
+          ))}
+        </span>
+      )}
     </span>
   )
 }
