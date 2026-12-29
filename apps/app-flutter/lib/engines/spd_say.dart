@@ -1,5 +1,5 @@
 // ENGINE ADAPTER (the demo's, not the package's): read aloud with the device's voices on LINUX,
-// where `flutter_tts` has nothing - through speech-dispatcher's `spd-say`, a separate program the
+// where `dudko_agent_flutter_tts` has nothing - through speech-dispatcher's `spd-say`, a separate program the
 // person installs (or their distribution ships), run with `Process` and never linked: nothing of
 // it is in the app. Not there (`spd-say` not on PATH): no device voices, and Settings → Voice says
 // so and offers a provider's voice.
