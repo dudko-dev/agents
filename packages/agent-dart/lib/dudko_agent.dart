@@ -159,6 +159,7 @@ export 'src/subagent/tool.dart'
 export 'src/thinking.dart';
 export 'src/tiers.dart' hide beginWrite, failedStepNote;
 export 'src/tools/approval.dart';
+export 'src/tools/consent_mark.dart' show ToolChangeValue, ToolChangeView, ToolChangeLine;
 export 'src/tools/ask_user.dart';
 export 'src/tools/egress.dart';
 export 'src/tools/mode.dart';

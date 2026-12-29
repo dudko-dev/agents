@@ -12,6 +12,7 @@ import '../llm/model.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../util.dart';
+import 'consent_mark.dart';
 import 'schema.dart';
 
 /// What `execute` is given beside the input.
@@ -56,6 +57,8 @@ class AgentTool {
     this.codeExecution = false,
     this.rawInput = false,
     this.origin,
+    this.mainRunOnly = false,
+    this.consentEveryTime,
   }) : inputSchema = inputSchema ?? const {'type': 'object', 'properties': {}};
 
   final String? description;
@@ -82,6 +85,14 @@ class AgentTool {
   /// mounted from - the TypeScript core's symbol mark). A copy keeps it.
   Object? origin;
 
+  /// The tool is the main run's alone (`markMainRunOnly`): no helper, subagent or graph node
+  /// gets it. A copy keeps it.
+  bool mainRunOnly;
+
+  /// The tool changes the app itself (`withConsentEveryTime`): asked every time, and applied only
+  /// by the agent's gate. A copy keeps it.
+  ConsentEveryTime? consentEveryTime;
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,
@@ -96,6 +107,8 @@ class AgentTool {
     codeExecution: codeExecution,
     rawInput: rawInput,
     origin: origin,
+    mainRunOnly: mainRunOnly,
+    consentEveryTime: consentEveryTime,
   );
 }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **The agent sets up its own app**, as the browser core's `host-settings` does:
+  `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
+  `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a
+  host declares. Every change is asked, whatever the approval mode, a rule or "always allow" say;
+  helpers, subagents and graph nodes do not get the tools.
+  `ToolApprovalRequest.change` and `tool.approval-requested`'s `change` (`ToolChangeView`) say what
+  would change. `decideToolPermission(everyTime:)`, `AgentTool.mainRunOnly`,
+  `AgentTool.consentEveryTime`.
+
 ## 0.3.3
 
 _2026-12-27_

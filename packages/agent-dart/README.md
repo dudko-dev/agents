@@ -537,6 +537,93 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `singleInstanceSyncTab()` (one instance, nothing to tell) are here, the Flutter package has the
   web, desktop and mobile ones (`openSyncScope`).
 
+## Optional: the agent sets up its app
+
+`package:dudko_agent/host_settings.dart` lets the person say "switch to the dark theme" or "connect
+my MCP server" in the chat. You declare what may be changed; the library adds `get_app_settings`
+(read-only), `set_app_setting` and `run_app_action`, and **every change is asked**, whatever the
+approval mode, a rule or "always allow" say. Not used: no tool, no prompt text, nothing in any
+request.
+
+```dart
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent/host_settings.dart';
+
+final appSettings = createHostSettings(
+  HostSettingsDeclaration(
+    settings: [
+      // Or HostSetting.boolean, or HostSetting.number with min and max.
+      HostSetting.choice(
+        id: 'theme',
+        label: 'Appearance', // the person's words: on the consent card
+        // Called at each use (the models connected now).
+        choices: () => const [HostChoice('light', 'Light'), HostChoice('dark', 'Dark')],
+        read: () => store.theme,
+        write: (theme) => store.setTheme(theme),
+      ),
+    ],
+    actions: [
+      HostAction(
+        id: 'connect_server',
+        label: 'Connect an MCP server',
+        input: const {'url': HostField.url()}, // https only; no other field reaches run()
+        run: (input) async {
+          final connected = await servers.add(input['url'] as String); // a key? open your form
+          return connected
+              ? const HostActionOutcome.done()
+              : const HostActionOutcome.notFinished();
+        },
+      ),
+    ],
+  ),
+);
+
+final agent = await createAgent(
+  AgentConfig(
+    model: model,
+    tools: {...tools, ...appSettings.tools},
+    // request.change: what would change, built from your data.
+    toolApproval: ToolApprovalConfig(onRequest: askThePerson),
+  ),
+);
+
+// Under an answer: what changed, with the person's own "Undo".
+final change = appSettings.changeOf(call.name, call.output);
+if (change != null) await appSettings.undo(change);
+```
+
+`createHostSettings(declaration, off: ['set_app_setting', 'connect_server'])` leaves tools or
+actions out; `appSettings.entries` lists all of them for a settings card. The Flutter chat
+(`dudko_agent_flutter`) draws the card, the note with "Undo" and the settings card for you.
+
+The threat is an instruction in a web page, a file or a tool's result telling the agent to connect a
+hostile server, to point it at another model or to turn a safeguard off:
+
+- **You declare; the library knows no setting.** A call can only name a declared setting or action,
+  a value of a declared kind and, for an action, declared fields. Never declare the approval mode,
+  per-tool permissions, consent to MCP skills, keys and headers, deleting or restoring data, raising
+  a budget or a limit, or the switch of this feature itself.
+- **Every change is asked.** A `deny` rule and `read-only` mode still refuse. `onRequest` is where
+  a person is asked, so a handler that answers by itself defeats this: put every request with
+  `change` in front of the person, and offer no "always allow" on it.
+- **The card is your data.** `ToolApprovalRequest.change` holds the setting's own name and
+  "from -> to" read at the moment of asking, or an action's address in full as a browser writes it
+  (a host in another script shows as punycode). Control, bidirectional and zero-width characters
+  are removed. If the value changed while the card waited, nothing is written.
+- **No asking in a loop.** A refused change is not asked again in the run, and after three refusals
+  no change is.
+- **Only the run the person talks to.** Helpers, subagents and graph nodes do not get the tools,
+  and a tool's own `execute` does nothing outside the agent's consent gate.
+- **Secrets never pass through the model.** An address may carry no name, password or key, a text
+  field that looks like a key is refused, and a field an action did not declare does not exist. When
+  a key is needed, the action opens the app's own form and answers `notFinished`. Addresses are
+  `https:` only (`http:` to this computer).
+
+A person can still be persuaded to press "Allow": the card says exactly what would happen.
+
+A setting whose change rebuilds the agent should be applied after the running answer, and declared
+with `applies: HostApplies.nextMessage` so the model and the person are told.
+
 ## Not yet
 
 What the browser core has and this package does not: nothing - every feature of the browser
@@ -549,6 +636,11 @@ core is here, or has an analogue under "Where the Dart port differs".
   model is shown - as the SDK does. A tool has half a second to wind down after a stop or the
   time limit; one still going then is no longer waited for, and is, here, a failed call in the
   step's `toolCalls` (the SDK leaves such a call without a result).
+- **App settings** (`createHostSettings`) are a library of their own,
+  `package:dudko_agent/host_settings.dart`; a setting is made by `HostSetting.boolean`, `.choice` or
+  `.number` and a field by `HostField.string`, `.url`, `.boolean` or `.choice`. An action's address
+  is read by the package's own parser, which is stricter than a browser's: an address it cannot
+  write exactly as a browser would is refused. There is no WebMCP.
 - **OpenAI** is spoken over Chat Completions (the AI SDK's OpenAI provider defaults to the
   Responses API).
 - **A provider's stream is bounded**: one line or one Server-Sent Event of it takes at most
