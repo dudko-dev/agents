@@ -5,6 +5,18 @@ import {
   type McpSkillConsentView,
   type McpSkillGrants,
 } from '../mcp/skills.js'
+import type { ToolChangeView } from './consent-mark.js'
+
+export {
+  consentEveryTimeOf,
+  markMainRunOnly,
+  withConsentEveryTime,
+  withoutMainRunTools,
+  type ConsentEveryTime,
+  type ConsentPrepared,
+  type ToolChangeValue,
+  type ToolChangeView,
+} from './consent-mark.js'
 
 /**
  * Tool consent. Every tool call passes a gate that decides allow / ask / deny:
@@ -79,6 +91,13 @@ export interface ToolApprovalRequest {
    * place of the raw input. Cleaned of control characters, capped.
    */
   summary?: string
+  /**
+   * Set for a tool that changes the app itself (`createHostSettings`): what would change, built
+   * from the host's own data at the moment of asking - never from the model's words. Show it in
+   * place of the input, and offer no "always allow": such a call is asked EVERY time, whatever
+   * the mode, a rule or `remember` say, so your handler must put it to a person.
+   */
+  change?: ToolChangeView
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -272,8 +291,9 @@ export const matchRule = (
  * 3. a remembered "always allow" (the model's for the agent's life, an app's by `appGrantKey`);
  * 4. the mode's default.
  *
- * Then one rule that only ever tightens: a call that runs code (`codeExecution`) while the run
- * acts on an MCP server's skill (`mcpSkills`) is asked when it would have been allowed - by the
+ * Then two rules that only ever tighten: a tool that changes the app itself (`everyTime`, the
+ * tools of `createHostSettings`), and a call that runs code (`codeExecution`) while the run acts
+ * on an MCP server's skill (`mcpSkills`), are asked when they would have been allowed - by the
  * mode, a rule or an "always allow" alike. A deny stays a deny. The same order for the model's
  * calls, a helper's and an app's (`Agent.approveAppToolCall`).
  */
@@ -285,9 +305,11 @@ export const decideToolPermission = (opts: {
   remembered?: ReadonlySet<string>
   codeExecution?: boolean
   mcpSkills?: readonly string[]
+  everyTime?: boolean
 }): ToolPermission => {
   const permission = decideByPolicy(opts)
-  return permission === 'allow' && opts.codeExecution && opts.mcpSkills?.length ? 'ask' : permission
+  if (permission !== 'allow') return permission
+  return opts.everyTime || (opts.codeExecution && opts.mcpSkills?.length) ? 'ask' : permission
 }
 
 const decideByPolicy = (opts: {
@@ -391,11 +413,15 @@ export const gateToolCall = async (
     toolCallId?: string
     /** The tool's approval summary (`withApprovalSummary`). */
     summarize?: ApprovalSummarizer
+    /** Asked every time (`withConsentEveryTime`): no rule and no "always allow" answers it. */
+    everyTime?: boolean
+    /** What the call would change, for the card (with `everyTime`). */
+    change?: ToolChangeView
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
 ): Promise<void> => {
-  const { codeExecution, mcpSkills: acting, summarize, ...shown } = call
+  const { codeExecution, mcpSkills: acting, summarize, everyTime, ...shown } = call
   const permission = decideToolPermission({
     toolName: call.toolName,
     readOnly: call.readOnly,
@@ -404,6 +430,7 @@ export const gateToolCall = async (
     remembered: state.remembered,
     ...(codeExecution ? { codeExecution } : {}),
     ...(acting?.length ? { mcpSkills: acting } : {}),
+    ...(everyTime ? { everyTime } : {}),
   })
   if (permission === 'allow') return
   // Asked only because the run acts on an MCP server's skill: the request says which.

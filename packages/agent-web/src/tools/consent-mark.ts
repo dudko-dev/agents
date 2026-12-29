@@ -1,0 +1,86 @@
+/**
+ * The marks of the app's own tools (`createHostSettings`). One that changes the app is asked every
+ * time, whatever the mode, a rule or an "always allow" says (`decideToolPermission`); none of them
+ * goes to a helper, a subagent or a page. A module of its own with no imports: the entries that
+ * only need to leave such tools out do not pull in the agent.
+ */
+
+/** One value of a setting on a consent card: as stored, and in the person's words. */
+export interface ToolChangeValue {
+  value: string | number | boolean
+  /** The host's words for it. Absent for a plain on / off: the UI says that itself. */
+  text?: string
+}
+
+/** What a call would change (see `ToolApprovalRequest.change`). Every string is plain text. */
+export interface ToolChangeView {
+  kind: 'setting' | 'action'
+  /** The setting's or the action's id. */
+  id: string
+  /** The host's own name of it. */
+  label: string
+  /** A setting: what it is now. */
+  from?: ToolChangeValue
+  /** A setting: what it would be. */
+  to?: ToolChangeValue
+  /** An action: what it would use, line by line. */
+  lines?: { label: string; value: string }[]
+  /**
+   * An address the action would reach, in full, as `new URL` writes it (a host in other scripts
+   * than Latin as punycode).
+   */
+  url?: string
+  /** The host's warning, e.g. that the change costs money. */
+  note?: string
+}
+
+/**
+ * How a tool that is asked every time runs (internal; `createHostSettings` builds them). The
+ * agent's gate is the only way to run one: its own `execute` does nothing.
+ */
+export interface ConsentEveryTime {
+  /** Before anyone is asked: check the call against the host's data. */
+  prepare: (input: unknown) => ConsentPrepared | Promise<ConsentPrepared>
+}
+
+export type ConsentPrepared =
+  /** Nothing to ask (no such setting, already so, not allowed): the call's result as it is. */
+  | { answer: unknown }
+  | {
+      change: ToolChangeView
+      /** The identity of this change: a refusal of it is remembered for the run. */
+      key: string
+      /** Once a person allowed it. Returns the call's result. */
+      apply: () => unknown
+    }
+
+/** Mark a tool as the main run's alone: see {@link withoutMainRunTools}. Returns it. */
+export const markMainRunOnly = <T extends object>(tool: T): T => {
+  ;(tool as { mainRunOnly?: boolean }).mainRunOnly = true
+  return tool
+}
+
+/** Mark a tool as asked every time (see {@link ConsentEveryTime}). Returns it. */
+export const withConsentEveryTime = <T extends object>(tool: T, consent: ConsentEveryTime): T => {
+  ;(tool as { consentEveryTime?: ConsentEveryTime }).consentEveryTime = consent
+  return tool
+}
+
+export const consentEveryTimeOf = (tool: unknown): ConsentEveryTime | undefined => {
+  const c = (tool as { consentEveryTime?: ConsentEveryTime } | undefined)?.consentEveryTime
+  return typeof c?.prepare === 'function' ? c : undefined
+}
+
+/**
+ * The tools a helper, a subagent, a graph's node or a page (WebMCP) may get: all but the app's
+ * own (`markMainRunOnly`) and those asked every time. Only the run the person talks to reads and
+ * changes the app.
+ */
+export const withoutMainRunTools = <T extends Record<string, unknown>>(tools: T): T =>
+  Object.fromEntries(
+    Object.entries(tools).filter(
+      ([, t]) =>
+        consentEveryTimeOf(t) === undefined &&
+        (t as { mainRunOnly?: boolean }).mainRunOnly !== true,
+    ),
+  ) as T
