@@ -905,17 +905,24 @@ impl Process {
     }
 }
 
-/// Whether this process holds a lock on the file, as the kernel lists them.
+/// Whether this process holds a lock on the file, as the kernel lists them by descriptor.
+/// (`/proc/locks` is read in parts: a lock let go meanwhile, on any file of the machine, can hide
+/// one that is held.)
 #[cfg(target_os = "linux")]
 fn locked_by_this_process(path: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let inode = format!(":{}", std::fs::metadata(path).unwrap().ino());
-    let pid = std::process::id().to_string();
-    std::fs::read_to_string("/proc/locks")
+    let file = std::fs::metadata(path).unwrap();
+    std::fs::read_dir("/proc/self/fd")
         .unwrap()
-        .lines()
-        .map(|line| line.split_whitespace().collect::<Vec<_>>())
-        .any(|field| field.len() > 5 && field[4] == pid && field[5].ends_with(&inode))
+        .flatten()
+        .filter(|fd| {
+            std::fs::metadata(fd.path())
+                .is_ok_and(|open| (open.dev(), open.ino()) == (file.dev(), file.ino()))
+        })
+        .filter_map(|fd| {
+            std::fs::read_to_string(Path::new("/proc/self/fdinfo").join(fd.file_name())).ok()
+        })
+        .any(|info| info.lines().any(|line| line.starts_with("lock:")))
 }
 
 /// Closing any descriptor of a file drops every POSIX lock the process holds on it: an opening
