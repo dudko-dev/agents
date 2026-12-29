@@ -2357,6 +2357,9 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius);
   color: var(--awr-fg);
 }
 .awr-hostsettings__head {

@@ -23,6 +23,7 @@ export const SelfSettingsCard = ({ self }: { self: SelfCardProps }) => {
   return (
     <div className="awr-theme">
       <HostSettingsCard
+        className="card"
         entries={selfEntries(t)}
         enabled={self.enabled}
         onEnabledChange={self.onEnabled}
