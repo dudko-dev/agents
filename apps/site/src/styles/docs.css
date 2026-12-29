@@ -67,12 +67,6 @@ starlight-theme-select {
   word-break: normal;
   hyphens: manual;
 }
-/* On a phone three columns fit without scrolling the table. */
-@media (max-width: 30rem) {
-  .sl-markdown-content :is(th, td) {
-    min-width: 6rem;
-  }
-}
 /* Inline code in a cell breaks only where its text has a break (a space, a hyphen, a slash):
    never inside an identifier. */
 .sl-markdown-content :is(th, td) code {
