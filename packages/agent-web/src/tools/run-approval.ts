@@ -120,11 +120,13 @@ export const createRunApprovals = (agent: ApprovalState) => {
       const going = live.filter((r) => r.started)
       // With no run named: the one that is going - none going, the one waiting to - if just one.
       const only = going.length ? going : live
-      const given = to
-        ? [...runs].filter((r) => to.runId !== undefined && r.runId === to.runId)
-        : only.length === 1
+      // Only `undefined` is "no options": a `null` from untyped JavaScript loosens nothing.
+      const unnamed = to === undefined
+      const given = unnamed
+        ? only.length === 1
           ? only
           : []
+        : [...runs].filter((r) => to?.runId !== undefined && r.runId === to.runId)
       // What the choice is compared with: the agent's mode, or where it was made if stricter.
       const before = given.reduce(
         (b, r) => ({
@@ -133,7 +135,7 @@ export const createRunApprovals = (agent: ApprovalState) => {
         }),
         own,
       )
-      own = to ? tighten(own, before, next) : both(next)
+      own = unnamed ? both(next) : tighten(own, before, next)
       agent.mode = own.write
       for (const run of runs) {
         run.modes = given.includes(run) ? both(next) : tighten(run.modes, before, next)

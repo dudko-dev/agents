@@ -317,6 +317,20 @@ test('a chat with no run: a looser mode chosen in it loosens nothing', async () 
   assert.deepEqual(askedOf(c.events), [])
 })
 
+test('... and `null`, which untyped JavaScript can pass, counts as options given', async () => {
+  const { agent, inGate, open } = await gated('ask-writes', 1)
+  const a = run(agent, '[[A]] write', { runId: 'run-a' })
+  await inGate()
+  // With no second argument this would loosen the one run there is, and the agent's mode.
+  agent.setToolApprovalMode('autopilot', null as never)
+  assert.equal(agent.toolApprovalMode, 'ask-writes')
+  open()
+  await a.done
+  assert.deepEqual(askedOf(a.events), ['write'])
+  agent.setToolApprovalMode('read-only', null as never)
+  assert.equal(agent.toolApprovalMode, 'read-only')
+})
+
 test("... so one chat's stricter choice outlives another, with no run, choosing autopilot", async () => {
   const { agent, inGate, open } = await gated('ask-writes', 1)
   const first = run(agent, '[[B]] write', { runId: 'run-b1', sessionId: 'b' })

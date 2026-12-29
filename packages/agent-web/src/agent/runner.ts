@@ -320,12 +320,12 @@ export interface RunOptions {
   /**
    * This run's consent mode, its own: in place of the agent's, and without changing the agent's.
    * A STRICTER `setToolApprovalMode` chosen while the run waits or goes applies to it too; a
-   * looser one only when it names this run, or names none and there is no other run. Without
-   * it, the run begins with the agent's mode (`toolApprovalMode`) as it was when the run was
-   * asked for, under the same rule; a host that answers several chats passes its chat's mode on
-   * every run. Its helpers are gated as it is; a subagent the host defined keeps its own config
-   * (the host tools given to it go through this run's gate). Applies on resume too (it is not
-   * part of the checkpoint).
+   * looser one only when it names this run, or is made with no `options` at all while this is
+   * the one run there is. Without it, the run begins with the agent's mode (`toolApprovalMode`)
+   * as it was when the run was asked for, under the same rule; a host that answers several chats
+   * passes its chat's mode on every run. Its helpers are gated as it is; a subagent the host
+   * defined keeps its own config (the host tools given to it go through this run's gate). Applies
+   * on resume too (it is not part of the checkpoint).
    */
   toolApprovalMode?: ToolApprovalMode
 }

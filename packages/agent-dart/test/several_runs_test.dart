@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent/host_settings.dart';
 import 'package:test/test.dart';
 
 import 'helpers/mcp_servers.dart';
@@ -189,6 +190,78 @@ class _Gated {
       ),
     );
     return _Gated._(agent, all.future, open, written);
+  }
+}
+
+/// The changes to the app a run's events say were asked about: the tool and the setting.
+List<List<Object?>> _changes(List<AgentEvent> events) => [
+  for (final e in _flatten(events))
+    if (e['type'] == 'tool.approval-requested') [e['name'], (e['change'] as Map?)?['id']],
+];
+
+/// An app with two settings (`createHostSettings`); a run waits in `gate`, then changes the one
+/// of its mark.
+class _App {
+  _App._(this.agent, this.inGate, this._open, this.requests, this.state);
+  final Agent agent;
+
+  /// Completes once every run is waiting in `gate`.
+  final Future<void> inGate;
+  final Completer<void> _open;
+  final List<ToolApprovalRequest> requests;
+  final Map<String, bool> state;
+
+  void open() => _open.complete();
+
+  static Future<_App> make(ToolApprovalMode mode, int runs) async {
+    final state = {'search': false, 'sound': false};
+    final host = createHostSettings(
+      HostSettingsDeclaration(
+        settings: [
+          for (final id in ['search', 'sound'])
+            HostSetting.boolean(
+              id: id,
+              label: id,
+              read: () => state[id]!,
+              write: (v) => state[id] = v,
+            ),
+        ],
+      ),
+    );
+    final open = Completer<void>();
+    final all = Completer<void>();
+    var waiting = 0;
+    final requests = <ToolApprovalRequest>[];
+    List<List<(String, Map<String, Object?>)>> change(String setting) => [
+      [('gate', <String, Object?>{})],
+      [
+        ('set_app_setting', <String, Object?>{'setting': setting, 'value': 'on'}),
+      ],
+    ];
+    final agent = await createAgent(
+      AgentConfig(
+        model: _scripted({'[[A]]': change('search'), '[[B]]': change('sound')}),
+        toolMode: 'native',
+        logLevel: 'silent',
+        tools: {
+          'gate': _tool(readOnly: true, (_) async {
+            waiting += 1;
+            if (waiting == runs) all.complete();
+            await open.future;
+            return 'ok';
+          }),
+          ...host.tools,
+        },
+        toolApproval: ToolApprovalConfig(
+          mode: mode,
+          onRequest: (request, _) {
+            requests.add(request);
+            return const ToolApprovalDecision(true);
+          },
+        ),
+      ),
+    );
+    return _App._(agent, all.future, open, requests, state);
   }
 }
 
@@ -805,6 +878,57 @@ void main() {
       await expectLater(_appAsked(g.agent), refused);
       g.agent.setToolApprovalMode(ToolApprovalMode.autopilot);
       expect(await _appAsked(g.agent), isEmpty);
+    });
+
+    test(
+      'a change to the app is asked in a run in autopilot, its own mode or a named choice',
+      () async {
+        // The agent refuses every write: each run is let through only by the mode that is its own.
+        final app = await _App.make(ToolApprovalMode.readOnly, 2);
+        final a = _run(
+          app.agent,
+          '[[A]] change',
+          runId: 'run-a',
+          sessionId: 'a',
+          mode: ToolApprovalMode.autopilot,
+        );
+        final b = _run(app.agent, '[[B]] change', runId: 'run-b', sessionId: 'b');
+        await app.inGate;
+        app.agent.setToolApprovalMode(ToolApprovalMode.autopilot, forRun: (runId: 'run-b'));
+        app.open();
+        await Future.wait([a.done, b.done]);
+        expect(_changes(a.events), [
+          ['set_app_setting', 'search'],
+        ]);
+        expect(_changes(b.events), [
+          ['set_app_setting', 'sound'],
+        ]);
+        expect([for (final r in app.requests) r.change?.id]..sort(), ['search', 'sound']);
+        expect(app.state, {'search': true, 'sound': true});
+      },
+    );
+
+    test('... and refused without a question in a run in read-only', () async {
+      const refusal = ['set_app_setting: the agent is in read-only mode'];
+      final own = await _App.make(ToolApprovalMode.autopilot, 1);
+      own.open();
+      final a = _run(own.agent, '[[A]] change', runId: 'run-a', mode: ToolApprovalMode.readOnly);
+      await a.done;
+      expect(_refused(a.events), refusal);
+
+      final named = await _App.make(ToolApprovalMode.autopilot, 1);
+      final b = _run(named.agent, '[[B]] change', runId: 'run-b');
+      await named.inGate;
+      named.agent.setToolApprovalMode(ToolApprovalMode.readOnly, forRun: (runId: 'run-b'));
+      named.open();
+      await b.done;
+      expect(_refused(b.events), refusal);
+
+      for (final app in [own, named]) {
+        expect(app.requests, isEmpty);
+        expect(app.state, {'search': false, 'sound': false});
+      }
+      expect([..._changes(a.events), ..._changes(b.events)], isEmpty);
     });
 
     test("a helper is asked as its own run is, not as the agent's last choice says", () async {

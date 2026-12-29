@@ -303,7 +303,7 @@ ToolExecute _consented(
   final permission = decideToolPermission(
     toolName: name,
     readOnly: readOnly,
-    mode: o.approval.mode,
+    mode: o.approval.modeFor(readOnly),
     rules: o.approval.config.rules,
     remembered: o.approval.remembered,
     everyTime: true,
