@@ -454,8 +454,7 @@ const pl: Catalog = {
   'voice.sttModel': 'Model mowy na tekst',
   'voice.sttSends':
     'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
-  'voice.sttCostOpenai':
-    'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.003 (gpt-4o-mini-transcribe) do $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rozlicza dźwięk jako tokeny wejściowe modelu (ok. 25 na sekundę); darmowy klucz ma dzienny limit.',
   'voice.sttCostOpenrouter':
@@ -514,6 +513,8 @@ const pl: Catalog = {
   'voice.ttsCostLocal': 'Za darmo: czyta Twój własny serwer.',
   'voice.readFallback':
     'Twój serwer nie odpowiedział, więc ta odpowiedź jest czytana głosem tego urządzenia.',
+  'voice.readReplaced':
+    '{provider} nie ma teraz dostępnego głosu, więc ta odpowiedź jest czytana innym głosem.',
   'voice.readFailed': 'Czytanie na głos nie zadziałało: {reason}',
   'voice.notTranscript':
     'Model nie odpowiedział transkrypcją tego, co zostało powiedziane: wybierz inny model mowy na tekst w Ustawienia → Głos.',

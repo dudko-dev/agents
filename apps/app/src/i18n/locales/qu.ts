@@ -455,8 +455,7 @@ const qu: Catalog = {
   'voice.sttModel': 'Rimay qillqaman modelo',
   'voice.sttSends':
     'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
-  'voice.sttCostOpenai':
-    'OpenAI sapa minuto audiomanta cobran: yaqa $0.003 (gpt-4o-mini-transcribe) $0.006 kama (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran: yaqa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
   'voice.sttCostOpenrouter':
@@ -515,6 +514,8 @@ const qu: Catalog = {
   'voice.ttsCostLocal': 'Mana qullqiyuq: servidorniyki kikin ñawinchan.',
   'voice.readFallback':
     'Servidorniyki mana kutichirqanchu, chayrayku kay kutichiyqa kay aparatoq kunkanwan ñawinchakun.',
+  'voice.readReplaced':
+    '{provider} kunan mana kunkayuqchu, chayrayku kay kutichiyqa huk kunkawan ñawinchakun.',
   'voice.readFailed': 'Kunkawan ñawinchay mana llamk’anchu: {reason}',
   'voice.notTranscript':
     'Modeloqa manam rimasqapa qillqasqanwan kutichirqanchu: Kamachinakuna → Kunka nisqapi huk rimaymanta qillqaman modelota akllay.',

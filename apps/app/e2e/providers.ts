@@ -448,7 +448,14 @@ export const mockGemini = async (
 export const mockOpenAIAudio = async (
   page: Page,
   transcribe: (call: TranscriptionCall) => string = () => '(heard)',
+  /** A model OpenAI no longer serves: asked for, it answers 404 `model_not_found`. */
+  gone: (model: string) => boolean = () => false,
 ) => {
+  const refusal = (model: string) =>
+    json(
+      { error: { message: `The model ${model} has been deprecated`, code: 'model_not_found' } },
+      404,
+    )
   const transcriptions: TranscriptionCall[] = []
   const speeches: SpeechCall[] = []
   const raw: string[] = []
@@ -473,6 +480,7 @@ export const mockOpenAIAudio = async (
         key,
       }
       transcriptions.push(call)
+      if (gone(call.model)) return route.fulfill(refusal(call.model))
       return route.fulfill(
         json({ text: transcribe(call), usage: { type: 'duration', seconds: 2 } }),
       )
@@ -486,6 +494,7 @@ export const mockOpenAIAudio = async (
         voice: body.voice ?? '',
         key,
       })
+      if (gone(body.model ?? '')) return route.fulfill(refusal(body.model ?? ''))
       return route.fulfill({
         status: 200,
         headers: { 'content-type': 'audio/wav', ...CORS },
