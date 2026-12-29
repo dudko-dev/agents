@@ -560,6 +560,29 @@ export const flutterSettings = (
   const enabled = Array.isArray(s.enabledSkills) ? (s.enabledSkills as string[]) : undefined
   out.skillsOff = enabled ? skillNames.filter((n) => !enabled.includes(n)) : []
   out.roles = roles
+  // The role choices (its `modelRoles`, from version 0.0.8): of the providers that are here.
+  if (isRecord(s.modelRoles)) {
+    const { roles: tiers, across, chat } = s.modelRoles
+    const choice = (v: unknown): { provider: string; id: string } | undefined => {
+      if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string')
+        return undefined
+      const { provider, id } = v
+      const here =
+        CLOUD.includes(provider) ||
+        (provider === GATEWAY && !!notes.gateway) ||
+        servers.some((x) => `local:${x.id}` === provider)
+      return here && id && id.length <= 200 ? { provider, id } : undefined
+    }
+    const roleModels: Record<string, { provider: string; id: string }> = {}
+    for (const tier of ['smart', 'medium', 'cheap']) {
+      const model = choice(isRecord(tiers) ? tiers[tier] : undefined)
+      if (model) roleModels[tier] = model
+    }
+    if (Object.keys(roleModels).length) out.roleModels = roleModels
+    if (typeof across === 'boolean') out.autoAcross = across
+    const one = choice(chat)
+    if (one) out.chatModel = one
+  }
   note(notes, 'settings')
   return out
 }

@@ -30,7 +30,9 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
+import '../app/listings.dart' show listedProviders;
 import '../app/providers.g.dart';
+import '../app/tuning.dart' show parseTunings;
 import '../memory/facts.dart';
 import '../memory/store.dart';
 import '../servers/gateway.dart';
@@ -279,6 +281,68 @@ Part<Map<String, Object?>> checkSettings(Object? value) {
   if (set == null) return const Part.fail();
   final kept = storableSettings(set)..remove('customSkills');
   return Part.ok(kept);
+}
+
+/// Where the role choices and the models' fine settings are in the settings' `set`. Not an entry of
+/// their own, nor in the model choice: a version before them reads its settings past a field it
+/// does not know, and refuses anything else that is new.
+const _roleField = 'modelRoles';
+const _tuningField = 'modelTunings';
+
+/// [settings] (`{ v, set }`) with the role choices and the fine settings in them.
+Object? withRoleSettings(
+  Object? settings,
+  Map<String, Object?>? roles,
+  Map<String, Object?> tunings,
+) {
+  if (settings is! Map || settings['set'] is! Map) return settings;
+  return {
+    ...settings,
+    'set': {
+      ...settings['set'] as Map,
+      _roleField: ?roles,
+      if (tunings.isNotEmpty) _tuningField: tunings,
+    },
+  };
+}
+
+/// The role choices in a backup's settings, each a provider and a model's id; null: none in it (a
+/// backup of an earlier version). One that is not a choice is left out.
+Map<String, Object?>? roleSettingsOf(Object? settings) {
+  final set = settings is Map ? settings['set'] : null;
+  final raw = set is Map ? set[_roleField] : null;
+  if (raw is! Map) return null;
+  Map<String, Object?>? choice(Object? v) {
+    if (v is! Map) return null;
+    final provider = v['provider'];
+    final id = v['id'];
+    if (provider is! String ||
+        !(listedProviders.contains(provider) || isServerProvider(provider))) {
+      return null;
+    }
+    return id is String && id.isNotEmpty && id.length <= 200
+        ? {'provider': provider, 'id': id}
+        : null;
+  }
+
+  final roles = raw['roles'];
+  return {
+    'roles': {
+      if (roles is Map)
+        for (final tier in tiers) tier: ?choice(roles[tier]),
+    },
+    if (raw['across'] case final bool across) 'across': across,
+    'chat': ?choice(raw['chat']),
+  };
+}
+
+/// The models' fine settings in a backup's settings, each read as the app reads its own.
+Map<String, Object?> tuningSettingsOf(Object? settings) {
+  final set = settings is Map ? settings['set'] : null;
+  return {
+    for (final e in parseTunings(set is Map ? set[_tuningField] : null).entries)
+      e.key: e.value.toJson(),
+  };
 }
 
 /// The model choice: what `ModelChoice` reads back exactly as written.

@@ -35,6 +35,13 @@ abstract class BackupSource {
   Future<List<ChatRecord>> chats();
   Future<Object?> settings();
   Future<Map<String, Object?>?> models();
+
+  /// The role choices as stored (the roles' models, Auto across providers, the chat's one model),
+  /// or null: none made.
+  Future<Map<String, Object?>?> roleChoices();
+
+  /// The models' fine settings as stored, by `provider|id`.
+  Future<Map<String, Object?>> tunings();
   Future<List<Map<String, Object?>>> skills();
   Future<List<BackupServer>> mcp();
   Future<List<Fact>> facts();
@@ -150,7 +157,11 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
     }
     entries.add((chatEntry(++chats), bytes));
   }
-  final settings = await source.settings();
+  final settings = withRoleSettings(
+    await source.settings(),
+    await source.roleChoices(),
+    await source.tunings(),
+  );
   if (settings != null) entries.add((Entry.settings, _listBytes(settings)));
   final model = await source.models();
   if (model != null) {

@@ -112,13 +112,23 @@ int copyLimit = ZipLimits.maxTotalBytes;
 @visibleForTesting
 Future<void> Function(String path) removePath = _removePath;
 
+/// What is at [path] may go by itself in the middle of it, or be held for a moment by something else
+/// (a virus check, a backup or an index of the system's, a folder just written into): looked at and
+/// tried again before the failure is told.
 Future<void> _removePath(String path) async {
-  final type = await FileSystemEntity.type(path);
-  if (type == FileSystemEntityType.notFound) return;
-  if (type == FileSystemEntityType.directory) {
-    await Directory(path).delete(recursive: true);
-  } else {
-    await File(path).delete();
+  for (var left = 4; ; left--) {
+    // Asked each time: "not found" may be of a file inside a folder that is still there.
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    try {
+      await (type == FileSystemEntityType.directory ? Directory(path) : File(path)).delete(
+        recursive: type == FileSystemEntityType.directory,
+      );
+      return;
+    } on FileSystemException {
+      if (left == 0) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 }
 

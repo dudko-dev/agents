@@ -19,6 +19,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
+import '../app/tuning.dart' show tuningKey;
 import '../memory/facts.dart';
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
@@ -48,6 +49,10 @@ abstract class RestoreTarget {
   /// null: removed).
   Future<Map<String, Object?>?> roleChoices();
   Future<void> writeRoleChoices(Map<String, Object?>? value);
+
+  /// The models' fine settings, by `provider|id`.
+  Future<Map<String, Object?>> tunings();
+  Future<void> writeTunings(Map<String, Object?> value);
 
   Future<List<SkillDraft>> ownSkills();
 
@@ -216,6 +221,27 @@ Future<RestoreResult> restoreBackup(
     if (!isServerProvider(provider)) return provider;
     final id = merged.ids[serverIdOf(provider)];
     return id == null ? provider : serverProvider(id);
+  }
+
+  // The role choices with each provider under the name it has here, those not [here] left out.
+  Map<String, Object?> rolesHere(Map<String, Object?> roles, bool Function(String provider) here) {
+    Map<String, Object?>? moved(Object? choice) {
+      if (choice is! Map) return null;
+      final provider = choice['provider'];
+      if (provider is! String) return null;
+      final to = providerHere(provider);
+      return here(to) ? {'provider': to, 'id': choice['id']} : null;
+    }
+
+    final tiers = roles['roles'];
+    return {
+      'roles': {
+        if (tiers is Map)
+          for (final e in tiers.entries) '${e.key}': ?moved(e.value),
+      },
+      'across': ?roles['across'],
+      'chat': ?moved(roles['chat']),
+    };
   }
 
   final chats = backup.chats;
@@ -469,36 +495,41 @@ Future<RestoreResult> restoreBackup(
         if (here(id)) await target.writeModel(now.copyWith(id: id).toStored());
       }
       if (web.roles case final roles?) {
-        Map<String, Object?>? moved(Object? choice) {
-          if (choice is! Map) return null;
-          final provider = choice['provider'];
-          final id = choice['id'];
-          if (provider is! String) return null;
-          final to = providerHere(provider);
-          return here(to) ? {'provider': to, 'id': id} : null;
-        }
-
-        final tiers = roles['roles'];
-        await target.writeRoleChoices({
-          'roles': {
-            if (tiers is Map)
-              for (final e in tiers.entries) '${e.key}': ?moved(e.value),
-          },
-          'across': ?roles['across'],
-          'chat': ?moved(roles['chat']),
-        });
+        await target.writeRoleChoices(rolesHere(roles, here));
       }
       return {'restored': 1};
     });
   } else if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
-    // This app's: its model choice, the servers here kept beside its own.
+    // This app's: its model choice, the servers here kept beside its own, the roles' models and
+    // the models' fine settings.
     result.parts['models'] = await _allOrNothing((undo) async {
       final next = ModelChoice.fromStored(models.value!.single);
+      final before = await target.currentModel();
+      final roles = await target.roleChoices();
+      final tunings = await target.tunings();
+      undo(() async {
+        await target.writeModel(before ?? const ModelChoice().toStored());
+        await target.writeRoleChoices(roles);
+        await target.writeTunings(tunings);
+      });
       await target.writeModel(
         next
             .copyWith(id: providerHere(next.id), servers: merged.servers, gateway: () => gateway)
             .toStored(),
       );
+      bool here(String provider) => isGatewayProvider(provider)
+          ? gateway != null
+          : !isServerProvider(provider) || merged.servers.any((s) => s.provider == provider);
+      if (backup.roles case final kept?) await target.writeRoleChoices(rolesHere(kept, here));
+      if (backup.tunings.isNotEmpty) {
+        await target.writeTunings({
+          ...tunings,
+          for (final e in backup.tunings.entries)
+            if (e.key.split('|') case [final provider, ...final id])
+              if (here(providerHere(provider)))
+                tuningKey(providerHere(provider), id.join('|')): e.value,
+        });
+      }
       return {'restored': 1};
     });
   }

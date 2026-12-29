@@ -7,6 +7,7 @@
 // nothing else: no key is ever in the store, in a log or in a widget's state.
 
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -198,6 +199,9 @@ class ModelListings extends ChangeNotifier {
   Future<void> load() async {
     final all = await records.all();
     _listings.clear();
+    // A record that is not there (nothing chosen) is read as that, not as what was before.
+    _readChoices(const <String, Object?>{});
+    _tunings = const {};
     for (final r in all) {
       if (r.key == _choicesKey) {
         _readChoices(r.value);
@@ -324,7 +328,8 @@ class ModelListings extends ChangeNotifier {
     } on ProviderError catch (e) {
       if (keep) _errors[provider] = e;
       rethrow;
-    } catch (_) {
+    } catch (cause) {
+      developer.log('The models were not read: ${cause.runtimeType}', name: 'models');
       final e = ProviderError('network');
       if (keep) _errors[provider] = e;
       throw e;
@@ -357,7 +362,8 @@ class ModelListings extends ChangeNotifier {
     } on ProviderError catch (e) {
       if (keep) _errors[provider] = e;
       rethrow;
-    } catch (_) {
+    } catch (cause) {
+      developer.log('The models were not read: ${cause.runtimeType}', name: 'models');
       final e = ProviderError('network');
       if (keep) _errors[provider] = e;
       throw e;
@@ -383,7 +389,8 @@ class ModelListings extends ChangeNotifier {
     } on ProviderError catch (e) {
       if (keep) _errors[gatewayProvider] = e;
       rethrow;
-    } catch (_) {
+    } catch (cause) {
+      developer.log('The models were not read: ${cause.runtimeType}', name: 'models');
       final e = ProviderError('network');
       if (keep) _errors[gatewayProvider] = e;
       throw e;

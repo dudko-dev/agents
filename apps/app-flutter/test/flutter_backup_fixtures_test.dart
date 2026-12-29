@@ -128,6 +128,12 @@ class FakeSource implements BackupSource {
   ).toStored();
 
   @override
+  Future<Map<String, Object?>?> roleChoices() async => null;
+
+  @override
+  Future<Map<String, Object?>> tunings() async => const {};
+
+  @override
   Future<List<Map<String, Object?>>> skills() async => [
     {
       'name': 'trip-planner',
