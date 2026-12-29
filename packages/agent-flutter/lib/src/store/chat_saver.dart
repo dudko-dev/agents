@@ -221,6 +221,18 @@ class ChatSaver {
     return shown.sessionId == id ? shown : _chats[id]?.view;
   }
 
+  /// The transcripts a history is known to hold (by identity), across savers: a chat widget built
+  /// again around the same controller must not write an unchanged chat when it is left, which
+  /// would move its date.
+  static final _inHistory = Expando<ChatHistory>('in history');
+
+  void _known(Object? messages, ChatHistory? history) {
+    if (messages is List) _inHistory[messages] = history;
+  }
+
+  bool _isKnown(Object? messages) =>
+      messages is List && _history != null && _inHistory[messages] == _history;
+
   /// What the view shows was read from the history: there is nothing of it to write. (The screen's,
   /// or one not shown.)
   void read([AgentSnapshot? view]) {
@@ -231,6 +243,7 @@ class ChatSaver {
       // One shown from what could not be saved may have no record yet.
       ..stored = _unsaved[id]?.stored ?? true
       ..view = null;
+    if (!_unsaved.containsKey(id)) _known(v.json['messages'], _history);
     if (id == screen().sessionId) chat.source = (source?.call(),);
     chat.draft?.cancel();
     chat.draft = null;
@@ -298,7 +311,10 @@ class ChatSaver {
     final chat = _chats[id];
     chat?.draft?.cancel();
     chat?.draft = null;
-    if (v.restoring || identical(v.json['messages'], chat?.saved)) return Future<void>.value();
+    final messages = v.json['messages'];
+    if (v.restoring || identical(messages, chat?.saved) || _isKnown(messages)) {
+      return Future<void>.value();
+    }
     return _write(id, v);
   }
 
@@ -408,6 +424,7 @@ class ChatSaver {
     }
     if (_deleting.contains(id)) chat.landedInDelete = true;
     chat.stored = true;
+    _known(write.sent, history);
     if (write.seq > chat.landed) chat.landed = write.seq;
     if (history != _history) return;
     final held = _unsaved[id];
