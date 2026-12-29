@@ -1073,7 +1073,11 @@ jobs:
       # llamadart's own folder, the native llama.cpp bundle its build hook downloads: the app's
       # `flutter test` and `flutter build linux` both run that hook and share one download.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter app-flutter --parallel=1
+      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter agent-flutter-tts app-flutter --parallel=1
+      # A plugin of the app without a Package.swift for iOS or macOS = red.
+      - run: node .github/scripts/swift-packages.mjs apps/app-flutter
+      - if: matrix.part != 'package'
+        run: pnpm nx run agent-flutter-tts:flutter:test
       # The Flutter app's providers are generated from apps/app's (`tool/gen_providers.mjs`): stale = red.
       - if: matrix.part != 'package'
         run: pnpm nx run app-flutter:flutter:gen-check

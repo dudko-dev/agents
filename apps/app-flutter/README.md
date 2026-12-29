@@ -1394,12 +1394,12 @@ What reads and plays, per platform:
 | Platform   | The device's voices                                                  | A provider's voice is played by           |
 | ---------- | -------------------------------------------------------------------- | ----------------------------------------- |
 | Web        | the browser's `speechSynthesis` (no package)                         | `audioplayers_web` (an `<audio>` element) |
-| Android    | `flutter_tts` (the system's TextToSpeech)                            | `audioplayers` (MediaPlayer)              |
-| iOS, macOS | `flutter_tts` (AVSpeechSynthesizer)                                  | `audioplayers` (AVPlayer)                 |
-| Windows    | `flutter_tts` (WinRT SpeechSynthesizer)                              | `audioplayers` (Media Foundation)         |
+| Android    | `dudko_agent_flutter_tts` (the system's TextToSpeech)                | `audioplayers` (MediaPlayer)              |
+| iOS, macOS | `dudko_agent_flutter_tts` (AVSpeechSynthesizer)                      | `audioplayers` (AVPlayer)                 |
+| Windows    | `dudko_agent_flutter_tts` (WinRT SpeechSynthesizer)                  | `audioplayers` (Media Foundation)         |
 | Linux      | `spd-say` (speech-dispatcher), run as a program when it is on `PATH` | `audioplayers` (GStreamer)                |
 
-On Linux `flutter_tts` has no implementation, so the device's voices are speech-dispatcher's,
+On Linux the plugin has no implementation, so the device's voices are speech-dispatcher's,
 through its `spd-say` command (`lib/engines/spd_say.dart`: the text always after `--`, a language
 or voice name passed only when it has their shape - a test per guard in `test/voice_test.dart`).
 Without `spd-say`, Settings says the device cannot read and offers only a provider's voice.
@@ -1415,14 +1415,16 @@ What the platforms need for it (already in this app):
 - Linux build: the GStreamer development packages (`libgstreamer1.0-dev
 libgstreamer-plugins-base1.0-dev`), in CI's apt line. GStreamer (LGPL) is a system library,
   linked dynamically; nothing of it is in the app.
-- Windows build: `flutter_tts` fetches CppWinRT (MIT) through NuGet at build time.
 
-Licences: `audioplayers` and its platform packages, and `flutter_tts`, are MIT; their notices
-are on the app's licence page with every other package's (Flutter's `LicenseRegistry`). Neither
-ships an Apple privacy manifest; the microphone strings are dictation's, unchanged.
+The plugin is this repository's own
+([`packages/agent-flutter-tts`](../../packages/agent-flutter-tts)). `audioplayers` and its platform
+packages are MIT; their notices ship inside the app with every other package's (Flutter's
+`LicenseRegistry`). `audioplayers` ships no Apple privacy manifest and the plugin uses no API that
+needs one; the microphone strings are dictation's.
 
 Tested with a scripted engine, player and provider (`test/voice_test.dart`,
-`test/demo_app_test.dart`); **not yet run on a device's speakers**, `spd-say` included.
+`test/demo_app_test.dart`); `integration_test/tts_test.dart` reads with the system's voices on
+macOS and Windows in CI.
 
 ## Run
 

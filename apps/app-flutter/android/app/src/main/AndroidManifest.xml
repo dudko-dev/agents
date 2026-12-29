@@ -79,7 +79,8 @@
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
-        <!-- Read aloud: the device's text-to-speech engine (flutter_tts). Not a permission. -->
+        <!-- Read aloud: the device's text-to-speech engine (dudko_agent_flutter_tts). Not a
+             permission. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
