@@ -1,6 +1,6 @@
 import {
-  Component,
   Fragment,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -17,9 +17,13 @@ import {
   foldersOfPath,
   initialOpenFolders,
   isEventInside,
+  searchFiles,
   type FileFolderNode,
+  type FileSearchHit,
+  type FileSearchProvider,
 } from '@dudko.dev/agent-web-ui'
 import { archiveName, ZIP_LIMITS, zipFiles, ZipError } from '@dudko.dev/agent-web-ui/zip'
+import { useSearch, useSteadyRun } from '../hooks/use-search.js'
 import { useVirtualFiles } from '../hooks/use-virtual-files.js'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import { FilePreview, type HtmlPreviewOptions } from './FileChips.js'
@@ -44,7 +48,11 @@ import {
   showRow,
   watchScrolling,
 } from './Reveal.js'
+import { BeforeFiles } from './BeforeFiles.js'
 import { createNameCutter, CutName } from './CutName.js'
+import { SearchField } from './SearchField.js'
+import { announcementOf, FileSearchResults, useResultKeys } from './SearchResults.js'
+import { useKept, useSearchSwap } from './SearchSwap.js'
 
 export interface FilesPanelProps {
   /** The workspace (the core's `VirtualFileSystem`). */
@@ -105,6 +113,17 @@ export interface FilesPanelProps {
    * (`components.FilesPanel`) receives it too.
    */
   headerEnd?: ReactNode
+  /**
+   * The search field at the top of the panel (default true). `false`: no field, no keys taken,
+   * no file read.
+   */
+  showFileSearch?: boolean
+  /**
+   * A search of your own in place of the built-in one (`searchFiles` over `files`, on this
+   * device). Its hits are rows of this panel: a `path` the panel lists opens, downloads and
+   * deletes as its row does.
+   */
+  fileSearch?: FileSearchProvider
 }
 
 /** What an open file shows, read at `stamp` (the file's `updatedAt`). */
@@ -117,19 +136,6 @@ type Preview = { path: string; stamp: number } & (
 const PREVIEW_CHARS = 20_000
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
-
-/** Calls `take` when `files` are about to change on screen: the page still shows the old ones. */
-class BeforeFiles extends Component<{ files: unknown; take: () => void; children: ReactNode }> {
-  override getSnapshotBeforeUpdate(previous: Readonly<{ files: unknown }>): null {
-    if (previous.files !== this.props.files) this.props.take()
-    return null
-  }
-  // (React asks for it beside the one above.)
-  override componentDidUpdate(): void {}
-  override render(): ReactNode {
-    return this.props.children
-  }
-}
 
 /** A picture decoded before it is shown: its preview opens at its full height, nothing jumps. */
 const decoded = (src: string): Promise<void> => {
@@ -237,6 +243,94 @@ const FilesMenu = ({
   )
 }
 
+/**
+ * The previews of one list of files (the panel's own, or a search's results): the open file, what
+ * each preview on screen shows (a closing one too), and the pressed row kept where it is.
+ */
+const usePreviews = (
+  fs: { files: VirtualFileInfo[]; loading: boolean },
+  read: (file: VirtualFileInfo) => Promise<Preview | undefined>,
+) => {
+  const [openPath, setOpenPath] = useState<string | undefined>()
+  const [shown, setShown] = useState<ReadonlyMap<string, Preview>>(new Map())
+  // The file asked for last: an earlier one that reads slower does not take its place.
+  const wanted = useRef<string | undefined>(undefined)
+  const moving = useRef<{ row: HTMLElement; from: number } | undefined>(undefined)
+  const stopMoving = useRef<(() => void) | undefined>(undefined)
+
+  const close = () => {
+    wanted.current = undefined
+    setOpenPath(undefined)
+  }
+
+  /** Open `file`'s preview under `row`, or close it. */
+  const toggle = async (file: VirtualFileInfo, row: HTMLElement | null) => {
+    if (openPath === file.path) return close()
+    wanted.current = file.path
+    const preview = await read(file)
+    if (wanted.current !== file.path) return
+    if (!preview) return setOpenPath(undefined)
+    if (row) moving.current = { row, from: row.getBoundingClientRect().top }
+    setShown((all) => new Map(all).set(file.path, preview))
+    setOpenPath(file.path)
+  }
+
+  // The clicked row stays where it is while what is above it closes, and what opens under it is
+  // brought into view.
+  useIsoLayoutEffect(() => {
+    const move = moving.current
+    moving.current = undefined
+    if (!move || !openPath) return
+    stopMoving.current?.()
+    const reveal = move.row.nextElementSibling?.querySelector<HTMLElement>('.awr-reveal')
+    stopMoving.current = holdRow(
+      move.row,
+      move.from,
+      (reveal?.firstElementChild as HTMLElement | null | undefined) ?? null,
+      reveal ? heightTransitionMs(reveal) : 0,
+    )
+  }, [openPath])
+  useEffect(() => () => stopMoving.current?.(), [])
+
+  // A preview whose file went away closes; one whose file was written again is read again.
+  useEffect(() => {
+    if (fs.loading) return
+    const byPath = new Map(fs.files.map((f) => [f.path, f]))
+    if (openPath && !byPath.has(openPath)) setOpenPath(undefined)
+    if ([...shown.keys()].some((path) => !byPath.has(path)))
+      setShown((all) => new Map([...all].filter(([path]) => byPath.has(path))))
+    for (const [path, preview] of shown) {
+      const file = byPath.get(path)
+      if (!file || file.updatedAt === preview.stamp) continue
+      void read(file).then((next) => {
+        if (next) setShown((all) => (all.has(path) ? new Map(all).set(path, next) : all))
+      })
+    }
+  }, [fs.files])
+
+  const drop = (path: string) =>
+    setShown((all) => {
+      const next = new Map(all)
+      next.delete(path)
+      return next
+    })
+
+  /** Nothing is open any more, at once. */
+  const reset = () => {
+    stopMoving.current?.()
+    close()
+    setShown((all) => (all.size ? new Map() : all))
+  }
+
+  return { openPath, shown, toggle, close, drop, reset, stopMoving }
+}
+
+/** A hit's path names it. */
+const pathOf = (hit: FileSearchHit) => hit.path
+
+/** An `.html` file's preview unless the host says otherwise (one object: rows are kept by it). */
+const HTML_PREVIEW: HtmlPreviewOptions = {}
+
 /** What leaves the list softly (`useExitGhosts`). */
 const ROW_KINDS = ['.awr-filelist__item', '.awr-filelist__folder', '.awr-filelist__preview']
 
@@ -321,7 +415,7 @@ export const FilesPanel = ({
   onOpenFoldersChange,
   initialPath,
   openRequest,
-  htmlPreview = {},
+  htmlPreview = HTML_PREVIEW,
   notice,
   onOpen,
   removeErrorText,
@@ -329,22 +423,43 @@ export const FilesPanel = ({
   labels,
   className,
   headerEnd,
+  showFileSearch = true,
+  fileSearch,
 }: FilesPanelProps) => {
   const L = useLabels(labels)
   const fs = useVirtualFiles(vfs, prefix)
   const id = useId()
-  // The open file, and what every preview on screen shows (a closing one too).
-  const [openPath, setOpenPath] = useState<string | undefined>()
-  const [shown, setShown] = useState<ReadonlyMap<string, Preview>>(new Map())
+
+  const builtIn = useCallback<FileSearchProvider>(
+    (query, signal) => searchFiles(vfs, query, signal, { prefix }),
+    [vfs, prefix],
+  )
+  const provider = showFileSearch ? (fileSearch ?? builtIn) : undefined
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const found = useSearch(query, provider, fs.files)
+  const paths = useMemo(() => new Set(fs.files.map((f) => f.path)), [fs.files])
+  // The built-in search reads the workspace: a file that went is gone from the results at once.
+  const current = useMemo(
+    () =>
+      fileSearch || !found.hits.length
+        ? found
+        : { ...found, hits: found.hits.filter((h) => paths.has(h.path)) },
+    [found, fileSearch, paths],
+  )
+  const exists = useCallback((path: string) => paths.has(path), [paths])
+  // A file written while the results are read moves none of them: it is listed under them.
+  const steady = useSteadyRun(current, pathOf, exists)
+  const run = steady.run
+  const searching = Boolean(provider && query.trim() && (run.query || run.slow))
+  const searchingNow = useRef(searching)
+  searchingNow.current = searching
+
   // The delete that failed last, until another one is asked for.
   const [notRemoved, setNotRemoved] = useState<{ path: string; error: unknown } | undefined>()
   const [problem, setProblem] = useState<ReactNode>()
   const [zipping, setZipping] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  // The file asked for last: an earlier one that reads slower does not take its place.
-  const wanted = useRef<string | undefined>(undefined)
-  const moving = useRef<{ row: HTMLElement; from: number } | undefined>(undefined)
-  const stopMoving = useRef<(() => void) | undefined>(undefined)
   const list = useRef<HTMLUListElement>(null)
   useExitGhosts(list, true, ROW_KINDS)
   const [cutter] = useState(createNameCutter)
@@ -412,6 +527,25 @@ export const FilesPanel = ({
       (away) => (scrolledAway.current = away),
     )
   }, [])
+  const load = async (f: VirtualFileInfo): Promise<Preview | undefined> => {
+    const base = { path: f.path, stamp: f.updatedAt }
+    if (fileKindOf(f.path, f.mimeType) === 'html') {
+      const file = await vfs.read(f.path)
+      return file && { ...base, kind: 'html', file }
+    }
+    if (f.mimeType.startsWith('image/')) {
+      const src = await fs.dataUrl(f.path)
+      if (!src) return undefined
+      await decoded(src)
+      return { ...base, kind: 'image', src }
+    }
+    const text = await fs.text(f.path)
+    return text === undefined ? undefined : { ...base, kind: 'text', text }
+  }
+  // The list's own previews and the results': each stays with its list.
+  const listed = usePreviews(fs, load)
+  const results = usePreviews(fs, load)
+  const { openPath, shown, stopMoving } = listed
   const openNow = useRef(openPath)
   openNow.current = openPath
   /** A file is open, or the person is in the list: a new file must not move it. */
@@ -427,9 +561,35 @@ export const FilesPanel = ({
     if (!unless) clearTimeout(arrived.current)
     timer.current = setTimeout(() => {
       const row = rowOf(path)
-      if (row && !unless?.()) showRow(row)
+      // (Not drawn - a search took the list's place since - there is nowhere to scroll to.)
+      if (row?.getClientRects().length && !unless?.()) showRow(row)
     }, openingMs() + 40)
   }
+  const swap = useSearchSwap(searching, searchRef, () =>
+    list.current ? placeInView(list.current, openNow.current) : undefined,
+  )
+  const drawn = useKept(run, searching)
+  const late = useKept(steady.late, searching)
+  const keys = useResultKeys(swap.resultsRef, searchRef, () => setQuery(''))
+  // The results' own scrolling is not the list's.
+  const awayBefore = useRef(false)
+  useIsoLayoutEffect(() => {
+    if (searching) awayBefore.current = scrolledAway.current
+    else scrolledAway.current = awayBefore.current
+    // A row still being held in place is one of the view that is going: it lets the scroll be.
+    listed.stopMoving.current?.()
+    results.stopMoving.current?.()
+  }, [searching])
+  // The results' preview goes with them: when they are gone, or when its file is not one any more.
+  useEffect(() => {
+    if (!swap.results) results.reset()
+  }, [Boolean(swap.results)])
+  useEffect(() => {
+    const open = results.openPath
+    if (!open || !searching || !run.done) return
+    if (!run.hits.some((h) => h.path === open)) results.reset()
+  }, [run])
+
   // What was in view before the files changed (`BeforeFiles`, ahead of the change).
   const place = useRef<ReturnType<typeof placeInView>>(undefined)
   const takePlace = () => {
@@ -448,7 +608,8 @@ export const FilesPanel = ({
     place.current = undefined
     if (!before) return
     const added = fs.files.filter((f) => !before.has(f.path))
-    if (added.length === 0) return
+    // While a search is on, the list is not on screen: it comes back as the person left it.
+    if (added.length === 0 || searchingNow.current) return
     const fresh = new Set(added.map((f) => f.path))
     for (const el of list.current?.querySelectorAll<HTMLElement>('[data-path]') ?? []) {
       // A file's row, or the header of a folder that is new.
@@ -477,79 +638,19 @@ export const FilesPanel = ({
     const request = `${openRequest ?? 0}:${initialPath}`
     if (answered.current === request || !fs.files.some((f) => f.path === initialPath)) return
     answered.current = request
+    // Asked to be shown in the list: a search gives way to it.
+    setQuery('')
     bringIntoView(initialPath)
   }, [fs.files, fs.loading, initialPath, openRequest])
 
-  const load = async (f: VirtualFileInfo): Promise<Preview | undefined> => {
-    const base = { path: f.path, stamp: f.updatedAt }
-    if (fileKindOf(f.path, f.mimeType) === 'html') {
-      const file = await vfs.read(f.path)
-      return file && { ...base, kind: 'html', file }
-    }
-    if (f.mimeType.startsWith('image/')) {
-      const src = await fs.dataUrl(f.path)
-      if (!src) return undefined
-      await decoded(src)
-      return { ...base, kind: 'image', src }
-    }
-    const text = await fs.text(f.path)
-    return text === undefined ? undefined : { ...base, kind: 'text', text }
-  }
-
-  const open = async (f: VirtualFileInfo, row: HTMLElement | null) => {
+  const toggle = (
+    previews: typeof listed,
+    f: VirtualFileInfo,
+    row: HTMLElement | null,
+  ): Promise<void> => {
     onOpen?.(f)
-    if (openPath === f.path) {
-      wanted.current = undefined
-      return setOpenPath(undefined)
-    }
-    wanted.current = f.path
-    const preview = await load(f)
-    if (wanted.current !== f.path) return
-    if (!preview) return setOpenPath(undefined)
-    if (row) moving.current = { row, from: row.getBoundingClientRect().top }
-    setShown((all) => new Map(all).set(f.path, preview))
-    setOpenPath(f.path)
+    return previews.toggle(f, row)
   }
-
-  // The clicked row stays where it is while what is above it closes, and what opens under it is
-  // brought into view.
-  useIsoLayoutEffect(() => {
-    const move = moving.current
-    moving.current = undefined
-    if (!move || !openPath) return
-    stopMoving.current?.()
-    const reveal = move.row.nextElementSibling?.querySelector<HTMLElement>('.awr-reveal')
-    stopMoving.current = holdRow(
-      move.row,
-      move.from,
-      (reveal?.firstElementChild as HTMLElement | null | undefined) ?? null,
-      reveal ? heightTransitionMs(reveal) : 0,
-    )
-  }, [openPath])
-  useEffect(() => () => stopMoving.current?.(), [])
-
-  // A preview whose file went away closes; one whose file was written again is read again.
-  useEffect(() => {
-    if (fs.loading) return
-    const byPath = new Map(fs.files.map((f) => [f.path, f]))
-    if (openPath && !byPath.has(openPath)) setOpenPath(undefined)
-    if ([...shown.keys()].some((path) => !byPath.has(path)))
-      setShown((all) => new Map([...all].filter(([path]) => byPath.has(path))))
-    for (const [path, preview] of shown) {
-      const file = byPath.get(path)
-      if (!file || file.updatedAt === preview.stamp) continue
-      void load(file).then((next) => {
-        if (next) setShown((all) => (all.has(path) ? new Map(all).set(path, next) : all))
-      })
-    }
-  }, [fs.files])
-
-  const drop = (path: string) =>
-    setShown((all) => {
-      const next = new Map(all)
-      next.delete(path)
-      return next
-    })
 
   const remove = async (path: string) => {
     setNotRemoved(undefined)
@@ -597,7 +698,7 @@ export const FilesPanel = ({
     }
   }
 
-  const previewOf = (preview: Preview) => {
+  const previewOf = (preview: Preview, close: () => void) => {
     if (preview.kind === 'html')
       return (
         <div className="awr-filepreview awr-filepreview--html">
@@ -614,7 +715,7 @@ export const FilesPanel = ({
             vfs={vfs}
             htmlPreview={htmlPreview}
             previewChars={PREVIEW_CHARS}
-            onClose={() => setOpenPath(undefined)}
+            onClose={close}
             closable={false}
             title={fileNameOf(preview.path)}
             L={L}
@@ -662,7 +763,7 @@ export const FilesPanel = ({
           aria-controls={preview ? previewId : undefined}
           // The row shows the name; the path is in the tooltip and in what is read out.
           aria-label={tree ? `${f.path} ${L.bytes(f.size)}` : undefined}
-          onClick={(e) => void open(f, e.currentTarget.closest('li'))}
+          onClick={(e) => act.current.open(f, e.currentTarget.closest('li'))}
           title={`${L.preview}: ${f.path}`}
         >
           <FileIcon size={14} />
@@ -678,7 +779,7 @@ export const FilesPanel = ({
           className="awr-iconbtn"
           aria-label={`${L.download} ${f.path}`}
           title={L.download}
-          onClick={() => void download(f)}
+          onClick={() => act.current.download(f)}
         >
           <DownloadIcon size={14} />
         </button>
@@ -688,7 +789,7 @@ export const FilesPanel = ({
             className="awr-iconbtn"
             aria-label={`${L.delete} ${f.path}`}
             title={L.delete}
-            onClick={() => void remove(f.path)}
+            onClick={() => act.current.remove(f.path)}
           >
             <XIcon size={14} />
           </button>
@@ -703,8 +804,8 @@ export const FilesPanel = ({
             className={`awr-filelist__preview${preview.kind === 'html' ? ' awr-filelist__preview--page' : ''}`}
             style={depthStyle(depth)}
           >
-            <Reveal id={previewId} open={isOpen} onClosed={() => drop(f.path)}>
-              {previewOf(preview)}
+            <Reveal id={previewId} open={isOpen} onClosed={() => listed.drop(f.path)}>
+              {previewOf(preview, listed.close)}
             </Reveal>
           </li>
         )}
@@ -721,7 +822,7 @@ export const FilesPanel = ({
           node={sub}
           depth={depth}
           open={isOpenFolder(sub.path)}
-          onToggle={() => choose([sub.path], !isOpenFolder(sub.path))}
+          onToggle={() => act.current.toggleFolder(sub.path)}
           id={`${id}d${sub.path}`}
           L={L}
         >
@@ -731,6 +832,53 @@ export const FilesPanel = ({
       {node.files.map((f) => fileRows(f, depth))}
     </>
   )
+
+  const act = useRef({
+    open: (_f: VirtualFileInfo, _row: HTMLElement | null) => {},
+    download: (_f: VirtualFileInfo) => {},
+    remove: (_path: string) => {},
+    toggleFolder: (_path: string) => {},
+  })
+  act.current = {
+    open: (f, row) => void toggle(listed, f, row),
+    download: (f) => void download(f),
+    remove: (path) => void remove(path),
+    toggleFolder: (path) => choose([path], !isOpenFolder(path)),
+  }
+  // Kept while nothing in it changed: a letter typed into the search above does not draw
+  // hundreds of rows again.
+  const rows = useMemo(
+    () => (tree ? folderRows(tree, 0) : fs.files.map((f) => fileRows(f, 0))),
+    [tree, fs.files, choices, openPath, shown, allowDelete, renderFile, htmlPreview, L, id],
+  )
+
+  // The results' previews, under their rows. One that is drawn open already does not open again
+  // when its row moves from one group to another.
+  const openWas = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    openWas.current = results.openPath
+  })
+  const controlsOf = (path: string) => (results.shown.has(path) ? `${id}found${path}` : undefined)
+  const under = (path: string) => {
+    const preview = results.shown.get(path)
+    if (!preview) return null
+    return (
+      <li
+        className={`awr-filelist__preview${preview.kind === 'html' ? ' awr-filelist__preview--page' : ''}`}
+        data-flip={`preview:${path}`}
+      >
+        <Reveal
+          id={`${id}found${path}`}
+          open={results.openPath === path}
+          appear={openWas.current !== path}
+          onClosed={() => results.drop(path)}
+        >
+          {previewOf(preview, results.close)}
+        </Reveal>
+      </li>
+    )
+  }
+  const fileAt = (path: string) => fs.files.find((f) => f.path === path)
 
   return (
     <div className={['awr-filespanel', className].filter(Boolean).join(' ')}>
@@ -772,6 +920,22 @@ export const FilesPanel = ({
         )}
         {headerEnd}
       </div>
+      {provider && (
+        <>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            label={L.searchFiles}
+            clearLabel={L.searchClear}
+            inputRef={searchRef}
+            onArrowDown={keys.focusFirst}
+            onEnter={keys.openFirst}
+          />
+          <span className="awr-find__sr" role="status" aria-live="polite">
+            {searching ? announcementOf(run, L) : ''}
+          </span>
+        </>
+      )}
       {fs.error && <div className="awr-notice awr-notice--warn">{fs.error}</div>}
       {notRemoved && (
         <div className="awr-notice awr-notice--warn" role="alert">
@@ -787,15 +951,40 @@ export const FilesPanel = ({
         </div>
       )}
       {notice}
-      {!fs.loading && fs.files.length === 0 && (
-        <div className="awr-panel__empty">{L.filesEmpty}</div>
-      )}
-      <BeforeFiles files={fs.files} take={takePlace}>
-        <ul ref={list} className="awr-filelist">
-          {tree ? folderRows(tree, 0) : fs.files.map((f) => fileRows(f, 0))}
-        </ul>
-      </BeforeFiles>
-      {showNote && <p className="awr-filespanel__note">{L.filesNote}</p>}
+      <div className="awr-find__swap">
+        <div ref={swap.listRef} className={swap.list.className} hidden={swap.list.hidden}>
+          {!fs.loading && fs.files.length === 0 && (
+            <div className="awr-panel__empty">{L.filesEmpty}</div>
+          )}
+          <BeforeFiles files={fs.files} take={takePlace}>
+            <ul ref={list} className="awr-filelist">
+              {rows}
+            </ul>
+          </BeforeFiles>
+          {showNote && <p className="awr-filespanel__note">{L.filesNote}</p>}
+        </div>
+        {swap.results && (
+          <div ref={swap.resultsRef} className={swap.results.className} onKeyDown={keys.onKeyDown}>
+            <FileSearchResults
+              run={drawn}
+              late={late}
+              openPath={results.openPath}
+              under={under}
+              controls={controlsOf}
+              onOpen={(path, row) => {
+                const file = fileAt(path)
+                if (file) void toggle(results, file, row)
+              }}
+              onDownload={(path) => {
+                const file = fileAt(path)
+                if (file) void download(file)
+              }}
+              onRemove={allowDelete ? (path) => void remove(path) : undefined}
+              labels={L}
+            />
+          </div>
+        )}
+      </div>
       <div ref={room} aria-hidden="true" />
     </div>
   )

@@ -76,8 +76,9 @@ export const summaryOf = ({ messages, ...rest }: ChatRecord): ChatSummary => ({
  * - announce a draft (`isDraft(view)`) as `{ kind: 'host', namespace: CHAT_DRAFT_NOTICE,
  *   op: 'put', key }`, not as `chats`, so that no tab reads every chat again for it.
  *
- * These four are all the chat UI asks of a store. (`ChatHistoryStore` has more - `put`, a record
- * written as it is, and `clear` - which the app's backup uses on that class.)
+ * These four are all the chat UI asks of a store (and `peek`, for one that needs it).
+ * (`ChatHistoryStore` has more - `put`, a record written as it is, and `clear` - which the app's
+ * backup uses on that class.)
  */
 export interface ChatRecordStore {
   /**
@@ -87,6 +88,11 @@ export interface ChatRecordStore {
   readonly dbName?: string
   list(): Promise<ChatSummary[]>
   get(id: string): Promise<(ChatRecord & { mark?: ChatMark }) | undefined>
+  /**
+   * Optional: the record of `get`, only to be looked at - the search reads every chat with it. For
+   * a store whose `get` remembers what it handed out (a `mark`). Default: `get`.
+   */
+  peek?(id: string): Promise<ChatRecord | undefined>
   /**
    * Save the chat as a window shows it, merged with what another window saved since `base`
    * (`mergeChatRecord`: the rules, `merged` says whether the stored chat was the truth). Resolves

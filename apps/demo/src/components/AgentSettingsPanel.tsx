@@ -597,6 +597,8 @@ export const AgentSettingsPanel = ({
               ['showUsage', 'Token usage'],
               ['history', 'Saved chats (IndexedDB)'],
               ['filesPanel', 'Files panel'],
+              ['chatSearch', 'Search in the chats panel'],
+              ['fileSearch', 'Search in the Files panel'],
               ['messageLimit', 'Message limit (4,000 characters)'],
             ] as const
           ).map(([key, label]) => (
