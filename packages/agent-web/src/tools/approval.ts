@@ -334,6 +334,8 @@ const normalizeDecision = (
 /** Mutable approval state shared by every run of one agent. */
 export interface ApprovalState {
   mode: ToolApprovalMode
+  /** A run's, when reads are judged by another mode than writes (`run-approval.ts`). */
+  readonly readMode?: ToolApprovalMode
   readonly config: ToolApprovalConfig
   /** The wait's bound, `config.timeoutMs` resolved (resolveApprovalTimeout): 0 = none. */
   readonly timeoutMs: number
@@ -342,6 +344,10 @@ export interface ApprovalState {
   /** What a person allowed of MCP servers' skills for the agent's life (helpers share it). */
   readonly mcpSkillGrants: McpSkillGrants
 }
+
+/** The mode one call is judged by. */
+export const approvalModeOf = (state: ApprovalState, readOnly: boolean): ToolApprovalMode =>
+  (readOnly ? state.readMode : undefined) ?? state.mode
 
 /** Throws on a `timeoutMs` that is not a usable number: a configuration error, at `createAgent`. */
 export const createApprovalState = (config: ToolApprovalConfig | undefined): ApprovalState => ({
@@ -396,10 +402,11 @@ export const gateToolCall = async (
   signal?: AbortSignal,
 ): Promise<void> => {
   const { codeExecution, mcpSkills: acting, summarize, ...shown } = call
+  const mode = approvalModeOf(state, call.readOnly)
   const permission = decideToolPermission({
     toolName: call.toolName,
     readOnly: call.readOnly,
-    mode: state.mode,
+    mode,
     rules: state.config.rules,
     remembered: state.remembered,
     ...(codeExecution ? { codeExecution } : {}),
@@ -412,7 +419,7 @@ export const gateToolCall = async (
     decideByPolicy({
       toolName: call.toolName,
       readOnly: call.readOnly,
-      mode: state.mode,
+      mode,
       rules: state.config.rules,
       remembered: state.remembered,
     }) === 'allow'

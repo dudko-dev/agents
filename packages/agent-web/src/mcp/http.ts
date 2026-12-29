@@ -441,6 +441,8 @@ interface ToolCallOptions {
     elicitations?: { count: number }
     /** The run's clock: stopped while a question waits, so the step's limit does not run. */
     clock?: { pause: () => () => void }
+    /** Stops it, and the callers' clocks, while the call waits behind another run's. */
+    holdForTurn?: () => () => void
   }
   subagentCall?: {
     id: string
@@ -448,6 +450,7 @@ interface ToolCallOptions {
     elicitations?: { count: number }
     /** Stops the clock of the run that delegated, for a call that reaches here without a run. */
     pause?: () => () => void
+    holdForTurn?: () => () => void
   }
 }
 
@@ -1414,6 +1417,8 @@ export const connectMcpHttp = async (
         // the call belongs to (or of the run that delegated it, from a worker's host tool).
         // An app's call made outside a run has no clock, and nothing to pause.
         const pause = run?.clock?.pause ?? call?.subagentCall?.pause
+        // The same while the call waits behind ANOTHER run's call (one at a time).
+        const holdForTurn = run?.holdForTurn ?? call?.subagentCall?.holdForTurn
         const era = client.getProtocolEra() ?? 'legacy'
         const info: McpElicitationCallInfo = {
           tool: key,
@@ -1431,6 +1436,7 @@ export const connectMcpHttp = async (
           ...(helper ? { subagent: { id: helper.id, depth: helper.depth } } : {}),
           ...(counter ? { run: counter } : {}),
           ...(pause ? { pause } : {}),
+          ...(holdForTurn ? { holdForTurn } : {}),
         }
         return await elicitation.call(
           era,

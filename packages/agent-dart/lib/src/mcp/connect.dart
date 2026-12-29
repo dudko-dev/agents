@@ -741,6 +741,8 @@ Future<ConnectedMcp> connectMcpHttp(
             subagent: run?.subagent,
             run: counter == null ? null : (get: () => counter.count, add: () => counter.count++),
             pause: run?.clock?.pause,
+            runKey: run?.runKey,
+            holdForTurn: run?.holdForTurn,
           ),
           (leg) => transport.request(
             'tools/call',

@@ -864,7 +864,8 @@ const agent = await createAgent({
     timeoutMs: 300_000,
   },
 })
-agent.setToolApprovalMode('autopilot') // flip the switch at any time
+// flip the switch at any time; with several runs going, a looser mode reaches only the run named
+agent.setToolApprovalMode('autopilot', { runId })
 await agent.compact() // summarise the stored transcript now (waits for a run of the session; { wait: false } throws instead)
 ```
 

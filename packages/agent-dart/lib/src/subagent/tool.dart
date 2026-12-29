@@ -26,6 +26,7 @@ import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
 import '../wait_clock.dart';
+import '../tools/run_caller.dart';
 import 'dynamic.dart';
 import 'dynamic_shared.dart';
 import 'protocol.dart';
@@ -372,17 +373,28 @@ AgentTool createSubagentTool(
           final agent = await create(childConfig);
           // A child whose config names the parent's session runs under the parent's hold of its
           // lock: waiting for it would wait for the run that waits for the child.
-          result = await withSessionLocks(
-            runCtx?.sessionLocks?.call() ?? const <String>[],
-            () => agent.runHelper(
-              task,
-              signal: controller.signal,
-              onEvent: (e) {
-                if (e is ErrorEvent && e.phase == 'run') runError = e.error;
-                if (e is UsageEvent) spent = spent + e.usage;
-                waits.see(e.toJson());
-                emit(SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)));
-              },
+          // Its run is this one's as far as its tools are concerned: the session they are told,
+          // and whose turn a call of its waits behind.
+          result = await withCaller(
+            RunCaller(
+              sessionId: runCtx?.sessionId,
+              holdForTurn: runCtx?.holdForTurn,
+              runKey: runCtx?.runKey,
+            ),
+            () => withSessionLocks(
+              runCtx?.sessionLocks?.call() ?? const <String>[],
+              () => agent.runHelper(
+                task,
+                signal: controller.signal,
+                onEvent: (e) {
+                  if (e is ErrorEvent && e.phase == 'run') runError = e.error;
+                  if (e is UsageEvent) spent = spent + e.usage;
+                  waits.see(e.toJson());
+                  emit(
+                    SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)),
+                  );
+                },
+              ),
             ),
           );
           if (result.stopped) throw AbortError('The subagent was aborted');

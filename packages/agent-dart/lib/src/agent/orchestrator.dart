@@ -27,7 +27,6 @@ import '../skills.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
 import '../subagent/tool.dart';
-import '../tools/approval.dart';
 import '../tools/ask_user.dart';
 import '../tools/search.dart';
 import '../tools/tool.dart';
@@ -447,7 +446,6 @@ class OrchestratorNodeDeps {
     required this.tools,
     required this.implicit,
     required this.models,
-    required this.approval,
     required this.skills,
     required this.createAgent,
     this.mcpSkillSources,
@@ -459,7 +457,6 @@ class OrchestratorNodeDeps {
   final ToolSet Function() tools;
   final List<String> Function() implicit;
   final HelperModels models;
-  final ApprovalState Function() approval;
 
   /// The run's skills as they are now: the host's, the lessons it wrote and the MCP servers'
   /// (made at run time, never by a config). A node is given them all; its brief names the ones
@@ -604,7 +601,8 @@ Future<NodeAnswer> runAgentNode(
   seedHelperConfig(
     config,
     SpawnSeed(
-      approval: deps.approval(),
+      approval: scope.approval,
+      caller: scope.caller,
       subagent: (id: id, depth: 1),
       root: scope.root,
       countParent: () {

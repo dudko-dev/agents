@@ -738,6 +738,8 @@ const agent = await createAgent({
   },
 })
 agent.setToolApprovalMode('autopilot') // the "autopilot" switch, live — even mid-run
+// several runs at once: a looser mode reaches only the run it names
+agent.setToolApprovalMode('autopilot', { runId: shownChat.runId })
 ```
 
 | Mode | Read-only tools | Other tools |
@@ -758,6 +760,29 @@ UI need not offer "Always allow" there (the React package's card does not). A to
 read-only when its MCP server says so (`annotations.readOnlyHint`) or you marked
 it: `defineTool({ readOnly: true, … })` / `markReadOnly(tool)`. Unknown counts as
 "may write".
+
+**Several runs at once.** One agent may answer several chats, and the switch is pressed in one
+of them. So that the choice never runs another chat's next call unseen:
+
+- A **stricter** mode applies to every run of the agent at once.
+- A **looser** mode reaches only the run it is given to:
+  `agent.setToolApprovalMode('autopilot', { runId })`. A `runId` that is none of the agent's runs
+  loosens none of them - pass `{ runId: undefined }` from a chat with nothing running. Without the
+  second argument it reaches the one run that is going; with two or more going, none of them.
+- Either way it is the agent's mode from then on: a run started later begins with it, and
+  `agent.toolApprovalMode` reads it.
+- `agent.run(input, { toolApprovalMode })` gives a run a mode of its own from its start and leaves
+  the agent's alone. A stricter choice made later applies to it too.
+- Strictness is judged for reads and for writes apart: `ask-all` followed by `read-only` leaves
+  another run still asked about reads, and refused writes.
+- A helper and a subagent follow the run that started them; an Orchestrator node and a graph edit
+  follow their run. An MCP App's own call belongs to no run and follows the agent's mode.
+- Everything else of the consent stays the agent's, shared: the rules, `onRequest`, "always
+  allow", the MCP skill grants.
+
+A tool reads whose call it is from `toolRunContextOf(options)`: `runId`, and `sessionId` - the
+run's `sessionId`, else the agent's. A helper's and a subagent's tools are told their caller's (a
+worker subagent's host tools get no run context).
 
 **What the card says.** A tool may give its own words about a call for the person
 to read in place of the raw input: `withApprovalSummary(tool, (input) => string |
@@ -1223,6 +1248,9 @@ the run cancels a pending question (`reason: 'aborted'`).
 **Both protocol revisions.** On the 2025 revisions the server sends an `elicitation/create`
 request while the call is open. The request does not say which call it belongs to, so with
 `onElicitation` the calls to that server run **one at a time** (other servers are not affected).
+A call that waits for its turn behind **another run's** call does not spend its step's time: that
+call may be waiting for a person in another chat. Behind a call of its own run the time counts as
+before (and so does a wait behind an MCP App's call, which belongs to no run).
 On 2026-07-28 the call itself answers `input_required`; the connector asks the callback and
 sends the same call again with the answers and the server's `requestState`, byte for byte: the
 server's way of continuing **one** call. Only elicitation is answered - a server that asks for

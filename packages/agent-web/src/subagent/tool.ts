@@ -9,6 +9,7 @@ import type { CredentialStore } from '../secrets/store.js'
 import { isReadOnlyTool } from '../tools/approval.js'
 import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
+import { withCaller, type RunCaller } from '../tools/run-caller.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followClock, followHumanWaits, type IWaitClock } from '../wait-clock.js'
 import { routeAskUser, type AskUserChannel } from '../tools/ask-user.js'
@@ -222,18 +223,21 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   // when its connection allows helpers to (`elicitation.subagents`). `id` is the delegated task;
   // `elicitations` the parent run's count of such questions, so the child's count on it too;
   // `pause` stops the parent run's clock while such a question waits (an MCP tool uses it when
-  // the call reaches it without a run of its own: a host tool called from a worker).
+  // the call reaches it without a run of its own: a host tool called from a worker), and
+  // `holdForTurn` likewise while the call waits behind another run's.
   const asSubagentCalls = (
     tools: ToolSet | undefined,
     id: string,
     elicitations: { count: number } | undefined,
     clock?: IWaitClock,
+    holdForTurn?: () => () => void,
   ): ToolSet => {
     const subagentCall = {
       id,
       depth: 1,
       ...(elicitations ? { elicitations } : {}),
       ...(clock ? { pause: clock.pause } : {}),
+      ...(holdForTurn ? { holdForTurn } : {}),
     }
     return Object.fromEntries(
       Object.entries(tools ?? {}).map(([name, t]) => {
@@ -259,8 +263,9 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     id: string,
     elicitations: { count: number } | undefined,
     clock: IWaitClock,
+    holdForTurn?: () => () => void,
   ): ToolSet => {
-    const marked = asSubagentCalls(opts.tools, id, elicitations, clock)
+    const marked = asSubagentCalls(opts.tools, id, elicitations, clock, holdForTurn)
     if (!approve) return marked
     return Object.fromEntries(
       Object.entries(marked).map(([name, t]) => {
@@ -299,6 +304,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     elicitations: { count: number } | undefined,
     sessionLocks: readonly string[],
     askUser: { channel: AskUserChannel; depth: number } | undefined,
+    caller: RunCaller,
   ): Promise<ChildOutcome> => {
     const config = { ...(opts.config as BrowserAgentConfig), ...profile?.config }
     // One child per task: its host tools are gated by THIS parent run. A
@@ -319,15 +325,18 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     // waiting for it would wait for the run that waits for the child.
     const result = await agent.run(
       task,
-      withSessionLocks(
-        {
-          signal,
-          onEvent: (e) => {
-            if (e.type === 'error' && e.phase === 'run') runError = e.error
-            forward(e)
+      withCaller(
+        withSessionLocks(
+          {
+            signal,
+            onEvent: (e: AgentEvent) => {
+              if (e.type === 'error' && e.phase === 'run') runError = e.error
+              forward(e)
+            },
           },
-        },
-        sessionLocks,
+          sessionLocks,
+        ),
+        caller,
       ),
     )
     if (result.stopped) throw abortError()
@@ -539,7 +548,13 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
             event: adoptSubagentEvent(event, id),
           })
         }
-        const hostTools = gatedHostTools(runCtx?.approve, id, runCtx?.elicitations, clock)
+        const hostTools = gatedHostTools(
+          runCtx?.approve,
+          id,
+          runCtx?.elicitations,
+          clock,
+          runCtx?.holdForTurn,
+        )
         const out = await (
           opts.worker
             ? runInWorker(task, controller.signal, forward, hostTools, profile, clock)
@@ -558,6 +573,10 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                       depth: (runCtx.subagent?.depth ?? runCtx.askUser.subagent?.depth ?? 0) + 1,
                     }
                   : undefined,
+                {
+                  ...(runCtx?.sessionId !== undefined ? { sessionId: runCtx.sessionId } : {}),
+                  ...(runCtx?.holdForTurn ? { holdForTurn: runCtx.holdForTurn } : {}),
+                },
               )
         ).catch((err: unknown) => {
           // The user's stop wins over a deadline that fired at the same moment.

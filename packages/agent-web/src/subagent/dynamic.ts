@@ -25,6 +25,7 @@ import { beginWrite, replayOutput, replayedWrite, type IStepWrites } from '../ti
 import { isReadOnlyTool, markReadOnly, type ApprovalState } from '../tools/approval.js'
 import type { AskUserChannel } from '../tools/ask-user.js'
 import type { AgentTool, AgentToolSet } from '../tools/types.js'
+import type { RunCaller } from '../tools/run-caller.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followHumanWaits, type IWaitTimer } from '../wait-clock.js'
 import {
@@ -57,8 +58,10 @@ export interface SpawnSandboxNotes {
  * into a config, so there is no public way to hand an agent somebody else's consent state.
  */
 export interface SpawnSeed {
-  /** The caller's approval state itself: one gate for the whole tree. */
+  /** The calling run's approval state itself: one gate, in one mode, for its whole tree. */
   approval: ApprovalState
+  /** What the helper's run takes from the calling one (its session, its clocks). */
+  caller: RunCaller
   /** The helper's id (its `subagent.start` event) and depth: every consent request it makes says so. */
   subagent: { id: string; depth: number }
   /** The per-run count of helpers, shared by the tree. */
@@ -120,14 +123,19 @@ export interface SpawnRun {
   stepWrites: () => IStepWrites | undefined
   /** The run's own thinking (`RunOptions.thinking`): its helpers think as it does. */
   thinking?: ThinkingSetting
+  /** The run's consent state (its own mode): its helpers are gated by it. */
+  approval: ApprovalState
+  /** What its helpers' runs take from it. */
+  caller: RunCaller
 }
 
 export const createSpawnRun = (
   settings: IResolvedDynamicSubagents | undefined,
   seed: SpawnSeed | undefined,
-  run: Pick<SpawnRun, 'usage' | 'toolCalls' | 'countCall' | 'stepWrites' | 'thinking'> & {
-    spawned?: number
-  },
+  run: Pick<
+    SpawnRun,
+    'usage' | 'toolCalls' | 'countCall' | 'stepWrites' | 'thinking' | 'approval' | 'caller'
+  > & { spawned?: number },
 ): SpawnRun => ({
   ...(seed ? { id: seed.subagent.id } : {}),
   depth: seed?.subagent.depth ?? 0,
@@ -139,6 +147,8 @@ export const createSpawnRun = (
   countCall: run.countCall,
   stepWrites: run.stepWrites,
   ...(run.thinking !== undefined ? { thinking: run.thinking } : {}),
+  approval: run.approval,
+  caller: run.caller,
 })
 
 /** The slice of an agent a helper runs through. */
@@ -166,7 +176,6 @@ export interface DynamicSubagentDeps {
     synthesizer: StageInput
     tiers?: BrowserAgentConfig['executorTiers']
   }
-  approval: () => ApprovalState
   /** Its skills, the lessons it wrote included (read live). */
   skills: () => Skill[]
   /** The skill sources of the MCP servers its run has (`SpawnSeed.mcpSkillSources`). */
@@ -317,7 +326,8 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           ...(scope.thinking !== undefined ? { thinking: scope.thinking } : {}),
         }
         seeds.set(config, {
-          approval: deps.approval(),
+          approval: scope.approval,
+          caller: scope.caller,
           subagent: { id, depth },
           root: scope.root,
           countParent: () => {

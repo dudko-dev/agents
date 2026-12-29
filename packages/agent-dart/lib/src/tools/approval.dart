@@ -238,6 +238,10 @@ class ApprovalState {
   ToolApprovalMode mode;
   final ToolApprovalConfig config;
 
+  /// The mode one call is judged by: a run's may judge reads by another mode than writes
+  /// (`run_approval.dart`).
+  ToolApprovalMode modeFor(bool readOnly) => mode;
+
   /// The wait's bound: 0 = none.
   final int timeoutMs;
 
@@ -282,10 +286,11 @@ Future<void> gateToolCall(
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
+  final mode = state.modeFor(readOnly);
   final permission = decideToolPermission(
     toolName: toolName,
     readOnly: readOnly,
-    mode: state.mode,
+    mode: mode,
     rules: state.config.rules,
     remembered: state.remembered,
     codeExecution: codeExecution,
@@ -299,7 +304,7 @@ Future<void> gateToolCall(
       _decideByPolicy(
             toolName: toolName,
             readOnly: readOnly,
-            mode: state.mode,
+            mode: mode,
             rules: state.config.rules,
             remembered: state.remembered,
           ) ==

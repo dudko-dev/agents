@@ -1082,6 +1082,11 @@ export interface McpElicitationCallInfo {
   run?: { count: number }
   /** Stops the run's time limits while the host is asked; returns what starts them again. */
   pause?: () => () => void
+  /**
+   * The same while the call waits for its turn behind a call of ANOTHER run (`run`): that wait
+   * is as long as the other call, and as a question it may be asking a person.
+   */
+  holdForTurn?: () => () => void
 }
 
 export interface McpElicitationSession {
@@ -1125,14 +1130,35 @@ export const createMcpElicitationSession = (
 ): McpElicitationSession => {
   let current: (McpElicitationCall & { abort: (reason: unknown) => void }) | undefined
   let tail: Promise<void> = Promise.resolve()
+  // Whose call has the turn: a run's count of questions, one for each run the host started (its
+  // helpers' calls included). Undefined: free, or a call of no run (an app's).
+  let holder: { count: number } | undefined
+  /** The calls waiting for their turn, told when it changes hands. */
+  const waiting = new Set<() => void>()
 
   // One at a time; waiting for the turn ends when the caller's signal aborts.
-  const acquire = async (signal: AbortSignal | undefined): Promise<() => void> => {
+  const acquire = async ({
+    signal,
+    run,
+    holdForTurn,
+  }: McpElicitationCallInfo): Promise<() => void> => {
     const before = tail
     let release!: () => void
     tail = new Promise<void>((resolve) => {
       release = resolve
     })
+    // While another run's call has the turn, the waiting one's step limit does not run. Behind a
+    // call of its own run it runs as ever.
+    let resume: (() => void) | undefined
+    const follow = (): void => {
+      if (holder !== undefined && holder !== run) resume ??= holdForTurn?.()
+      else {
+        resume?.()
+        resume = undefined
+      }
+    }
+    waiting.add(follow)
+    follow()
     try {
       await new Promise<void>((resolve, reject) => {
         if (signal?.aborted) {
@@ -1150,8 +1176,16 @@ export const createMcpElicitationSession = (
       // Give the turn up without breaking the chain for those behind.
       void before.then(release)
       throw err
+    } finally {
+      waiting.delete(follow)
+      resume?.()
     }
-    return release
+    holder = run
+    for (const other of waiting) other()
+    return () => {
+      holder = undefined
+      release()
+    }
   }
 
   const newCall = (info: McpElicitationCallInfo, signal?: AbortSignal): McpElicitationCall => ({
@@ -1170,7 +1204,7 @@ export const createMcpElicitationSession = (
     info: McpElicitationCallInfo,
     send: (leg: McpToolCallLeg) => Promise<T>,
   ): Promise<T> => {
-    const release = await acquire(info.signal)
+    const release = await acquire(info)
     const controller = new AbortController()
     const onOuterAbort = (): void => controller.abort(abortReason(info.signal))
     info.signal?.addEventListener('abort', onOuterAbort, { once: true })

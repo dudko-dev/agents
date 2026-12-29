@@ -1424,6 +1424,11 @@ source of the agent's skills, beside the host's and the lessons. The choices:
   call and - worse - let a helper's question pass as the run's. So calls to a server with
   elicitation on run one at a time on such a connection: the call in flight is the one that
   asks. The cost is parallelism towards that one server; the option is opt-in.
+- **A turn waited for behind another run stops the clock.** A question stops only its own run's
+  clock. With two runs on one agent, the second run's call would wait behind the first run's
+  unanswered form and its step would time out for a question its person cannot see. So the queue
+  pauses the waiting run's clock (and its callers') while the connection is held by another run,
+  and only then: behind its own run's call the time is the step's, as with one run.
 - **Run context read structurally.** The `./mcp` entry does not import the core. A tool reads
   what the agent passes it as `options.agentRun` (the event sink, the step, the run id, the
   per-run counter, the helper mark) by shape; a subagent tool marks the calls of the tools it
@@ -1449,6 +1454,16 @@ source of the agent's skills, beside the host's and the lessons. The choices:
   the helper. No value in either.
 - The pure core (`mcp/elicitation.ts`) is a byte-for-byte copy of the Node package's
   `mcp-elicitation.ts`.
+
+## The consent mode of one run
+
+The mode was one mutable value of the agent, so autopilot chosen in one chat ran another chat's
+next call unseen. Each run now keeps the modes chosen for it and judges every call by the strictest
+of them for that kind of call (reads and writes apart: no single mode is both `ask-all` for a read
+and `read-only` for a write). Stricter is pushed to every run at once; looser replaces the modes of
+the one run it is given to. The alternative - a mode per session kept by the agent - was not taken:
+the host already knows which run a chat shows, and a session-keyed store would be a second source
+of truth for it. `tools/run-approval.ts` holds the whole rule.
 
 ## Time a person takes is not a step's time
 

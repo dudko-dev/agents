@@ -30,7 +30,10 @@ class ToolRunContext {
     this.usage,
     required this.approve,
     this.runId,
+    this.sessionId,
     this.clock,
+    this.holdForTurn,
+    this.runKey,
     this.askUser,
     this.control,
     this.spawn,
@@ -60,7 +63,20 @@ class ToolRunContext {
   ])
   approve;
   final String? runId;
+
+  /// The session (chat) the call belongs to: the one of the run the host started, for a helper's
+  /// and a subagent's tools too. With several runs at once this is how a tool knows whose "the
+  /// current chat" is.
+  final String? sessionId;
   final WaitClock? clock;
+
+  /// Internal - stop the run's clock, and its callers', while a call of the run waits behind
+  /// ANOTHER run's call on a connection that takes one at a time (an MCP server's, with
+  /// elicitation on). The wait is not the run's to shorten: the other may be asking a person.
+  final void Function() Function()? holdForTurn;
+
+  /// Internal - which of the runs the host started the call belongs to (`RunCaller.runKey`).
+  final Object? runKey;
 
   /// Internal - the run's way to the person (`config.askUser`).
   final AskUserChannel? askUser;
@@ -139,8 +155,11 @@ class WrapToolsOptions {
     required this.countCall,
     required this.maxToolOutputChars,
     this.runId,
+    this.sessionId,
     this.stepWrites,
     this.clock,
+    this.holdForTurn,
+    this.runKey,
     this.askUser,
     this.control,
     this.spawn,
@@ -165,6 +184,13 @@ class WrapToolsOptions {
   final void Function() countCall;
   final int maxToolOutputChars;
   final String? runId;
+
+  /// The session its calls belong to (`ToolRunContext.sessionId`).
+  final String? sessionId;
+
+  /// See `ToolRunContext.holdForTurn`.
+  final void Function() Function()? holdForTurn;
+  final Object? runKey;
 
   /// The writes of the step in flight while it may be escalated (see `tiers.dart`).
   final StepWrites? Function()? stepWrites;
@@ -283,7 +309,10 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   approve: (toolName, toolInput, ro, [summarize]) =>
                       gate(toolName, toolInput, ro, summarize: summarize),
                   runId: o.runId,
+                  sessionId: o.sessionId,
                   clock: o.clock,
+                  holdForTurn: o.holdForTurn,
+                  runKey: o.runKey,
                   askUser: o.askUser,
                   control: o.control,
                   spawn: o.spawn,
@@ -318,7 +347,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
               final permission = decideToolPermission(
                 toolName: name,
                 readOnly: readOnly,
-                mode: o.approval.mode,
+                mode: o.approval.modeFor(readOnly),
                 rules: o.approval.config.rules,
                 remembered: o.approval.remembered,
                 codeExecution: t.codeExecution,
