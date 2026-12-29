@@ -22,8 +22,10 @@ import '../files/preview_window.dart';
 import '../files/sandboxed_surface.dart';
 import '../files/zip_write.dart';
 import '../l10n/labels.dart';
+import '../search/file_search.dart';
 import '../theme/theme.dart';
 import 'file_list.dart';
+import 'file_search_body.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'image_viewer.dart';
@@ -52,6 +54,10 @@ class WorkspaceFiles extends ChangeNotifier {
   bool _disposed = false;
 
   List<VirtualFileInfo> get files => _files;
+
+  /// Why the listing could not be read, when the last read of it failed.
+  Object? get error => _error;
+  Object? _error;
   bool exists(String path) => _paths.contains(path);
   VirtualFileInfo? info(String path) => _files.where((f) => f.path == path).firstOrNull;
 
@@ -77,11 +83,16 @@ class WorkspaceFiles extends ChangeNotifier {
         final List<VirtualFileInfo> list;
         try {
           list = await vfs.list();
-        } catch (_) {
+        } catch (e) {
           if (_stale) continue;
+          if (!_disposed) {
+            _error = e;
+            notifyListeners();
+          }
           rethrow;
         }
         if (_disposed) return;
+        _error = null;
         _files = list;
         _paths = {for (final f in list) f.path};
         _listed = true;
@@ -878,6 +889,8 @@ class FilesPanel extends StatefulWidget {
     this.showMenu = true,
     this.showNote = true,
     this.openRequest = 0,
+    this.showFileSearch = true,
+    this.fileSearch,
   });
   final WorkspaceFiles files;
 
@@ -915,6 +928,14 @@ class FilesPanel extends StatefulWidget {
 
   /// The line under the list saying that the files stay on this device.
   final bool showNote;
+
+  /// The "Search files" field at the top, and its results in place of the list while something is
+  /// typed: files by name, then by their text (text-like files only). A result's preview opens
+  /// under its row. Off: no field, nothing read.
+  final bool showFileSearch;
+
+  /// A search of your own instead of the built-in one over [files] ([WorkspaceFileSearch]).
+  final FileSearch? fileSearch;
 
   @override
   State<FilesPanel> createState() => _FilesPanelState();
@@ -1046,6 +1067,44 @@ class _FilesPanelState extends State<FilesPanel> {
     }
   }
 
+  Widget _preview(String path, VoidCallback onClose, VoidCallback onLoaded) => FilePreview(
+    key: ValueKey('files-preview-$path'),
+    files: widget.files,
+    path: path,
+    htmlScripts: widget.htmlScripts,
+    surfaceFactory: widget.surfaceFactory,
+    onOpenImage: widget.onOpenImage,
+    onLoaded: onLoaded,
+    onClose: onClose,
+  );
+
+  ValueChanged<String>? get _delete => widget.allowDelete
+      ? (path) => unawaited(_deleting(() => widget.files.vfs.delete(path)))
+      : null;
+
+  Widget _tree({required bool away}) => FilesList(
+    files: widget.files,
+    view: widget.view ?? _keptHere(),
+    folders: widget.folders,
+    onDelete: _delete,
+    initialPath: widget.initialPath,
+    openRequest: widget.openRequest,
+    away: away,
+    preview: _preview,
+  );
+
+  Widget _searchable() => !widget.showFileSearch
+      ? _tree(away: false)
+      : FileSearchBody(
+          files: widget.files,
+          search: widget.fileSearch,
+          preview: _preview,
+          onDelete: _delete,
+          // "Show in Files": the tree is to be seen, whatever was searched.
+          request: (widget.initialPath, widget.openRequest),
+          list: (away) => _tree(away: away),
+        );
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
@@ -1120,28 +1179,7 @@ class _FilesPanelState extends State<FilesPanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Text(l.t('filesEmpty'), style: t.text(size: 12, color: t.muted)),
               ),
-            Expanded(
-              child: FilesList(
-                files: widget.files,
-                view: widget.view ?? _keptHere(),
-                folders: widget.folders,
-                onDelete: widget.allowDelete
-                    ? (path) => unawaited(_deleting(() => widget.files.vfs.delete(path)))
-                    : null,
-                initialPath: widget.initialPath,
-                openRequest: widget.openRequest,
-                preview: (path, onClose, onLoaded) => FilePreview(
-                  key: ValueKey('files-preview-$path'),
-                  files: widget.files,
-                  path: path,
-                  htmlScripts: widget.htmlScripts,
-                  surfaceFactory: widget.surfaceFactory,
-                  onOpenImage: widget.onOpenImage,
-                  onLoaded: onLoaded,
-                  onClose: onClose,
-                ),
-              ),
-            ),
+            Expanded(child: _searchable()),
             if (widget.showNote)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -1162,6 +1200,8 @@ Future<void> showFilesPanel(
   bool htmlScripts = false,
   SandboxedFrameSurfaceFactory? surfaceFactory,
   void Function(String path)? onOpenImage,
+  bool showFileSearch = true,
+  FileSearch? fileSearch,
 }) {
   final theme = AgentChatTheme.of(context);
   final labels = AgentLabels.of(context);
@@ -1196,6 +1236,8 @@ Future<void> showFilesPanel(
                         htmlScripts: htmlScripts,
                         surfaceFactory: surfaceFactory,
                         onOpenImage: onOpenImage,
+                        showFileSearch: showFileSearch,
+                        fileSearch: fileSearch,
                       ),
                     ),
                   ],
