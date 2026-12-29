@@ -1280,6 +1280,24 @@ const gn: Catalog = {
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe: ha’e omoñe’ẽva ndojeguerahaukái mamove upévare. Ombohovái agente porandu mboty oikuaa porãrõ añoite, ha ohejavaerã ambue chat modelo-pe. Itembiporu ({runtime}) ou ko sitio-gui.',
   'od.deleteAskDecisions':
     'Ñamboguépa {model} ({size}) ko mba’e’okágui? Jeporavo ko mba’e’okápe opa remboguejy jey peve.',
+  'self.chatModel': 'Ñomongeta modelo',
+  'self.roleModel': 'Modelo: {role}',
+  'self.skill': 'Katupyry: {name}',
+  'self.connectMcp': 'Embojoaju peteĩ MCP servidor',
+  'self.connectMcpText':
+    'Ombojoapy peteĩ servidor idirección rupive. Clave térã jeike rehai nde voi, aplicación-pe.',
+  'self.connectMcpNote': 'Embojoaju servidor rejeroviáva añoite: mba’e ombohováiva oho modelo-pe.',
+  'self.serverOff': 'Embogue peteĩ MCP servidor',
+  'self.serverOffText': 'Servidor opyta lista-pe; pytyvõhára ndohupytyvéima iherramientakuéra.',
+  'self.server': 'Servidor',
+  'self.connectProvider': 'Embojuruja formulario embojoaju hag̃ua me’ẽhára',
+  'self.connectProviderText': 'Clave rehai upépe nde voi; pytyvõhára ndohecháiva araka’eve.',
+  'self.provider': 'Me’ẽhára',
+  'self.openSettings': 'Embojuruja peteĩ ñemboheko rogue',
+  'self.openSettingsText': 'Ohechauka rogue; ijehegui ndomoambuéi mba’eve.',
+  'self.page': 'Rogue',
+  'self.toolsWhere':
+    'Rehecha peteĩteĩ ñemoambue ojejapo mboyve. Oñemboheko “MCP servidor” pestaña-pe, “Tembipuru’i ñemboheko” guýpe.',
 }
 
 export default gn

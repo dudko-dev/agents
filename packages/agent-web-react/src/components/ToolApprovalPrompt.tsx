@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
-import type { ApprovalView, SkillConsentView } from '@dudko.dev/agent-web-ui'
+import type { ApprovalChange, ApprovalView, SkillConsentView } from '@dudko.dev/agent-web-ui'
 import { previewValue } from '@dudko.dev/agent-web-ui'
 import { ArmedButton } from './ArmedButton.js'
+import { HostAddress, hostValueText } from './HostSettings.js'
 import { ShieldIcon } from './icons.js'
 
 export interface ToolApprovalPromptProps {
@@ -17,7 +18,8 @@ export interface ToolApprovalPromptProps {
    * nested ones excepted). Default true - except on a request an explicit `'ask'` rule asked
    * (`approval.rule`): the core asks it every time, and no "always allow" answers a rule, so it
    * is not offered there. `false` offers it nowhere; a function decides per request (it may offer
-   * it on a rule's request too - the grant is kept, and the rule still asks).
+   * it on a rule's request too - the grant is kept, and the rule still asks). Never offered on a
+   * change of the app (`approval.change`): that is asked every time.
    */
   allowRemember?: boolean | ((approval: ApprovalView) => boolean)
   /**
@@ -25,7 +27,9 @@ export interface ToolApprovalPromptProps {
    * model would read (plain text). Default true.
    */
   showSkillPreview?: boolean
-  /** Say which helper is asking when the call is a helper's, not the run's own (default true). */
+  /**
+   * Say which helper is asking when the call is a helper's, not the run's own (default true).
+   */
   showHelper?: boolean
   /** Render a request yourself (gets the built-in card as `fallback`). */
   renderApproval?: (approval: ApprovalView, fallback: ReactNode) => ReactNode
@@ -121,6 +125,82 @@ const SkillConsentCard = ({
 )
 
 /**
+ * The card for a change of the app itself (`approval.change`, `createHostSettings`): the host's
+ * own name of the setting, what it is and what it would be - or an action's address in full.
+ * Nothing on it is the model's words, and there is no "always allow": each change is asked.
+ */
+const ChangeConsentCard = ({
+  approval: a,
+  change,
+  L,
+  onApprove,
+  onDeny,
+}: {
+  approval: ApprovalView
+  change: ApprovalChange
+  L: AgentLabels
+  onApprove: ToolApprovalPromptProps['onApprove']
+  onDeny: ToolApprovalPromptProps['onDeny']
+}) => (
+  <div
+    className="awr-approval awr-approval--change"
+    data-change={change.id}
+    data-change-kind={change.kind}
+  >
+    <div className="awr-approval__head">
+      <ShieldIcon size={14} className="awr-approval__icon" />
+      <span>{change.kind === 'setting' ? L.approvalLeadSetting : L.approvalLeadAction}</span>
+    </div>
+    <p className="awr-change__label">{change.label}</p>
+    {(change.to || change.url || change.lines) && (
+      <dl className="awr-change">
+        {change.from && (
+          <>
+            <dt>{L.changeNow}</dt>
+            <dd data-change-from>{hostValueText(change.from, L)}</dd>
+          </>
+        )}
+        {change.to && (
+          <>
+            <dt>{L.changeNext}</dt>
+            <dd data-change-to>
+              <strong>{hostValueText(change.to, L)}</strong>
+            </dd>
+          </>
+        )}
+        {change.url && (
+          <>
+            <dt>{L.changeAddress}</dt>
+            <dd data-change-url>
+              <HostAddress url={change.url} />
+            </dd>
+          </>
+        )}
+        {change.lines?.map((line, i) => (
+          <Fragment key={i}>
+            <dt>{line.label}</dt>
+            <dd>{line.value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    )}
+    {change.note && <p className="awr-change__note">{change.note}</p>}
+    <div className="awr-approval__actions">
+      <button type="button" className="awr-btn awr-btn--primary" onClick={() => onApprove(a.id)}>
+        {L.approve}
+      </button>
+      <button
+        type="button"
+        className="awr-btn awr-btn--danger"
+        onClick={() => onDeny(a.id, L.declinedReason)}
+      >
+        {L.deny}
+      </button>
+    </div>
+  </div>
+)
+
+/**
  * A summary's text, each run of non-space characters kept together: a line wraps at its spaces
  * (a command's `--short` is never cut after its hyphens), and a word wider than the card breaks
  * anywhere only as the last resort. The text is the summary's, character for character.
@@ -173,6 +253,19 @@ export const ToolApprovalPrompt = ({
               L={L}
               allowRemember={mayRemember(a)}
               showPreview={showSkillPreview}
+              onApprove={onApprove}
+              onDeny={onDeny}
+            />
+          )
+          return renderApproval ? <div key={a.id}>{renderApproval(a, card)}</div> : card
+        }
+        if (a.change) {
+          const card = (
+            <ChangeConsentCard
+              key={a.id}
+              approval={a}
+              change={a.change}
+              L={L}
               onApprove={onApprove}
               onDeny={onDeny}
             />

@@ -68,7 +68,7 @@ a:hover {
   padding: 0 var(--space-2) 0 var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
-  background: rgb(11 16 26 / 0.72);
+  background: rgb(11 16 26 / 0.97);
   backdrop-filter: blur(14px);
 }
 .nav__brand {

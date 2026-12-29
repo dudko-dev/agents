@@ -27,6 +27,8 @@ import {
   type McpToolPermission,
 } from '../../mcp/servers.ts'
 import { useMcp } from '../../mcp/use-mcp.ts'
+import type { McpPrefill } from '../../agent/self-settings.ts'
+import { SelfSettingsCard, type SelfCardProps } from './SelfSettingsCard.tsx'
 import { RevealButton } from '../KeyForm.tsx'
 import { Switch } from './Switch.tsx'
 import { host } from '#app-host'
@@ -56,12 +58,22 @@ const Problem = ({ problem }: { problem: McpProblem }) => {
  * the eye), read from the form once at submit and handed to the manager, which puts it in the
  * vault; the form is then gone.
  */
-const AddForm = ({ manager, onDone }: { manager: McpManager; onDone: () => void }) => {
+const AddForm = ({
+  manager,
+  initial,
+  onDone,
+}: {
+  manager: McpManager
+  /** An address and a name to start with: the person types the key, or changes anything. */
+  initial?: McpPrefill
+  onDone: () => void
+}) => {
   const { t } = useI18n()
   const base = useId()
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
-  const [auth, setAuth] = useState<McpAuth>('none')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [url, setUrl] = useState(initial?.url ?? '')
+  // The assistant opens the form for a server that wants a key.
+  const [auth, setAuth] = useState<McpAuth>(initial ? 'headers' : 'none')
   const [headers, setHeaders] = useState([{ id: 0, name: 'Authorization' }])
   const [nextId, setNextId] = useState(1)
   const [shown, setShown] = useState<Record<number, boolean>>({})
@@ -169,6 +181,7 @@ const AddForm = ({ manager, onDone }: { manager: McpManager; onDone: () => void 
                   autoCapitalize="off"
                   spellCheck={false}
                   defaultValue=""
+                  autoFocus={Boolean(initial) && h.id === 0}
                 />
                 <RevealButton
                   shown={Boolean(shown[h.id])}
@@ -903,10 +916,25 @@ const ServerRow = ({
  * Settings → MCP servers: the person's own tool servers. Opening it loads the connector (the
  * core's `./mcp` and the MCP SDK, a chunk of their own).
  */
-export default function McpSection({ approvalMode }: { approvalMode: ToolApprovalMode }) {
+export default function McpSection({
+  approvalMode,
+  self,
+}: {
+  approvalMode: ToolApprovalMode
+  self: SelfCardProps
+}) {
   const { t } = useI18n()
   const { manager, state, failed } = useMcp(true)
-  const [adding, setAdding] = useState(false)
+  // An address the assistant offered (`connect_mcp_server`): the form opens with it, once.
+  const { prefill, onPrefillUsed } = self
+  const [adding, setAdding] = useState(Boolean(prefill))
+  const [initial, setInitial] = useState(prefill)
+  useEffect(() => {
+    if (!prefill) return
+    setInitial(prefill)
+    setAdding(true)
+    onPrefillUsed()
+  }, [prefill, onPrefillUsed])
   return (
     <section className="settings__section" aria-labelledby="set-mcp">
       <h2 id="set-mcp" className="section-title">
@@ -919,6 +947,8 @@ export default function McpSection({ approvalMode }: { approvalMode: ToolApprova
           {t('err.offline')}
         </p>
       )}
+      {/* The app's own, first: built in, not one of the person's servers. */}
+      <SelfSettingsCard self={self} />
       {manager && state.servers.length === 0 && !adding && (
         <p className="muted">{t('mcp.empty')}</p>
       )}
@@ -934,7 +964,15 @@ export default function McpSection({ approvalMode }: { approvalMode: ToolApprova
           ))}
       </ul>
       {manager && adding ? (
-        <AddForm manager={manager} onDone={() => setAdding(false)} />
+        <AddForm
+          key={initial?.url ?? ''}
+          manager={manager}
+          initial={initial}
+          onDone={() => {
+            setAdding(false)
+            setInitial(undefined)
+          }}
+        />
       ) : (
         <div className="prow__actions">
           <button

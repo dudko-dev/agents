@@ -286,6 +286,15 @@ export interface AppSettings {
    */
   workspace: boolean
   /**
+   * The assistant can change the app's settings (Settings → MCP servers → App settings;
+   * `agent/self-settings.ts`): the tools of `@dudko.dev/agent-web/host-settings`, each change asked
+   * in the chat. ON unless the person turns it off; off, no tool of it is given to the agent. Added
+   * without a version: a record without it reads as on.
+   */
+  selfSettings: boolean
+  /** Which of its tools and actions are off, by name. Added without a version: absent = none. */
+  selfSettingsOff: string[]
+  /**
    * "Search by meaning" (Settings → Memory, under the index): the text of the indexed files and
    * chats is sent to the provider of `roles.embeddings` with the model of `embeddingModel` - BOTH
    * saved when it is turned on (the ones Settings showed), and only ever changed by the person - to
@@ -398,6 +407,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   runJs: true,
   runSql: true,
   workspace: true,
+  selfSettings: true,
+  selfSettingsOff: [],
   semanticSearch: false,
   semanticEngine: 'provider',
   appearance: 'standard',
@@ -676,6 +687,13 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
           200,
+        )
+      : [],
+    selfSettings: value.selfSettings !== false,
+    selfSettingsOff: Array.isArray(value.selfSettingsOff)
+      ? [...new Set(value.selfSettingsOff.filter((n): n is string => typeof n === 'string'))].slice(
+          0,
+          50,
         )
       : [],
   }

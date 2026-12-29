@@ -601,6 +601,8 @@ export {
 } from './tools/approval.js'
 export type {
   ApprovalSummarizer,
+  ToolChangeValue,
+  ToolChangeView,
   ToolApprovalApp,
   ToolApprovalConfig,
   ToolApprovalContext,

@@ -1297,6 +1297,25 @@ const pl: Catalog = {
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: to, co czyta, nie jest nigdzie z tego powodu wysyłane. Odpowiada na zamknięte pytania agenta tylko wtedy, gdy jest pewny, a resztę zostawia modelowi czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.deleteAskDecisions':
     'Usunąć {model} ({size}) z tego urządzenia? Decyzje na tym urządzeniu ustaną, dopóki nie pobierzesz go ponownie.',
+  'self.chatModel': 'Model czatu',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Umiejętność: {name}',
+  'self.connectMcp': 'Podłącz serwer MCP',
+  'self.connectMcpText':
+    'Dodaje serwer po adresie. Klucz lub logowanie wpisujesz samodzielnie, w aplikacji.',
+  'self.connectMcpNote':
+    'Podłączaj tylko serwer, któremu ufasz: jego odpowiedzi trafiają do modelu.',
+  'self.serverOff': 'Wyłącz serwer MCP',
+  'self.serverOffText': 'Serwer zostaje na liście; asystent nie dostaje już jego narzędzi.',
+  'self.server': 'Serwer',
+  'self.connectProvider': 'Otwórz formularz podłączenia dostawcy',
+  'self.connectProviderText': 'Klucz wpisujesz tam samodzielnie; asystent go nie widzi.',
+  'self.provider': 'Dostawca',
+  'self.openSettings': 'Otwórz stronę ustawień',
+  'self.openSettingsText': 'Pokazuje stronę; sama niczego nie zmienia.',
+  'self.page': 'Strona',
+  'self.toolsWhere':
+    'Każdą zmianę widzisz, zanim zostanie wprowadzona. Ustawisz to na karcie „Serwery MCP”, w sekcji „Ustawienia aplikacji”.',
 }
 
 export default pl

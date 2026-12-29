@@ -1257,6 +1257,24 @@ const ht: Catalog = {
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: sa li li pa voye okenn kote pou sa. Li reponn kesyon fèmen ajan an sèlman lè li sèten, epi li kite rès la pou modèl chat la. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
   'od.deleteAskDecisions':
     'Efase {model} ({size}) sou aparèy sa a? Desizyon sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò.',
+  'self.chatModel': 'Modèl chat la',
+  'self.roleModel': 'Modèl: {role}',
+  'self.skill': 'Konpetans: {name}',
+  'self.connectMcp': 'Konekte yon sèvè MCP',
+  'self.connectMcpText':
+    'Li ajoute yon sèvè ak adrès li. Se ou menm ki tape kle a oswa konekte, nan aplikasyon an.',
+  'self.connectMcpNote': 'Konekte sèlman yon sèvè ou fè konfyans: sa li reponn ale nan modèl la.',
+  'self.serverOff': 'Etenn yon sèvè MCP',
+  'self.serverOffText': 'Sèvè a rete nan lis la; asistan an pa resevwa zouti li yo ankò.',
+  'self.server': 'Sèvè',
+  'self.connectProvider': 'Louvri fòm pou konekte yon founisè',
+  'self.connectProviderText': 'Se ou menm ki tape kle a la; asistan an pa janm wè li.',
+  'self.provider': 'Founisè',
+  'self.openSettings': 'Louvri yon paj paramèt',
+  'self.openSettingsText': 'Li montre paj la; poukont li li pa chanje anyen.',
+  'self.page': 'Paj',
+  'self.toolsWhere':
+    'Ou wè chak chanjman anvan li fèt. Yo regle sa nan onglè “Sèvè MCP”, anba “Paramèt aplikasyon an”.',
 }
 
 export default ht

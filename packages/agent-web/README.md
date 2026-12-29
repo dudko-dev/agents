@@ -844,6 +844,59 @@ tool is withdrawn by aborting its signal) and Chrome's early preview on `navigat
 WebMCP clients read them. Validate strictly inside your `execute`, loosely in the schema: a
 rejected call should be a result the calling agent can read, not a stalled tool.
 
+## Optional: the agent sets up its app
+
+`@dudko.dev/agent-web/host-settings` lets the person say "switch to the dark theme" or "connect my
+MCP server" in the chat. You declare what may be changed; the library adds `get_app_settings`
+(read-only), `set_app_setting` and `run_app_action`, and **every change is asked**, whatever the
+approval mode, a rule or "always allow" say. Not imported: no tool, no prompt text, not a byte.
+
+```ts
+import { createHostSettings } from '@dudko.dev/agent-web/host-settings'
+
+const appSettings = createHostSettings({
+  settings: [
+    {
+      id: 'theme',
+      label: 'Appearance', // the person's words: on the consent card
+      type: 'choice', // or 'boolean', or 'number' with min and max
+      choices: [
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark' },
+      ], // or a function, called at each use (the models connected now)
+      read: () => store.theme,
+      write: (theme) => store.setTheme(theme),
+    },
+  ],
+  actions: [
+    {
+      id: 'connect_server',
+      label: 'Connect an MCP server',
+      input: { url: { type: 'url' } }, // https only; no field it does not declare reaches run()
+      run: async ({ url }) => {
+        const connected = await servers.add(String(url)) // needs a key? open your own form
+        return { status: connected ? 'done' : 'not-finished' }
+      },
+    },
+  ],
+})
+
+const agent = await createAgent({
+  model,
+  tools: { ...tools, ...appSettings.tools },
+  toolApproval: { onRequest: askThePerson }, // req.change: what would change, from your data
+})
+
+// Under an answer: what changed, with the person's own "Undo".
+const change = appSettings.changeOf(call.name, call.output)
+if (change) await appSettings.undo(change)
+```
+
+`createHostSettings(declaration, { off: ['set_app_setting', 'connect_server'] })` leaves tools or
+actions out; `appSettings.entries` lists all of them for a settings card. The React chat draws the
+card, the note with "Undo" and the settings card for you. The threat model, and what a host must
+never declare, is in [docs/security.md](docs/security.md#host-settings-the-agent-changes-its-own-app).
+
 ## Thinking, limits, consent, skills, subagents
 
 ```ts
@@ -1413,7 +1466,7 @@ If you do import it:
   caching, skills, tool consent / autopilot, large MCP catalogues, subagents,
   steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.
 - [docs/providers.md](docs/providers.md) — every provider, CORS & direct-vs-proxy.
-- [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.
+- [docs/security.md](docs/security.md) — the token vault, egress, learning, pipelines and host settings: threat models.
 - [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) —
   React bindings (`useAgent`, `<AgentProvider>`, pre-styled components) ·
   [live demo](https://agent.dudko.dev/demo/) ·

@@ -68,6 +68,7 @@ import {
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
   withDeadline,
+  withoutMainRunTools,
 } from '../tools/approval.js'
 import {
   AppSamplingError,
@@ -838,7 +839,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   const orchestratorDeps: OrchestratorNodeDeps = {
     config,
     limits: cfg,
-    tools: () => baseTools,
+    // Never the tools that change the app: they are the main run's alone.
+    tools: () => withoutMainRunTools(baseTools),
     implicit: () => [...builtinTools],
     models: {
       executor: executorModel,
@@ -866,7 +868,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               settings: dynamicSubagents,
               config,
               limits: cfg,
-              tools: () => baseTools,
+              tools: () => withoutMainRunTools(baseTools),
               implicit: () => [...builtinTools],
               models: {
                 executor: executorModel,
@@ -1778,7 +1780,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         : undefined
       const resources = () =>
         orchestratorResources({
-          tools: baseTools,
+          tools: withoutMainRunTools(baseTools),
           catalog,
           hidden: [...builtinTools],
           skills,

@@ -243,6 +243,8 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings'> = {
   runJs: 'boolean',
   runSql: 'boolean',
   workspace: 'boolean',
+  selfSettings: 'boolean',
+  selfSettingsOff: 'strings',
   semanticSearch: 'boolean',
   pictures: 'string',
   searchProvider: 'string',
@@ -502,10 +504,12 @@ export const flutterSettings = (
     'runJs',
     'runSql',
     'workspace',
+    'selfSettings',
   ]) {
     const v = flag(k)
     if (v !== undefined) out[k] = v
   }
+  if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')
   if (text('pictures')) out.pictures = text('pictures')
@@ -663,6 +667,7 @@ export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | und
         name,
         url,
         out.map((r) => r.name),
+        true,
       ),
       url,
       auth,

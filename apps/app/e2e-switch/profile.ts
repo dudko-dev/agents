@@ -220,13 +220,14 @@ const still = (text: string) =>
 const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voice']
 
 /**
- * Added to Settings → Providers since the releases before the switch: a provider's row, a button of
- * a row. Those builds do not have them, so they are hidden where the screens of the two are
- * compared.
+ * Added to Settings since the releases before the switch: to Providers a provider's row and a
+ * button of a row, to MCP servers the built-in "App settings" card. Those builds do not have them,
+ * so they are hidden where the screens of the two are compared.
  */
 const ADDED_SINCE = {
   rows: ['cloudflare-gateway'],
   buttons: ['Replace the key'],
+  cards: ['.awr-hostsettings'],
 }
 
 /**
@@ -243,6 +244,19 @@ export const asReadNow = (shown: Record<string, unknown>) => {
   )
   return { ...shown, [key]: { ...chat, messages } }
 }
+
+/**
+ * A backup by a release before the switch, as this build writes one from the same records: the
+ * settings added since are in it with their defaults.
+ */
+export const asBackedUpNow = (entries: Record<string, unknown>) => ({
+  ...entries,
+  'settings.json': {
+    ...(entries['settings.json'] as object),
+    selfSettings: true,
+    selfSettingsOff: [],
+  },
+})
 
 /** The chat of the list with `title`, opened; the open chat's own row is disabled. */
 export const openChat = async (page: Page, title: string) => {
@@ -286,14 +300,14 @@ export const screens = async (page: Page) => {
   for (const tab of SCREENS) {
     await page.getByRole('tab', { name: tab }).click()
     await page.waitForTimeout(700)
-    if (tab === 'Providers')
-      for (const added of [
-        ...ADDED_SINCE.rows.map((id) => page.locator(`[data-provider="${id}"]`)),
-        ...ADDED_SINCE.buttons.map((name) => page.getByRole('button', { name, exact: true })),
-      ])
-        await added.evaluateAll((all) =>
-          all.forEach((el) => ((el as HTMLElement).style.display = 'none')),
-        )
+    for (const added of [
+      ...ADDED_SINCE.rows.map((id) => page.locator(`[data-provider="${id}"]`)),
+      ...ADDED_SINCE.buttons.map((name) => page.getByRole('button', { name, exact: true })),
+      ...ADDED_SINCE.cards.map((css) => page.locator(css)),
+    ])
+      await added.evaluateAll((all) =>
+        all.forEach((el) => ((el as HTMLElement).style.display = 'none')),
+      )
     out[`settings ${tab}`] = still(await page.getByRole('tabpanel').innerText())
   }
   await page.getByRole('tab', { name: 'App and data' }).click()
