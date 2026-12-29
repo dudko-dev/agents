@@ -285,8 +285,10 @@ VoiceInformation DudkoTtsPlugin::ChooseVoice(const std::string* name,
     }
   }
   // The system's own voice when it speaks the language, else one that does.
+  // It is null on a system without voices: the synthesizer refuses that itself.
   const VoiceInformation standard = SpeechSynthesizer::DefaultVoice();
-  if (language != nullptr && !Speaks(standard, *language)) {
+  if (language != nullptr &&
+      (standard == nullptr || !Speaks(standard, *language))) {
     for (const VoiceInformation& voice : voices) {
       if (Speaks(voice, *language)) return voice;
     }
