@@ -36,11 +36,25 @@ export const PARTS: PartSwitch[] = [
     hint: 'saved chats and their panel',
   },
   {
+    key: 'showChatSearch',
+    where: 'options',
+    def: true,
+    group: 'Header',
+    hint: 'search in the chats panel',
+  },
+  {
     key: 'files',
     where: 'root',
     def: true,
     group: 'Header',
     hint: 'the workspace and its Files panel',
+  },
+  {
+    key: 'showFileSearch',
+    where: 'options',
+    def: true,
+    group: 'Header',
+    hint: 'search in the Files panel',
   },
   {
     key: 'showActivity',

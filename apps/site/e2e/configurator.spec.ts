@@ -538,6 +538,8 @@ const PART_EFFECT: Record<string, string | undefined> = {
   showTotalUsage: '.awr-chat__header .awr-usage',
   history: '[aria-label="Show chats"]',
   files: '[aria-label="Show files"]',
+  showChatSearch: undefined, // inside the closed chats panel: a test of its own below
+  showFileSearch: undefined, // inside the closed Files panel
   showActivity: '.awr-activity',
   activityOpen: undefined, // a finished answer's activity: the test lets the run finish
   showToolCalls: '.awr-tool',
@@ -593,6 +595,28 @@ test("Parts: every switch - the chat, the element's property and the code", asyn
     await chat.evaluate((el) => (el as unknown as { options: Record<string, boolean> }).options),
   ).toMatchObject({ showNotes: false, showSubagents: false })
 })
+
+for (const [open, own, other] of [
+  ['Show chats', 'showChatSearch', 'showFileSearch'],
+  ['Show files', 'showFileSearch', 'showChatSearch'],
+] as const) {
+  test(`Parts: ${own} takes its own search field away`, async ({ page }) => {
+    await openAtConsent(page)
+    const chat = page.locator('dd-agent-chat')
+    const field = chat.locator('.awr-find__field')
+    const set = (name: string) =>
+      page.locator('label.ccfg__switch', { has: page.locator('code', { hasText: name }) }).click()
+    await chat.locator(`[aria-label="${open}"]`).click()
+    await expect(field).toHaveCount(1)
+    await set(other)
+    await expect(field, `${other} is not this panel's`).toHaveCount(1)
+    await set(own)
+    await expect(field, `${own} off`).toHaveCount(0)
+    await expect(code(page)).toContainText(own)
+    await set(own)
+    await expect(field, `${own} on`).toHaveCount(1)
+  })
+}
 
 test('Parts: the question card (showQuestions) and the open activity (activityOpen)', async ({
   page,
