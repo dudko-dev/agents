@@ -114,10 +114,16 @@ void main() {
     final a = GateModel(answer: 'first')..gate = Completer<void>();
     final agentA = await agentOn(webSyncTab(), a);
     final seen = <String>[];
+    // How each run of the session ended, in order: the watch follows the session, so the waiting
+    // run's end is told too, and may be there before this test looks.
+    final ended = <String>[];
     final watch = watchSession(
       SyncScope(webSyncTab(), name),
       sessionId: 's1',
       onEvent: (e) => seen.add(e.type),
+      onState: (s) {
+        if (!s.running && s.ended != null) ended.add(s.ended!);
+      },
     );
     final runA = agentA.run('one', RunOptions(control: createRunControl()));
     await a.started.stream.first;
@@ -136,10 +142,10 @@ void main() {
     a.gate!.complete();
     expect((await runA).stopped, isTrue);
     expect((await runB).finalText, 'second');
-    while (watch.state.running) {
+    while (ended.isEmpty) {
       await pump();
     }
-    expect(watch.state.ended, 'stopped');
+    expect(ended.first, 'stopped');
     watch.close();
   });
 
