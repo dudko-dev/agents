@@ -113,8 +113,9 @@ export const createSentenceSegmenter = (
   /** Where the words of the piece being built begin; -1 while it is blanks only. */
   let begin = -1
   /**
-   * In a code block: the lines of it already read, and the chunks of a line not ended yet. Kept
-   * apart, so that a long block is not looked at (or copied) again with every chunk.
+   * Blanks that wait for words, and in a code block its lines already read; and the chunks of a
+   * line of it not ended yet. Kept apart, so that a long run of them is not looked at (or copied)
+   * again with every chunk.
    */
   let kept: string[] = []
   let parked: string[] = []
@@ -201,10 +202,10 @@ export const createSentenceSegmenter = (
         if (rest >= 0) begin = to + rest
       }
     }
-    if (fence !== undefined) {
-      kept.push(text.slice(from, at))
+    if (fence !== undefined || begin < 0) {
+      if (at > from) kept.push(text.slice(from, at))
       from = at
-      begin = at
+      if (fence !== undefined) begin = at
     }
     text = text.slice(from)
     at -= from
