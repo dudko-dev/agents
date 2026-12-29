@@ -14,10 +14,14 @@ export interface ApiKeyFormProps {
   className?: string
 }
 
+const reasonOf = (err: unknown): string => (err instanceof Error && err.message) || String(err)
+
 /**
  * A BYOK key input that stores the key **encrypted at rest** via
  * {@link useCredentials}. Shows a "saved" state when a key already exists and
  * lets the user replace or remove it. The plaintext key never leaves the form.
+ * A store that refuses is said under the field, with its reason: the typed key stays
+ * in it, and what was stored is still there.
  */
 export const ApiKeyForm = ({
   credentials,
@@ -30,12 +34,18 @@ export const ApiKeyForm = ({
   const [value, setValue] = useState('')
   const [present, setPresent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
 
   useEffect(() => {
     let active = true
-    credentials.hasKey(credentialRef).then((has) => {
-      if (active) setPresent(has)
-    })
+    credentials.hasKey(credentialRef).then(
+      (has) => {
+        if (active) setPresent(has)
+      },
+      (err: unknown) => {
+        if (active) setError(`The stored key could not be read: ${reasonOf(err)}`)
+      },
+    )
     return () => {
       active = false
     }
@@ -45,25 +55,33 @@ export const ApiKeyForm = ({
     const key = value.trim()
     if (!key) return
     setBusy(true)
+    setError(undefined)
     try {
       await credentials.setKey(credentialRef, key)
       setValue('')
       setPresent(true)
-      onChange?.(true)
+    } catch (err) {
+      setError(`The key was not saved: ${reasonOf(err)}`)
+      return
     } finally {
       setBusy(false)
     }
+    onChange?.(true)
   }
 
   const remove = async () => {
     setBusy(true)
+    setError(undefined)
     try {
       await credentials.removeKey(credentialRef)
       setPresent(false)
-      onChange?.(false)
+    } catch (err) {
+      setError(`The key was not removed: ${reasonOf(err)}`)
+      return
     } finally {
       setBusy(false)
     }
+    onChange?.(false)
   }
 
   return (
@@ -111,6 +129,11 @@ export const ApiKeyForm = ({
           </button>
         )}
       </div>
+      {error && (
+        <p className="awr-keyform__error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
