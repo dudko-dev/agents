@@ -13,11 +13,13 @@ import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'host_settings.dart';
 import 'mcp_app.dart';
 import 'icons.dart';
 import 'parts.dart';
 
-/// The consent cards: "The assistant wants to run …" with Allow once / Always allow / Deny.
+/// The consent cards: "The assistant wants to run …" with Allow once / Always allow / Deny. A
+/// change of the app itself (`approval.change`) has a card of its own ([ChangeConsentCard]).
 class ToolApprovalPrompt extends StatelessWidget {
   const ToolApprovalPrompt({
     super.key,
@@ -31,8 +33,9 @@ class ToolApprovalPrompt extends StatelessWidget {
   final void Function(String id, {required bool remember}) onApprove;
   final void Function(String id, String? reason) onDeny;
 
-  /// Offer "Always allow" (a request an explicit `ask` rule made never offers it: the core asks
-  /// it every time). False for an agent on a server: every call is decided on its own there.
+  /// Offer "Always allow" (a request an explicit `ask` rule made never offers it, nor a change of
+  /// the app: the core asks those every time). False for an agent on a server: every call is
+  /// decided on its own there.
   final bool allowRemember;
 
   /// On a request about an MCP server's skill: the preview of the instructions the model would
@@ -53,6 +56,10 @@ class ToolApprovalPrompt extends StatelessWidget {
           onApprove: onApprove,
           onDeny: onDeny,
         );
+      }
+      // A change of the app itself has a card of its own, and no "always allow".
+      if (a.change case final change?) {
+        return ChangeConsentCard(approval: a, change: change, onApprove: onApprove, onDeny: onDeny);
       }
       final app = a.app;
       final lead = app != null
@@ -168,7 +175,7 @@ class ToolApprovalPrompt extends StatelessWidget {
       children: [
         for (var i = 0; i < approvals.length; i++) ...[
           if (i > 0) SizedBox(height: t.gap(8)),
-          card(approvals[i]),
+          KeyedSubtree(key: ValueKey('approval-${approvals[i].id}'), child: card(approvals[i])),
         ],
       ],
     );

@@ -14,6 +14,7 @@ import 'dart:async';
 import '../abort.dart';
 import '../loop_types.dart';
 import '../mcp/skills.dart' show McpSkillGrants;
+import 'consent_mark.dart';
 import 'tool.dart';
 
 enum ToolApprovalMode {
@@ -48,6 +49,7 @@ class ToolApprovalRequest {
     this.mcpSkills,
     this.skill,
     this.app,
+    this.change,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -77,6 +79,12 @@ class ToolApprovalRequest {
   /// Set when the call comes from an MCP App (`Agent.approveAppToolCall`), not the model: the
   /// app's server, the tool's own name there and the app's `ui://` resource. A UI says so.
   final ({String server, String tool, String resourceUri})? app;
+
+  /// Set for a tool that changes the app itself (`createHostSettings`): what would change, built
+  /// from the host's own data at the moment of asking - never from the model's words. Show it in
+  /// place of the input, and offer no "always allow": such a call is asked EVERY time, whatever
+  /// the mode, a rule or `remember` say, so your handler must put it to a person.
+  final ToolChangeView? change;
 }
 
 /// What the gate hands `onRequest` beside the request: [signal] aborts when the question ends
@@ -191,7 +199,11 @@ ToolPermission _modeDecision(ToolApprovalMode mode, bool readOnly) => switch (mo
 
 /// What the gate does for one call, before any human is involved. Pure. Order: the most
 /// specific RULE ('deny' refuses, 'ask' asks every time, 'allow' runs); the MODE refusing the
-/// call (no grant outranks it); a remembered "always allow"; the mode's default.
+/// call (no grant outranks it); a remembered "always allow"; the mode's default. Then two rules
+/// that only ever tighten: a tool that changes the app itself ([everyTime], the tools of
+/// `createHostSettings`), and a call that runs code while the run acts on an MCP server's skill,
+/// are asked when they would have been allowed - by the mode, a rule or an "always allow" alike.
+/// A deny stays a deny.
 ToolPermission decideToolPermission({
   required String toolName,
   required bool readOnly,
@@ -200,6 +212,7 @@ ToolPermission decideToolPermission({
   Set<String>? remembered,
   bool codeExecution = false,
   List<String>? mcpSkills,
+  bool everyTime = false,
 }) {
   final permission = _decideByPolicy(
     toolName: toolName,
@@ -208,9 +221,8 @@ ToolPermission decideToolPermission({
     rules: rules,
     remembered: remembered,
   );
-  // One rule that only ever tightens: code that runs while the run acts on an MCP server's skill
-  // is asked when it would have been allowed. A deny stays a deny.
-  return permission == ToolPermission.allow && codeExecution && (mcpSkills?.isNotEmpty ?? false)
+  if (permission != ToolPermission.allow) return permission;
+  return everyTime || (codeExecution && (mcpSkills?.isNotEmpty ?? false))
       ? ToolPermission.ask
       : permission;
 }
@@ -279,6 +291,8 @@ Future<void> gateToolCall(
   bool codeExecution = false,
   List<String>? mcpSkills,
   ({String server, String tool, String resourceUri})? app,
+  bool everyTime = false,
+  ToolChangeView? change,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -290,6 +304,7 @@ Future<void> gateToolCall(
     remembered: state.remembered,
     codeExecution: codeExecution,
     mcpSkills: mcpSkills,
+    everyTime: everyTime,
   );
   if (permission == ToolPermission.allow) return;
   // Asked only because the run acts on an MCP server's skill: the request says which.
@@ -343,6 +358,7 @@ Future<void> gateToolCall(
     summary: summary,
     mcpSkills: bySkill ? mcpSkills : null,
     app: app,
+    change: change,
   );
   events.requested(req);
   final asked = AbortController();

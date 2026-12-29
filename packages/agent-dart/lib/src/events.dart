@@ -5,6 +5,7 @@
 import 'json.dart';
 import 'limits.dart';
 import 'loop_types.dart';
+import 'tools/consent_mark.dart';
 
 typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
 
@@ -360,6 +361,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     this.mcpSkills,
     this.skill,
     this.app,
+    this.change,
   });
   final String id;
   final String name;
@@ -379,6 +381,10 @@ class ToolApprovalRequestedEvent extends AgentEvent {
 
   /// Set when an MCP App asks (`Agent.approveAppToolCall`), not the model.
   final ({String server, String tool, String resourceUri})? app;
+
+  /// Set when the call would change the app itself: what and how, from the host's data (see
+  /// `ToolApprovalRequest.change`). Asked every time.
+  final ToolChangeView? change;
   @override
   String get type => 'tool.approval-requested';
   @override
@@ -396,6 +402,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     'skill': skill,
     'rule': rule,
     'summary': summary,
+    'change': change?.toJson(),
   });
 }
 

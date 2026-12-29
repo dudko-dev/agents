@@ -39,6 +39,9 @@ abstract final class AwrIcons {
   static const chevronUp = AwrIconData(['m6 15 6-6 6 6']);
   static const chevronRight = AwrIconData(['m9 6 6 6-6 6']);
   static const chevronLeft = AwrIconData(['m15 6-6 6 6 6']);
+  static const sliders = AwrIconData([
+    'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  ]);
   static const shield = AwrIconData(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z']);
   static const brain = AwrIconData([
     'M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V4a3 3 0 0 0-3-1Z',

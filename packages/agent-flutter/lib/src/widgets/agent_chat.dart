@@ -12,6 +12,7 @@ import 'dart:ui' as ui show Gradient;
 import 'dart:ui' show ImageFilter;
 
 import 'package:dudko_agent/dudko_agent.dart' show VirtualFileSystem;
+import 'package:dudko_agent/host_settings.dart' show HostSettings;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,11 +35,13 @@ import 'files.dart';
 import '../files/sandboxed_surface.dart';
 import 'graph.dart';
 import 'header_row.dart';
+import 'host_settings.dart';
 import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
 import 'media.dart';
 import 'messages.dart';
+import 'motion.dart';
 import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -353,6 +356,8 @@ class AgentChat extends StatefulWidget {
     this.elicitationBuilder,
     this.onOpenElicitationLink,
     this.toolCardBuilder,
+    this.hostSettings,
+    this.showHostChanges = true,
     this.mcpApps,
     this.showApps = true,
     this.mediaBuilder,
@@ -591,6 +596,14 @@ class AgentChat extends StatefulWidget {
   /// A tool call as a card in its answer (a fact remembered: `MemoryCard`); null for the rest.
   final ToolCardBuilder? toolCardBuilder;
 
+  /// The settings the assistant may change (`createHostSettings`, whose `tools` the agent has):
+  /// each change it made is a line under its answer with "Undo" ([HostChangeNote]). Asking first
+  /// is the core's, with or without this. A card of [toolCardBuilder] for the same call wins.
+  final HostSettings? hostSettings;
+
+  /// The lines of [hostSettings] (default true).
+  final bool showHostChanges;
+
   /// A file the run generated, the host's way (the web's `renderMedia`); [fallback] is the
   /// chat's own [GeneratedMedia]. Hidden with `transcript: TranscriptOptions(showMedia: false)`.
   final Widget Function(
@@ -650,6 +663,49 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The chat's own page-context collector (`AgentChat.pageContext`), else the controller's.
   PageContextCollector? _ownContext;
   final _sharing = ValueNotifier(true);
+
+  /// The approval cards as last drawn, kept while a change card folds away.
+  Widget? _leaving;
+  final _approvalsKey = GlobalKey(debugLabel: 'chat-approvals');
+
+  /// The host's cards, and under them the line of each change of the app the assistant made.
+  ToolCardBuilder? _toolCards() {
+    final own = widget.toolCardBuilder;
+    final host = widget.hostSettings;
+    if (host == null || !widget.showHostChanges) return own;
+    return (context, call, message) {
+      final card = own?.call(context, call, message);
+      if (card != null) return card;
+      final change = host.changeOf(call.name, call.output);
+      if (change == null) return null;
+      return HostChangeNote(change: change, hostSettings: host, animate: message.pending);
+    };
+  }
+
+  /// [approvals], or - when the last of them was a change of the app, just answered - a picture of
+  /// that card folding away.
+  Widget? _approvalsSlot(BuildContext context, Widget? approvals, {required bool change}) {
+    final Widget? shown;
+    final bool leaving;
+    if (approvals != null) {
+      _leaving = change && !stillMotion(context) ? approvals : null;
+      shown = approvals;
+      leaving = false;
+    } else {
+      shown = _leaving;
+      leaving = true;
+    }
+    if (shown == null) return null;
+    return ChatLeave(
+      // Kept as the same part while the transcript grows above it: its place in the list moves.
+      key: _approvalsKey,
+      leaving: leaving,
+      onGone: () {
+        if (mounted) setState(() => _leaving = null);
+      },
+      child: shown,
+    );
+  }
 
   PageContextCollector get _contexts =>
       _ownContext ??
@@ -1257,12 +1313,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             style: style,
             child: IconTheme(
               data: IconThemeData(color: t.icon),
-              child: t.isGlass
-                  ? CustomPaint(
-                      painter: _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2),
-                      child: panel,
-                    )
-                  : ColoredBox(color: t.bg, child: panel),
+              // One kind of widget on every skin: a skin changed under the chat (the host's, or
+              // the assistant's "App settings") keeps what is in it - the typed words, the
+              // transcript's place, what is open.
+              child: CustomPaint(
+                painter: t.isGlass
+                    ? _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2)
+                    : _GlassBackdrop(t.bg, null, null),
+                child: panel,
+              ),
             ),
           ),
         );
@@ -1330,9 +1389,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final appRequests = apps != null && apps.requests.isNotEmpty
         ? AppRequestPrompt(requests: apps.requests, onAnswer: apps.answer)
         : null;
+    final consent = _approvalsSlot(
+      context,
+      approvals,
+      change: s.pendingApprovals.any((a) => a.change != null),
+    );
     final waiting =
-        (approvals != null || questions != null || elicitations != null || appRequests != null)
-        ? [?approvals, ?questions, ?elicitations, ?appRequests]
+        (consent != null || questions != null || elicitations != null || appRequests != null)
+        ? [?consent, ?questions, ?elicitations, ?appRequests]
         : const <Widget>[];
     final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
@@ -1521,7 +1585,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       ],
                     );
                   },
-            toolCardBuilder: widget.toolCardBuilder,
+            toolCardBuilder: _toolCards(),
             appBuilder: apps == null
                 ? null
                 : (context, app, m) => McpAppFrame(
@@ -1749,14 +1813,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 /// Saved messages as `Json` (for a host that keeps its own history).
 List<Json> messagesJsonOf(AgentSnapshot s) => [for (final m in s.messages) m.json];
 
-/// The glass skin's backdrop (`--awr-glass-backdrop`): the canvas colour, and over it two
-/// elliptical tints - `radial-gradient(120% 90% at 0% 0%, tint-1, transparent 60%)` and
+/// The chat's backdrop: the canvas colour, and on the glass skin (`--awr-glass-backdrop`) two
+/// elliptical tints over it - `radial-gradient(120% 90% at 0% 0%, tint-1, transparent 60%)` and
 /// `radial-gradient(110% 80% at 100% 100%, tint-2, transparent 58%)`.
 class _GlassBackdrop extends CustomPainter {
   const _GlassBackdrop(this.canvasColor, this.tint1, this.tint2);
   final Color canvasColor;
-  final Color tint1;
-  final Color tint2;
+  final Color? tint1;
+  final Color? tint2;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1781,8 +1845,12 @@ class _GlassBackdrop extends CustomPainter {
       );
     }
 
-    tint(tint1, Offset.zero, size.width * 1.2, size.height * 0.9, 0.6);
-    tint(tint2, size.bottomRight(Offset.zero), size.width * 1.1, size.height * 0.8, 0.58);
+    if (tint1 case final color?) {
+      tint(color, Offset.zero, size.width * 1.2, size.height * 0.9, 0.6);
+    }
+    if (tint2 case final color?) {
+      tint(color, size.bottomRight(Offset.zero), size.width * 1.1, size.height * 0.8, 0.58);
+    }
   }
 
   @override

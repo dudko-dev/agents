@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **The agent sets up its own app** (`createHostSettings` of the Dart core,
+  `package:dudko_agent/host_settings.dart`; needs the core release that has it). A call that would
+  change the app is asked on a card of its own (`ChangeConsentCard`: the host's words, what it is
+  and what it would be, an action's address in full, no "Always allow"). `AgentChat(hostSettings:)`
+  draws each change under its answer with "Undo" (`HostChangeNote`; `showHostChanges: false` hides
+  them). `HostSettingsCard` is the built-in "App settings" card - a switch, and each tool "Ask
+  every time" or "Off" - and `McpServersPanel(builtIn:)` draws it first, before the person's
+  servers. `McpServersPanel(prefill:, onPrefillUsed:)` / `McpServerForm(initial:)` open the form
+  with an address an action offered, ready for the person's key (`McpPrefill`).
+- `McpServers` keeps the names `app_settings`, `get_app_settings`, `set_app_setting` and
+  `run_app_action` for the app (`isReservedServerName`, whatever the case or the separators): a new
+  server is not given one; a saved one keeps the name it has.
+- A skin changed under an open chat (the host's `skin` or `theme`, to or from `glass`) keeps what
+  is in it: the typed words, the transcript's place and what is open. The chat was built anew
+  before.
+
 ## 0.7.6
 
 _2026-12-29_

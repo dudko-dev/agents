@@ -342,8 +342,9 @@ Future<RestoreResult> restoreBackup(
           c['kept'] = c['kept']! + 1;
           continue;
         }
-        final name = names.contains(server.spec.name)
-            ? mcpServerNameOf(server.spec.name, server.spec.url, names)
+        // Another server has the name, or it is one of the app's own: a new one is made.
+        final name = names.contains(server.spec.name) || isReservedServerName(server.spec.name)
+            ? mcpServerNameOf(server.spec.name, server.spec.url, names, reserve: true)
             : server.spec.name;
         names.add(name);
         // A server renamed here: its tools' rules follow its new name (`<server>__<tool>`).
