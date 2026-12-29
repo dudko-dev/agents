@@ -574,11 +574,9 @@ describe('several runs at once: each failure goes to the chat whose run had it',
   const gone = (id: string): ModelFailure => ({ provider: 'google', id, kind: 'unavailable' })
   const search = { provider: 'openai' as const, model: 'm', kind: 'quota' as const }
 
-  test('a failed model: the run whose error names it has it, the one that ended first not', () => {
+  test('a failed model is the run’s that made the call, and no other’s', () => {
     const { runs, ended } = started()
-    const error = new ModelUnavailableError('google', 'gemini-b', 'http 404', true).message
-    runs.report({ of: 'model', failure: gone('gemini-b') }, error)
-    runs.observe(event({ type: 'error', phase: 'plan', error }), b)
+    runs.report({ of: 'model', failure: gone('gemini-b') }, b.runId)
     runs.end(a)
     runs.end(b)
     assert.deepEqual(
@@ -590,34 +588,19 @@ describe('several runs at once: each failure goes to the chat whose run had it',
     )
   })
 
-  test('a search and a picture that failed in one run’s tool or helper are that run’s', () => {
+  test('a failure in a helper’s call is its run’s, by the helper’s own id too', () => {
     const { runs, ended } = started()
-    runs.report({ of: 'search', failure: search }, 'the search failed: quota')
-    runs.report({ of: 'image', marker: '[provider google 400]' }, '[provider google 400]')
-    runs.observe(
-      event({
-        type: 'step.tool-result',
-        name: 'web_search',
-        output: new Error('the search failed: quota'),
-        ok: false,
-      }),
-      b,
-    )
-    // A helper of B's run.
     runs.observe(
       event({
         type: 'subagent.event',
         id: 's1',
         name: 'painter',
-        event: {
-          type: 'step.tool-result',
-          name: 'generate_image',
-          output: 'generate_image failed [provider google 400].',
-          ok: false,
-        },
+        event: { type: 'run.start', goal: 'paint', runId: 'run-b-helper' },
       }),
       b,
     )
+    runs.report({ of: 'search', failure: search }, 'run-b-helper')
+    runs.report({ of: 'image', marker: '[provider google 400]' }, b.runId)
     runs.end(a)
     runs.end(b)
     assert.deepEqual(
@@ -629,40 +612,22 @@ describe('several runs at once: each failure goes to the chat whose run had it',
     )
   })
 
-  test('a search whose error the core words itself goes to the run whose web_search failed', () => {
+  test('a call of no run, and of a run that is over, is nobody’s', () => {
     const { runs, ended } = started()
-    runs.report({ of: 'search', failure: search })
-    const failed = { type: 'step.tool-result', name: 'web_search', output: 'x', ok: false }
-    runs.observe(event(failed), a)
-    runs.end(b)
+    runs.report({ of: 'model', failure: gone('summary') }, undefined)
     runs.end(a)
-    assert.deepEqual(
-      ended.map((e) => [e.sessionId, e.searchFailures.length]),
-      [
-        ['chat-b', 0],
-        ['chat-a', 1],
-      ],
-    )
-  })
-
-  test('a failure no run’s error names stays with every run that was going', () => {
-    const { runs, ended } = started()
-    runs.report({ of: 'model', failure: gone('quiet') }, 'recovered from')
-    runs.end(a)
-    runs.report({ of: 'model', failure: gone('later') }, 'after A was over')
+    runs.report({ of: 'model', failure: gone('late') }, a.runId)
     runs.end(b)
     assert.deepEqual(
-      ended.map((e) => e.unavailable.map((f) => f.id)),
-      [['quiet'], ['quiet', 'later']],
+      ended.map((e) => e.unavailable),
+      [[], []],
     )
   })
 
   test('the notes: written for the run’s chat, under that run’s answer, whatever is shown', () => {
     const { runs } = started()
     runs.subscribe((e) => noteRun(e, undefined))
-    const error = 'gemini-b is gone'
-    runs.report({ of: 'model', failure: gone('gemini-b') }, error)
-    runs.observe(event({ type: 'error', phase: 'plan', error }), b)
+    runs.report({ of: 'model', failure: gone('gemini-b') }, b.runId)
     runs.end(a)
     runs.end(b)
     const all = runNotes().unavailable

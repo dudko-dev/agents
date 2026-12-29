@@ -54,7 +54,7 @@ import {
   type HelperProfile,
 } from './helpers.ts'
 import type { ModelFailure } from './use-unavailable.ts'
-import { appRuns, closeDatabasesOf } from './runs.ts'
+import { appRuns, ownRuns } from './runs.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
@@ -76,7 +76,7 @@ import {
 } from './instructions.ts'
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
-import { searchConfig, searchFailureMessage, type SearchChoice } from './search.ts'
+import { searchConfig, type SearchChoice } from './search.ts'
 import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -325,14 +325,7 @@ export const useAppAgent = (options: {
       searchConfig(options.search, {
         credential: getCredential,
         fetch: providerFetch,
-        report: (failure) =>
-          appRuns.report(
-            { of: 'search', failure },
-            // Google searches through the core's own provider, whose error words it itself.
-            failure.provider === 'google'
-              ? undefined
-              : searchFailureMessage(failure.provider, failure.model, failure.kind, failure.status),
-          ),
+        report: (failure, runId) => appRuns.report({ of: 'search', failure }, runId),
       }),
     // `searchKey` stands for the choice; the key is read at each search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -372,8 +365,9 @@ export const useAppAgent = (options: {
       setBuilt(undefined)
       return
     }
-    const report = (failure: ModelFailure, error: string) =>
-      appRuns.report({ of: 'model', failure }, error)
+    // Each failure names the run whose call it was; a call of no run is nobody's.
+    const report = (failure: ModelFailure, runId: string | undefined) =>
+      appRuns.report({ of: 'model', failure }, runId)
     void (async () => {
       // One model, watched. Where its provider can say a model is gone or gated, one that Auto
       // picked goes on with the role's next pick; what the person picked by hand (a role's model,
@@ -397,34 +391,35 @@ export const useAppAgent = (options: {
           await buildModel(provider, id, credential),
           provider,
           id,
-          (_, gone, error) => {
+          (_, gone, runId) => {
             if (gone) goneNow.current.set(name, { provider, id })
             // With a successor to ask for, it is said only when there is none.
-            if (!gone || !replaceable) report({ provider, id, kind: 'unavailable' }, error)
+            if (!gone || !replaceable) report({ provider, id, kind: 'unavailable' }, runId)
           },
-          (refusal, error) => report({ provider, id, kind: refusal }, error),
+          (refusal, runId) => report({ provider, id, kind: refusal }, runId),
           replaceable,
         )
         if (!replaceable) return watched
         // A helper's own model (in no role) goes on with Balanced's.
         const role = takesOver ?? roles[0] ?? 'medium'
-        return withSuccessor(watched, async (failed) => {
-          const next = repick.current?.(new Set(goneNow.current.keys()))?.[role]
-          const own =
-            next && !next.model.gone && !goneNow.current.has(roleKey(next))
-              ? await getCredential(next.provider)
+        return withSuccessor(
+          watched,
+          async () => {
+            const next = repick.current?.(new Set(goneNow.current.keys()))?.[role]
+            const own =
+              next && !next.model.gone && !goneNow.current.has(roleKey(next))
+                ? await getCredential(next.provider)
+                : undefined
+            const successor = own
+              ? await build(next!.provider, next!.model.id, own, role).catch(() => undefined)
               : undefined
-          const successor = own
-            ? await build(next!.provider, next!.model.id, own, role).catch(() => undefined)
-            : undefined
-          // With none, a gated model is said as the refusal it is, in the provider's words.
-          if (!successor)
-            report(
-              { provider, id, kind: failed.otherwise ? 'refused' : 'unavailable' },
-              (failed.otherwise ?? failed).message,
-            )
-          return successor
-        })
+            return successor
+            // With none, each run that called it is told; a gated model is said as the refusal it
+            // is, in the provider's words.
+          },
+          (failed, runId) =>
+            report({ provider, id, kind: failed.otherwise ? 'refused' : 'unavailable' }, runId),
+        )
       }
       // One object per distinct model, each built with ITS provider's credential (decrypted for
       // this build, not kept): a key reaches only its own provider.
@@ -444,7 +439,7 @@ export const useAppAgent = (options: {
               return watchImageModel(
                 await factory.build(image.modelId, own),
                 image.provider,
-                (marker) => appRuns.report({ of: 'image', marker }, marker),
+                (marker, runId) => appRuns.report({ of: 'image', marker }, runId),
               )
             })().catch(() => undefined)
           : undefined
@@ -693,8 +688,10 @@ export const useAppAgent = (options: {
               const own = await getCredential(b.provider)
               const factory = PROVIDERS[b.provider].image
               if (!own || !factory) return undefined
-              return watchImageModel(await factory.build(b.modelId, own), b.provider, (marker) =>
-                appRuns.report({ of: 'image', marker }, marker),
+              return watchImageModel(
+                await factory.build(b.modelId, own),
+                b.provider,
+                (marker, runId) => appRuns.report({ of: 'image', marker }, runId),
               )
             },
             files,
@@ -944,13 +941,14 @@ export const useAppAgent = (options: {
 
   // A run that is over: its record goes, and with it its SQLite databases (its helpers' have ids
   // of their own). `runsOver` wakes what waits until no run goes.
+  const [owned] = useState(() => ownRuns(appRuns, sql))
   const [runsOver, setRunsOver] = useState(0)
   const onRunEnd = useCallback(
     (run: AgentRunInfo) => {
-      closeDatabasesOf(sql, appRuns.end(run), appRuns.idle())
+      owned.end(run)
       setRunsOver((n) => n + 1)
     },
-    [sql],
+    [owned],
   )
 
   // The chat's level is the app's (`settings.thinking`): the controller offers that one level
@@ -958,7 +956,7 @@ export const useAppAgent = (options: {
   // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
   const agent = useAgent(config, {
     ...controllerThinking(options.thinking ?? 'auto'),
-    onRunEvent: appRuns.observe,
+    onRunEvent: owned.observe,
     onRunEnd,
     deps: [
       ready?.key ?? '',
@@ -976,6 +974,9 @@ export const useAppAgent = (options: {
       options.self?.key ?? '',
     ],
   })
+  // The controller goes with this view (`useAgent`'s effect disposes it, and was declared before
+  // this one): what its runs still hold goes too.
+  useEffect(() => () => owned.drop(), [owned])
   modeRef.current = agent.approvalMode as ToolApprovalMode
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
   // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes

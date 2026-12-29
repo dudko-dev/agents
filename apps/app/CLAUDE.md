@@ -1638,15 +1638,22 @@ its own.
   nothing of a run is kept in one place for all runs, and nothing asks "the chat on screen".
   `appRuns` (fed by `useAgent`'s `onRunEvent` / `onRunEnd`) keeps a record per run id: the policy's
   ledger (`ledgerOf`: by the call's run id, a helper's mapped to its run; no run - an empty one),
-  the chat (`sessionOf`) and the failures heard while it went (`report`). A failed call does not
-  say which run made it, so every run going hears of it and the run whose own error names it
-  claims it; one nobody claimed stays with all of them. `end` hands the run's notes to
+  the chat (`sessionOf`) and its own failures (`report(failure, runId)`). EVERY report names the
+  run of the failed call - never guess it (an error's text, the runs going): a model call's by
+  `modelRunContextOf(params)?.rootRunId` (`models/watch.ts`; the image model's from its
+  `doGenerate` options, a search's from the engine's options or the Google request's `init` -
+  `agent/search.ts`), a tool's by `toolRunContextOf`. A call of no run (a summary the app writes
+  outside runs) is nobody's. A wrapper that caches something for every run (`withSuccessor`'s
+  lookup) still tells each caller's run (`none`). `end` hands the run's notes to
   `use-unavailable` (written under `<chat>|<run id>`, shown under that run's answer) and names the
-  run ids whose SQL databases close (`closeDatabasesOf`). A tool that needs "this chat" reads
-  `toolRunContextOf(options).sessionId`. An MCP server's question carries the run's chat
-  (`routedQuestions`, the one handler of every connection). Guards: two interleaved runs in
-  `tests/image-tool.test.ts`, `capability-routing`, `voice-clone`, `knowledge`, `sql-load`,
-  `unavailable` and `mcp`.
+  run ids whose SQL databases close (`closeDatabasesOf`); a listener that throws stops neither.
+  The hook goes through `ownRuns`: what a controller ran and has not ended is dropped when its
+  view goes (a tool that ignores the signal never ends its run, and `idle()` must not wait for it).
+  A tool that needs "this chat" reads `toolRunContextOf(options).sessionId`. An MCP server's
+  question carries the run's chat (`routedQuestions`, the one handler of every connection).
+  Guards: `tests/run-failures.test.ts` (the real core, two interleaved runs; mutation checks in
+  the PR); two interleaved runs in `tests/image-tool.test.ts`, `capability-routing`,
+  `voice-clone`, `knowledge`, `sql-load`, `unavailable` and `mcp`.
 - `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
   hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next
   run (`ChatRoute`'s `run` awaits `prepare`), the conversation is summarised to fit

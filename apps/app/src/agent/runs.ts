@@ -28,24 +28,12 @@ export interface EndedRun {
   imageRefusals: string[]
 }
 
-/**
- * A failure and whose it is. The call that failed does not say which run made it, so every run
- * going then hears of it, and the runs whose own events name it (`mark` in an error they carry)
- * claim it. A failure no run claimed (an error the run recovered from) stays with all of them.
- */
-interface Heard {
-  failure: RunFailure
-  /** What the run's error says of it; undefined: any failed `web_search` is it. */
-  mark: string | undefined
-  claimed: Set<string>
-}
-
 interface Run {
   sessionId: string
   /** Its own run id and its helpers'. */
   ids: Set<string>
   ledger: RunLedger
-  heard: Heard[]
+  failures: RunFailure[]
 }
 
 /** The run id of a helper that begins with this event, helpers of helpers included. */
@@ -54,36 +42,22 @@ const helperStarted = (event: AgentEvent): string | undefined => {
   return event.event.type === 'run.start' ? event.event.runId : helperStarted(event.event)
 }
 
-/** The errors an event carries, its helpers' events included. */
-const errorsOf = (event: AgentEvent): { text: string; tool?: string }[] => {
-  if (event.type === 'subagent.event') return errorsOf(event.event)
-  if (event.type === 'step.tool-result') {
-    if (event.ok) return []
-    const { output } = event
-    const text =
-      output instanceof Error
-        ? output.message
-        : typeof output === 'string'
-          ? output
-          : (JSON.stringify(output) ?? '')
-    return [{ text, tool: event.name }]
-  }
-  if (event.type === 'error' || event.type === 'retry' || event.type === 'subagent.error')
-    return [{ text: event.error }]
-  return []
-}
-
 export interface AppRuns {
   /** Every event of a run this page's controller runs (`useAgent`'s `onRunEvent`). */
   observe: (event: AgentEvent, run: AgentRunInfo) => void
   /**
    * The run is over (`useAgent`'s `onRunEnd`): its record is dropped, and what it leaves goes to
-   * the subscribers. Undefined for a run that never began.
+   * the subscribers. Undefined for a run that never began. Never throws: a subscriber that does
+   * takes nothing from the others or from the caller.
    */
-  end: (run: AgentRunInfo) => EndedRun | undefined
+  end: (run: Pick<AgentRunInfo, 'runId'>) => EndedRun | undefined
   subscribe: (listener: (ended: EndedRun) => void) => () => void
-  /** A failure heard now, with what an error of its run says of it (`Heard`). */
-  report: (failure: RunFailure, mark?: string) => void
+  /**
+   * A failure of the run that made the failed call: `runId` as the call says it
+   * (`modelRunContextOf`, `toolRunContextOf`; a helper's id is its run's). A call made outside a
+   * run - a summary's writer - or by a run that is over is nobody's.
+   */
+  report: (failure: RunFailure, runId: string | undefined) => void
   /**
    * What the person said and picked in the run a tool call belongs to (a helper's call: the run
    * that started the helper). No such run: an empty record, which allows only the defaults.
@@ -107,7 +81,7 @@ export const createAppRuns = (): AppRuns => {
     if (!run) {
       // A run that still waits for its session has not begun.
       if (event.type !== 'run.start') return
-      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(), heard: [] }
+      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(), failures: [] }
       going.set(runId, run)
       byId.set(runId, run)
     }
@@ -117,13 +91,9 @@ export const createAppRuns = (): AppRuns => {
       run.ids.add(helper)
       byId.set(helper, run)
     }
-    for (const { text, tool } of errorsOf(event))
-      for (const h of run.heard)
-        if (h.mark === undefined ? tool === 'web_search' : text.includes(h.mark))
-          h.claimed.add(runId)
   }
 
-  const end = ({ runId }: AgentRunInfo): EndedRun | undefined => {
+  const end = ({ runId }: Pick<AgentRunInfo, 'runId'>): EndedRun | undefined => {
     const run = runId ? going.get(runId) : undefined
     if (!runId || !run) return undefined
     going.delete(runId)
@@ -136,13 +106,18 @@ export const createAppRuns = (): AppRuns => {
       searchFailures: [],
       imageRefusals: [],
     }
-    for (const { failure, claimed } of run.heard) {
-      if (claimed.size > 0 && !claimed.has(runId)) continue
+    for (const failure of run.failures) {
       if (failure.of === 'model') ended.unavailable.push(failure.failure)
       else if (failure.of === 'search') ended.searchFailures.push(failure.failure)
       else ended.imageRefusals.push(failure.marker)
     }
-    for (const l of [...listeners]) l(ended)
+    for (const l of [...listeners]) {
+      try {
+        l(ended)
+      } catch (err) {
+        console.error(err)
+      }
+    }
     return ended
   }
 
@@ -153,9 +128,8 @@ export const createAppRuns = (): AppRuns => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    report: (failure, mark) => {
-      const heard: Heard = { failure, mark, claimed: new Set() }
-      for (const run of going.values()) run.heard.push(heard)
+    report: (failure, runId) => {
+      if (runId) byId.get(runId)?.failures.push(failure)
     },
     ledgerOf: (toolOptions) => {
       const runId = toolRunContextOf(toolOptions)?.runId
@@ -177,6 +151,34 @@ export const closeDatabasesOf = (
 ): void => {
   for (const id of ended?.runIds ?? []) sql.close(id)
   if (idle) sql.closeAll()
+}
+
+/**
+ * The runs of one controller - `observe` and `end` are `useAgent`'s two hooks - so that they go
+ * with it: `useAgent` disposes its controller with the view, and a run that never settles after
+ * that abort (a tool that ignores the signal) would keep `idle()` false, and its databases open,
+ * for the page's life.
+ */
+export const ownRuns = (
+  runs: AppRuns,
+  sql: { close: (runId: string) => void; closeAll: () => void },
+) => {
+  const own = new Set<string>()
+  const end = (run: Pick<AgentRunInfo, 'runId'>): void => {
+    if (run.runId) own.delete(run.runId)
+    closeDatabasesOf(sql, runs.end(run), runs.idle())
+  }
+  return {
+    observe: (event: AgentEvent, run: AgentRunInfo): void => {
+      if (run.runId) own.add(run.runId)
+      runs.observe(event, run)
+    },
+    end,
+    /** The controller is disposed: what it ran and has not ended goes now. */
+    drop: (): void => {
+      for (const runId of own) end({ runId })
+    },
+  }
 }
 
 /** A server's question, with the chat of the run whose call asks it (when a run does). */
