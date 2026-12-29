@@ -41,7 +41,7 @@ test('npm build: imports only the ui package (React bundled; the core through th
   for (const spec of all)
     assert.match(
       spec,
-      /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller))?)?$/,
+      /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller|zip))?)?$/,
       spec,
     )
   // The core is not named here at all: what the chat needs of it at run time is the ui package's

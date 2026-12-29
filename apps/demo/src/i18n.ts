@@ -363,6 +363,31 @@ export const ES_LABELS: AgentLabels = {
   subagentTokens: (tokens) => `${tokens} tokens`,
   subagentTools: (names) => `herramientas: ${names}`,
   subagentNoTools: 'sin herramientas',
+  graphEntry: 'entrada',
+  graphDefaultModel: 'modelo predeterminado',
+  graphPlanning: 'planificando…',
+  graphReplanning: 'revisando el plan…',
+  graphAnswering: 'escribiendo la respuesta…',
+  graphUsingTool: (name) => `herramienta: ${name}`,
+  graphSkippedBy: {
+    maxRuns: 'límite de ejecuciones alcanzado',
+    maxNodeVisits: 'límite de visitas alcanzado',
+  },
+  subagentStarting: 'iniciando',
+  subagentStep: (place, step) => `paso ${place}: ${step}`,
+  subagentWriting: 'escribiendo la respuesta…',
+  filesMenu: 'Más acciones de archivos',
+  filesDownloadAll: 'Descargar todo (.zip)',
+  filesDeleteAll: 'Borrar todos los archivos',
+  filesDeleteAllConfirm: '¿Borrar todos los archivos de este dispositivo? No se puede deshacer.',
+  filesZipTooLarge: (mb) =>
+    `Los archivos ocupan más de ${mb} MB en total: demasiado para un solo archivo comprimido en este navegador. Descárgalos uno por uno.`,
+  filesZipFailed: 'No se pudo crear el archivo comprimido.',
+  filesDeleteFailed: 'No se pudo eliminar. Inténtalo de nuevo.',
+  filesNote:
+    'Los archivos se quedan en este dispositivo. El asistente puede leerlos y escribir otros nuevos.',
+  resizeHistory: 'Cambiar el ancho del panel de chats',
+  resizeFiles: 'Cambiar el ancho del panel de archivos',
   approvalLeadHelper: (role) =>
     role
       ? `El ayudante «${role}» quiere ejecutar`
@@ -1037,6 +1062,28 @@ export const DE_LABELS: AgentLabels = {
   subagentTokens: (tokens) => `${tokens} Tokens`,
   subagentTools: (names) => `Tools: ${names}`,
   subagentNoTools: 'keine Tools',
+  graphEntry: 'Einstieg',
+  graphDefaultModel: 'Standardmodell',
+  graphPlanning: 'plant…',
+  graphReplanning: 'prüft den Plan…',
+  graphAnswering: 'schreibt die Antwort…',
+  graphUsingTool: (name) => `Werkzeug: ${name}`,
+  graphSkippedBy: { maxRuns: 'Limit der Läufe erreicht', maxNodeVisits: 'Besuchslimit erreicht' },
+  subagentStarting: 'startet',
+  subagentStep: (place, step) => `Schritt ${place}: ${step}`,
+  subagentWriting: 'schreibt die Antwort…',
+  filesMenu: 'Weitere Dateiaktionen',
+  filesDownloadAll: 'Alle herunterladen (.zip)',
+  filesDeleteAll: 'Alle Dateien löschen',
+  filesDeleteAllConfirm:
+    'Alle Dateien von diesem Gerät löschen? Das lässt sich nicht rückgängig machen.',
+  filesZipTooLarge: (mb) =>
+    `Die Dateien sind zusammen größer als ${mb} MB: zu viel für ein Archiv in diesem Browser. Laden Sie sie einzeln herunter.`,
+  filesZipFailed: 'Das Archiv konnte nicht erstellt werden.',
+  filesDeleteFailed: 'Das ließ sich nicht löschen. Versuch es noch einmal.',
+  filesNote: 'Dateien bleiben auf diesem Gerät. Der Assistent kann sie lesen und neue schreiben.',
+  resizeHistory: 'Breite des Chat-Bereichs ändern',
+  resizeFiles: 'Breite des Datei-Bereichs ändern',
   approvalLeadHelper: (role) =>
     role
       ? `Der Helfer „${role}“ möchte ausführen:`

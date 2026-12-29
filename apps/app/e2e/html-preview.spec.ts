@@ -604,7 +604,7 @@ test('guard chrome: the label and the switch are the app’s; the frame keeps it
   await expect(chrome.locator('.awr-source')).toContainText("parent.postMessage({ type: 'resize'")
   await expect(chrome.locator('.awr-frame__head')).toContainText('shown as text, nothing runs')
   expect(await chrome.locator('.awr-source script, .awr-source div#m').count()).toBe(0)
-  await chrome.getByRole('button', { name: 'Preview' }).click()
+  await chrome.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(outer(page)).toBeVisible()
   // Deleting the file closes its preview.
   await page.getByRole('button', { name: 'Delete /uploads/tall.html' }).click()
@@ -760,7 +760,7 @@ for (const width of [320, 390]) {
     await expect(framed(page).locator('#h')).toBeVisible()
     expect(await sidewaysScroll(page)).toBe(0)
     const panel = page.locator('.awr-chat__files')
-    await size('files: source', panel.getByRole('button', { name: 'Source' }))
+    await size('files: source', panel.getByRole('button', { name: 'Source', exact: true }))
     await size('files: actions', panel.getByRole('button', { name: 'More file actions' }))
     const inPanel = await panel.locator('iframe.awr-frame__iframe').boundingBox()
     expect(inPanel!.x).toBeGreaterThanOrEqual(0)

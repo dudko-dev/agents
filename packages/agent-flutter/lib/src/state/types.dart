@@ -226,7 +226,13 @@ class SubagentView extends JsonView {
 
   /// `running` | `done` | `error` | `stopped`.
   String get status => s('status') ?? 'running';
+
+  /// What it is doing, in English ("step 2: ...", "→ tool").
   String get activity => s('activity') ?? '';
+
+  /// The same in parts while it runs, for a front end to word itself: `kind` is `starting`,
+  /// `step` (with `place` and `text`), `tool` (with `name`) or `writing`.
+  Json? get doing => obj(json, 'doing');
   String get text => s('text') ?? '';
   String? get stepId => s('stepId');
   UsageView get usage => UsageView(obj(json, 'usage') ?? const {});

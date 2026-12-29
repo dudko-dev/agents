@@ -71,6 +71,8 @@
   --awr-motion-shift: 16px;
   --awr-motion-sheet: 100%;
   --awr-motion-scale: 0.97;
+  /* 1: heights and widths ease; 0 (reduced motion): they change at once, only the fade stays. */
+  --awr-motion-travel: 1;
   color: var(--awr-fg);
   font-family: var(--awr-font);
 }
@@ -255,15 +257,8 @@
 }
 /* A reset, a key step, a pull past a bound: the edge goes there softly. */
 .awr-chat > :is(.awr-chat__sidebar, .awr-chat__files)[data-awr-settling] {
-  transition: width var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
-}
-.awr-chat[data-awr-motion='reduced'] > :is(.awr-chat__sidebar, .awr-chat__files) {
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .awr-chat > :is(.awr-chat__sidebar, .awr-chat__files)[data-awr-settling] {
-    transition: none;
-  }
+  transition: width calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+    var(--awr-motion-ease-out, ease-out);
 }
 .awr-chat__closeside {
   display: none;
@@ -2101,7 +2096,8 @@
 .awr-filelist__chevron {
   color: var(--awr-muted);
   transform: rotate(-90deg);
-  transition: transform var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
+  transition: transform calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+    var(--awr-motion-ease-out, ease-out);
 }
 .awr-filelist__chevron:dir(rtl) {
   transform: rotate(90deg);
@@ -2158,12 +2154,13 @@
     min-height: 40px;
   }
 }
-/* A new row grows in, a deleted one folds away, and the rows under them slide. */
+/* A new row grows in, a deleted one folds away, and the rows under them slide. With
+   `--awr-motion-travel` 0 (reduced motion) a row keeps its height and only fades. */
 @keyframes awr-row-in {
   from {
-    height: 0;
+    height: calc(var(--awr-enter-height) * (1 - var(--awr-motion-travel, 1)));
     min-height: 0;
-    margin-top: -2px;
+    margin-top: calc(-2px * var(--awr-motion-travel, 1));
     opacity: 0;
   }
   to {
@@ -2175,9 +2172,9 @@
     height: var(--awr-leave-height, auto);
   }
   to {
-    height: 0;
+    height: calc(var(--awr-leave-height, 0px) * (1 - var(--awr-motion-travel, 1)));
     min-height: 0;
-    margin-top: -2px;
+    margin-top: calc(-2px * var(--awr-motion-travel, 1));
     opacity: 0;
   }
 }
@@ -2193,23 +2190,15 @@
   animation: awr-row-out var(--awr-motion-duration-exit, 160ms)
     var(--awr-motion-ease-in-out, ease-in-out) forwards;
 }
-:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-filelist .is-entering {
-  animation-name: awr-fade-in;
-}
-:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-filelist .is-leaving {
-  animation-name: awr-fade-out;
-}
-:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-filelist__chevron {
-  transition: none;
-}
+/* A host without the chat's tokens (the panel on its own) follows the device too. */
 @media (prefers-reduced-motion: reduce) {
   .awr-filelist__chevron {
     transition: none;
   }
-  :where(.awr-chat, .awr-theme):not([data-awr-motion='none']) .awr-filelist .is-entering {
+  .awr-filelist :is(.awr-filelist__item, .awr-filelist__folderhead).is-entering {
     animation-name: awr-fade-in;
   }
-  :where(.awr-chat, .awr-theme):not([data-awr-motion='none']) .awr-filelist .is-leaving {
+  .awr-filelist :is(.awr-filelist__item, .awr-filelist__folder, .awr-filelist__preview).is-leaving {
     animation-name: awr-fade-out;
   }
 }
@@ -4988,6 +4977,7 @@ button.awr-frame__state:focus-visible {
   --awr-motion-shift: 0px;
   --awr-motion-sheet: 0%;
   --awr-motion-scale: 1;
+  --awr-motion-travel: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   :where(.awr-chat, .awr-theme):not([data-awr-motion='none']) {
@@ -4995,6 +4985,7 @@ button.awr-frame__state:focus-visible {
     --awr-motion-shift: 0px;
     --awr-motion-sheet: 0%;
     --awr-motion-scale: 1;
+    --awr-motion-travel: 0;
   }
 }
 
@@ -5334,7 +5325,8 @@ details:is(
    it is, so a second click half-way turns it round. With reduced motion only the fade is left. */
 .awr-reveal {
   transition:
-    height var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    height calc(var(--awr-motion-duration-base, 220ms) * var(--awr-motion-travel, 1))
+      var(--awr-motion-ease-out, ease-out),
     opacity var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
 }
 .awr-reveal.is-moving {
@@ -5345,9 +5337,6 @@ details:is(
 }
 .awr-reveal__inner {
   display: flow-root;
-}
-:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-reveal {
-  transition-property: opacity;
 }
 @media (prefers-reduced-motion: reduce) {
   .awr-reveal {

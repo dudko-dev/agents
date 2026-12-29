@@ -52,6 +52,7 @@ const Map<String, String> defaultLightTokens = {
   '--awr-motion-shift': '16px',
   '--awr-motion-sheet': '100%',
   '--awr-motion-scale': '0.97',
+  '--awr-motion-travel': '1',
 };
 
 /// What the dark scheme changes (`[data-awr-theme='dark']`).
