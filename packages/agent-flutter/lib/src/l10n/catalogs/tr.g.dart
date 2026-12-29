@@ -502,6 +502,18 @@ const Map<String, Object> catalogTr = {
   'subagentTools': 'araçlar: {names}',
   'subagentNoTools': 'araç yok',
   'stopSubagent': 'Bu alt ajanı durdur',
+  'subagentStarting': 'başlatılıyor',
+  'subagentStep': 'adım {place}: {step}',
+  'filesMenu': 'Diğer dosya işlemleri',
+  'filesDownloadAll': 'Tümünü indir (.zip)',
+  'filesDeleteAll': 'Tüm dosyaları sil',
+  'filesDeleteAllConfirm': 'Bu cihazdaki tüm dosyalar silinsin mi? Bu işlem geri alınamaz.',
+  'filesZipTooLarge':
+      'Dosyalar toplamda {mb} MB’tan büyük: bu tarayıcıda tek bir arşiv için fazla. Dosyaları tek tek indirin.',
+  'filesZipFailed': 'Arşiv oluşturulamadı.',
+  'filesDeleteFailed': 'Silinemedi. Yeniden dene.',
+  'resizeHistory': 'Sohbet panelinin genişliğini değiştir',
+  'resizeFiles': 'Dosya panelinin genişliğini değiştir',
   'contextMeter': '{used} / {budget} token',
   'contextTokenLimit': 'Token sınırına ({kind}) ulaşıldı ({used}/{cap}) – asistan erken durdu.',
   'contextToolCallLimit': 'Araç çağrısı sınırına ulaşıldı ({used}/{cap}) – asistan erken durdu.',
@@ -615,6 +627,9 @@ const Map<String, Object> catalogTr = {
   'notebookForget': 'Unut',
   'notebookRevision': '{n}. sürüm',
   'notebookFrom': 'kaynak:',
+  'filesNote': 'Dosyalar bu cihazda kalır. Asistan onları okuyabilir ve yenilerini yazabilir.',
+  'filesZipTooLargeApp':
+      'Dosyalar toplamda {mb} MB’tan büyük: tek bir arşiv için fazla. Dosyaları tek tek indirin.',
 };
 
 /// The plural categories of `tr` (`Intl.PluralRules`).

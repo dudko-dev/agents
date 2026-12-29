@@ -60,6 +60,7 @@ class ChatPressable extends StatefulWidget {
     this.expanded,
     this.focusNode,
     this.excludeSemantics = false,
+    this.autofocus = false,
   });
   final VoidCallback? onPressed;
   final Widget Function(BuildContext context, ChatPressState state) builder;
@@ -70,6 +71,7 @@ class ChatPressable extends StatefulWidget {
   final bool? expanded;
   final FocusNode? focusNode;
   final bool excludeSemantics;
+  final bool autofocus;
 
   @override
   State<ChatPressable> createState() => _ChatPressableState();
@@ -92,6 +94,7 @@ class _ChatPressableState extends State<ChatPressable> {
     child = FocusableActionDetector(
       enabled: enabled,
       focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
       includeFocusSemantics: false,
       mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onShowHoverHighlight: (v) => setState(() => _hovered = v),
@@ -145,6 +148,18 @@ BoxDecoration chatFocusRing(AgentChatTheme t, bool focused, double radius) => fo
       )
     : const BoxDecoration();
 
+/// The fill of a row of a side panel (a saved chat, a file): the one in view carries an accent
+/// tint and outline, so that it never looks like the one under the pointer. The outline's room is
+/// always there: a row does not move when it becomes the one in view.
+BoxDecoration chatRowFill(AgentChatTheme t, {required bool active, required bool hovered}) {
+  final tint = Color.alphaBlend(t.accent.withValues(alpha: hovered ? 0.2 : 0.14), t.bg);
+  return BoxDecoration(
+    color: active ? tint : (hovered ? t.bg : null),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: active ? t.accent.withValues(alpha: 0.55) : Colors.transparent),
+  );
+}
+
 /// A card of the chat (an approval, a question, a notice).
 class ChatCard extends StatelessWidget {
   const ChatCard({super.key, required this.child, this.accent, this.padding, this.color});
@@ -193,9 +208,11 @@ class ChatButton extends StatelessWidget {
     this.minHeight,
     this.padding,
     this.fontSize = 13,
+    this.autofocus = false,
   });
   final String label;
   final VoidCallback? onPressed;
+  final bool autofocus;
   final bool filled;
   final bool danger;
   final bool ghost;
@@ -235,6 +252,7 @@ class ChatButton extends StatelessWidget {
       onPressed: onPressed,
       tooltip: tooltip,
       toggled: selected,
+      autofocus: autofocus,
       builder: (context, state) => Opacity(
         opacity: onPressed == null ? 0.5 : 1,
         child: Container(

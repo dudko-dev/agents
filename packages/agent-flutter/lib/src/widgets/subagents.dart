@@ -48,6 +48,27 @@ class _ElapsedState extends State<_Elapsed> {
   }
 }
 
+/// Model-written Markdown as one line of words. Only its beginning is read: a preview of a long
+/// answer does not go through all of it on every delta.
+String _line(String text, int max) =>
+    previewValue(plainText(text.substring(0, math.min(text.length, max * 6))), max);
+
+/// What a running subagent is doing, in the labels' words.
+String _doingWords(SubagentView sub, AgentLabels l) {
+  final doing = sub.doing;
+  return switch (doing?['kind']) {
+    'starting' => l.t('subagentStarting'),
+    'writing' => l.t('pipelineActivityAnswering'),
+    'tool' => '→ ${doing!['name']}',
+    'step' => l.t('subagentStep', {
+      'place': '${doing!['place']}',
+      'step': _line('${doing['text'] ?? ''}', 160),
+    }),
+    // A state saved, or folded, without the parts.
+    _ => sub.activity,
+  };
+}
+
 /// One subagent - a static one or a helper the model started: who it is, its task, its status
 /// with the model, tokens and time, what it is doing, and its answer when done. With [onStop], a
 /// running one gets a stop button (the run and its siblings go on).
@@ -89,7 +110,7 @@ class SubagentRow extends StatelessWidget {
         .text(size: 11, color: t.muted)
         .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     // A helper's role is what the model wrote for it: plain text, shown as its name.
-    final role = sub.dynamic ? previewValue(sub.role ?? '', 48) : '';
+    final role = sub.dynamic ? _line(sub.role ?? '', 48) : '';
     Widget meta(int? time) {
       final parts = [
         sub.model ?? '',
@@ -126,9 +147,9 @@ class SubagentRow extends StatelessWidget {
     final activity = switch (sub.status) {
       'error' => sub.error ?? '',
       'stopped' => l.t('subagentStopped'),
-      'done' => previewValue(sub.text, 160),
+      'done' => _line(sub.text, 160),
       _ =>
-        '${sub.activity}${!showUsage && sub.toolCalls > 0 ? ' · ${l.n('toolCalls', sub.toolCalls)}' : ''}',
+        '${_doingWords(sub, l)}${!showUsage && sub.toolCalls > 0 ? ' · ${l.n('toolCalls', sub.toolCalls)}' : ''}',
     };
     final started = sub.startedAt;
     final name = role.isNotEmpty ? role : (sub.dynamic ? l.t('subagentHelper') : sub.name);
@@ -166,7 +187,7 @@ class SubagentRow extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: Text(
-                      previewValue(sub.task, 90),
+                      _line(sub.task, 90),
                       style: t.text(size: 13, color: t.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

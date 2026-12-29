@@ -513,6 +513,19 @@ const Map<String, Object> catalogBg = {
   'subagentTools': 'инструменти: {names}',
   'subagentNoTools': 'без инструменти',
   'stopSubagent': 'Спри този подагент',
+  'subagentStarting': 'стартира',
+  'subagentStep': 'стъпка {place}: {step}',
+  'filesMenu': 'Още действия с файловете',
+  'filesDownloadAll': 'Изтегляне на всички (.zip)',
+  'filesDeleteAll': 'Изтрий всички файлове',
+  'filesDeleteAllConfirm':
+      'Да се изтрият ли всички файлове от това устройство? Това не може да се отмени.',
+  'filesZipTooLarge':
+      'Файловете са общо над {mb} MB: това е твърде много за един архив в този браузър. Изтеглете ги един по един.',
+  'filesZipFailed': 'Архивът не можа да бъде създаден.',
+  'filesDeleteFailed': 'Не можа да се изтрие. Опитайте отново.',
+  'resizeHistory': 'Промяна на ширината на панела с чатове',
+  'resizeFiles': 'Промяна на ширината на панела с файлове',
   'contextMeter': '{used} от {budget} токена',
   'contextTokenLimit':
       'Достигнат е лимитът за токени ({kind}): {used}/{cap} – асистентът спря преждевременно.',
@@ -628,6 +641,10 @@ const Map<String, Object> catalogBg = {
   'notebookForget': 'Забрави',
   'notebookRevision': 'редакция {n}',
   'notebookFrom': 'от',
+  'filesNote':
+      'Файловете остават на това устройство. Асистентът може да ги чете и да създава нови.',
+  'filesZipTooLargeApp':
+      'Файловете са общо над {mb} MB: това е твърде много за един архив. Изтеглете ги един по един.',
 };
 
 /// The plural categories of `bg` (`Intl.PluralRules`).

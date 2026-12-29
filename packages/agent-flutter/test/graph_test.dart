@@ -63,6 +63,34 @@ void main() {
     expect(graph.run.nodeStatus('build'), 'idle');
   });
 
+  testWidgets('a phone: the version shown is in view in the strip, many as there are', (
+    tester,
+  ) async {
+    var state = createInitialAgentState();
+    for (final e in review) {
+      state = agentStateReducer(state, EventAction(e, at: 1));
+    }
+    final json = Map<String, Object?>.of(AgentUiState(state).messages.last.graph!.json);
+    final first = (json['versions']! as List).first as Map;
+    json['versions'] = [
+      for (var i = 1; i <= 8; i++) {...first, 'version': i, 'by': i == 1 ? 'planner' : 'editor'},
+    ];
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GraphSheet(graph: GraphView(json), onClose: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final chip = tester.getRect(find.byKey(const ValueKey('graph-version-8')));
+    expect(chip.left, greaterThanOrEqualTo(0));
+    expect(chip.right, lessThanOrEqualTo(390));
+  });
+
   test('a graph still running when its run stops is settled as stopped', () {
     var s = createInitialAgentState();
     final upTo = review.indexWhere((e) => e['type'] == 'subagent.start');
@@ -247,7 +275,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(GraphSheet),
-          matching: find.textContaining('Graph of agents · v1'),
+          matching: find.textContaining('Graph of agents'),
         ),
         findsOneWidget,
       );
@@ -388,12 +416,15 @@ void main() {
     expect(find.text('About this graph'), findsOneWidget);
     expect(find.text('Visits so far'), findsOneWidget);
     expect(find.text('5 / 48'), findsOneWidget);
-    expect(find.byKey(const ValueKey('graph-version-1')), findsOneWidget);
-    // The newest version's chip: its number, who made it, the run's state beside it.
-    final chip = find.byKey(const ValueKey('graph-version-1'));
-    expect(find.descendant(of: chip, matching: find.text('v1')), findsOneWidget);
-    expect(find.descendant(of: chip, matching: find.text('Planned')), findsOneWidget);
-    expect(find.descendant(of: chip, matching: find.text('Done')), findsOneWidget);
+    // One version: nothing to choose, so no strip of one card; the run's state is in the head.
+    expect(find.byKey(const ValueKey('graph-timeline')), findsNothing);
+    expect(find.byKey(const ValueKey('graph-version-1')), findsNothing);
+    final state = find.byKey(const ValueKey('graph-run-state'));
+    expect(find.descendant(of: state, matching: find.text('Done')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(GraphSheet), matching: find.text('Graph of agents')),
+      findsOneWidget,
+    );
     c.dispose();
   });
 
@@ -413,7 +444,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(GraphSheet),
-        matching: find.textContaining('Graph of agents · v1'),
+        matching: find.textContaining('Graph of agents'),
       ),
       findsOneWidget,
     );

@@ -657,4 +657,36 @@ class SettingsStore {
   Future<ModelChoice> loadModel() async => ModelChoice.fromStored(await records.get('model'));
 
   Future<void> saveModel(ModelChoice choice) => records.put('model', choice.toStored());
+
+  Future<ChatLayout> loadLayout() async => ChatLayout.fromStored(await records.get('layout'));
+
+  Future<void> saveLayout(ChatLayout layout) => records.put('layout', layout.toStored());
+}
+
+/// How a person arranged the chat on this device: the side panels' widths (null: the default).
+class ChatLayout {
+  const ChatLayout({this.historyWidth, this.filesWidth});
+
+  factory ChatLayout.fromStored(Object? raw) {
+    if (raw is! Map) return const ChatLayout();
+    double? width(Object? v) => v is num && v.isFinite && v > 0 ? v.toDouble() : null;
+    return ChatLayout(
+      historyWidth: width(raw['historyWidth']),
+      filesWidth: width(raw['filesWidth']),
+    );
+  }
+
+  final double? historyWidth;
+  final double? filesWidth;
+
+  Map<String, Object?> toStored() => {
+    'historyWidth': ?historyWidth,
+    'filesWidth': ?filesWidth,
+  };
+
+  ChatLayout withHistoryWidth(double? width) =>
+      ChatLayout(historyWidth: width, filesWidth: filesWidth);
+
+  ChatLayout withFilesWidth(double? width) =>
+      ChatLayout(historyWidth: historyWidth, filesWidth: width);
 }

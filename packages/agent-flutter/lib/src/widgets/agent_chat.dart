@@ -39,6 +39,8 @@ import 'mcp.dart';
 import 'mcp_app.dart';
 import 'media.dart';
 import 'messages.dart';
+import 'motion.dart';
+import 'panels.dart';
 import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -201,10 +203,7 @@ class _HistoryRowState extends State<_HistoryRow> {
       onExit: (_) => setState(() => _hovered = false),
       child: Container(
         constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
-        decoration: BoxDecoration(
-          color: widget.active || _hovered ? t.bg : null,
-          borderRadius: BorderRadius.circular(8),
-        ),
+        decoration: chatRowFill(t, active: widget.active, hovered: _hovered),
         child: Row(
           children: [
             Expanded(
@@ -357,6 +356,13 @@ class AgentChat extends StatefulWidget {
     this.showApps = true,
     this.mediaBuilder,
     this.audioBuilder,
+    this.motion = AgentMotion.auto,
+    this.resizableHistory = true,
+    this.resizableFiles = true,
+    this.historyWidth,
+    this.filesWidth,
+    this.onHistoryWidthChange,
+    this.onFilesWidthChange,
   });
 
   final AgentController controller;
@@ -612,6 +618,28 @@ class AgentChat extends StatefulWidget {
   /// Draw MCP Apps (default true; needs [mcpApps]).
   final bool showApps;
 
+  /// How panels, folders and previews move (the web's `motion`): [AgentMotion.auto] - softly,
+  /// and with no movement when the device asks for less motion.
+  final AgentMotion motion;
+
+  /// A handle on the inner edge of the chat list (beside a wide chat only) drags its width;
+  /// arrow keys step it, a double click or tap puts the default back. Bounds: the tokens
+  /// `--awr-sidebar-min-width` / `-max-width` (200 - 480 px), and the chat's column keeps
+  /// `--awr-chat-min-width` (360 px).
+  final bool resizableHistory;
+
+  /// The same handle on the files panel (`--awr-files-min-width` / `-max-width`, 240 - 640 px).
+  final bool resizableFiles;
+
+  /// The widths a person chose before (a host's own store); null: the skin's.
+  final double? historyWidth;
+  final double? filesWidth;
+
+  /// A person changed a width: keep it, and pass it back as [historyWidth] / [filesWidth]
+  /// (null: back to the default).
+  final ValueChanged<double?>? onHistoryWidthChange;
+  final ValueChanged<double?>? onFilesWidthChange;
+
   @override
   State<AgentChat> createState() => _AgentChatState();
 }
@@ -626,7 +654,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   late bool _filesOpen = widget.defaultFilesOpen;
   // The file the files' panel opens at ("Show in Files", a link of an answer).
   String? _filesPath;
+  // The panels' widths a person chose: kept here too, for a host that keeps none.
+  late double? _historyWidth = widget.historyWidth;
+  late double? _filesWidth = widget.filesWidth;
   bool _narrow = false;
+  // The chat was drawn once: a panel that opens from now on comes in, one that was there does not.
+  bool _drawn = false;
   Object? _savedMessages;
   // The id of a chat another window saved rows into that this view does not show yet (a save
   // merged them in while a run went): the chat is read and shown once the run is over.
@@ -815,6 +848,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       widget.mcpApps?.addListener(_bound);
     }
     if (old.files != widget.files) _makeWorkspace();
+    if (old.historyWidth != widget.historyWidth) _historyWidth = widget.historyWidth;
+    if (old.filesWidth != widget.filesWidth) _filesWidth = widget.filesWidth;
     if ((old.pageContext == null) != (widget.pageContext == null)) {
       _ownContext?.dispose();
       _ownContext = null;
@@ -1135,15 +1170,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           onPressed: onClose,
         );
         const shadow = [BoxShadow(color: Color(0x2e000000), offset: Offset(0, 8), blurRadius: 24)];
-        Widget aside(Widget child, {required double width, required bool start}) {
+        Widget aside(Widget child, {required bool start}) {
           final pane = Container(
-            // The web's width is the content's (content-box): its 1 px line comes on top.
-            width: narrow ? over : width + 1,
+            // Beside a wide chat the panels' row gives the width (the line comes on top of it).
+            width: narrow ? over : null,
             decoration: BoxDecoration(
               color: t.isGlass ? t.composerBg : t.subtle,
-              border: Border(
-                right: start ? BorderSide(color: t.border) : BorderSide.none,
-                left: start ? BorderSide.none : BorderSide(color: t.border),
+              border: BorderDirectional(
+                end: start ? BorderSide(color: t.border) : BorderSide.none,
+                start: start ? BorderSide.none : BorderSide(color: t.border),
               ),
               boxShadow: narrow && !t.isGlass ? shadow : null,
             ),
@@ -1165,9 +1200,18 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           );
         }
 
+        // A panel that opens comes in from its side (beside the chat a little, over it too).
+        Widget enter(Widget pane, {required bool start}) => _Enter(
+          key: ValueKey(start ? 'chat-enter-history' : 'chat-enter-files'),
+          from: start ? -16 : 16,
+          animate: _drawn,
+          child: pane,
+        );
+        if (!_drawn) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _drawn = true);
+        }
         final sidebar = historyOpen
             ? aside(
-                width: t.sidebarWidth,
                 start: true,
                 Semantics(
                   container: true,
@@ -1187,7 +1231,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             : null;
         final filesPanel = filesOpen
             ? aside(
-                width: t.filesWidth,
                 start: false,
                 Semantics(
                   container: true,
@@ -1205,13 +1248,28 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             : null;
         Widget panel;
         if (!narrow) {
-          panel = Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?sidebar,
-              Expanded(child: main),
-              ?filesPanel,
-            ],
+          panel = ChatPanels(
+            main: main,
+            history: sidebar == null ? null : enter(sidebar, start: true),
+            files: filesPanel == null ? null : enter(filesPanel, start: false),
+            defaultHistoryWidth: t.sidebarWidth,
+            defaultFilesWidth: t.filesWidth,
+            historyLimits: (min: t.sidebarMinWidth, max: t.sidebarMaxWidth),
+            filesLimits: (min: t.filesMinWidth, max: t.filesMaxWidth),
+            chatMin: t.chatMinWidth,
+            historyWidth: _historyWidth,
+            filesWidth: _filesWidth,
+            resizableHistory: widget.resizableHistory,
+            resizableFiles: widget.resizableFiles,
+            onHistoryWidthChange: (w) {
+              _historyWidth = w;
+              widget.onHistoryWidthChange?.call(w);
+            },
+            onFilesWidthChange: (w) {
+              _filesWidth = w;
+              widget.onFilesWidthChange?.call(w);
+            },
+            coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
           );
         } else {
           final overlay = sidebar ?? filesPanel;
@@ -1229,17 +1287,21 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   child: GestureDetector(
                     key: const ValueKey('panel-scrim'),
                     onTap: closeOverlay,
-                    child: ColoredBox(color: t.scrim),
+                    child: _Enter(
+                      from: 0,
+                      animate: _drawn,
+                      child: ColoredBox(color: t.scrim),
+                    ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: 0,
                   bottom: 0,
-                  left: sidebar != null ? 0 : null,
-                  right: sidebar != null ? null : 0,
+                  start: sidebar != null ? 0 : null,
+                  end: sidebar != null ? null : 0,
                   child: CallbackShortcuts(
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): closeOverlay},
-                    child: _OverlayFocus(child: overlay),
+                    child: enter(_OverlayFocus(child: overlay), start: sidebar != null),
                   ),
                 ),
               ],
@@ -1251,18 +1313,21 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           child: panel,
         );
         final style = t.text();
-        return Material(
-          type: MaterialType.transparency,
-          child: DefaultTextStyle(
-            style: style,
-            child: IconTheme(
-              data: IconThemeData(color: t.icon),
-              child: t.isGlass
-                  ? CustomPaint(
-                      painter: _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2),
-                      child: panel,
-                    )
-                  : ColoredBox(color: t.bg, child: panel),
+        return ChatMotionScope(
+          motion: widget.motion,
+          child: Material(
+            type: MaterialType.transparency,
+            child: DefaultTextStyle(
+              style: style,
+              child: IconTheme(
+                data: IconThemeData(color: t.icon),
+                child: t.isGlass
+                    ? CustomPaint(
+                        painter: _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2),
+                        child: panel,
+                      )
+                    : ColoredBox(color: t.bg, child: panel),
+              ),
             ),
           ),
         );
@@ -1812,6 +1877,60 @@ class ChatHeaderStyle {
   /// The corner of the header's own buttons (chats, files): a header drawn as a pill gives them
   /// round ones. Default: the control's.
   final double? buttonRadius;
+}
+
+/// The web's entrance of a panel: a fade, and [from] px (from the start side when negative,
+/// mirrored right to left) on the way in. With less motion asked for, the fade alone.
+class _Enter extends StatefulWidget {
+  const _Enter({super.key, required this.from, required this.animate, required this.child});
+  final double from;
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_Enter> createState() => _EnterState();
+}
+
+class _EnterState extends State<_Enter> with SingleTickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, value: 1);
+  var _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final motion = ChatMotion.of(context);
+    final duration = motion.move > Duration.zero ? motion.move : motion.fade;
+    if (!widget.animate || duration == Duration.zero) return;
+    _in
+      ..duration = duration
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = ChatMotion.of(context);
+    final sign = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    final from = motion.move > Duration.zero ? widget.from * sign : 0.0;
+    return AnimatedBuilder(
+      animation: _in,
+      child: widget.child,
+      builder: (context, child) {
+        final t = motion.curve.transform(_in.value);
+        return Transform.translate(
+          offset: Offset(from * (1 - t), 0),
+          child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
+        );
+      },
+    );
+  }
 }
 
 /// A panel over the chat (a narrow screen) takes the focus as it opens, so Esc closes it: the

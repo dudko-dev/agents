@@ -393,10 +393,12 @@ String _stepPlace(Object? index, Object? total) {
 Json _applySubagentEvent(Json view, Json event) {
   switch (event['type']) {
     case 'step.start':
+      final place = _stepPlace(val(event, 'index'), val(event, 'total'));
       return spread(view, {
         'steps': _n(view, 'steps') + 1,
-        'activity':
-            'step ${_stepPlace(val(event, 'index'), val(event, 'total'))}: ${str(obj(event, 'step'), 'description')}',
+        'activity': 'step $place: ${str(obj(event, 'step'), 'description')}',
+        // The same in parts, for a front end that words it itself (the web's `doing`).
+        'doing': {'kind': 'step', 'place': place, 'text': str(obj(event, 'step'), 'description')},
         if (event.containsKey('model')) 'model': event['model'],
         if (event.containsKey('tier')) 'tier': event['tier'],
       });
@@ -409,11 +411,13 @@ Json _applySubagentEvent(Json view, Json event) {
       return spread(view, {
         'toolCalls': _n(view, 'toolCalls') + 1,
         'activity': '→ ${event['name']}',
+        'doing': {'kind': 'tool', 'name': event['name']},
       });
     case 'final.text-delta':
       return spread(view, {
         'text': '${view['text'] ?? ''}${event['delta'] ?? ''}',
         'activity': 'writing the answer',
+        'doing': {'kind': 'writing'},
       });
     case 'final':
       return spread(view, {'text': event['text']});
@@ -426,6 +430,9 @@ Json _applySubagentEvent(Json view, Json event) {
   }
 }
 
+/// A subagent that is over is doing nothing.
+Json _settled(Json view) => <String, Object?>{...view}..remove('doing');
+
 Json _newSubagentNode(String id, Map<String, Object?> told, String? stepId, _Ctx ctx) => {
   'id': id,
   ...told,
@@ -433,6 +440,7 @@ Json _newSubagentNode(String id, Map<String, Object?> told, String? stepId, _Ctx
   'stepId': ?stepId,
   'startedAt': ?ctx.at,
   'activity': 'starting',
+  'doing': {'kind': 'starting'},
   'steps': 0,
   'toolCalls': 0,
   'text': '',
@@ -455,6 +463,7 @@ Json _ensureSubagent(Json state, String id, Object? name, List<String> ancestors
     if (isTruthy(stepId)) 'stepId': stepId,
     'startedAt': ?ctx.at,
     'activity': 'starting',
+    'doing': {'kind': 'starting'},
     'steps': 0,
     'toolCalls': 0,
     'text': '',
@@ -729,7 +738,7 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
         'subagents': _patchById(
           _l(known, 'subagents'),
           id,
-          (s) => spread(s, {
+          (s) => spread(_settled(s), {
             'status': 'done',
             'activity': 'done',
             'text': event['text'],
@@ -746,7 +755,7 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
         'subagents': _patchById(
           _l(known, 'subagents'),
           id,
-          (s) => spread(s, {
+          (s) => spread(_settled(s), {
             'status': stopped ? 'stopped' : 'error',
             'activity': stopped ? 'stopped' : 'failed',
             'error': val(event, 'error'),

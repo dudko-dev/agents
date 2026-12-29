@@ -125,6 +125,26 @@ double? parsePx(String? css) {
   return m == null ? null : double.parse(m[1]!);
 }
 
+/// `220ms` / `0.22s` as a duration. Null when it is neither.
+Duration? parseCssDuration(String? css) {
+  final m = RegExp(r'^\s*([\d.]+)(ms|s)\s*$').firstMatch(css ?? '');
+  if (m == null) return null;
+  final v = double.tryParse(m[1]!);
+  if (v == null) return null;
+  return Duration(microseconds: (v * (m[2] == 'ms' ? 1000 : 1000000)).round());
+}
+
+/// `cubic-bezier(a, b, c, d)` as a curve. Null when it is not one.
+Cubic? parseCssCubic(String? css) {
+  final m = RegExp(
+    r'^\s*cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)\s*$',
+  ).firstMatch(css ?? '');
+  if (m == null) return null;
+  final v = [for (var i = 1; i <= 4; i++) double.tryParse(m[i]!)];
+  if (v.contains(null)) return null;
+  return Cubic(v[0]!, v[1]!, v[2]!, v[3]!);
+}
+
 /// A CSS `box-shadow` list as Flutter shadows (`none`: none).
 List<BoxShadow> parseCssShadows(String? css) {
   final s = css?.trim() ?? 'none';
@@ -265,7 +285,28 @@ class AgentChatTheme {
 
   /// The files panel beside a wide chat (`--awr-files-width`), without its line.
   double get filesWidth => _px('--awr-files-width', 300);
+
+  /// The bounds a dragged side panel keeps to, and the narrowest the chat's column gets beside
+  /// the panels (the web's tokens of the same names; a theme's default narrower than the smallest
+  /// is itself the smallest).
+  double get sidebarMinWidth => math.min(_px('--awr-sidebar-min-width', 200), sidebarWidth);
+  double get sidebarMaxWidth => _px('--awr-sidebar-max-width', 480);
+  double get filesMinWidth => math.min(_px('--awr-files-min-width', 240), filesWidth);
+  double get filesMaxWidth => _px('--awr-files-max-width', 640);
+  double get chatMinWidth => _px('--awr-chat-min-width', 360);
   double get density => double.tryParse(tokens['--awr-density']?.trim() ?? '') ?? 1;
+
+  /// How long a part takes to open, move or change size (`--awr-motion-duration-base`).
+  Duration get motionBase =>
+      parseCssDuration(tokens['--awr-motion-duration-base']) ?? const Duration(milliseconds: 220);
+
+  /// How long a fade takes (`--awr-motion-duration-fast`).
+  Duration get motionFast =>
+      parseCssDuration(tokens['--awr-motion-duration-fast']) ?? const Duration(milliseconds: 150);
+
+  /// The curve of what moves (`--awr-motion-ease-out`).
+  Curve get motionCurve =>
+      parseCssCubic(tokens['--awr-motion-ease-out']) ?? const Cubic(0.22, 1, 0.36, 1);
   List<BoxShadow> get shadow => parseCssShadows(tokens['--awr-shadow']);
   ({String? family, List<String> fallback}) get font => parseFontStack(tokens['--awr-font']);
   ({String? family, List<String> fallback}) get mono => parseFontStack(tokens['--awr-mono']);

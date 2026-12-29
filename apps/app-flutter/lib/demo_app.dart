@@ -334,6 +334,14 @@ class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault, plainHttpServers: plainHttpServers);
   late final _store = SettingsStore(_deps.storage.settings);
+  // The widths of the chat's side panels, kept on this device.
+  ChatLayout _layout = const ChatLayout();
+
+  void _keepLayout(ChatLayout layout) {
+    setState(() => _layout = layout);
+    unawaited(_store.saveLayout(layout));
+  }
+
   // The saved chats: ONE store for the app's life. A new one in each build would be a new history
   // to the chat each frame (its list read and its chat bound again on every change while a run
   // streams).
@@ -600,6 +608,7 @@ class DemoAppState extends State<DemoApp> {
     final o = _deps.options;
     var settings = await _store.load();
     var choice = await _store.loadModel();
+    _layout = await _store.loadLayout();
     // The one server of an earlier version becomes the first of the person's servers.
     final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
     choice = moved?.choice ?? choice;
@@ -4937,6 +4946,10 @@ class DemoAppState extends State<DemoApp> {
         // attachment goes with its message only; the pictures an answer made still show.
         showFiles: s.filesPanel && s.workspace,
         keepAttachments: s.workspace,
+        historyWidth: _layout.historyWidth,
+        filesWidth: _layout.filesWidth,
+        onHistoryWidthChange: (w) => _keepLayout(_layout.withHistoryWidth(w)),
+        onFilesWidthChange: (w) => _keepLayout(_layout.withFilesWidth(w)),
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
         // MCP Apps: where the build draws them (`distribution.dart`: every build), a server's apps

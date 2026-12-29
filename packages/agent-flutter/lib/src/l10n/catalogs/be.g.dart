@@ -559,6 +559,18 @@ const Map<String, Object> catalogBe = {
   'subagentTools': 'інструменты: {names}',
   'subagentNoTools': 'без інструментаў',
   'stopSubagent': 'Спыніць гэтага субагента',
+  'subagentStarting': 'запускаецца',
+  'subagentStep': 'крок {place}: {step}',
+  'filesMenu': 'Іншыя дзеянні з файламі',
+  'filesDownloadAll': 'Спампаваць усё (.zip)',
+  'filesDeleteAll': 'Выдаліць усе файлы',
+  'filesDeleteAllConfirm': 'Выдаліць усе файлы з гэтай прылады? Гэта нельга адмяніць.',
+  'filesZipTooLarge':
+      'Файлы разам займаюць больш за {mb} МБ: гэта зашмат для аднаго архіва ў гэтым браўзеры. Спампуйце іх па адным.',
+  'filesZipFailed': 'Не ўдалося стварыць архіў.',
+  'filesDeleteFailed': 'Не ўдалося выдаліць. Паспрабуйце яшчэ раз.',
+  'resizeHistory': 'Змяніць шырыню панэлі чатаў',
+  'resizeFiles': 'Змяніць шырыню панэлі файлаў',
   'contextMeter': '{used} з {budget} токенаў',
   'contextTokenLimit':
       'Дасягнуты ліміт токенаў ({kind}): {used}/{cap} — асістэнт спыніўся раней часу.',
@@ -685,6 +697,9 @@ const Map<String, Object> catalogBe = {
   'notebookForget': 'Забыць',
   'notebookRevision': 'рэдакцыя {n}',
   'notebookFrom': 'з',
+  'filesNote': 'Файлы застаюцца на гэтай прыладзе. Асістэнт можа чытаць іх і ствараць новыя.',
+  'filesZipTooLargeApp':
+      'Файлы разам займаюць больш за {mb} МБ: гэта зашмат для аднаго архіва. Спампуйце іх па адным.',
 };
 
 /// The plural categories of `be` (`Intl.PluralRules`).
