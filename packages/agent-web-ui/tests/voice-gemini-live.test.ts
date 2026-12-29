@@ -919,6 +919,177 @@ test('the last words of a question are waited for until the model answers', asyn
   assert.deepEqual(t.live.audio.given, [300], 'and its answer waits for nothing')
 })
 
+test('the last words that come once the model speaks do not touch its answer', async () => {
+  // While it speaks, when it was heard to its end, and long after; with an end of its own or not.
+  for (const late of [0, 200, 400, 1500, 6000])
+    for (const done of [true, false]) {
+      const t = setup()
+      await t.start()
+      await t.ask('Который')
+      t.socket().speak('Сейчас ', 300)
+      await t.clock.advance(late)
+      t.socket().words(' ча')
+      t.socket().words('с?')
+      t.socket().speak('полдень.', 600)
+      if (done) t.socket().done()
+      await t.clock.advance(1300)
+      const what = `${late} ms late, ${done}`
+      assert.deepEqual(t.live.audio.given, [300, 600], what)
+      assert.deepEqual(
+        t.of('user').map((e) => e.text),
+        ['Который', 'час?'],
+        what,
+      )
+      assert.equal(t.of('barge-in').length, 0, what)
+      if (done) {
+        assert.deepEqual(
+          t.of('agent').map((e) => [e.spoken, e.interrupted]),
+          [['Сейчас полдень.', false]],
+          what,
+        )
+        assert.equal(t.session.getSnapshot().status, 'listening', what)
+      }
+      assert.deepEqual(t.socket().messages, [], what)
+      t.session.dispose()
+    }
+})
+
+test('last words that come after the whole answer leave nothing to wait for', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Который')
+  t.socket().speak('Полдень.', 300)
+  t.socket().done()
+  await t.clock.advance(1000)
+  t.socket().words(' час?')
+  await t.clock.advance(400)
+  assert.equal(t.session.getSnapshot().status, 'listening')
+  assert.equal(t.of('agent').length, 1)
+  // The next question has an answer of its own.
+  await t.ask('А завтра?')
+  t.socket().speak('Тоже.', 200)
+  t.socket().done()
+  await t.clock.advance(300)
+  assert.equal(t.of('agent')[1].spoken, 'Тоже.')
+})
+
+test('an answer that is there before the words it answers is said when they come', async () => {
+  const functions = [{ name: 'find' }]
+  for (const parts of [1, 2]) {
+    const t = setup({ functions })
+    await t.start()
+    t.socket().start(t.socket().audioMs)
+    await t.live.hear(200)
+    t.socket().end('')
+    for (let i = 0; i < parts; i++) {
+      t.socket().speak(`Часть ${i}.`, 200)
+      if (i === 0) t.socket().call('c', 'find')
+      t.socket().done()
+    }
+    await t.clock.advance(1000)
+    assert.deepEqual(t.live.audio.given, [])
+    assert.deepEqual(t.of('function-call'), [])
+    t.socket().words('Который час?')
+    await t.clock.advance(1000)
+    assert.equal(t.live.audio.given.length, parts)
+    assert.equal(t.of('function-call').length, 1)
+    assert.equal(t.of('agent').length, parts)
+    assert.equal(t.session.getSnapshot().status, 'listening')
+    t.session.dispose()
+  }
+})
+
+test('words that come after their utterance was given up still get an answer', async () => {
+  for (const answered of [100, 3200, 0]) {
+    const t = setup()
+    await t.start()
+    t.socket().start(t.socket().audioMs)
+    await t.live.hear(200)
+    t.socket().end('')
+    await t.clock.advance(answered)
+    if (answered) {
+      t.socket().speak('Полдень.', 200)
+      t.socket().done()
+    }
+    await t.clock.advance(3500 - answered)
+    assert.deepEqual(t.live.audio.given, [])
+    t.socket().words('Который час?')
+    await t.clock.advance(400)
+    assert.equal(t.of('user')[0].text, 'Который час?')
+    if (answered) {
+      assert.deepEqual(t.live.audio.given, [200])
+      assert.deepEqual(t.socket().messages, [])
+      await t.clock.advance(300)
+      assert.equal(t.session.getSnapshot().status, 'listening')
+    } else {
+      assert.deepEqual(t.socket().messages, [{ realtimeInput: { text: 'Который час?' } }])
+    }
+    t.session.dispose()
+  }
+})
+
+test('a model that does not tell when somebody speaks: late words and new ones', async () => {
+  const t = setup()
+  await t.start()
+  t.socket().words('Который')
+  t.socket().speak('Сейчас полдень.', 1000)
+  await t.clock.advance(400)
+  t.socket().words(' час?')
+  await t.clock.advance(400)
+  assert.equal(t.live.audio.sounding(), true)
+  t.socket().interrupted()
+  assert.equal(t.of('barge-in').length, 1)
+  t.socket().words('А завтра?')
+  t.socket().speak('Тоже.', 200)
+  t.socket().done()
+  await t.clock.advance(300)
+  assert.deepEqual(
+    t.of('user').map((e) => e.text),
+    ['Который', 'час?', 'А завтра?'],
+  )
+  assert.equal(t.of('agent').at(-1)!.spoken, 'Тоже.')
+  assert.deepEqual(
+    t.events.slice(-2).map((e) => e.type),
+    ['user', 'agent'],
+  )
+  // And an answer whose question comes after it.
+  await t.clock.advance(3000)
+  t.socket().speak('Послезавтра тоже.', 500)
+  await t.clock.advance(100)
+  t.socket().words('А послезавтра?')
+  t.socket().done()
+  await t.clock.advance(600)
+  assert.equal(t.of('agent').at(-1)!.interrupted, false)
+  assert.equal(t.session.getSnapshot().status, 'listening')
+})
+
+test('a noise while a function runs takes no call from the model', async () => {
+  for (const when of ['during', 'after', 'no result']) {
+    const t = setup({ functions: [{ name: 'find' }, { name: 'next' }] })
+    await t.start()
+    await t.ask('?')
+    t.socket().call('c0', 'find')
+    t.socket().done()
+    t.socket().start(t.socket().audioMs)
+    await t.live.hear(200)
+    t.socket().end('')
+    if (when === 'after') await t.clock.advance(3000)
+    if (when !== 'no result') t.session.sendFunctionResult('c0', 'x')
+    t.socket().call('c1', 'next')
+    t.socket().speak('Дальше.', 200)
+    t.socket().done()
+    await t.clock.advance(4000)
+    assert.deepEqual(
+      t.of('function-call').map((e) => e.id),
+      ['c0', 'c1'],
+      when,
+    )
+    assert.equal(t.of('agent').at(-1)!.spoken, 'Дальше.', when)
+    assert.equal(refused(t, 'c1'), false, when)
+    t.session.dispose()
+  }
+})
+
 /** A question for approval was answered "yes", and the host was told so. */
 const approved = async (options: Partial<GeminiLiveTransportOptions> = {}) => {
   const t = setup({ functions: [{ name: 'send' }, { name: 'other' }], ...options }, yes)
@@ -975,6 +1146,113 @@ test('guard: after a result the model speaks, but may not act on the yes', async
   t.socket().speak('Хорошо.', 100)
   t.socket().call('c3', 'other')
   assert.equal(t.of('function-call').length, 2)
+})
+
+test('guard: a noise after an approval does not let the model act on the yes', async () => {
+  for (const [result, meanwhile] of [
+    [true, true],
+    [true, false],
+    [false, true],
+  ]) {
+    const t = await approved()
+    if (result) t.session.sendFunctionResult('c0', 'sent')
+    t.socket().start(t.socket().audioMs)
+    await t.live.hear(200)
+    t.socket().end('')
+    if (meanwhile) t.socket().call('c1', 'send')
+    await t.clock.advance(4000)
+    t.socket().call('c2', 'send')
+    assert.equal(t.of('function-call').length, 1)
+    assert.ok((!meanwhile || refused(t, 'c1')) && refused(t, 'c2'))
+    t.session.dispose()
+  }
+})
+
+test('guard: with no news of speech, a call during an open answer is not made of a yes', async () => {
+  const t = setup({ functions: [{ name: 'send' }] }, reads)
+  await t.start()
+  t.socket().words('Расскажи')
+  t.socket().speak('Долгий рассказ', 500)
+  void t.session.requestApproval({ id: 'a', question: QUESTION })
+  await readQuestion(t)
+  await t.live.hear(3000)
+  // The answer before the question has no end yet.
+  t.socket().words('Да')
+  t.socket().call('c1', 'send')
+  await t.clock.advance(1000)
+  t.socket().call('c2', 'send')
+  assert.deepEqual(t.of('function-call'), [])
+  assert.ok(refused(t, 'c1') && refused(t, 'c2'))
+  assert.equal(t.of('approval').length, 0)
+  t.session.dispose()
+})
+
+test('guard: speech without words while a question is open is no noise: it may be a yes', async () => {
+  for (const before of [true, false]) {
+    const t = setup({ functions: [{ name: 'send' }] }, reads)
+    await t.start()
+    if (before) t.socket().start(t.socket().audioMs)
+    void t.session.requestApproval({ id: 'a', question: QUESTION })
+    if (!before) {
+      await readQuestion(t)
+      await t.live.hear(500)
+      t.socket().start(t.socket().audioMs)
+    }
+    await t.live.hear(200)
+    t.socket().end('')
+    await t.clock.advance(3500)
+    t.socket().call('c1', 'send')
+    assert.deepEqual(t.of('function-call'), [])
+    assert.ok(refused(t, 'c1'))
+    t.session.dispose()
+  }
+})
+
+test('guard: a hasty yes, noticed as the question began, runs nothing', async () => {
+  const t = setup({ functions: [{ name: 'send' }] }, reads)
+  await t.start()
+  void t.session.requestApproval({ id: 'a', question: QUESTION })
+  await readQuestion(t)
+  await t.live.hear(200)
+  await t.reply('Да')
+  t.socket().call('c1', 'send')
+  assert.equal(t.of('user')[0].forApproval, false)
+  assert.deepEqual(t.of('function-call'), [])
+  assert.ok(refused(t, 'c1'))
+  assert.equal(t.of('approval').length, 0)
+  t.session.dispose()
+})
+
+test('late words do not cut what the host says', async () => {
+  const t = setup({ synthesize: async () => new Blob(['x'.repeat(1000)]) })
+  await t.start()
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(200)
+  t.socket().end('')
+  await t.clock.advance(3100)
+  const said = t.session.say('Готово')
+  await t.clock.advance(200)
+  t.socket().words('Который час?')
+  await t.clock.advance(1000)
+  assert.equal((await said).completed, true)
+  assert.equal(t.of('barge-in').length, 0)
+})
+
+test('guard: old words that land in a later reply are no yes, up to 5 s', async () => {
+  for (const late of [1500, 3500, 4500]) {
+    const t = setup({}, reads)
+    const result = await speakOverQuestion(t)
+    t.socket().end('Ну')
+    await t.live.hear(late)
+    t.socket().start(t.socket().audioMs)
+    t.socket().words('да')
+    await t.live.hear(200)
+    t.socket().end('')
+    await t.live.hear(900)
+    assert.equal(result(), undefined, `${late} ms`)
+    assert.equal(t.session.getSnapshot().approval?.attempt, 2)
+    t.session.dispose()
+  }
 })
 
 test('a noise after a result does not silence what the model says of it', async () => {

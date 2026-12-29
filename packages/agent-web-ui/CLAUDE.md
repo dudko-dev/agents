@@ -435,7 +435,10 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   it may speak, not call. Google promises no order between transcripts and the rest: more words are
   waited for after an utterance's end, words of no known utterance are as old as the last one's
   START (`datedAt`), and a doubtful one heard since the question began is dated to that, so it
-  never reaches `respond` either; an utterance whose words may be missing is `incomplete`. Speech
+  never reaches `respond` either; outside an approval late words are the REST of the last utterance
+  (`isRest`: an event of their own, the answer untouched), an answer older than its words is
+  `parked` for them, and a noise takes no call from the model unless it `overheard` a reply; an
+  utterance whose words may be missing is `incomplete`. Speech
   is dated back by 300 ms at least. A question is said only while its transcript is the text's,
   one with a number not before all of it is.
 - **The credential of the Gemini Live transport** (`src/voice/gemini-live-connection.ts`): it is in

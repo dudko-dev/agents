@@ -587,10 +587,17 @@ during the reply.
 What this cannot prevent:
 
 - words of a reply that arrive later than that ("yes" ... "no, don't") come after the approval;
+- a "yes" said earlier, about something else, may arrive so late that it lands in a later reply and
+  counts as one. It takes a transcript that comes in pieces, the last of them more than 5 s after
+  the end of the speech - more than 1.5 s when that was before the question. Pieces this late have
+  not been seen;
 - the model remembers the "yes". In its answer to the person's NEXT request it may call the function
   on its strength. A function that matters must ask for its own approval on every call;
 - a model that does not report when speech begins cannot take a spoken approval: use the button.
   `gemini-live-1` reports it.
+
+**Late words.** Words that arrive when the model has already begun to answer do not cut the answer.
+They come as a `user` event of their own: join it to the one before in your transcript.
 
 **Long conversations.** Google ends a connection from time to time. The transport connects again,
 in a pause when it can, and the conversation goes on where it was; `reconnecting` is `true`
