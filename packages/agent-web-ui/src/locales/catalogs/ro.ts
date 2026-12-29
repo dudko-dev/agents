@@ -687,4 +687,6 @@ export const catalog: AgentLabelCatalog = {
   notebookFrom: 'din',
   filesNote:
     'Fișierele rămân pe acest dispozitiv. Asistentul le poate citi și poate scrie altele noi.',
+  filesZipTooLargeApp:
+    'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă. Descarcă-le pe rând.',
 }

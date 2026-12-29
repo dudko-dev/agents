@@ -656,4 +656,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'редакция {n}',
   notebookFrom: 'от',
   filesNote: 'Файловете остават на това устройство. Асистентът може да ги чете и да създава нови.',
+  filesZipTooLargeApp:
+    'Файловете са общо над {mb} MB: това е твърде много за един архив. Изтеглете ги един по един.',
 }

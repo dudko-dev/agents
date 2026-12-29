@@ -645,4 +645,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'revizyon {n}',
   notebookFrom: 'soti nan',
   filesNote: 'Fichye yo rete sou aparèy sa a. Asistan an ka li yo epi ekri lòt.',
+  filesZipTooLargeApp:
+    'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv. Telechaje yo youn pa youn.',
 }

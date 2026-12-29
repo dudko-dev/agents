@@ -643,4 +643,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'version {n}',
   notebookFrom: 'fra',
   filesNote: 'Filerne bliver på denne enhed. Assistenten kan læse dem og skrive nye.',
+  filesZipTooLargeApp:
+    'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv. Hent dem én ad gangen.',
 }

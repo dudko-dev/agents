@@ -659,4 +659,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'rishikimi {n}',
   notebookFrom: 'nga',
   filesNote: 'Skedarët mbeten në këtë pajisje. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
+  filesZipTooLargeApp:
+    'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm. Shkarkojini një nga një.',
 }

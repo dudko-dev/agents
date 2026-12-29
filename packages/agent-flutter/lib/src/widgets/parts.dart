@@ -60,6 +60,7 @@ class ChatPressable extends StatefulWidget {
     this.expanded,
     this.focusNode,
     this.excludeSemantics = false,
+    this.autofocus = false,
   });
   final VoidCallback? onPressed;
   final Widget Function(BuildContext context, ChatPressState state) builder;
@@ -70,6 +71,7 @@ class ChatPressable extends StatefulWidget {
   final bool? expanded;
   final FocusNode? focusNode;
   final bool excludeSemantics;
+  final bool autofocus;
 
   @override
   State<ChatPressable> createState() => _ChatPressableState();
@@ -92,6 +94,7 @@ class _ChatPressableState extends State<ChatPressable> {
     child = FocusableActionDetector(
       enabled: enabled,
       focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
       includeFocusSemantics: false,
       mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onShowHoverHighlight: (v) => setState(() => _hovered = v),
@@ -145,6 +148,47 @@ BoxDecoration chatFocusRing(AgentChatTheme t, bool focused, double radius) => fo
       )
     : const BoxDecoration();
 
+/// The colour of a side panel's row under the pointer: half the fill of the one in view.
+Color chatRowHover(AgentChatTheme t) => t.bg.withValues(alpha: t.bg.a * 0.5);
+
+/// A row of a side panel (a saved chat, a file), drawn as the web draws it: half the chat's
+/// background under the pointer; all of it for the one in view, with a bar of the accent at its
+/// start - so that never two rows look chosen.
+class ChatRowFill extends StatelessWidget {
+  const ChatRowFill({super.key, required this.active, required this.hovered, required this.child});
+  final bool active;
+  final bool hovered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: active ? t.bg : (hovered ? chatRowHover(t) : null),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          child,
+          if (active)
+            PositionedDirectional(
+              key: const ValueKey('row-active-bar'),
+              start: 0,
+              top: 8,
+              bottom: 8,
+              width: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A card of the chat (an approval, a question, a notice).
 class ChatCard extends StatelessWidget {
   const ChatCard({super.key, required this.child, this.accent, this.padding, this.color});
@@ -193,9 +237,11 @@ class ChatButton extends StatelessWidget {
     this.minHeight,
     this.padding,
     this.fontSize = 13,
+    this.autofocus = false,
   });
   final String label;
   final VoidCallback? onPressed;
+  final bool autofocus;
   final bool filled;
   final bool danger;
   final bool ghost;
@@ -235,6 +281,7 @@ class ChatButton extends StatelessWidget {
       onPressed: onPressed,
       tooltip: tooltip,
       toggled: selected,
+      autofocus: autofocus,
       builder: (context, state) => Opacity(
         opacity: onPressed == null ? 0.5 : 1,
         child: Container(
@@ -1450,7 +1497,7 @@ class PlanStepsView extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(top: t.gap(2)),
             child: Text(
-              '${i + 1}. ${steps[i].description}',
+              '${i + 1}. ${plainText(steps[i].description)}',
               style: t.text(size: t.fontSize * 0.92),
             ),
           ),

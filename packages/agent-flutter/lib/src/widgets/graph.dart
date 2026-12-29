@@ -7,6 +7,7 @@
 // route it took and why, its tokens and time, the error in full. No editor: nothing here changes
 // the graph.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ import '../theme/theme.dart';
 import 'format.dart';
 import 'markdown_view.dart';
 import 'graph_canvas.dart';
+import 'motion.dart';
 import 'parts.dart';
 
 /// A node (and a visit of it) a sheet opens at.
@@ -285,7 +287,7 @@ class GraphVisitsPanel extends StatelessWidget {
                     for (final s in v.steps)
                       GraphFold(
                         title: Text(
-                          s.description,
+                          plainText(s.description),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: s.blocked ? t.text(color: t.warn) : null,
@@ -417,15 +419,14 @@ class GraphVisitRows extends StatelessWidget {
 
 // ── the sheet ──────────────────────────────────────────────────────────────
 
-/// A version on the timeline (`.awr-graph__chip`): its number, who made it and why, and - beside
-/// the newest - the run's state; pressed when it is the one shown.
+/// A version on the timeline (`.awr-graph__chip`): a pill with its number, who made it and why;
+/// filled when it is the one shown. An edit refused or waiting is one too, not to be picked.
 class _GraphChip extends StatelessWidget {
   const _GraphChip({
     super.key,
     required this.title,
     required this.detail,
-    this.state,
-    this.stateColor,
+    required this.minHeight,
     this.selected = false,
     this.onPressed,
     this.tooltip,
@@ -433,8 +434,7 @@ class _GraphChip extends StatelessWidget {
   });
   final String title;
   final String detail;
-  final String? state;
-  final Color? stateColor;
+  final double minHeight;
   final bool selected;
   final VoidCallback? onPressed;
   final String? tooltip;
@@ -443,50 +443,76 @@ class _GraphChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final small = t.text(size: 12);
+    final small = t.text(size: 12, color: selected ? t.accentFg : t.fg);
+    final round = BorderRadius.circular(999);
     Widget chip = Container(
-      constraints: const BoxConstraints(minHeight: minTarget),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: selected ? t.accent : (borderColor ?? t.border),
-          width: selected ? 2 : 1,
-        ),
+        borderRadius: round,
+        color: selected ? t.accentFill : null,
+        border: Border.all(color: selected ? t.accentFill : (borderColor ?? t.border)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            title,
-            style: small.copyWith(fontWeight: FontWeight.w700, color: t.fg),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: title,
+                style: small.copyWith(fontWeight: FontWeight.w700),
+              ),
+              TextSpan(
+                text: '  $detail',
+                style: selected ? small : small.copyWith(color: t.muted),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(detail, style: small.copyWith(color: t.muted)),
-          if (state != null) ...[
-            const SizedBox(height: 2),
-            GraphStatusTag(label: state!, color: stateColor ?? t.muted),
-          ],
-        ],
+          maxLines: 1,
+        ),
       ),
     );
     if (onPressed != null) {
       chip = Semantics(
         button: true,
         selected: selected,
-        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: onPressed, child: chip),
+        child: InkWell(borderRadius: round, onTap: onPressed, child: chip),
       );
     }
     return tooltip == null || tooltip!.isEmpty ? chip : Tooltip(message: tooltip!, child: chip);
   }
 }
 
+/// The run's state in the sheet's head: a pill with its dot.
+class _RunState extends StatelessWidget {
+  const _RunState({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const ValueKey('graph-run-state'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: t.border),
+        ),
+        child: GraphStatusTag(label: label, color: color),
+      ),
+    );
+  }
+}
+
 /// The graph of agents a run in the Orchestrator mode laid out, as the web's `GraphSheet` lays it
 /// out: a header, the canvas (the cards with their live status, the edges that fired) with a
 /// summary of the graph beside it - a node's visits once one is picked (or [focus]) - and the
-/// timeline of the graph's versions under them. Over [narrowWidth] it is a panel over a scrim (at
+/// timeline of the graph's versions under them (when there is more than one to choose from, or an
+/// edit refused or waiting). Over [narrowWidth] it is a panel over a scrim (at
 /// most 1200 × 860); under it, it fills the screen, the summary folded under the canvas.
 class GraphSheet extends StatefulWidget {
   const GraphSheet({
@@ -513,6 +539,29 @@ class _GraphSheetState extends State<GraphSheet> {
   late GraphFocus? _shown = widget.focus;
   int? _picked;
   bool _summaryOpen = false;
+  // The strip of versions: the one shown is scrolled into view, at once on the first look.
+  final _strip = ScrollController();
+  final _chips = <int, GlobalKey>{};
+  int? _inView;
+
+  void _showChip(int version, Duration move) {
+    if (_inView == version) return;
+    final first = _inView == null;
+    _inView = version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chip = _chips[version]?.currentContext?.findRenderObject();
+      if (!mounted || chip == null || !_strip.hasClients) return;
+      unawaited(
+        _strip.position.ensureVisible(chip, alignment: 0.5, duration: first ? Duration.zero : move),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(GraphSheet old) {
@@ -535,37 +584,42 @@ class _GraphSheetState extends State<GraphSheet> {
     final canvas = graphVersionCanvas(before?.definition, version.definition);
     final run = graph.run;
     final runStatus = run.status == 'idle' ? null : run.status;
-    final timeline = Container(
+    // One version and no edit on the side: nothing to choose, and no strip of one card.
+    final hasChoice = versions.length > 1 || graph.edits.isNotEmpty;
+    if (hasChoice && widget.showTimeline) _showChip(selected, ChatMotion.of(context).move);
+    Widget timeline(double chipHeight) => Container(
+      key: const ValueKey('graph-timeline'),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.border)),
       ),
       child: SingleChildScrollView(
+        controller: _strip,
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
             for (var i = 0; i < versions.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _GraphChip(
-                key: ValueKey('graph-version-${versions[i].version}'),
-                selected: versions[i].version == selected,
-                onPressed: () => setState(() => _picked = versions[i].version),
-                tooltip: [versions[i].reason, ...versions[i].diff].whereType<String>().join('\n'),
-                title: l.t('graphVersion', {'count': versions[i].version}),
-                detail: [
-                  versions[i].by == 'planner' ? l.t('graphByPlanner') : l.t('graphByEditor'),
-                  if (versions[i].trigger != null) l.t('graphTriggers.${versions[i].trigger}'),
-                ].join(' · '),
-                // The run, beside the newest version: never "planned" after it ended.
-                state: i == versions.length - 1 && runStatus != null
-                    ? _statusLabel(l, runStatus)
-                    : null,
-                stateColor: runStatus == null ? null : _statusColor(t, runStatus),
+              if (i > 0) const SizedBox(width: 6),
+              KeyedSubtree(
+                key: _chips.putIfAbsent(versions[i].version, GlobalKey.new),
+                child: _GraphChip(
+                  key: ValueKey('graph-version-${versions[i].version}'),
+                  minHeight: chipHeight,
+                  selected: versions[i].version == selected,
+                  onPressed: () => setState(() => _picked = versions[i].version),
+                  tooltip: [versions[i].reason, ...versions[i].diff].whereType<String>().join('\n'),
+                  title: l.t('graphVersion', {'count': versions[i].version}),
+                  detail: [
+                    versions[i].by == 'planner' ? l.t('graphByPlanner') : l.t('graphByEditor'),
+                    if (versions[i].trigger != null) l.t('graphTriggers.${versions[i].trigger}'),
+                  ].join(' · '),
+                ),
               ),
             ],
             for (final e in graph.edits) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               _GraphChip(
+                minHeight: chipHeight,
                 tooltip: [e.reason, ...e.issues, ...e.widens].join('\n'),
                 title: e.status == 'refused' ? l.t('graphEditRefused') : l.t('graphEditPending'),
                 detail: l.t('graphTriggers.${e.trigger}'),
@@ -668,14 +722,28 @@ class _GraphSheetState extends State<GraphSheet> {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                '${l.t('graphOpen')} · ${l.t('graphVersion', {'count': version.version})}',
-                style: t.text(size: 15, weight: FontWeight.w600),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      versions.length > 1
+                          ? '${l.t('graphOpen')} · '
+                                '${l.t('graphVersion', {'count': version.version})}'
+                          : l.t('graphOpen'),
+                      style: t.text(size: 15, weight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+                // The run's state: never "planned" after it ended.
+                if (runStatus != null) ...[
+                  const SizedBox(width: 10),
+                  _RunState(label: _statusLabel(l, runStatus), color: _statusColor(t, runStatus)),
+                ],
+              ],
             ),
           ),
           ChatIconButton(icon: Icons.close, tooltip: l.t('close'), onPressed: widget.onClose),
@@ -821,7 +889,8 @@ class _GraphSheetState extends State<GraphSheet> {
                 children: [
                   header,
                   Expanded(child: body),
-                  if (widget.showTimeline) timeline,
+                  if (widget.showTimeline && hasChoice)
+                    timeline(narrow || ChatPointerScope.coarseOf(context) ? minTarget : 34),
                 ],
               ),
             ),

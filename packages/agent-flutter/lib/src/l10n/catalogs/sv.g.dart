@@ -660,6 +660,8 @@ const Map<String, Object> catalogSv = {
   'notebookRevision': 'version {n}',
   'notebookFrom': 'från',
   'filesNote': 'Filerna stannar på den här enheten. Assistenten kan läsa dem och skriva nya.',
+  'filesZipTooLargeApp':
+      'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv. Ladda ned dem en i taget.',
 };
 
 /// The plural categories of `sv` (`Intl.PluralRules`).

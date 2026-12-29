@@ -1,12 +1,59 @@
-// How a part arrives, folds and leaves: the stylesheet's motion tokens, and nothing moves where
-// the system asks for reduced motion. Internal: not exported by the library.
+// How the chat's moving parts move (`motion` of the web chat, the `--awr-motion-*` tokens of its
+// stylesheet): soft, ease-out, about 150-220 ms - and nothing travels when the device asks for
+// reduced motion. Internal, but for [AgentMotion].
 
 import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 
-/// Whether the system asks for reduced motion.
-bool stillMotion(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+/// How the chat moves (`<AgentChat motion>`): [auto] - soft movement, and a short fade with no
+/// movement when the device asks for reduced motion; [reduced] - that fade always; [none] -
+/// nothing animates.
+enum AgentMotion { auto, reduced, none }
+
+/// The [AgentMotion] in scope (`AgentChat.motion`; without one: [AgentMotion.auto]).
+class ChatMotionScope extends InheritedWidget {
+  const ChatMotionScope({super.key, required this.motion, required super.child});
+  final AgentMotion motion;
+
+  static AgentMotion of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChatMotionScope>()?.motion ?? AgentMotion.auto;
+
+  @override
+  bool updateShouldNotify(ChatMotionScope oldWidget) => oldWidget.motion != motion;
+}
+
+/// What a moving part animates with, here and now.
+@immutable
+class ChatMotion {
+  const ChatMotion({required this.move, required this.fade, required this.curve});
+
+  /// For what changes place or size. Zero: at once.
+  final Duration move;
+
+  /// For what only appears or disappears.
+  final Duration fade;
+  final Curve curve;
+
+  static ChatMotion of(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final motion = ChatMotionScope.of(context);
+    final still =
+        motion != AgentMotion.auto || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    return ChatMotion(
+      move: still ? Duration.zero : t.motionBase,
+      fade: motion == AgentMotion.none ? Duration.zero : t.motionFast,
+      curve: t.motionCurve,
+    );
+  }
+}
+
+/// Whether nothing may travel here: the device asks for reduced motion, or the host does.
+bool stillMotion(BuildContext context) => ChatMotion.of(context).move == Duration.zero;
+
+/// [duration], or none where the host lets nothing animate.
+Duration _lasting(BuildContext context, Duration duration) =>
+    ChatMotionScope.of(context) == AgentMotion.none ? Duration.zero : duration;
 
 /// A part that rises in as it arrives (`animation: awr-rise-in`): it fades and travels
 /// `--awr-motion-rise`. With reduced motion it only fades.
@@ -34,7 +81,7 @@ class _ChatRiseInState extends State<ChatRiseIn> with SingleTickerProviderStateM
     if (_started) return;
     _started = true;
     final t = AgentChatTheme.of(context);
-    final duration = widget.fast ? t.motionFast : t.motionBase;
+    final duration = _lasting(context, widget.fast ? t.motionFast : t.motionBase);
     if (!widget.enabled || duration == Duration.zero) {
       _c.value = 1;
     } else {
@@ -52,7 +99,7 @@ class _ChatRiseInState extends State<ChatRiseIn> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final curve = t.motionEaseOut;
+    final curve = t.motionCurve;
     final rise = stillMotion(context) ? 0.0 : t.motionRise;
     return AnimatedBuilder(
       animation: _c,
@@ -104,7 +151,7 @@ class _ChatFoldState extends State<ChatFold> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final curve = AgentChatTheme.of(context).motionEaseOut;
+    final curve = AgentChatTheme.of(context).motionCurve;
     return AnimatedBuilder(
       animation: _c,
       child: widget.child,
@@ -116,7 +163,8 @@ class _ChatFoldState extends State<ChatFold> with SingleTickerProviderStateMixin
 }
 
 /// A part that folds away as it goes (the React package's `useExitGhosts`): [leaving], it takes no
-/// press and no focus, is not read out, and [onGone] is called once it is out of sight.
+/// press and no focus, is not read out, and [onGone] is called once it is out of sight. With
+/// reduced motion it only fades.
 class ChatLeave extends StatefulWidget {
   const ChatLeave({super.key, required this.leaving, required this.onGone, required this.child});
   final bool leaving;
@@ -154,7 +202,7 @@ class _ChatLeaveState extends State<ChatLeave> with SingleTickerProviderStateMix
       return;
     }
     // `--awr-motion-duration-exit`: shorter than the entry.
-    _c.duration = AgentChatTheme.of(context).motionExit;
+    _c.duration = _lasting(context, AgentChatTheme.of(context).motionExit);
     _c.reverse().whenComplete(() {
       if (mounted && widget.leaving) widget.onGone();
     });
@@ -170,15 +218,21 @@ class _ChatLeaveState extends State<ChatLeave> with SingleTickerProviderStateMix
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     child: widget.child,
-    builder: (context, child) => _Folded(value: _c.value, inert: widget.leaving, child: child!),
+    builder: (context, child) => _Folded(
+      value: _c.value,
+      height: stillMotion(context) ? 1 : _c.value,
+      inert: widget.leaving,
+      child: child!,
+    ),
   );
 }
 
-/// [child] at [value] of its height and opacity; [inert] it is only a picture of itself. The same
+/// [child] at [value] of its opacity and [height] (else [value]) of its height; [inert] it is only a picture of itself. The same
 /// widgets at every value, so the child keeps its state.
 class _Folded extends StatelessWidget {
-  const _Folded({required this.value, required this.inert, required this.child});
+  const _Folded({required this.value, this.height, required this.inert, required this.child});
   final double value;
+  final double? height;
   final bool inert;
   final Widget child;
 
@@ -190,10 +244,10 @@ class _Folded extends StatelessWidget {
       child: ExcludeFocus(
         excluding: inert,
         child: ClipRect(
-          clipBehavior: value >= 1 ? Clip.none : Clip.hardEdge,
+          clipBehavior: (height ?? value) >= 1 ? Clip.none : Clip.hardEdge,
           child: Align(
             alignment: AlignmentDirectional.topStart,
-            heightFactor: value.clamp(0, 1).toDouble(),
+            heightFactor: (height ?? value).clamp(0, 1).toDouble(),
             // The width the parent gave, as without the wrapping.
             child: SizedBox(
               width: double.infinity,

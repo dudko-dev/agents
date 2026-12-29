@@ -1106,7 +1106,7 @@ class _McpServerFormState extends State<McpServerForm> {
       field,
       alignment: 0.5,
       duration: stillMotion(context) ? Duration.zero : t.motionBase,
-      curve: t.motionEaseOut,
+      curve: t.motionCurve,
     );
     if (mounted) _valueFocus.requestFocus();
   }

@@ -658,6 +658,8 @@ const Map<String, Object> catalogGn = {
   'notebookRevision': 'jehechajey {n}',
   'notebookFrom': 'oúva:',
   'filesNote': 'Archivokuéra opyta ko tembiporúpe. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
+  'filesZipTooLargeApp':
+      'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme. Emboguejy peteĩteĩ.',
 };
 
 /// The plural categories of `gn` (`Intl.PluralRules`).

@@ -653,4 +653,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'jehechajey {n}',
   notebookFrom: 'oúva:',
   filesNote: 'Archivokuéra opyta ko tembiporúpe. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
+  filesZipTooLargeApp:
+    'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme. Emboguejy peteĩteĩ.',
 }

@@ -729,6 +729,8 @@ const Map<String, Object> catalogPl = {
   'notebookRevision': 'wersja {n}',
   'notebookFrom': 'z',
   'filesNote': 'Pliki zostają na tym urządzeniu. Asystent może je czytać i tworzyć nowe.',
+  'filesZipTooLargeApp':
+      'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum. Pobierz je pojedynczo.',
 };
 
 /// The plural categories of `pl` (`Intl.PluralRules`).

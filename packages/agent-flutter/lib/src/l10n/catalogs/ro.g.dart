@@ -699,6 +699,8 @@ const Map<String, Object> catalogRo = {
   'notebookFrom': 'din',
   'filesNote':
       'Fișierele rămân pe acest dispozitiv. Asistentul le poate citi și poate scrie altele noi.',
+  'filesZipTooLargeApp':
+      'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă. Descarcă-le pe rând.',
 };
 
 /// The plural categories of `ro` (`Intl.PluralRules`).

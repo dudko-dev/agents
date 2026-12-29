@@ -718,4 +718,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'рэдакцыя {n}',
   notebookFrom: 'з',
   filesNote: 'Файлы застаюцца на гэтай прыладзе. Асістэнт можа чытаць іх і ствараць новыя.',
+  filesZipTooLargeApp:
+    'Файлы разам займаюць больш за {mb} МБ: гэта зашмат для аднаго архіва. Спампуйце іх па адным.',
 }

@@ -20,8 +20,10 @@ import '../files/html_preview.dart';
 import '../files/named_files.dart';
 import '../files/preview_window.dart';
 import '../files/sandboxed_surface.dart';
+import '../files/zip_write.dart';
 import '../l10n/labels.dart';
 import '../theme/theme.dart';
+import 'file_list.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'image_viewer.dart';
@@ -55,6 +57,11 @@ class WorkspaceFiles extends ChangeNotifier {
 
   Future<void>? _listing;
   bool _stale = false;
+  bool _listed = false;
+
+  /// Whether the listing has been read once (before that, [files] is empty because it is not
+  /// known yet).
+  bool get listed => _listed;
 
   /// Read the listing again. One at a time: what changes while it is read asks for one more
   /// after it, however many changes there were.
@@ -77,6 +84,7 @@ class WorkspaceFiles extends ChangeNotifier {
         if (_disposed) return;
         _files = list;
         _paths = {for (final f in list) f.path};
+        _listed = true;
         notifyListeners();
       }
     } finally {
@@ -121,6 +129,40 @@ class WorkspaceFiles extends ChangeNotifier {
     final name = fileNameOf(path);
     if (save != null) return save!(name, f.bytes, f.mimeType);
     await FilePicker.saveFile(fileName: name, bytes: f.bytes, mimeType: f.mimeType);
+  }
+
+  /// Hand every file to the person in one ZIP, `agent-files-YYYY-MM-DD.zip` (the day in the
+  /// device's own calendar). Throws [ZipWriteError] for more than a ZIP takes.
+  Future<void> downloadAll({DateTime? now}) async {
+    final entries = <(String, Uint8List)>[];
+    var total = 0;
+    for (final info in [..._files]) {
+      total += info.size;
+      if (total > ZipLimits.maxTotalBytes) {
+        throw const ZipWriteError('too-large', 'more than ${ZipLimits.maxTotalBytes} bytes');
+      }
+      final f = await read(info.path);
+      if (f != null) entries.add((info.path.substring(1), f.bytes));
+    }
+    final at = now ?? DateTime.now();
+    // A large workspace is packed off the UI thread (on the web: on it, there is no other).
+    final bytes = total > 4 * 1024 * 1024
+        ? await compute(_zip, (entries, at))
+        : writeZip(entries, at: at);
+    String two(int n) => '$n'.padLeft(2, '0');
+    final name = 'agent-files-${at.year}-${two(at.month)}-${two(at.day)}.zip';
+    if (save != null) return save!(name, bytes, 'application/zip');
+    await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/zip');
+  }
+
+  static Uint8List _zip((List<(String, Uint8List)>, DateTime) args) =>
+      writeZip(args.$1, at: args.$2);
+
+  /// Delete every file of the workspace.
+  Future<void> deleteAll() async {
+    for (final info in await vfs.list()) {
+      await vfs.delete(info.path);
+    }
   }
 
   /// Put picked files into the workspace (under `/attachments/`, never over another file).
@@ -375,8 +417,12 @@ class FilePreview extends StatefulWidget {
     this.htmlHeight = 300,
     this.surfaceFactory,
     this.onOpenImage,
+    this.onLoaded,
   });
   final WorkspaceFiles files;
+
+  /// Called once the file is drawn at its own size (read; a picture: decoded).
+  final VoidCallback? onLoaded;
   final String path;
   final VoidCallback? onClose;
 
@@ -418,6 +464,8 @@ class _FilePreviewState extends State<FilePreview> {
       _file = f;
       _read = true;
     });
+    // A picture says so itself, once it is decoded.
+    if (f == null || fileKindOf(f.path, f.mimeType) != 'image') widget.onLoaded?.call();
   }
 
   @override
@@ -447,7 +495,19 @@ class _FilePreviewState extends State<FilePreview> {
               : unawaited(widget.files.view(context, widget.path)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 360),
-            child: Image.memory(f.bytes, fit: BoxFit.contain, gaplessPlayback: true),
+            child: Image.memory(
+              f.bytes,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              frameBuilder: (context, child, frame, sync) {
+                if (frame != null || sync) widget.onLoaded?.call();
+                return child;
+              },
+              errorBuilder: (context, error, stack) {
+                widget.onLoaded?.call();
+                return Text(l.t('fileNoPreview'), style: t.text(color: t.muted));
+              },
+            ),
           ),
         ),
       );
@@ -796,7 +856,9 @@ class NamedFileChips extends StatelessWidget {
   );
 }
 
-/// Every file of the workspace: add (the platform's picker), open (its preview), download, delete.
+/// Every file of the workspace, as a tree of its folders (or flat): add (the platform's picker),
+/// open (its preview, under its row), download, delete; "⋯" downloads all as a ZIP or deletes all
+/// (asking first).
 class FilesPanel extends StatefulWidget {
   const FilesPanel({
     super.key,
@@ -809,6 +871,13 @@ class FilesPanel extends StatefulWidget {
     this.initialPath,
     this.headerEnd,
     this.allowUpload = true,
+    this.folders = true,
+    this.view,
+    this.openFolders,
+    this.onOpenFoldersChange,
+    this.showMenu = true,
+    this.showNote = true,
+    this.openRequest = 0,
   });
   final WorkspaceFiles files;
 
@@ -825,15 +894,62 @@ class FilesPanel extends StatefulWidget {
   final SandboxedFrameSurfaceFactory? surfaceFactory;
   final void Function(String path)? onOpenImage;
 
-  /// The file to open at once ("Show in Files").
+  /// The file to open at once ("Show in Files"): its folders are opened and it is brought into
+  /// view. A new [openRequest] does it again for the same path.
   final String? initialPath;
+  final int openRequest;
+
+  /// The files grouped by their folders in a tree (false: one list of paths).
+  final bool folders;
+
+  /// Which folders are open: kept by the host to outlast the panel (default: kept by the panel).
+  final FilesViewState? view;
+
+  /// Without a [view]: the folders a person opened or closed before, by path, and every change
+  /// of those choices (a host's own store).
+  final Map<String, bool>? openFolders;
+  final ValueChanged<Map<String, bool>>? onOpenFoldersChange;
+
+  /// The "⋯" of the head: download all, delete all.
+  final bool showMenu;
+
+  /// The line under the list saying that the files stay on this device.
+  final bool showNote;
 
   @override
   State<FilesPanel> createState() => _FilesPanelState();
 }
 
 class _FilesPanelState extends State<FilesPanel> {
-  late String? _open = widget.initialPath;
+  FilesViewState? _own;
+  var _told = false;
+  String? _error;
+
+  FilesViewState _keptHere() =>
+      _own ??= FilesViewState(openFolders: widget.openFolders)..addListener(_tell);
+
+  /// After the frame: a folder opens while the list is being built.
+  void _tell() {
+    if (_told || widget.onOpenFoldersChange == null) return;
+    _told = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _told = false;
+      if (mounted) widget.onOpenFoldersChange?.call(_own!.openFolders);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void didUpdateWidget(FilesPanel old) {
+    super.didUpdateWidget(old);
+    if (old.openFolders != widget.openFolders) _own?.restore(widget.openFolders ?? const {});
+  }
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
 
   Future<void> _add() async {
     List<PickedFile> picked;
@@ -845,11 +961,88 @@ class _FilesPanelState extends State<FilesPanel> {
     await widget.files.add(picked);
   }
 
-  @override
-  void didUpdateWidget(FilesPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.initialPath != oldWidget.initialPath && widget.initialPath != null) {
-      _open = widget.initialPath;
+  Future<void> _downloadAll() async {
+    final l = AgentLabels.of(context);
+    setState(() => _error = null);
+    try {
+      await widget.files.downloadAll();
+    } catch (e) {
+      final big = e is ZipWriteError && e.code == 'too-large';
+      final words = big
+          ? l.t(kIsWeb ? 'filesZipTooLarge' : 'filesZipTooLargeApp', {
+              'mb': ZipLimits.maxTotalBytes ~/ (1024 * 1024),
+            })
+          : l.t('filesZipFailed');
+      if (mounted) setState(() => _error = words);
+    }
+  }
+
+  Future<void> _deleteAll() async {
+    final theme = AgentChatTheme.of(context);
+    final labels = AgentLabels.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AgentChatThemeScope(
+        theme: theme,
+        child: AgentLabelsScope(
+          labels: labels,
+          child: Dialog(
+            key: const ValueKey('files-delete-all'),
+            backgroundColor: theme.bg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(theme.radius),
+              side: BorderSide(color: theme.border),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(labels.t('filesDeleteAllConfirm'), style: theme.text()),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChatButton(
+                          label: labels.t('cancel'),
+                          autofocus: true,
+                          minHeight: 40,
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                        ),
+                        ChatButton(
+                          key: const ValueKey('files-delete-all-yes'),
+                          label: labels.t('filesDeleteAll'),
+                          danger: true,
+                          filled: true,
+                          minHeight: 40,
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (sure == true) await _deleting(widget.files.deleteAll);
+  }
+
+  /// Delete, and say so when the store would not.
+  Future<void> _deleting(Future<void> Function() delete) async {
+    final l = AgentLabels.of(context);
+    setState(() => _error = null);
+    try {
+      await delete();
+    } catch (_) {
+      if (mounted) setState(() => _error = l.t('filesDeleteFailed'));
     }
   }
 
@@ -858,185 +1051,105 @@ class _FilesPanelState extends State<FilesPanel> {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final bar = ChatPanelScope.barOf(context);
+    final coarse = ChatPointerScope.coarseOf(context);
+    final size = bar ? minTarget : (coarse ? 40.0 : null);
     return ListenableBuilder(
       listenable: widget.files,
       builder: (context, _) {
-        final files = widget.files.files;
-        final open = _open != null && widget.files.exists(_open!) ? _open : null;
-        return LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ChatPanelHead(
-                title: l.t('files'),
-                children: [
-                  if (widget.allowUpload)
-                    ChatIconButton(
-                      key: const ValueKey('files-add'),
-                      icon: AwrIcons.plus,
-                      size: bar ? minTarget : null,
-                      tooltip: l.t('upload'),
-                      onPressed: () => unawaited(_add()),
-                    ),
-                  ?widget.headerEnd,
-                ],
-              ),
-              if (files.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text(l.t('filesEmpty'), style: t.text(size: 12, color: t.muted)),
-                ),
-              // `.awr-filelist`: 6 px from the sides, the rows 2 px apart (8 px on a phone).
-              Expanded(
-                child: ListView.separated(
-                  primary: false,
-                  // `.awr-filelist`: 0 6 8, its rows 2 px apart (a narrow panel: the bar's 6 px
-                  // margin above, 12 px at the end).
-                  padding: EdgeInsets.fromLTRB(6, bar ? 6 : 0, 6, bar ? 12 : 8),
-                  itemCount: files.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 2),
-                  itemBuilder: (context, i) {
-                    final f = files[i];
-                    return _FileRow(
-                      key: ValueKey('files-item-${f.path}'),
-                      path: f.path,
-                      size: formatBytes(f.size),
-                      active: open == f.path,
-                      onOpen: () => setState(() => _open = _open == f.path ? null : f.path),
-                      onDownload: () => unawaited(widget.files.download(f.path)),
-                      onDelete: widget.allowDelete
-                          ? () => unawaited(widget.files.vfs.delete(f.path))
-                          : null,
-                    );
-                  },
-                ),
-              ),
-              // `.awr-filepreview`: under the list, half the panel at most.
-              if (open != null)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                  constraints: BoxConstraints(
-                    maxHeight: box.maxHeight.isFinite ? box.maxHeight * 0.5 : 320,
-                  ),
-                  decoration: BoxDecoration(
-                    color: t.bg,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: t.border),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    primary: false,
-                    child: FilePreview(
-                      key: ValueKey('files-preview-$open'),
-                      files: widget.files,
-                      path: open,
-                      htmlScripts: widget.htmlScripts,
-                      surfaceFactory: widget.surfaceFactory,
-                      onOpenImage: widget.onOpenImage,
-                      onClose: () => setState(() => _open = null),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// A row of the files panel (`.awr-filelist__item`): the file's icon, its path in the code font,
-/// its size; download and delete at its end.
-class _FileRow extends StatefulWidget {
-  const _FileRow({
-    super.key,
-    required this.path,
-    required this.size,
-    required this.active,
-    required this.onOpen,
-    required this.onDownload,
-    required this.onDelete,
-  });
-  final String path;
-  final String size;
-  final bool active;
-  final VoidCallback onOpen;
-  final VoidCallback onDownload;
-  final VoidCallback? onDelete;
-
-  @override
-  State<_FileRow> createState() => _FileRowState();
-}
-
-class _FileRowState extends State<_FileRow> {
-  var _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    final bar = ChatPanelScope.barOf(context);
-    final name = fileNameOf(widget.path);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
-        decoration: BoxDecoration(
-          color: widget.active || _hovered ? t.bg : null,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
+        final empty = widget.files.files.isEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: ChatPressable(
-                key: ValueKey('files-row-${widget.path}'),
-                onPressed: widget.onOpen,
-                expanded: widget.active,
-                builder: (context, state) => Container(
-                  constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
-                  foregroundDecoration: chatFocusRing(t, state.focused, 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: Row(
-                    children: [
-                      AwrIcon(AwrIcons.file, size: 14, color: t.fg),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          widget.path,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.text(size: 12, mono: true),
-                        ),
+            ChatPanelHead(
+              title: l.t('files'),
+              children: [
+                if (widget.allowUpload)
+                  ChatIconButton(
+                    key: const ValueKey('files-add'),
+                    icon: AwrIcons.plus,
+                    size: size,
+                    tooltip: l.t('upload'),
+                    onPressed: () => unawaited(_add()),
+                  ),
+                if (widget.showMenu && !empty)
+                  ChatMenuAnchor(
+                    align: ChatMenuAlign.right,
+                    menuKey: const ValueKey('files-menu'),
+                    builder: (context, open, toggle) => ChatIconButton(
+                      key: const ValueKey('files-more'),
+                      icon: AwrIcons.more,
+                      size: size,
+                      tooltip: l.t('filesMenu'),
+                      onPressed: toggle,
+                    ),
+                    menu: (context, close) => [
+                      ChatMenuItem(
+                        key: const ValueKey('files-download-all'),
+                        leading: const AwrIcon(AwrIcons.download, size: 14),
+                        label: l.t('filesDownloadAll'),
+                        onPressed: () {
+                          close();
+                          unawaited(_downloadAll());
+                        },
                       ),
-                      const SizedBox(width: 6),
-                      Text(widget.size, style: t.text(size: 11, color: t.muted)),
+                      if (widget.allowDelete)
+                        ChatMenuItem(
+                          key: const ValueKey('files-delete-all-item'),
+                          leading: AwrIcon(AwrIcons.trash, size: 14, color: t.danger),
+                          label: l.t('filesDeleteAll'),
+                          onPressed: () {
+                            close();
+                            unawaited(_deleteAll());
+                          },
+                        ),
                     ],
                   ),
+                ?widget.headerEnd,
+              ],
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: t.text(size: 12, color: t.danger)),
+                ),
+              ),
+            if (empty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(l.t('filesEmpty'), style: t.text(size: 12, color: t.muted)),
+              ),
+            Expanded(
+              child: FilesList(
+                files: widget.files,
+                view: widget.view ?? _keptHere(),
+                folders: widget.folders,
+                onDelete: widget.allowDelete
+                    ? (path) => unawaited(_deleting(() => widget.files.vfs.delete(path)))
+                    : null,
+                initialPath: widget.initialPath,
+                openRequest: widget.openRequest,
+                preview: (path, onClose, onLoaded) => FilePreview(
+                  key: ValueKey('files-preview-$path'),
+                  files: widget.files,
+                  path: path,
+                  htmlScripts: widget.htmlScripts,
+                  surfaceFactory: widget.surfaceFactory,
+                  onOpenImage: widget.onOpenImage,
+                  onLoaded: onLoaded,
+                  onClose: onClose,
                 ),
               ),
             ),
-            SizedBox(width: bar ? 8 : 2),
-            ChatIconButton(
-              icon: AwrIcons.download,
-              iconSize: 14,
-              size: bar ? minTarget : null,
-              tooltip: l.t('fileDownload', {'name': name}),
-              onPressed: widget.onDownload,
-            ),
-            if (widget.onDelete != null) ...[
-              SizedBox(width: bar ? 8 : 2),
-              ChatIconButton(
-                icon: AwrIcons.x,
-                iconSize: 14,
-                size: bar ? minTarget : null,
-                tooltip: '${l.t('delete')} $name',
-                onPressed: widget.onDelete,
+            if (widget.showNote)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: Text(l.t('filesNote'), style: t.text(size: 11, color: t.muted)),
               ),
-            ],
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

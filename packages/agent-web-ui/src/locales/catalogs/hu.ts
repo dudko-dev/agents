@@ -663,4 +663,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: '{n}. változat',
   notebookFrom: 'forrás:',
   filesNote: 'A fájlok ezen az eszközön maradnak. Az asszisztens olvashatja őket, és újakat írhat.',
+  filesZipTooLargeApp:
+    'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz. Töltse le őket egyenként.',
 }

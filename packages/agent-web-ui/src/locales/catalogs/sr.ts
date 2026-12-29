@@ -669,4 +669,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'верзија {n}',
   notebookFrom: 'из',
   filesNote: 'Датотеке остају на овом уређају. Асистент може да их чита и да прави нове.',
+  filesZipTooLargeApp:
+    'Датотеке заједно имају више од {mb} MB: то је превише за једну архиву. Преузмите их једну по једну.',
 }

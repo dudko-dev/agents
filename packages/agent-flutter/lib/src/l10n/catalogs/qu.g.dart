@@ -680,6 +680,8 @@ const Map<String, Object> catalogQu = {
   'notebookFrom': 'kaymanta:',
   'filesNote':
       'Archivokunaqa kay dispositivopi qhipakun. Yanapaqqa ñawinchayta, musuqkunata qillqaytapas atin.',
+  'filesZipTooLargeApp':
+      'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
 };
 
 /// The plural categories of `qu` (`Intl.PluralRules`).

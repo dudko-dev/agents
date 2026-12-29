@@ -1,6 +1,7 @@
-// The backup's ZIP writer (the app's `files/zip.ts`): the classic format, no ZIP64, UTF-8 names,
-// each entry DEFLATEd - or STORED when it would pack tighter than the demo's own reader takes
-// (`unzip.dart`'s ratio guard), so that every backup the demo writes it can read back.
+// The ZIP writer of "Download all" (and of the app's backups; the web app's `files/zip.ts`): the
+// classic format, no ZIP64, UTF-8 names, each entry DEFLATEd - or STORED when it would pack
+// tighter than a reader that guards against bombs takes (the app's `unzip.dart`), so that every
+// backup the app writes it can read back.
 
 import 'dart:convert';
 import 'dart:typed_data';

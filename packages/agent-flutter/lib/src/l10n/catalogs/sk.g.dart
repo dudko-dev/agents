@@ -721,6 +721,8 @@ const Map<String, Object> catalogSk = {
   'notebookRevision': 'verzia {n}',
   'notebookFrom': 'z',
   'filesNote': 'Súbory zostávajú v tomto zariadení. Asistent ich môže čítať a vytvárať nové.',
+  'filesZipTooLargeApp':
+      'Súbory majú spolu viac ako {mb} MB: to je na jeden archív priveľa. Stiahnite ich jednotlivo.',
 };
 
 /// The plural categories of `sk` (`Intl.PluralRules`).

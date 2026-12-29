@@ -685,4 +685,6 @@ export const catalog: AgentLabelCatalog = {
   notebookFrom: 'de',
   filesNote:
     'Els fitxers es queden en aquest dispositiu. L’assistent els pot llegir i escriure’n de nous.',
+  filesZipTooLargeApp:
+    'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu. Baixa’ls d’un en un.',
 }
