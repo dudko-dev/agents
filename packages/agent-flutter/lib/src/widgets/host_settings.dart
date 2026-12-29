@@ -103,7 +103,7 @@ class ChangeConsentCard extends StatelessWidget {
       if (change.url case final url?) (l.t('changeAddress'), HostAddress(url: url)),
       for (final line in change.lines) (line.label, Text(line.value, style: plain)),
     ];
-    final height = _touch(context) ? 40.0 : null;
+    final height = ChatPointerScope.coarseOf(context) ? minTarget : (_touch(context) ? 40.0 : null);
     return Semantics(
       container: true,
       label: '$lead ${change.label}',

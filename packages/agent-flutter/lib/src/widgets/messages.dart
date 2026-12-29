@@ -365,12 +365,27 @@ class _MessageListState extends State<MessageList> with SingleTickerProviderStat
         ),
       );
       if (widget.trailing.isEmpty) return empty;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: empty),
-          for (final w in widget.trailing) Padding(padding: padding.copyWith(top: 0), child: w),
-        ],
+      // The prompts keep their own height and scroll where the transcript is too low for it.
+      return LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: empty),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final w in widget.trailing)
+                      Padding(padding: padding.copyWith(top: 0), child: w),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
     // The person's own touch (a press, the wheel) ends the following of what was opened.

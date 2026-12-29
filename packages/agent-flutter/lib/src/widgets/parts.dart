@@ -603,7 +603,8 @@ class ToolbarChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final height = ChatPointerScope.coarseOf(context) ? 34.0 : 28.0;
+    final coarse = ChatPointerScope.coarseOf(context);
+    final height = coarse ? 34.0 : 28.0;
     Widget face(ChatPressState state) {
       final lit = onPressed != null && (state.hovered || open == true);
       final fg = color ?? (lit ? t.fg : t.muted);
@@ -629,7 +630,7 @@ class ToolbarChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
+                  if (i > 0 && children[i] is! ChipWords) const SizedBox(width: 4),
                   children[i],
                 ],
               ],
@@ -653,9 +654,84 @@ class ToolbarChip extends StatelessWidget {
       semanticLabel: semanticLabel,
       excludeSemantics: semanticLabel != null,
       expanded: open,
-      builder: (context, state) => face(state),
+      // Under a finger the chip takes a press on [minTarget] each way.
+      builder: (context, state) => coarse
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: minTarget, minHeight: minTarget),
+              child: Center(widthFactor: 1, heightFactor: 1, child: face(state)),
+            )
+          : face(state),
     );
   }
+}
+
+/// A chip's words after its icon: all of them, or none where the chip has no room for them.
+class ChipWords extends StatelessWidget {
+  const ChipWords(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Flexible(
+    child: _Whole(
+      gap: 4,
+      rtl: Directionality.of(context) == TextDirection.rtl,
+      child: Text(text, softWrap: false, overflow: TextOverflow.visible),
+    ),
+  );
+}
+
+/// [gap] and the child at its own width, or nothing where that does not fit.
+class _Whole extends SingleChildRenderObjectWidget {
+  const _Whole({required this.gap, required this.rtl, required super.child});
+  final double gap;
+  final bool rtl;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWhole(gap, rtl);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderWhole renderObject) => renderObject
+    ..gap = gap
+    ..rtl = rtl;
+}
+
+class _RenderWhole extends RenderShiftedBox {
+  _RenderWhole(this._gap, this._rtl) : super(null);
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  bool _rtl;
+  set rtl(bool v) {
+    if (v == _rtl) return;
+    _rtl = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = child!;
+    c.layout(BoxConstraints(maxHeight: constraints.maxHeight), parentUsesSize: true);
+    final width = c.size.width + _gap;
+    if (width > constraints.maxWidth + 0.5) {
+      size = constraints.constrain(Size.zero);
+      return;
+    }
+    (c.parentData! as BoxParentData).offset = Offset(_rtl ? 0 : _gap, 0);
+    size = constraints.constrain(Size(width, c.size.height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (size.width > 0) super.paint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      size.width > 0 && super.hitTestChildren(result, position: position);
 }
 
 /// Which edge of its anchor a menu keeps (`useMenuPlacement`'s `align`).

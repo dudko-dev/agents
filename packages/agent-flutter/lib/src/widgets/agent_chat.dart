@@ -52,6 +52,7 @@ import 'panels.dart';
 import 'parts.dart';
 import 'prompts.dart';
 import 'reveal.dart';
+import 'room.dart';
 import 'search_body.dart';
 
 /// The time of a saved chat as its row says it: the hour today, else the date (the web's
@@ -550,6 +551,9 @@ class AgentChat extends StatefulWidget {
   approvalBuilder;
   final Widget Function(BuildContext context, List<PendingQuestion> questions, Widget fallback)?
   questionBuilder;
+
+  /// The footer's box in your own frame. A frame that stacks more around [fallback] gives it the
+  /// room left (`Flexible`), so that a low chat still shows Send.
   final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? composerBuilder;
   final Widget? emptyState;
   final void Function(String href)? onOpenLink;
@@ -1567,7 +1571,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               ? GestureDetector(
                   key: const ValueKey('panel-scrim'),
                   onTap: closeOverlay,
-                  child: _Enter(from: 0, animate: _drawn, child: ColoredBox(color: t.scrim)),
+                  child: _Enter(
+                    from: 0,
+                    animate: _drawn,
+                    child: ColoredBox(color: t.scrim),
+                  ),
                 )
               : null,
           defaultHistoryWidth: t.sidebarWidth,
@@ -1631,9 +1639,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool filesOpen,
   ) {
     final c = widget.controller;
-    final header = widget.showHeader
-        ? _header(context, t, l, s, remote, history, narrow, historyOpen, filesOpen)
-        : null;
     final approvals = widget.showApprovals && s.pendingApprovals.isNotEmpty
         ? (() {
             final fallback = ToolApprovalPrompt(
@@ -1913,53 +1918,86 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
 
     final bodyBase = phone ? t.gap(10) : t.gap(16);
-    return LayoutBuilder(
-      builder: (context, box) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // A host that draws the header's own box ([ChatHeaderStyle.decoration], the app's pill)
-          // gets the glass on that box (`_header`), not a full-width pane behind it.
-          if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
-          ?notHere,
-          Expanded(child: transcriptOf(insetFor(box.maxWidth, bodyBase))),
-          if (composer != null || widget.showContext != null)
-            // The footer is no pane of its own on glass: only the header and the message box are
-            // (`:is(.awr-chat__header, .awr-composer2)`).
-            Padding(
-              padding:
-                  footer + EdgeInsets.symmetric(horizontal: insetFor(box.maxWidth, footer.left)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.showContext != null)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: composer == null ? 0 : t.gap(8)),
-                      child: ContextMeter(
-                        usage: s.usage,
-                        usedTokens: s.usage.inputTokens,
-                        budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
-                        budget: s.budget,
-                        compactions: s.compactions,
-                        compacting: _compacting,
-                        onCompact: s.isRunning || remote
-                            ? null
-                            : () {
-                                setState(() => _compacting = true);
-                                unawaited(
-                                  widget.controller.compact().whenComplete(() {
-                                    if (mounted) setState(() => _compacting = false);
-                                  }),
-                                );
-                              },
-                      ),
+    Widget footerOf(double width, double most, bool low) {
+      // A low chat keeps less around the box.
+      final around = low ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : footer;
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: most),
+        child: ChatRoom(
+          low: low,
+          composer: math.max(0, most - around.vertical),
+          // The footer is no pane of its own on glass: only the header and the message box are
+          // (`:is(.awr-chat__header, .awr-composer2)`).
+          child: Padding(
+            padding: around + EdgeInsets.symmetric(horizontal: insetFor(width, around.left)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.showContext != null)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: composer == null ? 0 : t.gap(8)),
+                    child: ContextMeter(
+                      usage: s.usage,
+                      usedTokens: s.usage.inputTokens,
+                      budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
+                      budget: s.budget,
+                      compactions: s.compactions,
+                      compacting: _compacting,
+                      onCompact: s.isRunning || remote
+                          ? null
+                          : () {
+                              setState(() => _compacting = true);
+                              unawaited(
+                                widget.controller.compact().whenComplete(() {
+                                  if (mounted) setState(() => _compacting = false);
+                                }),
+                              );
+                            },
                     ),
-                  ?composer,
-                ],
+                  ),
+                if (composer != null) Flexible(child: composer),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final low = box.maxHeight <= lowChat;
+        final header = widget.showHeader
+            ? _header(context, t, l, s, remote, history, narrow, historyOpen, filesOpen, low: low)
+            : null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // A host that draws the header's own box ([ChatHeaderStyle.decoration], the app's pill)
+            // gets the glass on that box (`_header`), not a full-width pane behind it.
+            if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
+            ?notHere,
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, rest) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: transcriptOf(insetFor(rest.maxWidth, bodyBase))),
+                    if (composer != null || widget.showContext != null)
+                      // The transcript keeps a strip for a line or two of the last message; the
+                      // footer has the rest, at least what the box itself needs.
+                      footerOf(
+                        rest.maxWidth,
+                        math.max(rest.maxHeight - 64, math.min(rest.maxHeight, 128)),
+                        low,
+                      ),
+                  ],
+                ),
               ),
             ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -1999,8 +2037,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool history,
     bool narrow,
     bool historyOpen,
-    bool filesOpen,
-  ) {
+    bool filesOpen, {
+    required bool low,
+  }) {
     final status = s.isRunning ? 'running' : s.status;
     // `.awr-chat__header`: 8 px between its parts, 8 12 around them, at least 44 px, a line under.
     final parts = <Widget>[
@@ -2086,21 +2125,35 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       ?widget.headerEnd,
     ];
     final style = widget.headerStyle;
-    final own = style?.decoration;
+    var own = style?.decoration;
+    // A low chat has a slim bar: the host's colours, without its margin, height or pill.
+    if (low && own is BoxDecoration) {
+      own = BoxDecoration(
+        color: own.color,
+        gradient: own.gradient,
+        border: Border(bottom: BorderSide(color: t.border)),
+      );
+    }
+    final around = style?.padding?.resolve(Directionality.of(context));
+    final margin = low && style?.margin != null ? EdgeInsets.zero : style?.margin;
     // On glass, a box of the host's own is the pane: blurred inside its own shape, the margin
     // left clear (the web's `.app .awr-chat__header` pill: `backdrop-filter` on the pill alone).
     final glassBox = t.isGlass && own != null;
     final box = Container(
       key: const ValueKey('chat-header'),
-      margin: glassBox ? null : style?.margin,
-      padding: style?.padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
+      margin: glassBox ? null : margin,
+      padding: low
+          ? EdgeInsets.fromLTRB(around?.left ?? t.gap(12), 2, around?.right ?? t.gap(12), 2)
+          : style?.padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
       decoration:
-          style?.decoration ??
+          own ??
           BoxDecoration(
             border: Border(bottom: BorderSide(color: t.border)),
           ),
       // The web's `min-height: 44px` is the content's (content-box): 60 px and the line.
-      constraints: style?.height != null
+      constraints: low
+          ? const BoxConstraints(minHeight: minTarget + 1)
+          : style?.height != null
           ? BoxConstraints.tightFor(height: style!.height)
           : BoxConstraints(minHeight: 44 + 2 * t.gap(8) + 1),
       child: HeaderRow(gap: style?.gap ?? t.gap(8), children: parts),
@@ -2108,7 +2161,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final radius = own is BoxDecoration ? own.borderRadius : null;
     final fallback = glassBox
         ? Padding(
-            padding: style!.margin ?? EdgeInsets.zero,
+            padding: margin ?? EdgeInsets.zero,
             child: ClipRRect(
               borderRadius: radius ?? BorderRadius.zero,
               child: BackdropFilter(

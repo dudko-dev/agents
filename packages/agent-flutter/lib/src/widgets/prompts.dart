@@ -67,6 +67,8 @@ class ToolApprovalPrompt extends StatelessWidget {
           : l.t('approvalLead');
       final name = app != null ? '${app['tool']}' : a.name;
       final input = a.summary ?? previewValue(a.input, 300);
+      // A finger's buttons.
+      final height = ChatPointerScope.coarseOf(context) ? minTarget : null;
       return Semantics(
         container: true,
         label: '$lead $name',
@@ -141,6 +143,7 @@ class ToolApprovalPrompt extends StatelessWidget {
                     key: ValueKey('approve-${a.id}'),
                     label: l.t('approve'),
                     filled: true,
+                    minHeight: height,
                     onPressed: () => onApprove(a.id, remember: false),
                   ),
                 if (allowRemember && a.rule == null)
@@ -153,12 +156,14 @@ class ToolApprovalPrompt extends StatelessWidget {
                       : ChatButton(
                           key: ValueKey('always-${a.id}'),
                           label: l.t('alwaysAllow'),
+                          minHeight: height,
                           onPressed: () => onApprove(a.id, remember: true),
                         ),
                 ChatButton(
                   key: ValueKey('deny-${a.id}'),
                   label: l.t('deny'),
                   danger: true,
+                  minHeight: height,
                   onPressed: () => onDeny(a.id, l.t('declinedReason')),
                 ),
               ],
@@ -442,7 +447,7 @@ class ApprovalModeSwitch extends StatelessWidget {
         color: color,
         open: open,
         onPressed: toggle,
-        children: [AwrIcon(iconOf(mode), size: 14), if (!compact) Text(name)],
+        children: [AwrIcon(iconOf(mode), size: 14), if (!compact) ChipWords(name)],
       ),
       menu: (menuContext, close) => [
         ChatMenuHead(l.t('toolConsent')),

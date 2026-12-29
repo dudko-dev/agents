@@ -5029,7 +5029,7 @@ class DemoAppState extends State<DemoApp> {
                       model: _readOther!,
                       onDismiss: () => setState(() => _readOther = null),
                     ),
-                  fallback,
+                  Flexible(child: fallback),
                 ],
               ),
         speech: recognizer == null || route == null
