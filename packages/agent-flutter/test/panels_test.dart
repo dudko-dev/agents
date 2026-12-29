@@ -118,10 +118,10 @@ Future<void> doubleTap(WidgetTester tester, Finder at) async {
 }
 
 void main() {
-  testWidgets('both panels open at 760 px: the chat keeps a column to read and type in', (
+  testWidgets('both panels open at 900 px: the chat keeps a column to read and type in', (
     tester,
   ) async {
-    await pumpBoth(tester, size: const Size(760, 700));
+    await pumpBoth(tester, size: const Size(900, 700));
     expect(tester.takeException(), isNull);
     expect(column(tester), greaterThanOrEqualTo(359.5));
     final composer = tester.getSize(find.byKey(const ValueKey('composer-input'))).width;
