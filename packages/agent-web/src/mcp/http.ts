@@ -447,6 +447,8 @@ interface ToolCallOptions {
     clock?: { pause: () => () => void }
     /** Stops it, and the callers' clocks, while the call waits behind another run's. */
     holdForTurn?: () => () => void
+    /** One object for a run the host started and everything under it. */
+    runKey?: object
   }
   subagentCall?: {
     id: string
@@ -455,9 +457,10 @@ interface ToolCallOptions {
     /** Stops the clock of the run that delegated, for a call that reaches here without a run. */
     pause?: () => () => void
     holdForTurn?: () => () => void
-    /** That run's events and session, for the same call: what a wait is said on. */
+    /** That run's events, session and key, for the same call: what a question and a wait use. */
     emit?: (event: never) => void
     sessionId?: string
+    runKey?: object
   }
 }
 
@@ -1412,7 +1415,10 @@ export const connectMcpHttp = async (
         const call = options
         const run = call?.agentRun
         const signal = call?.abortSignal ?? run?.signal
-        const emit = run?.emit as ((event: unknown) => void) | undefined
+        // A worker's host tool comes without a run: what it says goes to the delegating run.
+        const emit = (run?.emit ?? call?.subagentCall?.emit) as
+          | ((event: unknown) => void)
+          | undefined
         const step = run?.step
         // A call made by a helper says so: the agent marks its own
         // helpers' calls, a subagent tool the calls of its host tools.
@@ -1461,15 +1467,14 @@ export const connectMcpHttp = async (
         if (era === 'modern') return await elicitation.call(era, info, send)
         // The 2025 revisions take one call at a time: a call behind another run's stops its
         // clocks until its turn, and says on its run's events what it waits for (call-turns.ts).
-        const say = (run?.emit ?? call?.subagentCall?.emit) as ((e: unknown) => void) | undefined
         const turn: McpTurnCaller = {
-          run: counter,
+          run: run?.runKey ?? call?.subagentCall?.runKey,
           sessionId: run?.sessionId ?? call?.subagentCall?.sessionId,
           holdForTurn,
           waiting:
-            say &&
+            emit &&
             ((id, holderSessionId) => {
-              say({
+              emit({
                 type: 'mcp.call-waiting',
                 id,
                 server: name,
@@ -1478,7 +1483,7 @@ export const connectMcpHttp = async (
                 ...(step ? { step } : {}),
                 ...(helper ? { subagent: { id: helper.id, depth: helper.depth } } : {}),
               })
-              return () => say({ type: 'mcp.call-resumed', id, server: name, tool: key })
+              return () => emit({ type: 'mcp.call-resumed', id, server: name, tool: key })
             }),
         }
         return await mcpCallTurnsOf(elicitation).follow(turn, (taken) =>

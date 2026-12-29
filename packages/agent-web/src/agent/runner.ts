@@ -1203,6 +1203,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // the HOST started, not its own.
     const caller = seed?.caller ?? callerOf(given)
     const toolSessionId = caller?.sessionId ?? sessionId
+    const runKey = caller?.runKey ?? {}
+    // One count of the questions MCP servers ask the user per run the HOST started: a helper's
+    // and a subagent's calls count on it too.
+    const elicitations = seed?.elicitations ?? caller?.elicitations ?? { count: 0 }
     // What the run's subagents run under: its callers' locks and its own.
     const sessionLocks: readonly string[] = hold
       ? [...sessionLocksOf(given), hold.name]
@@ -1423,7 +1427,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             stepWrites: () => stepWrites,
             ...(opts.thinking !== undefined ? { thinking: opts.thinking } : {}),
             approval: runApproval,
-            caller: { sessionId: toolSessionId, holdForTurn },
+            caller: { sessionId: toolSessionId, holdForTurn, runKey, elicitations },
           })
         : undefined
     const builtins: ToolSet = {}
@@ -1486,12 +1490,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         control: port ?? seed?.control,
         ...(spawnRun ? { spawn: spawnRun } : {}),
         ...(seed ? { subagent: seed.subagent } : {}),
-        // One count of the questions asked of the user per run the HOST started: a helper
-        // counts on its caller's.
-        elicitations: seed?.elicitations ?? { count: 0 },
+        elicitations,
         runId,
         sessionId: toolSessionId,
         holdForTurn,
+        runKey,
         fetched,
         stepWrites: () => stepWrites,
         clock,
@@ -2046,7 +2049,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           run: {
             ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
             runId,
-            elicitations: seed?.elicitations ?? { count: 0 },
+            elicitations,
             mcpSkills: mcpSkillsActing,
             ...(askChannel ? { askUser: askChannel } : {}),
             addUsage: (u: IUsage, phase?: UsagePhase) => bumpUsage(u, phase ?? 'subagent'),

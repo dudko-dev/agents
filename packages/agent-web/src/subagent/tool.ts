@@ -225,14 +225,15 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   // `pause` stops the parent run's clock while such a question waits (an MCP tool uses it when
   // the call reaches it without a run of its own: a host tool called from a worker), and
   // `holdForTurn` likewise while the call waits behind another run's, which it says with the
-  // parent's `emit` and `sessionId`.
+  // parent's `emit` and `sessionId`
+  // (a question it asks from a worker's host tool is said on that `emit` too).
   const asSubagentCalls = (
     tools: ToolSet | undefined,
     id: string,
     elicitations: { count: number } | undefined,
     clock?: IWaitClock,
     holdForTurn?: () => () => void,
-    parent?: Pick<ToolRunContext, 'emit' | 'sessionId'>,
+    parent?: Pick<ToolRunContext, 'emit' | 'sessionId' | 'runKey'>,
   ): ToolSet => {
     const subagentCall = {
       id,
@@ -240,7 +241,9 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       ...(elicitations ? { elicitations } : {}),
       ...(clock ? { pause: clock.pause } : {}),
       ...(holdForTurn ? { holdForTurn } : {}),
-      ...(parent ? { emit: parent.emit, sessionId: parent.sessionId } : {}),
+      ...(parent
+        ? { emit: parent.emit, sessionId: parent.sessionId, runKey: parent.runKey }
+        : {}),
     }
     return Object.fromEntries(
       Object.entries(tools ?? {}).map(([name, t]) => {
@@ -267,7 +270,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     elicitations: { count: number } | undefined,
     clock: IWaitClock,
     holdForTurn?: () => () => void,
-    parent?: Pick<ToolRunContext, 'emit' | 'sessionId'>,
+    parent?: Pick<ToolRunContext, 'emit' | 'sessionId' | 'runKey'>,
   ): ToolSet => {
     const marked = asSubagentCalls(opts.tools, id, elicitations, clock, holdForTurn, parent)
     if (!approve) return marked
@@ -581,6 +584,8 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                 {
                   ...(runCtx?.sessionId !== undefined ? { sessionId: runCtx.sessionId } : {}),
                   ...(runCtx?.holdForTurn ? { holdForTurn: runCtx.holdForTurn } : {}),
+                  ...(runCtx?.runKey ? { runKey: runCtx.runKey } : {}),
+                  ...(runCtx?.elicitations ? { elicitations: runCtx.elicitations } : {}),
                 },
               )
         ).catch((err: unknown) => {

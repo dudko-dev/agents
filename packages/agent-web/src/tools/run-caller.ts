@@ -10,6 +10,13 @@ export interface RunCaller {
    * behind another run's (`ToolRunContext.holdForTurn`). Returns what starts them again.
    */
   holdForTurn?: () => () => void
+  /**
+   * Which of the runs the host started this is: one object for the run and everything under it.
+   * What a connection that takes one call at a time tells runs apart by.
+   */
+  runKey?: object
+  /** That run's one count of the questions MCP servers asked the user (`elicitation.maxPerRun`). */
+  elicitations?: { count: number }
 }
 
 const callers = new WeakMap<object, RunCaller>()

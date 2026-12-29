@@ -87,6 +87,8 @@ export interface ToolRunContext {
    * elicitation on). The wait is not the run's to shorten: the other may be asking a person.
    */
   holdForTurn?: () => () => void
+  /** Internal - which of the runs the host started the call belongs to (`RunCaller.runKey`). */
+  runKey?: object
   /**
    * Internal - the skills of MCP servers the run acts on, its callers' included: a call of a
    * tool that runs code is asked while there is one (`decideToolPermission`). A helper the model
@@ -176,6 +178,7 @@ export interface WrapToolsOptions {
   sessionId?: string
   /** See `ToolRunContext.holdForTurn`. */
   holdForTurn?: () => () => void
+  runKey?: object
   /** Shared with every call of the run, so a lesson can name what the run read. */
   fetched?: string[]
   /**
@@ -325,6 +328,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.elicitations ? { elicitations: o.elicitations } : {}),
             ...(o.clock ? { clock: o.clock } : {}),
             ...(o.holdForTurn ? { holdForTurn: o.holdForTurn } : {}),
+            ...(o.runKey ? { runKey: o.runKey } : {}),
             ...(o.mcpSkills ? { mcpSkills: o.mcpSkills } : {}),
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startLocalMcpServer, type ILocalMcpServer } from '@dudko.dev/test-servers'
 import { z } from 'zod'
+import type { LanguageModel } from 'ai'
 import {
   createAgent,
   createSubagentTool,
@@ -12,11 +13,18 @@ import {
   toolRunContextOf,
   type Agent,
   type AgentEvent,
+  type AgentToolSet,
   type BrowserAgentConfig,
   type RunOptions,
   type RunResult,
 } from '../dist/index.js'
-import { connectMcpHttp, type ConnectedMcp, type McpElicitationHandler } from '../dist/mcp.js'
+import {
+  connectMcpHttp,
+  type ConnectedMcp,
+  type McpElicitationHandler,
+  type McpElicitationOptions,
+  type McpElicitationRequest,
+} from '../dist/mcp.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 import { useVirtualTime } from './helpers/virtual-time.ts'
 
@@ -1087,4 +1095,177 @@ test("... and so does a helper's or a subagent's call behind a call of its own r
     },
     { fetch: slow },
   )
+})
+
+test('... nor does the call of a subagent below a subagent count as another run', async (t) => {
+  const time = useVirtualTime(t)
+  const { fetch: slow, held, reached } = slowEcho()
+  await withMcp(
+    async ({ mcp }) => {
+      const below = spied(mcp, 'wx__secret')
+      const agent = await mcpAgent(
+        {
+          '[[A]]': [
+            [
+              { name: 'wx__echo', args: { text: 'slow' } },
+              { name: 'researcher', args: { task: '[[H]] code' } },
+            ],
+          ],
+        },
+        { tools: { ...mcp.tools, researcher: nested({ wx__secret: below.tool }, 'wx__secret') } },
+      )
+      const a = run(agent, '[[A]] delegate', { sessionId: 'a' })
+      await reached.promise
+      await below.called
+      await reachTheQueue()
+      time.tick(STEP_MS)
+      held.resolve()
+      const ra = await a.done
+      assert.equal(ra.trace[0].blocked, true, 'the step was given the wait on top of its limit')
+      assert.match(ra.trace[0].summary, /this step ran out of time/)
+      assert.deepEqual(waitsOf(a.events), [])
+    },
+    { fetch: slow },
+  )
+})
+
+// ── the server's question during a subagent's call ──────────────────────────
+
+/** A subagent `researcher` whose child hands the task to its own subagent, which calls `call`. */
+const nested = (tools: AgentToolSet, call: string) => {
+  const inner = scriptedModel(route({ '[[H]]': [[{ name: call, args: {} }]] }))
+  const outer = scriptedModel(
+    route({ '[[H]]': [[{ name: 'inner', args: { task: '[[H]] code' } }]] }),
+  )
+  return createSubagentTool({
+    name: 'researcher',
+    description: 'Delegate a task',
+    config: {
+      model: outer.model,
+      toolMode: 'native',
+      chatTimeoutMs: STEP_MS,
+      tools: {
+        inner: createSubagentTool({
+          name: 'inner',
+          description: 'Delegate deeper',
+          config: { model: inner.model, toolMode: 'native', chatTimeoutMs: STEP_MS, tools },
+        }),
+      },
+    },
+  })
+}
+
+/** A worker that runs its child here, over a channel; `close` ends it. */
+const channelWorker = (model: LanguageModel) => {
+  const opened: MessagePort[] = []
+  const worker = () => {
+    const channel = new MessageChannel()
+    opened.push(channel.port1, channel.port2)
+    serveSubagentWorker({ scope: channel.port2, resolveModel: () => model })
+    channel.port1.start()
+    channel.port2.start()
+    return Object.assign(channel.port1, {
+      terminate: () => {
+        channel.port1.close()
+        channel.port2.close()
+      },
+    })
+  }
+  return { worker, close: () => opened.forEach((p) => p.close()) }
+}
+
+const KINDS = ['in-process', 'worker', 'helper', 'nested'] as const
+
+/** The root makes `rounds` of calls, then hands the server's question to a child of this kind. */
+const delegated = async (
+  kind: (typeof KINDS)[number],
+  elicitation: McpElicitationOptions | undefined,
+  rounds = 0,
+) => {
+  const server = await startLocalMcpServer({ protocol: 'legacy', elicitationTools: true })
+  const shown: McpElicitationRequest[] = []
+  const mcp = await connectMcpHttp(
+    { wx: { url: server.url } },
+    {
+      ...(elicitation ? { elicitation } : {}),
+      onElicitation: async (request) => {
+        shown.push(request)
+        return { action: 'accept', content: { name: 'Ada', email: 'a@b.test' } }
+      },
+    },
+  )
+  const form = { wx__elicit_form: mcp.tools.wx__elicit_form }
+  const child = scriptedModel(route({ '[[H]]': [FORM] }))
+  const channel = channelWorker(child.model)
+  const delegate =
+    kind === 'helper'
+      ? { name: SPAWN_SUBAGENT_TOOL, args: { task: '[[H]] ask', tools: ['wx__elicit_form'] } }
+      : { name: 'researcher', args: { task: '[[H]] ask' } }
+  const researcher = {
+    'in-process': () =>
+      createSubagentTool({
+        name: 'researcher',
+        description: 'Delegate a task',
+        config: { model: child.model, toolMode: 'native', tools: form },
+      }),
+    worker: () =>
+      createSubagentTool({
+        name: 'researcher',
+        description: 'Delegate a task',
+        worker: channel.worker,
+        workerConfig: { model: { providerType: 'openai', model: 'child' }, toolMode: 'native' },
+        tools: form,
+      }),
+    nested: () => nested(form, 'wx__elicit_form'),
+    helper: undefined,
+  }[kind]
+  try {
+    const agent = await mcpAgent(
+      { '[[A]]': [...Array<Calls>(rounds).fill(FORM), [delegate]], '[[H]]': [FORM] },
+      {
+        subagents: { dynamic: { defaultTools: 'all' } },
+        tools: { ...form, ...(researcher ? { researcher: researcher() } : {}) },
+      },
+    )
+    const a = run(agent, '[[A]] delegate')
+    await a.done
+    return { events: a.events, shown }
+  } finally {
+    channel.close()
+    await mcp.close()
+    await server.close()
+  }
+}
+
+/** What the server's questions came to, as the run's events say it. */
+const answered = (events: AgentEvent[]) =>
+  flatten(events).flatMap((e) =>
+    e.type === 'mcp.elicitation-answered' ? [e.reason ?? e.action] : [],
+  )
+
+test("a server's question during a subagent's call is refused unasked, and said on the run", async () => {
+  for (const kind of KINDS) {
+    const r = await delegated(kind, undefined)
+    assert.equal(r.shown.length, 0, kind)
+    assert.deepEqual(answered(r.events), ['subagent'], kind)
+  }
+})
+
+test('... asked when subagents may, under its name, with its events', async () => {
+  for (const kind of KINDS) {
+    const r = await delegated(kind, { subagents: true })
+    assert.deepEqual([r.shown.length, r.shown[0]?.subagent?.depth], [1, 1], kind)
+    const asked = flatten(r.events).filter((e) => e.type === 'mcp.elicitation-requested')
+    assert.equal(asked.length, 1, kind)
+    assert.ok(asked[0].type === 'mcp.elicitation-requested' && asked[0].subagent, kind)
+    assert.deepEqual(answered(r.events), ['accept'], kind)
+  }
+})
+
+test("... and counts toward the run's one cap, at any depth", async () => {
+  for (const kind of KINDS) {
+    const r = await delegated(kind, { subagents: true, maxPerRun: 1 }, 1)
+    assert.equal(r.shown.length, 1, kind)
+    assert.deepEqual(answered(r.events), ['accept', 'cap-per-run'], kind)
+  }
 })
