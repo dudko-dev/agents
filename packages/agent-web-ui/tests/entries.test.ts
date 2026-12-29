@@ -313,6 +313,7 @@ test('the voice-session entry imports nothing, and the main entry carries none o
   for (const name of [
     'createVoiceSession',
     'createChainedTransport',
+    'createGeminiLiveTransport',
     'createEndpointer',
     'createSentenceSegmenter',
     'createSpeechQueue',
