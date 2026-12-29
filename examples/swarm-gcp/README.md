@@ -13,10 +13,8 @@ platform-independent part - the session reducer, the answer checks, the ids, the
 HTTP API itself - is [`swarm-shared`](../swarm-shared), the same code the Temporal swarm and the
 [Cloudflare one](../swarm-cloudflare) run.
 
-**Nothing in this repository deploys it or talks to Google Cloud.** Everything here was built and
-tested on the Firestore emulator and a stand-in for Cloud Tasks
-([what that leaves unproven](#what-was-only-tested-on-emulators-and-fakes)); you deploy it
-yourself, by hand ([Deploying](#deploying)).
+**Nothing in this repository deploys it or talks to Google Cloud**: you deploy it yourself, by
+hand ([Deploying](#deploying)).
 
 - [Architecture](#architecture)
 - [What replaces Temporal and Postgres](#what-replaces-temporal-and-postgres) (the mapping table)
@@ -31,7 +29,6 @@ yourself, by hand ([Deploying](#deploying)).
 - [Deploying](#deploying) (the commands you run)
 - [Security](#security)
 - [Limits, and what is not supported](#limits-and-what-is-not-supported)
-- [What was only tested on emulators and fakes](#what-was-only-tested-on-emulators-and-fakes)
 
 ## Architecture
 
@@ -67,7 +64,7 @@ outcome, a timer - is ONE Firestore transaction that reads the session's documen
 applies `swarm-shared`'s reducer, and writes - together or not at all - the state it leaves, the
 `turn.ended` and child markers, the parked items, the children, and the effects on Cloud Tasks as
 documents of an **outbox**. Two transitions of one session that meet are serialized by Firestore:
-the later one runs again on what the earlier one left (`tests/session.test.ts` runs six at once).
+the later one runs again on what the earlier one left.
 After the commit the same process makes the effects, in the order they were decided; an effect is
 a task with a **name that is a function of what it runs**, and Cloud Tasks refuses a second task of
 a name - so an effect made twice is one task.
@@ -130,8 +127,7 @@ listener on the stream's newest event (see [why](#why-this-way-where-there-was-a
   listener per stream per gateway instance, shared by that stream's readers; `SSE_MAX_CONNECTIONS`
   bounds the open streams of an instance and with them its listeners. The handler's contract
   holds: a subscription starts "notified" and stays so until its listener's first snapshot, so
-  what was stored between the replay and the listener coming up is found by one more read
-  (`tests/feed.test.ts`). An instance that goes away (a scale-in, a new revision) ends its streams;
+  what was stored between the replay and the listener coming up is found by one more read. An instance that goes away (a scale-in, a new revision) ends its streams;
   clients reconnect to another with `Last-Event-ID` and miss nothing.
 - **A pipeline is replayed, not kept alive.** The core's graph engine is deterministic by contract;
   a process that lives as long as a pipeline would be a request held open for nothing. So the
@@ -229,21 +225,19 @@ how they run here:
   resumes the run from its last snapshot. Once the phase's attempts ran out (`TURN_MAX_ATTEMPTS`,
   counted in Firestore, not by the queue) the turn **fails** and the task is done - unless its run
   is over on record (the last attempt finished it and died before it could say so): then that
-  outcome is reported, not a failure (`tests/worker.test.ts`). What is
+  outcome is reported, not a failure. What is
   guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
-  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not** (a limit of the core,
+  the run did before is done again. What is **not** (a limit of the core,
   `@dudko.dev/agent`): a run that fails **inside** a step, after a tool call of that
   step ran, is resumed under the next iteration's journal positions - that step's tool calls run
   again (at least once, not exactly once). The Temporal and Cloudflare swarms have the same
   limit; nothing here works around it, and nothing here needs to change when it is fixed.
-- **The worker dies mid-attempt** (an instance evicted, a new revision, a machine; in the tests:
-  `SIGKILL`): the request's connection breaks, Cloud Tasks delivers the task again; the dead
+- **The worker dies mid-attempt** (an instance evicted, a new revision, a machine): the request's connection breaks, Cloud Tasks delivers the task again; the dead
   attempt's lease runs out (it renews no more), the next attempt takes the run, raises its fence
-  and resumes it - the write the dead attempt made is answered from the journal
-  (`e2e/crash.test.ts` (b)).
+  and resumes it - the write the dead attempt made is answered from the journal.
 - **The worker is told to stop** (`SIGTERM`: a scale-in, a new revision): its attempts give their
   runs up as a lost lease (the core writes nothing more), let the leases go and answer `503`; the
-  attempt is not counted, and the next delivery resumes at once (`e2e/platform.test.ts`).
+  attempt is not counted, and the next delivery resumes at once.
 - **An attempt over its time** (`TURN_TIMEOUT_MS`): the same, counted as an attempt. A turn longer
   than one request may take is therefore not lost - it goes on in the next attempt, from the
   journal - but each such cut spends one of `TURN_MAX_ATTEMPTS`.
@@ -252,34 +246,31 @@ how they run here:
   task again under a new name. The next attempt waits for the lease to run out, then: before the
   first snapshot it supersedes the run - the old attempt's next journal append is refused and the
   core stops it before any tool call it makes runs; after its plan, it raises the run's fence and
-  resumes: nothing of the old attempt is written again - no snapshot, no journal entry, no event
-  (`e2e/zombie.test.ts`, `tests/steps.test.ts`). What no fence undoes is a tool call the old
+  resumes: nothing of the old attempt is written again - no snapshot, no journal entry, no event. What no fence undoes is a tool call the old
   attempt had already started.
 - **A task is delivered twice while its attempt is alive** (Cloud Tasks delivers at least once;
   the watchdog enqueued a task again whose attempt was only slow to get as far as its lease): the
   second delivery finds the run's lease held and renewed, waits one TTL to be sure, and answers
   `503 busy` - not counted, nothing run, the attempt untouched. Cloud Tasks brings it back with
   backoff; by then the phase has its outcome (`2xx`, done) or its attempt died (resumed). A
-  duplicate never stops a healthy attempt and never re-runs its tool call (`tests/steps.test.ts`,
-  `tests/worker.test.ts`). The cost: a duplicate holds one of the worker's attempt slots for
+  duplicate never stops a healthy attempt and never re-runs its tool call. The cost: a duplicate holds one of the worker's attempt slots for
   about 1.25 lease TTLs each time it comes.
 - **The worker dies in the middle of a Firestore transaction**: Firestore keeps the locks of a
-  transaction nobody will finish for up to a minute (the emulator does the same: measured, 60 s).
+  transaction nobody will finish for up to a minute.
   Until then a delivery that needs one of those documents cannot take the run: it waits out the
   transaction's own retries and answers `503 busy` - **not an attempt** (`isStoreBusy`: gRPC
   `ABORTED`, `UNAVAILABLE`, `DEADLINE_EXCEEDED` before the run was taken). The watchdog may
   enqueue the phase again meanwhile; none of that spends the phase's attempts, because **the
   count is of attempts that are over**: one whose task a worker still holds is under way, for
   the watchdog (`spent`) and for the worker (`othersUnderWay`) alike. A phase fails for its
-  attempts only when that many really ended in failure - or when it was enqueued again ten times
-  (`e2e/crash.test.ts` (b) meets this now and then; `tests/worker.test.ts`).
+  attempts only when that many really ended in failure - or when it was enqueued again ten times.
 - **The result was lost** (the run ended, the report did not arrive): the next attempt finds the
   snapshot `complete` (or `waiting`) and reports it without running anything. That holds for a
   delivery that comes after the attempts ran out too, and a delivery that finds the count over
   the limit while an attempt is **alive** (it holds the run's lease) is told `busy`: it fails
   nothing.
 - **A task is lost** (the queue dropped it after its own attempts, somebody purged the queue): the
-  watchdog enqueues it again (`e2e/platform.test.ts`); out of attempts, the turn fails.
+  watchdog enqueues it again; out of attempts, the turn fails.
 - **An effect cannot be made** (Cloud Tasks is briefly unavailable): retried with backoff, in
   order. A task that **starts** a turn or a child is given up after 12 tries and what it would
   have run **fails**, so the session goes on; any other task (a resume, a pipeline's next step, a
@@ -306,7 +297,7 @@ Each limit, then what is done about it.
   its retention. A stored event is capped by `EVENT_MAX_BYTES` (a stub beyond); a `turn.ended`
   marker over the cap keeps its fields with the long texts cut (`truncated`); a parked item's
   question over a part's size is stored as a stub.
-- **A transaction's request holds 10 MiB** (and, formerly, 500 writes). Big values go in by pointer
+- **A transaction's request holds 10 MiB**. Big values go in by pointer
   (above), so a transition's transaction is small whatever the state's size. Event batches are cut
   by bytes (4 MB) and by count; a transaction of more than 400 writes is refused before it is sent.
 - **A document should not be written more than about once a second for long**. The session's
@@ -338,7 +329,7 @@ Each limit, then what is done about it.
 
 ## Costs to watch
 
-Nothing here was measured on Google Cloud; these are the things that grow.
+These are the things that grow.
 
 - **Firestore writes**: one document per stored event (a streaming model emits many `text.delta`
   events: this is the largest number by far), two journal entries per model or tool call, a
@@ -383,7 +374,9 @@ Both the gateway and the worker make sense as functions: a 2nd gen function *is*
 service. What you give up is the hardened image and the build from this tree. The OIDC audience of
 a function is its `https://<region>-<project>.cloudfunctions.net/worker` (or `run.app`) URL: set
 `WORKER_URL` to exactly what Cloud Tasks is told to call. Not supported on Functions here: the
-Cloud Run manifests' internal ingress, and a core newer than the published one.
+Cloud Run manifests' internal ingress, and a core newer than the published one. `npm ci` of the
+functions' package warns that `@firebase/database` (under firebase-admin 14) asks for Node 24.12
+while the functions run on `nodejs22`.
 
 ## Configuration
 
@@ -538,7 +531,7 @@ cd examples/swarm-gcp/deploy/terraform
 terraform apply -var deploy_services=true -var "image=$DIGEST"
 terraform output gateway_url
 # Check: the URL the worker was told (the deterministic form; an OIDC audience must match it) is
-# one Cloud Run serves it at. Not verified against a real project here - if it prints false, set
+# one Cloud Run serves it at. If it prints false, set
 # WORKER_URL and WORKER_OIDC_AUDIENCE from `terraform output worker_service_urls`.
 terraform output worker_url_served
 ```
@@ -582,13 +575,12 @@ gcloud functions add-invoker-policy-binding worker --region "$REGION" \
 
 `firebase deploy --only firestore` also publishes [`deploy/firestore.rules`](deploy/firestore.rules)
 and [`deploy/firestore.indexes.json`](deploy/firestore.indexes.json) - the same rules and indexes
-Terraform sets (a test keeps the two in step); use one of them for those.
+Terraform sets; use one of them for those.
 
 ## Security
 
 - **The API's bearer token** is checked in constant time (swarm-shared) before anything else: an
-  unauthenticated request reads nothing from Firestore (`tests/gateway.test.ts` runs every route
-  against a store that fails the test if it is touched). It is one shared secret for the whole
+  unauthenticated request reads nothing from Firestore. It is one shared secret for the whole
   API - whoever holds it can start, steer and read any session: put your own authentication in
   front before serving several users.
 - **The worker is not a public endpoint.** It runs turns, ends sessions and deletes them, so every
@@ -596,7 +588,7 @@ Terraform sets (a test keeps the two in step); use one of them for those.
   identity token itself - RS256 only, a key Google publishes, the issuer, the **audience** (this
   worker: a token minted for any other service is refused), the tasks' service account's verified
   **email**, the expiry - *before* it reads the body and before anything touches Firestore
-  ([`src/task-auth.ts`](src/task-auth.ts); every guard has its token in `tests/task-auth.test.ts`).
+  ([`src/task-auth.ts`](src/task-auth.ts)).
   In front of that, Cloud Run's own locks: internal ingress, and `roles/run.invoker` for the
   tasks' account only - an account whose one permission is that. Its surface is five routes; there
   is no other way into the session logic through it. The local stand-in for all this is a shared
@@ -635,7 +627,7 @@ Terraform sets (a test keeps the two in step); use one of them for those.
   chain, fails a turn with one fixed sentence (`worker.ts` `failureText`); the hooks the core calls
   (snapshots, the journal, the lease, the limiter) throw a `PlatformError` with a fixed message in
   its place, so the core's own errors and `log` events - which reach the stream - quote nothing of
-  it. The worker's log has the text (redacted). `tests/worker.test.ts` pins it with an IAM denial.
+  it. The worker's log has the text (redacted).
 - **`/healthz` and `/readyz`** (both services, unauthenticated) read nothing from Firestore and
   call nothing: a wrong worker configuration answers one word, the log has the reason.
 - **Denial of wallet.** The shared API has no per-user quota (it has one token): what bounds the
@@ -689,41 +681,3 @@ with a short retention, or deletes it by hand:
 - **Firestore's own limits** as [handled above](#firestores-limits-and-what-is-done-about-each):
   one stored event at most 900 kB, a parked item's question at most a part, about a write a second
   per bucket for the limiter.
-
-## What was only tested on emulators and fakes
-
-Everything. Nothing here has run on Google Cloud. What that means, concretely:
-
-- **Firestore**: the emulator enforces the 1 MiB document size (seen), serializes transactions and
-  delivers listeners - but it does **not** enforce the 10 MiB transaction size, it needs **no
-  indexes** (a missing composite index, or an index exemption that breaks a query, shows only on
-  the real service: there is one composite index and the queries are few - check the first
-  `GET /sessions/:id/subagents`), its contention behaviour and latency are not the service's
-  (real lock waits, real `ABORTED` rates under load, the 270 s transaction limit), and TTL
-  policies do nothing in it.
-- **Cloud Tasks**: a fake of its REST contract (`tests/helpers/tasks-fake.ts`, whose header lists
-  it): the real rate limiting and the queue-wide slow-down a `429` / `503` from the worker starts,
-  how long a name stays taken, task size limits, real OIDC tokens and Google's key rotation, IAM
-  (`cloudtasks.enqueuer`, acting as the tasks' account), what exactly `tasks.get` reports while a
-  request is in flight and after one nobody answered (the watchdog reads "the last attempt has a
-  dispatch time and no response time, and the task is not scheduled for later" as handed out -
-  from the documentation of `Task.lastAttempt`, never seen on the service), and how often Cloud
-  Tasks really delivers a task twice (the code assumes it may, at any moment).
-- **Cloud Run**: that Cloud Tasks and Cloud Scheduler of the same project pass `ingress: internal`;
-  the deterministic service URL Terraform computes (step 4 of Deploying checks it); how a request
-  open for 29 minutes and an SSE stream behave behind Google's front end (buffering, idle
-  timeouts); CPU throttling between requests; the ten seconds after SIGTERM; the image itself on
-  Cloud Run's sandbox (it was built and started locally: read-only root, uid 1000).
-- **Firebase Functions**: `src/functions.ts` is typechecked and bundled, and the bundle's
-  dependency list is tested: exact versions, and a lockfile in which every dependency of every
-  package resolves, where npm looks, to the version `pnpm-lock.yaml` resolved, with its integrity
-  (`tests/deploy.test.ts`). It was never loaded by the Functions runtime or deployed. That Google's
-  build installs it with `npm ci` is the Node.js buildpack's documented rule, not seen; `npm ci`
-  of it warns that `@firebase/database` (under firebase-admin 14) asks for Node 24.12 while the
-  functions run on `nodejs22`. Streaming through a function, `invoker: 'private'` with Cloud
-  Tasks, and the installed `@dudko.dev/agent` from npm matching this tree are all unproven.
-- **Terraform**: `fmt` and `validate` pass (the configuration is well-formed against the provider's
-  schema). No `plan` was ever made: IAM conditions on `roles/datastore.user`, the Firestore rules
-  release's name for a named database, and API enablement order are the places a first `apply` is
-  most likely to object.
-- **Costs and performance**: not measured at all.

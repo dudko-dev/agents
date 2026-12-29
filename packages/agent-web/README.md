@@ -194,7 +194,7 @@ const result = await agent.run('Add a centered title and a totals line', {
 console.log(result.final, `— ${result.applied} changes`)
 ```
 
-> **Direct browser calls & CORS:** as of October 2026 Google, OpenAI, xAI and
+> **Direct browser calls & CORS:** Google, OpenAI, xAI and
 > DeepSeek send CORS headers, so a user's own key works straight from the page;
 > Anthropic works too (a required header is injected for you). Kimi, Groq,
 > Mistral and OpenRouter do as well (build their AI SDK models yourself and pass
@@ -269,11 +269,10 @@ Node-only. The connector lives in the `./mcp` subpath so the MCP SDK never
 enters your core bundle.
 
 The MCP client is the official 2.x SDK, **`@modelcontextprotocol/client`** (an
-optional peer: install it when you import `./mcp`; `@modelcontextprotocol/sdk`
-1.x is no longer used — [what to change](#upgrading-to-the-2x-mcp-sdk)). By
-default it negotiates the 2025 protocol revisions with the unchanged
-`initialize` handshake, so servers see the same requests and the same headers
-as before; a server that speaks **only** the 2026-07-28 revision then fails to
+optional peer: install it when you import `./mcp`; coming from
+`@modelcontextprotocol/sdk` 1.x, see [what to change](#upgrading-to-the-2x-mcp-sdk)). By
+default it negotiates the 2025 protocol revisions with the `initialize`
+handshake; a server that speaks **only** the 2026-07-28 revision then fails to
 connect, at once, with `Unsupported protocol version: 2025-11-25` in
 `results[].error`.
 
@@ -290,7 +289,7 @@ mcp.protocols // [{ server: 'docs', version: '2025-11-25', era: 'legacy' }, { se
 
 | `protocol` | What is spoken | Against a server of the other kind |
 | --- | --- | --- |
-| `'legacy'` (default, same as leaving it out) | The 2025 revisions: exactly the requests and the request headers sent before the option existed (a test compares them with a recording made before it). | Only 2026-07-28: `Unsupported protocol version: 2025-11-25`, at once. |
+| `'legacy'` (default, same as leaving it out) | The 2025 revisions: the `initialize` handshake. | Only 2026-07-28: `Unsupported protocol version: 2025-11-25`, at once. |
 | `'auto'` | The server is asked first (`server/discover`). One that answers with 2026-07-28 is spoken to that way; any other gets the 2025 handshake. | Works with both. An HTTP 5xx, an answer that is not JSON-RPC or no answer fails the connect: an outage is not read as "an old server". |
 | `'modern'` | 2026-07-28 only. | A 2025 server: `the server did not offer pinned protocol version 2026-07-28 …`, at once. |
 
@@ -301,7 +300,7 @@ for a server with `protocol` set an `info` line goes to `onLog`
 
 On 2026-07-28: there is no session (`mcp-session-id`), no GET stream and no
 `initialize`; `instructions`, `isError`, `structuredContent` and the
-`outputSchema` note work as before; OAuth is unchanged. Three things differ:
+`outputSchema` note work as on the 2025 revisions; OAuth is unchanged. Three things differ:
 
 - **CORS.** Every request carries `Mcp-Method` and `Mcp-Name`, and
   `MCP-Protocol-Version` from the first one on: the server must allow them
@@ -426,9 +425,9 @@ const mcp = await connectMcpHttp(servers, {
 pending.get(id)?.({ action: 'accept', content: { name: 'Ada' } })
 ```
 
-- **Off = nothing changes.** Without `onElicitation` no capability is declared, a
-  server cannot ask, and every request is byte for byte what it was (no new
-  request header either: a server's CORS list needs nothing for this).
+- **Off by default.** Without `onElicitation` no capability is declared, a
+  server cannot ask, and no request header is added: a server's CORS list needs
+  nothing for this.
 - **The request** (`McpElicitationRequest`): `id`, `server`, `tool` (the call
   that asks), `mode: 'form' | 'url'`, `message`, and `requestedSchema` (a flat
   form: strings, numbers, booleans, selects) or `url`. All of it is third-party
@@ -496,9 +495,8 @@ await agent.approveAppToolCall({ tool: tool!.key, toolName: 'flights.book', serv
 const result = await mcp.apps!.callAppTool('travel', 'flights.book', args)
 ```
 
-- **Off = nothing changes.** Without `apps` no extension is declared, `_meta` is not read, every
-  tool is mounted as before and the wire is byte for byte what it was. On, the only difference on
-  the wire is the extension in the handshake (`capabilities.extensions`).
+- **Off by default.** Without `apps` no extension is declared and `_meta` is not read. On, the only
+  difference on the wire is the extension in the handshake (`capabilities.extensions`).
 - **The HTML never reaches the model**: it is in no tool result, event, log or checkpoint. The
   model's tool result is what it would be without apps. `mcp.app` carries the call's arguments
   and the result for the app (`content`, `structuredContent`, `isError`, `_meta`; left out above
@@ -620,8 +618,8 @@ on `provider.authorizationUrl` and the app decides when to use it.
   reused**: it is forgotten together with the tokens issued to it (a token
   belongs to its client) before either is read, and the user signs in again.
   The kind is stamped on the stored record when it is saved, so a later change
-  of `clientMetadataUrl` does not make an old document client look like a
-  dynamic one; a record saved before the stamp existed is CIMD when its
+  of `clientMetadataUrl` does not make a document client look like a
+  dynamic one; a record with no stamp is CIMD when its
   `client_id` is the document configured now.
 - **Registration** describes a public PKCE client. `application_type` follows
   the redirect URL: `'web'` for an https page, `'native'` for a loopback one
@@ -631,17 +629,17 @@ on `provider.authorizationUrl` and the app decides when to use it.
 - **Discovery is stored** next to the tokens (the authorization server and its
   metadata), so later calls skip it and the issuer check has something to
   compare with. A code is exchanged only when that record is still there: a
-  flow whose discovery state is gone (started by a version that did not keep
-  it, or storage was cleared in between) is refused by `finishMcpOAuth` with
+  flow whose discovery state is gone (storage was cleared in between) is
+  refused by `finishMcpOAuth` with
   `Authorization cannot be completed: ... start the authorization again`.
   Tokens already in storage are not touched; send the user to authorize again
   and the new redirect completes.
 - **Credentials belong to the authorization server that issued them.** The
   registration and the tokens are stored with an `issuer` stamp and are never
   presented to another authorization server: stamped for a different one, they
-  are read as absent and a new authorization is asked for. Storage written
-  before the stamp existed keeps working — its values are used as they are and
-  stamped on first use (the SDK says so once on the console). A custom
+  are read as absent and a new authorization is asked for. Stored values with
+  no stamp are used as they are and stamped on first use (the SDK says so once
+  on the console). A custom
   `McpOAuthStorage` only has to return what it was given.
 - **A token endpoint must be https** (or loopback). The SDK refuses to send a
   code or a refresh token to a plain-http token endpoint; the error names it,
@@ -736,8 +734,7 @@ const mcp = await connectMcpHttp({ docs: { url: 'https://mcp.example.com/mcp', a
   `fetch` that routes the IdP call through your backend, which holds the
   secret. See
   [docs/security.md](docs/security.md#mcp-enterprise-managed-authorization-id-jag).
-- Verified against a test identity provider, not a commercial one. Options,
-  checks and limits: [docs/capabilities.md](docs/capabilities.md#mcp-servers-behind-oauth).
+- Options, checks and limits: [docs/capabilities.md](docs/capabilities.md#mcp-servers-behind-oauth).
 
 ### CORS: what the server must send
 
@@ -754,12 +751,9 @@ Access-Control-Allow-Headers:  Content-Type, Authorization, mcp-session-id,
 Access-Control-Expose-Headers: mcp-session-id, WWW-Authenticate
 ```
 
-Nothing changed here with the 2.x MCP SDK: recorded on the wire against a raw
-HTTP server, the old and the new client send the same requests with the same
-headers (`Accept`, `Content-Type`, then `mcp-session-id` and
-`MCP-Protocol-Version` after `initialize`, `Authorization` and `Last-Event-ID`
-when they apply), and the browser tests run against a server with exactly this
-list.
+The client sends these headers: `Accept`, `Content-Type`, then `mcp-session-id`
+and `MCP-Protocol-Version` after `initialize`, `Authorization` and `Last-Event-ID`
+when they apply.
 
 **For the 2026-07-28 revision** (a server connected with `protocol: 'auto'` or
 `'modern'`) two more request headers are needed, and `MCP-Protocol-Version` is
@@ -797,7 +791,7 @@ Each line earns its place:
   to any request that carries an `Origin` header — which is every request a
   browser makes.
 
-When a connection does fail this way, `connectMcpHttp` no longer just repeats the
+When a connection does fail this way, `connectMcpHttp` does not just repeat the
 browser's silence: it re-probes the endpoint with a plain request and, if that
 gets through, says which header is being refused. `diagnoseMcpCors(url)` is
 exported so a UI can show the same sentence.
@@ -1138,8 +1132,7 @@ answers of nodes that already ran (`enqueue`: an edge added from a finished node
 it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
 throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
 which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
-the same answers of runner and reviser give the same run (the determinism test runs a reviser in
-the sandbox). Without `revise` nothing changes.
+the same answers of runner and reviser give the same run. Without `revise` nothing changes.
 
 ## Memory: what a turn said, and what it did
 
@@ -1155,8 +1148,8 @@ Here you are on a dinosaur.
 The next turns' planner and answering stage read it in their `CONVERSATION SO FAR`, with one fixed
 sentence saying what such a line is (`ACTION_RECORD_NOTE`, in the user prompt and only while a record
 is shown: the system prompts do not change). Without it a later turn knows only what an answer
-SAID: "did you use my photo?" was answered "no" from a vague earlier answer, though the photo had
-gone with the prompt.
+SAID: asked "did you use my photo?", it can answer "no" from a vague earlier answer, though the
+photo went with the prompt.
 
 - **Written by the runner, never by a model**, from the run's own events: each tool by name, how its
   calls ended (`×n`, `failed`, `denied`, `unfinished` - no result came before a stop), the paths the
@@ -1220,9 +1213,9 @@ await watch.stop()
 - **`sessionLock`** (`'wait'` default, `'fail'`, `'off'`): the session's Web Lock for the run's whole
   duration, released however it ends (and by the browser when the tab closes). Subagents that share
   the session run under the parent's hold; helpers and pipeline nodes have sessions of their own.
-- **A behaviour change** for a host that ran one session in several tabs: the second run now waits
-  for the first (one `logger.warn` the first time, "this run waits for it"). `sessionLock: 'off'`
-  keeps the old behaviour; the wait has no timeout of its own (pass a `signal`);
+- **One session in several tabs**: a second run waits for the first (one `logger.warn` the first
+  time, "this run waits for it"). `sessionLock: 'off'` lets it go at once (the last write wins);
+  the wait has no timeout of its own (pass a `signal`);
   `agent.compact({ wait: false })` throws `SessionBusyError` instead of waiting.
 - **`sessionRelay`** (`{ control: true }` default, `{ control: false }`, `false`): what the running
   tab offers the others - events (posted only once a tab asks), and with `control` a message
@@ -1394,10 +1387,10 @@ If you do import it:
    thing does not carry over: an authorization that was *started* before the
    upgrade and comes back after it, if that version stored no discovery state —
    `finishMcpOAuth` refuses it and the user authorizes again.
-6. **Behaviour that is new on purpose** (each in the sections above): a
+6. **Behaviour that differs from 1.x** (each in the sections above): a
    `tools/call` answered with a JSON-RPC error keeps the server's message
    verbatim; an `outputSchema` that cannot be compiled fails only that tool's
-   calls, where it used to fail the whole server at connect; a
+   calls, where 1.x failed the whole server at connect; a
    `403 insufficient_scope` fails the call instead of starting an
    authorization; a server that speaks only 2026-07-28 is refused with a clear
    error (unless you opt in: `protocol: 'auto'` or `'modern'` on that server).

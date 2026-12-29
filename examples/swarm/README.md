@@ -28,7 +28,6 @@ Cloud Tasks, Cloud Run (or Firebase Functions): [`examples/swarm-gcp`](../swarm-
 - [Configuration](#configuration) (every variable)
 - [Security](#security)
 - [Limits of this version](#limits-of-this-version)
-- [Next steps](#next-steps)
 
 ## Architecture
 
@@ -70,7 +69,7 @@ Cloud Tasks, Cloud Run (or Firebase Functions): [`examples/swarm-gcp`](../swarm-
   (`[done: …]`, the agent's `withActionRecord`), the user's message with a look-alike made harmless
   (`neutralizeActionRecords`) - the activity computes both, the workflow cannot import the agent.
   A stopped turn that ran a tool is kept too, as "(The run was stopped before it answered.)" and
-  its record; one that ran none leaves nothing, as before. `turn.ended`, the state's `turns` and the
+  its record; one that ran none leaves nothing. `turn.ended`, the state's `turns` and the
   stream carry the answer as said, without the record. A turn whose result was lost and is read back
   from its snapshot has no record (the snapshot has none);
 - continue-as-new when Temporal suggests it (the history is large) or after
@@ -373,7 +372,7 @@ is a denial, nothing parks). So does a deferred tool result in a child.
   item has its answer resumes the SAME run (`resumeFromRunId` + `answers`): its journal is
   replayed, the approved write runs once. A partial answer keeps it waiting; a resume that parks
   again waits again. Its own state is the query `childState`.
-- **The parent just waits.** The parent turn is parked on its child's item as always (it waits for
+- **The parent just waits.** The parent turn is parked on its child's item (it waits for
   its children); a pipeline waits for that node visit. Nothing anywhere holds a worker slot while
   the person decides.
 - **Answering** is the same route, `POST /sessions/:id/answers/:requestId`, with the same checks
@@ -399,10 +398,8 @@ is a denial, nothing parks). So does a deferred tool result in a child.
   failed closes its items the same way.
 
 `CHILD_ASK` is a worker setting, like the approval mode it goes with: it decides what the child's
-agent does with an ask (`deny`: no `onRequest` at all - exactly the agent as it was), on whichever
-worker runs or resumes the child. A child started before child parking (a session running at the
-upgrade) never waits: its activity is not told it may park, so its asks are denials. In a rolling
-deploy with mixed settings a child follows the worker its run is on.
+agent does with an ask (`deny`: no `onRequest` at all), on whichever
+worker runs or resumes the child. In a rolling deploy with mixed settings a child follows the worker its run is on.
 
 ## Static subagents: child workflows
 
@@ -480,7 +477,7 @@ like a subagent's), and the `task` is the pipeline's request. How it maps:
   from [`@dudko.dev/agent/pipeline-engine`](../../packages/agent/docs/capabilities.md#running-the-graph-yourself),
   a file that imports nothing and is deterministic by contract: no clock, no randomness, no I/O.
   It is the scheduler; Temporal's history is the graph's snapshot. The workflow bundle holds the
-  engine and none of the agent's main entry (`tests/bundle.test.ts`). The definition is read once,
+  engine and none of the agent's main entry. The definition is read once,
   by an activity, from the worker that runs it (`pipelineDefinition`), so the history holds the graph
   the run used.
 - **A node visit is a child workflow.** `pipelineNode` (`<pipeline id>.<node>.<visit>`) runs one
@@ -828,7 +825,7 @@ workflow's input, so a running session never depends on a worker's environment):
 | `LIMITER_CAPACITY` | the refill, at least 1 | The burst |
 | `LIMITER_MAX_WAIT_MS` | `60000` | A call that would wait longer is refused (`0`: never wait) |
 | `LIMITER_SCOPE` | `global` | `global` (one bucket) or `model` (one per provider + model) |
-| `CHILD_ASK` | `park` | What an "ask" of a CHILD's approval (a static subagent, a pipeline node visit) does: `park` - the child's own run waits for a person's answer through the gateway ([Children wait too](#children-wait-too)) - or `deny` (an ask is a denial; nothing parks, as before) |
+| `CHILD_ASK` | `park` | What an "ask" of a CHILD's approval (a static subagent, a pipeline node visit) does: `park` - the child's own run waits for a person's answer through the gateway ([Children wait too](#children-wait-too)) - or `deny` (an ask is a denial; nothing parks) |
 
 The agent (worker): a subset of the [`dd-agent` CLI's variables](../../packages/agent/docs/cli.md),
 under the same names - for anything else, build the `IAgentConfig` in code
@@ -916,7 +913,6 @@ under the same names - for anything else, build the `IAgentConfig` in code
   node outputs short (each is clipped to 32,000 characters). A pipeline cannot continue-as-new.
 - **The Orchestrator mode asks nobody while a graph runs**: an edit that needs a person's yes is
   refused under the ask modes, a node's "ask" is a denial, and a graph has no node of kind `human`.
-  Parking an edit for a person comes later.
 - **`remember` on an approval is refused**: the core's "always allow" lasts for one agent
   instance, and the next call may run on any worker.
 - **Steering is opt-in and reaches a run at a boundary**: a message waits for the next turn unless
@@ -932,8 +928,3 @@ under the same names - for anything else, build the `IAgentConfig` in code
   written - Postgres briefly down - fails the run before its first step, and the activity's retry
   starts the next run).
 - Events are never pruned for you; Temporal payloads are not encrypted.
-
-## Next steps
-
-- **MCP elicitation** (a server asking the user mid-call) parked like an approval, once the core
-  parks it.

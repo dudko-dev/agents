@@ -102,8 +102,8 @@ backend) and passes it in.** `dudko_agent_flutter` does exactly that.
   overwrite frees is filled with zeros, also the pages a large value had to itself (`FAST` would
   leave those). The WAL still holds pages as they were until it is emptied: `close` does that, and
   `SqliteStorage` does once it has had no call for 2 seconds (`truncateWalAfter`), without waiting
-  for another connection (with one in the way it tries again). Not covered: space freed by an
-  earlier version (nothing runs `VACUUM`), a blob's files (deleted, not overwritten) and the old
+  for another connection (with one in the way it tries again). Not covered: space freed while
+  `secure_delete` was off (nothing runs `VACUUM`), a blob's files (deleted, not overwritten) and the old
   blocks a file system or a flash disk keeps.
 
 ## The SQLite library
@@ -127,12 +127,8 @@ decides where the library comes from:
   the Android NDK, MSVC), and nothing is downloaded. Only the ROOT package's `hooks` are read: a
   package that depends on this one cannot set it for you.
 
-This repository builds and tests the package against the SQLite amalgamation that
-`dudko_agent_sqlite` vendors (3.55.0), through the section above in this package's
-own `pubspec.yaml` (which an app that depends on the package ignores). On a device the library is
-a dynamic library of its own (`libsqlite3`), distinct from the `libdudko_agent_sqlite` of
-`dudko_agent_sqlite`, so an app can hold both. The repository's CI builds both side by side on
-Android, iOS, macOS, Windows and Linux.
+On a device the library is a dynamic library of its own (`libsqlite3`), distinct from the
+`libdudko_agent_sqlite` of `dudko_agent_sqlite`, so an app can hold both.
 
 ## Known limits
 

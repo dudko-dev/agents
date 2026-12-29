@@ -473,10 +473,9 @@ The MCP hooks are **not** exported from `@dudko.dev/agent-web-react`. They load 
 core's `@dudko.dev/agent-web/mcp`, which imports the MCP SDK
 (`@modelcontextprotocol/client`) — an
 *optional* peer, so npm does not install it for you. A bundler cannot honour
-"optional": it resolves even a dynamic `import()` at build time, so a host that
-merely imported `useAgent` from the main entry used to fail webpack/CRA with
-`Module not found` for the SDK while never touching MCP. Behind a
-subpath the decision is yours:
+"optional": it resolves even a dynamic `import()` at build time. In the main entry
+it would fail the webpack/CRA build of a host that never touches MCP with
+`Module not found` for the SDK. Behind a subpath the decision is yours:
 
 - **Don't use MCP** → import only from the main entry. Nothing in your build
   mentions the SDK; install nothing extra.
@@ -488,7 +487,7 @@ subpath the decision is yours:
 > imports no SDK itself. Nothing changes in the hooks' API: `ConnectedMcp`,
 > `BrowserOAuthProviderOptions`, `McpServerResult` and the other types exported
 > from `…/mcp` are structural types of this package, not the SDK's. The one
-> difference you can observe: `isUnauthorizedError(err)` now also recognises the
+> difference you can observe: `isUnauthorizedError(err)` also recognises the
 > error by its `name` (the 2.x class sets it) and across two copies of the SDK.
 > A tool call refused with `403 insufficient_scope` fails with the SDK's
 > `InsufficientScopeError`, which is **not** an authorization failure for
@@ -606,7 +605,7 @@ Options:
 | `useMcp({ elicitation })` | let a server ask the user something in the middle of a tool call: `true`, or the core's settings `{ url, timeoutMs, maxPerToolCall, maxPerRun, subagents }`. Off by default - see [MCP elicitation](#mcp-elicitation--a-server-asks-the-user) |
 | `connect({ url, name, headers })` | the endpoint, the tool prefix (`"<name>__<tool>"`, default `mcp`), static headers |
 | `connect({ oauth })` | `true`, or `{ redirectUrl, scope, clientName, clientMetadataUrl, registration }` (`McpOAuthOptions`) - each overrides the hook-level value for this server; `registration` is below |
-| `connect({ protocol })` | the MCP protocol revisions this connection may use: `'legacy'` (the 2025 revisions), `'auto'` (2026-07-28 when the server offers it, the 2025 ones otherwise) or `'modern'` (2026-07-28 only). Left out, nothing is passed and the core speaks the 2025 revisions, exactly as before. Kept across the OAuth redirect. See [the protocol revision](#the-protocol-revision) |
+| `connect({ protocol })` | the MCP protocol revisions this connection may use: `'legacy'` (the 2025 revisions), `'auto'` (2026-07-28 when the server offers it, the 2025 ones otherwise) or `'modern'` (2026-07-28 only). Left out, nothing is passed and the core speaks the 2025 revisions. Kept across the OAuth redirect. See [the protocol revision](#the-protocol-revision) |
 | `connect({ skills })` | **experimental**: load the skills the server serves (the MCP Skills extension) into the agent's skills catalog, as `<server>/<skill>`. They come with `tools` - nothing else to wire. Needs `protocol: 'auto'` or `'modern'`. `true`, or `{ consent: 'once-per-skill' \| 'ask' \| 'never', dynamic?: boolean }` (`consent`: when a person is asked before one of its skills enters the agent's context; `dynamic: true`: its generated skills too, no checksums - see [MCP skills](#mcp-skills-experimental); `McpSkillsSetting`, `mcpSkillsSettingOf`). Off (left out) by default. Kept across the OAuth redirect. See [MCP skills](#mcp-skills-experimental) |
 
 **`clientMetadataUrl` (CIMD).** Instead of registering itself with every authorization server, an
@@ -624,7 +623,7 @@ await mcp.connect({ url, oauth: true })
 
 The hooks pass the URL to the core's OAuth provider unchanged. An authorization server that
 advertises `client_id_metadata_document_supported` takes it as the `client_id` and no registration
-request is made; any other server gets dynamic registration as before, and a registration already
+request is made; any other server gets dynamic registration, and a registration already
 stored for the server wins over both (`forgetAuthorization` drops it). The URL must be https with a
 path of its own, and the document served there must list the `redirectUrl` (by default this page,
 without query or hash) in its `redirect_uris` - the core refuses any other URL before a request is
@@ -768,8 +767,8 @@ await mcp.add({ name: 'docs', url, protocol: 'auto' })
 mcp.servers[0].protocol // { version: '2026-07-28', era: 'modern' } - or 2025-11-25 / legacy
 ```
 
-- `'legacy'` (and no `protocol` at all) is the 2025 handshake: the requests and the CORS request
-  headers are exactly what they were before the option existed.
+- `'legacy'` (and no `protocol` at all) is the 2025 handshake: no extra request and no extra CORS
+  request header.
 - `'auto'` asks the server first (`server/discover`, one extra request at connect) and speaks
   2026-07-28 to a server that offers it. From a page, that revision sends two more request headers,
   `Mcp-Method` and `Mcp-Name`: a server whose `Access-Control-Allow-Headers` does not list them
@@ -911,7 +910,7 @@ const agent = useAgent({ model, tools: mcp.tools }, { deps: [mcp.tools] })
 <AgentChat controller={agent} mcpApps={mcp.apps} appPanel="auto" />
 ```
 
-Off by default (the hooks declare nothing and every tool is mounted as before). Needs a core with
+Off by default (the hooks declare nothing and tools are mounted as plain tools). Needs a core with
 MCP Apps. See [docs/chat.md](docs/chat.md#mcp-apps-a-servers-interface-in-the-chat).
 
 **One server's apps off.** `useMcpServers({ apps: true })` with `add({ name, url, apps: false })`:
@@ -1055,11 +1054,10 @@ and never opens it by URL - `<SandboxedFrame>` draws it:
 | Source as text nodes | markup injection through the source view |
 
 Scripts are **off by default** (`htmlPreview={{ scripts: true }}` runs the page's inline scripts,
-still without an origin or a network; `htmlPreview={false}` shows HTML as source only). Limits of
-this version: files a page links to (`style.css`, `app.js`, images next to it) are not loaded, and
+still without an origin or a network; `htmlPreview={false}` shows HTML as source only). Limits:
+files a page links to (`style.css`, `app.js`, images next to it) are not loaded, and
 the frame says so; a DNS prefetch is not a request the policy sees (it can carry only what the
-agent itself wrote into the page); the guards are verified in Chromium. Every guard has a test in
-`tests/files.test.ts` and, in a real browser, in `e2e/files.spec.ts`. Details:
+agent itself wrote into the page). Details:
 [docs/chat.md](docs/chat.md#the-html-preview-is-a-security-boundary).
 
 ### An MCP App is a security boundary
@@ -1096,9 +1094,7 @@ and the guards that change are these:
 Its cost: the app is same-origin with every other app on the same sandbox origin (one origin for
 all servers shares storage between them) - `{server}` in the URL gives each server its own.
 The app's policy lets WebAssembly compile (`'wasm-unsafe-eval'`) and never code from strings
-(`'unsafe-eval'`). WebRTC is not governed by `connect-src` in Chromium. Every guard has a test in
-`tests/apps.test.ts` / `tests/apps-sandbox.test.ts` and, in a real browser against a hostile app,
-in `e2e/apps.spec.ts` / `e2e/apps-sandbox.spec.ts`. Details:
+(`'unsafe-eval'`). WebRTC is not governed by `connect-src` in Chromium. Details:
 [docs/chat.md](docs/chat.md#an-app-is-a-security-boundary).
 
 ### Build your own UI

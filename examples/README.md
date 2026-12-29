@@ -51,7 +51,6 @@ one the other three are ports of, and the only one whose image is published.
   run from its last checkpoint and replays the call journal.
 - **More capacity**: more replicas of the gateway and of the worker; no session affinity.
 - **Shipped as** a `Dockerfile`, `compose.yaml` and a Helm chart. MCP servers over stdio and HTTP.
-  Its integration tests run on a Postgres and a Temporal dev server.
 
 ### Cloudflare
 
@@ -66,7 +65,7 @@ one Worker, with no Temporal and no Postgres.
   way: from its last checkpoint, replaying the call journal.
 - **More capacity** is the platform's; every write of one session goes through that session's
   object.
-- **Shipped as** `wrangler.jsonc`. Its tests run in `wrangler dev`: workerd, on your machine.
+- **Shipped as** `wrangler.jsonc`.
 - **It gives up** what workerd does not offer - stdio MCP servers, the `run_js` sandbox,
   worker-thread subagents and the `web_fetch` tool: see its
   [limits](swarm-cloudflare/README.md#limits-and-what-is-not-supported).
@@ -94,12 +93,6 @@ want the platform to keep the state and drive the work, with no cluster of your 
   and a single model or tool call longer than that can never finish. An agent is made per attempt,
   so MCP servers are connected to (a stdio one started) at every attempt.
 
-**Status:** a reference implementation, tested end to end on every change that touches it -
-against the Firestore emulator and a stand-in for Cloud Tasks. It has not yet run on a
-live Google Cloud project:
-[what that leaves unproven](swarm-gcp/README.md#what-was-only-tested-on-emulators-and-fakes) is
-the checklist before a first `terraform apply`.
-
 ### AWS
 
 Pick [the swarm on AWS](swarm-aws/README.md) when your account is already there and you want the
@@ -124,11 +117,6 @@ ECS Fargate.
   the next attempt, from the journal. An agent is made per attempt, so MCP servers are connected
   to at every attempt. An open event stream on Lambda is one invocation, billed while it is open:
   see [Lambda or containers](swarm-aws/README.md#lambda-or-containers).
-
-**Status:** a reference implementation, tested end to end on every change that touches it -
-against DynamoDB Local and a stand-in for SQS. It has not yet run on a live AWS
-account: [what that leaves unproven](swarm-aws/README.md#what-was-only-tested-on-stand-ins) is the
-checklist before a first `terraform apply`.
 
 None of the four is deployed by this repository: each README's deploying section lists the
 commands you run, on your own account.

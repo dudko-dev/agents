@@ -10,10 +10,6 @@ the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`
 and its Dart port [`dudko_agent`](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart). Names are snake_case in Rust and the TypeScript
 names on the wire. Bring your own key: every call goes from your process straight to the provider.
 
-Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode,
-stages 3 and 4 MCP's elicitation, persistence, the call journal and the gateway, stage 5 their
-hardening.
-
 ![How dudko-agent works: the models on the left, over plain HTTP; one run in the middle - plan, execute, replan (back to the next step or a revised plan), synthesize - with typed events streaming out of every stage; tools, memory and keys below; on the right a UI that connects to the crate's agent-protocol gateway over HTTP + SSE](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-rust/docs/architecture.png)
 
 ## A chat UI for it
@@ -181,7 +177,7 @@ failure, the step is reported as blocked and the replanner decides what is next.
   `accessKeyId`, `secretAccessKey`, `sessionToken` in the spec's `provider_options` (read when
   the model is built, never put into a call's options) or `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
   `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` - with every request signed by Signature
-  Version 4 in the crate (`sign_v4`: HMAC-SHA256 from `ring`, held to AWS's own test vectors;
+  Version 4 in the crate (`sign_v4`: HMAC-SHA256 from `ring`;
   the secret goes into the signing key only, and `Debug` prints neither it nor a key). Or
   credentials the crate finds itself (`providers::aws_credentials`, our own code - no AWS SDK):
   `profile` in the spec's `provider_options` or `AWS_PROFILE` reads that profile of
@@ -409,9 +405,7 @@ failure, the step is reported as blocked and the replanner decides what is next.
   resolves nothing), `node_agent_settings_of` / `with_node_agent_settings` and
   `apply_node_agent_settings` (a node's `settings.agent` over its config, from `configure`),
   `pipeline_document_json_schema()`. A document runs as `create_pipeline(
-  &document_to_definition(&doc), ..)`, its names looked up by `node_resolver`. Held to the
-  TypeScript itself: `tests/pipeline_format.rs` asks the ui package's source (run by Node) the
-  same questions - its own vectors and a thousand mutated documents - and compares every answer.
+  &document_to_definition(&doc), ..)`, its names looked up by `node_resolver`.
 - **Human steps** (`pipeline::human`, the pipelines executor's `human.ts`): a node with
   `settings.human` (`kind: approval | form`, `prompt`, `fields`, `timeoutMinutes` 1-43 200,
   default a day, `onTimeout: reject | approve | fail`) is a person's step, never an agent or the
@@ -652,7 +646,7 @@ instrumentation); a redirect is still never followed. A server's
 `instructions` reach the planner and the executor as quoted data (`AgentConfig.mcp_instructions`:
 `None` renders them from the tools, `Some("")` turns them off).
 
-The guards (each with a test in `tests/mcp*.rs` and a mutation check): no redirect is ever
+The guards: no redirect is ever
 followed (a request carries a token, a code, a verifier or a credential); OAuth and enterprise
 endpoints are https, a loopback host aside; a token is stored and read only under its server's
 namespace; the HTTP+SSE `endpoint` must be on the stream's own origin; a message past the bound
@@ -663,15 +657,15 @@ stored; elicitation: only a flat form reaches a host, a server's text is cleaned
 what the form asked goes back (checked: types, limits, options, required), the caps per call and
 per run, the time limit, a helper's call refused, URL mode only when offered and only a safe
 link, events and logs with field names only, a handler's error reported by its kind only, no
-capability without a handler; sampling and roots (`tests/mcp_sampling.rs`): a person approves
+capability without a handler; sampling and roots: a person approves
 every request and only an approval reaches the model, the request's checks before anyone is
 asked, the rate limit before the host, the time limit and a stop as a denial, the clocks still
 while the person decides, the model alone with no tools, a failure by its kind only, a root a
-local file URI checked at connect, no capability without the options; stdio (`tests/mcp_stdio.rs`): an argv and never a shell's line,
+local file URI checked at connect, no capability without the options; stdio: an argv and never a shell's line,
 the child's environment (the inherited list and the config, nothing else), the line bound, a
 logged stderr drained, clipped, cleaned and capped, the deadlines, the process ended on close and killed on drop, a process that exits fails its calls
 and is neither started nor sent to again; a refused agent config leaves no server process; the
-token file (`tests/mcp_parity.rs`: owner-only, a wider file replaced, written through a rename,
+token file (owner-only, a wider file replaced, written through a rename,
 two stores of one file taking turns, a file that cannot be read or is not JSON never replaced,
 its keys under the server's namespace, no token, key or path in its errors); a held key (signs
 only under its own algorithm, refused unless a fitting private key, never shown, struck out of
@@ -1362,7 +1356,7 @@ keeps in a column of its own (`path_p`, `key_p`, `id_p`, `doc_p`, `text_hash_p`)
 `migrate` adds them to a schema an earlier release made, once and in one transaction: it rewrites
 those tables and holds them until it ends, so their writes wait (and fail after `lock_timeout`) -
 on a large database, migrate while it is quiet. `connect` refuses a schema not migrated yet. The
-schema's version does not change, and an earlier release works on a migrated schema as before.
+schema's version does not change, and an earlier release still works on a migrated schema.
 
 **Isolation of owners.** Every table of users' rows has `owner_id` first in its primary key and row
 level security, enabled and forced: a row is visible and writable only in a transaction that named
@@ -1594,8 +1588,7 @@ credentials, ...): `bind` / `build` answer `Error::Config`. Visitor auth counts 
 `bind`, so such a gateway may listen beyond loopback. Every secret of a rotation
 (`previous_secrets`) is checked, in constant time.
 
-Its guards (each a `guard_*` test in `tests/gateway.rs` or beside the code, with a mutation
-check): loopback only unless a bearer token is set (`bind`); the token on every route but
+Its guards: loopback only unless a bearer token is set (`bind`); the token on every route but
 `/healthz`, compared in constant time (`subtle`: the digests of both sides, every token of a
 rotation, joined without a branch), never printed; a request head that does not arrive in
 `head_timeout_ms` (10 s) is answered `408` and the connection closed (`serve` only: a host that
@@ -1622,7 +1615,7 @@ names nothing; `check_context` only narrows; the CORS header names; a pipeline n
 the agent has, and a node gets only the tools it names; a stream's stored copy compacted to what
 is kept; a restarted turn's message remembered once; the page context only under its allowed
 keys, and only an object; the `steer` switch; a store that cannot be written is not ready; and for visitors
-(`src/gateway/visitor.rs` and the `guard_*` tests after "Visitors" in `tests/gateway.rs`): a
+(`src/gateway/visitor.rs`): a
 token checked field by field (tag, user id, session id, canonical expiry and signature), every
 secret of a rotation, its expiry and its maximum lifetime; a cookie sent twice counts as none; a
 cookie only from a listed or the gateway's own origin, a new visitor only on create, no renewal
@@ -1677,8 +1670,7 @@ a run never works in two processes. A process that cannot renew for two thirds o
 gives every session up. `GATEWAY_POSTGRES_URL` (and `--lease-ttl-ms`) start the conformance
 binary on it. The `SharedGatewayStore` trait is the seam for another database.
 
-Its guards (each a `guard_*` test in `tests/gateway_shared.rs` against a real Postgres, with a
-mutation check): one holder at a time (a take only of a free or expired lease, a create never
+Its guards: one holder at a time (a take only of a free or expired lease, a create never
 over another's); a take that fails, or whose request goes away, leaves no session held and not
 served; a process that lost a session writes nothing more to it (the fence in every
 write) and a renew reports what it lost; the run lease held by one owner, renewed and released
@@ -1712,7 +1704,7 @@ let gateway = Gateway::builder(config, options)
 - A visitor's session is the visitor's (the token's `user_id`); a session without a visitor is
   the operator owner's, the second argument. With visitor auth the gateway refuses an operator
   owner that a visitor could be named (give it a `:`).
-- A `persistence` or `memory` you set on an `AgentConfig` yourself still wins, as before.
+- A `persistence` or `memory` you set on an `AgentConfig` yourself still wins.
 - A session that makes room in memory keeps what is stored: with a store (either kind) nothing
   is deleted and it is read back on its next use. Only without a store is it gone, and its
   conversation in the ports with it. Runs and journals are kept, as the gateway's stores keep
@@ -1765,9 +1757,9 @@ it does not do, or does otherwise:
 - The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
   request).
 
-## Not yet (later stages)
+## Not in this crate
 
-Nothing of these is in the public API, half-made or as a stub:
+None of these is in the public API:
 
 - **Of MCP**: the Node core's `KeyObject`
   (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
@@ -1826,7 +1818,7 @@ Nothing of these is in the public API, half-made or as a stub:
   call of its own), where the Node core's AI SDK goes
   through its middleware - and so asks `beforeModelCall` - again on each. The lease and the hooks
   are traits (`RunLease`, `SharedLimits`) whose methods answer a `Result`; a lease's renews run
-  on a tokio task, its timers on tokio's clock (no test seam of its own).
+  on a tokio task, its timers on tokio's clock.
 - **The providers' HTTP client follows no redirect** (a request carries the API key): a 3xx is
   an error that names where it pointed, so set `base_url` to that address. The Node core leaves
   redirects to `fetch`. A `HttpSettings::client` of your own keeps its own redirect policy.
@@ -1867,8 +1859,7 @@ Nothing of these is in the public API, half-made or as a stub:
   level into a budget), so a step's tool results are not cleared for it; the Node core's
   adaptive thinking allows the edit.
 - **The logger is a function** `(level, message)` with `log_level`, as in the Dart port; a
-  warning goes to `on_warning` and to the logger - not to the events, as in the browser core
-  (agent-protocol's core scenarios pin it: the output-cap notice). The Node core's own stage
+  warning goes to `on_warning` and to the logger - not to the events, as in the browser core. The Node core's own stage
   messages this crate has the behaviour for are `log` events too, with its words: the
   planner's hard cap (`[plan] model returned N steps; truncated to hard cap C`) and a revised
   plan's (`[replan] revised plan has N steps; ...`), a triage that could not decide
@@ -1920,7 +1911,7 @@ Nothing of these is in the public API, half-made or as a stub:
 - **A helper sees the skills as they were when it started**, lessons included, as plain skills;
   it never gets the notebook's tools.
 - **MCP is hand-written** on `reqwest`, as in the Dart port: no MCP SDK crate. The 2026-07-28
-  negotiation, the bounds and every authorization guard are this crate's own code and tests; an
+  negotiation, the bounds and every authorization guard are this crate's own code; an
   SDK would have brought its own HTTP stack, redirect policy and OAuth flow to audit instead.
 - **`ConnectedMcp::tools()` is a snapshot**: after `refresh_server` call it again (the other
   cores change the map they returned in place). `mcp_instructions` is an `Option<String>`, not
@@ -1963,5 +1954,4 @@ Nothing of these is in the public API, half-made or as a stub:
 
 ## Licence
 
-MIT. Every dependency is under MIT, Apache-2.0, BSD, ISC, Zlib or Unicode terms
-(`tools/check_licenses.py` holds `Cargo.lock` to that in CI).
+MIT. Every dependency is under MIT, Apache-2.0, BSD, ISC, Zlib or Unicode terms.

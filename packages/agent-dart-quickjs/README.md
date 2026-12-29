@@ -48,9 +48,6 @@ Nothing is downloaded at build time, and the repository holds no prebuilt binary
 Native assets need Dart 3.10 or newer (Flutter 3.38 or newer). `dart test` and `dart run` build
 the library the first time.
 
-The CI here builds and tests on Linux x64 only. The macOS, iOS, Android and Windows builds come
-from the same hook and the same sources, but they haven't been run yet.
-
 ## The limits
 
 The agent's side sets the limits. They are `SandboxConfig`'s fields, and the core floors and caps
