@@ -232,7 +232,7 @@ class _MessageListState extends State<MessageList> with SingleTickerProviderStat
 
   Future<void> _show(MessageReveal reveal) async {
     bool stale() => !mounted || !identical(reveal, _revealing) || !_scroll.hasClients;
-    if (stale()) return;
+    if (stale()) return _shown(reveal);
     final box = _frames[reveal.messageId]?.findRenderObject();
     if (box is! RenderBox) return _shown(reveal);
     final motion = ChatMotion.of(context);
@@ -255,7 +255,7 @@ class _MessageListState extends State<MessageList> with SingleTickerProviderStat
       // the way in its first frame, so the way is kept short.
       if (reveal.opened || (target - position.pixels).abs() > view * 0.5) {
         if (!reveal.opened) await _appear.reverse();
-        if (stale()) return;
+        if (stale()) return _shown(reveal);
         position.jumpTo(within(target - (target - position.pixels).sign * view * 0.25));
         unawaited(_appear.forward());
       }
