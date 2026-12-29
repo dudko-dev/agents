@@ -41,8 +41,8 @@ import { controllerStore, type Readable } from './store.js'
 export type { Readable } from './store.js'
 
 /**
- * The controller's options (`autoStart`, `onEvent`, `maxEvents`, `appToolGrants`, `approvals`,
- * `questions`, `followUp`, `watch`): see `AgentControllerOptions` in
+ * The controller's options (`autoStart`, `onEvent`, `onRunEvent`, `onRunEnd`, `maxEvents`,
+ * `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`): see `AgentControllerOptions` in
  * `@dudko.dev/agent-web-ui/controller`. Each is read where it is used.
  */
 export type CreateAgentOptions = AgentControllerOptions

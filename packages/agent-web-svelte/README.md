@@ -210,6 +210,9 @@ subscriber (see [Lifecycle](#lifecycle)).
 - `options` — the controller's options (`AgentControllerOptions`):
   - `autoStart` (default `true`) — build at once; `false` waits for `reload()`.
   - `onEvent(event)` — every core event, as it happens.
+  - `onRunEvent(event, run)` — the same with the run the event is of (`AgentRunInfo`: `runId`, and
+    the `sessionId` the run writes); `onRunEnd(run)` — a run is over, however it ended, before a
+    follow-up of it begins. What you keep for one run is kept and dropped by these.
   - `maxEvents` — how many raw events the state keeps.
   - `approvals`, `questions` (default `true`) — the store answers consent requests and the model's
     questions (`pendingApprovals`, `pendingQuestions`); `false` leaves them to your own handler.

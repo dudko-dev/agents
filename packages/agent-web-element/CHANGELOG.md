@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+
 # 1.13.0 / 2026-12-27
 
 ### :tada: Enhancements

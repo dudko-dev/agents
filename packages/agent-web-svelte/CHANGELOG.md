@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `createAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run)` (a run is over, however it ended), for what a page keeps per run; the type `AgentRunInfo` is exported (on the next `@dudko.dev/agent-web-ui`)
+
 # 1.8.3 / 2026-12-27
 
 ### :tada: Enhancements
