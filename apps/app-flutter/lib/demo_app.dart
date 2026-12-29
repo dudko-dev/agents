@@ -3404,6 +3404,8 @@ class DemoAppState extends State<DemoApp> {
       if (mcp != null) tr('fl.delete.leftMcp'),
     ];
     if (left.isNotEmpty) throw _SecretsLeft(left.join(', '), (keys ?? mcp)!);
+    // A server whose own removal was refused stays in the list: it is read again, empty now.
+    if (_deps.mcp.servers.isNotEmpty) await _deps.mcp.load();
   }
 
   /// Why something of [vault] could not be listed or removed, after a few tries (a keychain may

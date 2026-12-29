@@ -844,7 +844,9 @@ class _ServerCard extends StatelessWidget {
                 key: ValueKey('mcp-enabled-${s.name}'),
                 value: s.enabled,
                 label: l.t('mcpEnabled'),
-                onChanged: (v) => unawaited(servers.setEnabled(s.name, v)),
+                // A refusal of the vault is the server's error, drawn below.
+                onChanged: (v) =>
+                    unawaited(servers.setEnabled(s.name, v).catchError((Object _) {})),
               ),
             ],
           ),
@@ -954,7 +956,7 @@ class _ServerCard extends StatelessWidget {
                 danger: true,
                 minHeight: 36,
                 fontSize: 14,
-                onPressed: () => unawaited(servers.remove(s.name)),
+                onPressed: () => unawaited(servers.remove(s.name).catchError((Object _) {})),
               ),
             ],
           ),
