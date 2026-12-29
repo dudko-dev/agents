@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/app/gateway_model.dart';
 import 'package:dudko_agent_app/app/runs.dart';
 import 'package:dudko_agent_app/engines/sql.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
@@ -12,6 +13,8 @@ import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
+
+import 'helpers/scripted_gateway.dart' show retired410;
 
 /// Calls `run_sql`, then `wait`, then answers: a run that stays going until it is let on.
 class _Model extends LanguageModel {
@@ -47,6 +50,36 @@ class _Model extends LanguageModel {
     }
     yield const TextDeltaPart('done');
     yield const FinishPart(finishReason: 'stop', usage: Usage.empty);
+  }
+}
+
+/// A gateway model that is not there: every call of it is refused, after [both] calls are out.
+class _Retired extends LanguageModel {
+  _Retired(this.both);
+
+  final Future<void> Function() both;
+
+  @override
+  String get provider => 'cloudflare-gateway.chat';
+
+  @override
+  String get modelId => 'old';
+
+  Future<Never> _refuse() async {
+    await both();
+    throw ApiCallError(
+      message: 'gone',
+      statusCode: retired410.status,
+      responseBody: jsonEncode(retired410.body),
+    );
+  }
+
+  @override
+  Future<ModelResponse> doGenerate(ModelCallOptions options) => _refuse();
+
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    await _refuse();
   }
 }
 
@@ -175,4 +208,72 @@ void main() {
       expect(await late, isNull);
     },
   );
+
+  const call = ModelCallOptions(messages: []);
+  Future<void> generate(LanguageModel model) => model.doGenerate(call);
+  Future<void> stream(LanguageModel model) => model.doStream(call).toList();
+
+  for (final (how, ask) in [('generate', generate), ('stream', stream)]) {
+    test('a gone model no one takes over: each run that called it is told ($how)', () async {
+      final ended = <AppRun>[];
+      final runs = AppRuns(ended: ended.add);
+      var calls = 0;
+      var asked = 0;
+      final both = Completer<void>();
+      // One model object for both runs, as an agent has it.
+      final model = GatewayModel(
+        id: 'old',
+        build: () async => _Retired(() {
+          if (++calls == 2) both.complete();
+          return both.future;
+        }),
+        successor: (_) async {
+          asked++;
+          await pumpEventQueue();
+          return null;
+        },
+        onStanding: (_) => runs.current?.unavailable.add((provider: 'p', id: 'old')),
+      );
+      Future<void> run(String id) => runs.track(() async {
+        runs.observe(RunStartEvent(goal: 'g', runId: id));
+        await expectLater(ask(model), throwsA(isA<ApiCallError>()));
+      });
+      await Future.wait([run('a'), run('b')]);
+      expect({for (final r in ended) r.id: r.unavailable.length}, {'a': 1, 'b': 1});
+      expect(asked, 1);
+      // A later run is told too, with nothing asked again.
+      await run('c');
+      expect(ended.last.unavailable, hasLength(1));
+      expect(asked, 1);
+    });
+
+    test('the run that asked first is over while the successor is looked up ($how)', () async {
+      final ended = <AppRun>[];
+      final runs = AppRuns(ended: ended.add);
+      final looking = Completer<void>();
+      final found = Completer<LanguageModel?>();
+      final model = GatewayModel(
+        id: 'old',
+        build: () async => _Retired(() async {}),
+        successor: (_) {
+          looking.complete();
+          return found.future;
+        },
+        onStanding: (_) => runs.current?.unavailable.add((provider: 'p', id: 'old')),
+      );
+      final first = Completer<void>();
+      // A run that ends without waiting for its call, as a stopped one does.
+      await runs.track(() async {
+        unawaited(ask(model).then((_) {}, onError: (_) {}).whenComplete(first.complete));
+        await looking.future;
+      });
+      final second = runs.track(() => expectLater(ask(model), throwsA(isA<ApiCallError>())));
+      await pumpEventQueue();
+      found.complete(null);
+      await second;
+      await first.future;
+      expect(ended.first.unavailable, isEmpty);
+      expect([for (final u in ended.last.unavailable) u.id], ['old']);
+    });
+  }
 }

@@ -52,9 +52,14 @@ GatewayRefusal? gatewayRefusalOf(ApiCallError e) {
   return status == 401 || status == 403 ? GatewayRefusal.refused : null;
 }
 
-/// A model of the gateway as a run has it.
+/// A model of the gateway as a run has it. One object serves every run.
 class GatewayModel extends LanguageModel {
-  GatewayModel({required this.id, required this.build, required this.onRefused});
+  GatewayModel({
+    required this.id,
+    required this.build,
+    required this.successor,
+    required this.onStanding,
+  });
 
   /// Its id in the gateway's list.
   final String id;
@@ -62,9 +67,13 @@ class GatewayModel extends LanguageModel {
   /// The model itself, built at its first call.
   final Future<LanguageModel> Function() build;
 
-  /// What the app does with a refusal of this model: says it, marks it, and gives the model that
-  /// takes over (null: the error stands).
-  final Future<LanguageModel?> Function(GatewayRefusal refusal) onRefused;
+  /// What takes over from this model when it is gone or gated (null: nothing): asked once, for
+  /// every run.
+  final Future<LanguageModel?> Function(GatewayRefusal refusal) successor;
+
+  /// A refusal that nothing takes over, told once per call: it is called as the code of the run
+  /// whose call it was, so the app can say it under that run's answer.
+  final void Function(GatewayRefusal refusal) onStanding;
 
   Future<LanguageModel>? _built;
   Future<LanguageModel?>? _asked;
@@ -76,14 +85,16 @@ class GatewayModel extends LanguageModel {
   @override
   String get modelId => _successor?.modelId ?? id;
 
-  /// The successor of a model that is gone or gated, asked for once: calls that failed together
-  /// share the answer.
+  /// The model that takes this call over, or null: the error stands, and the caller's run is
+  /// told. The successor of a model that is gone or gated is asked for once: calls that failed
+  /// together share the answer, but each of them is told.
   Future<LanguageModel?> _after(GatewayRefusal refusal) async {
-    if (refusal != GatewayRefusal.gone && refusal != GatewayRefusal.gated) {
-      await onRefused(refusal);
-      return null;
+    if (refusal == GatewayRefusal.gone || refusal == GatewayRefusal.gated) {
+      if (await (_asked ??= successor(refusal)) case final next?) return _successor = next;
     }
-    return _successor = await (_asked ??= onRefused(refusal));
+    // Not inside what is asked once: here this is still the caller's code, in its run.
+    onStanding(refusal);
+    return null;
   }
 
   /// The error a run gets when nothing takes the call over: of a model that is not there, the

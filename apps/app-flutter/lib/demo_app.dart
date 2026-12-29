@@ -2045,7 +2045,8 @@ class DemoAppState extends State<DemoApp> {
   }) => GatewayModel(
     id: spec.model,
     build: () => _modelOf(spec),
-    onRefused: (refusal) => _gatewayRefused(spec.model, refusal, byHand: byHand, role: role),
+    successor: (refusal) => _gatewaySuccessor(spec.model, refusal, byHand: byHand, role: role),
+    onStanding: (refusal) => _gatewayStands(spec.model, refusal),
   );
 
   Future<LanguageModel> _modelOf(ProviderModelSpec spec) => buildModelFromStage(
@@ -2054,25 +2055,27 @@ class DemoAppState extends State<DemoApp> {
     httpClient: _modelClient,
   );
 
-  /// The gateway refused a call of its model [id]: a model that is not there is marked, one that
-  /// Auto picked gives its successor, and what nothing takes over is said under the answer.
-  Future<LanguageModel?> _gatewayRefused(
+  /// The gateway's model [id] is gone or waits for a licence: it is marked, and one that Auto
+  /// picked gives its successor. One the person picked is never replaced, and a licence wanted of
+  /// it marks nothing.
+  Future<LanguageModel?> _gatewaySuccessor(
     String id,
     GatewayRefusal refusal, {
     required bool byHand,
     required String role,
   }) async {
-    final gone = refusal == GatewayRefusal.gone || (refusal == GatewayRefusal.gated && !byHand);
-    if (gone) _goneNow.add(id);
-    if (gone && !byHand) {
-      if (await _successorOf(role) case final next?) return next;
-    }
+    if (refusal == GatewayRefusal.gated && byHand) return null;
+    _goneNow.add(id);
+    return byHand ? null : _successorOf(role);
+  }
+
+  /// A refused call that nothing takes over: said under the answer of the run that made it.
+  void _gatewayStands(String id, GatewayRefusal refusal) {
     // A model waiting for its licence that nothing takes over is said as the refusal it is.
     if (refusal == GatewayRefusal.gated || refusal == GatewayRefusal.refused) {
       _runs.current?.refused.add('$gatewayProvider|$id');
     }
     _runs.current?.unavailable.add((provider: gatewayProvider, id: id));
-    return null;
   }
 
   /// The model Auto picks for [role] with the gone ones left out (`repick`); null: none, or one
