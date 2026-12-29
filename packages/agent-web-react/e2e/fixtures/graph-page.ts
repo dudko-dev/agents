@@ -47,11 +47,7 @@ const V1 = {
     node('draft', 'Writes the draft'),
     node('publish', 'Publishes'),
   ],
-  edges: [
-    edge(1, 'research', 'outline'),
-    edge(2, 'outline', 'draft'),
-    edge(3, 'draft', 'publish'),
-  ],
+  edges: [edge(1, 'research', 'outline'), edge(2, 'outline', 'draft'), edge(3, 'draft', 'publish')],
   limits: LIMITS,
 }
 const V2 = {
@@ -69,6 +65,16 @@ const V2 = {
     edge(3, 'draft-review', 'publish', 'approve'),
     edge(4, 'draft', 'draft-review'),
     edge(5, 'draft-review', 'draft', 'revise'),
+  ],
+}
+// A third version, after the review sent the draft back: a fact check before publishing.
+const V3 = {
+  ...V2,
+  nodes: [...V2.nodes, node('fact-check', 'Checks the facts')],
+  edges: [
+    ...V2.edges.filter((e) => e.id !== 'e3'),
+    edge(3, 'draft-review', 'fact-check', 'approve'),
+    edge(6, 'fact-check', 'publish'),
   ],
 }
 const graphOf = (def: typeof V1) => ({
@@ -145,23 +151,54 @@ const EVENTS: AgentEvent[] = [
   started('publish', 1, ['draft-review']),
   finished('publish', 1, 'The article, ready.'),
   { type: 'pipeline.finished', runs: 7 } as AgentEvent,
-  { type: 'final', text: 'Here is the article about tide pools, reviewed and ready.' } as AgentEvent,
+  {
+    type: 'final',
+    text: 'Here is the article about tide pools, reviewed and ready.',
+  } as AgentEvent,
 ]
 
-const fold = (): AgentUiState =>
-  EVENTS.reduce(
+const THIRD: AgentEvent[] = [
+  {
+    type: 'orchestrator.edit',
+    version: 3,
+    mode: 'edit',
+    ops: [{ op: 'add_node', id: 'fact-check' }],
+    reason: 'The review found two facts without a source.',
+    trigger: 'review',
+    status: 'applied',
+    graph: graphOf(V3),
+    definition: V3,
+    diff: ['+ node fact-check', '+ edge fact-check→publish'],
+  } as AgentEvent,
+  { type: 'pipeline.revised', version: 3, definition: V3 } as AgentEvent,
+]
+
+const fold = (versions: 2 | 3): AgentUiState =>
+  (versions === 3
+    ? // Made as the draft was sent back.
+      EVENTS.flatMap((e) => (e.type === 'pipeline.edge' && e.edgeId === 'e5' ? [e, ...THIRD] : [e]))
+    : EVENTS
+  ).reduce(
     (s, event, i) => agentStateReducer(s, { type: 'event', event, at: 1_000 + i * 900 }),
     createInitialAgentState(),
   )
 
 export interface GraphPageApi {
-  show: (options: { theme: 'light' | 'dark'; open: boolean }) => void
+  show: (options: { theme: 'light' | 'dark'; open: boolean; versions?: 2 | 3 }) => void
 }
 
 let root: Root | undefined
 
-const Page = ({ theme, open }: { theme: 'light' | 'dark'; open: boolean }) => {
-  const state = fold()
+const Page = ({
+  theme,
+  open,
+  versions,
+}: {
+  theme: 'light' | 'dark'
+  open: boolean
+  versions: 2 | 3
+}) => {
+  const state = fold(versions)
   const [shown, setShown] = useState<string | undefined>(open ? 'answer' : undefined)
   const message = state.messages.find((m) => m.role === 'assistant')
   return createElement(
@@ -183,13 +220,13 @@ const Page = ({ theme, open }: { theme: 'light' | 'dark'; open: boolean }) => {
 }
 
 ;(window as unknown as { graphPage: GraphPageApi }).graphPage = {
-  show: ({ theme, open }) => {
+  show: ({ theme, open, versions = 2 }) => {
     root?.unmount()
     document.body.style.margin = '0'
     document.querySelector('main')?.setAttribute('hidden', '')
     document.body.style.background = theme === 'dark' ? '#0f1115' : '#fff'
     root = createRoot(mountPoint('graph'))
-    root.render(createElement(Page, { theme, open }))
+    root.render(createElement(Page, { theme, open, versions }))
   },
 }
 document.getElementById('status')!.textContent = 'ready'

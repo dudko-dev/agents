@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 // Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
 import { expect, test } from './test.ts'
@@ -8,6 +9,8 @@ import type { PanelsPageApi, PanelsPageOptions } from './fixtures/panels-page.ts
  * The side panels of `<AgentChat>` (on a test-only page, `fixtures/panels-page.ts`): their widths,
  * and the Files panel - folders, a preview right under its row, the header's menu.
  */
+
+const CATALOGS = new URL('../../agent-web-ui/src/locales/catalogs/', import.meta.url)
 
 let site: IPageServer
 
@@ -67,6 +70,14 @@ const listed = (page: Page) =>
     .locator('.awr-filelist__item[data-path]')
     .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-path')))
 
+/** `[language, preview, fileSource]` of every catalog that says them. */
+const WORDS = readdirSync(CATALOGS).flatMap((file) => {
+  const text = readFileSync(new URL(file, CATALOGS), 'utf8')
+  const word = (key: string) => new RegExp(`^  ${key}: (['"])(.*)\\1,?$`, 'm').exec(text)?.[2]
+  const [preview, source] = [word('preview'), word('fileSource')]
+  return preview && source ? [[file.replace('.ts', ''), preview, source]] : []
+})
+
 const LONG = 'a-very-long-file-name-of-a-quarterly-report-that-goes-on-and-on-final_v2.md'
 
 test('a preview opens right under its row, an HTML page too, and icons keep one size', async ({
@@ -98,6 +109,11 @@ test('a preview opens right under its row, an HTML page too, and icons keep one 
     expect(at.y).toBeGreaterThanOrEqual(panel.y)
     expect(at.bottom).toBeLessThanOrEqual(panel.bottom)
     expect(under.y + 40).toBeLessThanOrEqual(panel.bottom)
+    // Who wrote a page is not known here: its frame is headed by the file's name.
+    if (path.endsWith('.html')) {
+      await expect(preview.locator('.awr-frame__title')).toHaveText('page.html')
+      await expect(preview).not.toContainText('written by the agent')
+    }
   }
   const sizes = await page
     .locator('.awr-filelist__open > svg')
@@ -177,13 +193,12 @@ test('files are grouped by folder, with counts; names keep their end; the flat l
   ])
   await expect(folder(page, '/reports')).toHaveAttribute('aria-expanded', 'true')
   await expect(folder(page, '/reports')).toHaveAccessibleName(/^reports, 2 files, 7 B$/)
-  // A name alone on the row, its path in the tooltip and what is read out; its end kept.
+  // A name alone on the row, its path in the tooltip and what is read out; cut in its middle,
+  // its end kept, and the row's text still the whole name.
   const long = row(page, `/uploads/${LONG}`).locator('.awr-filelist__open')
   await expect(long).toHaveAttribute('title', `Preview: /uploads/${LONG}`)
   await expect(long).toHaveAccessibleName(`/uploads/${LONG} 1 B`)
-  await expect(long.locator('.awr-filelist__end')).toHaveText('al_v2.md')
-  const end = await box(long.locator('.awr-filelist__end'))
-  expect(end.right).toBeLessThanOrEqual((await box(long)).right)
+  await expect(long.locator('.awr-filelist__path')).toHaveAttribute('data-cut', /^a-v.*…al_v2\.md$/)
   await expect(long.locator('.awr-filelist__path')).toHaveText(LONG)
 
   // Closed by a click, opened by the keyboard; what a person did is kept.
@@ -219,6 +234,222 @@ test('many files start with the newest folder open; a new file opens its own and
   await write(page, '/old/added.txt', 'y')
   await expect(folder(page, '/old')).toHaveAttribute('aria-expanded', 'true')
   await expect(row(page, '/old/added.txt')).toBeInViewport()
+})
+
+/** Every name's box, what is drawn in it and by how much that falls short of the box. */
+const names = (page: Page) =>
+  page.locator('.awr-filelist__name').evaluateAll((els) =>
+    els.map((el) => {
+      const style = getComputedStyle(el)
+      const context = document.createElement('canvas').getContext('2d')!
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const name = (el as HTMLElement).dataset.name!
+      const cut = (el as HTMLElement).dataset.cut
+      const room = el.getBoundingClientRect().width
+      return {
+        name,
+        cut,
+        room,
+        drawn: context.measureText(cut ?? name).width,
+        letter: Number.parseFloat(style.fontSize),
+      }
+    }),
+  )
+
+test('a cut name reads as one word at any width, and while the panel is dragged', async ({
+  page,
+}) => {
+  const long = [
+    'IMG_20240101_123231_n.jpeg',
+    'Квартальный отчёт - окончательная версия_.pdf',
+    'quarterly-report-final_v2.pdf',
+    'short.txt',
+    'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.txt',
+  ]
+  await page.setViewportSize({ width: 1600, height: 720 })
+  await mount(page, { files: Object.fromEntries(long.map((n) => [`/uploads/${n}`, 'x'])) })
+  /** Whole where it fits; else one word, never past its box nor a letter short of it. */
+  const reads = async (label: string) => {
+    for (const { name, cut, room, drawn, letter } of await names(page)) {
+      expect(drawn, `${label} ${name}: ${cut}`).toBeLessThanOrEqual(room + 0.5)
+      if (cut === undefined) continue
+      expect(cut, label).toMatch(/^[^…]*…[^…]+$/)
+      expect(room - drawn, `${label} ${cut} leaves a hole`).toBeLessThan(letter * 1.6)
+    }
+  }
+  const grip = handle(page, 'files')
+  await grip.focus()
+  await page.keyboard.press('Home')
+  await expect.poll(() => width(files(page))).toBe(240)
+  await expect.poll(async () => (await names(page)).filter((n) => n.cut).length).toBe(4)
+  await reads('at 240')
+  const at = await box(grip)
+  await page.mouse.move(at.x + at.width / 2, 300)
+  await page.mouse.down()
+  for (let i = 1; i <= 40; i++) {
+    await page.mouse.move(at.x + at.width / 2 - i * 9, 300)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
+    await reads(`dragged ${i * 9}`)
+  }
+  await page.mouse.up()
+  // As wide as it goes: the names that fit are whole again.
+  await expect.poll(async () => (await names(page)).filter((n) => n.cut).length).toBeLessThan(2)
+})
+
+test('names out of sight are cut too, once the panel rests', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 500 })
+  await mount(page, {
+    files: Object.fromEntries(
+      Array.from({ length: 80 }, (_, i) => [`/uploads/IMG_20240101_1232${i}_full_n.jpeg`, 'x']),
+    ),
+    chat: { openFolders: { '/uploads': true } },
+  })
+  /** Names whose drawn text is wider than its box, or that are not cut where they should be. */
+  const wrong = () =>
+    names(page).then((all) =>
+      all.filter((n) => n.drawn > n.room + 0.5 || (n.cut && n.room - n.drawn > n.letter * 1.6)),
+    )
+  await expect.poll(async () => (await wrong()).length).toBe(0)
+  await handle(page, 'files').focus()
+  for (const [key, size] of [
+    ['Home', 240],
+    ['Shift+ArrowLeft', 304],
+    ['ArrowRight', 288],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect.poll(() => width(files(page))).toBe(size)
+    await expect.poll(async () => (await wrong()).length, key).toBe(0)
+  }
+})
+
+/**
+ * `el`'s top as it is painted, on every frame for a while from just before `act`: read after the
+ * frame's own callbacks have run.
+ */
+const painted = async (page: Page, el: Locator, act: () => Promise<unknown>): Promise<number[]> => {
+  const node = (await el.elementHandle())!
+  await page.evaluate((node) => {
+    const tops = [(node as Element).getBoundingClientRect().top]
+    Object.assign(window, { tops, sampled: false })
+    const start = performance.now()
+    const look = () =>
+      setTimeout(() => {
+        tops.push((node as Element).getBoundingClientRect().top)
+        if (performance.now() - start < 1200) requestAnimationFrame(look)
+        else Object.assign(window, { sampled: true })
+      })
+    requestAnimationFrame(look)
+  }, node)
+  await act()
+  await page.waitForFunction(() => (window as unknown as { sampled: boolean }).sampled)
+  return page.evaluate(() => (window as unknown as { tops: number[] }).tops)
+}
+
+test.describe('a new file never moves what the person is looking at', () => {
+  test.use({ motion: true })
+  const docs = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `/docs/n${String(i).padStart(2, '0')}.txt`,
+        'a line\n'.repeat(6),
+      ]),
+    )
+  const SLOW = { '--awr-motion-duration-base': '600ms' } as Record<string, string>
+  // The browser's own scroll anchoring is off in the panel: what holds here holds without it.
+  const opened = { '/docs': true }
+
+  const stays = (tops: number[], label: string) => {
+    for (const top of tops)
+      expect(Math.abs(top - tops[0]!), `${label}: ${tops.join(' ')}`).toBeLessThan(1)
+  }
+
+  for (const [label, count, motion] of [
+    ['a long list', 40, 'auto'],
+    ['a list too short to scroll', 3, 'auto'],
+    ['motion turned off', 3, 'none'],
+  ] as const) {
+    test(`with a file open, files added above it: ${label}`, async ({ page }) => {
+      await mount(page, {
+        files: { '/alpha/first.txt': 'x', ...docs(count) },
+        chat: { motion, style: motion === 'none' ? {} : SLOW, openFolders: opened },
+      })
+      await expect(files(page)).toHaveCSS('overflow-y', /auto|scroll/)
+      const target = count > 10 ? '/docs/n20.txt' : '/docs/n01.txt'
+      if (count > 10)
+        await row(page, target).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await open(page, target)
+      await expect(page.locator('.awr-filepreview')).toBeVisible()
+      await page.waitForTimeout(900)
+      await page.mouse.move(600, 300)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      // Into a folder above that is closed (it opens), then more of the same.
+      for (let i = 0; i < 5; i++) {
+        const tops = await painted(page, row(page, target), () =>
+          write(page, `/alpha/new-${i}.txt`, 'fresh'),
+        )
+        stays(tops, `file ${i}`)
+      }
+      await expect(row(page, '/alpha/new-4.txt')).toHaveCount(1)
+      await expect(folder(page, '/alpha')).toHaveAttribute('aria-expanded', 'true')
+    })
+  }
+
+  test('with the pointer in the list, the focus in it, or after scrolling it', async ({ page }) => {
+    await mount(page, {
+      files: { '/alpha/first.txt': 'x', ...docs(40) },
+      chat: { style: SLOW, openFolders: { ...opened, '/alpha': true } },
+    })
+    const watched = row(page, '/docs/n20.txt')
+    await watched.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await watched.hover()
+    stays(await painted(page, watched, () => write(page, '/alpha/hovered.txt', 'x')), 'hovered')
+
+    await page.mouse.move(600, 300)
+    await watched.locator('.awr-filelist__open').focus()
+    stays(await painted(page, watched, () => write(page, '/alpha/focused.txt', 'x')), 'focused')
+
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await watched.hover()
+    await page.mouse.wheel(0, 40)
+    await page.waitForTimeout(500)
+    await page.mouse.move(600, 300)
+    stays(await painted(page, watched, () => write(page, '/alpha/scrolled.txt', 'x')), 'scrolled')
+  })
+})
+
+test('the Preview | Source switch stays on one line in every language', async ({ page }) => {
+  // In a folder too: the page's frame takes the panel's width.
+  await mount(page, {
+    files: { '/a/b/c/page.html': '<h1>Hi</h1>' },
+    chat: { filesWidth: 240, openFolders: { '/a': true, '/a/b': true, '/a/b/c': true } },
+  })
+  await open(page, '/a/b/c/page.html')
+  const seg = page.locator('.awr-filepreview .awr-seg')
+  await expect(seg).toBeVisible()
+  const height = (await box(seg)).height
+  for (const width of [240, 280]) {
+    await files(page).evaluate((el, w) => ((el as HTMLElement).style.width = `${w}px`), width)
+    for (const [language, preview, source] of WORDS) {
+      const got = await seg.evaluate(
+        (el, words) => {
+          const labels = Array.from(el.querySelectorAll('.awr-seg__label'))
+          labels.forEach((label, i) => (label.textContent = words[i]!))
+          const frame = el.closest('.awr-frame')!.getBoundingClientRect()
+          return {
+            height: el.getBoundingClientRect().height,
+            over: el.getBoundingClientRect().right - frame.right,
+            clipped: labels.some((label) => label.scrollWidth > label.clientWidth),
+          }
+        },
+        [preview!, source!],
+      )
+      const at = `${language} at ${width}: ${preview} | ${source}`
+      expect(got.height, at).toBe(height)
+      expect(got.over, at).toBeLessThanOrEqual(0)
+      // (Greek and Quechua, the longest, may be cut short by a wide font at the very narrowest.)
+      if (width === 280 || !['el', 'qu'].includes(language!)) expect(got.clipped, at).toBe(false)
+    }
+  }
 })
 
 test('a side panel is resized by its handle: pointer, keys, double click, within bounds', async ({
@@ -381,23 +612,31 @@ test.describe('motion', () => {
     glides(await sample(page, remove, row(page, '/alpha/a3.txt')), 'a row deleted')
   })
 
-  test('the row clicked stays put while the preview above it closes', async ({ page }) => {
-    const many = Object.fromEntries(
-      Array.from({ length: 40 }, (_, i) => [
-        `/docs/n${String(i).padStart(2, '0')}.txt`,
-        'a line\n'.repeat(8),
-      ]),
-    )
-    await mount(page, { files: many, chat: { style: SLOW, openFolders: { '/docs': true } } })
-    await open(page, '/docs/n02.txt')
-    await expect(page.locator('.awr-filepreview')).toBeVisible()
-    await page.waitForTimeout(900)
-    // The preview is scrolled out above; a row in view is pressed.
-    const clicked = row(page, '/docs/n20.txt')
-    await clicked.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-    const ys = await sample(page, clicked.locator('.awr-filelist__open'), clicked)
-    for (const y of ys) expect(Math.abs(y - ys[0]!), ys.join(' ')).toBeLessThanOrEqual(1.5)
-  })
+  for (const anchoring of ['', ', without scroll anchoring']) {
+    test(`the row clicked stays put while the preview above it closes${anchoring}`, async ({
+      page,
+    }) => {
+      const many = Object.fromEntries(
+        Array.from({ length: 40 }, (_, i) => [
+          `/docs/n${String(i).padStart(2, '0')}.txt`,
+          'a line\n'.repeat(8),
+        ]),
+      )
+      await mount(page, { files: many, chat: { style: SLOW, openFolders: { '/docs': true } } })
+      // As a browser with no scroll anchoring of its own.
+      if (anchoring)
+        await files(page).evaluate((el) => ((el as HTMLElement).style.overflowAnchor = 'none'))
+      await open(page, '/docs/n02.txt')
+      await expect(page.locator('.awr-filepreview')).toBeVisible()
+      await page.waitForTimeout(900)
+      // The preview is scrolled out above; a row in view is pressed.
+      const clicked = row(page, '/docs/n20.txt')
+      await clicked.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      const button = clicked.locator('.awr-filelist__open')
+      const ys = await painted(page, clicked, () => button.dispatchEvent('click'))
+      for (const y of ys) expect(Math.abs(y - ys[0]!), ys.join(' ')).toBeLessThanOrEqual(1.5)
+    })
+  }
 
   test('a panel follows the pointer frame for frame; a reset glides', async ({ page }) => {
     await mount(page, { files: FILES, chat: { style: SLOW } })

@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  FEW_FILES,
-  fileTreeOf,
-  foldersOfPath,
-  initialOpenFolders,
-  middleNameOf,
-} from '../dist/index.js'
+import { FEW_FILES, fileTreeOf, foldersOfPath, initialOpenFolders, cutName } from '../dist/index.js'
 
 const file = (path: string, size = 1, updatedAt = 1) => ({ path, size, updatedAt })
 
@@ -71,18 +65,25 @@ test('few files start with every folder open, many with the newest one only', ()
   assert.deepEqual([...initialOpenFolders(many)].sort(), ['/new', '/new/deep'])
 })
 
-test('a long name keeps its end and its extension when its middle is cut', () => {
-  assert.deepEqual(middleNameOf('notes.md'), ['notes.md', ''])
-  assert.deepEqual(middleNameOf('quarterly-report-final_v2.pdf'), [
-    'quarterly-report-fin',
-    'al_v2.pdf',
-  ])
-  assert.deepEqual(middleNameOf('a-very-long-name-without-any-extension'), [
-    'a-very-long-name-without-any-exte',
-    'nsion',
-  ])
-  // Whole code points: an emoji is never cut in half.
-  const [head, tail] = middleNameOf(`${'😀'.repeat(20)}.txt`)
-  assert.equal(head + tail, `${'😀'.repeat(20)}.txt`)
-  assert.equal(Array.from(tail).length, 9)
+test('a name too long for its room is cut in the middle: its end and extension stay', () => {
+  // Every character 10 wide.
+  const measure = (text: string) => Array.from(text).length * 10
+  assert.equal(cutName('notes.md', 80, measure), 'notes.md')
+  assert.equal(cutName('IMG_20240101_123231_n.jpeg', 160, measure), 'IMG_2…231_n.jpeg')
+  // One word: the longest head that fits, never past the room, never short of it by a letter.
+  for (let width = 120; width < 260; width += 1) {
+    const cut = cutName('quarterly-report-final_v2.pdf', width, measure)
+    assert.ok(measure(cut) <= width, `${cut} at ${width}`)
+    assert.ok(width - measure(cut) < 10, `${cut} leaves ${width - measure(cut)} at ${width}`)
+    assert.ok(cut.endsWith('al_v2.pdf'), cut)
+  }
+  // No room for the end and a letter before it: as much of the end as fits.
+  assert.equal(cutName('quarterly-report-final_v2.pdf', 60, measure), '…2.pdf')
+  assert.equal(cutName('quarterly-report-final_v2.pdf', 0, measure), '…f')
+  // No space left standing before the ellipsis.
+  assert.equal(cutName('Annual report of the year.txt', 170, measure), 'Annual… year.txt')
+  // Whole characters: an emoji with its modifier is never cut in half.
+  const thumbs = `${'👍🏽'.repeat(20)}.txt`
+  const cut = cutName(thumbs, 200, (text) => text.replace(/👍🏽/g, 'x').length * 10)
+  assert.match(cut, /^(👍🏽)+…(👍🏽)+\.txt$/u)
 })

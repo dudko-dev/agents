@@ -115,16 +115,45 @@ export const initialOpenFolders = <F extends FileTreeFile>(
 /** How much of a name's end stays beside its extension when its middle is cut. */
 const TAIL = 5
 
+/** The characters as a person counts them: an emoji or a letter with its marks is one. */
+const charsOf = (text: string): string[] => {
+  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter
+  return Segmenter
+    ? Array.from(
+        new Segmenter(undefined, { granularity: 'grapheme' }).segment(text),
+        (part) => part.segment,
+      )
+    : Array.from(text)
+}
+
 /**
- * A file's name as a head that may be cut short (with "…") and a tail that stays: the last few
- * characters and the extension, so `quarterly-re…_v2.pdf` still says what it is.
+ * A file's name in the room it has: the name itself when it fits, else its middle cut - the
+ * longest head with "…" and the end that says what it is (the last few characters and the
+ * extension): `IMG_2…231_n.jpeg`. With room for less than that end, "…" and as much of the end as
+ * fits. `measure` is the width of a text as it is drawn.
  */
-export const middleNameOf = (name: string): [head: string, tail: string] => {
-  const chars = Array.from(name)
-  if (chars.length <= TAIL * 2 + 6) return [name, '']
+export const cutName = (name: string, width: number, measure: (text: string) => number): string => {
+  if (measure(name) <= width) return name
+  const chars = charsOf(name)
   const dot = chars.lastIndexOf('.')
-  // A "extension" of a sentence's length is no extension.
+  // An "extension" of a sentence's length is no extension.
   const stem = dot > 0 && chars.length - dot <= 10 ? dot : chars.length
-  const cut = Math.max(0, stem - TAIL)
-  return [chars.slice(0, cut).join(''), chars.slice(cut).join('')]
+  const tailFrom = Math.max(1, stem - TAIL)
+  const tail = chars.slice(tailFrom).join('')
+  const withHead = (n: number) => `${chars.slice(0, n).join('').trimEnd()}…${tail}`
+  /** The largest `n` in `1..max` for which `fits` holds (it holds for every smaller one), else 0. */
+  const most = (max: number, fits: (n: number) => boolean): number => {
+    let low = 0
+    let high = max
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2)
+      if (fits(middle)) low = middle
+      else high = middle - 1
+    }
+    return low
+  }
+  const head = most(tailFrom - 1, (n) => measure(withHead(n)) <= width)
+  if (head > 0) return withHead(head)
+  const end = most(chars.length - 1, (n) => measure(`…${chars.slice(-n).join('')}`) <= width)
+  return `…${chars.slice(chars.length - Math.max(1, end)).join('')}`
 }

@@ -209,6 +209,21 @@ export const GraphSheet = ({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [isTop, onClose])
+  // The version shown is in view on the strip (a phone holds two or three): scrolled sideways, the
+  // strip only.
+  const timelineRef = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const strip = timelineRef.current
+    const chip = strip?.querySelector('.awr-graph__chip.is-on')?.parentElement
+    if (!strip || !chip) return
+    const at = chip.getBoundingClientRect()
+    const box = strip.getBoundingClientRect()
+    // (The strip's own padding stays beside it.)
+    const past = at.right - (box.right - 12)
+    const before = box.left + 12 - at.left
+    if (before > 0) strip.scrollLeft -= before
+    else if (past > 0) strip.scrollLeft += past
+  }, [selected, narrow, graph.versions.length])
   if (!version || !canvas.definition || !drawn) return null
   const diff = canvas.diff
   const markOf = (id: string): string =>
@@ -244,7 +259,7 @@ export const GraphSheet = ({
   const timeline = renderTimeline ? (
     renderTimeline({ graph, selected, select: setPicked })
   ) : hasChoice ? (
-    <ol className="awr-graph__timeline" aria-label={L.graphOpen}>
+    <ol ref={timelineRef} className="awr-graph__timeline" aria-label={L.graphOpen}>
       {graph.versions.map((v) => (
         <li key={v.version}>
           <button

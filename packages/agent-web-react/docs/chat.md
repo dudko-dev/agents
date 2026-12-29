@@ -2012,16 +2012,19 @@ riding a dinosaur").
 
 The files are grouped by their folders: each folder's header (name, how many files and their size
 under it) opens and closes it; nested folders nest; files at the top are listed without one. A
-row shows the file's name, cut in the middle when long (its extension stays), with the full path
-in its tooltip and accessible name. With up to 12 files every folder starts open, else the one
-with the newest file; a file that appears (written by the agent, attached, uploaded) or one asked
-for with "Show in Files" opens its folders and comes into view. Heights open and close smoothly
-(at once with reduced motion). `folders={false}` (`fileFolders` on `<AgentChat>`) is one list
-with each file's full path.
+row shows the file's name, cut in the middle where it does not fit (its end and extension stay),
+with the full path in its tooltip and accessible name. With up to 12 files every folder starts
+open, else the one with the newest file. A file that appears (written by the agent, attached,
+uploaded) opens its folders; the list scrolls to it only while no preview is open and the person
+is not in the list (no pointer over it, no focus in it, not scrolled by them away from its top) -
+otherwise what is in view, or the open file's row, stays where it is on screen. "Show in Files"
+always scrolls to its file. Heights open and close smoothly (at once with reduced motion).
+`folders={false}` (`fileFolders` on `<AgentChat>`) is one list with each file's full path.
 
 A file's preview opens right under its row, by its height (at once with reduced motion), and the
 row clicked stays where it is: text as text, a picture as a picture, an `.html` page in the
-sandboxed frame (`htmlPreview`, as under an answer). The header has "+" (add files) and "⋯" with
+sandboxed frame (`htmlPreview`, as under an answer; headed by the file's name here, and as wide
+as the panel however deep its folder). The header has "+" (add files) and "⋯" with
 "Download all (.zip)" (made in the browser) and "Delete all files" (asked first).
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),

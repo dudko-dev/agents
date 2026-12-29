@@ -94,7 +94,7 @@ const Seg = <T extends string>({ value, options, onChange, label }: SegProps<T>)
         onClick={() => onChange(o.value)}
       >
         {o.icon}
-        {o.label}
+        <span className="awr-seg__label">{o.label}</span>
       </button>
     ))}
   </div>
@@ -174,11 +174,24 @@ export interface PreviewProps {
   onClose: () => void
   /** Its own close button (default true; a dialog around it has one of its own). */
   closable?: boolean
+  /**
+   * What an HTML page's frame is headed (default: `htmlFrameTitle`, which says the agent wrote
+   * it). Where that is not known - a list of files - the file's name.
+   */
+  title?: string
   L: AgentLabels
 }
 
 /** An `.html` file: the page in the sandboxed frame, or its source as text. */
-const HtmlPreview = ({ written, file, htmlPreview, previewChars, L }: PreviewProps) => {
+const HtmlPreview = ({
+  written,
+  file,
+  htmlPreview,
+  previewChars,
+  title: heading,
+  L,
+}: PreviewProps) => {
+  const headed = heading ?? L.htmlFrameTitle
   const html = useMemo(() => textOf(file), [file])
   const options = htmlPreview === false ? undefined : htmlPreview
   const tooLarge = html.length > HTML_PREVIEW_MAX_CHARS
@@ -200,7 +213,9 @@ const HtmlPreview = ({ written, file, htmlPreview, previewChars, L }: PreviewPro
         <>
           <CodeIcon size={14} className="awr-frame__icon" />
           <span className="awr-frame__titles">
-            <span className="awr-frame__title">{L.htmlFrameTitle}</span>
+            <span className="awr-frame__title" dir="auto">
+              {headed}
+            </span>
             <span className="awr-frame__badges">
               {showing === 'preview' ? (
                 <>
@@ -218,7 +233,7 @@ const HtmlPreview = ({ written, file, htmlPreview, previewChars, L }: PreviewPro
         canFrame ? (
           <>
             <Seg
-              label={L.htmlFrameTitle}
+              label={headed}
               value={showing}
               onChange={setView}
               options={[

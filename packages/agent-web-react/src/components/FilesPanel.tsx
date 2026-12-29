@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Component,
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { VirtualFile, VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
@@ -8,7 +17,6 @@ import {
   foldersOfPath,
   initialOpenFolders,
   isEventInside,
-  middleNameOf,
   type FileFolderNode,
 } from '@dudko.dev/agent-web-ui'
 import { archiveName, ZIP_LIMITS, zipFiles, ZipError } from '@dudko.dev/agent-web-ui/zip'
@@ -27,7 +35,16 @@ import {
 import { ImageThumb } from './ImageViewer.js'
 import { useMenuKeys } from './menu-keys.js'
 import { useExitGhosts } from './presence.js'
-import { heightTransitionMs, holdRow, Reveal, showRow } from './Reveal.js'
+import {
+  heightTransitionMs,
+  holdRow,
+  pinRow,
+  placeInView,
+  Reveal,
+  showRow,
+  watchScrolling,
+} from './Reveal.js'
+import { createNameCutter, CutName } from './CutName.js'
 
 export interface FilesPanelProps {
   /** The workspace (the core's `VirtualFileSystem`). */
@@ -100,6 +117,19 @@ type Preview = { path: string; stamp: number } & (
 const PREVIEW_CHARS = 20_000
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+/** Calls `take` when `files` are about to change on screen: the page still shows the old ones. */
+class BeforeFiles extends Component<{ files: unknown; take: () => void; children: ReactNode }> {
+  override getSnapshotBeforeUpdate(previous: Readonly<{ files: unknown }>): null {
+    if (previous.files !== this.props.files) this.props.take()
+    return null
+  }
+  // (React asks for it beside the one above.)
+  override componentDidUpdate(): void {}
+  override render(): ReactNode {
+    return this.props.children
+  }
+}
 
 /** A picture decoded before it is shown: its preview opens at its full height, nothing jumps. */
 const decoded = (src: string): Promise<void> => {
@@ -317,6 +347,7 @@ export const FilesPanel = ({
   const stopMoving = useRef<(() => void) | undefined>(undefined)
   const list = useRef<HTMLUListElement>(null)
   useExitGhosts(list, true, ROW_KINDS)
+  const [cutter] = useState(createNameCutter)
 
   const tree = useMemo(() => (folders ? fileTreeOf(fs.files) : undefined), [folders, fs.files])
   // What a person (or a new file) opened or closed; the rest as on the first look.
@@ -348,32 +379,73 @@ export const FilesPanel = ({
     Array.from(list.current?.querySelectorAll<HTMLElement>('li[data-path]') ?? []).find(
       (el) => el.dataset.path === path,
     )
-  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(later.current), [])
-  /** Open a file's folders and bring its row into view once they are. */
-  const bringIntoView = (path: string) => {
-    if (folders) choose(foldersOfPath(path), true)
-    clearTimeout(later.current)
+  // A scroll to a row that is waiting for it to open: one asked for, and one for a new file (which
+  // never takes the place of the first).
+  const asked = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const arrived = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(asked.current)
+      clearTimeout(arrived.current)
+    },
+    [],
+  )
+  /** How long (ms) the folders and rows take to open. */
+  const openingMs = (): number => {
     const ms = list.current
       ? Number.parseFloat(
           getComputedStyle(list.current).getPropertyValue('--awr-motion-duration-base'),
         )
       : 0
-    later.current = setTimeout(
-      () => {
-        const row = rowOf(path)
-        if (row) showRow(row)
-      },
-      (Number.isFinite(ms) ? ms : 220) + 40,
+    // (Seconds, where a browser answers so.)
+    return !Number.isFinite(ms) ? 220 : ms > 0 && ms < 20 ? ms * 1000 : ms
+  }
+  // The person scrolled the list themselves and is not back at its top.
+  const scrolledAway = useRef(false)
+  /** Empty, at the panel's end: room to scroll into when a list too short must hold its place. */
+  const room = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!list.current) return
+    return watchScrolling(
+      list.current,
+      () => room.current,
+      (away) => (scrolledAway.current = away),
     )
+  }, [])
+  const openNow = useRef(openPath)
+  openNow.current = openPath
+  /** A file is open, or the person is in the list: a new file must not move it. */
+  const inUse = (): boolean =>
+    openNow.current !== undefined ||
+    scrolledAway.current ||
+    Boolean(list.current?.matches(':hover, :focus-within'))
+  /** Open a file's folders and bring its row into view once they are, unless `unless` says no. */
+  const bringIntoView = (path: string, unless?: () => boolean) => {
+    if (folders) choose(foldersOfPath(path), true)
+    const timer = unless ? arrived : asked
+    clearTimeout(timer.current)
+    if (!unless) clearTimeout(arrived.current)
+    timer.current = setTimeout(() => {
+      const row = rowOf(path)
+      if (row && !unless?.()) showRow(row)
+    }, openingMs() + 40)
+  }
+  // What was in view before the files changed (`BeforeFiles`, ahead of the change).
+  const place = useRef<ReturnType<typeof placeInView>>(undefined)
+  const takePlace = () => {
+    place.current = list.current ? placeInView(list.current, openNow.current) : undefined
   }
 
-  // A file that was not there before opens its folders and comes into view, its row growing in.
+  // A file that was not there before opens its folders, its row growing in. It comes into view
+  // only while nothing is open and the person is not in the list; otherwise what they see stays
+  // where it is on screen.
   const seen = useRef<Set<string> | undefined>(undefined)
   useIsoLayoutEffect(() => {
     if (fs.loading) return
     const before = seen.current
     seen.current = new Set(fs.files.map((f) => f.path))
+    const kept = place.current
+    place.current = undefined
     if (!before) return
     const added = fs.files.filter((f) => !before.has(f.path))
     if (added.length === 0) return
@@ -389,7 +461,13 @@ export const FilesPanel = ({
       el.classList.add('is-entering')
       el.addEventListener('animationend', () => el.classList.remove('is-entering'), { once: true })
     }
-    bringIntoView(added.reduce((a, b) => (b.updatedAt >= a.updatedAt ? b : a)).path)
+    const newest = added.reduce((a, b) => (b.updatedAt >= a.updatedAt ? b : a)).path
+    if (!inUse()) return bringIntoView(newest, inUse)
+    clearTimeout(arrived.current)
+    if (folders) choose(foldersOfPath(newest), true)
+    if (!kept || !room.current) return
+    stopMoving.current?.()
+    stopMoving.current = pinRow(kept.el, kept.top, openingMs(), room.current)
   }, [fs.files, fs.loading])
 
   // "Show in Files": that file's folders open and it comes into view.
@@ -538,6 +616,7 @@ export const FilesPanel = ({
             previewChars={PREVIEW_CHARS}
             onClose={() => setOpenPath(undefined)}
             closable={false}
+            title={fileNameOf(preview.path)}
             L={L}
           />
         </div>
@@ -569,7 +648,6 @@ export const FilesPanel = ({
     const isOpen = openPath === f.path
     const preview = shown.get(f.path)
     const previewId = `${id}${f.path}`
-    const [head, tail] = tree ? middleNameOf(fileNameOf(f.path)) : ['', '']
     const row = (
       <li
         key={f.path}
@@ -589,10 +667,7 @@ export const FilesPanel = ({
         >
           <FileIcon size={14} />
           {tree ? (
-            <span className="awr-filelist__path awr-filelist__name" dir="auto">
-              <span className="awr-filelist__start">{head}</span>
-              {tail && <span className="awr-filelist__end">{tail}</span>}
-            </span>
+            <CutName name={fileNameOf(f.path)} cutter={cutter} />
           ) : (
             <span className="awr-filelist__path">{f.path}</span>
           )}
@@ -624,7 +699,10 @@ export const FilesPanel = ({
       <Fragment key={f.path}>
         {renderFile ? renderFile(f, row) : row}
         {preview && (
-          <li className="awr-filelist__preview" style={depthStyle(depth)}>
+          <li
+            className={`awr-filelist__preview${preview.kind === 'html' ? ' awr-filelist__preview--page' : ''}`}
+            style={depthStyle(depth)}
+          >
             <Reveal id={previewId} open={isOpen} onClosed={() => drop(f.path)}>
               {previewOf(preview)}
             </Reveal>
@@ -712,10 +790,13 @@ export const FilesPanel = ({
       {!fs.loading && fs.files.length === 0 && (
         <div className="awr-panel__empty">{L.filesEmpty}</div>
       )}
-      <ul ref={list} className="awr-filelist">
-        {tree ? folderRows(tree, 0) : fs.files.map((f) => fileRows(f, 0))}
-      </ul>
+      <BeforeFiles files={fs.files} take={takePlace}>
+        <ul ref={list} className="awr-filelist">
+          {tree ? folderRows(tree, 0) : fs.files.map((f) => fileRows(f, 0))}
+        </ul>
+      </BeforeFiles>
       {showNote && <p className="awr-filespanel__note">{L.filesNote}</p>}
+      <div ref={room} aria-hidden="true" />
     </div>
   )
 }

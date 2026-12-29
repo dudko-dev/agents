@@ -2132,20 +2132,30 @@
   gap: 2px;
 }
 /* A name on one line: its middle gives way, its end and extension stay. */
+/* A name takes the room the row leaves, whatever it says (its width is measured from it). Where it
+   does not fit, the panel puts the name cut in its middle in `data-cut`: drawn over the whole
+   one, which stays as the row's text. */
 .awr-filelist__path.awr-filelist__name {
-  display: flex;
+  position: relative;
+  flex: 1 1 0;
   min-width: 0;
   font-family: inherit;
   font-size: 13px;
 }
-.awr-filelist__start {
-  min-width: 0;
+.awr-filelist__full {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: pre;
 }
-.awr-filelist__end {
-  flex: none;
+.awr-filelist__name[data-cut] > .awr-filelist__full {
+  visibility: hidden;
+}
+.awr-filelist__name[data-cut]::after {
+  content: attr(data-cut);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   white-space: pre;
 }
 @media (pointer: coarse) {
@@ -2221,6 +2231,10 @@
 .awr-filepreview--html .awr-frame__source {
   max-height: 320px;
 }
+/* A page's frame takes the panel's width however deep its folder: it needs all of it. */
+.awr-filelist__preview.awr-filelist__preview--page {
+  padding-inline-start: 0;
+}
 @container (max-width: 420px) {
   .awr-filepreview--html .awr-frame__head {
     flex-wrap: wrap;
@@ -2232,8 +2246,29 @@
     margin-right: 6px;
   }
   .awr-filepreview--html .awr-seg__opt {
-    flex: 1 1 0;
+    flex: 1 1 auto;
   }
+}
+/* A narrow panel: both words on one line, each as wide as it needs - smaller, without the icons
+   (and cut short only by a font wider than the room). */
+@container (max-width: 300px) {
+  .awr-filepreview--html .awr-seg {
+    margin-right: 0;
+  }
+  .awr-filepreview--html .awr-seg__opt {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .awr-filepreview--html .awr-seg__opt > svg {
+    display: none;
+  }
+}
+.awr-seg__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The files panel's header menu hangs under its "⋯" (inside the panel: a panel's glass would
    hold a fixed menu in its own box). */

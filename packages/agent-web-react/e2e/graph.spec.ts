@@ -21,12 +21,13 @@ test.afterAll(async () => {
   await site.close()
 })
 
-const show = async (page: Page, theme: 'light' | 'dark', open: boolean) => {
+const show = async (page: Page, theme: 'light' | 'dark', open: boolean, versions: 2 | 3 = 2) => {
   await page.goto(site.url)
   await expect(page.locator('#status')).toHaveText('ready')
   await page.evaluate((o) => (window as unknown as { graphPage: GraphPageApi }).graphPage.show(o), {
     theme,
     open,
+    versions,
   })
 }
 
@@ -88,6 +89,31 @@ test('the answer opens the graph; versions, the refused edit, Esc', async ({ pag
   expect(Math.min(...boxes.map((b) => b.width))).toBeGreaterThan(200)
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
+})
+
+test('on a phone the version shown is in view on the strip', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 760 })
+    await show(page, 'light', true, 3)
+    const strip = page.locator('.awr-graph__timeline')
+    await expect(strip.locator('button')).toHaveCount(3)
+    await expect(strip.locator('.awr-graph__chip--refused')).toHaveCount(1)
+    // More than the strip holds; the newest one, shown, is in it.
+    expect(await strip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0)
+    const inView = async () => {
+      const chip = (await strip.locator('button[aria-pressed="true"]').boundingBox())!
+      const box = (await strip.boundingBox())!
+      expect(chip.x).toBeGreaterThanOrEqual(box.x)
+      expect(chip.x + chip.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+    }
+    await expect(strip.locator('button').nth(2)).toHaveAttribute('aria-pressed', 'true')
+    await inView()
+    // One picked part way out comes in whole.
+    await strip.locator('button').first().dispatchEvent('click')
+    await expect(strip.locator('button').first()).toHaveAttribute('aria-pressed', 'true')
+    await inView()
+    expect(await sideways(page)).toBe(0)
+  }
 })
 
 for (const theme of ['light', 'dark'] as const) {
