@@ -526,6 +526,18 @@ void main() {
       tester.getTopLeft(find.text('App settings')).dy,
       lessThan(tester.getTopLeft(find.text('docs')).dy),
     );
+    // Framed like a server's card: the same border and corners.
+    BoxDecoration frame(Finder inside) {
+      final card = find.ancestor(of: inside, matching: find.byType(ChatCard));
+      expect(card, findsOneWidget);
+      final box = find.descendant(of: card, matching: find.byType(Container)).first;
+      return tester.widget<Container>(box).decoration! as BoxDecoration;
+    }
+
+    final own = frame(find.byKey(const ValueKey('host-settings')));
+    final server = frame(find.text('docs'));
+    expect(own.border, server.border);
+    expect(own.borderRadius, server.borderRadius);
     // Not a server: the list has the one the person added.
     expect(servers.servers.map((s) => s.spec.name), ['docs']);
     expect(find.text('Remove this server'), findsOneWidget);

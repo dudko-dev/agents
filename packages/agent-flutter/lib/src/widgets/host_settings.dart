@@ -432,77 +432,81 @@ class HostSettingsCard extends StatelessWidget {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: Column(
-        key: const ValueKey('host-settings'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // `.awr-hostsettings__head`: the name, "built in", and the switch at the end.
-          Row(
-            children: [
-              AwrIcon(AwrIcons.sliders, size: 16, color: t.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+      // `.awr-hostsettings`: framed like a server's card.
+      child: ChatCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          key: const ValueKey('host-settings'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // `.awr-hostsettings__head`: the name, "built in", and the switch at the end.
+            Row(
+              children: [
+                AwrIcon(AwrIcons.sliders, size: 16, color: t.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          l.t('hostSettingsTitle'),
+                          style: t.text(size: 14, weight: FontWeight.w600),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: t.border),
+                        ),
+                        child: Text(
+                          l.t('hostSettingsBuiltIn'),
+                          style: t.text(size: 11, color: t.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _HostSwitch(
+                  key: const ValueKey('host-settings-switch'),
+                  value: enabled,
+                  label: l.t('hostSettingsSwitch'),
+                  onChanged: onEnabledChange,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(l.t('hostSettingsLead'), style: lead),
+            const SizedBox(height: 8),
+            Text(l.t('hostSettingsNote'), style: lead),
+            // The list folds by height, so what is under the card slides, never jumps.
+            ChatFold(
+              open: enabled,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        l.t('hostSettingsTitle'),
-                        style: t.text(size: 14, weight: FontWeight.w600),
+                    for (final entry in entries)
+                      _HostTool(
+                        key: ValueKey('host-tool-${entry.name}'),
+                        entry: entry,
+                        off: off.contains(entry.name),
+                        onOffChange: (v) => onOffChange(entry.name, v),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: t.border),
-                      ),
-                      child: Text(
-                        l.t('hostSettingsBuiltIn'),
-                        style: t.text(size: 11, color: t.muted),
-                      ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              _HostSwitch(
-                key: const ValueKey('host-settings-switch'),
-                value: enabled,
-                label: l.t('hostSettingsSwitch'),
-                onChanged: onEnabledChange,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(l.t('hostSettingsLead'), style: lead),
-          const SizedBox(height: 8),
-          Text(l.t('hostSettingsNote'), style: lead),
-          // The list folds by height, so what is under the card slides, never jumps.
-          ChatFold(
-            open: enabled,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final entry in entries)
-                    _HostTool(
-                      key: ValueKey('host-tool-${entry.name}'),
-                      entry: entry,
-                      off: off.contains(entry.name),
-                      onOffChange: (v) => onOffChange(entry.name, v),
-                    ),
-                ],
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
