@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.6
+
+_2026-12-29_
+
+- **`McpServers`: a change the vault refused is not half done.** A server that could not be removed
+  was gone from the screen and back at the next start. Now it stays in the list with the reason as
+  its error, and `remove`, `add` or `setEnabled` can be called again; the headers of a server that
+  was not saved are not kept.
+
 ## 0.7.5
 
 _2026-12-28_

@@ -1,3 +1,8 @@
+# 1.15.1 / 2026-12-29
+
+### :bug: Fixes
+- A style for the reason a key form gives (`.awr-keyform__error`)
+
 # 1.15.0 / 2026-12-27
 
 ### :tada: Enhancements
