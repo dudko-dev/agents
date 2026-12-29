@@ -1254,7 +1254,7 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
 A call refused because the model is no longer served, or is not your key's, goes to the next one
 the provider lists; nothing else is retried. A provider with no speech model left is not offered to
 read by: Listen reads with another provider's voice, else the device's, and says so. Your own
-servers are asked for their model as it is.
+servers and your gateway are asked for the chosen model, and what they say of a refusal is shown.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device

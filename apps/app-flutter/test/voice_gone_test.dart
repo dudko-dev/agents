@@ -313,9 +313,11 @@ void main() {
       expect(voiceless('openai', null), isNull);
       expect(voiceless('openai', none, connected: const []), isNull);
       expect(voiceless(null, none), isNull);
-      // One with no voice at all is nothing to tell; nor is one of the person's servers.
+      // One with no voice at all is nothing to tell; nor is one of the person's servers, nor
+      // their gateway.
       expect(voiceless('anthropic', none), isNull);
       expect(voiceless('local:box', none), isNull);
+      expect(voiceless('cloudflare-gateway', none), isNull);
     });
 
     test('refused for the model, never for the key, the limit or the service', () {
@@ -413,6 +415,28 @@ void main() {
       client: served.client,
       models: models,
     )!;
+
+    test('the person\'s gateway is asked for the chosen model only', () async {
+      final served = Endpoints(gone: {'gpt-transcribe'});
+      final list = lists(['gpt-transcribe', 'whisper-1']);
+      final model = servedTranscriptionModel(
+        'cloudflare-gateway',
+        'gpt-transcribe',
+        (id, client) => transcriptionModelOf(
+          ProviderModelSpec(providerType: 'openai', model: id, credentialRef: 'openai'),
+          keys,
+          client: client,
+        ),
+        client: served.client,
+        models: list.models,
+      )!;
+      await expectLater(
+        model.transcribe(Uint8List(8), AbortController().signal),
+        throwsA(anything),
+      );
+      expect(served.asked, ['gpt-transcribe']);
+      expect(list.refused, isEmpty);
+    });
 
     test('speech to text: the next listed model takes the recording', () async {
       final served = Endpoints(gone: {'gpt-transcribe'});

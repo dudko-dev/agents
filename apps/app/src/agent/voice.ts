@@ -19,7 +19,12 @@ import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import type { VoiceKind } from '../models/voice.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { isServerProvider, type Credential, type ProviderId } from '../providers/types.ts'
+import {
+  isOwnEndpoint,
+  isServerProvider,
+  type Credential,
+  type ProviderId,
+} from '../providers/types.ts'
 import { isVoiceModelRefused } from '../providers/unavailable.ts'
 import { providerMarker, toUserError } from '../providers/user-error.ts'
 
@@ -67,7 +72,8 @@ export interface VoiceDeps {
  * A call with the chosen model and, when the provider refuses that model (`isVoiceModelRefused`:
  * retired, or not this key's), with the next of its list. The model that answered is kept for the
  * calls after (a reading's later pieces); what was refused is told when the call is over. One of
- * the person's own servers is asked for the chosen model only.
+ * the person's own servers, or their gateway, is asked for the chosen model only, and what it
+ * says of a refusal is shown.
  */
 const nextModel = (
   kind: VoiceKind,
@@ -84,7 +90,7 @@ const nextModel = (
         try {
           return await call(asked)
         } catch (err) {
-          const own = isServerProvider(choice.provider)
+          const own = isOwnEndpoint(choice.provider)
           if (own || !isVoiceModelRefused(choice.provider, err)) throw err
           if (!refused.has(asked)) {
             refused.add(asked)
@@ -213,7 +219,7 @@ export const synthesizeWith = (choice: SpeechChoice, deps: VoiceDeps): Synthesiz
       if (signal.aborted) throw err
       const words = voiceErrorText(deps.t, 'voice.readFailed', choice.provider, err)
       if (isServerUnreached(choice.provider, err)) throw new VoiceServerUnreached(words)
-      if (!isServerProvider(choice.provider) && isVoiceModelRefused(choice.provider, err))
+      if (!isOwnEndpoint(choice.provider) && isVoiceModelRefused(choice.provider, err))
         throw new VoiceModelRefused(words)
       throw new Error(words)
     }

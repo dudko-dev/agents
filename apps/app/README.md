@@ -1016,7 +1016,8 @@ A [Cloudflare AI Gateway](#cloudflare-ai-gateway) does both too, where its list 
 Which model speaks or listens follows your key's list. A call refused because the model is no
 longer served, or is not your key's, goes to the next listed one. A provider with no speech model
 left is not offered to read by: Listen reads with another connected provider's voice, else the
-device's, and says so. Your own servers are asked for their model as it is.
+device's, and says so. Your own servers and your gateway are asked for the chosen model, and what
+they say of a refusal is shown.
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file

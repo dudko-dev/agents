@@ -209,6 +209,9 @@ ProviderVoiceDef get _serverSpeech => ProviderVoiceDef(
   format: 'mp3',
 );
 
+/// An endpoint the person chose (`isOwnEndpoint`): one of their servers, or their gateway.
+bool _isOwnEndpoint(String provider) => isServerProvider(provider) || isGatewayProvider(provider);
+
 /// How a provider reads aloud (null: it cannot here).
 ProviderVoiceDef? speechDefOf(String provider) => isServerProvider(provider)
     ? _serverSpeech
@@ -236,13 +239,13 @@ bool canSpeak(String provider, [List<ModelInfo>? listed]) =>
     (listed == null || voiceModels('speech', provider, listed).isNotEmpty);
 
 /// The provider the person chose to read by when its list, read, has no speech model for them:
-/// another voice reads, and the person is told. Not one of their own servers.
+/// another voice reads, and the person is told. Not one of their own servers, nor their gateway.
 String? voicelessProvider(
   String? chosen,
   List<String> connected,
   List<ModelInfo>? Function(String provider) listed,
 ) {
-  if (chosen == null || isServerProvider(chosen) || !connected.contains(chosen)) return null;
+  if (chosen == null || _isOwnEndpoint(chosen) || !connected.contains(chosen)) return null;
   if (speechDefOf(chosen) == null) return null;
   final models = listed(chosen);
   return models != null && !canSpeak(chosen, models) ? chosen : null;
@@ -442,7 +445,8 @@ class _Answer extends http.BaseClient {
 /// A call with the chosen model and, when the provider refuses that model, with the next of its
 /// list (`nextModel` of the app). The model that answered is kept for the calls after (a
 /// reading's later pieces); what was refused is told when the call is over. One of the person's
-/// own servers is asked for the chosen model only.
+/// own servers, or their gateway, is asked for the chosen model only, and what it says of a
+/// refusal is shown.
 class _NextModel {
   _NextModel(this.kind, this.provider, this._current, this.models, http.Client? client)
     : _client = client ?? http.Client();
@@ -463,7 +467,7 @@ class _NextModel {
           return await run(asked, answer);
         } catch (err) {
           final failed = answer.failed;
-          if (isServerProvider(provider) ||
+          if (_isOwnEndpoint(provider) ||
               failed == null ||
               !isVoiceModelRefused(provider, failed)) {
             rethrow;

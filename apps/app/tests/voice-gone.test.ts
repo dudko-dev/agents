@@ -170,6 +170,12 @@ describe('a list with no speech model: another voice, and never one that cannot 
       picks.voicelessProvider('cloudflare-gateway', ['cloudflare-gateway'], []),
       undefined,
     )
+    // The person's gateway is theirs, as their server is: nothing is said for it.
+    const gateway = [{ provider: 'cloudflare-gateway' as const, models: listed('gpt-5') }]
+    assert.equal(
+      picks.voicelessProvider('cloudflare-gateway', ['cloudflare-gateway'], gateway),
+      undefined,
+    )
   })
 
   test("the person's own server is as before", () => {
@@ -282,6 +288,32 @@ describe('the call answers that the model is gone', () => {
       return !(speech.VoiceModelRefused && err instanceof speech.VoiceModelRefused)
     })
     assert.deepEqual(asked, ['tts-1'])
+    assert.deepEqual(refused, [])
+  })
+
+  test("speech: the person's gateway is asked for the chosen model, and its words are shown", async () => {
+    const asked: string[] = []
+    globalThis.fetch = (async (url: RequestInfo | URL) => {
+      asked.push(String(url))
+      return refusal(410, { message: 'gone', code: 'model_decommissioned' })
+    }) as typeof fetch
+    const { models, refused } = lists(['@cf/deepgram/aura-1'])
+    const synthesize = speech.synthesizeWith(
+      ttsChoice('@cf/deepgram/aura-2-en', 'cloudflare-gateway'),
+      {
+        credential: async () => ({
+          apiKey: 'cf-test-token-0000000000',
+          baseUrl: 'https://gateway.ai.cloudflare.com/v1/acct/gw',
+        }),
+        t,
+        models,
+      } as never,
+    )
+    await assert.rejects(synthesize('Hi.', { signal }), (err: Error) => {
+      return !(err instanceof speech.VoiceModelRefused)
+    })
+    assert.equal(asked.length, 1)
+    assert.match(asked[0]!, /aura-2-en$/)
     assert.deepEqual(refused, [])
   })
 

@@ -1,6 +1,11 @@
 import type { ProviderSpeech, ProviderTranscription } from '../providers/def.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
+import {
+  isOwnEndpoint,
+  isServerProvider,
+  type ModelInfo,
+  type ProviderId,
+} from '../providers/types.ts'
 
 /**
  * Voice (Settings: Voice): which connected provider turns speech into text (dictation, voice
@@ -60,7 +65,7 @@ export const canSpeak = (provider: ProviderId, listings?: ListingsOf): boolean =
 
 /**
  * The provider the person chose to read by when its list, read, has no speech model for them:
- * another voice reads, and the person is told. Not one of their own servers.
+ * another voice reads, and the person is told. Not one of their own servers, nor their gateway.
  */
 export const voicelessProvider = (
   chosen: ProviderId | undefined,
@@ -68,7 +73,7 @@ export const voicelessProvider = (
   listings: ListingsOf,
 ): ProviderId | undefined =>
   chosen &&
-  !isServerProvider(chosen) &&
+  !isOwnEndpoint(chosen) &&
   connected.includes(chosen) &&
   PROVIDERS[chosen].speech &&
   listings.some((l) => l.provider === chosen) &&
