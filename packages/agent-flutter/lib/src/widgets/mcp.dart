@@ -22,6 +22,7 @@ import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
 import 'icons.dart';
+import 'motion.dart';
 import 'parts.dart';
 import 'select.dart';
 import 'steps.dart';
@@ -688,8 +689,9 @@ class McpServersPanel extends StatefulWidget {
   /// settings" card ([HostSettingsCard]). Not a server: it is in no count and in no backup.
   final Widget? builtIn;
 
-  /// Open the form with this address, before the servers (it is what the person came for), ready
-  /// for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
+  /// Open the form with this address, before the servers (it is what the person came for), and
+  /// bring the person to it: scrolled into view - below a tall [builtIn] too -, the key field
+  /// focused, ready for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
   final McpPrefill? prefill;
   final VoidCallback? onPrefillUsed;
 
@@ -746,60 +748,65 @@ class _McpServersPanelState extends State<McpServersPanel> {
       final l = AgentLabels.of(context);
       final list = widget.servers.servers;
       final formOpen = widget.showAdd && _adding;
-      return ListView(
+      // Every part is built, not only those in view: a form opened with an address brings the
+      // person to itself wherever it is, and typed text is not lost to a scroll.
+      return SingleChildScrollView(
         padding: EdgeInsets.all(t.gap(12)),
-        children: [
-          if (widget.showTitle) ...[
-            Semantics(
-              header: true,
-              child: Text(
-                l.t('mcpTitle'),
-                style: t.text(size: t.fontSize * 1.2, weight: FontWeight.w700),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showTitle) ...[
+              Semantics(
+                header: true,
+                child: Text(
+                  l.t('mcpTitle'),
+                  style: t.text(size: t.fontSize * 1.2, weight: FontWeight.w700),
+                ),
               ),
-            ),
-            SizedBox(height: t.gap(8)),
-          ],
-          for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
-          // Keyed: it stays the same card while servers come and go under it.
-          if (widget.builtIn case final builtIn?)
-            Padding(
-              key: const ValueKey('mcp-built-in'),
-              padding: const EdgeInsets.only(bottom: 10),
-              child: builtIn,
-            ),
-          if (formOpen && _prefill != null)
-            Padding(
-              key: const ValueKey('mcp-offered'),
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _form(),
-            ),
-          if (list.isEmpty) ...[
-            Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
-            SizedBox(height: t.gap(10)),
-          ],
-          // `.prows`: the cards 10 px apart.
-          for (final s in list)
-            Padding(
-              // Keyed: a server added or removed moves the others, and each keeps what is open.
-              key: ValueKey('mcp-card-${s.spec.name}'),
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
-            ),
-          if (formOpen && _prefill == null)
-            _form()
-          else if (widget.showAdd && !formOpen)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ChatButton(
-                key: const ValueKey('mcp-add-open'),
-                label: l.t('mcpAdd'),
-                icon: AwrIcons.plus,
-                minHeight: minTarget,
-                fontSize: 14,
-                onPressed: () => setState(() => _adding = true),
+              SizedBox(height: t.gap(8)),
+            ],
+            for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
+            // Keyed: it stays the same card while servers come and go under it.
+            if (widget.builtIn case final builtIn?)
+              Padding(
+                key: const ValueKey('mcp-built-in'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: builtIn,
               ),
-            ),
-        ],
+            if (formOpen && _prefill != null)
+              Padding(
+                key: const ValueKey('mcp-offered'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _form(),
+              ),
+            if (list.isEmpty) ...[
+              Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
+              SizedBox(height: t.gap(10)),
+            ],
+            // `.prows`: the cards 10 px apart.
+            for (final s in list)
+              Padding(
+                // Keyed: a server added or removed moves the others, and each keeps what is open.
+                key: ValueKey('mcp-card-${s.spec.name}'),
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
+              ),
+            if (formOpen && _prefill == null)
+              _form()
+            else if (widget.showAdd && !formOpen)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ChatButton(
+                  key: const ValueKey('mcp-add-open'),
+                  label: l.t('mcpAdd'),
+                  icon: AwrIcons.plus,
+                  minHeight: minTarget,
+                  fontSize: 14,
+                  onPressed: () => setState(() => _adding = true),
+                ),
+              ),
+          ],
+        ),
       );
     },
   );
@@ -1069,6 +1076,7 @@ class _McpServerFormState extends State<McpServerForm> {
   final _url = TextEditingController();
   final _header = TextEditingController(text: 'Authorization');
   final _value = TextEditingController();
+  final _valueFocus = FocusNode();
   String _protocol = 'legacy';
   String _transport = 'streamable-http';
   McpAuthKind _auth = McpAuthKind.none;
@@ -1085,6 +1093,22 @@ class _McpServerFormState extends State<McpServerForm> {
     _url.text = initial.url;
     _name.text = initial.name;
     _auth = McpAuthKind.headers;
+    // Offered: the person is brought to the key field, with the address above it - whatever the
+    // screen showed before (`autofocus` gives way to anything already focused).
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_showKeyField()));
+  }
+
+  Future<void> _showKeyField() async {
+    final field = _valueFocus.context;
+    if (!mounted || field == null) return;
+    final t = AgentChatTheme.of(context);
+    await Scrollable.ensureVisible(
+      field,
+      alignment: 0.5,
+      duration: stillMotion(context) ? Duration.zero : t.motionBase,
+      curve: t.motionEaseOut,
+    );
+    if (mounted) _valueFocus.requestFocus();
   }
 
   @override
@@ -1093,6 +1117,7 @@ class _McpServerFormState extends State<McpServerForm> {
     for (final c in [_name, _url, _header, _value]) {
       c.dispose();
     }
+    _valueFocus.dispose();
     super.dispose();
   }
 
@@ -1231,7 +1256,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 fontSize: 16,
                 key: const ValueKey('mcp-header-value'),
                 controller: _value,
-                autofocus: widget.initial != null,
+                focusNode: _valueFocus,
                 obscureText: true,
                 semanticLabel: l.t('mcpHeaderValue'),
               ),

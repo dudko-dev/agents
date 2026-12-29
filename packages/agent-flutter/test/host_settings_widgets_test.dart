@@ -597,6 +597,56 @@ void main() {
     expect(servers.servers.map((s) => s.spec.name), ['App_settings_2']);
   });
 
+  testWidgets('on a phone the offered form is brought into view, below a tall card', (
+    tester,
+  ) async {
+    final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
+    addTearDown(servers.dispose);
+    await _pump(
+      tester,
+      McpServersPanel(
+        servers: servers,
+        // Far taller than the screen and the list's cache: nothing below it is built by itself.
+        builtIn: const SizedBox(height: 1600),
+        prefill: (url: _server, name: 'team'),
+      ),
+      size: const Size(390, 640),
+    );
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('mcp-header-value')),
+      matching: find.byType(EditableText),
+    );
+    expect(field, findsOneWidget);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    final box = tester.getRect(field);
+    expect(box.top, greaterThanOrEqualTo(0));
+    expect(box.bottom, lessThanOrEqualTo(640));
+  });
+
+  testWidgets('the way to the offered form moves with the theme\'s motion, and not at all with '
+      'reduced motion', (tester) async {
+    final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
+    addTearDown(servers.dispose);
+    for (final still in [true, false]) {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        McpServersPanel(
+          servers: servers,
+          builtIn: const SizedBox(height: 1600),
+          prefill: (url: _server, name: 'team'),
+        ),
+        size: const Size(390, 640),
+        still: still,
+      );
+      final field = find.byKey(const ValueKey('mcp-header-value'));
+      expect(tester.getRect(field).bottom <= 640, still, reason: 'still: $still');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(640));
+    }
+  });
+
   testWidgets('an address offered to the panel opens the form with it, ready for a key: nothing is '
       'added, the built-in card stays first', (tester) async {
     final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'https://a.example/x');
