@@ -28,7 +28,7 @@ import {
   TOOL_SEARCH_WINDOW_SHARE,
   toolDefinitionTokens,
 } from '../context-window.js'
-import { clipForLog, normalizeUsage, usageOfError } from '../llm/util.js'
+import { clipForLog, normalizeUsage, usageOfError, directDescription } from '../llm/util.js'
 import {
   compactSteps,
   compressHistory,
@@ -232,19 +232,13 @@ type AskUserSettingsOf = NonNullable<ReturnType<typeof resolveAskUser>>
  * clipped): what a UI shows on the step's row, in the user's own words and language - the
  * executor's prompt does not use it. A new object per run: a checkpoint keeps it.
  */
-const DIRECT_DESCRIPTION_CHARS = 160
-
 export const directPlan = (goal: string): IPlan => {
-  const line = goal.replace(/\s+/g, ' ').trim()
   return {
     thought: 'Planning is off: one step carries out the request.',
     steps: [
       {
         id: 'direct',
-        description:
-          line.length > DIRECT_DESCRIPTION_CHARS
-            ? `${line.slice(0, DIRECT_DESCRIPTION_CHARS)}…`
-            : line || "Carry out the user's request.",
+        description: directDescription(goal),
         expectedOutcome: "The complete answer to the user's request.",
         requiresTools: true,
         direct: true,

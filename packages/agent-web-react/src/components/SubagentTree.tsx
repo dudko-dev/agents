@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
 import { subagentTree } from '@dudko.dev/agent-web-ui'
 import type { SubagentNode, SubagentView } from '@dudko.dev/agent-web-ui'
-import { formatDuration, formatTokens, previewValue } from '@dudko.dev/agent-web-ui'
+import { formatDuration, formatTokens, plainText, previewValue } from '@dudko.dev/agent-web-ui'
 import { AlertIcon, BotIcon, SpinnerIcon, StopIcon } from './icons.js'
 
 /** Render a node yourself; `fallback` is the built-in `<li>` (with its children) — return it, or your own `<li>`. */
@@ -21,6 +21,22 @@ const useElapsed = (startedAt: number | undefined, running: boolean): number | u
   return running && startedAt !== undefined && now !== undefined
     ? Math.max(0, now - startedAt)
     : undefined
+}
+
+// Model-written Markdown as one line of words. Only its beginning is read: a preview of a long
+// answer does not go through all of it on every delta.
+const line = (text: string, max: number): string =>
+  previewValue(plainText(text.slice(0, max * 6)), max)
+
+/** What a running subagent is doing, in the labels' words. */
+const doingWords = (sub: SubagentView, L: ReturnType<typeof useLabels>): string => {
+  const doing = sub.doing
+  if (doing?.kind === 'starting') return L.subagentStarting
+  if (doing?.kind === 'writing') return L.subagentWriting
+  if (doing?.kind === 'tool') return `→ ${doing.name}`
+  if (doing?.kind === 'step') return L.subagentStep(doing.place, line(doing.text, 160))
+  // A state saved, or folded, without the parts.
+  return sub.activity
 }
 
 export interface SubagentRowProps {
@@ -54,7 +70,7 @@ export const SubagentRow = ({
   const elapsed = useElapsed(sub.startedAt, running)
   const time = sub.durationMs ?? elapsed
   // A helper's role is what the model wrote for it: plain text, shown as its name.
-  const role = sub.dynamic ? previewValue(sub.role ?? '', 48) : ''
+  const role = sub.dynamic ? line(sub.role ?? '', 48) : ''
   const meta = [
     sub.model ?? '',
     sub.tier ? L.tierNames[sub.tier] : '',
@@ -85,7 +101,7 @@ export const SubagentRow = ({
         {sub.dynamic && role && <span className="awr-subagent__profile">{L.subagentHelper}</span>}
         {sub.profile && <span className="awr-subagent__profile">{sub.profile}</span>}
         <span className="awr-subagent__task" title={sub.task}>
-          {previewValue(sub.task, 90)}
+          {line(sub.task, 90)}
         </span>
         {running && onStop && (
           <button
@@ -120,8 +136,8 @@ export const SubagentRow = ({
           : sub.status === 'stopped'
             ? L.subagentStopped
             : sub.status === 'done'
-              ? previewValue(sub.text, 160)
-              : `${sub.activity}${!showUsage && sub.toolCalls ? ` · ${L.toolCalls(sub.toolCalls)}` : ''}`}
+              ? line(sub.text, 160)
+              : `${doingWords(sub, L)}${!showUsage && sub.toolCalls ? ` · ${L.toolCalls(sub.toolCalls)}` : ''}`}
       </div>
       {children}
     </li>

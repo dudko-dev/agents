@@ -495,6 +495,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'verktøy: {names}',
   subagentNoTools: 'ingen verktøy',
   stopSubagent: 'Stopp denne underagenten',
+  subagentStarting: 'starter',
+  subagentStep: 'trinn {place}: {step}',
+  filesMenu: 'Flere filhandlinger',
+  filesDownloadAll: 'Last ned alle (.zip)',
+  filesDeleteAll: 'Slett alle filer',
+  filesDeleteAllConfirm: 'Slette alle filer fra denne enheten? Dette kan ikke angres.',
+  filesZipTooLarge:
+    'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv i denne nettleseren. Last dem ned én om gangen.',
+  filesZipFailed: 'Arkivet kunne ikke opprettes.',
+  filesDeleteFailed: 'Det kunne ikke slettes. Prøv igjen.',
+  resizeHistory: 'Endre bredden på chatpanelet',
+  resizeFiles: 'Endre bredden på filpanelet',
   contextMeter: '{used} av {budget} tokens',
   contextTokenLimit:
     'Tokengrensen ({kind}) er nådd ({used}/{cap}) – assistenten stoppet før tiden.',

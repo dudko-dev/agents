@@ -522,6 +522,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'alati: {names}',
   subagentNoTools: 'bez alata',
   stopSubagent: 'Zaustavi ovog podagenta',
+  subagentStarting: 'pokreće se',
+  subagentStep: 'korak {place}: {step}',
+  filesMenu: 'Više radnji s datotekama',
+  filesDownloadAll: 'Preuzmi sve (.zip)',
+  filesDeleteAll: 'Izbriši sve datoteke',
+  filesDeleteAllConfirm: 'Izbrisati sve datoteke s ovog uređaja? To se ne može poništiti.',
+  filesZipTooLarge:
+    'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu u ovom pregledniku. Preuzmite ih jednu po jednu.',
+  filesZipFailed: 'Arhivu nije bilo moguće izraditi.',
+  filesDeleteFailed: 'Brisanje nije uspjelo. Pokušajte ponovno.',
+  resizeHistory: 'Promijeni širinu ploče razgovora',
+  resizeFiles: 'Promijeni širinu ploče datoteka',
   contextMeter: '{used} od {budget} tokena',
   contextTokenLimit:
     'Dosegnuto je ograničenje tokena ({kind}): {used}/{cap} – asistent je stao ranije.',

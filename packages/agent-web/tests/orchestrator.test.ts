@@ -162,6 +162,24 @@ test('orchestrator: the graph runs on the engine - nodes, a review loop, the ans
   assert.equal(r.result.trace[0].toolCalls[0]?.name, 'lookup')
 })
 
+test('orchestrator: a node without a planner shows what it was asked, not the role it is told', async () => {
+  const r = await run(script(GRAPH))
+  const inner = ofType(r.events, 'subagent.event').map((e) => e.event)
+  const steps = inner.flatMap((e) => (e.type === 'step.start' ? [e.step.description] : []))
+  assert.deepEqual(steps.slice(0, 2), ['Look it up.', 'Write it.'])
+  for (const event of inner) {
+    const described =
+      event.type === 'plan.created' || event.type === 'plan.revised'
+        ? event.plan.steps.map((s) => s.description)
+        : 'step' in event && event.step
+          ? [event.step.description]
+          : []
+    for (const text of described) assert.doesNotMatch(text, /You are the node/, event.type)
+  }
+  // The model is still told who it is.
+  assert.ok(r.infos.some((i) => i.user.includes('You are the node "write"')))
+})
+
 test("orchestrator: one terminal visit and synthesize 'auto' - its words are the answer", async () => {
   const one = {
     thought: 't',

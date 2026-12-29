@@ -547,6 +547,8 @@ test("a subagent's step reads index/total, and an older server's 0-based step ne
     (s = event(s, { type: 'subagent.event', id: 'sa1', name: 'analyst', event: e } as never))
   sub({ type: 'step.start', step: inner, index: 2, total: 3 })
   assert.equal(s.subagents[0].activity, 'step 2/3: Search')
+  // The same in parts: a front end words it in the person's language.
+  assert.deepEqual(s.subagents[0].doing, { kind: 'step', place: '2/3', text: 'Search' })
   // A Node core before the alignment: 0-based, no total.
   sub({ type: 'step.start', step: inner, index: 0 })
   assert.equal(s.subagents[0].activity, 'step 1: Search')
@@ -580,6 +582,7 @@ test('subagents are folded from their own nested events', () => {
   assert.equal(s.subagents[0].steps, 1)
   assert.equal(s.subagents[0].toolCalls, 1)
   assert.equal(s.subagents[0].activity, '→ engine')
+  assert.deepEqual(s.subagents[0].doing, { kind: 'tool', name: 'engine' })
   s = event(s, {
     type: 'subagent.complete',
     id: 'sa1',
@@ -589,6 +592,7 @@ test('subagents are folded from their own nested events', () => {
   })
   assert.equal(s.subagents[0].status, 'done')
   assert.equal(s.subagents[0].text, 'e4 is best')
+  assert.equal('doing' in s.subagents[0], false)
   s = event(s, { type: 'subagent.start', id: 'sa2', name: 'analyst', task: 'd4' })
   s = event(s, { type: 'subagent.error', id: 'sa2', name: 'analyst', error: 'timed out' })
   assert.equal(s.subagents[1].status, 'error')
@@ -1860,6 +1864,7 @@ test('a static subagent keeps the fields it had, and gains only its place in the
     status: 'running',
     stepId: 'a',
     activity: 'starting',
+    doing: { kind: 'starting' },
     steps: 0,
     toolCalls: 0,
     text: '',

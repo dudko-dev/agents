@@ -81,6 +81,7 @@ const formatModelSize = (tag: string, bytes: number): string =>
  */
 export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): AgentLabelsOverride => {
   const t = translatorOf(tag, catalog)
+  const has = (key: AgentLabelKey) => key in catalog
   return {
     status: {
       idle: t('status.idle'),
@@ -456,10 +457,65 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     graphVisitRoute: (route) => t('graphVisitRoute', { route }),
     graphVisitWhy: t('graphVisitWhy'),
     graphPickNode: t('graphPickNode'),
+    // The words on the graph's node cards (keys of `more`, as the subagent's below).
+    ...(has('pipelineEntry') ? { graphEntry: t('pipelineEntry') } : {}),
+    ...(has('pipelineDefaultModel') ? { graphDefaultModel: t('pipelineDefaultModel') } : {}),
+    ...(has('pipelineActivityPlanning') ? { graphPlanning: t('pipelineActivityPlanning') } : {}),
+    ...(has('pipelineActivityReplanning')
+      ? { graphReplanning: t('pipelineActivityReplanning') }
+      : {}),
+    ...(has('pipelineActivityAnswering') ? { graphAnswering: t('pipelineActivityAnswering') } : {}),
+    ...(has('pipelineActivityTool')
+      ? { graphUsingTool: (name: string) => t('pipelineActivityTool', { name }) }
+      : {}),
+    graphSkippedBy: {
+      ...(has('pipelineSkippedBy.maxRuns') ? { maxRuns: t('pipelineSkippedBy.maxRuns') } : {}),
+      ...(has('pipelineSkippedBy.maxNodeVisits')
+        ? { maxNodeVisits: t('pipelineSkippedBy.maxNodeVisits') }
+        : {}),
+    },
     subagents: (count) => t('subagents', { count }),
     agents: (count) => t('agents', { count }),
     agentsTitle: t('agentsTitle'),
     agentsNone: t('agentsNone'),
+    // A subagent's row and the files panel's menu. Keys of `more` (optional in a host's own
+    // catalog): where one is missing, the English of `defaultLabels` stays.
+    ...(has('subagentHelper') ? { subagentHelper: t('subagentHelper') } : {}),
+    subagentStatus: {
+      ...(has('subagentStatus.running') ? { running: t('subagentStatus.running') } : {}),
+      ...(has('subagentStatus.done') ? { done: t('subagentStatus.done') } : {}),
+      error: t('graphRunStatus.failed'),
+      ...(has('subagentStatus.stopped') ? { stopped: t('subagentStatus.stopped') } : {}),
+    },
+    ...(has('subagentStatus.stopped') ? { subagentStopped: t('subagentStatus.stopped') } : {}),
+    ...(has('subagentTokens')
+      ? { subagentTokens: (tokens: string) => t('subagentTokens', { tokens }) }
+      : {}),
+    ...(has('subagentTools')
+      ? { subagentTools: (names: string) => t('subagentTools', { names }) }
+      : {}),
+    ...(has('subagentNoTools') ? { subagentNoTools: t('subagentNoTools') } : {}),
+    ...(has('stopSubagent') ? { stopSubagent: t('stopSubagent') } : {}),
+    ...(has('subagentStarting') ? { subagentStarting: t('subagentStarting') } : {}),
+    ...(has('subagentStep')
+      ? {
+          subagentStep: (place: string, step: string) => t('subagentStep', { place, step }),
+        }
+      : {}),
+    ...(has('pipelineActivityAnswering')
+      ? { subagentWriting: t('pipelineActivityAnswering') }
+      : {}),
+    ...(has('filesMenu') ? { filesMenu: t('filesMenu') } : {}),
+    ...(has('filesDownloadAll') ? { filesDownloadAll: t('filesDownloadAll') } : {}),
+    ...(has('filesDeleteAll') ? { filesDeleteAll: t('filesDeleteAll') } : {}),
+    ...(has('filesDeleteAllConfirm') ? { filesDeleteAllConfirm: t('filesDeleteAllConfirm') } : {}),
+    ...(has('filesZipTooLarge')
+      ? { filesZipTooLarge: (mb: number) => t('filesZipTooLarge', { mb }) }
+      : {}),
+    ...(has('filesZipFailed') ? { filesZipFailed: t('filesZipFailed') } : {}),
+    ...(has('filesDeleteFailed') ? { filesDeleteFailed: t('filesDeleteFailed') } : {}),
+    ...(has('resizeHistory') ? { resizeHistory: t('resizeHistory') } : {}),
+    ...(has('resizeFiles') ? { resizeFiles: t('resizeFiles') } : {}),
     attemptTag: (n) => t('attemptTag', { n }),
     replayed: t('replayed'),
     replayedTitle: t('replayedTitle'),

@@ -105,6 +105,9 @@ const TEXT_KEYS = [
   'commandNeedsText',
   'commandUseExample',
   'commandDescriptions.think',
+  'graphUsingTool',
+  'subagentTokens',
+  'subagentTools',
 ]
 
 export const SAMPLES: Record<string, Args[]> = {
@@ -131,6 +134,8 @@ export const SAMPLES: Record<string, Args[]> = {
   questionCount: pairs,
   imageCount: pairs,
   inputCount: pairs,
+  subagentStep: [['2/5', S]],
+  filesZipTooLarge: counts,
   'elicitationErrors.tooShort': fieldLimit,
   'elicitationErrors.tooLong': fieldLimit,
   'elicitationErrors.belowMinimum': fieldLimit,

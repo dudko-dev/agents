@@ -482,6 +482,17 @@ export interface UserNoteView {
 }
 
 /**
+ * What a running subagent is doing, in parts a front end words itself
+ * ({@link SubagentView.activity} is the same in English).
+ */
+export type SubagentDoing =
+  | { kind: 'starting' }
+  /** On a step of its plan: `place` is "2/5" (or "2"), `text` what the step does. */
+  | { kind: 'step'; place: string; text: string }
+  | { kind: 'tool'; name: string }
+  | { kind: 'writing' }
+
+/**
  * A delegated task running in a subagent: one the host defined (`createSubagentTool`, in-process
  * or a Web Worker) or a helper the model started (`spawn_subagent`). Each is a NODE OF A TREE:
  * `parentId` / `depth` say where, and {@link subagentTree} nests the flat list.
@@ -520,6 +531,8 @@ export interface SubagentView {
   stepId?: string
   /** What the child is doing right now ("step 2: …", "→ tool"). */
   activity: string
+  /** The same in parts, while it runs: draw this one with your own words. */
+  doing?: SubagentDoing
   /** Steps the child started. */
   steps: number
   /** Tool calls the child made. */

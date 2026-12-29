@@ -391,6 +391,16 @@ export interface AgentLabels {
   graphVisitWhy: string
   /** The visits panel before a node is picked. */
   graphPickNode: string
+  /** On the graph's node cards: the entry node's tag, a node that names no model. */
+  graphEntry: string
+  graphDefaultModel: string
+  /** What a running node is doing, on its card. */
+  graphPlanning: string
+  graphReplanning: string
+  graphAnswering: string
+  graphUsingTool: (name: string) => string
+  /** Why a node of the graph was skipped. */
+  graphSkippedBy: Record<'maxRuns' | 'maxNodeVisits', string>
   /** On a tool call made by an attempt that was escalated. */
   attemptTag: (n: number) => string
   /** On a write the core did not run a second time (it succeeded in an earlier attempt). */
@@ -415,6 +425,27 @@ export interface AgentLabels {
   subagentTools: (names: string) => string
   /** A helper that was given no tools at all (it only reasons). */
   subagentNoTools: string
+  /** What a running subagent is doing before its first step. */
+  subagentStarting: string
+  /** It is on a step: `place` is "2/5" (or "2"), `step` what the step does. */
+  subagentStep: (place: string, step: string) => string
+  /** It is writing its answer. */
+  subagentWriting: string
+
+  // ── the files panel ────────────────────────────────────────────────────────
+  /** The "more" button of the files panel's header: its menu has the two actions below. */
+  filesMenu: string
+  filesDownloadAll: string
+  filesDeleteAll: string
+  /** Asked before every file is deleted. */
+  filesDeleteAllConfirm: string
+  /** The files together are more than one archive holds; `mb` is that limit. */
+  filesZipTooLarge: (mb: number) => string
+  filesZipFailed: string
+  filesDeleteFailed: string
+  /** The handle that changes a side panel's width, on a wide chat. */
+  resizeHistory: string
+  resizeFiles: string
   /** The consent prompt of a helper's call: `role` is what the model wrote for it, if anything. */
   approvalLeadHelper: (role: string | undefined, depth: number) => string
 
@@ -1147,6 +1178,13 @@ export const defaultLabels: AgentLabels = {
   graphVisitRoute: (route) => `Route: ${route}`,
   graphVisitWhy: 'Why',
   graphPickNode: 'Pick a node to see what it did',
+  graphEntry: 'entry',
+  graphDefaultModel: 'default model',
+  graphPlanning: 'planning…',
+  graphReplanning: 'checking the plan…',
+  graphAnswering: 'writing the answer…',
+  graphUsingTool: (name) => `tool: ${name}`,
+  graphSkippedBy: { maxRuns: 'run limit reached', maxNodeVisits: 'visit limit reached' },
   attemptTag: (n) => `attempt ${n}`,
   replayed: 'not run again',
   replayedTitle:
@@ -1158,6 +1196,19 @@ export const defaultLabels: AgentLabels = {
   subagentTokens: (tokens) => `${tokens} tokens`,
   subagentTools: (names) => `tools: ${names}`,
   subagentNoTools: 'no tools',
+  subagentStarting: 'starting',
+  subagentStep: (place, step) => `step ${place}: ${step}`,
+  subagentWriting: 'writing the answer…',
+  filesMenu: 'More file actions',
+  filesDownloadAll: 'Download all (.zip)',
+  filesDeleteAll: 'Delete all files',
+  filesDeleteAllConfirm: 'Delete all files from this device? This cannot be undone.',
+  filesZipTooLarge: (mb) =>
+    `The files are more than ${mb} MB together: too much for one archive in this browser. Download them one by one.`,
+  filesZipFailed: 'The archive could not be made.',
+  filesDeleteFailed: 'This could not be deleted. Try again.',
+  resizeHistory: 'Resize the chats panel',
+  resizeFiles: 'Resize the files panel',
   approvalLeadHelper: (role) =>
     role ? `The helper “${role}” wants to run` : 'A helper the agent started wants to run',
 
@@ -1502,6 +1553,7 @@ export type AgentLabelsOverride = Partial<
     | 'tierReasons'
     | 'escalationReasons'
     | 'subagentStatus'
+    | 'graphSkippedBy'
     | 'decisionReasons'
     | 'elicitationErrors'
     | 'elicitationReasons'
@@ -1524,6 +1576,7 @@ export type AgentLabelsOverride = Partial<
   tierReasons?: Partial<AgentLabels['tierReasons']>
   escalationReasons?: Partial<AgentLabels['escalationReasons']>
   subagentStatus?: Partial<AgentLabels['subagentStatus']>
+  graphSkippedBy?: Partial<AgentLabels['graphSkippedBy']>
   decisionReasons?: Partial<AgentLabels['decisionReasons']>
   elicitationErrors?: Partial<AgentLabels['elicitationErrors']>
   elicitationReasons?: Partial<AgentLabels['elicitationReasons']>
@@ -1547,6 +1600,7 @@ const NESTED = [
   'tierReasons',
   'escalationReasons',
   'subagentStatus',
+  'graphSkippedBy',
   'decisionReasons',
   'elicitationErrors',
   'elicitationReasons',

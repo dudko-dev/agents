@@ -509,6 +509,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'eszközök: {names}',
   subagentNoTools: 'nincs eszköz',
   stopSubagent: 'Az alágens leállítása',
+  subagentStarting: 'indul',
+  subagentStep: '{place}. lépés: {step}',
+  filesMenu: 'További fájlműveletek',
+  filesDownloadAll: 'Összes letöltése (.zip)',
+  filesDeleteAll: 'Minden fájl törlése',
+  filesDeleteAllConfirm: 'Törli az összes fájlt erről az eszközről? Ez nem vonható vissza.',
+  filesZipTooLarge:
+    'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz ebben a böngészőben. Töltse le őket egyenként.',
+  filesZipFailed: 'Az archívumot nem sikerült létrehozni.',
+  filesDeleteFailed: 'Nem sikerült törölni. Próbáld újra.',
+  resizeHistory: 'A csevegéspanel szélességének módosítása',
+  resizeFiles: 'A fájlpanel szélességének módosítása',
   contextMeter: '{used} / {budget} token',
   contextTokenLimit:
     'Elérte a tokenkorlátot ({kind}): {used}/{cap} – az asszisztens idő előtt leállt.',

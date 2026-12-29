@@ -398,7 +398,10 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 /**
  * Where an open menu goes: fixed, next to its anchor — above it when there is
  * room (the composer sits at the bottom of a panel), below otherwise — so the
- * panel's `overflow` never clips it and it never leaves the viewport.
+ * panel's `overflow` never clips it and it never leaves the viewport. Across,
+ * it stays where it opened until the window changes: its anchor moves as the
+ * chips beside it change their words (a timer, a count), and the menu must not
+ * slide with it.
  */
 const useMenuPlacement = (
   open: boolean,
@@ -408,6 +411,7 @@ const useMenuPlacement = (
   const [style, setStyle] = useState<CSSProperties>()
   useIsoLayoutEffect(() => {
     if (!open) return
+    let across: Pick<CSSProperties, 'left' | 'right' | 'width'> | undefined
     const place = () => {
       const el = anchor.current
       if (!el) return
@@ -423,26 +427,31 @@ const useMenuPlacement = (
         bottom: up ? vh - r.top + 6 : 'auto',
         maxWidth: vw - 16,
       }
-      if (align === 'stretch') {
-        s.left = Math.max(8, r.left)
-        s.width = Math.min(r.width, vw - 16)
-      } else if (align === 'right') {
-        s.left = 'auto'
-        s.right = Math.max(8, vw - r.right)
-      } else {
-        s.left = Math.max(8, Math.min(r.left, vw - 248))
+      if (!across) {
+        if (align === 'stretch')
+          across = { left: Math.max(8, r.left), width: Math.min(r.width, vw - 16) }
+        else if (align === 'right') across = { left: 'auto', right: Math.max(8, vw - r.right) }
+        else {
+          // By the menu's own width: a wide one does not leave the window either.
+          const width = el.querySelector<HTMLElement>('.awr-menu')?.offsetWidth || 240
+          across = { left: Math.max(8, Math.min(r.left, vw - Math.min(width, vw - 16) - 8)) }
+        }
       }
-      setStyle(s)
+      setStyle({ ...s, ...across })
+    }
+    const replace = () => {
+      across = undefined
+      place()
     }
     place()
-    window.addEventListener('resize', place)
+    window.addEventListener('resize', replace)
     // Any scroller: in a shadow root a scroll never reaches the window, so its root hears it too.
     const unscroll = anchor.current
       ? listenScrollAround(anchor.current, place)
       : (window.addEventListener('scroll', place, true),
         () => window.removeEventListener('scroll', place, true))
     return () => {
-      window.removeEventListener('resize', place)
+      window.removeEventListener('resize', replace)
       unscroll()
     }
   }, [open, anchor, align])

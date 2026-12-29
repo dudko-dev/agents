@@ -203,8 +203,14 @@ for (const width of [1280, 390, 320]) {
     await expect(opened.locator('[data-part="received"]')).toContainText(
       'could not do all of its job',
     )
-    // The run's state beside the newest version: done - never "planned".
-    await expect(sheet.locator('.awr-graph__chip .awr-graph__state')).toHaveText('Готово')
+    // The run's state in the header: done - never "planned". One version: nothing to choose,
+    // so no strip of cards under the graph.
+    await expect(sheet.locator('.awr-graph__head .awr-graph__state')).toHaveText('Готово')
+    await expect(sheet.locator('.awr-graph__timeline')).toHaveCount(0)
+    // The node cards speak the person's language.
+    const cards = sheet.locator('.awr-graph__canvas')
+    await expect(cards).toContainText('модель по умолчанию')
+    await expect(cards).not.toContainText(/default model|entry|You are the node/i)
     await page.waitForTimeout(150)
     expect(await sidewaysScroll(page)).toBe(0)
     await shot(page, `run-sheet-critic-${width}`)
@@ -253,7 +259,7 @@ test('a graph that fails says so: which node and why, what was not made; Failed,
 
   await answer.locator('.awr-graph-open').click()
   const sheet = sheetOf(page)
-  await expect(sheet.locator('.awr-graph__chip .awr-graph__state')).toHaveText('Ошибка')
+  await expect(sheet.locator('.awr-graph__head .awr-graph__state')).toHaveText('Ошибка')
   const builder = sheet.locator('.awr-graph__node[data-node="assemble"]')
   await expect(builder).toHaveClass(/is-notrun/)
   await expect(builder).toContainText('Не запускался')

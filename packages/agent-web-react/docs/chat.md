@@ -2833,7 +2833,14 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   not saved in this browser).
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
   `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
-  `approvalLeadHelper` *(fn: role?, depth)*.
+  `subagentStarting`, `subagentStep` *(fn: place, step)*, `subagentWriting` (what a running one is
+  doing), `approvalLeadHelper` *(fn: role?, depth)*.
+- **Graph node cards** (the graph window; a `PipelineLabelsProvider` above the chat wins):
+  `graphEntry`, `graphDefaultModel`, `graphPlanning`, `graphReplanning`, `graphAnswering`,
+  `graphUsingTool` *(fn: name)*, `graphSkippedBy` *(map by `maxRuns` / `maxNodeVisits`)*.
+- **Files panel menu:** `filesMenu`, `filesDownloadAll`, `filesDeleteAll`,
+  `filesDeleteAllConfirm`, `filesZipTooLarge` *(fn: mb)*, `filesZipFailed`, `filesDeleteFailed`.
+- **Side panels' resize handles:** `resizeHistory`, `resizeFiles`.
 - **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
 - **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
   *(fn: path)*, `mediaReferences` *(fn: names)*, `mediaReferencesUnused` *(fn: names)*,

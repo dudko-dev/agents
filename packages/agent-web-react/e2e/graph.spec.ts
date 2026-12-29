@@ -51,6 +51,12 @@ test('the answer opens the graph; versions, the refused edit, Esc', async ({ pag
   // Two versions and the refused edit on the timeline.
   await expect(sheet.locator('.awr-graph__timeline button')).toHaveCount(2)
   await expect(sheet.locator('.awr-graph__chip--refused')).toHaveCount(1)
+  // The run's state is in the header, once - not in a version's card; the versions are one row
+  // of compact pills.
+  await expect(sheet.locator('.awr-graph__head .awr-graph__state')).toHaveCount(1)
+  await expect(sheet.locator('.awr-graph__timeline .awr-graph__state')).toHaveCount(0)
+  const strip = await sheet.locator('.awr-graph__timeline').boundingBox()
+  expect(strip!.height).toBeLessThan(56)
   // The planner's version: nothing marked.
   await sheet.locator('.awr-graph__timeline button').first().click()
   await expect(sheet.locator('.awr-graph__title')).toContainText('1')

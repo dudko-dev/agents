@@ -528,6 +528,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'ferramentas: {names}',
   subagentNoTools: 'sem ferramentas',
   stopSubagent: 'Parar este subagente',
+  subagentStarting: 'iniciando',
+  subagentStep: 'etapa {place}: {step}',
+  filesMenu: 'Mais ações de arquivos',
+  filesDownloadAll: 'Baixar tudo (.zip)',
+  filesDeleteAll: 'Apagar todos os arquivos',
+  filesDeleteAllConfirm: 'Apagar todos os arquivos deste dispositivo? Não dá para desfazer.',
+  filesZipTooLarge:
+    'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado neste navegador. Baixe-os um por um.',
+  filesZipFailed: 'Não foi possível criar o arquivo compactado.',
+  filesDeleteFailed: 'Não foi possível excluir. Tente de novo.',
+  resizeHistory: 'Redimensionar o painel de conversas',
+  resizeFiles: 'Redimensionar o painel de arquivos',
   contextMeter: '{used} de {budget} tokens',
   contextTokenLimit:
     'Limite de tokens ({kind}) atingido ({used}/{cap}): o assistente parou antes da hora.',

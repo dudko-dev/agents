@@ -555,6 +555,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'інструменти: {names}',
   subagentNoTools: 'без інструментів',
   stopSubagent: 'Зупинити цього субагента',
+  subagentStarting: 'запускається',
+  subagentStep: 'крок {place}: {step}',
+  filesMenu: 'Інші дії з файлами',
+  filesDownloadAll: 'Завантажити все (.zip)',
+  filesDeleteAll: 'Видалити всі файли',
+  filesDeleteAllConfirm: 'Видалити всі файли з цього пристрою? Це не можна скасувати.',
+  filesZipTooLarge:
+    'Файли разом займають понад {mb} МБ: це забагато для одного архіву в цьому браузері. Завантажте їх по одному.',
+  filesZipFailed: 'Не вдалося створити архів.',
+  filesDeleteFailed: 'Не вдалося видалити. Спробуйте ще раз.',
+  resizeHistory: 'Змінити ширину панелі чатів',
+  resizeFiles: 'Змінити ширину панелі файлів',
   contextMeter: '{used} з {budget} токенів',
   contextTokenLimit:
     'Досягнуто ліміту токенів ({kind}): {used}/{cap} — асистент зупинився завчасно.',

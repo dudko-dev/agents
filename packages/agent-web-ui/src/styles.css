@@ -1847,16 +1847,40 @@
 }
 .awr-history__item,
 .awr-filelist__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   border-radius: 8px;
 }
+/* The hovered row takes half the fill; the open one all of it, a bar of the accent at its start
+   and a heavier title - never two rows that look chosen. */
 .awr-history__item:hover,
-.awr-filelist__item:hover,
+.awr-filelist__item:hover {
+  background: color-mix(in srgb, var(--awr-bg) 50%, transparent);
+}
 .awr-history__item.is-active,
 .awr-filelist__item.is-active {
   background: var(--awr-bg);
+}
+.awr-history__item.is-active::before,
+.awr-filelist__item.is-active::before {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--awr-accent);
+  content: '';
+}
+.awr-history__item.is-active .awr-history__title {
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .awr-history__item.is-active::before,
+  .awr-filelist__item.is-active::before {
+    background: Highlight;
+  }
 }
 .awr-history__open,
 .awr-filelist__open {
@@ -5051,7 +5075,23 @@ button.awr-graphvisits__row:hover {
   width: min(380px, calc(100vw - 24px));
   max-height: min(60vh, 480px);
   overflow: auto;
+  /* A scrollbar that comes and goes would change the rows' width. */
+  scrollbar-gutter: stable;
   padding: 10px 12px;
+}
+/* The tree's own rows sit at the menu's edge (the indent is the transcript's, under a step). */
+.awr-agentsmenu .awr-subagents:not(.awr-subagents--nested) {
+  margin: 0;
+}
+/* What a row is doing changes while it runs: two lines are kept for it, so the rows under it do
+   not jump with every change. */
+.awr-agentsmenu .awr-subagent:not(.awr-subagent--error) > .awr-subagent__activity {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.8em;
+  overflow: hidden;
+  line-height: 1.4;
 }
 .awr-agentsmenu__head {
   margin: 0 0 6px;
@@ -5362,6 +5402,11 @@ button.awr-graphvisits__row:hover {
   background: var(--awr-glass-surface-strong);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* A menu of the header or the message box lies over the transcript, and is not blurred (their
+   layer is the one): a translucent fill would leave the text under it sharp, so it is solid. */
+:where(.awr-chat[data-awr-skin='glass']) :is(.awr-chat__header, .awr-composer2) .awr-menu {
+  background: var(--awr-glass-solid);
 }
 /* The small parts drawn on the chat's background colour in the default look (a tool's name, a
    file's card, a chip, an option of a question, a source, an input in a card): on glass they take
