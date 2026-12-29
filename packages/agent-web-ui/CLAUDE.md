@@ -56,7 +56,7 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
 - Entries (tsup): `src/index.ts` (`.`), `src/mcp-app-entry.ts` (`./mcp-app`),
   `src/mcp-app-sandbox.ts` (`./mcp-app-sandbox`), `src/pipeline.ts` (`./pipeline`),
   `src/canvas/index.ts` (`./canvas`), `src/markdown/index.ts` (`./markdown`),
-  `src/controller.ts` (`./controller`); `styles.css` and
+  `src/controller.ts` (`./controller`), `src/voice-session.ts` (`./voice-session`); `styles.css` and
   `pipeline.css` copied verbatim into `dist`.
   The entries are `export *` of their modules: everything a module exports is public. The chat's
   labels per language: `src/locales/index.ts` (`./locales`) and one entry per language,
@@ -241,6 +241,15 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   result, `abort` sends nothing), `speak.ts` (`speakableText` - code never spelled out -,
   `splitForSpeech`, `languageOfText`, `createBrowserSpeaker`, `createAudioSpeaker` over revoked
   `blob:` URLs). `tests/voice.test.ts`.
+- `src/voice/` again, the `./voice-session` entry (imports nothing; the main entry carries none of
+  it): `endpointer.ts` (frames → utterances, a start dated BACK to its first frame), `sentences.ts`
+  (a streamed answer in sentences: the pieces joined are the text; linear, timed on hostile texts),
+  `speech-queue.ts` (barge-in; `heard` never more than was said), `approvals.ts` (a security
+  boundary, below), `transport.ts` (`VoiceTransport`: the interface, and what a realtime one needs),
+  `chained-transport.ts`, `session.ts` (`createVoiceSession`: a new `Run` per `start`, a late event
+  of an old one changes nothing; a host's callback that throws never leaves the microphone open).
+  No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
+  hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
   bounds (`clampFrameHeight`).
 - `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).
@@ -396,6 +405,15 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   of the last level, never dropped). Tests: `tests/markdown.test.ts` (`guard: …` and the "time"
   blocks - growth, never absolute milliseconds, except a bound of seconds), with a mutation check
   each; what the React renderer puts on the page: the React package's `tests/markdown.test.ts`.
+- **Approvals by voice** (`src/voice/approvals.ts`): a model reads what a reply means, the CODE
+  decides whether it counts. An allow only from an owner's utterance that BEGAN after the question
+  (and any later sound of the agent) ended plus `echoGuardMs`, still pending and in time after the
+  reader answered, with nothing newer begun by the owner, and `strict` met; a deny of the owner
+  always; anything else is unclear or a deny. The transport's half: a recording is started anew
+  when the agent falls silent (`forget`), so a reply is never transcribed together with older
+  sound, and a question is said as given, not through `speakableText`. Never let `respond`, a
+  function call or another participant approve. Tests: `tests/voice-approvals.test.ts`,
+  `voice-chained.test.ts`, `voice-session.test.ts` (`guard: ...`), a mutation check each.
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).

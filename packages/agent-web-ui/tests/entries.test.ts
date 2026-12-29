@@ -45,6 +45,7 @@ const ENTRIES = [
   'pipeline-format',
   'canvas',
   'controller',
+  'voice-session',
 ]
 
 test('every entry imports the core and its own chunks only: no React, no framework', () => {
@@ -82,6 +83,7 @@ test('no entry but ./pipeline imports the core statically: a remote chat never l
       'pipeline-format',
       'canvas',
       'controller',
+      'voice-session',
       'markdown',
       'locales/index',
     ].flatMap((entry) => graphOf(`${entry}.js`)),
@@ -300,6 +302,34 @@ test('the controller entry: its own chunks (the core imported dynamically); crea
   }
 })
 
+test('the voice-session entry imports nothing, and the main entry carries none of it', async () => {
+  for (const file of graphOf('voice-session.js')) {
+    for (const [, target] of read(file).matchAll(statements)) {
+      assert.match(target, /^\.\/chunk-[\w-]+\.js$/, `${file} imports ${target}`)
+    }
+  }
+  assert.deepEqual(requiresOf('voice-session.cjs'), [])
+  const voice = (await import('../dist/voice-session.js')) as Record<string, unknown>
+  for (const name of [
+    'createVoiceSession',
+    'createChainedTransport',
+    'createEndpointer',
+    'createSentenceSegmenter',
+    'createSpeechQueue',
+    'createVoiceApprovals',
+  ]) {
+    assert.equal(typeof voice[name], 'function', `${name} is exported`)
+    assert.equal(name in main, false, `${name} lives in ./voice-session`)
+  }
+  for (const file of [...graphOf('index.js'), 'index.cjs']) {
+    assert.doesNotMatch(
+      read(file),
+      /createVoiceSession|createVoiceApprovals|createEndpointer/,
+      file,
+    )
+  }
+})
+
 test('every entry loads as CommonJS too', () => {
   const require = createRequire(import.meta.url)
   for (const entry of ENTRIES) {
@@ -323,6 +353,7 @@ test('package.json: every entry for both module systems, the stylesheets, peers 
     './pipeline',
     './canvas',
     './controller',
+    './voice-session',
     './zip',
   ]) {
     const entry = pkg.exports[key] as {

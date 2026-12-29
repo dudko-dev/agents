@@ -91,6 +91,16 @@
         "default": "./dist/controller.cjs"
       }
     },
+    "./voice-session": {
+      "import": {
+        "types": "./dist/voice-session.d.ts",
+        "default": "./dist/voice-session.js"
+      },
+      "require": {
+        "types": "./dist/voice-session.d.cts",
+        "default": "./dist/voice-session.cjs"
+      }
+    },
     "./zip": {
       "import": {
         "types": "./dist/zip.d.ts",

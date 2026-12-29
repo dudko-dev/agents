@@ -32,7 +32,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   refusals, the long-text rule), the files an answer names, the scroll that follows an answer, the
   consent queue, the question queues, image downscaling, file kinds, formatting.
 - **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
-  a recording as a speech recognizer, reading aloud with the device's voices or a provider's.
+  a recording as a speech recognizer, reading aloud with the device's voices or a provider's; and a
+  hands-free conversation as a store (`./voice-session`, see [Voice session](#voice-session)).
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback; any `ChatRecordStore` of your own takes its place) and the merge of two tabs'
   saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
   `chat-<time>-<random>` are valid too. The list is ordered by each record's own times
@@ -107,6 +108,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceSession`, `createChainedTransport`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -381,6 +383,158 @@ The options (`RemoteAgentOptions`):
 
 The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
 attribute are this controller.
+
+## Voice session
+
+`@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
+speaks, the agent answers aloud, the person may speak over it, and it listens again. It draws
+nothing, imports nothing and calls no provider: the speech-to-text, the answer, the text-to-speech
+and the voice activity detector are yours.
+
+```ts
+import {
+  createChainedTransport,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createChainedTransport({
+    inputs: { detector }, // your VoiceActivityDetector
+    transcribe: async (audio, { lang, signal }) => myStt(audio.blob, lang, signal),
+    respond: (text, { signal }) => myAnswer(text, signal), // AsyncIterable<string>
+    synthesize: async (text, { signal }) => myTts(text, signal), // a Blob of audio
+    lang: 'en',
+  }),
+  onEvent: (event) => {
+    if (event.type === 'user') addToChat('user', event.text)
+    if (event.type === 'agent') addToChat('assistant', event.spoken)
+    if (event.type === 'closing') event.say('It has been quiet, so I will stop listening.')
+  },
+})
+
+button.onclick = () => voice.start() // from the tap: the browser asks for the microphone
+const off = voice.subscribe(() => render(voice.getSnapshot()))
+```
+
+**It never listens by itself.** Only `start()` opens the microphone, and the snapshot's
+`microphone` (`off`, `opening`, `on`) says so at every moment: show an indicator for anything but
+`off`. `stop()` turns it off at once.
+
+The snapshot: `status` (`idle`, `listening`, `thinking`, `speaking`), `working` (tasks run in the
+background while the conversation goes on), `microphone`, `hearing` (somebody is speaking now),
+`approval` (the request being asked), `closing` (why it is about to close), `error` (why the last
+session failed). The methods: `start`, `stop`, `interrupt` (stop the answer, go on listening),
+`say(text)` (your own words, in the next pause), `setWorking(on)`, `requestApproval`,
+`answerApproval`, `cancelApproval`, `sendFunctionResult`, `dispose`.
+
+| `createVoiceSession` option | Default | What |
+| --- | --- | --- |
+| `transport` | - | how it hears and speaks (below) |
+| `silenceTimeoutMs` | 180000 | close after this much silence; 0 or `Infinity`: never. Silence counts only while nobody speaks, the agent neither thinks nor speaks, no approval is asked and nothing works (`setWorking(true)`), and from zero after each of these |
+| `maxDurationMs` | 1800000 | close after this much time, whatever happens; 0 or `Infinity`: never |
+| `goodbyeMs` | 10000 | the longest goodbye |
+| `approvals` | - | approvals by voice (below) |
+| `onEvent` | - | `started`, `user`, `agent`, `barge-in`, `approval`, `function-call`, `closing`, `ended`, `error` |
+| `now`, `setTimer` | `performance.now`, `setTimeout` | the clock, for tests |
+
+Before the session closes by itself it sends `closing` with the reason (`silence`,
+`max-duration`). Call the event's `say` inside the handler to have the reason said first. `ended`
+comes last, with its reason (`stopped` and `error` too).
+
+**An answer that was cut.** An `agent` event has `text` (what was written), `spoken` (what was said
+of it) and `interrupted`. Show `spoken`: the person did not hear the rest. The sentence that was cut
+is given up to the word its audio had reached, estimated from the player's position; a browser voice
+(`speak`) does not tell its position, so there the cut sentence is left out. Code blocks are not
+read aloud, and count once the voice has passed them.
+
+### The chained transport
+
+`createChainedTransport` makes a conversation of separate calls: the recording of an utterance,
+`transcribe`, `respond`, and `synthesize` for each sentence. The first sentence is said while the
+rest is still being written.
+
+| Option | Default | What |
+| --- | --- | --- |
+| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` (default) or `'other'`: another participant of a call. Only the owner's voice stops the agent or approves |
+| `transcribe` | - | the same function `createRecordingRecognizer` takes |
+| `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
+| `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
+| `lang` | - | a hint for recognition, and the voice's language for text in its script |
+| `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored |
+| `endpointer` | below | when an utterance ends |
+| `createAudio`, `objectUrl` | the page's | the audio element, for tests |
+
+`record` starts a recording (default `startRecording()`). It is called often - a new recording for
+every utterance, and every ten seconds of quiet, whose audio is thrown away - so give it clones of
+one stream: `record: () => startRecording({ getUserMedia: async () => stream.clone() })`, and stop
+the stream itself in your detector's `stop`. Ask for `echoCancellation` on it: without that the
+agent hears itself and stops.
+
+The end of an utterance (`endpointer`) is a pause, shorter the longer the person has been talking:
+
+| Option | Default | What |
+| --- | --- | --- |
+| `minSpeechMs` | 150 | less speech than this is a noise |
+| `silenceMs` | 700 | the pause that ends a short utterance |
+| `minSilenceMs` | 350 | the pause that ends a long one |
+| `shortenOverMs` | 5000 | the length at which the pause is down to `minSilenceMs` |
+| `maxUtteranceMs` | 60000 | an utterance is cut here |
+
+The parts work on their own too: `createEndpointer`, `createSentenceSegmenter`,
+`createSpeechQueue`. For another way to hear and speak (a realtime model over WebRTC or a
+WebSocket) implement `VoiceTransport`; its comment in the types says what that takes. None is
+included yet.
+
+### Approvals by voice
+
+```ts
+const voice = createVoiceSession({
+  transport,
+  approvals: {
+    // Your call to a model: what does the reply mean? Answer 'allow', 'deny' or 'unclear'.
+    read: async ({ question, reply }, { signal }) => classify(question, reply, signal),
+  },
+})
+
+const { decision, reason } = await voice.requestApproval({
+  id: 'send-1',
+  question: 'Send the report to Ivan by e-mail?', // name the whole action
+})
+```
+
+The model says what a reply means; the library decides whether it counts. A spoken "yes" is
+accepted only when all of this holds:
+
+- it began after the agent had finished the question, and at least `echoGuardMs` after the agent
+  last made a sound, so neither an echo nor something said earlier can approve;
+- it came from the owner's own input, never from `source: 'other'`;
+- the request is still pending and in time when `read` answers, and the owner has not begun to say
+  something else ("yes... no, wait");
+- `strict` is satisfied.
+
+A "no" of the owner is accepted at any time, over the question too. Silence is a "no". An unclear
+reply has the question asked again, up to `maxAsks` times, and then it is a "no". So is a question
+that could not be said to its end, and the end of the session. If `read` throws or answers anything
+but the three words, the reply is unclear.
+
+`requestApproval` always resolves, with `decision` (`allow`, `deny`), `reason` (`spoken`, `button`,
+`timeout`, `unclear`, `not-spoken`, `cancelled`, `closed`) and the `reply`. While a request is asked
+the answer under way waits, and the owner's words go to `read`, not to `respond`. Requests are asked
+one at a time. `answerApproval(id, 'allow' | 'deny')` is for a button on your screen; it counts at
+any time while the request is pending.
+
+| `approvals` option | Default | What |
+| --- | --- | --- |
+| `read` | - | reads a reply. Without it nothing spoken is an answer: only the button |
+| `strict` | `'off'` | `'off'`: a clear yes is enough. `'code'`: the reply must also hold the two-digit code the question said, in digits ("yes, 47") - give `question` as a function, `({ code }) => ...`. `'button-only'`: voice can refuse, only the button allows |
+| `timeoutMs` | 30000 | how long the answer is waited for |
+| `maxAsks` | 3 | how often it is asked in all |
+| `echoGuardMs` | 250 | the quiet needed between the agent's voice and a reply |
+| `createCode` | random | the code, for tests |
+
+What this cannot do: tell who is speaking into the owner's microphone. A person in the same room,
+or a recording, can say "yes". Where that matters use `'code'` or `'button-only'`. The reply is
+whatever a microphone heard: give it to your model as data, with no tools.
 
 ## The pipeline definition format
 
@@ -742,7 +896,7 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 
 ## Security boundaries
 
-Four parts of this package are security boundaries.
+Five parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
@@ -759,6 +913,8 @@ Four parts of this package are security boundaries.
 - **The Markdown parser** (`./markdown`): raw HTML is text, links only to `http(s)` / `mailto`, a
   file link only to a workspace path (decoded first), no picture, linear on any text - see
   [Markdown](#markdown).
+- **Approvals by voice** (`./voice-session`): which spoken "yes" is accepted - see
+  [Approvals by voice](#approvals-by-voice).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page
