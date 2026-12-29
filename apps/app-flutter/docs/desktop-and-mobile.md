@@ -23,17 +23,14 @@ an iPhone, or with nothing to install, [Agent App](../../app) runs in the browse
 
 ## Start
 
-1. Open the app and choose a provider: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen
-   or Kimi ([what each needs](../../app/README.md#providers)).
-2. Paste an API key. **Where to get a key** on that screen opens the provider's page.
+1. Open the app and choose a provider: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
+   Kimi or your Cloudflare AI Gateway ([what each needs](../../app/README.md#providers)).
+2. Paste an API key (for the gateway: its address and tokens). **Where to get a key** on that screen opens the provider's page.
 3. Write a task. Before the first message goes to a provider, the app names who receives it and
    asks you.
 
-Three more ways need no provider's key:
+Without a provider there are two more ways:
 
-- **[Cloudflare AI Gateway](../../app/README.md#cloudflare-ai-gateway)**: a gateway of your own, at
-  its address on your domain, with the gateway token and Cloudflare Access credentials if you
-  turned them on.
 - **Your server (OpenAI-compatible)**: Ollama, LM Studio, llama.cpp, vLLM. Plain http works for a
   server on this computer and on another one in your network; there the key and the chat travel
   unencrypted, and the app says so.

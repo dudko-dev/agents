@@ -80,7 +80,7 @@ const historyIn = (markdown: string): string[] => {
   return found
 }
 
-test('the guard catches what the docs once carried (the owner’s complaint)', () => {
+test('the guard catches what it is for', () => {
   for (const old of [
     '## A provider\n\nCloudflare was offered until 2026-11-28. An install still holds its data.',
     'The list is short (checked 2026-11-28).',

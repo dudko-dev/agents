@@ -122,7 +122,7 @@ const SECTIONS: [id: string, title: string][] = [
           are asked once for each provider.
         </li>
       </ol>
-      <p>Where to make a key:</p>
+      <p>The providers, and where to make a key for each:</p>
       <ul class="help__providers">
         {
           PROVIDERS.map(([name, href, note]) => (
@@ -134,15 +134,17 @@ const SECTIONS: [id: string, title: string][] = [
             </li>
           ))
         }
-      </ul>
-      <p>The start screen also offers:</p>
-      <ul>
         <li>
-          <strong>Cloudflare AI Gateway</strong> - a gateway of your own, for chat, pictures and
-          speech. Enter its address on your own domain and, if you turned them on, the gateway token
-          and the Client ID and Client Secret of Cloudflare Access. The gateway's models are listed
-          for you, and you choose which of them are used.
+          <a href="https://developers.cloudflare.com/ai-gateway/" rel="noopener">
+            Cloudflare AI Gateway
+          </a> - a gateway of your own, for chat, pictures and speech. Instead of a key, enter its
+          address on your own domain and, if you turned them on, the gateway token and the Client ID
+          and Client Secret of Cloudflare Access. Its models are listed for you, and you choose which
+          of them are used.
         </li>
+      </ul>
+      <p>Or a model of your own, without a provider's key:</p>
+      <ul>
         <li>
           <strong>Your server (OpenAI-compatible)</strong> - your own model server such as Ollama,
           LM Studio, llama.cpp or vLLM, at its address.
