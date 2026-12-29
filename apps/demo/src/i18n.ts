@@ -277,6 +277,19 @@ export const ES_LABELS: AgentLabels = {
   preview: 'Vista previa',
   bytes,
 
+  searchChats: 'Buscar en los chats',
+  searchFiles: 'Buscar en los archivos',
+  searchClear: 'Borrar la búsqueda',
+  searching: 'Buscando…',
+  searchNothing: 'No se encontró nada',
+  searchUnread: 'No se pudo leer todo.',
+  searchInTitle: (count) => `En el título · ${count}`,
+  searchInMessages: (count) => `En los mensajes · ${count}`,
+  searchByName: (count) => `Por nombre · ${count}`,
+  searchInText: (count) => `En el texto · ${count}`,
+  searchMatches: (count) => `coincidencias: ${count}`,
+  searchResults: (count) => (count === 1 ? '1 resultado' : `${count} resultados`),
+
   historyEmpty: 'Aún no hay chats guardados.',
   chatNotHere:
     'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
@@ -991,6 +1004,19 @@ export const DE_LABELS: AgentLabels = {
   delete: 'Löschen',
   preview: 'Vorschau',
   bytes,
+
+  searchChats: 'Chats durchsuchen',
+  searchFiles: 'Dateien durchsuchen',
+  searchClear: 'Suche löschen',
+  searching: 'Suche läuft…',
+  searchNothing: 'Nichts gefunden',
+  searchUnread: 'Nicht alles konnte gelesen werden.',
+  searchInTitle: (count) => `Im Titel · ${count}`,
+  searchInMessages: (count) => `In Nachrichten · ${count}`,
+  searchByName: (count) => `Nach Name · ${count}`,
+  searchInText: (count) => `Im Text · ${count}`,
+  searchMatches: (count) => `Treffer: ${count}`,
+  searchResults: (count) => (count === 1 ? '1 Ergebnis' : `${count} Ergebnisse`),
 
   historyEmpty: 'Noch keine gespeicherten Chats.',
   chatNotHere:

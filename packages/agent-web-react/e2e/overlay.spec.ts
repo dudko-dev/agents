@@ -253,7 +253,7 @@ for (const width of [320, 390]) {
         el.append(slot)
       })
       await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-      const listEnd = (await rect(panel.locator('> .awr-history > .awr-history__list'))).bottom
+      const listEnd = (await rect(panel.locator('> .awr-history .awr-history__list'))).bottom
       expect(listEnd, 'the list is scrolled past (else this proves nothing)').toBeLessThan(
         bar.bottom,
       )
