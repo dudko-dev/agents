@@ -128,6 +128,13 @@ package, six private apps and private examples (with their shared package):
   by fixtures `tool/gen_canvas_fixtures.mjs` writes (its `--check` a test too). A change to the ui
   package's reducer, remote controller, Markdown parser or canvas maths it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
+- `packages/agent-flutter-tts` — `agent-flutter-tts` (the Flutter plugin `dudko_agent_flutter_tts`;
+  no `package.json`, `publish_to: none`, never published): the app's text-to-speech with the
+  device's own voices - Android (`TextToSpeech`), iOS and macOS (one Swift package,
+  `AVSpeechSynthesizer`), Windows (WinRT). Only what the app uses. Its own `CLAUDE.md` has the
+  rules. Every plugin of the app with iOS or macOS code has a `Package.swift`
+  (`.github/scripts/swift-packages.mjs`, run by CI's "Flutter" job): a plugin without one is not
+  added.
 - `packages/agent-flutter-llamadart` — `agent-flutter-llamadart` (the Dart package
   `dudko_agent_flutter_llamadart`, pure Dart on the Dart core; no `package.json`, never on npm, not
   in `release-plan.mjs`; on pub.dev through `publish-pub.yml` only, on a
@@ -285,7 +292,7 @@ package, six private apps and private examples (with their shared package):
   recording, and Settings → Voice: voice messages (recorded by the composer's wave button)
   through a provider's speech-to-text - recording by `record` (BSD-3-Clause: 16-bit PCM in memory
   as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
-  a recording goes - and a Listen button - the device's voices (`flutter_tts`, MIT;
+  a recording goes - and a Listen button - the device's voices (`packages/agent-flutter-tts`;
   speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
   `audioplayers` (MIT) - and search by meaning ON THIS DEVICE (`lib/search/device/`):
   multilingual-e5-small (MIT) pinned as the app's entry (revision, sizes, SHA-256), downloaded
@@ -780,7 +787,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `@dudko.dev/agent-store-indexeddb`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `@dudko.dev/agent-store-indexeddb`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `agent-flutter-tts`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -912,7 +919,9 @@ never on a screen. `/terms/` is a legal text and names what it must.
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
   `flutter-platforms.yml` (the Flutter app built for Android - a debug apk -, iOS - no codesign -,
   macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
-  `packages/agent-flutter`, `packages/agent-flutter-llamadart` or `apps/app-flutter`; Flutter from
+  `packages/agent-flutter`, `packages/agent-flutter-llamadart`, `packages/agent-flutter-tts` or
+  `apps/app-flutter`; it also runs the app's integration tests (macOS, Windows) and the plugin's
+  Android unit tests; Flutter from
   the SDK's own archive with its own
   `FLUTTER_VERSION`, as `publish-pub.yml` has: the pin is `apps/app-flutter/flutter-sdk.json`
   (`ci.yml`'s Linux jobs install it through `.github/actions/flutter-sdk`, the site's build
