@@ -229,6 +229,13 @@ class DemoSettings {
   /// The apps of MCP servers, drawn in the chat.
   bool get mcpApps => _v('mcpApps');
 
+  /// The assistant may change the app's settings, each change asked (`self_settings.dart`); off,
+  /// it gets none of those tools.
+  bool get selfSettings => _v('selfSettings');
+
+  /// The tools and actions of that switched off one by one (the "App settings" card's list).
+  List<String> get selfSettingsOff => List<String>.from(_v<List<Object?>>('selfSettingsOff'));
+
   /// The model may fetch from the network (`web_fetch`), from [egressHosts] only.
   bool get egress => _v('egress');
 
@@ -349,6 +356,9 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'contextMeter': true,
   'mcp': true,
   'mcpApps': true,
+  // The assistant changes the app's settings, each change asked on a card: on by default.
+  'selfSettings': true,
+  'selfSettingsOff': const <String>[],
   // Web search, as the app has it: off until the person turns it on (a search costs their
   // provider), the provider and the model that search ('' : the app's pick).
   'webSearch': false,
@@ -412,6 +422,8 @@ Skill? _skillOf(Object? raw) {
 /// The providers that can search the web (the app's `search` of each; DeepSeek has none).
 const searchProviderIds = ['google', 'anthropic', 'openai', 'openrouter', 'kimi', 'qwen'];
 
+final _toolName = RegExp(r'^[a-z][a-z0-9_.-]{0,63}$', caseSensitive: false);
+
 bool _oneOf(Object? v, List<String> allowed) => v is String && allowed.contains(v);
 bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
 
@@ -431,6 +443,9 @@ bool _valid(String key, Object? value) => switch (key) {
         value.every((n) => n is String && skillNameRe.hasMatch(n)),
   'customSkills' =>
     value is List && value.length <= maxCustomSkills && value.every((s) => _skillOf(s) != null),
+  // Names of tools and actions.
+  'selfSettingsOff' =>
+    value is List && value.length <= 50 && value.every((n) => n is String && _toolName.hasMatch(n)),
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
