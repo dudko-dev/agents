@@ -80,6 +80,11 @@ const es419: Catalog = {
   'voice.pendingSetup':
     '{model}, elegido en Configuración → Voz, no puede funcionar en este dispositivo: elige otro modelo ahí.',
   'voice.pendingAction': 'Configuración de voz',
+  'self.connectMcpText':
+    'Agrega un servidor por su dirección. La clave o el inicio de sesión los escribes tú, en la app.',
+  'self.openSettings': 'Abrir una página de Configuración',
+  'self.toolsWhere':
+    'Ves cada cambio antes de que se haga. Se configura en la pestaña «Servidores MCP», en «Configuración de la aplicación».',
 }
 
 export default es419

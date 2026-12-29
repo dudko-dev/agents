@@ -1289,6 +1289,24 @@ const fi: Catalog = {
     '{size} Hugging Facesta (huggingface.co), tallennettuna tähän selaimeen tällä laitteella. Se toimii täällä: mitä se lukee, ei lähetetä sen vuoksi minnekään. Se vastaa agentin suljettuihin kysymyksiin vain, kun se on varma, ja jättää loput keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.deleteAskDecisions':
     'Poistetaanko {model} ({size}) tältä laitteelta? Päätökset tällä laitteella loppuvat, kunnes lataat sen uudelleen.',
+  'self.chatModel': 'Keskustelun malli',
+  'self.roleModel': 'Malli: {role}',
+  'self.skill': 'Taito: {name}',
+  'self.connectMcp': 'Yhdistä MCP-palvelin',
+  'self.connectMcpText':
+    'Lisää palvelimen osoitteen perusteella. Avaimen tai kirjautumisen syötät itse sovelluksessa.',
+  'self.connectMcpNote': 'Yhdistä vain palvelin, johon luotat: sen vastaukset menevät mallille.',
+  'self.serverOff': 'Poista MCP-palvelin käytöstä',
+  'self.serverOffText': 'Palvelin pysyy luettelossa; avustaja ei enää saa sen työkaluja.',
+  'self.server': 'Palvelin',
+  'self.connectProvider': 'Avaa lomake tarjoajan yhdistämiseksi',
+  'self.connectProviderText': 'Kirjoitat avaimen siihen itse; avustaja ei näe sitä.',
+  'self.provider': 'Tarjoaja',
+  'self.openSettings': 'Avaa asetusten sivu',
+  'self.openSettingsText': 'Näyttää sivun; ei itsessään muuta mitään.',
+  'self.page': 'Sivu',
+  'self.toolsWhere':
+    'Näet jokaisen muutoksen ennen kuin se tehdään. Asetetaan välilehdellä ”MCP-palvelimet”, kohdassa ”Sovelluksen asetukset”.',
 }
 
 export default fi

@@ -1309,6 +1309,26 @@ const qu: Catalog = {
     '{size} Hugging Face-manta (huggingface.co), kay navegadorpi kay aparatopi waqaychasqa. Kaypi llamk’an: ñawinchasqanqa manam maymanpas apachikunchu. Agentepa wichqasqa tapukuyninkunata allinta yachaspalla kutichin, puchuqtataq chat modelo-man saqin. Purichinan ({runtime}) kay sitio-manta hamun.',
   'od.deleteAskDecisions':
     '{model} ({size}) kay aparatomanta qulluchinkichu? Kay aparatopi akllaykuna sayanqa yapamanta uraqachinaykikama.',
+  'self.chatModel': 'Rimanakuy modelo',
+  'self.roleModel': 'Modelo: {role}',
+  'self.skill': 'Atiy: {name}',
+  'self.connectMcp': 'Huk MCP servidorta tinkiy',
+  'self.connectMcpText':
+    'Servidorta direccionninwan yapan. Llaveta utaq yaykuyta qam kikiyki qillqanki, aplicacionpi.',
+  'self.connectMcpNote': 'Confiasqayki servidorllata tinkiy: kutichisqanqa modeloman rin.',
+  'self.serverOff': 'Huk MCP servidorta wañuchiy',
+  'self.serverOffText':
+    'Servidorqa listapi qipan; yanapaqqa manañam herramientankunata chaskinchu.',
+  'self.server': 'Servidor',
+  'self.connectProvider': 'Quqta tinkinapaq formulariota kichay',
+  'self.connectProviderText':
+    'Chaypi llaveta qam kikiyki qillqanki; yanapaqqa manam hayk’aqpas rikunchu.',
+  'self.provider': 'Quq',
+  'self.openSettings': 'Huk kamachina p’anqata kichay',
+  'self.openSettingsText': 'P’anqata rikuchin; kikillanmantaqa manam imatapas tikranchu.',
+  'self.page': 'P’anqa',
+  'self.toolsWhere':
+    'Sapa tikrayta ruwakuchkaptinraq rikunki. “MCP servidorkuna” pestañapi, “Aplicacionpa kamachinankuna” ukhupi churakun.',
 }
 
 export default qu

@@ -1287,6 +1287,25 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), të ruajtura në këtë shfletues në këtë pajisje. Punon këtu: ajo që lexon nuk dërgohet askund për këtë. U përgjigjet pyetjeve të mbyllura të agjentit vetëm kur është i sigurt dhe pjesën tjetër ia lë modelit të bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.deleteAskDecisions':
     'Të fshihet {model} ({size}) nga kjo pajisje? Vendimet në këtë pajisje ndalen derisa ta shkarkoni përsëri.',
+  'self.chatModel': 'Modeli i bisedës',
+  'self.roleModel': 'Modeli: {role}',
+  'self.skill': 'Aftësia: {name}',
+  'self.connectMcp': 'Lidh një server MCP',
+  'self.connectMcpText':
+    'Shton një server sipas adresës. Çelësin ose hyrjen i shkruani vetë, në aplikacion.',
+  'self.connectMcpNote':
+    'Lidhni vetëm një server të cilit i besoni: përgjigjet e tij shkojnë te modeli.',
+  'self.serverOff': 'Çaktivizo një server MCP',
+  'self.serverOffText': 'Serveri mbetet në listë; asistenti nuk i merr më mjetet e tij.',
+  'self.server': 'Serveri',
+  'self.connectProvider': 'Hap formularin për lidhjen e një ofruesi',
+  'self.connectProviderText': 'Çelësin e shkruani vetë atje; asistenti nuk e sheh.',
+  'self.provider': 'Ofruesi',
+  'self.openSettings': 'Hap një faqe cilësimesh',
+  'self.openSettingsText': 'E shfaq faqen; vetvetiu nuk ndryshon asgjë.',
+  'self.page': 'Faqja',
+  'self.toolsWhere':
+    'Çdo ndryshim e shihni para se të bëhet. Rregullohet te skeda “Serverët MCP”, te “Cilësimet e aplikacionit”.',
 }
 
 export default sq

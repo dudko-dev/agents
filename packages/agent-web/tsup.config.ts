@@ -33,6 +33,9 @@ const ENTRIES = {
   mcp: 'src/mcp/index.ts',
   webmcp: 'src/webmcp/index.ts',
   secrets: 'src/secrets/index.ts',
+  // ./host-settings → the tools an agent sets up its own app with (`createHostSettings`): a host
+  // that does not import it carries none of it.
+  'host-settings': 'src/host-settings/index.ts',
   // The Web Worker side of `config.sandbox` (run_js): the only entry that imports the
   // optional peer quickjs-emscripten by name, so a host bundles the engine into its worker.
   'sandbox-worker': 'src/sandbox/worker.ts',

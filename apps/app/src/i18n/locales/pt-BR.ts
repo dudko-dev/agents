@@ -1304,6 +1304,26 @@ const ptBR: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: o que ele lê não é enviado a lugar nenhum por isso. Ele responde às perguntas fechadas do agente só quando tem certeza, e deixa o resto para o modelo do chat. O ambiente de execução ({runtime}) vem deste site.',
   'od.deleteAskDecisions':
     'Excluir {model} ({size}) deste dispositivo? As decisões neste dispositivo param até você baixá-lo de novo.',
+  'self.chatModel': 'Modelo do chat',
+  'self.roleModel': 'Modelo: {role}',
+  'self.skill': 'Habilidade: {name}',
+  'self.connectMcp': 'Conectar um servidor MCP',
+  'self.connectMcpText':
+    'Adiciona um servidor pelo endereço. A chave ou o login você mesmo digita, no app.',
+  'self.connectMcpNote':
+    'Conecte apenas um servidor em que você confia: o que ele responde chega ao modelo.',
+  'self.serverOff': 'Desativar um servidor MCP',
+  'self.serverOffText':
+    'O servidor continua na lista; o assistente deixa de receber as ferramentas dele.',
+  'self.server': 'Servidor',
+  'self.connectProvider': 'Abrir o formulário para conectar um provedor',
+  'self.connectProviderText': 'Você mesmo digita a chave ali; o assistente nunca a vê.',
+  'self.provider': 'Provedor',
+  'self.openSettings': 'Abrir uma página das Configurações',
+  'self.openSettingsText': 'Mostra a página; sozinha não muda nada.',
+  'self.page': 'Página',
+  'self.toolsWhere':
+    'Você vê cada mudança antes de ela ser feita. Configure na aba “Servidores MCP”, em “Configurações do app”.',
 }
 
 export default ptBR

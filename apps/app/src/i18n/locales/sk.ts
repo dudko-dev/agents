@@ -1292,6 +1292,24 @@ const sk: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači na tomto zariadení. Beží tu: čo číta, sa kvôli tomu nikam neodosiela. Na uzavreté otázky agenta odpovedá, len keď si je istý, a zvyšok nechá modelu chatu. Jeho prostredie na spustenie ({runtime}) pochádza z tejto stránky.',
   'od.deleteAskDecisions':
     'Odstrániť {model} ({size}) z tohto zariadenia? Rozhodovanie na tomto zariadení sa zastaví, kým ho znova nestiahnete.',
+  'self.chatModel': 'Model chatu',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Zručnosť: {name}',
+  'self.connectMcp': 'Pripojiť server MCP',
+  'self.connectMcpText':
+    'Pridá server podľa adresy. Kľúč alebo prihlásenie zadáte sami, v aplikácii.',
+  'self.connectMcpNote': 'Pripájajte len server, ktorému veríte: jeho odpovede dostane model.',
+  'self.serverOff': 'Vypnúť server MCP',
+  'self.serverOffText': 'Server zostane v zozname; asistent už jeho nástroje nedostane.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Otvoriť formulár na pripojenie poskytovateľa',
+  'self.connectProviderText': 'Kľúč tam zadáte sami; asistent ho nevidí.',
+  'self.provider': 'Poskytovateľ',
+  'self.openSettings': 'Otvoriť stránku nastavení',
+  'self.openSettingsText': 'Zobrazí stránku; sama nič nemení.',
+  'self.page': 'Stránka',
+  'self.toolsWhere':
+    'Každú zmenu uvidíte skôr, než sa vykoná. Nastavíte to na karte „Servery MCP“, v časti „Nastavenia aplikácie“.',
 }
 
 export default sk

@@ -31,6 +31,13 @@ const frCA: Catalog = {
   'voice.pendingSetup':
     '{model}, choisi dans Paramètres → Voix, ne peut pas fonctionner sur cet appareil : choisissez-y un autre modèle.',
   'voice.pendingAction': 'Paramètres de la voix',
+  'self.connectMcpNote': 'Ne connectez qu’un serveur de confiance : ses réponses vont au modèle.',
+  'self.serverOffText': 'Le serveur reste dans la liste; l’assistant ne reçoit plus ses outils.',
+  'self.connectProviderText': 'Vous y saisissez la clé vous-même; l’assistant ne la voit jamais.',
+  'self.openSettings': 'Ouvrir une page des paramètres',
+  'self.openSettingsText': 'Affiche la page; ne change rien par elle-même.',
+  'self.toolsWhere':
+    'Vous voyez chaque changement avant qu’il soit fait. Se règle dans l’onglet « Serveurs MCP », sous « Paramètres de l’application ».',
 }
 
 export default frCA

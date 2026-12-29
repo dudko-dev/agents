@@ -1310,6 +1310,24 @@ const ca: Catalog = {
     '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: el que llegeix no s’envia enlloc per a això. Respon les preguntes tancades de l’agent només quan n’està segur, i deixa la resta al model del xat. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.deleteAskDecisions':
     'Vols suprimir {model} ({size}) d’aquest dispositiu? Les decisions en aquest dispositiu s’aturen fins que el tornis a baixar.',
+  'self.chatModel': 'Model del xat',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Habilitat: {name}',
+  'self.connectMcp': 'Connectar un servidor MCP',
+  'self.connectMcpText':
+    'Afegeix un servidor per la seva adreça. La clau o l’inici de sessió els escrius tu, a l’aplicació.',
+  'self.connectMcpNote': 'Connecta només un servidor de confiança: el que respon arriba al model.',
+  'self.serverOff': 'Desactivar un servidor MCP',
+  'self.serverOffText': 'El servidor continua a la llista; l’assistent ja no en rep les eines.',
+  'self.server': 'Servidor',
+  'self.connectProvider': 'Obrir el formulari per connectar un proveïdor',
+  'self.connectProviderText': 'La clau l’escrius tu allà; l’assistent no la veu mai.',
+  'self.provider': 'Proveïdor',
+  'self.openSettings': 'Obrir una pàgina de Configuració',
+  'self.openSettingsText': 'Mostra la pàgina; per si sola no canvia res.',
+  'self.page': 'Pàgina',
+  'self.toolsWhere':
+    'Veus cada canvi abans que es faci. Es configura a la pestanya «Servidors MCP», a «Configuració de l’aplicació».',
 }
 
 export default ca

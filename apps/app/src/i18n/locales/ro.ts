@@ -1297,6 +1297,26 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: ce citește nu este trimis nicăieri pentru asta. Răspunde la întrebările închise ale agentului doar când este sigur și lasă restul modelului din chat. Mediul său de execuție ({runtime}) vine de pe acest site.',
   'od.deleteAskDecisions':
     'Ștergi {model} ({size}) de pe acest dispozitiv? Deciziile pe acest dispozitiv se opresc până îl descarci din nou.',
+  'self.chatModel': 'Modelul conversației',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Abilitate: {name}',
+  'self.connectMcp': 'Conectarea unui server MCP',
+  'self.connectMcpText':
+    'Adaugă un server după adresă. Cheia sau autentificarea le introduceți dumneavoastră, în aplicație.',
+  'self.connectMcpNote':
+    'Conectați doar un server în care aveți încredere: răspunsurile lui ajung la model.',
+  'self.serverOff': 'Dezactivarea unui server MCP',
+  'self.serverOffText': 'Serverul rămâne în listă; asistentul nu îi mai primește instrumentele.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Deschiderea formularului de conectare a unui furnizor',
+  'self.connectProviderText':
+    'Cheia o introduceți dumneavoastră acolo; asistentul nu o vede niciodată.',
+  'self.provider': 'Furnizor',
+  'self.openSettings': 'Deschiderea unei pagini din Setări',
+  'self.openSettingsText': 'Arată pagina; singură nu schimbă nimic.',
+  'self.page': 'Pagină',
+  'self.toolsWhere':
+    'Vedeți fiecare modificare înainte să fie făcută. Se configurează în fila „Servere MCP”, la „Setările aplicației”.',
 }
 
 export default ro

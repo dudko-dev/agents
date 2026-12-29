@@ -1281,6 +1281,25 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: okuduğu şey bunun için hiçbir yere gönderilmez. Ajanın kapalı sorularını yalnızca emin olduğunda yanıtlar ve gerisini sohbetin modeline bırakır. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.deleteAskDecisions':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki kararlar, onu yeniden indirene kadar durur.',
+  'self.chatModel': 'Sohbet modeli',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Beceri: {name}',
+  'self.connectMcp': 'Bir MCP sunucusu bağla',
+  'self.connectMcpText':
+    'Sunucuyu adresiyle ekler. Anahtarı veya oturumu uygulamada siz girersiniz.',
+  'self.connectMcpNote':
+    'Yalnızca güvendiğiniz bir sunucuyu bağlayın: verdiği yanıtlar modele gider.',
+  'self.serverOff': 'Bir MCP sunucusunu kapat',
+  'self.serverOffText': 'Sunucu listede kalır; asistan artık araçlarını almaz.',
+  'self.server': 'Sunucu',
+  'self.connectProvider': 'Sağlayıcı bağlama formunu aç',
+  'self.connectProviderText': 'Anahtarı oraya siz yazarsınız; asistan onu hiç görmez.',
+  'self.provider': 'Sağlayıcı',
+  'self.openSettings': 'Bir Ayarlar sayfasını aç',
+  'self.openSettingsText': 'Sayfayı gösterir; kendiliğinden bir şey değiştirmez.',
+  'self.page': 'Sayfa',
+  'self.toolsWhere':
+    'Her değişikliği yapılmadan önce görürsünüz. “MCP sunucuları” sekmesinde, “Uygulama ayarları” altında ayarlanır.',
 }
 
 export default tr
