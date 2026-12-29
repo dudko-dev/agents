@@ -1189,6 +1189,8 @@ export const ChatScreen = ({
       onHistoryWidthChange={(historyWidth) => keepPanelPrefs({ historyWidth })}
       onFilesWidthChange={(filesWidth) => keepPanelPrefs({ filesWidth })}
       // ...and which folders of the Files panel are open.
+      openFolders={panels.openFolders}
+      onOpenFoldersChange={(openFolders) => keepPanelPrefs({ openFolders })}
       // An HTML file - under an answer and in Files - is drawn in the sandboxed frame, scripts off.
       htmlPreview={HTML_PREVIEW}
       // The workspace files an answer names (an attachment, a picture of an earlier turn, what

@@ -62,6 +62,8 @@ interface Drag {
   min: number
   max: number
   gives: boolean
+  /** The width set on the panel itself before the drag. */
+  inline: string
   frame?: number
 }
 
@@ -144,6 +146,7 @@ export const ResizeHandle = ({ side, panel, controls, label, onWidth }: ResizeHa
       sign: directionOf(p, side),
       ...boundsOf(p, side),
       gives: !still(p),
+      inline: p.style.getPropertyValue(limits.width),
     }
     p.parentElement?.setAttribute('data-awr-resizing', side)
     e.currentTarget.setAttribute('data-awr-dragging', '')
@@ -164,8 +167,13 @@ export const ResizeHandle = ({ side, panel, controls, label, onWidth }: ResizeHa
     drag.current = undefined
     p?.parentElement?.removeAttribute('data-awr-resizing')
     e.currentTarget.removeAttribute('data-awr-dragging')
-    // A press that moved nothing chooses nothing.
-    if (!p || d.at === d.from) return
+    if (!p) return
+    // A drag that ends where it began chooses nothing, and leaves nothing of itself behind.
+    if (d.at === d.from) {
+      if (d.inline) p.style.setProperty(limits.width, d.inline)
+      else p.style.removeProperty(limits.width)
+      return announce()
+    }
     const chosen = Math.round(clampPanelWidth(d.at, d.min, d.max))
     // Pulled past a bound, it goes back to it softly.
     if (Math.abs(chosen - d.at) >= 1) settle()

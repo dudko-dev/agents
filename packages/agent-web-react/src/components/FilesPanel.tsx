@@ -1,16 +1,33 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { VirtualFile, VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { fileKindOf, fileNameOf, isEventInside } from '@dudko.dev/agent-web-ui'
+import {
+  fileKindOf,
+  fileNameOf,
+  fileTreeOf,
+  foldersOfPath,
+  initialOpenFolders,
+  isEventInside,
+  middleNameOf,
+  type FileFolderNode,
+} from '@dudko.dev/agent-web-ui'
 import { archiveName, ZIP_LIMITS, zipFiles, ZipError } from '@dudko.dev/agent-web-ui/zip'
 import { useVirtualFiles } from '../hooks/use-virtual-files.js'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import { FilePreview, type HtmlPreviewOptions } from './FileChips.js'
-import { DownloadIcon, FileIcon, MoreIcon, PlusIcon, XIcon } from './icons.js'
+import {
+  ChevronIcon,
+  DownloadIcon,
+  FileIcon,
+  FolderIcon,
+  MoreIcon,
+  PlusIcon,
+  XIcon,
+} from './icons.js'
 import { ImageThumb } from './ImageViewer.js'
 import { useMenuKeys } from './menu-keys.js'
 import { useExitGhosts } from './presence.js'
-import { heightTransitionMs, holdRow, Reveal } from './Reveal.js'
+import { heightTransitionMs, holdRow, Reveal, showRow } from './Reveal.js'
 
 export interface FilesPanelProps {
   /** The workspace (the core's `VirtualFileSystem`). */
@@ -35,6 +52,21 @@ export interface FilesPanelProps {
   showMenu?: boolean
   /** The line under the list saying that the files stay on this device (default true). */
   showNote?: boolean
+  /**
+   * The files grouped by their folders, each opening and closing (default true); false: one list
+   * with each file's full path.
+   */
+  folders?: boolean
+  /**
+   * The folders a person opened or closed, by path (`/reports`), as kept before; the others are
+   * open when there are few files, else only the one with the newest file.
+   */
+  openFolders?: Readonly<Record<string, boolean>>
+  /** A folder was opened or closed (by the person, or for a new file): keep these. */
+  onOpenFoldersChange?: (openFolders: Record<string, boolean>) => void
+  /** A file to bring into view, its folders opened; a new `openRequest` does it again. */
+  initialPath?: string
+  openRequest?: number
   /**
    * How an `.html` file is previewed: in a sandboxed frame without network, scripts off (default
    * `{}`); `{ scripts: true }` lets its inline scripts run; `false` shows it as source only.
@@ -176,12 +208,71 @@ const FilesMenu = ({
 }
 
 /** What leaves the list softly (`useExitGhosts`). */
-const ROW_KINDS = ['.awr-filelist__item', '.awr-filelist__preview']
+const ROW_KINDS = ['.awr-filelist__item', '.awr-filelist__folder', '.awr-filelist__preview']
+
+const depthStyle = (depth: number) => ({ '--awr-depth': depth }) as CSSProperties
+
+/** A folder of the tree: its header, and what is in it opening under it. */
+const Folder = ({
+  node,
+  depth,
+  open,
+  onToggle,
+  id,
+  L,
+  children,
+}: {
+  node: FileFolderNode<VirtualFileInfo>
+  depth: number
+  open: boolean
+  onToggle: () => void
+  id: string
+  L: AgentLabels
+  /** Its rows, asked for only while they are on the page. */
+  children: () => ReactNode
+}) => {
+  // Its rows are on the page while it is open, and while it closes.
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  // What is open at the first paint does not animate.
+  const first = useRef(true)
+  useEffect(() => {
+    first.current = false
+  }, [])
+  return (
+    <li className={`awr-filelist__folder${open ? ' is-open' : ''}`} style={depthStyle(depth)}>
+      <button
+        type="button"
+        className="awr-filelist__folderhead"
+        data-path={node.path}
+        aria-expanded={open}
+        aria-controls={mounted ? id : undefined}
+        aria-label={`${node.name}, ${L.filesCount(node.count)}, ${L.bytes(node.size)}`}
+        title={node.path}
+        onClick={onToggle}
+      >
+        <ChevronIcon size={14} className="awr-filelist__chevron" />
+        <FolderIcon size={15} className="awr-filelist__foldericon" />
+        <span className="awr-filelist__foldername" dir="auto">
+          {node.name}
+        </span>
+        <span className="awr-filelist__foldermeta">
+          {node.count} · {L.bytes(node.size)}
+        </span>
+      </button>
+      {mounted && (
+        <Reveal id={id} open={open} appear={!first.current} onClosed={() => setMounted(false)}>
+          <ul className="awr-filelist__sub">{children()}</ul>
+        </Reveal>
+      )}
+    </li>
+  )
+}
 
 /**
  * The agent's workspace — attachments the user dropped in, files the agent
- * wrote with its `fs_*` tools — live, with a preview right under the file
- * (text, picture, a sandboxed HTML page), download, delete,
+ * wrote with its `fs_*` tools — live, grouped by folder, with a preview right
+ * under the file (text, picture, a sandboxed HTML page), download, delete,
  * upload, and "download all" / "delete all" in the header's menu.
  */
 export const FilesPanel = ({
@@ -195,6 +286,11 @@ export const FilesPanel = ({
   uploadInputProps,
   showMenu = true,
   showNote = true,
+  folders = true,
+  openFolders,
+  onOpenFoldersChange,
+  initialPath,
+  openRequest,
   htmlPreview = {},
   notice,
   onOpen,
@@ -221,6 +317,90 @@ export const FilesPanel = ({
   const stopMoving = useRef<(() => void) | undefined>(undefined)
   const list = useRef<HTMLUListElement>(null)
   useExitGhosts(list, true, ROW_KINDS)
+
+  const tree = useMemo(() => (folders ? fileTreeOf(fs.files) : undefined), [folders, fs.files])
+  // What a person (or a new file) opened or closed; the rest as on the first look.
+  const [choices, setChoices] = useState<Record<string, boolean>>(() => ({ ...openFolders }))
+  const chosen = useRef(choices)
+  chosen.current = choices
+  useEffect(() => {
+    // Kept choices that arrive later never take back one made here since.
+    if (openFolders) setChoices((made) => ({ ...openFolders, ...made }))
+  }, [openFolders])
+  const firstLook = useRef<Set<string> | undefined>(undefined)
+  if (!firstLook.current && tree && !fs.loading && fs.files.length > 0)
+    firstLook.current = initialOpenFolders(tree)
+  const isOpenFolder = (path: string): boolean =>
+    Object.hasOwn(chosen.current, path)
+      ? chosen.current[path]!
+      : (firstLook.current?.has(path) ?? false)
+  const choose = (paths: string[], open: boolean) => {
+    const change = paths.filter((path) => isOpenFolder(path) !== open)
+    if (change.length === 0) return
+    const next = { ...chosen.current }
+    for (const path of change) next[path] = open
+    chosen.current = next
+    setChoices(next)
+    onOpenFoldersChange?.(next)
+  }
+
+  const rowOf = (path: string): HTMLElement | undefined =>
+    Array.from(list.current?.querySelectorAll<HTMLElement>('li[data-path]') ?? []).find(
+      (el) => el.dataset.path === path,
+    )
+  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(later.current), [])
+  /** Open a file's folders and bring its row into view once they are. */
+  const bringIntoView = (path: string) => {
+    if (folders) choose(foldersOfPath(path), true)
+    clearTimeout(later.current)
+    const ms = list.current
+      ? Number.parseFloat(
+          getComputedStyle(list.current).getPropertyValue('--awr-motion-duration-base'),
+        )
+      : 0
+    later.current = setTimeout(
+      () => {
+        const row = rowOf(path)
+        if (row) showRow(row)
+      },
+      (Number.isFinite(ms) ? ms : 220) + 40,
+    )
+  }
+
+  // A file that was not there before opens its folders and comes into view, its row growing in.
+  const seen = useRef<Set<string> | undefined>(undefined)
+  useIsoLayoutEffect(() => {
+    if (fs.loading) return
+    const before = seen.current
+    seen.current = new Set(fs.files.map((f) => f.path))
+    if (!before) return
+    const added = fs.files.filter((f) => !before.has(f.path))
+    if (added.length === 0) return
+    const fresh = new Set(added.map((f) => f.path))
+    for (const el of list.current?.querySelectorAll<HTMLElement>('[data-path]') ?? []) {
+      // A file's row, or the header of a folder that is new.
+      const isNew =
+        el.tagName === 'LI'
+          ? fresh.has(el.dataset.path!)
+          : !Array.from(before).some((path) => path.startsWith(`${el.dataset.path}/`))
+      if (!isNew) continue
+      el.style.setProperty('--awr-enter-height', `${el.offsetHeight}px`)
+      el.classList.add('is-entering')
+      el.addEventListener('animationend', () => el.classList.remove('is-entering'), { once: true })
+    }
+    bringIntoView(added.reduce((a, b) => (b.updatedAt >= a.updatedAt ? b : a)).path)
+  }, [fs.files, fs.loading])
+
+  // "Show in Files": that file's folders open and it comes into view.
+  const answered = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (fs.loading || initialPath === undefined) return
+    const request = `${openRequest ?? 0}:${initialPath}`
+    if (answered.current === request || !fs.files.some((f) => f.path === initialPath)) return
+    answered.current = request
+    bringIntoView(initialPath)
+  }, [fs.files, fs.loading, initialPath, openRequest])
 
   const load = async (f: VirtualFileInfo): Promise<Preview | undefined> => {
     const base = { path: f.path, stamp: f.updatedAt }
@@ -385,22 +565,37 @@ export const FilesPanel = ({
   }
 
   /** A file's row, and its preview under it. */
-  const fileRows = (f: VirtualFileInfo) => {
+  const fileRows = (f: VirtualFileInfo, depth: number) => {
     const isOpen = openPath === f.path
     const preview = shown.get(f.path)
     const previewId = `${id}${f.path}`
+    const [head, tail] = tree ? middleNameOf(fileNameOf(f.path)) : ['', '']
     const row = (
-      <li key={f.path} className={`awr-filelist__item${isOpen ? ' is-active' : ''}`}>
+      <li
+        key={f.path}
+        className={`awr-filelist__item${isOpen ? ' is-active' : ''}`}
+        data-path={f.path}
+        style={depthStyle(depth)}
+      >
         <button
           type="button"
           className="awr-filelist__open"
           aria-expanded={isOpen}
           aria-controls={preview ? previewId : undefined}
+          // The row shows the name; the path is in the tooltip and in what is read out.
+          aria-label={tree ? `${f.path} ${L.bytes(f.size)}` : undefined}
           onClick={(e) => void open(f, e.currentTarget.closest('li'))}
           title={`${L.preview}: ${f.path}`}
         >
           <FileIcon size={14} />
-          <span className="awr-filelist__path">{f.path}</span>
+          {tree ? (
+            <span className="awr-filelist__path awr-filelist__name" dir="auto">
+              <span className="awr-filelist__start">{head}</span>
+              {tail && <span className="awr-filelist__end">{tail}</span>}
+            </span>
+          ) : (
+            <span className="awr-filelist__path">{f.path}</span>
+          )}
           <span className="awr-filelist__size">{L.bytes(f.size)}</span>
         </button>
         <button
@@ -429,7 +624,7 @@ export const FilesPanel = ({
       <Fragment key={f.path}>
         {renderFile ? renderFile(f, row) : row}
         {preview && (
-          <li className="awr-filelist__preview">
+          <li className="awr-filelist__preview" style={depthStyle(depth)}>
             <Reveal id={previewId} open={isOpen} onClosed={() => drop(f.path)}>
               {previewOf(preview)}
             </Reveal>
@@ -438,6 +633,26 @@ export const FilesPanel = ({
       </Fragment>
     )
   }
+
+  /** What is directly in a folder: its folders, then its files. */
+  const folderRows = (node: FileFolderNode<VirtualFileInfo>, depth: number): ReactNode => (
+    <>
+      {node.folders.map((sub) => (
+        <Folder
+          key={sub.path}
+          node={sub}
+          depth={depth}
+          open={isOpenFolder(sub.path)}
+          onToggle={() => choose([sub.path], !isOpenFolder(sub.path))}
+          id={`${id}d${sub.path}`}
+          L={L}
+        >
+          {() => folderRows(sub, depth + 1)}
+        </Folder>
+      ))}
+      {node.files.map((f) => fileRows(f, depth))}
+    </>
+  )
 
   return (
     <div className={['awr-filespanel', className].filter(Boolean).join(' ')}>
@@ -498,7 +713,7 @@ export const FilesPanel = ({
         <div className="awr-panel__empty">{L.filesEmpty}</div>
       )}
       <ul ref={list} className="awr-filelist">
-        {fs.files.map(fileRows)}
+        {tree ? folderRows(tree, 0) : fs.files.map((f) => fileRows(f, 0))}
       </ul>
       {showNote && <p className="awr-filespanel__note">{L.filesNote}</p>}
     </div>

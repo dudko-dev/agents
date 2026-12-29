@@ -195,6 +195,8 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
 | `showUnsaved` | `true` | the line above the composer while a saved chat [could not be saved or deleted](#a-chat-that-could-not-be-saved) (`labels.chatUnsaved` and the labels beside it) |
 | `showFilesPanel` | `true` | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved |
+| `fileFolders` | `true` | the Files panel groups the files by their folders ([Workspace](#workspace-virtual-file-system)); false: one list with full paths |
+| `openFolders`, `onOpenFoldersChange` | none | folders a person opened or closed (`{ '/reports': false }`): your store's, and what changed |
 | `showFilesMenu` | `true` | the Files panel's header "⋯": download all as a ZIP, delete all (asked first) |
 | `showFilesNote` | `true` | the Files panel's line saying that the files stay on this device (`labels.filesNote`) |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
@@ -2008,6 +2010,15 @@ works. The goal names where each saved picture or file is ("Also attached: - pic
 `generate_image` sends it to an image model that takes reference pictures ("a picture of me
 riding a dinosaur").
 
+The files are grouped by their folders: each folder's header (name, how many files and their size
+under it) opens and closes it; nested folders nest; files at the top are listed without one. A
+row shows the file's name, cut in the middle when long (its extension stays), with the full path
+in its tooltip and accessible name. With up to 12 files every folder starts open, else the one
+with the newest file; a file that appears (written by the agent, attached, uploaded) or one asked
+for with "Show in Files" opens its folders and comes into view. Heights open and close smoothly
+(at once with reduced motion). `folders={false}` (`fileFolders` on `<AgentChat>`) is one list
+with each file's full path.
+
 A file's preview opens right under its row, by its height (at once with reduced motion), and the
 row clicked stays where it is: text as text, a picture as a picture, an `.html` page in the
 sandboxed frame (`htmlPreview`, as under an answer). The header has "+" (add files) and "⋯" with
@@ -2016,7 +2027,8 @@ sandboxed frame (`htmlPreview`, as under an answer). The header has "+" (add fil
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onUpload(files)` to store picked files
 yourself, `uploadInputProps` (the hidden file input's `accept` and the like), `showMenu` /
-`showNote` (the "⋯" and the line under the list, default true), `htmlPreview`, `notice` (a
+`showNote` (the "⋯" and the line under the list, default true), `folders` (default true),
+`openFolders` / `onOpenFoldersChange`, `initialPath` / `openRequest` (bring a file into view), `htmlPreview`, `notice` (a
 problem of your own, under the header), `onOpen(file)` (a row was clicked, in addition to the
 preview), `removeErrorText(path, error)` (what to say when a delete failed; default: the error's
 message), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the

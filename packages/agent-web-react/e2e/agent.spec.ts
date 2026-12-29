@@ -138,7 +138,9 @@ test('an attached image is shown in the chat, sent to the model and saved in the
   expect(calls.some((c) => c.inlineData.some((d) => d.mimeType === 'image/png'))).toBe(true)
 
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toContainText(['/attachments/pixel.png'])
+  await expect(
+    page.locator('.awr-filelist__item[data-path="/attachments/pixel.png"]'),
+  ).toBeVisible()
 })
 
 /** A photo-sized JPEG of the page's own encoder at quality 1 (strong noise: ~2.6 bytes a pixel). */

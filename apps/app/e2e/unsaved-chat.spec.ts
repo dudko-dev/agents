@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
+import { fileRows } from './listed.ts'
 import { CHATS_DB, MOVES, refusalsScript, savedChats, slowStore } from './saved.ts'
 
 /**
@@ -405,7 +406,7 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   await expect.poll(() => saved(page)).toHaveLength(1)
 
   // Fill the browser through the Files panel: each size for as long as the browser takes it.
-  const rows = page.locator('.awr-filelist__path')
+  const rows = fileRows(page)
   let files = 0
   /** False when the browser had no room for it, as the panel says. */
   const add = async (name: string, size: number) => {
@@ -450,7 +451,7 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   const other = await secondTab(page)
   await other.getByRole('button', { name: 'Show files' }).click()
   await other.getByRole('button', { name: 'Delete /uploads/big.bin' }).click()
-  await expect(other.locator('.awr-filelist__path')).toHaveCount(files - 1)
+  await expect(fileRows(other)).toHaveCount(files - 1)
   await other.close()
 
   // The new storage takes a deleted file's bytes at a refused write only a minute after they were

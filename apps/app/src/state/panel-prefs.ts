@@ -1,11 +1,13 @@
-// What the chat's side panels remember on this device: the widths a person dragged them to. The
-// chat keeps them itself while it is up; this only holds them for the next time. A key of the app's own (`isOwnKey`), so "Delete
+// What the chat's side panels remember on this device: the widths a person dragged them to, and
+// which folders of the Files panel they opened or closed. The chat keeps them itself while it is
+// up; this only holds them for the next time. A key of the app's own (`isOwnKey`), so "Delete
 // everything" removes it; not in a backup - it is about this screen.
 import { storageKey } from '../storage.ts'
 
 export interface PanelPrefs {
   historyWidth?: number
   filesWidth?: number
+  openFolders?: Record<string, boolean>
 }
 
 const KEY = storageKey('panels')
@@ -17,9 +19,19 @@ export const readPanelPrefs = (): PanelPrefs => {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null
     if (!stored || typeof stored !== 'object') return {}
+    const folders = stored.openFolders
     return {
       historyWidth: width(stored.historyWidth),
       filesWidth: width(stored.filesWidth),
+      ...(folders && typeof folders === 'object' && !Array.isArray(folders)
+        ? {
+            openFolders: Object.fromEntries(
+              Object.entries(folders).filter(
+                (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+              ),
+            ),
+          }
+        : {}),
     }
   } catch {
     return {}

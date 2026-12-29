@@ -5,6 +5,7 @@ import { findAtRest, findInReact } from './at-rest.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 
 /**
  * Backup and restore end to end, over the BUILT app: the real stores (the vault, the chat
@@ -124,7 +125,7 @@ test('back up with a passphrase, delete everything, restore in the empty copy: k
     mimeType: 'text/plain',
     buffer: Buffer.from('kept across copies'),
   })
-  await expect(page.locator('.awr-filelist__path')).toHaveText(['/uploads/note.txt'])
+  await expect.poll(() => filePaths(page)).toEqual(['/uploads/note.txt'])
   await openSettings(page, 'Skills')
   await page.getByTestId('skill-file').setInputFiles({
     name: 'house-style.md',
@@ -197,7 +198,7 @@ test('back up with a passphrase, delete everything, restore in the empty copy: k
   expect(calls.slice(before).every((c) => c.key === KEY)).toBe(true)
   // The file and the skill are back; the server connects with its header.
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toHaveText(['/uploads/note.txt'])
+  await expect.poll(() => filePaths(page)).toEqual(['/uploads/note.txt'])
   await openSettings(page, 'Skills')
   await expect(page.locator('[data-skill="house-style"]')).toBeVisible()
   await page.getByRole('tab', { name: 'MCP servers' }).click()

@@ -413,8 +413,8 @@ export interface FileChipsProps {
    * viewer is off - `imageViewer={false}`).
    */
   imagesInViewer?: boolean
-  /** Shows a "Show in Files" link in that line. */
-  onShowFiles?: () => void
+  /** Shows a "Show in Files" link in that line; given the paths of these files. */
+  onShowFiles?: (paths: string[]) => void
   /**
    * How an `.html` file is previewed: in a sandboxed frame without network, scripts off
    * (default `{}`); `{ scripts: true }` lets its inline scripts run; `false` never renders
@@ -509,7 +509,11 @@ export const FileChips = ({
           <FileIcon size={13} />
           <span>{heading ?? L.filesWritten(written.length)}</span>
           {onShowFiles && (
-            <button type="button" className="awr-linkbtn" onClick={onShowFiles}>
+            <button
+              type="button"
+              className="awr-linkbtn"
+              onClick={() => onShowFiles(written.map((w) => w.path))}
+            >
               {L.showInFiles}
             </button>
           )}

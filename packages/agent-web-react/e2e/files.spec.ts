@@ -522,7 +522,7 @@ test('the files a run wrote are chips under the answer: open, preview, download,
   // "Show in Files" opens the panel.
   await answer.getByRole('button', { name: 'Show in Files' }).click()
   await expect(page.locator('.awr-filespanel')).toBeVisible()
-  await expect(page.locator('.awr-filelist__path', { hasText: '/site/index.html' })).toBeVisible()
+  await expect(page.locator('.awr-filelist__item[data-path="/site/index.html"]')).toBeVisible()
   await page.locator('.awr-chat__files').getByRole('button', { name: 'Close' }).click()
 
   // HTML: in the sandboxed frame, scripts off, nothing fetched.

@@ -285,6 +285,15 @@ export interface AgentChatProps {
   /** A person changed the chats panel's width (null: back to the default) - keep it. */
   onHistoryWidthChange?: (width: number | null) => void
   onFilesWidthChange?: (width: number | null) => void
+  /**
+   * The Files panel groups the files by their folders, each opening and closing (default true);
+   * false: one list with each file's full path.
+   */
+  fileFolders?: boolean
+  /** Folders a person opened or closed before, by path (your own store). */
+  openFolders?: Readonly<Record<string, boolean>>
+  /** A folder of the Files panel was opened or closed - keep these. */
+  onOpenFoldersChange?: (openFolders: Record<string, boolean>) => void
   /** Files panel open at first (default false). */
   defaultFilesOpen?: boolean
   /** Below this width (px) side panels overlay the chat instead of sitting beside it (default 760). */
@@ -646,6 +655,9 @@ const AgentChatInner = ({
   showFilesPanel = true,
   showFilesMenu = true,
   showFilesNote = true,
+  fileFolders = true,
+  openFolders,
+  onOpenFoldersChange,
   resizableHistory = true,
   resizableFiles = true,
   historyWidth,
@@ -789,7 +801,9 @@ const AgentChatInner = ({
     if (narrow && !filesOpen) setHistoryOpen(false)
   }
 
-  const showFiles = () => {
+  const showFiles = (paths: string[]) => {
+    const path = paths[0]
+    if (path !== undefined) setFileAsked((last) => ({ path, n: (last?.n ?? 0) + 1 }))
     setFilesOpen(true)
     if (narrow) setHistoryOpen(false)
   }
@@ -879,6 +893,19 @@ const AgentChatInner = ({
   const [filesChosen, setFilesChosen] = useState(filesWidth ?? null)
   useEffect(() => setHistoryChosen(historyWidth ?? null), [historyWidth])
   useEffect(() => setFilesChosen(filesWidth ?? null), [filesWidth])
+  // The Files panel's folders: kept here while the panel is closed and opened again.
+  const [folderChoices, setFolderChoices] = useState<Record<string, boolean>>(() => ({
+    ...openFolders,
+  }))
+  useEffect(() => {
+    if (openFolders) setFolderChoices((made) => ({ ...openFolders, ...made }))
+  }, [openFolders])
+  // "Show in Files": the file the panel is to bring into view.
+  const [fileAsked, setFileAsked] = useState<{ path: string; n: number }>()
+  // A file asked for is shown once: a later opening of the panel is as the person left it.
+  useEffect(() => {
+    if (!filesOpen) setFileAsked(undefined)
+  }, [filesOpen])
   const panelId = useId()
   // A chosen width is set on the panel itself, for the wide layout: a narrow one's panel is an
   // overlay of its own width.
@@ -1517,6 +1544,14 @@ const AgentChatInner = ({
               htmlPreview={htmlPreview}
               showMenu={showFilesMenu}
               showNote={showFilesNote}
+              folders={fileFolders}
+              openFolders={folderChoices}
+              onOpenFoldersChange={(folders) => {
+                setFolderChoices(folders)
+                onOpenFoldersChange?.(folders)
+              }}
+              initialPath={fileAsked?.path}
+              openRequest={fileAsked?.n}
             />
           </ImageViewerProvider>
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}

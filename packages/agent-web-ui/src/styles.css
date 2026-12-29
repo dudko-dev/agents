@@ -448,6 +448,12 @@
 .awr-chat--narrow
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
+  .awr-filelist__folderhead {
+  min-height: 44px;
+}
+.awr-chat--narrow
+  > :is(.awr-chat__sidebar, .awr-chat__files)
+  :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
   :is(.awr-history__item, .awr-filelist__item)
   .awr-iconbtn {
   width: 44px;
@@ -2060,6 +2066,98 @@
   margin-top: -2px;
   padding-inline-start: calc(var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
 }
+/* The tree: a folder's header, and what is in it one step in. A row's highlight keeps the whole
+   width; only what it holds is indented. */
+.awr-filelist__item > .awr-filelist__open {
+  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+}
+.awr-filelist__folder {
+  display: flex;
+  flex-direction: column;
+}
+.awr-filelist__folderhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-filelist__folderhead:hover {
+  background: color-mix(in srgb, var(--awr-bg) 50%, transparent);
+}
+.awr-filelist__folderhead > svg {
+  flex: none;
+}
+.awr-filelist__chevron {
+  color: var(--awr-muted);
+  transform: rotate(-90deg);
+  transition: transform var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-filelist__chevron:dir(rtl) {
+  transform: rotate(90deg);
+}
+.awr-filelist__folder.is-open > .awr-filelist__folderhead > .awr-filelist__chevron {
+  transform: none;
+}
+.awr-filelist__foldericon {
+  color: var(--awr-accent);
+}
+.awr-filelist__foldername {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.awr-filelist__foldermeta {
+  flex: none;
+  font-size: 11px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+.awr-filelist__sub {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* A name on one line: its middle gives way, its end and extension stay. */
+.awr-filelist__path.awr-filelist__name {
+  display: flex;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 13px;
+}
+.awr-filelist__start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.awr-filelist__end {
+  flex: none;
+  white-space: pre;
+}
+@media (pointer: coarse) {
+  .awr-filelist__open,
+  .awr-filelist__folderhead {
+    min-height: 40px;
+  }
+}
 /* A new row grows in, a deleted one folds away, and the rows under them slide. */
 @keyframes awr-row-in {
   from {
@@ -2150,7 +2248,7 @@
 }
 /* The files panel's header menu hangs under its "⋯" (inside the panel: a panel's glass would
    hold a fixed menu in its own box). */
-.awr-panel__head {
+.awr-filespanel > .awr-panel__head {
   position: relative;
 }
 .awr-filesmenu {

@@ -32,6 +32,7 @@ import {
   writesOf,
 } from './tabs.ts'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 import {
   countSettingsWrites,
   deafDatabasesScript,
@@ -757,12 +758,13 @@ test('the workspace, the skills and the MCP list follow in the other tab; a serv
     mimeType: 'text/plain',
     buffer: Buffer.from('written in another tab'),
   })
-  await expect(b.locator('.awr-filelist__path')).toHaveText(['/uploads/note.txt'])
-  await expect(b.getByRole('button', { name: 'Download all (.zip)' })).toBeVisible()
+  await expect.poll(() => filePaths(b)).toEqual(['/uploads/note.txt'])
+  await expect(b.getByRole('button', { name: 'More file actions' })).toBeVisible()
   a.once('dialog', (d) => void d.accept())
-  await a.getByRole('button', { name: 'Delete all files' }).click()
+  await a.getByRole('button', { name: 'More file actions' }).click()
+  await a.getByRole('menuitem', { name: 'Delete all files' }).click()
   await expect(b.getByText('No files yet.')).toBeVisible()
-  await expect(b.getByRole('button', { name: 'Download all (.zip)' })).toHaveCount(0)
+  await expect(b.getByRole('button', { name: 'More file actions' })).toHaveCount(0)
 
   // A server added in A (its header to the vault), while B stays in the chat: B loads the
   // connector for it and connects, with the header it reads from the vault itself.
