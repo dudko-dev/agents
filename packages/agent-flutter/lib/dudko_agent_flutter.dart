@@ -43,6 +43,10 @@ export 'src/local_model/local_model.dart';
 export 'src/page_context/frame_context.dart';
 export 'src/page_context/page_context.dart';
 export 'src/page_context/page_env.dart' show defaultPageContextPlatform;
+export 'src/search/chat_search.dart';
+export 'src/search/file_search.dart';
+export 'src/search/match.dart' hide wordsIn;
+export 'src/search/progressive.dart' show SearchResults;
 // The storage ports a host passes the stores below, and the key rule they follow (a
 // `SqliteStorage` of `package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart` on a device -
 // the host adds that package, this one does not depend on it): the pure-Dart library only, so the
@@ -89,5 +93,6 @@ export 'src/widgets/notebook.dart';
 export 'src/widgets/page_context_chip.dart';
 export 'src/widgets/parts.dart';
 export 'src/widgets/prompts.dart';
+export 'src/widgets/reveal.dart' show MessageReveal;
 export 'src/widgets/steps.dart';
 export 'src/widgets/subagents.dart';

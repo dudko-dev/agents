@@ -536,12 +536,16 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   Widget _chatUi(BuildContext context) {
     final s = _s;
+    // The search fields are named as their placeholders are, in every language the chat has.
+    final labels = AgentLabels.of(context);
     final checks = [
       ('showThoughts', tr('fl.ui.thoughts')),
       ('showToolCalls', tr('key.tools')),
       ('showUsage', tr('fl.ui.usage')),
       ('history', tr('fl.ui.history')),
       ('filesPanel', tr('fl.ui.files')),
+      ('chatSearch', labels.t('searchChats')),
+      ('fileSearch', labels.t('searchFiles')),
       ('messageLimit', tr('fl.ui.limit', {'count': 4000})),
       ('thinkingChip', tr('fl.ui.thinkingChip')),
       ('attachments', tr('fl.ui.attachments')),
@@ -551,13 +555,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ('contextMeter', tr('fl.ui.meter')),
     ];
     // What an agent on a server decides itself: its files, its graph of agents.
-    const serverOwned = {'filesPanel', 'orchestrate'};
+    const serverOwned = {'filesPanel', 'fileSearch', 'orchestrate'};
     bool on(String key) => switch (key) {
       'showThoughts' => s.showThoughts,
       'showToolCalls' => s.showToolCalls,
       'showUsage' => s.showUsage,
       'history' => s.history,
       'filesPanel' => s.filesPanel,
+      'chatSearch' => s.chatSearch,
+      'fileSearch' => s.fileSearch,
       'thinkingChip' => s.thinkingChip,
       'attachments' => s.attachments,
       'dictation' => s.dictation,

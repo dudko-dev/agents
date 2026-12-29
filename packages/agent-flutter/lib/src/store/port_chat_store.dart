@@ -142,7 +142,7 @@ bool _says(Json? message, Json row) =>
 /// With [sync] (the database's `openSyncScope`), a committed write tells the app's other
 /// instances WHICH chat changed (a notice: the kind, the operation, the id - never the data), and
 /// [watch] follows what they write.
-class PortChatStore implements ChatHistory {
+class PortChatStore implements ChatHistory, ChatPeek {
   PortChatStore(this.backend, {this.sync}) : _state = (_shared[backend] ??= _Shared());
 
   final StorageBackend backend;
@@ -196,6 +196,16 @@ class PortChatStore implements ChatHistory {
     _state.seen[id] = _seenOf(stored.head, messages);
     return _record(id, stored.head, messages);
   });
+
+  /// The chat as it is stored, for looking only (the search): what this process's next save of it
+  /// is based on stays what the last [get] or save left. With [get], the save after a search
+  /// would take the rows another window added for seen ones the view dropped, and delete them.
+  @override
+  Future<ChatRecord?> peek(String id) async {
+    final stored = await _load(id);
+    if (stored == null) return null;
+    return _record(id, stored.head, [for (final r in stored.rows) _message(r)]);
+  }
 
   // The header first, then the messages: a write between the two leaves the base older than what
   // was read, and an older base only ever makes the next save merge - it never deletes.
