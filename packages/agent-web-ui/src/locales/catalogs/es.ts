@@ -555,6 +555,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'herramientas: {names}',
   subagentNoTools: 'sin herramientas',
   stopSubagent: 'Detener este subagente',
+  subagentStarting: 'iniciando',
+  subagentStep: 'paso {place}: {step}',
+  filesMenu: 'Más acciones de archivos',
+  filesDownloadAll: 'Descargar todo (.zip)',
+  filesDeleteAll: 'Borrar todos los archivos',
+  filesDeleteAllConfirm: '¿Borrar todos los archivos de este dispositivo? No se puede deshacer.',
+  filesZipTooLarge:
+    'Los archivos ocupan más de {mb} MB en total: demasiado para un solo archivo comprimido en este navegador. Descárgalos uno por uno.',
+  filesZipFailed: 'No se pudo crear el archivo comprimido.',
+  filesDeleteFailed: 'No se pudo eliminar. Inténtalo de nuevo.',
+  resizeHistory: 'Cambiar el ancho del panel de chats',
+  resizeFiles: 'Cambiar el ancho del panel de archivos',
   contextMeter: '{used} de {budget} tokens',
   contextTokenLimit:
     'Se alcanzó el límite de tokens ({kind}): {used}/{cap}. El asistente se detuvo antes de tiempo.',
@@ -679,4 +691,6 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Olvidar',
   notebookRevision: 'revisión {n}',
   notebookFrom: 'de',
+  filesNote:
+    'Los archivos se quedan en este dispositivo. El asistente puede leerlos y escribir otros nuevos.',
 }

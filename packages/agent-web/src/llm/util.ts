@@ -6,6 +6,15 @@ export const clip = (s: string, max: number): string =>
   s.length > max ? `${s.slice(0, max - 1)}…` : s
 
 /**
+ * What the one step of a run without a planner is called (`directPlan`): the goal itself on one
+ * line, clipped - what a UI shows on the step's row.
+ */
+export const directDescription = (goal: string): string => {
+  const line = goal.replace(/\s+/g, ' ').trim()
+  return line.length > 160 ? `${line.slice(0, 160)}…` : line || "Carry out the user's request."
+}
+
+/**
  * `clip` for a log a model reads (the step results and tool results the synthesizer answers from):
  * the cut says it is this log's, so a model does not take it for content cut off at its source. A
  * file read in full and shown here in 600 characters was reported as "truncated on disk" by a

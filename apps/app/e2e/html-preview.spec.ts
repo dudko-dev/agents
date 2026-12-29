@@ -145,7 +145,7 @@ const upload = (page: Page, name: string, html: string) =>
     .getByTestId('workspace-upload')
     .setInputFiles({ name, mimeType: 'text/html', buffer: Buffer.from(html) })
 const row = (page: Page, name: string) =>
-  page.locator('.awr-filelist__open').filter({ hasText: `/uploads/${name}` })
+  page.locator(`.awr-filelist__item[data-path="/uploads/${name}"] .awr-filelist__open`)
 const outer = (page: Page) => page.locator('iframe.awr-frame__iframe')
 /** The untrusted document (the inner of the two frames), to look at. */
 const framed = (page: Page) => page.frameLocator('iframe.awr-frame__iframe').frameLocator('iframe')
@@ -241,9 +241,9 @@ test('guard scripts off: a previewed page is drawn, nothing in it runs, and noth
   )
   await expect(outer(page)).toHaveAttribute('referrerpolicy', 'no-referrer')
   expect(await outer(page).getAttribute('src'), 'a srcdoc frame: no URL to fetch').toBeNull()
-  // The app says what this is, outside the frame.
-  const chrome = page.locator('.workspace__html')
-  await expect(chrome.locator('.awr-frame__head')).toContainText('hostile.html')
+  // The panel says what this is, outside the frame.
+  const chrome = page.locator('.awr-filepreview--html')
+  await expect(chrome.locator('.awr-frame__foot')).toContainText('/uploads/hostile.html')
   await expect(chrome.locator('.awr-frame__head')).toContainText('isolated · no network')
   await expect(chrome.locator('.awr-frame__foot')).toContainText('scripts off')
   const tried = [
@@ -595,21 +595,21 @@ test('guard chrome: the label and the switch are the app’s; the frame keeps it
   await expect(doc.locator('#m')).toHaveText('tall')
   expect(await outer(page).evaluate((el) => el.clientHeight)).toBe(300)
   expect(await sidewaysScroll(page)).toBe(0)
-  // While the frame is open the package's own text preview is not shown twice.
-  await expect(page.locator('.awr-filepreview')).toBeHidden()
+  // The frame is the preview: no text preview beside it.
+  await expect(page.locator('.awr-filepreview')).toHaveCount(1)
   // Source: the page as text, and no frame at all.
-  const chrome = page.locator('.workspace__html')
+  const chrome = page.locator('.awr-filepreview--html')
   await chrome.getByRole('button', { name: 'Source' }).click()
   await expect(page.locator('iframe')).toHaveCount(0)
   await expect(chrome.locator('.awr-source')).toContainText("parent.postMessage({ type: 'resize'")
   await expect(chrome.locator('.awr-frame__head')).toContainText('shown as text, nothing runs')
   expect(await chrome.locator('.awr-source script, .awr-source div#m').count()).toBe(0)
-  await chrome.getByRole('button', { name: 'Preview' }).click()
+  await chrome.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(outer(page)).toBeVisible()
   // Deleting the file closes its preview.
   await page.getByRole('button', { name: 'Delete /uploads/tall.html' }).click()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.workspace__html')).toHaveCount(0)
+  await expect(page.locator('.awr-filepreview--html')).toHaveCount(0)
 })
 
 // ── under an answer: the file the assistant wrote ────────────────────────────
@@ -716,8 +716,10 @@ test('an HTML file the assistant wrote is previewed under the answer: drawn, sta
   // The same file in the Files panel: the app's frame, the same boundary.
   await page.getByRole('button', { name: 'Close the preview' }).first().click()
   await openFiles(page)
-  await page.locator('.awr-filelist__open').filter({ hasText: '/site/index.html' }).click()
-  await expect(page.locator('.workspace__html iframe.awr-frame__iframe')).toHaveAttribute(
+  await page
+    .locator('.awr-filelist__item[data-path="/site/index.html"] .awr-filelist__open')
+    .click()
+  await expect(page.locator('.awr-filepreview--html iframe.awr-frame__iframe')).toHaveAttribute(
     'sandbox',
     '',
   )
@@ -752,12 +754,14 @@ for (const width of [320, 390]) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Close the preview' }).first().click()
     await openFiles(page)
-    await page.locator('.awr-filelist__open').filter({ hasText: '/site/index.html' }).click()
+    await page
+      .locator('.awr-filelist__item[data-path="/site/index.html"] .awr-filelist__open')
+      .click()
     await expect(framed(page).locator('#h')).toBeVisible()
     expect(await sidewaysScroll(page)).toBe(0)
     const panel = page.locator('.awr-chat__files')
-    await size('files: source', panel.getByRole('button', { name: 'Source' }))
-    await size('files: download all', panel.getByRole('button', { name: 'Download all (.zip)' }))
+    await size('files: source', panel.getByRole('button', { name: 'Source', exact: true }))
+    await size('files: actions', panel.getByRole('button', { name: 'More file actions' }))
     const inPanel = await panel.locator('iframe.awr-frame__iframe').boundingBox()
     expect(inPanel!.x).toBeGreaterThanOrEqual(0)
     expect(inPanel!.x + inPanel!.width).toBeLessThanOrEqual(width)

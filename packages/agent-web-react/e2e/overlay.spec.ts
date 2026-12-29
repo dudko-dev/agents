@@ -300,12 +300,12 @@ for (const width of [320, 390]) {
       await panel.locator('.awr-filelist__open').filter({ hasText: 'long.txt' }).click()
       const preview = panel.locator('.awr-filepreview')
       await expect(preview).toBeVisible()
-      // The preview is half the panel: not as tall as its text (its wrapper stepped aside, so
-      // the panel is what 50% is of), and not squeezed by the 30 rows above it.
-      const half = (await panel.evaluate((el) => el.clientHeight)) / 2
+      // The preview has a height of its own under its row (320 px, never more than 60% of the
+      // window): not as tall as its text, and not squeezed by the 30 rows above it.
+      const cap = Math.min(320, page.viewportSize()!.height * 0.6)
       const tall = await preview.evaluate((el) => el.getBoundingClientRect().height)
-      expect(tall).toBeLessThanOrEqual(half + 1)
-      expect(tall).toBeGreaterThanOrEqual(half - 2)
+      expect(tall).toBeLessThanOrEqual(cap + 1)
+      expect(tall).toBeGreaterThanOrEqual(cap - 2)
       await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
       expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
       expect(await rect(head)).toEqual(bar)

@@ -447,6 +447,11 @@ const applySubagentEvent = (view: SubagentView, event: AgentEvent): SubagentView
         ...view,
         steps: view.steps + 1,
         activity: `step ${stepPlace(event.index, event.total)}: ${event.step.description}`,
+        doing: {
+          kind: 'step',
+          place: stepPlace(event.index, event.total),
+          text: event.step.description,
+        },
         // Known only when the child runs with model tiers.
         ...(event.model !== undefined ? { model: event.model } : {}),
         ...(event.tier !== undefined ? { tier: event.tier } : {}),
@@ -454,9 +459,19 @@ const applySubagentEvent = (view: SubagentView, event: AgentEvent): SubagentView
     case 'step.escalated':
       return { ...view, tier: event.to, ...(event.model ? { model: event.model } : {}) }
     case 'step.tool-call':
-      return { ...view, toolCalls: view.toolCalls + 1, activity: `→ ${event.name}` }
+      return {
+        ...view,
+        toolCalls: view.toolCalls + 1,
+        activity: `→ ${event.name}`,
+        doing: { kind: 'tool', name: event.name },
+      }
     case 'final.text-delta':
-      return { ...view, text: view.text + event.delta, activity: 'writing the answer' }
+      return {
+        ...view,
+        text: view.text + event.delta,
+        activity: 'writing the answer',
+        doing: { kind: 'writing' },
+      }
     case 'final':
       return { ...view, text: event.text }
     case 'usage':
@@ -499,6 +514,7 @@ const ensureSubagent = (
     ...(stepId ? { stepId } : {}),
     ...(ctx.at !== undefined ? { startedAt: ctx.at } : {}),
     activity: 'starting',
+    doing: { kind: 'starting' },
     steps: 0,
     toolCalls: 0,
     text: '',
@@ -545,6 +561,7 @@ const startSubagent = (
     stepId,
     ...(ctx.at !== undefined ? { startedAt: ctx.at } : {}),
     activity: 'starting',
+    doing: { kind: 'starting' },
     steps: 0,
     toolCalls: 0,
     text: '',
@@ -838,7 +855,7 @@ const applySubagent = (
       const known = ensureSubagent(state, event.id, event.name, ancestors, ctx)
       return {
         ...known,
-        subagents: patchSubagent(known.subagents, event.id, (s) => ({
+        subagents: patchSubagent(known.subagents, event.id, ({ doing: _, ...s }) => ({
           ...s,
           status: 'done',
           activity: 'done',
@@ -853,7 +870,7 @@ const applySubagent = (
       const known = ensureSubagent(state, event.id, event.name, ancestors, ctx)
       return {
         ...known,
-        subagents: patchSubagent(known.subagents, event.id, (s) => ({
+        subagents: patchSubagent(known.subagents, event.id, ({ doing: _, ...s }) => ({
           ...s,
           status: event.stopped ? 'stopped' : 'error',
           activity: event.stopped ? 'stopped' : 'failed',

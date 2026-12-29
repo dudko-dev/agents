@@ -19,12 +19,16 @@ export interface GraphSheetLayoutOptions {
 // A node card's size on the canvas, roughly (its width is fixed; its height grows with routes).
 const CARD_WIDTH = 240
 const CARD_HEIGHT = 100
+// At this zoom a card is still read: no band is added for a larger one.
+const READABLE_ZOOM = 0.7
 
 /**
  * A viewer's layout of a graph in a wide canvas: the columns of `autoLayout` (distance from the
- * entry, left to right), wrapped into as many bands as draw it largest in `width` × `height` - a
+ * entry, left to right), in as few bands as keep the cards readable in `width` × `height` - a
  * chain of seven nodes in a wide, short canvas is two or three bands of readable cards, not one
- * row of tiny ones. One band when that is the largest. Positions only; nothing else changes.
+ * row of tiny ones, and a graph that reads in one row is not wrapped to leave one node alone
+ * under it. Where no number of bands is readable, the one that draws it largest. Positions only;
+ * nothing else changes.
  */
 export const graphSheetLayout = (
   definition: PipelineDefinition,
@@ -38,12 +42,15 @@ export const graphSheetLayout = (
   const tallest = Math.max(...unit.nodes.map((n) => n.position?.y ?? 0)) + 1
   const band = (tallest - 1) * rowGap + CARD_HEIGHT + 60
   let best = { perBand: columns, zoom: -1 }
-  for (let perBand = columns; perBand >= 1; perBand--) {
+  // Fewest bands first, their columns shared evenly between them.
+  for (let count = 1; count <= columns; count++) {
+    const perBand = Math.ceil(columns / count)
     const bands = Math.ceil(columns / perBand)
     const w = (perBand - 1) * columnGap + CARD_WIDTH
     const h = (bands - 1) * band + (tallest - 1) * rowGap + CARD_HEIGHT
     const zoom = Math.min((width - 2 * padding) / w, (height - 2 * padding) / h, maxZoom)
     if (zoom > best.zoom + 1e-9) best = { perBand, zoom }
+    if (best.zoom >= READABLE_ZOOM) break
   }
   return {
     ...definition,

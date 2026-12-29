@@ -530,6 +530,18 @@ const Map<String, Object> catalogGn = {
   'subagentTools': 'herramienta-kuéra: {names}',
   'subagentNoTools': 'herramienta’ỹre',
   'stopSubagent': 'Emombyta ko subagente',
+  'subagentStarting': 'oñepyrũhína',
+  'subagentStep': 'jeku’e {place}: {step}',
+  'filesMenu': 'Ambue mba’e ejapóva archivokuéra ndive',
+  'filesDownloadAll': 'Emboguejy opavave (.zip)',
+  'filesDeleteAll': 'Embogue opaite archivo',
+  'filesDeleteAllConfirm': 'Embogue piko opaite archivo ko aparatogui? Ndaikatúi oñembojevy.',
+  'filesZipTooLarge':
+      'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme ko kundahárape. Emboguejy peteĩteĩ.',
+  'filesZipFailed': 'Ndaikatúi ojejapo archivo ñembyatypyre.',
+  'filesDeleteFailed': 'Ndaikatúi oñembogue. Eha’ã jey.',
+  'resizeHistory': 'Emoambue chatkuéra panel pekue',
+  'resizeFiles': 'Emoambue archivokuéra panel pekue',
   'contextMeter': '{used} / {budget} token',
   'contextTokenLimit': 'Og̃uahẽ token rembe’ýpe ({kind}): {used}/{cap} – pytyvõhára opyta voi.',
   'contextToolCallLimit':
@@ -645,6 +657,7 @@ const Map<String, Object> catalogGn = {
   'notebookForget': 'Hesarái',
   'notebookRevision': 'jehechajey {n}',
   'notebookFrom': 'oúva:',
+  'filesNote': 'Archivokuéra opyta ko tembiporúpe. Pytyvõhára ikatu omoñe’ẽ ha ohai ipyahúva.',
 };
 
 /// The plural categories of `gn` (`Intl.PluralRules`).

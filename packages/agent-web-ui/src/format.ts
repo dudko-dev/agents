@@ -28,6 +28,38 @@ export const previewValue = (value: unknown, max = 140): string => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+/**
+ * Markdown as the words it reads as, for a line of preview: no `**`, `*`, `_`, backticks, heading
+ * or quote marks, or link addresses. Not a parser (the chat's main entry carries none): what a
+ * code span or a fence holds stays as written.
+ */
+export const plainText = (markdown: string): string => {
+  const code: string[] = []
+  const keep = (content: string): string => `\u0000${code.push(content) - 1}\u0000`
+  return (
+    markdown
+      .replace(/\u0000/g, '')
+      .replace(
+        /^[ \t]*(?:```|~~~)[^\n]*\n([\s\S]*?)(?:^[ \t]*(?:```|~~~)[ \t]*$|(?![\s\S]))/gm,
+        (_, c) => keep(c),
+      )
+      .replace(/(`+)(?!`)([^\n]*?[^`])\1(?!`)/g, (_, _ticks, c: string) => keep(c.trim()))
+      .replace(/!?\[([^\]\n]*)\]\((?:[^()\s]|\([^()\s]*\))*(?:[ \t]+"[^"\n]*")?\)/g, '$1')
+      .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+      .replace(/^[ \t]{0,3}(?:>[ \t]?)+/gm, '')
+      .replace(/^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/gm, '')
+      .replace(/^([ \t]*)[-*+][ \t]+/gm, '$1• ')
+      .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '$1')
+      .replace(/(?<![\p{L}\p{N}_])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}_])/gu, '$1')
+      .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '$1')
+      .replace(/(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\p{L}\p{N}*])/gu, '$1')
+      .replace(/(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]*[^\s_])_(?![\p{L}\p{N}_])/gu, '$1')
+      // A mark whose pair is not there (a text cut, or still streaming).
+      .replace(/(?<![\p{L}\p{N}*])\*\*(?=\S)|(?<=[^\s*])\*\*(?![\p{L}\p{N}*])/gu, '')
+      .replace(/\u0000(\d+)\u0000/g, (_, i: string) => code[Number(i)] ?? '')
+  )
+}
+
 /** 1234 → "1.2k", 12345 → "12k". */
 export const formatTokens = (n: number): string =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n)

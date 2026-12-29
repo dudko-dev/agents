@@ -549,6 +549,18 @@ const Map<String, Object> catalogSrLatn = {
   'subagentTools': 'alatke: {names}',
   'subagentNoTools': 'bez alatki',
   'stopSubagent': 'Zaustavi ovog podagenta',
+  'subagentStarting': 'pokreće se',
+  'subagentStep': 'korak {place}: {step}',
+  'filesMenu': 'Još radnji sa datotekama',
+  'filesDownloadAll': 'Preuzmi sve (.zip)',
+  'filesDeleteAll': 'Izbriši sve datoteke',
+  'filesDeleteAllConfirm': 'Izbrisati sve datoteke sa ovog uređaja? To se ne može opozvati.',
+  'filesZipTooLarge':
+      'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu u ovom pregledaču. Preuzmite ih jednu po jednu.',
+  'filesZipFailed': 'Arhivu nije bilo moguće napraviti.',
+  'filesDeleteFailed': 'Brisanje nije uspelo. Pokušajte ponovo.',
+  'resizeHistory': 'Promeni širinu panela razgovora',
+  'resizeFiles': 'Promeni širinu panela datoteka',
   'contextMeter': '{used} od {budget} tokena',
   'contextTokenLimit':
       'Dostignuto je ograničenje tokena ({kind}): {used}/{cap} – asistent je stao ranije.',
@@ -664,6 +676,7 @@ const Map<String, Object> catalogSrLatn = {
   'notebookForget': 'Zaboravi',
   'notebookRevision': 'verzija {n}',
   'notebookFrom': 'iz',
+  'filesNote': 'Datoteke ostaju na ovom uređaju. Asistent može da ih čita i da pravi nove.',
 };
 
 /// The plural categories of `sr-Latn` (`Intl.PluralRules`).

@@ -234,7 +234,7 @@ test('what the model gets for a pasted text: its beginning and its path, never t
   // The sent message shows its chip; the whole text is the workspace's.
   await expect(page.locator('.awr-msg--user')).toContainText(name)
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toContainText([path])
+  await expect(page.locator(`.awr-filelist__item[data-path="${path}"]`)).toBeVisible()
 })
 
 // A 1x1 PNG: a picture the composer reads (and does not need to make smaller).

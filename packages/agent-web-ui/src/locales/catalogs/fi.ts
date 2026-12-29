@@ -528,6 +528,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'työkalut: {names}',
   subagentNoTools: 'ei työkaluja',
   stopSubagent: 'Pysäytä tämä aliagentti',
+  subagentStarting: 'käynnistyy',
+  subagentStep: 'vaihe {place}: {step}',
+  filesMenu: 'Lisää tiedostotoimintoja',
+  filesDownloadAll: 'Lataa kaikki (.zip)',
+  filesDeleteAll: 'Poista kaikki tiedostot',
+  filesDeleteAllConfirm: 'Poistetaanko kaikki tiedostot tältä laitteelta? Tätä ei voi perua.',
+  filesZipTooLarge:
+    'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle tässä selaimessa. Lataa ne yksi kerrallaan.',
+  filesZipFailed: 'Arkistoa ei voitu luoda.',
+  filesDeleteFailed: 'Poistaminen ei onnistunut. Yritä uudelleen.',
+  resizeHistory: 'Muuta keskustelupaneelin leveyttä',
+  resizeFiles: 'Muuta tiedostopaneelin leveyttä',
   contextMeter: '{used} / {budget} tokenia',
   contextTokenLimit:
     'Tokenraja ({kind}) saavutettiin ({used}/{cap}) – avustaja lopetti ennenaikaisesti.',
@@ -643,4 +655,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Unohda',
   notebookRevision: 'versio {n}',
   notebookFrom: 'lähde:',
+  filesNote: 'Tiedostot pysyvät tällä laitteella. Avustaja voi lukea niitä ja kirjoittaa uusia.',
 }

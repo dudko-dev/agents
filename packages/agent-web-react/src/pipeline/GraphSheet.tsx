@@ -3,15 +3,19 @@ import type { PipelineDefinition } from '@dudko.dev/agent-web'
 import type { AgentLabelsOverride, GraphView } from '@dudko.dev/agent-web-ui'
 import {
   autoLayout,
+  defaultPipelineLabels,
   graphForStudio,
   graphSheetLayout,
   graphVersionCanvas,
+  type PipelineLabels,
+  type PipelineLabelsOverride,
 } from '@dudko.dev/agent-web-ui/pipeline'
 import { definitionToDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { useDialogLayer } from '../components/dialog-layers.js'
 import { DownloadIcon, ExternalIcon, XIcon } from '../components/icons.js'
 import { useLabels } from '../labels.js'
 import { GraphVisits } from './GraphVisits.js'
+import { usePipelineLabels } from './labels.js'
 import { PipelineEditor, type PipelineController } from './PipelineEditor.js'
 
 export interface GraphSheetProps {
@@ -26,7 +30,10 @@ export interface GraphSheetProps {
   onOpenInStudio?: (definition: PipelineDefinition, version: number) => void
   /** "Download JSON" (default true): the shown version as a pipeline document. */
   showDownload?: boolean
-  /** The version timeline under the canvas (default true). */
+  /**
+   * The versions under the canvas (default true). They are drawn when there is something to
+   * choose or to see there: a second version, or an edit that was refused or waits.
+   */
   showTimeline?: boolean
   /** Replace the timeline. */
   renderTimeline?: (ctx: GraphTimelineContext) => ReactNode
@@ -82,6 +89,34 @@ const useNarrow = (width: number): boolean => {
   return narrow
 }
 
+/**
+ * The chat's words on the node cards, where the host has not set the pipeline's own
+ * (a `PipelineLabelsProvider` above the chat wins).
+ */
+const useCardLabels = (L: ReturnType<typeof useLabels>): PipelineLabelsOverride => {
+  const host = usePipelineLabels()
+  return useMemo(() => {
+    const over: PipelineLabelsOverride = {}
+    const own = <K extends keyof PipelineLabels>(key: K) => host[key] === defaultPipelineLabels[key]
+    if (own('entry')) over.entry = L.graphEntry
+    if (own('defaultModel')) over.defaultModel = L.graphDefaultModel
+    if (own('activityPlanning')) over.activityPlanning = L.graphPlanning
+    if (own('activityReplanning')) over.activityReplanning = L.graphReplanning
+    if (own('activityAnswering')) over.activityAnswering = L.graphAnswering
+    if (own('activityTool')) over.activityTool = L.graphUsingTool
+    if (own('skippedBy')) over.skippedBy = L.graphSkippedBy
+    if (own('nodeStatus'))
+      over.nodeStatus = {
+        idle: L.graphNotRun,
+        running: L.graphRunStatus.running,
+        done: L.graphRunStatus.done,
+        failed: L.graphRunStatus.failed,
+        skipped: L.graphNotRun,
+      }
+    return over
+  }, [host, L])
+}
+
 const fileName = (name: string): string =>
   `${name.replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'graph'}.json`
 
@@ -107,6 +142,7 @@ export const GraphSheet = ({
   renderContent,
 }: GraphSheetProps) => {
   const L = useLabels(labels)
+  const cardLabels = useCardLabels(L)
   // The node whose visits are shown (a click on its card, or `focus`), and the visit to open.
   const [shown, setShown] = useState<{ nodeId: string; visit?: number } | undefined>(focus)
   useEffect(() => {
@@ -173,6 +209,21 @@ export const GraphSheet = ({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [isTop, onClose])
+  // The version shown is in view on the strip (a phone holds two or three): scrolled sideways, the
+  // strip only.
+  const timelineRef = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const strip = timelineRef.current
+    const chip = strip?.querySelector('.awr-graph__chip.is-on')?.parentElement
+    if (!strip || !chip) return
+    const at = chip.getBoundingClientRect()
+    const box = strip.getBoundingClientRect()
+    // (The strip's own padding stays beside it.)
+    const past = at.right - (box.right - 12)
+    const before = box.left + 12 - at.left
+    if (before > 0) strip.scrollLeft -= before
+    else if (past > 0) strip.scrollLeft += past
+  }, [selected, narrow, graph.versions.length])
   if (!version || !canvas.definition || !drawn) return null
   const diff = canvas.diff
   const markOf = (id: string): string =>
@@ -203,11 +254,13 @@ export const GraphSheet = ({
   const ended = graph.run.status !== 'running' && graph.run.status !== 'idle'
   const notRun = (id: string): boolean =>
     ended && !graph.run.visits.some((v) => v.nodeId === id) && !diff?.removedNodes.includes(id)
+  // One version and no edit on the side: nothing to choose, and no strip of one card.
+  const hasChoice = graph.versions.length > 1 || graph.edits.length > 0
   const timeline = renderTimeline ? (
     renderTimeline({ graph, selected, select: setPicked })
-  ) : (
-    <ol className="awr-graph__timeline" aria-label={L.graphOpen}>
-      {graph.versions.map((v, i) => (
+  ) : hasChoice ? (
+    <ol ref={timelineRef} className="awr-graph__timeline" aria-label={L.graphOpen}>
+      {graph.versions.map((v) => (
         <li key={v.version}>
           <button
             type="button"
@@ -221,12 +274,6 @@ export const GraphSheet = ({
               {v.by === 'planner' ? L.graphByPlanner : L.graphByEditor}
               {v.trigger ? ` · ${L.graphTriggers[v.trigger]}` : ''}
             </span>
-            {/* The run, beside the newest version: never "planned" after it ended. */}
-            {i === graph.versions.length - 1 && runStatus !== undefined && (
-              <span className={`awr-graph__state awr-graph__state--${runStatus}`}>
-                {L.graphRunStatus[runStatus]}
-              </span>
-            )}
           </button>
         </li>
       ))}
@@ -244,7 +291,7 @@ export const GraphSheet = ({
         </li>
       ))}
     </ol>
-  )
+  ) : null
   const limits = version.definition.limits
   const editsUsed = graph.versions.filter((v) => v.by === 'editor').length
   const visitsUsed = graph.run.visits.length
@@ -324,9 +371,18 @@ export const GraphSheet = ({
     >
       <div className="awr-graph__panel">
         <header className="awr-graph__head">
-          <h2 className="awr-graph__title">
-            {L.graphOpen} · {L.graphVersion(version.version)}
-          </h2>
+          <div className="awr-graph__heading">
+            <h2 className="awr-graph__title">
+              {L.graphOpen}
+              {graph.versions.length > 1 ? ` · ${L.graphVersion(version.version)}` : ''}
+            </h2>
+            {/* The run's state: never "planned" after it ended. */}
+            {runStatus !== undefined && (
+              <span className={`awr-graph__state awr-graph__state--${runStatus}`} role="status">
+                {L.graphRunStatus[runStatus]}
+              </span>
+            )}
+          </div>
           <span className="awr-graph__actions">
             {onOpenInStudio && (
               <button
@@ -360,6 +416,7 @@ export const GraphSheet = ({
               value={drawn}
               onChange={() => undefined}
               controller={controller}
+              labels={cardLabels}
               readOnly
               showToolbar={false}
               showRunBar={false}

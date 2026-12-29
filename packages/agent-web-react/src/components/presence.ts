@@ -102,9 +102,13 @@ const ARMED_NOW = `${ARMED}, ${ARMED_AREA}, .is-arming`
  * animation (the stylesheet's "Motion" section: in-flow cards fold away by height) and is removed.
  * The component state is untouched: nothing of it can be clicked, read by a screen reader or found
  * by role while it leaves. No exit animation (`motion="none"`, no stylesheet): removed at once,
- * still before the paint.
+ * still before the paint. `kinds` names what leaves so (default: the chat's own parts).
  */
-export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = true): void => {
+export const useExitGhosts = (
+  root: RefObject<HTMLElement | null>,
+  enabled = true,
+  kinds: readonly string[] = EXIT_GHOST_KINDS,
+): void => {
   useEffect(() => {
     const el = root.current
     if (!enabled || !el || typeof MutationObserver === 'undefined') return
@@ -132,17 +136,17 @@ export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = tru
       }
       return ghost
     }
+    const selector = kinds.join(', ')
     const observer = new MutationObserver((records) => {
       // What came back in the same breath did not leave: a part React moved or mounted again,
       // or one that took its place (a card where a card was) - no copy of it beside the new one.
-      const kindOf = (el: Element): string =>
-        EXIT_GHOST_KINDS.find((kind) => el.matches(kind)) ?? ''
+      const kindOf = (el: Element): string => kinds.find((kind) => el.matches(kind)) ?? ''
       const added = new Set<string>()
       for (const record of records)
         record.addedNodes.forEach((node) => {
           if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
-          for (const el of [node, ...node.querySelectorAll(EXIT_GHOST_SELECTOR)])
-            if (el.matches(EXIT_GHOST_SELECTOR)) added.add(kindOf(el))
+          for (const el of [node, ...node.querySelectorAll(selector)])
+            if (el.matches(selector)) added.add(kindOf(el))
         })
       for (const record of records) {
         const parent = record.target
@@ -150,13 +154,21 @@ export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = tru
           continue
         record.removedNodes.forEach((node) => {
           if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
-          if (!node.matches(EXIT_GHOST_SELECTOR) || added.has(kindOf(node))) return
+          if (!node.matches(selector) || added.has(kindOf(node))) return
           // An MCP App's consent arms itself (`ArmedButton`: shown, uncovered and STILL): while
           // one is on the screen nothing leaves by folding - a copy would move it and keep it
           // from arming - and none of it is ever copied.
           if (node.matches(ARMED) || node.querySelector(ARMED) || parent.closest(ARMED_AREA)) return
           if (el.querySelector(ARMED_NOW)) return
+          // What has closed already takes no room: there is nothing to play.
+          if (node.querySelector(':scope > .awr-reveal.is-closed')) return
           const ghost = ghostOf(node) as HTMLElement
+          // A deleted file's preview folds away as it looks, without loading its page again.
+          if (ghost.matches('.awr-filelist__preview'))
+            for (const frame of ghost.querySelectorAll('iframe')) {
+              frame.removeAttribute('src')
+              frame.removeAttribute('srcdoc')
+            }
           const before = record.nextSibling?.parentNode === parent ? record.nextSibling : null
           parent.insertBefore(ghost, before)
           // Its height where it stood, for a card that folds away (the animation reads it), then

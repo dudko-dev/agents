@@ -589,6 +589,18 @@ const Map<String, Object> catalogRu = {
   'subagentTools': 'инструменты: {names}',
   'subagentNoTools': 'без инструментов',
   'stopSubagent': 'Остановить этого субагента',
+  'subagentStarting': 'запускается',
+  'subagentStep': 'шаг {place}: {step}',
+  'filesMenu': 'Другие действия с файлами',
+  'filesDownloadAll': 'Скачать всё (.zip)',
+  'filesDeleteAll': 'Удалить все файлы',
+  'filesDeleteAllConfirm': 'Удалить все файлы с этого устройства? Это нельзя отменить.',
+  'filesZipTooLarge':
+      'Файлы вместе занимают больше {mb} МБ: это слишком много для одного архива в этом браузере. Скачайте их по одному.',
+  'filesZipFailed': 'Не удалось создать архив.',
+  'filesDeleteFailed': 'Не удалось удалить. Попробуйте ещё раз.',
+  'resizeHistory': 'Изменить ширину панели чатов',
+  'resizeFiles': 'Изменить ширину панели файлов',
   'contextMeter': '{used} из {budget} токенов',
   'contextTokenLimit':
       'Достигнут лимит токенов ({kind}): {used}/{cap} — ассистент остановился раньше времени.',
@@ -715,6 +727,7 @@ const Map<String, Object> catalogRu = {
   'notebookForget': 'Забыть',
   'notebookRevision': 'редакция {n}',
   'notebookFrom': 'из',
+  'filesNote': 'Файлы остаются на этом устройстве. Ассистент может читать их и создавать новые.',
 };
 
 /// The plural categories of `ru` (`Intl.PluralRules`).

@@ -94,7 +94,8 @@ test('speech: generate_speech writes a WAV into the workspace and the answer pla
 
   // It is a file of the workspace like any other.
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path').filter({ hasText: '/media/' })).toHaveText(
+  await expect(page.locator('.awr-filelist__item[data-path^="/media/"]')).toHaveAttribute(
+    'data-path',
     /\/media\/speech-[\w-]+\.wav/,
   )
 })

@@ -518,6 +518,18 @@ export const catalog: AgentLabelCatalog = {
   subagentTools: 'værktøjer: {names}',
   subagentNoTools: 'ingen værktøjer',
   stopSubagent: 'Stop denne underagent',
+  subagentStarting: 'starter',
+  subagentStep: 'trin {place}: {step}',
+  filesMenu: 'Flere filhandlinger',
+  filesDownloadAll: 'Hent alle (.zip)',
+  filesDeleteAll: 'Slet alle filer',
+  filesDeleteAllConfirm: 'Slet alle filer fra denne enhed? Det kan ikke fortrydes.',
+  filesZipTooLarge:
+    'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv i denne browser. Hent dem én ad gangen.',
+  filesZipFailed: 'Arkivet kunne ikke oprettes.',
+  filesDeleteFailed: 'Det kunne ikke slettes. Prøv igen.',
+  resizeHistory: 'Skift bredden på chatpanelet',
+  resizeFiles: 'Skift bredden på filpanelet',
   contextMeter: '{used} af {budget} tokens',
   contextTokenLimit: 'Tokengrænsen ({kind}) er nået ({used}/{cap}) – assistenten stoppede før tid.',
   contextToolCallLimit:
@@ -630,4 +642,5 @@ export const catalog: AgentLabelCatalog = {
   notebookForget: 'Glem',
   notebookRevision: 'version {n}',
   notebookFrom: 'fra',
+  filesNote: 'Filerne bliver på denne enhed. Assistenten kan læse dem og skrive nye.',
 }

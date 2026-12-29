@@ -21,6 +21,11 @@ const Map<String, String> defaultLightTokens = {
   '--awr-mono': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   '--awr-sidebar-width': '240px',
   '--awr-files-width': '300px',
+  '--awr-sidebar-min-width': '200px',
+  '--awr-sidebar-max-width': '480px',
+  '--awr-files-min-width': '240px',
+  '--awr-files-max-width': '640px',
+  '--awr-chat-min-width': '360px',
   '--awr-density': '1',
   '--awr-scrim': 'rgb(15 17 21 / 0.32)',
   '--awr-card-bg': 'var(--awr-subtle)',
@@ -47,6 +52,7 @@ const Map<String, String> defaultLightTokens = {
   '--awr-motion-shift': '16px',
   '--awr-motion-sheet': '100%',
   '--awr-motion-scale': '0.97',
+  '--awr-motion-travel': '1',
 };
 
 /// What the dark scheme changes (`[data-awr-theme='dark']`).

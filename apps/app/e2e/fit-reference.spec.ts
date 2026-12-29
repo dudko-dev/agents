@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import { expect, test } from './test.ts'
+import { filePaths } from './listed.ts'
 import { savedFiles } from './saved.ts'
 import {
   connectGoogle,
@@ -102,7 +103,6 @@ const send = async (page: Page, text: string) => {
   await page.getByRole('button', { name: 'Send' }).click()
 }
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
-const rows = (page: Page) => page.locator('.awr-filelist__path')
 
 /**
  * Pictures drawn in the page and put through the Files panel's own upload (its file input), as
@@ -240,7 +240,9 @@ test('a 6000 x 4000 photo and a 5000 x 3000 screenshot of the Files panel go to 
   await start(page)
   await page.getByRole('button', { name: 'Show files' }).click()
   const hashes = await uploadDrawn(page, ['photo', 'screenshot'])
-  await expect(rows(page)).toHaveText(['/uploads/photo.jpg', '/uploads/screenshot.png'])
+  await expect
+    .poll(() => filePaths(page))
+    .toEqual(['/uploads/photo.jpg', '/uploads/screenshot.png'])
   expect(Number(hashes['/uploads/photo.jpg:size'])).toBeGreaterThan(MAX_BYTES)
   await send(page, 'Make a picture of me riding a dinosaur, like my photo')
   await expect(answer(page)).toHaveText('Here you are on a dinosaur.')
@@ -292,7 +294,7 @@ test('a portrait phone photo (stored 6000 x 4000 with EXIF orientation 6) goes u
   await start(page)
   await page.getByRole('button', { name: 'Show files' }).click()
   const hashes = await uploadDrawn(page, ['portrait'])
-  await expect(rows(page)).toHaveText(['/uploads/portrait.jpg'])
+  await expect.poll(() => filePaths(page)).toEqual(['/uploads/portrait.jpg'])
   await send(page, 'Make a picture of me riding a dinosaur')
   await expect(answer(page)).toHaveText('Here you are on a dinosaur.')
   const made = calls.filter((c) => c.model.includes('image'))
@@ -345,7 +347,7 @@ test('a 30000 x 30000 PNG header is refused before anything decodes it: no worke
     mimeType: 'image/png',
     buffer: bombPng(),
   })
-  await expect(rows(page)).toHaveText(['/uploads/huge.png'])
+  await expect.poll(() => filePaths(page)).toEqual(['/uploads/huge.png'])
   await send(page, 'Make a picture of me riding a dinosaur')
   // The answer was written from what the tool said: the reason reached the model.
   await expect(answer(page)).toHaveText('That picture is too large to use.')

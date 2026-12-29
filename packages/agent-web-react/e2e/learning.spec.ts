@@ -60,10 +60,8 @@ test('learning: a lesson is written, listed, kept in the workspace across a relo
   )
   // ...and it is a plain SKILL.md in the workspace, next to the user's files.
   await page.getByRole('button', { name: 'Show files' }).click()
-  await expect(page.locator('.awr-filelist__path')).toContainText([
-    '/skills/notes/image-format-jpg/.origin.json',
-    '/skills/notes/image-format-jpg/SKILL.md',
-  ])
+  for (const path of ['.origin.json', 'SKILL.md'].map((f) => `/skills/notes/image-format-jpg/${f}`))
+    await expect(page.locator(`.awr-filelist__item[data-path="${path}"]`)).toBeVisible()
   // The executor was told it keeps a notebook and given the tool.
   const first = calls.find((c) => c.stage === 'executor')
   expect(first?.system).toContain('You keep a notebook of lessons')
@@ -83,9 +81,7 @@ test('learning: a lesson is written, listed, kept in the workspace across a relo
   // Forgetting removes it from the notebook and from the workspace.
   await page.getByRole('button', { name: 'Forget: image-format-jpg' }).click()
   await expect(page.locator('.awr-lesson')).toHaveCount(0)
-  await expect(
-    page.locator('.awr-filelist__path').filter({ hasText: '/skills/notes/' }),
-  ).toHaveCount(0)
+  await expect(page.locator('.awr-filelist__item[data-path^="/skills/notes/"]')).toHaveCount(0)
 
   // Switched off: no notebook in the panel, none in the prompt, no tool to write one.
   await page.getByLabel('Let the agent learn').uncheck()

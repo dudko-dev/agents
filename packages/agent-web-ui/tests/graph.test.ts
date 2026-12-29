@@ -259,6 +259,23 @@ test('graph sheet layout: a long chain wraps into bands in a wide, short canvas;
   // A very wide canvas: one band.
   const row = graphSheetLayout(chain, { width: 4000, height: 300 })
   assert.equal(new Set(row.nodes.map((n) => n.position?.y)).size, 1)
+  // Four columns that read in one row stay one row: no node is left alone in a second band.
+  const four = def(
+    ['a', 'b', 'c', 'd'],
+    [
+      ['a', 'b'],
+      ['b', 'c'],
+      ['c', 'd'],
+    ],
+  )
+  const kept = graphSheetLayout(four, { width: 958, height: 600 })
+  assert.equal(new Set(kept.nodes.map((n) => n.position?.y)).size, 1)
+  // Narrower, it wraps - into two equal bands, not three columns and one.
+  const even = graphSheetLayout(four, { width: 700, height: 600 })
+  assert.deepEqual(
+    even.nodes.map((n) => n.position?.x),
+    [0, 290, 0, 290],
+  )
   // Nothing but positions changes.
   assert.deepEqual(
     wide.edges.map((e) => e.id),

@@ -107,6 +107,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
+| `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
@@ -529,10 +530,10 @@ theme. It is held to:
   over every part of the skin's own backdrop (its canvas and tints), is WCAG AA (4.5:1). A host that puts its own
   picture behind the chat (`--awr-glass-backdrop`) checks the contrast over that picture itself, or
   raises the fills.
-- **One layer of blur.** A glass surface inside another one is not blurred (a menu inside the
-  message box gets a stronger fill instead): phones pay for every blurred layer. The header and
-  the message box carry their glass on a `::before` - a `backdrop-filter` on them would become the
-  containing block of the fixed menus inside.
+- **One layer of blur.** A glass surface inside another one is not blurred (it gets a stronger
+  fill instead): phones pay for every blurred layer. The header and the message box carry their
+  glass on a `::before` - a `backdrop-filter` on them would become the containing block of the
+  fixed menus inside. Their menus lie over the transcript, so they are solid.
 - **Opaque where it should be.** Without `backdrop-filter` (`@supports`) the surfaces are solid;
   with `prefers-reduced-transparency: reduce` everything is opaque and the backdrop a plain colour;
   with `prefers-contrast: more` the same, every surface's edge drawn; with forced colours, the
