@@ -2453,7 +2453,7 @@
   opacity: 0;
   visibility: hidden;
 }
-:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-hostsettings__fold {
+[data-awr-motion='reduced'] .awr-hostsettings__fold {
   transition-property: opacity, visibility;
 }
 @media (prefers-reduced-motion: reduce) {
