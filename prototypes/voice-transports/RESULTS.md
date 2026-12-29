@@ -37,7 +37,7 @@ Where the chain's time goes, medians in ms (600 ms of silence to end the phrase 
 
 Against the stop criterion (chain's median above 2.5 s): the chain fails it with OpenAI's voice and
 passes with ElevenLabs' voice, narrowly, and only from a data centre. Google's chain was not settled:
-the chat model needed 5 to 6 s for a first token in most turns of the first run (it also answered 503 "high
+the chat model took over 5 s to a first token in five of seven turns of the first run (it also answered 503 "high
 demand"), and the free tier allows 10 synthesis requests a day per model.
 
 ## Access from the page
