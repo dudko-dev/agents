@@ -211,6 +211,14 @@ export class PortChatHistory implements ChatRecordStore {
   }
 
   /**
+   * A chat only to be looked at (the search reads every one): no mark is made of it, so reading
+   * them all pushes none of the open chats' marks out.
+   */
+  peek(id: string): Promise<ChatRecord | undefined> {
+    return this.afterWrites(async () => (await this.read(id))?.record)
+  }
+
+  /**
    * A chat and the mark of what was read, for the `ChatBase` of the window that takes it. The mark
    * is not enumerable: it is in no copy of the record, a backup's for one.
    */

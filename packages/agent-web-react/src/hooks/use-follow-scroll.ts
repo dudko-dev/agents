@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import {
   composedContains,
   deepElementFromPoint,
@@ -54,6 +54,15 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 /** How long the parts of a conversation just opened are followed, at most (ms). */
 const OPENED_SETTLE_MS = 10_000
 
+/** What `useFollowScroll` lets a view do. */
+export interface FollowScroll {
+  /**
+   * The view is about to be taken somewhere else in the transcript (a found message): it stops
+   * following the end, as if the person had moved up.
+   */
+  release: () => void
+}
+
 /**
  * Keeps a scrolling transcript where it should be while content arrives (`follow-scroll.ts` has
  * the rule):
@@ -92,7 +101,7 @@ export const useFollowScroll = (
   turn?: unknown,
   live = true,
   opened?: unknown,
-): void => {
+): FollowScroll => {
   const following = useRef(true)
   const settling = useRef(false)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -250,4 +259,12 @@ export const useFollowScroll = (
   }, [opened])
   // Every render that changed the transcript, before it is painted.
   useIsoLayoutEffect(() => settle.current())
+
+  const release = useCallback(() => {
+    following.current = false
+    settling.current = false
+    anchor.current = undefined
+    if (ref.current) last.current = measure(ref.current)
+  }, [ref])
+  return useMemo(() => ({ release }), [release])
 }

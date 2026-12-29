@@ -77,6 +77,17 @@ const between = (backend: PortBackend) => {
 }
 
 describe('PortChatHistory', () => {
+  test('peek: the record of get with no mark made for it (the search reads every chat)', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    await store.put(record(many(3)))
+    const got = await store.get('chat')
+    const peeked = await store.peek('chat')
+    assert.deepEqual(said(peeked), said(got))
+    assert.equal(typeof (got as { mark?: ChatMark }).mark, 'string')
+    assert.equal(Object.getOwnPropertyNames(peeked!).includes('mark'), false)
+    assert.equal(await store.peek('nobody'), undefined)
+  })
+
   test('saved, read back, listed newest first with the number of messages, deleted', async () => {
     const store = new PortChatHistory(createMemoryBackend())
     assert.deepEqual(await store.list(), [])
