@@ -3,6 +3,8 @@
 // events folded into the snapshot, a write tool behind the consent queue (approve / deny), a
 // question answered, Stop, steering, the undelivered follow-up and dispose.
 
+import 'dart:async';
+
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +17,37 @@ Future<void> _until(bool Function() ok, String what) async {
   while (!ok()) {
     if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
     await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
+/// A model in the test's hands: it waits on [gate], then fails or answers.
+class _Held extends LanguageModel {
+  Completer<void>? gate;
+
+  /// Only the calls whose instruction holds this wait (null: every call).
+  String? gateOn;
+  bool fails = false;
+  int calls = 0;
+
+  /// A call is at [gate].
+  bool waiting = false;
+
+  @override
+  String get provider => 'test';
+
+  @override
+  String get modelId => 'held';
+
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    calls++;
+    if (gate case final g? when gateOn == null || (options.system ?? '').contains(gateOn!)) {
+      waiting = true;
+      await g.future;
+    }
+    if (fails) throw ApiCallError(message: 'no', statusCode: 401);
+    yield const TextDeltaPart('Done.');
+    yield const FinishPart(finishReason: 'stop', usage: Usage.empty);
   }
 }
 
@@ -797,6 +830,130 @@ void main() {
       final frozen = c.value;
       c.setThinkingLevels(['low']);
       expect(identical(c.value, frozen), isTrue, reason: 'nothing after dispose');
+    });
+  });
+
+  group('the hooks of a run', () {
+    late List<String> heard;
+
+    LocalAgentController hooked(AgentConfig c, {bool broken = false}) => LocalAgentController(
+      c,
+      onEvent: (e) => e is RunStartEvent ? heard.add('event ${e.runId}') : null,
+      onRunEvent: (e, run) {
+        if (e is RunStartEvent) heard.add('run event ${run.runId} in ${run.sessionId}');
+        if (broken) throw StateError('a bad host handler');
+      },
+      onRunEnd: (run) {
+        heard.add('end ${run.runId} in ${run.sessionId}');
+        if (broken) throw StateError('a bad host handler');
+      },
+    );
+
+    setUp(() => heard = []);
+
+    Future<LocalAgentController> built(AgentConfig c, {bool broken = false}) async {
+      final controller = hooked(c, broken: broken);
+      await _until(() => controller.value.isReady, 'the agent to be built');
+      return controller;
+    }
+
+    test('each run\'s events carry its id, after onEvent; then its end', () async {
+      model.use({
+        'rules': <Object?>[],
+        'fallback': {'text': 'Hello.'},
+      });
+      final c = await built(config());
+      final s = c.value.sessionId;
+      final first = (await c.run('One.'))!.runId;
+      final second = (await c.run('Two.'))!.runId;
+      expect(first, isNot(second));
+      expect(heard, [
+        'event $first',
+        'run event $first in $s',
+        'end $first in $s',
+        'event $second',
+        'run event $second in $s',
+        'end $second in $s',
+      ]);
+      c.dispose();
+    });
+
+    test('handlers that throw leave the run and the other handlers alone', () async {
+      model.use({
+        'rules': <Object?>[],
+        'fallback': {'text': 'Hello.'},
+      });
+      final c = await built(config(), broken: true);
+      final result = await c.run('One.');
+      expect(result?.finalText, 'Hello.');
+      expect(c.value.status, 'ready');
+      expect(heard.last, 'end ${result!.runId} in ${c.value.sessionId}');
+      c.dispose();
+    });
+
+    test('a run that failed ends too, and one that was stopped', () async {
+      final held = _Held()..fails = true;
+      final c = await built(AgentConfig(model: held, planning: false, synthesize: false));
+      await c.run('Fail.');
+      expect(c.value.messages.last.content, 'Error: no');
+      expect(heard.where((h) => h.startsWith('end ')), hasLength(1));
+      heard.clear();
+      held
+        ..fails = false
+        ..gate = Completer<void>();
+      final before = held.calls;
+      final run = c.run('Wait.');
+      await _until(() => held.calls > before, 'the call');
+      expect(heard.where((h) => h.startsWith('end ')), isEmpty);
+      c.stop();
+      held.gate!.complete();
+      expect((await run.timeout(const Duration(seconds: 20)))?.stopped, isTrue);
+      expect(heard.where((h) => h.startsWith('end ')), hasLength(1));
+      c.dispose();
+    });
+
+    test(
+      'a run of a chat that was left, and of a controller disposed, ends for the host',
+      () async {
+        model.use({
+          'rules': <Object?>[],
+          'fallback': {'text': 'Too late.', 'hold': true},
+        });
+        final c = await built(config());
+        final old = c.value.sessionId;
+        var run = c.run('A question.');
+        await model.waitForRequests(1);
+        c.loadChat('other', messages: const []);
+        await run.timeout(const Duration(seconds: 20));
+        expect(heard.last, endsWith(' in $old'));
+        expect(heard.last, startsWith('end '));
+        heard.clear();
+        run = c.run('Another.');
+        await model.waitForRequests(2);
+        c.dispose();
+        await run.timeout(const Duration(seconds: 20));
+        model.release();
+        expect(heard.last, 'end ${heard.first.split(' ')[1]} in other');
+      },
+    );
+
+    test('a run ends before the follow-up it starts begins', () async {
+      final held = _Held()
+        ..gate = Completer<void>()
+        ..gateOn = 'SYNTHESIZER';
+      final c = await built(AgentConfig(model: held, planning: false, synthesize: true));
+      final run = c.run('One.');
+      await _until(() => held.waiting, 'the final answer to be asked for');
+      // Said while the final answer is written: the run never shows it to the model.
+      expect(c.send('and then this'), isTrue);
+      held.gate!.complete();
+      await run.timeout(const Duration(seconds: 20));
+      await _until(() => heard.where((h) => h.startsWith('end ')).length == 2, 'the follow-up');
+      final kinds = [for (final h in heard) h.split(' in ').first];
+      final first = kinds.first.split(' ').last;
+      final next = kinds.indexWhere((h) => h.startsWith('event ') && h != 'event $first');
+      expect(next, greaterThan(kinds.indexOf('end $first')));
+      c.dispose();
     });
   });
 }

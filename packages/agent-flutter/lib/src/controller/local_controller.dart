@@ -36,12 +36,26 @@ ToolApprovalMode _modeOfWire(String wire) => ToolApprovalMode.values.firstWhere(
   orElse: () => ToolApprovalMode.autopilot,
 );
 
+/// Which run of a controller an event or an end is of.
+class AgentRunInfo {
+  const AgentRunInfo({required this.runId, required this.sessionId});
+
+  /// The run's id (`run.start`'s `runId`). A resume keeps the id of the run it continues.
+  final String runId;
+
+  /// The session the run was started in: the chat, shown or not. (A resumed run writes the
+  /// session of its checkpoint.)
+  final String sessionId;
+}
+
 /// An agent on this device, as a controller. Built at once (unless [autoStart] is false);
 /// [update] takes a new config and builds again.
 class LocalAgentController extends AgentController {
   LocalAgentController(
     AgentConfig config, {
     this.onEvent,
+    this.onRunEvent,
+    this.onRunEnd,
     this.pageContext,
     this.maxEvents,
     this.autoStart = true,
@@ -80,6 +94,13 @@ class LocalAgentController extends AgentController {
 
   /// Every event, after the reducer folded it.
   final void Function(AgentEvent event)? onEvent;
+
+  /// The events of the runs this controller starts, each with the run it is of; after [onEvent].
+  final void Function(AgentEvent event, AgentRunInfo run)? onRunEvent;
+
+  /// A run this controller started is over, however it ended: the place to drop what the host
+  /// keeps for that run. Called before a follow-up of the same run begins.
+  final void Function(AgentRunInfo run)? onRunEnd;
 
   /// What the person is looking at right now - the screen's title, route, the selected item, a
   /// form's values: a flat map of strings, numbers and booleans (the core's page context,
@@ -317,6 +338,7 @@ class LocalAgentController extends AgentController {
         (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
     // Named before it begins, so that a chat saved while it waits already says whose turn it is.
     final runId = resumeFromRunId == null ? newUuid() : null;
+    final info = AgentRunInfo(runId: resumeFromRunId ?? runId!, sessionId: mine.session);
     if (shownAtAll) {
       apply(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
     }
@@ -353,6 +375,11 @@ class LocalAgentController extends AgentController {
             } catch (_) {
               // a bad host handler must not break the run
             }
+            try {
+              onRunEvent?.call(event, info);
+            } catch (_) {
+              // a bad host handler must not break the run
+            }
           },
         ),
       );
@@ -384,6 +411,11 @@ class LocalAgentController extends AgentController {
       _questionQueue.cancel();
       apply(StatusAction(_buildStatus.status, _buildStatus.error));
       _lives.remove(mine);
+      try {
+        onRunEnd?.call(info);
+      } catch (_) {
+        // a bad host handler must not break the run
+      }
       final gone = view != _view;
       // Stopped while it waited for the session: what the user sent goes back to them.
       if ((stopped || gone) && !began && shownAtAll && shownGoal.trim().isNotEmpty) {

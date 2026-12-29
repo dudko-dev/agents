@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
+  run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
+  end, however it ended, before a follow-up begins.
 - **The agent sets up its own app** (`createHostSettings` of the Dart core,
   `package:dudko_agent/host_settings.dart`; needs the core release that has it). A call that would
   change the app is asked on a card of its own (`ChangeConsentCard`: the host's words, what it is
