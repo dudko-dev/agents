@@ -231,6 +231,8 @@ void main() {
           tester.widget<Text>(find.byKey(const ValueKey('self-settings-state'))).data!;
       await tester.ensureVisible(line);
       expect(state(), 'On');
+      final go = tester.getSize(find.byKey(const ValueKey('self-settings-go')));
+      expect(go.height, greaterThanOrEqualTo(40), reason: 'a target for a finger');
       await tap(tester, find.byKey(const ValueKey('self-settings-go')));
       expect(find.byKey(const ValueKey('host-settings')), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('host-settings-switch')));

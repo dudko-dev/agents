@@ -14,6 +14,9 @@
 - `McpServers` keeps the names `app_settings`, `get_app_settings`, `set_app_setting` and
   `run_app_action` for the app (`isReservedServerName`, whatever the case or the separators): a new
   server is not given one; a saved one keeps the name it has.
+- A skin changed under an open chat (the host's `skin` or `theme`, to or from `glass`) keeps what
+  is in it: the typed words, the transcript's place and what is open. The chat was built anew
+  before.
 
 ## 0.7.6
 
