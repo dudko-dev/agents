@@ -1027,14 +1027,22 @@ mod openings {
         use std::os::unix::fs::MetadataExt;
 
         let (dir, path) = made();
-        let inode = format!(":{}", std::fs::metadata(&path).unwrap().ino());
-        let pid = std::process::id().to_string();
+        let file = std::fs::metadata(&path).unwrap();
+        // By descriptor: `/proc/locks` is read in parts, and a lock let go meanwhile on any file
+        // can hide one that is held.
         let locked = || {
-            std::fs::read_to_string("/proc/locks")
+            std::fs::read_dir("/proc/self/fd")
                 .unwrap()
-                .lines()
-                .map(|line| line.split_whitespace().collect::<Vec<_>>())
-                .any(|f| f.len() > 5 && f[4] == pid && f[5].ends_with(&inode))
+                .flatten()
+                .filter(|fd| {
+                    std::fs::metadata(fd.path())
+                        .is_ok_and(|open| (open.dev(), open.ino()) == (file.dev(), file.ino()))
+                })
+                .filter_map(|fd| {
+                    let info = Path::new("/proc/self/fdinfo").join(fd.file_name());
+                    std::fs::read_to_string(info).ok()
+                })
+                .any(|info| info.lines().any(|line| line.starts_with("lock:")))
         };
         let opening = OPENINGS.read().unwrap();
         let read = {
