@@ -1,5 +1,11 @@
 // ── Hooks ────────────────────────────────────────────────────────────────────
 export { useAgent } from './hooks/use-agent.js'
+export type {
+  ApprovalChange,
+  HostChangeInfo,
+  HostChangeState,
+  HostSettingsHandle,
+} from '@dudko.dev/agent-web-ui'
 export { useRemoteAgent } from './hooks/use-remote-agent.js'
 export type {
   RemoteAgentHeaders,
@@ -297,6 +303,13 @@ export { LearnedSkills } from './components/LearnedSkills.js'
 export type { LearnedSkillsProps } from './components/LearnedSkills.js'
 export { MemoryCard } from './components/MemoryCard.js'
 export type { MemoryCardProps } from './components/MemoryCard.js'
+export {
+  HostAddress,
+  HostChangeNote,
+  HostSettingsCard,
+  hostValueText,
+} from './components/HostSettings.js'
+export type { HostChangeNoteProps, HostSettingsCardProps } from './components/HostSettings.js'
 export { FilesPanel } from './components/FilesPanel.js'
 export type { FilesPanelProps } from './components/FilesPanel.js'
 export { Composer } from './components/Composer.js'

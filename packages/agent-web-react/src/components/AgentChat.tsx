@@ -1,5 +1,5 @@
 import type { AgentLabels, PageContextOptions, ThinkingChoice } from '@dudko.dev/agent-web-ui'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
@@ -34,7 +34,7 @@ import {
   type McpAppsConnectionLike,
 } from '../hooks/use-mcp-app-host.js'
 import type { McpAppSandboxOptions } from '@dudko.dev/agent-web-ui/mcp-app'
-import type { AppView, ChatMessage, GraphView } from '@dudko.dev/agent-web-ui'
+import type { AppView, ChatMessage, GraphView, HostSettingsHandle } from '@dudko.dev/agent-web-ui'
 import { AppRequestPrompt } from './AppRequestPrompt.js'
 import { McpAppFrame, McpAppLine } from './McpAppFrame.js'
 import {
@@ -52,6 +52,7 @@ import { ChatHistoryList, type ChatHistoryListProps } from './ChatHistoryList.js
 import { ContextMeter } from './ContextMeter.js'
 import { ElicitationPrompt, type ElicitationPromptProps } from './ElicitationPrompt.js'
 import { FilesPanel, type FilesPanelProps } from './FilesPanel.js'
+import { HostChangeNote } from './HostSettings.js'
 import { AlertIcon, FileIcon, HistoryIcon, XIcon } from './icons.js'
 import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { MessageList, type MessageListProps } from './MessageList.js'
@@ -342,8 +343,16 @@ export interface AgentChatProps {
   renderToolCall?: RenderToolCall
   /** A tool call as a card in the answer, outside the activity (`<MemoryCard>`; see `MessageList`). */
   renderToolCard?: MessageListProps['renderToolCard']
-  /** Draw the tool cards (default true; needs `renderToolCard`). */
+  /** Draw the tool cards (default true; needs `renderToolCard` or `hostSettings`). */
   showToolCards?: boolean
+  /**
+   * What the assistant may change of the app (`createHostSettings`; add its `tools` to the agent
+   * yourself). Each change made is then a line under the answer with what changed and "Undo"
+   * (`<HostChangeNote>`). The consent card needs no prop: it comes with the request.
+   */
+  hostSettings?: HostSettingsHandle
+  /** Draw those lines (default true; needs `hostSettings`). */
+  showHostChanges?: boolean
   /** A node of the subagent tree. */
   renderSubagent?: RenderSubagent
   /** A generated image / audio file. */
@@ -673,8 +682,10 @@ const AgentChatInner = ({
   renderAttachment,
   readAloud,
   renderToolCall,
-  renderToolCard,
+  renderToolCard: hostToolCard,
   showToolCards = true,
+  hostSettings,
+  showHostChanges = true,
   renderSubagent,
   renderMedia,
   renderFile,
@@ -720,6 +731,17 @@ const AgentChatInner = ({
     )
   }
   const L = useLabels()
+  // A change of the app the assistant made gets its line (and "Undo") under the answer; a card
+  // the host draws for the same call wins.
+  const renderToolCard = useMemo<MessageListProps['renderToolCard']>(() => {
+    if (!hostSettings || !showHostChanges) return hostToolCard
+    return (call, message) => {
+      const own = hostToolCard?.(call, message)
+      if (own !== null && own !== undefined && own !== false) return own
+      const change = hostSettings.changeOf(call.name, call.output)
+      return change ? <HostChangeNote change={change} hostSettings={hostSettings} /> : null
+    }
+  }, [hostToolCard, hostSettings, showHostChanges])
   const thinkingChip = thinkingChipOf(agent, L)
   const graphButtons = Boolean(renderGraph) && showGraph
   const graphShown: { graph: GraphView; message?: ChatMessage } | undefined = !graphOf

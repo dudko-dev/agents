@@ -1310,6 +1310,26 @@ const pt: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: o que lê não é enviado para lado nenhum por causa disso. Responde às perguntas fechadas do agente só quando tem certeza, e deixa o resto ao modelo do chat. O seu ambiente de execução ({runtime}) vem deste site.',
   'od.deleteAskDecisions':
     'Eliminar {model} ({size}) deste dispositivo? As decisões neste dispositivo param até o voltar a transferir.',
+  'self.chatModel': 'Modelo da conversa',
+  'self.roleModel': 'Modelo: {role}',
+  'self.skill': 'Competência: {name}',
+  'self.connectMcp': 'Ligar um servidor MCP',
+  'self.connectMcpText':
+    'Adiciona um servidor pelo endereço. A chave ou o início de sessão são introduzidos por si, na aplicação.',
+  'self.connectMcpNote':
+    'Ligue apenas um servidor em que confia: o que ele responde chega ao modelo.',
+  'self.serverOff': 'Desligar um servidor MCP',
+  'self.serverOffText':
+    'O servidor continua na lista; o assistente deixa de receber as ferramentas dele.',
+  'self.server': 'Servidor',
+  'self.connectProvider': 'Abrir o formulário para ligar um fornecedor',
+  'self.connectProviderText': 'A chave é escrita por si aí; o assistente nunca a vê.',
+  'self.provider': 'Fornecedor',
+  'self.openSettings': 'Abrir uma página das Definições',
+  'self.openSettingsText': 'Mostra a página; por si só não altera nada.',
+  'self.page': 'Página',
+  'self.toolsWhere':
+    'Vê cada alteração antes de ser feita. Configura-se no separador «Servidores MCP», em «Definições da aplicação».',
 }
 
 export default pt

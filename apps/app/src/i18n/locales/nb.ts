@@ -1282,6 +1282,25 @@ const nb: Catalog = {
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: det den leser, sendes ingen steder for den. Den svarer på agentens lukkede spørsmål bare når den er sikker, og overlater resten til chattens modell. Kjøretidsmiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.deleteAskDecisions':
     'Slette {model} ({size}) fra denne enheten? Beslutninger på denne enheten stopper til du laster den ned igjen.',
+  'self.chatModel': 'Chatmodell',
+  'self.roleModel': 'Modell: {role}',
+  'self.skill': 'Ferdighet: {name}',
+  'self.connectMcp': 'Koble til en MCP-server',
+  'self.connectMcpText':
+    'Legger til en server etter adressen. Nøkkel eller innlogging skriver du selv inn i appen.',
+  'self.connectMcpNote': 'Koble bare til en server du stoler på: det den svarer, går til modellen.',
+  'self.serverOff': 'Slå av en MCP-server',
+  'self.serverOffText':
+    'Serveren blir stående i listen; assistenten får ikke lenger verktøyene dens.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Åpne skjemaet for å koble til en leverandør',
+  'self.connectProviderText': 'Nøkkelen skriver du selv inn der; assistenten ser den aldri.',
+  'self.provider': 'Leverandør',
+  'self.openSettings': 'Åpne en side i innstillingene',
+  'self.openSettingsText': 'Viser siden; endrer ingenting av seg selv.',
+  'self.page': 'Side',
+  'self.toolsWhere':
+    'Du ser hver endring før den gjøres. Settes opp på fanen «MCP-servere», under «Appinnstillinger».',
 }
 
 export default nb

@@ -1300,6 +1300,26 @@ const hu: Catalog = {
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: amit olvas, azt emiatt sehova sem küldi el. Az ügynök zárt kérdéseire csak akkor válaszol, ha biztos, a többit a csevegés modelljére hagyja. Futtatókörnyezete ({runtime}) erről az oldalról érkezik.',
   'od.deleteAskDecisions':
     'Törli a(z) {model} ({size}) modellt erről az eszközről? Az ezen az eszközön hozott döntések leállnak, amíg újra le nem tölti.',
+  'self.chatModel': 'Csevegés modellje',
+  'self.roleModel': 'Modell: {role}',
+  'self.skill': 'Készség: {name}',
+  'self.connectMcp': 'MCP-kiszolgáló csatlakoztatása',
+  'self.connectMcpText':
+    'A címe alapján vesz fel egy kiszolgálót. A kulcsot vagy a bejelentkezést Ön adja meg, az alkalmazásban.',
+  'self.connectMcpNote':
+    'Csak megbízható kiszolgálót csatlakoztasson: amit válaszol, a modellhez kerül.',
+  'self.serverOff': 'MCP-kiszolgáló kikapcsolása',
+  'self.serverOffText':
+    'A kiszolgáló a listán marad; az asszisztens többé nem kapja meg az eszközeit.',
+  'self.server': 'Kiszolgáló',
+  'self.connectProvider': 'A szolgáltató csatlakoztatási űrlapjának megnyitása',
+  'self.connectProviderText': 'A kulcsot ott Ön írja be; az asszisztens sosem látja.',
+  'self.provider': 'Szolgáltató',
+  'self.openSettings': 'Egy beállítási oldal megnyitása',
+  'self.openSettingsText': 'Megmutatja az oldalt; magától semmit sem módosít.',
+  'self.page': 'Oldal',
+  'self.toolsWhere':
+    'Minden módosítást lát, mielőtt megtörténik. Az „MCP-kiszolgálók” lapon, az „Alkalmazásbeállítások” alatt állítható.',
 }
 
 export default hu

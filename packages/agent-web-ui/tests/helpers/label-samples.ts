@@ -58,6 +58,7 @@ const TEXT_KEYS = [
   'chatUnsavedElsewhere',
   'chatNotDeleted',
   'chatNotForgotten',
+  'hostSettingsPermission',
   'chatCopiedFile',
   'elicitationLead',
   'elicitationLeadHelper',

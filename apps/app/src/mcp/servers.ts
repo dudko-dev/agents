@@ -106,10 +106,25 @@ export const checkServerUrl = (input: string): { url: string } | { problem: McpP
 }
 
 /**
+ * The names the app keeps for its built-in card ("App settings") and its tools: no server of the
+ * person's is given one, whatever the case or the separators.
+ */
+const RESERVED_NAMES = new Set(['appsettings', 'getappsettings', 'setappsetting', 'runappaction'])
+export const isReservedServerName = (name: string): boolean =>
+  RESERVED_NAMES.has(name.toLowerCase().replace(/[^a-z0-9]/g, ''))
+
+/**
  * A name for a server, from what was typed or from its host: letters, digits, `_` and `-` (what
  * every provider takes in a tool's name, which the server's name starts), and not one taken.
+ * `reserve`: for a name being made, not one of the app's own either (`isReservedServerName`);
+ * without it a name already stored is only checked for its form.
  */
-export const serverNameOf = (typed: string, url: string, taken: readonly string[]): string => {
+export const serverNameOf = (
+  typed: string,
+  url: string,
+  taken: readonly string[],
+  reserve = false,
+): string => {
   const host = (() => {
     try {
       return new URL(url).hostname.replace(/^(www|mcp|api)\./, '').split('.')[0]
@@ -126,11 +141,12 @@ export const serverNameOf = (typed: string, url: string, taken: readonly string[
       .slice(0, MCP_LIMITS.maxNameChars)
       .replace(/[_-]+$/, '')
   const base = clean(typed) || clean(host) || 'server'
-  if (!taken.includes(base)) return base
+  const used = (name: string) => taken.includes(name) || (reserve && isReservedServerName(name))
+  if (!used(base)) return base
   for (let n = 2; ; n++) {
     // A cut that ends at `_` would give `__`, which parts a server's name from its tool's.
     const name = `${base.slice(0, MCP_LIMITS.maxNameChars - 3).replace(/_+$/, '')}_${n}`
-    if (!taken.includes(name)) return name
+    if (!used(name)) return name
   }
 }
 
@@ -407,6 +423,7 @@ export const newServer = (
       input.name,
       checked.url,
       existing.map((r) => r.name),
+      true,
     ),
     url: checked.url,
     auth: input.auth,

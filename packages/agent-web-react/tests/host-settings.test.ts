@@ -1,0 +1,154 @@
+// A change of the app (`createHostSettings` of the core): the consent card, the line under the
+// answer and the "App settings" card - text only, never markup, and never an "Always allow".
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import {
+  agentStateReducer,
+  createInitialAgentState,
+  HostChangeNote,
+  HostSettingsCard,
+  ToolApprovalPrompt,
+  type ApprovalView,
+  type HostSettingsHandle,
+} from '../dist/index.js'
+
+const approval = (patch: Partial<ApprovalView>): ApprovalView => ({
+  id: 'a1',
+  name: 'set_app_setting',
+  input: { setting: 'web_search', value: 'on' },
+  readOnly: false,
+  status: 'pending',
+  ...patch,
+})
+
+const card = (a: ApprovalView) =>
+  renderToStaticMarkup(
+    createElement(ToolApprovalPrompt, {
+      approvals: [a],
+      onApprove: () => {},
+      onDeny: () => {},
+      // Even a host that offers it everywhere does not get it here.
+      allowRemember: () => true,
+    }),
+  )
+
+test('a change card: the host words for now and next, no raw input, no "Always allow"', () => {
+  const html = card(
+    approval({
+      change: {
+        kind: 'setting',
+        id: 'web_search',
+        label: 'Web <search>',
+        from: { value: false },
+        to: { value: true },
+        note: 'Searching costs money',
+      },
+    }),
+  )
+  assert.match(html, /The assistant wants to change a setting/)
+  assert.match(html, /Web &lt;search&gt;/)
+  assert.match(html, /data-change-from="true">Off</)
+  assert.match(html, /data-change-to="true"><strong>On</)
+  assert.match(html, /Searching costs money/)
+  assert.match(html, />Allow once</)
+  assert.match(html, />Deny</)
+  assert.ok(!html.includes('Always'), html)
+  assert.ok(!html.includes('set_app_setting'), 'the tool name is not the person’s word')
+  assert.ok(!html.includes('&quot;setting&quot;'), 'nor the raw input')
+})
+
+test('a change card of an action: the address in full, its host marked', () => {
+  const html = card(
+    approval({
+      change: {
+        kind: 'action',
+        id: 'connect_server',
+        label: 'Connect an MCP server',
+        url: 'https://xn--pypal-4ve.example/mcp?x=1',
+        lines: [{ label: 'Name', value: 'pay' }],
+      },
+    }),
+  )
+  assert.match(html, /The assistant wants to do this in the app/)
+  assert.match(html, /https:\/\/<strong class="awr-change__host">xn--pypal-4ve\.example<\/strong>/)
+  assert.match(html, /\/mcp\?x=1</)
+  assert.match(html, /<dt>Name<\/dt><dd>pay<\/dd>/)
+})
+
+test('the reducer keeps a whole change and drops half of one', () => {
+  const event = {
+    type: 'tool.approval-requested' as const,
+    id: 'a1',
+    name: 'set_app_setting',
+    input: {},
+    readOnly: false,
+  }
+  const reduce = (change: unknown) =>
+    agentStateReducer(createInitialAgentState(), {
+      type: 'event',
+      event: { ...event, change } as never,
+      at: 1,
+    } as never)
+  const whole = { kind: 'setting', id: 'theme', label: 'Appearance' }
+  const kept = reduce(whole).approvals[0]
+  assert.deepEqual(kept?.change, whole)
+  assert.equal(reduce({ kind: 'setting', id: 'theme' }).approvals[0]?.change, undefined)
+})
+
+const settings: HostSettingsHandle = {
+  entries: [
+    { name: 'get_app_settings', changes: false },
+    { name: 'set_app_setting', changes: true },
+    { name: 'connect_server', changes: true, label: 'Connect a server', description: 'By address' },
+  ],
+  changeOf: () => undefined,
+  changeState: async () => 'applied',
+  undo: async () => 'undone',
+}
+
+test('the settings card: each tool "Ask every time" or "Off", never "Allow"', () => {
+  const render = (enabled: boolean, off: string[] = []) =>
+    renderToStaticMarkup(
+      createElement(HostSettingsCard, {
+        entries: settings.entries,
+        enabled,
+        onEnabledChange: () => {},
+        off,
+        onOffChange: () => {},
+      }),
+    )
+  const html = render(true, ['connect_server'])
+  assert.match(html, /App settings/)
+  assert.match(html, /role="switch"/)
+  assert.equal(html.match(/<select/g)?.length, 3)
+  assert.match(html, /Reads only/)
+  assert.equal(html.match(/>Ask every time</g)?.length, 2)
+  assert.match(html, /data-tool="connect_server"[\s\S]*value="off" selected=""/)
+  assert.ok(!/>Allow|>Always/.test(html), html)
+  assert.match(render(false), /<div class="awr-hostsettings__fold" hidden="">/, 'off: hidden')
+  assert.match(html, /<div class="awr-hostsettings__fold">/)
+})
+
+test('the line under an answer: what changed, as text', () => {
+  const html = renderToStaticMarkup(
+    createElement(HostChangeNote, {
+      hostSettings: settings,
+      change: {
+        changed: true,
+        kind: 'setting',
+        id: 'theme',
+        label: 'Appearance',
+        from: { value: 'light', text: 'Light' },
+        to: { value: 'dark', text: '<img>' },
+        undoable: true,
+      },
+    }),
+  )
+  assert.match(html, /Setting changed/)
+  assert.match(html, /Light → &lt;img&gt;/)
+  // How it stands is read from the host after the first draw: no button before that.
+  assert.match(html, /data-state="loading"/)
+  assert.ok(!html.includes('<button'))
+})

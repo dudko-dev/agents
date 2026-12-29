@@ -416,3 +416,71 @@ test('a phone (390 px): the backup section and both dialogs fit, every control a
   const scrollable = await restoreDialog(page).evaluate((d) => d.scrollWidth - d.clientWidth)
   expect(scrollable).toBe(0)
 })
+
+test('the first listing after a restore fails: the models come by themselves, without a reload', async ({
+  page,
+}) => {
+  const { calls, listing } = await mockGemini(page, script)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await openSettings(page, 'App and data')
+  const file = await backUp(page, PASS)
+  await deleteEverything(page)
+  await page.getByRole('button', { name: 'Restore from a backup' }).click()
+  await pick(page, file)
+  const dialog = restoreDialog(page)
+  await dialog.getByLabel("The backup's passphrase").fill(PASS)
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
+  // The network is away while the app starts again (this used to leave the chat without models
+  // until the next reload).
+  let refused = 0
+  await page.route(/\/v1beta\/models(\?.*)?$/, (route) =>
+    refused++ < 1 ? route.abort() : route.fallback(),
+  )
+  const before = listing.requests
+  await dialog.getByRole('button', { name: 'Restart the app' }).click()
+  await expect(page.getByRole('button', { name: /Google AI · Auto/ })).toBeVisible()
+  expect(refused).toBeGreaterThan(1)
+  expect(listing.requests).toBeGreaterThan(before)
+  await expect(page.getByTestId('unread-models')).toHaveCount(0)
+  await send(page, 'Still there?')
+  await expect(answer(page)).toHaveText('Noted.')
+  expect(calls.at(-1)!.key).toBe(KEY)
+})
+
+test('a restored key that the provider refuses: the chat says so, with a button that reads again', async ({
+  page,
+}) => {
+  await mockGemini(page, script)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await openSettings(page, 'App and data')
+  const file = await backUp(page, PASS)
+  await deleteEverything(page)
+  await page.getByRole('button', { name: 'Restore from a backup' }).click()
+  await pick(page, file)
+  const dialog = restoreDialog(page)
+  await dialog.getByLabel("The backup's passphrase").fill(PASS)
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  let refusing = true
+  await page.route(/\/v1beta\/models(\?.*)?$/, (route) =>
+    refusing
+      ? route.fulfill({
+          status: 401,
+          headers: { 'access-control-allow-origin': '*' },
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 401, message: 'API key expired' } }),
+        })
+      : route.fallback(),
+  )
+  await dialog.getByRole('button', { name: 'Restart the app' }).click()
+  const note = page.getByTestId('unread-models')
+  await expect(note).toContainText('Google AI')
+  refusing = false
+  await note.getByRole('button', { name: 'Refresh the list' }).click()
+  await expect(note).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Google AI · Auto/ })).toBeVisible()
+})

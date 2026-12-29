@@ -18,6 +18,12 @@ const base = (size = 16) => ({
   'aria-hidden': true,
 })
 
+export const SlidersIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+  </svg>
+)
+
 export const SendIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M22 2 11 13" />

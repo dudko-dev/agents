@@ -4,6 +4,7 @@ import type {
   AppView,
   WrittenFileView,
   AgentUiState,
+  ApprovalChange,
   ApprovalView,
   ElicitationView,
   GraphView,
@@ -248,6 +249,17 @@ const patchStep = (steps: StepView[], id: string, fn: (s: StepView) => StepView)
 /** A tool's summary of a call (the core's `summary`): text, capped - shown as plain text. */
 const summaryOf = (summary: unknown): { summary?: string } =>
   typeof summary === 'string' && summary.trim() ? { summary: summary.slice(0, 4000) } : {}
+
+/** A change of the app a request is about (the core's `change`): only one that is whole. */
+const changeOf = (event: object): { change?: ApprovalChange } => {
+  const c = (event as { change?: Partial<ApprovalChange> }).change
+  const whole =
+    !!c &&
+    (c.kind === 'setting' || c.kind === 'action') &&
+    typeof c.id === 'string' &&
+    typeof c.label === 'string'
+  return whole ? { change: c as ApprovalChange } : {}
+}
 
 const withoutSkillBody = (a: ApprovalView): ApprovalView => {
   if (!a.skill || a.skill.body === undefined) return a
@@ -1674,6 +1686,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.skill ? { skill: event.skill } : {}),
             ...(event.rule ? { rule: event.rule } : {}),
             ...summaryOf(event.summary),
+            ...changeOf(event),
             // Asked in the tab that runs the tool: shown here, answered there.
             ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',

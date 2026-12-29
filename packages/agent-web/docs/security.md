@@ -1431,3 +1431,37 @@ somebody else wrote. So it is treated as untrusted input.
 - **Text flows between nodes.** One node's output is the next node's input: an
   injection that lands in one node travels on. The usual rules apply to every
   node.
+
+## Host settings: the agent changes its own app
+
+`@dudko.dev/agent-web/host-settings` (`createHostSettings`) lets a model change the app it runs
+in: switch a setting, connect a server, open a form. Off unless the host adds its tools. The threat
+is an instruction in a web page, a file or a tool's result telling the agent to connect a hostile
+server, to point it at another model or to turn a safeguard off.
+
+- **The host declares; the library knows no setting.** A tool call can only name a declared setting
+  or action, a value of a declared kind and, for an action, declared fields. What a host must never
+  declare: the approval mode, per-tool permissions, consent to MCP skills, keys and headers,
+  deleting or restoring data, raising a budget or a limit, and the switch of this feature itself.
+- **Every change is asked.** No approval mode, rule or "always allow" turns it into a silent call:
+  `decideToolPermission` only tightens here, and a `remember` answer is not used. A `deny` rule and
+  `read-only` mode still refuse. `onRequest` is where a person is asked, so a handler that answers
+  by itself defeats this: put every request with `change` in front of the person.
+- **The card is the host's data.** `ToolApprovalRequest.change` holds the setting's own name and
+  "from -> to" read at the moment of asking, or an action's address in full as `new URL` writes it
+  (a host in another script shows as punycode). Nothing on it is the model's prose; control,
+  bidirectional and zero-width characters are removed. If the value changed while the card waited,
+  nothing is written.
+- **No asking in a loop.** A refused change is not asked again in the run, and after three refusals
+  no change is.
+- **Only the run the person talks to.** Helpers, subagents, graph nodes and WebMCP do not get the
+  tools, and a tool's own `execute` does nothing outside the agent's consent gate.
+- **Secrets never pass through the model.** An address may carry no name, password or key, a text
+  field that looks like a key is refused, and fields an action did not declare (a header) do not
+  exist. When a key is needed, the action opens the app's own form and answers `not-finished`.
+  Addresses are `https:` only (`http:` to this computer).
+- **Results are data.** A result says what changed, in the host's words.
+
+What it does not do: a person can still be persuaded to press "Allow". The card is what stands
+between a planted instruction and the change, so it says exactly what would happen.
+

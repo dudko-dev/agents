@@ -15,7 +15,7 @@ import type { McpSkillConsentView } from './mcp/skills.js'
 import type { PipelineDefinition, PipelineEvent } from './pipeline/engine.js'
 import type { GraphEditTrigger, IGraphEditOp, IGraphPlan } from './agent/orchestrator-shared.js'
 import type { SessionHolder } from './sync/session.js'
-import type { ToolApprovalApp } from './tools/approval.js'
+import type { ToolApprovalApp, ToolChangeView } from './tools/approval.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
 import type { IReferenceUse } from './tools/media-shared.js'
 
@@ -272,6 +272,11 @@ type AgentEventBody =
       rule?: string
       /** The tool's own words about the call, for the card (see `ToolApprovalRequest.summary`). */
       summary?: string
+      /**
+       * Set when the call would change the app itself: what and how, from the host's data (see
+       * `ToolApprovalRequest.change`). Asked every time.
+       */
+      change?: ToolChangeView
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {

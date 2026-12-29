@@ -262,6 +262,39 @@ export interface AgentLabels {
   deleteChat: string
   messagesCount: (n: number) => string
 
+  // ── a change of the app the assistant asks for (`ApprovalView.change`) ─────
+  approvalLeadSetting: string
+  approvalLeadAction: string
+  /** Before a setting's current value and its new one. */
+  changeNow: string
+  changeNext: string
+  changeAddress: string
+  /** A setting that is on or off. */
+  valueOn: string
+  valueOff: string
+
+  // ── the change made, under the answer (with `memoryUndo` / `memoryUndone`) ──
+  changeMade: string
+  changeDone: string
+  /** Something else changed it since: nothing to undo. */
+  changeSince: string
+  changeNextMessage: string
+
+  // ── the built-in "App settings" card beside a list of servers ──────────────
+  hostSettingsTitle: string
+  hostSettingsBuiltIn: string
+  hostSettingsLead: string
+  hostSettingsSwitch: string
+  /** Why there is no "always allow". */
+  hostSettingsNote: string
+  hostSettingsAsk: string
+  hostSettingsReads: string
+  hostSettingsLook: string
+  hostSettingsLookText: string
+  hostSettingsSet: string
+  hostSettingsSetText: string
+  hostSettingsPermission: (name: string) => string
+
   // ── consent prompt ─────────────────────────────────────────────────────────
   approvalLead: string
   approve: string
@@ -936,6 +969,32 @@ export const defaultLabels: AgentLabels = {
   memoryForgotten: 'Forgotten',
   memoryUndo: 'Undo',
   memoryUndone: 'Undone',
+
+  approvalLeadSetting: 'The assistant wants to change a setting',
+  approvalLeadAction: 'The assistant wants to do this in the app',
+  changeNow: 'Now',
+  changeNext: 'Will be',
+  changeAddress: 'Address',
+  valueOn: 'On',
+  valueOff: 'Off',
+  changeMade: 'Setting changed',
+  changeDone: 'Done',
+  changeSince: 'Changed again since',
+  changeNextMessage: 'Applies from your next message',
+  hostSettingsTitle: 'App settings',
+  hostSettingsBuiltIn: 'Built in',
+  hostSettingsLead:
+    'Part of this app, not a server. Lets the assistant change settings when you ask it to.',
+  hostSettingsSwitch: 'The assistant can change settings',
+  hostSettingsNote:
+    'There is no “Always allow” here: you see every change first, so text in a web page or a file cannot change the app by itself.',
+  hostSettingsAsk: 'Ask every time',
+  hostSettingsReads: 'Reads only',
+  hostSettingsLook: 'Look at the settings',
+  hostSettingsLookText: 'Reads what each setting is now and what it may be.',
+  hostSettingsSet: 'Change a setting',
+  hostSettingsSetText: 'Changes one setting after you allow it.',
+  hostSettingsPermission: (name) => `Permission for ${name}`,
 
   placeholder: 'Ask the agent to do something…  ( / for commands, Ctrl+V to paste an image )',
   placeholderTextOnly: 'Ask the agent to do something…  ( / for commands )',

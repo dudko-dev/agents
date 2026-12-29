@@ -1273,6 +1273,24 @@ const da: Catalog = {
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: det, den læser, sendes ingen steder hen for den. Den besvarer agentens lukkede spørgsmål kun, når den er sikker, og overlader resten til chattens model. Dens køretidsmiljø ({runtime}) kommer fra dette websted.',
   'od.deleteAskDecisions':
     'Slet {model} ({size}) fra denne enhed? Beslutninger på denne enhed stopper, indtil du henter den igen.',
+  'self.chatModel': 'Chatmodel',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Færdighed: {name}',
+  'self.connectMcp': 'Forbind en MCP-server',
+  'self.connectMcpText':
+    'Tilføjer en server efter dens adresse. Nøgle eller login indtaster du selv i appen.',
+  'self.connectMcpNote': 'Forbind kun en server, du stoler på: det, den svarer, går til modellen.',
+  'self.serverOff': 'Slå en MCP-server fra',
+  'self.serverOffText': 'Serveren bliver på listen; assistenten får ikke længere dens værktøjer.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Åbn formularen til at forbinde en udbyder',
+  'self.connectProviderText': 'Nøglen skriver du selv dér; assistenten ser den aldrig.',
+  'self.provider': 'Udbyder',
+  'self.openSettings': 'Åbn en side i indstillingerne',
+  'self.openSettingsText': 'Viser siden; ændrer intet af sig selv.',
+  'self.page': 'Side',
+  'self.toolsWhere':
+    'Du ser hver ændring, før den foretages. Sættes op på fanen “MCP-servere” under “Appindstillinger”.',
 }
 
 export default da

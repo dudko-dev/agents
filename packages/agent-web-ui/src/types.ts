@@ -313,6 +313,54 @@ export interface DecisionView {
 }
 
 /** A tool call waiting for (or decided by) the user's consent. */
+/**
+ * A change of the app the assistant asks for (`createHostSettings`): the host's own data, taken at
+ * the moment of asking. The core's `ToolChangeView`, spelled out here so that an older core's
+ * types still build.
+ */
+export interface ApprovalChange {
+  kind: 'setting' | 'action'
+  id: string
+  label: string
+  /** A setting: now, and as it would be. `text` is absent for a plain on / off. */
+  from?: { value: string | number | boolean; text?: string }
+  to?: { value: string | number | boolean; text?: string }
+  lines?: { label: string; value: string }[]
+  url?: string
+  note?: string
+}
+
+/**
+ * A change the assistant made to the app (`createHostSettings`: `changeOf`), as the note under
+ * an answer shows it.
+ */
+export interface HostChangeInfo {
+  changed: true
+  kind: 'setting' | 'action'
+  id: string
+  label: string
+  from?: { value: string | number | boolean; text?: string }
+  to?: { value: string | number | boolean; text?: string }
+  applies?: 'now' | 'next-message'
+  input?: Record<string, string | boolean>
+  url?: string
+  message?: string
+  undoable: boolean
+}
+
+export type HostChangeState = 'applied' | 'undone' | 'changed' | 'unavailable'
+
+/**
+ * What the components need of the core's `createHostSettings(...)` result: hand that object over
+ * as it is.
+ */
+export interface HostSettingsHandle {
+  entries: readonly { name: string; changes: boolean; label?: string; description?: string }[]
+  changeOf(toolName: string, output: unknown): HostChangeInfo | undefined
+  changeState(change: HostChangeInfo): Promise<HostChangeState>
+  undo(change: HostChangeInfo): Promise<'undone' | 'changed' | 'unavailable' | 'refused'>
+}
+
 export interface ApprovalView {
   id: string
   name: string
@@ -362,6 +410,11 @@ export interface ApprovalView {
    * `<ToolApprovalPrompt>` offers no "Always allow" on it by default.
    */
   rule?: string
+  /**
+   * Set when the call would change the app itself (the core's `change`): the card shows it in
+   * place of the input, and offers no "always allow" - such a call is asked every time.
+   */
+  change?: ApprovalChange
   /**
    * The tool's own words about the call (the core's `summary`, `withApprovalSummary`): a write's
    * path and line counts, a commit's message. Plain text from the host: show it as text, in place

@@ -13,4 +13,5 @@ export const catalog: AgentLabelCatalog = {
   'cmd.readOnly': tight(fr['cmd.readOnly'] as string),
   'dm.overLimit': tight(fr['dm.overLimit'] as string),
   appDownloadNote: tight(fr.appDownloadNote as string),
+  hostSettingsTitle: 'Paramètres de l’application',
 }
