@@ -78,7 +78,7 @@ attachments, a consent or question card no taller than the transcript - and unde
 keyboard up on a phone on its side) `awr-chat--tiny`. Whatever waits in the message box, its
 lists scroll and the header and Send stay.
 
-## By hand, before a release
+## By hand, before a release: the web
 
 What no test here sees - do it on a real phone, and in the narrowest desktop panel:
 
