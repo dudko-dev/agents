@@ -1301,6 +1301,25 @@ const nl: Catalog = {
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Hij draait hier: wat hij leest, wordt daarvoor nergens heen gestuurd. Hij beantwoordt de gesloten vragen van de agent alleen als hij zeker is, en laat de rest aan het model van de chat over. Zijn runtime ({runtime}) komt van deze site.',
   'od.deleteAskDecisions':
     '{model} ({size}) van dit apparaat verwijderen? Beslissingen op dit apparaat stoppen totdat je het opnieuw downloadt.',
+  'self.chatModel': 'Chatmodel',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Vaardigheid: {name}',
+  'self.connectMcp': 'Een MCP-server verbinden',
+  'self.connectMcpText':
+    'Voegt een server toe op adres. Een sleutel of aanmelding vul je zelf in, in de app.',
+  'self.connectMcpNote':
+    'Verbind alleen een server die je vertrouwt: wat hij antwoordt gaat naar het model.',
+  'self.serverOff': 'Een MCP-server uitzetten',
+  'self.serverOffText': 'De server blijft in de lijst; de assistent krijgt zijn tools niet meer.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Het formulier openen om een aanbieder te verbinden',
+  'self.connectProviderText': 'Je typt de sleutel daar zelf; de assistent ziet hem nooit.',
+  'self.provider': 'Aanbieder',
+  'self.openSettings': 'Een pagina van de instellingen openen',
+  'self.openSettingsText': 'Toont de pagina; verandert zelf niets.',
+  'self.page': 'Pagina',
+  'self.toolsWhere':
+    'Je ziet elke wijziging voordat ze wordt gedaan. In te stellen op het tabblad ‘MCP-servers’, onder ‘App-instellingen’.',
 }
 
 export default nl

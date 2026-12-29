@@ -3,10 +3,12 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { Suspense, lazy, useState, type CSSProperties, type ComponentProps } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { useLabels } from '@dudko.dev/agent-web-react'
 import { TIERS } from '../models/families.ts'
 import { canMakeImages, imagesTakeReferences, pickImageModel } from '../models/image.ts'
 import { canSearch, pickSearchModel, searchModels } from '../models/search.ts'
 import { TAB_LABEL, visibleTabs, type SettingsTab } from './settings/tabs.ts'
+import { APPEARANCE_LABEL, PICTURE_LABEL, SEARCH_COST } from './settings/labels.ts'
 import { IMAGE_ASK_NOTE, IMAGE_LEAD, mediaMakerOf } from './settings/media-wording.ts'
 import type { RolePicks } from '../models/rank.ts'
 import type { RoleFallback, RoleModel } from '../models/roles.ts'
@@ -34,6 +36,7 @@ import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
 import type { ToolFeatures } from '../agent/features.ts'
+import type { SelfCardProps } from './settings/SelfSettingsCard.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 import type { SemanticSettings } from './settings/MemorySection.tsx'
 
@@ -318,12 +321,6 @@ const AddServerRow = ({ onAdd }: { onAdd: () => void }) => {
  * the app's pick from the listing, or the person's. A provider whose SDK has no image model is
  * not offered, and the section says which can.
  */
-const PICTURE_LABEL: Record<PictureChoice, MessageKey> = {
-  ask: 'img.picturesAsk',
-  generate: 'img.picturesGenerate',
-  draw: 'img.picturesDraw',
-}
-
 /** The model of pictures on this device, as Settings → Images offers it. */
 export interface ImageDeviceSettings {
   /** The person chose the device (`settings.imageEngine`). */
@@ -465,16 +462,6 @@ const ImagesSection = ({
       )}
     </section>
   )
-}
-
-/** What a search costs, per provider that searches (the catalog's sentence, dated in the docs). */
-const SEARCH_COST: Partial<Record<ProviderId, MessageKey>> = {
-  google: 'search.costGoogle',
-  anthropic: 'search.costAnthropic',
-  openai: 'search.costOpenai',
-  openrouter: 'search.costOpenrouter',
-  kimi: 'search.costKimi',
-  qwen: 'search.costQwen',
 }
 
 /**
@@ -635,13 +622,6 @@ const DeleteEverything = ({
   )
 }
 
-const APPEARANCE_LABEL: Record<Appearance, MessageKey> = {
-  standard: 'set.appearanceStandard',
-  glass: 'set.appearanceGlass',
-  paper: 'set.appearancePaper',
-  contrast: 'set.appearanceContrast',
-}
-
 const TOOL_ROWS: readonly {
   feature: keyof ToolFeatures
   testId: string
@@ -665,11 +645,18 @@ const TOOL_ROWS: readonly {
 const ToolsSection = ({
   features,
   onFeatures,
+  selfSettings,
+  onSelfSettings,
 }: {
   features: ToolFeatures
   onFeatures: (patch: Partial<ToolFeatures>) => void
+  /** The assistant changing settings: switched on the MCP servers tab, where this line leads. */
+  selfSettings: boolean
+  onSelfSettings: () => void
 }) => {
-  const { t } = useI18n()
+  const { t, labels } = useI18n()
+  // The words of the card this line leads to: the chat package's, in the UI's language.
+  const words = useLabels(labels)
   return (
     <section className="settings__section" aria-labelledby="set-tools" data-testid="tools-setting">
       <h2 id="set-tools" className="section-title">
@@ -689,6 +676,20 @@ const ToolsSection = ({
           <p className="tier__reason">{t(row.lead)}</p>
         </section>
       ))}
+      <section className="card tier" data-testid="self-settings-line">
+        <div className="across__row">
+          <h3 className="across__name tier__name">{words.hostSettingsSwitch}</h3>
+          <span className="muted" data-testid="self-settings-state">
+            {selfSettings ? words.valueOn : words.valueOff}
+          </span>
+        </div>
+        <p className="tier__reason">{t('self.toolsWhere')}</p>
+        <div className="prow__actions">
+          <button type="button" className="btn btn--small" onClick={onSelfSettings}>
+            {t('mcp.title')}
+          </button>
+        </div>
+      </section>
     </section>
   )
 }
@@ -793,6 +794,7 @@ export const SettingsScreen = ({
   onRemove,
   onDeleteEverything,
   advanced,
+  self,
 }: {
   /** The section shown (the app keeps it, so coming back from Models returns to it). */
   tab: SettingsTab
@@ -861,6 +863,8 @@ export const SettingsScreen = ({
   onDeleteEverything: () => Promise<void>
   /** The agent's fine settings, at the end of Models (`settings/AgentAdvanced.tsx`). */
   advanced?: ComponentProps<typeof AgentAdvanced>
+  /** The assistant changing settings: the built-in card of the MCP servers tab. */
+  self: SelfCardProps
 }) => {
   const { t } = useI18n()
   const [backingUp, setBackingUp] = useState(false)
@@ -1011,7 +1015,7 @@ export const SettingsScreen = ({
         )}
         {tab === 'mcp' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <McpSection approvalMode={approvalMode} />
+            <McpSection approvalMode={approvalMode} self={self} />
           </Suspense>
         )}
         {tab === 'app' && (
@@ -1031,7 +1035,12 @@ export const SettingsScreen = ({
                 <InstallSection install={install} />
               </section>
             )}
-            <ToolsSection features={features} onFeatures={onFeatures} />
+            <ToolsSection
+              features={features}
+              onFeatures={onFeatures}
+              selfSettings={self.enabled}
+              onSelfSettings={() => onTab('mcp')}
+            />
             <Suspense fallback={<p className="muted">…</p>}>
               <BackupSection open={backingUp} onOpen={setBackingUp} iosNote={!install.ios} />
             </Suspense>

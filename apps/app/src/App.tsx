@@ -18,6 +18,10 @@ import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { useI18n } from './i18n/react.tsx'
+import type { McpPrefill } from './agent/self-settings.ts'
+import type { SelfSettings } from './agent/use-self-settings.ts'
+import { readRecords } from './mcp/records.ts'
+import { loadMcpManager } from './mcp/use-mcp.ts'
 import { applyAppearance } from './ui/appearance.ts'
 import type { Tier } from './models/families.ts'
 import type { ImageChoice } from './agent/use-app-agent.ts'
@@ -236,7 +240,7 @@ export const App = ({
   /** "Restore a backup" was chosen before the app: its dialog is open on the empty app. */
   openRestore?: boolean
 }) => {
-  const { t } = useI18n()
+  const { t, setLanguage, detected } = useI18n()
   const connections = useConnections()
   const install = useInstall()
   const online = useOnline()
@@ -815,6 +819,49 @@ export const App = ({
     model: searchOverride,
     onModel: setSearchModel,
   }
+  // The assistant changing the app (`agent/self-settings.ts`): the very functions Settings
+  // calls, and what Settings shows. Every change is asked in the chat before it is made.
+  const [mcpPrefill, setMcpPrefill] = useState<McpPrefill | undefined>()
+  const self: SelfSettings = {
+    enabled: settings.selfSettings,
+    off: settings.selfSettingsOff,
+    controls: {
+      stored: readSettings,
+      connected,
+      listings,
+      roleChoices: choices,
+      detected,
+      setAppearance: (appearance) => update({ appearance }),
+      setLanguage,
+      setChatModel,
+      setAuto,
+      setRoleModel,
+      imageProvider,
+      deviceImage,
+      setImageProvider,
+      pickDeviceImage,
+      setPictures,
+      searchProvider: searchCandidate,
+      setWebSearch,
+      voice: voice.settings,
+      setMemory,
+      setSubagents,
+      setFeatures,
+      setSkillsOff,
+      mcp: { records: readRecords, manager: loadMcpManager, oauth: host.features.mcpOAuth },
+      hostTab: host.settingsTab,
+      openSettings: (tab) => {
+        setSettingsTab(tab)
+        open({ name: 'settings' })
+      },
+      openProvider: (provider) => open({ name: 'connect', provider }),
+      openMcpForm: (form) => {
+        setMcpPrefill(form)
+        setSettingsTab('mcp')
+        open({ name: 'settings' })
+      },
+    },
+  }
   // The provider a models screen is for (one no longer connected: the chat provider's roles).
   const viewed =
     screen.name === 'tiers' || screen.name === 'models'
@@ -1084,6 +1131,7 @@ export const App = ({
         onRunning={setRunning}
         covered={!inChat}
         install={install}
+        self={self}
         banner={inChat ? banner : null}
       />
     </Suspense>
@@ -1307,6 +1355,14 @@ export const App = ({
               onPrefs: setPrefs,
               summarisers,
               answering: answering.picks?.smart.model.label,
+            }}
+            self={{
+              enabled: settings.selfSettings,
+              off: settings.selfSettingsOff,
+              onEnabled: (selfSettings) => update({ selfSettings }),
+              onOff: (selfSettingsOff) => update({ selfSettingsOff }),
+              prefill: mcpPrefill,
+              onPrefillUsed: () => setMcpPrefill(undefined),
             }}
           />
         </Page>

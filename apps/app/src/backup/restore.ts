@@ -272,6 +272,7 @@ const restoreMcp = (
           server.name,
           server.url,
           next.map((r) => r.name),
+          true,
         ),
       }
       next.push(record)

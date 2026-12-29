@@ -1322,6 +1322,24 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), conservés dans ce navigateur sur cet appareil. Il fonctionne ici : ce qu’il lit n’est envoyé nulle part pour cela. Il ne répond aux questions fermées de l’agent que lorsqu’il est sûr, et laisse le reste au modèle du chat. Son environnement d’exécution ({runtime}) vient de ce site.',
   'od.deleteAskDecisions':
     'Supprimer {model} ({size}) de cet appareil ? Les décisions sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau.',
+  'self.chatModel': 'Modèle du chat',
+  'self.roleModel': 'Modèle : {role}',
+  'self.skill': 'Compétence : {name}',
+  'self.connectMcp': 'Connecter un serveur MCP',
+  'self.connectMcpText':
+    'Ajoute un serveur par son adresse. La clé ou la connexion, vous la saisissez vous-même dans l’application.',
+  'self.connectMcpNote': 'Ne connectez qu’un serveur de confiance : ses réponses vont au modèle.',
+  'self.serverOff': 'Désactiver un serveur MCP',
+  'self.serverOffText': 'Le serveur reste dans la liste ; l’assistant ne reçoit plus ses outils.',
+  'self.server': 'Serveur',
+  'self.connectProvider': 'Ouvrir le formulaire de connexion d’un fournisseur',
+  'self.connectProviderText': 'Vous y saisissez la clé vous-même ; l’assistant ne la voit jamais.',
+  'self.provider': 'Fournisseur',
+  'self.openSettings': 'Ouvrir une page des réglages',
+  'self.openSettingsText': 'Affiche la page ; ne change rien par elle-même.',
+  'self.page': 'Page',
+  'self.toolsWhere':
+    'Vous voyez chaque changement avant qu’il soit fait. Se règle dans l’onglet « Serveurs MCP », sous « Réglages de l’application ».',
 }
 
 export default fr

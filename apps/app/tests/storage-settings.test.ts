@@ -112,6 +112,8 @@ describe('which permission is the stricter', () => {
       pictures: ['generate', 'ask', 'draw'],
       dictationEngine: ['browser', 'provider'],
       skillsOff: [[], ['one'], ['one', 'two']],
+      selfSettings: [true, false],
+      selfSettingsOff: [[], ['one'], ['one', 'two']],
     }
     // The fields of several limits have their own tests below.
     const rules = Object.entries(STRICTER).filter(

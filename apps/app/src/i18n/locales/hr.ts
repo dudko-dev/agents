@@ -1295,6 +1295,25 @@ const hr: Catalog = {
     '{size} s Hugging Facea (huggingface.co), spremljeno u ovom pregledniku na ovom uređaju. Radi ovdje: ono što čita nikamo se ne šalje zbog toga. Na zatvorena pitanja agenta odgovara samo kada je siguran, a ostalo prepušta modelu chata. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
   'od.deleteAskDecisions':
     'Izbrisati {model} ({size}) s ovog uređaja? Odluke na ovom uređaju prestaju dok ga ponovno ne preuzmete.',
+  'self.chatModel': 'Model razgovora',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Vještina: {name}',
+  'self.connectMcp': 'Poveži MCP poslužitelj',
+  'self.connectMcpText':
+    'Dodaje poslužitelj po adresi. Ključ ili prijavu unosite sami, u aplikaciji.',
+  'self.connectMcpNote':
+    'Povežite samo poslužitelj kojem vjerujete: njegovi odgovori stižu do modela.',
+  'self.serverOff': 'Isključi MCP poslužitelj',
+  'self.serverOffText': 'Poslužitelj ostaje na popisu; asistent više ne dobiva njegove alate.',
+  'self.server': 'Poslužitelj',
+  'self.connectProvider': 'Otvori obrazac za povezivanje pružatelja',
+  'self.connectProviderText': 'Ključ ondje unosite sami; asistent ga ne vidi.',
+  'self.provider': 'Pružatelj',
+  'self.openSettings': 'Otvori stranicu postavki',
+  'self.openSettingsText': 'Prikazuje stranicu; sama ništa ne mijenja.',
+  'self.page': 'Stranica',
+  'self.toolsWhere':
+    'Svaku promjenu vidite prije nego što se izvrši. Postavlja se na kartici „MCP poslužitelji”, u „Postavke aplikacije”.',
 }
 
 export default hr

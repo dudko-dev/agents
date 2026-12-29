@@ -18,6 +18,7 @@ import { deviceClip } from '../voice-clone/device-voices.ts'
 import { DEVICE_MODELS, cloneSpeaksIn, sayBoundMs, speakBoundMs } from '../device-models/models.ts'
 import type {
   ComposerModelOption,
+  HostSettingsHandle,
   McpAppsConnectionLike,
   SubagentNode,
   UseAgentReturn,
@@ -774,6 +775,7 @@ export const ChatScreen = ({
   elicitations,
   onElicitationAnswer,
   mcpApps,
+  hostSettings,
   onTune,
   thinking,
   onThinking,
@@ -851,6 +853,8 @@ export const ChatScreen = ({
   onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
   /** The apps of the servers whose apps are on (none: no app is drawn). */
   mcpApps: McpAppsConnectionLike | undefined
+  /** The app changes the assistant made: each with its Undo under the answer. */
+  hostSettings: HostSettingsHandle
   /** One model's fine settings (a run error that names the window or the cap, the picker's row). */
   onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
   /**
@@ -1308,6 +1312,8 @@ export const ChatScreen = ({
       // or a message it offers waits for the person. Nothing else an app may ask for is on: no
       // full screen, no download, no call to the model (`appSampling`).
       mcpApps={mcpApps}
+      // What the assistant changed in the app, after the person allowed it: the line with Undo.
+      hostSettings={hostSettings}
       appSandbox={APP_SANDBOX}
       renderSubagent={renderSubagent}
       // A note saved, changed or forgotten, a lesson written down, rewritten or forgotten: a card

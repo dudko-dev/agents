@@ -442,6 +442,9 @@ export const SettingsSchema = z.looseObject({
     .optional(),
   autoAcross: z.boolean().optional(),
   skillsOff: z.array(z.string().max(64)).max(200).optional(),
+  // Added without a version: the assistant changing settings, and what of it is off; absent = on.
+  selfSettings: z.boolean().optional(),
+  selfSettingsOff: z.array(z.string().max(64)).max(50).optional(),
   memory: z.boolean().optional(),
   // Added without a version: helper agents (Settings → Models); absent = on.
   subagents: z.boolean().optional(),

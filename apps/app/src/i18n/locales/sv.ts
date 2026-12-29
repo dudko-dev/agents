@@ -1286,6 +1286,24 @@ const sv: Catalog = {
     '{size} från Hugging Face (huggingface.co), sparat i den här webbläsaren på den här enheten. Den körs här: det den läser skickas ingenstans för den. Den besvarar agentens slutna frågor bara när den är säker och lämnar resten åt chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.deleteAskDecisions':
     'Ta bort {model} ({size}) från den här enheten? Beslut på den här enheten upphör tills du laddar ned den igen.',
+  'self.chatModel': 'Chattmodell',
+  'self.roleModel': 'Modell: {role}',
+  'self.skill': 'Färdighet: {name}',
+  'self.connectMcp': 'Anslut en MCP-server',
+  'self.connectMcpText':
+    'Lägger till en server efter adress. Nyckel eller inloggning skriver du själv in i appen.',
+  'self.connectMcpNote': 'Anslut bara en server du litar på: det den svarar går till modellen.',
+  'self.serverOff': 'Stäng av en MCP-server',
+  'self.serverOffText': 'Servern finns kvar i listan; assistenten får inte längre dess verktyg.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Öppna formuläret för att ansluta en leverantör',
+  'self.connectProviderText': 'Nyckeln skriver du själv in där; assistenten ser den aldrig.',
+  'self.provider': 'Leverantör',
+  'self.openSettings': 'Öppna en sida i inställningarna',
+  'self.openSettingsText': 'Visar sidan; ändrar inget i sig.',
+  'self.page': 'Sida',
+  'self.toolsWhere':
+    'Du ser varje ändring innan den görs. Ställs in på fliken ”MCP-servrar” under ”Appinställningar”.',
 }
 
 export default sv

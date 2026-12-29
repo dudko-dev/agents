@@ -7,6 +7,7 @@ import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
+import { useSelfSettings, type SelfSettings } from '../agent/use-self-settings.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { DecisionChoice } from '../agent/decision.ts'
@@ -132,6 +133,8 @@ export default function ChatRoute(props: {
    */
   covered: boolean
   install: ReturnType<typeof useInstall>
+  /** The assistant changing the app (`agent/self-settings.ts`): what it may call, and the switch. */
+  self: SelfSettings
   /** What the page shows above the chat (offline, an update ready). */
   banner: React.ReactNode
 }) {
@@ -158,6 +161,14 @@ export default function ChatRoute(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [own.skills, own.rev, off, featureKey],
   )
+  // The skills the assistant may switch on or off: every one offered now, the ones off too.
+  const skillNames = useMemo(
+    () => [...builtinSkillsFor(BUILTIN_SKILLS, props.features), ...own.skills].map((s) => s.name),
+    // `featureKey` stands for the switches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [own.skills, featureKey],
+  )
+  const self = useSelfSettings(props.self, skillNames)
   // The assistant's notes (another tab's change is read again by the store); with memory off the
   // agent gets none of them, and no tool to keep one - nor its lessons.
   const [factStore] = useState(getFactsStore)
@@ -229,6 +240,7 @@ export default function ChatRoute(props: {
     subagents: props.subagents,
     features: props.features,
     pictures: props.pictures,
+    self,
     locale,
     languageName: LOCALE_META[locale].name,
   })
@@ -548,6 +560,7 @@ export default function ChatRoute(props: {
         elicitations={mcp.elicitations}
         onElicitationAnswer={mcpManager?.answerElicitation}
         mcpApps={mcp.apps}
+        hostSettings={self.host}
       />
     </div>
   )

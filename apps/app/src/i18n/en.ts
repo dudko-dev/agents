@@ -1304,6 +1304,24 @@ export const en = {
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: what it reads is not sent anywhere for it. It answers the agent’s closed questions only when it is sure, and leaves the rest to the chat’s model. Its runtime ({runtime}) comes from this site.',
   'od.deleteAskDecisions':
     'Delete {model} ({size}) from this device? Decisions on this device stop until you download it again.',
+  'self.chatModel': 'Chat model',
+  'self.roleModel': 'Model: {role}',
+  'self.skill': 'Skill: {name}',
+  'self.connectMcp': 'Connect an MCP server',
+  'self.connectMcpText':
+    'Adds a server by its address. You type a key or sign in yourself, in the app.',
+  'self.connectMcpNote': 'Connect only a server you trust: what it answers goes to the model.',
+  'self.serverOff': 'Switch off an MCP server',
+  'self.serverOffText': 'The server stays in the list; the assistant no longer gets its tools.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Open the form to connect a provider',
+  'self.connectProviderText': 'You type the key there yourself; the assistant never sees it.',
+  'self.provider': 'Provider',
+  'self.openSettings': 'Open a Settings page',
+  'self.openSettingsText': 'Shows the page; it changes nothing by itself.',
+  'self.page': 'Page',
+  'self.toolsWhere':
+    'You see each change before it is made. Set up on the MCP servers tab, under “App settings”.',
 } satisfies Record<string, Entry>
 
 export type MessageKey = keyof typeof en
