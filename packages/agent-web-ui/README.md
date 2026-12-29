@@ -485,7 +485,8 @@ What to know about it:
 
 The detector hands over every frame (`{ speech, ms }`) as soon as it is judged. One that works in
 batches or runs behind adds `lagMs`, how long ago the frame ended: without it a "yes" said over a
-question for approval looks as if it was said after it.
+question for approval looks as if it was said after it. Approvals by voice allow for a detector that
+notices speech up to 300 ms after it began; a later one must say so with `lagMs`.
 
 The end of an utterance (`endpointer`) is a pause, shorter the longer the person has been talking:
 
@@ -518,6 +519,11 @@ const { decision, reason } = await voice.requestApproval({
   question: 'Send the report to Ivan by e-mail?', // name the whole action
 })
 ```
+
+A "yes" begun too soon after the question is asked again: sooner than about 0.6 s with the chained
+transport (`echoGuardMs`, 350 ms for a late detector, and what the recorder needs to start), because
+its first word may be missing. Somebody who always answers that fast is refused after `maxAsks`
+questions; the button still works. A "no" counts at any time.
 
 The model says what a reply means; the library decides whether it counts. A spoken "yes" is
 accepted only when all of this holds:

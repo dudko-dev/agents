@@ -37,7 +37,7 @@ test('quiet, an utterance, stop: a whole recording is read, and the microphone i
   expect(on.microphone).toBe('on')
   expect(on.asked, 'the microphone is asked for once').toBe(1)
   expect(on.recorders, 'quiet is not kept: recordings are started anew').toBeGreaterThan(2)
-  expect(on.mostRecorders).toBeLessThanOrEqual(3)
+  expect(on.mostRecorders, 'the old one is let go when the new one runs').toBeLessThanOrEqual(2)
   expect(on.live).toBeGreaterThan(0)
   // The utterance, the pause that ended it, and little of the 5 s of quiet before it.
   expect(on.heard).toHaveLength(1)

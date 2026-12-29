@@ -62,10 +62,12 @@ export interface ChainedTransportOptions extends Pick<
 
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
 const RENEW_MS = 2000
-/** A recording has the beginning of an utterance when it runs this long before: detectors are late. */
-const ONSET_MS = 300
-/** One that runs less than this before it may lack its first word: detectors and recorders are late. */
-const WHOLE_MS = 100
+/**
+ * A recording has the beginning of an utterance only when it ran this long before the utterance was
+ * noticed; with less, words may be missing. A detector may be 300 ms late without saying so
+ * (`lagMs`), and a recorder captures a moment after it says that it runs.
+ */
+const ONSET_MS = 300 + 50
 
 interface Take {
   recording: Promise<Recording>
@@ -340,7 +342,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         const ignored =
           over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
         // The recording began after the words did, or too close to tell.
-        const clipped = take?.from === undefined || take.from > at - WHOLE_MS
+        const clipped = take?.from === undefined || take.from > at - ONSET_MS
         utterance = undefined
         talking.delete(id)
         start()

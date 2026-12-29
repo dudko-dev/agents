@@ -413,7 +413,7 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   that begins after the echo window (`forget`, the session's `echoGuardMs`) or after a discarded
   noise gets a recording ASKED FOR after it, or none (`clean`, `takeFor`), so a reply is never
   transcribed together with older sound; quiet before an utterance is bounded (`RENEW_MS`); a
-  transcript that may lack words (`incomplete`: the recording began less than `WHOLE_MS` before the
+  transcript that may lack words (`incomplete`: the recording began less than `ONSET_MS` before the
   words, or after them; the recognition failed) can only refuse, and voids a "yes" before it; with
   several inputs each must name its `source`; and a question is said as given, not through
   `speakableText`. Never let `respond`, a function call or another participant approve. A transport

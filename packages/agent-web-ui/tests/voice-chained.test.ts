@@ -277,7 +277,7 @@ test('an approval: the answer waits, the question is said whole, a yes after it 
   await h.audio.end()
   assert.equal(h.session.getSnapshot().approval?.waiting, true)
   assert.equal(h.session.getSnapshot().status, 'listening')
-  await h.feed(h.mic, false, 500)
+  await h.feed(h.mic, false, 700)
   await h.say('yes')
   assert.equal((await result).decision, 'allow')
   assert.equal(h.of('user').at(-1)?.forApproval, true)
@@ -311,7 +311,7 @@ test('guard: another participant’s yes does not approve', async () => {
   const result = h.session.requestApproval({ id: 'a', question: 'Delete everything?' })
   await settled()
   await h.audio.end()
-  await h.feed(h.mic, false, 500)
+  await h.feed(h.mic, false, 700)
   await h.say('yes', h.call)
   assert.equal(h.of('user')[0].forApproval, false)
   assert.equal(h.session.getSnapshot().approval?.waiting, true)
@@ -654,7 +654,12 @@ test('guard: a reply right after the echo window is read without what the window
 })
 
 // A recorder that takes `startupMs` to run, and somebody who says "don't send it" word by word.
-const refusal = async (startupMs: number, replyAfterMs: number, lagMs = 0, first?: string) => {
+// The detector notices speech `delayMs` after it began, and does not say so.
+const refusal = async (
+  startupMs: number,
+  replyAfterMs: number,
+  { lagMs = 0, delayMs = 0, first }: { lagMs?: number; delayMs?: number; first?: string } = {},
+) => {
   const h = setup(
     {},
     {
@@ -690,7 +695,8 @@ const refusal = async (startupMs: number, replyAfterMs: number, lagMs = 0, first
     await hear(false, 720)
   }
   h.mic.say("don't")
-  await hear(true, 200)
+  await hear(false, delayMs)
+  await hear(true, 400 - delayMs)
   h.mic.say('send it')
   await hear(true, 200)
   await hear(false, 900 + lagMs)
@@ -713,7 +719,7 @@ test(
     for (const startupMs of [0, 80, 150, 400])
       for (const replyAfterMs of [250, 260, 300, 400, 600])
         for (const lagMs of [0, 600]) {
-          const a = await refusal(startupMs, replyAfterMs, lagMs)
+          const a = await refusal(startupMs, replyAfterMs, { lagMs })
           const what = JSON.stringify({ startupMs, replyAfterMs, lagMs, ...a })
           assert.equal(a.allowed, false, what)
           if (a.read.some((r) => /send it/.test(r) && !/don't/.test(r))) {
@@ -729,7 +735,7 @@ test('guard: the same for a refusal right after another utterance', async () => 
   let clipped = 0
   for (const startupMs of [80, 150, 400])
     for (const lagMs of [0, 600]) {
-      const a = await refusal(startupMs, 600, lagMs, 'hm')
+      const a = await refusal(startupMs, 600, { lagMs, first: 'hm' })
       assert.equal(a.allowed, false, JSON.stringify({ startupMs, lagMs, ...a }))
       if (a.read.includes('send it')) clipped++
     }
@@ -745,7 +751,7 @@ test('a slow recorder and a reply in good time: a yes allows at the first try', 
   const asking = h.session.requestApproval({ id: 'a', question: 'Send the report?' })
   await h.feed(h.mic, false, 1500)
   await h.audio.end()
-  await h.feed(h.mic, false, 500)
+  await h.feed(h.mic, false, 700)
   await h.say('yes')
   assert.equal((await asking).decision, 'allow')
 })
@@ -772,8 +778,10 @@ test('guard: a "no" whose recognition failed does not leave the yes before it st
   const asking = h.session.requestApproval({ id: 'a', question: 'Send the report?' })
   await h.feed(h.mic, false, 1500)
   await h.audio.end()
-  await h.feed(h.mic, false, 500)
+  await h.feed(h.mic, false, 700)
   await h.say('yes')
+  // Long enough for a recorder that has all of the next words: only the recognition fails.
+  await h.feed(h.mic, false, 500)
   broken = true
   await h.say('no, wait')
   await settled()
@@ -783,3 +791,20 @@ test('guard: a "no" whose recognition failed does not leave the yes before it st
   h.session.stop()
   await asking
 })
+
+test(
+  'guard: a detector up to 300 ms late never makes a yes of "don’t send it"',
+  { timeout: 120_000 },
+  async () => {
+    let whole = 0
+    for (const delayMs of [100, 200, 250, 300])
+      for (const startupMs of [0, 50, 100, 150])
+        for (const replyAfterMs of [0, 100, 200, 250, 300, 350, 400, 500, 700]) {
+          const a = await refusal(startupMs, replyAfterMs, { delayMs })
+          const what = JSON.stringify({ delayMs, startupMs, replyAfterMs, ...a })
+          assert.equal(a.allowed, false, what)
+          if (a.denied) whole++
+        }
+    assert.ok(whole > 16, `${whole} heard whole`)
+  },
+)
