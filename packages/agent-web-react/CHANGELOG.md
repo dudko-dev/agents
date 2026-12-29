@@ -1,3 +1,8 @@
+# 1.13.1 / 2026-12-29
+
+### :bug: Fixes
+- **`<ApiKeyForm>` says why a key was not saved or removed.** A store that refused left the form as if nothing had been pressed. The reason is now under the field, a key that was not saved stays in it, and one that was not removed is still shown as stored; `onChange` is called only for what happened
+
 # 1.13.0 / 2026-12-27
 
 ### :tada: Enhancements

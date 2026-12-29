@@ -2,6 +2,13 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.7.2 / 2026-12-29
+
+- **Replace the key** of a connected provider in Settings, without removing it first: the saved key
+  stays until the provider accepts the new one.
+- Settings' tabs scroll away with the page; in the Glass look the cards showed through them.
+- A backup made in the phone or desktop app brings its choice of models.
+
 ## 1.7.1 / 2026-12-28
 
 - **Restoring from the wrong file says so**: a ZIP that is not a backup of the app is called that,
