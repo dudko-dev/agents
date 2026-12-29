@@ -80,3 +80,40 @@ test("another provider's tick waits for its own model, not the one before", asyn
   release()
   await expect(state).toContainText('✓')
 })
+
+test('a key is replaced in place: the saved one stays until the new one is saved', async ({
+  page,
+}) => {
+  await mockGemini(page, (c) => {
+    if (c.stage === 'planner') return plan('Answer')
+    if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: '' }) }
+    return { text: 'Done.' }
+  })
+  const sent = new Set<string>()
+  page.on('request', (r) => {
+    const key = r.headers()['x-goog-api-key']
+    if (key) sent.add(key)
+  })
+  await page.goto('./')
+  await importDefinition(page, ONE, 'one.json')
+  await page.getByLabel('Pipeline id').fill('one')
+  await page.getByRole('textbox', { name: 'Request' }).fill('Hi')
+  const state = page.getByTestId('model-state')
+  await page.getByLabel('API key').fill('AIza-expired-key')
+  await page.getByRole('button', { name: 'Save key' }).click()
+  await expect(state).toContainText('✓')
+  await page.locator('details.st-model > summary', { hasText: 'Model' }).first().click()
+  // Thought better of: the key is still there.
+  await page.getByRole('button', { name: 'Replace key' }).click()
+  await expect(page.getByLabel('API key')).toHaveValue('')
+  await page.getByRole('button', { name: 'Keep the saved key' }).click()
+  await expect(page.getByText('Key saved ✓')).toBeVisible()
+  await expect(state).toContainText('✓')
+  await page.getByRole('button', { name: 'Replace key' }).click()
+  await page.getByLabel('API key').fill(FAKE_KEY)
+  await page.getByRole('button', { name: 'Save key' }).click()
+  await expect(page.getByText('Key saved ✓')).toBeVisible()
+  await expect(state).toContainText('✓')
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect.poll(() => [...sent]).toEqual([FAKE_KEY])
+})
