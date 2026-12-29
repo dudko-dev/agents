@@ -20,21 +20,17 @@ Privacy: https://agent.dudko.dev/privacy/#chrome.
    It needs Chrome 116 or newer (the side panel API).
 2. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens
    on the app's first screen.
-3. Connect a provider with your API key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
-   Kimi, your Cloudflare AI Gateway, or your own OpenAI-compatible server) - more later in **Settings → Providers**.
+3. Connect a provider: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi with your
+   API key, your Cloudflare AI Gateway, or your own OpenAI-compatible server
+   ([what each needs](../app/README.md#providers)). More later in **Settings → Providers**.
 4. Open a page and press **Allow on …** (the button names the site) in the bar above the message
    box: Chrome asks you to let the extension read and change that site. Only then can the agent
    read or act there.
 
-**Updating from 1.5.0 or earlier:** at the first start the panel moves your data to a new storage
-format. Keep it open until it opens the chat. Nothing is deleted: the earlier copy stays on your
-device until "Delete everything on this device" or until you remove the extension. Without enough
-free disk space the panel says so and works on your data as before: free some space, then choose
-"Try again". An older version of the extension cannot read the moved data.
-
 The extension keeps its own data (its own origin): the keys, chats, files and settings of the app
-at agent.dudko.dev are not here, and the other way round. A key stored by an earlier version of
-the extension (its own settings form) is not read: connect the provider again.
+at agent.dudko.dev are not here, and the other way round. Versions 1.5.0 and earlier cannot read
+data that a later version has moved to its storage format; the copy they wrote stays on your
+device until **Delete everything on this device** or until you remove the extension.
 
 ## The side panel is the app
 

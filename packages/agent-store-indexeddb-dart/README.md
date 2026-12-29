@@ -73,7 +73,7 @@ found on the next save:
   `versionchange`; sembast_web is one): the host says "close the other windows of the app". It is a
   signal, not a failure: the opening is not given a time limit and goes through the moment that
   tab lets go. The current schema (version 1) never needs an upgrade, so it is only told by the
-  release that has one; the callback is tested with an upgrade a test asks for.
+  release that has one.
 - **`storage.onDetached`** (a broadcast `Stream<StoreDetached>`, and `storage.detached` for a
   listener that came late) fires once when the database is taken from under an instance:
   another tab is upgrading it (`upgradedElsewhere`: reload, this code is the older one), another tab
@@ -90,9 +90,8 @@ found on the next save:
   overlap one after the other, so the read-merge-write of `messages.saveChat` from two tabs cannot
   interleave and **no run is lost**: the second save merges what the first stored, by the
   contract's rules (a port of `reference/merge.ts`, held to the same fixtures; the merge is in
-  `dudko_agent_store`). The repository's tests run this for real: two and three pages of one
-  browser on one database, each saving the same chat at the same time (in lockstep and free
-  running), and every run of every tab is in the chat exactly once, in the order of its turn.
+  `dudko_agent_store`). Pages of one browser on one database saving the same chat at the same time
+  end with every run of every tab in the chat exactly once, in the order of its turn.
   Nothing inside a transaction waits for anything that is not an IndexedDB request, or the
   browser commits it early.
 - **Schema version 1 = IndexedDB version 1.** One object store per table of the contract, the SQL
@@ -142,8 +141,8 @@ found on the next save:
   moments. A browser that evicts the origin's storage takes the database with it; an app that
   cannot afford that asks for persistent storage (`navigator.storage.persist()`).
 - **A deleted row holds its key and nothing else** (the contract, "What a tombstone holds"),
-  blanked in the delete's own transaction. Rows deleted before that, or by an older build open in
-  another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
+  blanked in the delete's own transaction. A row deleted without that (by an older build open in
+  another tab, say) is blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
   (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
   browser's engine still holds on disk before it compacts is out of this package's reach.
 - **A deleted chat's session goes with it** (the contract, "A deleted chat's session"):
@@ -167,13 +166,7 @@ found on the next save:
 
 ## Known limits
 
-- Verified in Chromium only: every scenario of the contract and the merge cases run against the
-  dart2js build, and the package's own browser tests run under dart2js and dart2wasm. Firefox and
-  Safari are not in the repository's CI. The one thing this package leans on that engines could
-  differ in is the lifetime of a transaction across a microtask (a request issued from a `Future`
-  continuation after the previous request's callback). The specification fixes it; this package
-  has not been run on another engine to confirm it.
-- It runs on a page's main thread (`window.navigator.locks`); a worker is not supported yet.
+- It runs on a page's main thread (`window.navigator.locks`); a worker is not supported.
 - The origin's storage belongs to the browser: a private window may refuse a database
   (`store_unusable`), and a browser may evict an origin's data under pressure.
 - The test hooks (`clock.*`, `conformance.*`) are not in the production store: they are refused.

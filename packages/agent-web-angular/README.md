@@ -61,8 +61,7 @@ npm install @ai-sdk/google
 - `@dudko.dev/agent-web-ui` comes with it (a regular dependency, imported, not bundled).
 - **Plain ESM / CJS.** The package is a few plain functions over `@angular/core` (`inject`,
   `signal`, `computed`, `effect`, `DestroyRef`). No decorator, no `@Injectable`, no component - so
-  there is nothing for the Angular compiler to do. It was not built with ng-packagr and needs no
-  partial compilation or linker. Any Angular build (the CLI's esbuild or webpack builder, Vite,
+  there is nothing for the Angular compiler to do: it needs no partial compilation or linker. Any Angular build (the CLI's esbuild or webpack builder, Vite,
   Analog) imports it like any other ESM package.
 - **Zone-less friendly.** The state is signals only. With `provideZonelessChangeDetection()` the
   view updates when a signal changes; with zone.js it updates as usual.

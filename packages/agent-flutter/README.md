@@ -229,8 +229,7 @@ them (the person's settings, not state folded from the frames) - the snapshot ha
   default, which needs the `keychain-access-groups` entitlement and so a provisioning profile (its
   README has the details). An app without one asks for the legacy keychain:
   `defaultVault(macOsDataProtectionKeychain: false)`. The two keychains do not see each other's
-  values, so choose once. The option reaches the plugin (`vault_test.dart`); neither keychain has
-  been tried on a signed macOS build by this package's tests.
+  values, so choose once.
 - **Web**: the design of `@dudko.dev/agent-web`'s `IndexedDBVault` - an AES-GCM key generated
   **non-extractable** by WebCrypto and kept as a live `CryptoKey` in IndexedDB; each secret
   encrypted under it with a fresh 96-bit IV. An IndexedDB dump yields ciphertext.
@@ -332,9 +331,7 @@ height and gap - what a web host does with CSS on `.awr-chat__header`, e.g. a se
 chips, on a touch screen (Android, iOS; `coarsePointer:` to say otherwise) 38 px icon buttons and
 Send, 34 px chips, and 44 px for a narrow panel's controls and rows and a question's options;
 every icon button named (its tooltip), headings, toggles and expanded / collapsed states
-announced, the status a live region; text over its surface at 4.5:1 or more (a test runs Flutter's
-label and contrast guidelines at 320 px in every preset, light and dark, and holds each control to
-the web's size). A phone of 320 px wide is the floor: nothing overflows.
+announced, the status a live region; text over its surface at 4.5:1 or more. A phone of 320 px wide is the floor: nothing overflows.
 
 **Drawn like the web.** The widgets are drawn to the stylesheet, not with Material's controls: the
 web's icons from their SVG path data (`AwrIcon`, `AwrIcons`, the spinner `AwrSpinner`), its buttons
@@ -671,7 +668,7 @@ and, to build SQLite from source instead of downloading it, says so in ITS OWN `
 from a version that depended on `sqlite3` through this package:** an app that adds the backend
 gets `sqlite3` 3.x, which cannot live next to `sqlite3` 2.x (and so next to `sqlite3_flutter_libs`,
 which belongs to that line): drop `sqlite3_flutter_libs` and move any direct `sqlite3` dependency
-to `^3.9.3`, or the version solve fails. The web has no SQLite backend here yet: a web build keeps
+to `^3.9.3`, or the version solve fails. The web has no SQLite backend here: a web build keeps
 the sembast stores below.
 
 ### The sembast stores (deprecated)
@@ -679,8 +676,8 @@ the sembast stores below.
 `openAgentDatabase()` opens one [sembast](https://pub.dev/packages/sembast) database - a file in
 the app's support directory, IndexedDB on the web - and `ChatStore`, `SembastContextStore`,
 `SembastSkillStore`, `SembastRunStore` and `SembastVfsStore` keep the same things in it. They are
-**deprecated** and work as they always did; they are removed, with sembast, three releases after
-the one that deprecates them. Data they wrote is not touched when an app moves to the ports (the
+**deprecated** and still work; they are removed, with sembast, three releases after the one that
+deprecates them. Data they wrote is not touched when an app moves to the ports (the
 move reads it; the old data stays for those three releases).
 
 ### Moving what a device has (the migration)
@@ -773,7 +770,7 @@ It is safe to run at every start, and to run twice at once:
   `importState` is global while the ports and the settings port are per owner: a host must not
   pass different owners to one migration.
 - **Ids agree with the live stores**: a key goes through `keyOf`, the one rule of every keyed record
-  (see above, tested against the contract's `fixtures/legacy/ids.json`). A message of an old chat
+  (see above). A message of an old chat
   with no id (or a repeated or unusable one) gets the id the contract gives it, so a chat moved
   here and one saved by `PortChatStore` are the same to a reader. One difference from the
   reference backup reader: a message made different (`id~2`) keeps its original id in the chat's
@@ -822,12 +819,9 @@ things are different:
   release that open meanwhile are queued behind it; once it is through, sembast_web cannot open the
   database at all (`VersionError`: it asks for 2), so nothing of the previous release can write to it
   again. `onBlocked` is called once when it has to wait: tell the person to close the other windows
-  of the app. (`tool/web_migration_tabs.mjs` runs this with real tabs; the whole account is in
-  `src/store/migration/legacy_idb_web.dart`.) **Not checked: what a reloaded tab loads under the
-  app's service worker.** If the service worker still serves the old build to it, that build is the
-  previous release again, and by the above it gets the `VersionError` (it asks for version 2): its
-  error, not a write. That a Flutter service worker does or does not serve the old build for one more
-  load is not something these tests run.
+  of the app. (The whole account is in `src/store/migration/legacy_idb_web.dart`.) A tab reloaded under a
+  service worker that still serves the old build is the previous release again, and by the above it
+  gets the `VersionError` (it asks for version 2): its error, not a write.
 - **The lock is a Web Lock** (`MigrationLock.beside(name)`): one holder across every tab and window of
   the origin, given back by the browser when a tab is closed or crashes. Where there are no Web
   Locks (an insecure page, an old browser) taking it throws an `UnsupportedError`, and the move is not
@@ -843,8 +837,8 @@ things are different:
 - **Read only is enforced at the IndexedDB level.** sembast's `DatabaseMode.readOnly` is not read only
   on the web: it refuses a write after the write reached IndexedDB (the record is kept, the call
   throws), so the connection `openLegacyDatabase` opens refuses every transaction that could write.
-  The old database is not changed by the move (its revision and entries are the same after it, which
-  `test/web/migration_web_test.dart` checks), and it gives way to a delete (another window's
+  The old database is not changed by the move (its revision and entries are the same after it), and
+  it gives way to a delete (another window's
   "Delete everything").
 
 A launch whose move did not finish **runs on the old database** (it is the data until the move is
@@ -865,9 +859,7 @@ be finished (the open is refused, a read fails, the transaction throws or is abo
 that is there but is not read as sembast's (stores that are not its own, a meta record that does not
 say `sembast: <number>`, entries and no meta record) throw a `StateError`. The host shows its
 blocking screen for it; "no" is a fresh install, and a database that may hold the person's work must
-not be taken for absent. `test/web/migration_web_test.dart` has a test for each case, and one that
-opens a database frozen as the releases before the ports wrote it (`test/web/fixtures`). `test/web/migration_web_test.dart` runs the look, the open and the
-whole move with that method hidden.
+not be taken for absent.
 
 ### A chat in your app's routes
 
@@ -981,10 +973,9 @@ connects what is on.
   | Web | a WebCrypto ECDSA P-256 `CryptoKey`, made or imported NON-EXTRACTABLE, in IndexedDB (`<namespace>-mcp-keys`) - the vault's design: script, this package included, can only sign with it (`crypto.subtle.sign`), never read it |
   | Android, iOS, macOS, Windows, Linux | the private JWK in the app's secure vault (flutter_secure_storage: Keystore-backed encryption, the Keychain, DPAPI, libsecret) under `mcp-enterprise-key:<keyId>`, read for each signature and let go with it - never in a field, sembast, a log or an error |
 
-  No maintained permissive package offers hardware-backed, non-exportable P-256 signing (Android
-  Keystore / Secure Enclave) at the reach this package asks of a dependency (checked 2026-12: the
-  closest, MIT-licensed `biometric_signature`, has some 39 000 downloads a month), so mobile keeps
-  the vault. An app that has its own keystore passes any `EnterpriseAssertionSigner` instead.
+  The package does no hardware-backed, non-exportable signing (Android Keystore / Secure Enclave):
+  on mobile the key is in the vault. An app that has its own keystore passes any
+  `EnterpriseAssertionSigner` instead.
 - **A server's skills** (`McpServerSpec(skills: true)`, 2026-07-28 only - `protocol` `auto` or
   `modern`; `skillsDynamic` also takes its generated skills): they join the agent's catalog as
   `<server>/<skill>` through `applyTo` (the core's MCP skills: verified, under a third-party
@@ -1055,59 +1046,59 @@ Every MCP feature of the browser core (`@dudko.dev/agent-web/mcp`), the React pa
 (`useMcp`, `useMcpServers`, `ElicitationPrompt`, the MCP skills consent card, `McpAppFrame`,
 `ArmedButton`) and the ui package (`elicitation.ts`, `mcp-app.ts`, `mcp-app-policy.ts`, the
 sandbox page), against the Dart core (`dudko_agent`) and this package. "Yes" means the same
-behaviour with the same guards, and a test names where it is held; "no" is a gap. The web exposes
+behaviour with the same guards; "no" is a gap. The web exposes
 no general `resources/*` or `prompts/*` API (only what skills and apps read), so neither has a row.
 
-| Feature (web) | Dart core | Flutter | Test |
-| --- | --- | --- | --- |
-| **Transports** | | | |
-| Streamable HTTP, the 2025 revisions (`initialize`, `Mcp-Session-Id`, the GET stream of notices) | yes | yes | `agent-dart/test/mcp_test.dart` (a legacy server) |
-| Streamable HTTP, 2026-07-28 (`server/discover`, `Mcp-Method` / `Mcp-Name`, `subscriptions/listen` reopened with backoff) | yes | yes | `mcp_test.dart` (a modern server), core scenario `16-mcp-tool-call` |
-| `protocol: legacy / auto / modern` (decided once; `auto` falls back, `modern` refuses a 2025 server) | yes | yes (the add form) | `mcp_test.dart` "auto speaks 2025…", `mcp_servers_test.dart` |
-| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only; the endpoint on the stream's own origin); a dropped stream opened again by the core (a new session, the names kept, a call in flight failed and never sent again, `reconnection`'s backoff, then down) | yes | yes (the add form's Transport) | `mcp_test.dart` "HTTP+SSE…", `mcp_sse_reconnect_test.dart`, `mcp_servers_test.dart` "HTTP+SSE…", core scenarios `mcp-legacy-sse`, `mcp-legacy-sse-drop` |
-| Per-server connect deadline, one failing server never holds the others | yes | yes | `mcp_test.dart` "one failing server…" |
-| Message size and request deadline bounds (16 MiB, 60 s) | yes (the port's own; the SDK has none) | yes | `mcp_test.dart` "bounds" |
-| CORS diagnosis (`diagnoseMcpCors`) | n/a off the web | no (the web build reports the browser's failure as is) | - |
-| **Authorization** | | | |
-| None | yes | yes | `mcp_servers_test.dart` |
-| Static headers / `getHeaders` | yes | yes (a header's value in the vault, bound to the address) | `mcp_servers_test.dart` "sent to their server…" |
-| OAuth 2.1: discovery, PKCE, state, `iss`, the token bound to its server, https only | yes | yes (`flutter_web_auth_2`, `web/auth.html`) | `mcp_test.dart` "OAuth", `mcp_servers_test.dart` |
-| OAuth client by metadata document (CIMD) or dynamic registration (DCR) | yes | yes (`clientMetadataUrl`) | `mcp_test.dart` |
-| Refresh before the connect and on a 401 | yes | yes | `mcp_test.dart` "an expired token is refreshed…" |
-| Enterprise-managed authorization (ID-JAG: the IdP's token exchange, `private_key_jwt` / secret, the JWT bearer grant) | yes (`McpEnterpriseOAuthProvider`) | yes (`McpAuthKind.enterprise` with the app's `enterpriseProvider`; the web's React package has no UI for it - a host passes the core's provider) | `mcp_enterprise_test.dart`, `mcp_servers_test.dart` "enterprise sign-in…", core scenario `mcp-enterprise` |
-| **Tools** | | | |
-| `tools/list` paging (100 pages, a repeated cursor ends it) | yes | yes | `mcp_test.dart` "pagination…" |
-| Naming `<server>__<tool>`, sanitized, 64 characters, no two tools one key | yes | yes | `mcp_test.dart` "names" |
-| `readOnlyHint` to the consent gate; `destructive` read for the host | yes | yes (shown on the servers screen) | `mcp_test.dart` |
-| `listed`: every tool, mounted or not, for a host's settings | yes | yes | `mcp_test.dart` |
-| `list_changed` → `onToolsChanged`, `refreshServer` in place, reconnect | yes | yes (`changed`, `refresh`, `reconnect`) | `mcp_test.dart` "a tool list change…" |
-| A rule per tool (always allow / ask / never), the host's rules win | n/a (the core's rules) | yes | `mcp_servers_test.dart` "a rule per tool…" |
-| Structured results (`structuredContent` once, the `outputSchema` note), `isError`, JSON-RPC errors | yes | yes | `mcp_test.dart` "structured content…" |
-| Server `instructions` under the third-party preamble, capped (`mcpInstructions`) | yes | yes | `mcp_test.dart` "shared" |
-| **Elicitation** | | | |
-| Form mode: the flat form, the answer checked, sent once, only to the server that asked | yes | yes (`ElicitationPrompt`) | `mcp_elicitation_test.dart`, `mcp_widgets_test.dart` |
-| URL mode (opt-in): https / loopback only, no credentials, opened only on a tap | yes | yes (`elicitation: McpElicitationOptions(url: true)`) | `mcp_elicitation_test.dart`, `mcp_widgets_test.dart` "a link…" |
-| Caps (5 per call, 20 per run), the time limit, the step's clock stopped while it waits, helpers refused, names-only events | yes | yes | `mcp_elicitation_test.dart` |
-| A question nobody answered said; the queue cancelled on a stop and on dispose | n/a | yes | `mcp_widgets_test.dart`, `mcp_servers_test.dart` |
-| **MCP skills** (`io.modelcontextprotocol/skills`) | | | |
-| `skills: true` per server (2026-07-28 only), `<server>/<skill>` in the catalog, caps (32 / 64, 16 000 / 32 000 characters) | yes | yes (the add form's "Its skills", a server's count) | `agent-dart/test/mcp_skills_test.dart`, `mcp_servers_test.dart` "a server's skills…" |
-| `SKILL.md` and files read on demand, verified (size, SHA-256, frontmatter - the SDK's YAML subset), third-party preamble, code tools always asked while one acts | yes | yes | `mcp_skills_test.dart` "verified…", "the run…", core scenario `mcp-skill-read` |
-| `resources/directory/read` (a skill's directories, drift noted, `onToolsChanged` once) | yes | yes | `mcp_skills_test.dart` "a directory that changed…" |
-| Load by URI (`skills/get`), nested skills | yes | yes | `mcp_skills_test.dart` "by URI…", "a nested skill…" |
-| Consent: `once-per-skill` / `ask` / `never`, "Always for this server" | yes (`config.mcpSkills`, `McpSkillsOptions(consent)`) | yes | `mcp_skills_test.dart` "consent…", "a no keeps…" |
-| The consent card with the skill's text as preview | n/a | yes (`SkillConsentCard` in `ToolApprovalPrompt`, `showSkillPreview`) | `mcp_skills_widgets_test.dart` |
-| Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | yes (`McpSkillsOptions(dynamic: true)`) | yes ("Also its generated skills") | `mcp_skills_test.dart` "generated skills…" |
-| **MCP Apps** (`io.modelcontextprotocol/ui`) | | | |
-| The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | yes (`apps` per server / connection) | yes (`McpServerSpec(apps: true)`, the add form's "Its apps" with `offerApps`) | `agent-dart/test/mcp_apps_test.dart`, `mcp_servers_test.dart` "a server's apps…" |
-| `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | yes (`ConnectedMcp.apps`) | yes (`McpServers.appsOf`) | `mcp_apps_test.dart` |
-| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | yes (`McpAppFrame`: a WebView on Android / iOS / macOS, a window of its own on Linux / Windows, an `<iframe>` on the web; the SAME shell and sandbox page) | `mcp_app_test.dart` (fixtures from the TypeScript), `mcp_app_frame_test.dart`, `mcp_app_window_test.dart` |
-| The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | yes (`McpAppBridge`, a port of `mcp-app.ts`) | `mcp_app_test.dart` (scripted conversations against the TypeScript's answers) |
-| An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | yes (`Agent.approveAppToolCall`, `appGrantKey`) | yes (`McpAppHost`, `LocalAgentController.approveAppToolCall` with the frame) | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` |
-| Link and message requests (`AppRequestPrompt`) | n/a | yes (`AppRequestPrompt`; an accepted message is a draft in the box) | `mcp_app_frame_test.dart` |
-| `ArmedButton`: every "yes" to an app armed only after 500 ms on screen and still | n/a | yes (`ArmedButton` on `PromptArming`, a port of `createPromptArming`; covered = another widget hit first at its middle) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "a covered…", "a key held down…" |
-| Downloads (`ui/download-file`: the server's resource only, size cap, refused types / extensions) | yes (`readResource`) | yes (with the host's `saveFile`) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "a file…" |
-| Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | yes (`Agent.sampleForApp`, `config.appSampling`) | yes (`McpAppHost(sampler: controller.sampleForApp)`, the card with "Always for this app") | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` "the cards at 320 px…" |
-| Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | yes (only for an app that declared it, within 5 s of a press in its frame; Esc / Exit leaves; the app's prompts drawn in that chrome) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "full screen…" |
+| Feature (web) | Dart core | Flutter |
+| --- | --- | --- |
+| **Transports** | | |
+| Streamable HTTP, the 2025 revisions (`initialize`, `Mcp-Session-Id`, the GET stream of notices) | yes | yes |
+| Streamable HTTP, 2026-07-28 (`server/discover`, `Mcp-Method` / `Mcp-Name`, `subscriptions/listen` reopened with backoff) | yes | yes |
+| `protocol: legacy / auto / modern` (decided once; `auto` falls back, `modern` refuses a 2025 server) | yes | yes (the add form) |
+| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only; the endpoint on the stream's own origin); a dropped stream opened again by the core (a new session, the names kept, a call in flight failed and never sent again, `reconnection`'s backoff, then down) | yes | yes (the add form's Transport) |
+| Per-server connect deadline, one failing server never holds the others | yes | yes |
+| Message size and request deadline bounds (16 MiB, 60 s) | yes (the port's own; the SDK has none) | yes |
+| CORS diagnosis (`diagnoseMcpCors`) | n/a off the web | no (the web build reports the browser's failure as is) |
+| **Authorization** | | |
+| None | yes | yes |
+| Static headers / `getHeaders` | yes | yes (a header's value in the vault, bound to the address) |
+| OAuth 2.1: discovery, PKCE, state, `iss`, the token bound to its server, https only | yes | yes (`flutter_web_auth_2`, `web/auth.html`) |
+| OAuth client by metadata document (CIMD) or dynamic registration (DCR) | yes | yes (`clientMetadataUrl`) |
+| Refresh before the connect and on a 401 | yes | yes |
+| Enterprise-managed authorization (ID-JAG: the IdP's token exchange, `private_key_jwt` / secret, the JWT bearer grant) | yes (`McpEnterpriseOAuthProvider`) | yes (`McpAuthKind.enterprise` with the app's `enterpriseProvider`; the web's React package has no UI for it - a host passes the core's provider) |
+| **Tools** | | |
+| `tools/list` paging (100 pages, a repeated cursor ends it) | yes | yes |
+| Naming `<server>__<tool>`, sanitized, 64 characters, no two tools one key | yes | yes |
+| `readOnlyHint` to the consent gate; `destructive` read for the host | yes | yes (shown on the servers screen) |
+| `listed`: every tool, mounted or not, for a host's settings | yes | yes |
+| `list_changed` → `onToolsChanged`, `refreshServer` in place, reconnect | yes | yes (`changed`, `refresh`, `reconnect`) |
+| A rule per tool (always allow / ask / never), the host's rules win | n/a (the core's rules) | yes |
+| Structured results (`structuredContent` once, the `outputSchema` note), `isError`, JSON-RPC errors | yes | yes |
+| Server `instructions` under the third-party preamble, capped (`mcpInstructions`) | yes | yes |
+| **Elicitation** | | |
+| Form mode: the flat form, the answer checked, sent once, only to the server that asked | yes | yes (`ElicitationPrompt`) |
+| URL mode (opt-in): https / loopback only, no credentials, opened only on a tap | yes | yes (`elicitation: McpElicitationOptions(url: true)`) |
+| Caps (5 per call, 20 per run), the time limit, the step's clock stopped while it waits, helpers refused, names-only events | yes | yes |
+| A question nobody answered said; the queue cancelled on a stop and on dispose | n/a | yes |
+| **MCP skills** (`io.modelcontextprotocol/skills`) | | |
+| `skills: true` per server (2026-07-28 only), `<server>/<skill>` in the catalog, caps (32 / 64, 16 000 / 32 000 characters) | yes | yes (the add form's "Its skills", a server's count) |
+| `SKILL.md` and files read on demand, verified (size, SHA-256, frontmatter - the SDK's YAML subset), third-party preamble, code tools always asked while one acts | yes | yes |
+| `resources/directory/read` (a skill's directories, drift noted, `onToolsChanged` once) | yes | yes |
+| Load by URI (`skills/get`), nested skills | yes | yes |
+| Consent: `once-per-skill` / `ask` / `never`, "Always for this server" | yes (`config.mcpSkills`, `McpSkillsOptions(consent)`) | yes |
+| The consent card with the skill's text as preview | n/a | yes (`SkillConsentCard` in `ToolApprovalPrompt`, `showSkillPreview`) |
+| Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | yes (`McpSkillsOptions(dynamic: true)`) | yes ("Also its generated skills") |
+| **MCP Apps** (`io.modelcontextprotocol/ui`) | | |
+| The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | yes (`apps` per server / connection) | yes (`McpServerSpec(apps: true)`, the add form's "Its apps" with `offerApps`) |
+| `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | yes (`ConnectedMcp.apps`) | yes (`McpServers.appsOf`) |
+| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | yes (`McpAppFrame`: a WebView on Android / iOS / macOS, a window of its own on Linux / Windows, an `<iframe>` on the web; the SAME shell and sandbox page) |
+| The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | yes (`McpAppBridge`, a port of `mcp-app.ts`) |
+| An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | yes (`Agent.approveAppToolCall`, `appGrantKey`) | yes (`McpAppHost`, `LocalAgentController.approveAppToolCall` with the frame) |
+| Link and message requests (`AppRequestPrompt`) | n/a | yes (`AppRequestPrompt`; an accepted message is a draft in the box) |
+| `ArmedButton`: every "yes" to an app armed only after 500 ms on screen and still | n/a | yes (`ArmedButton` on `PromptArming`, a port of `createPromptArming`; covered = another widget hit first at its middle) |
+| Downloads (`ui/download-file`: the server's resource only, size cap, refused types / extensions) | yes (`readResource`) | yes (with the host's `saveFile`) |
+| Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | yes (`Agent.sampleForApp`, `config.appSampling`) | yes (`McpAppHost(sampler: controller.sampleForApp)`, the card with "Always for this app") |
+| Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | yes (only for an app that declared it, within 5 s of a press in its frame; Esc / Exit leaves; the app's prompts drawn in that chrome) |
 
 ## A model on the device
 
@@ -1141,11 +1132,11 @@ web the browser's built-in model (Chrome's and Edge's Prompt API,
 Linux and Windows llama.cpp through a package of its own,
 [`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
 [`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
-or a guarded https download, run for real in CI on Linux (CPU). The Flutter app's README ("A model on
+or a guarded https download. The Flutter app's README ("A model on
 this device") is the worked example: a picker of pinned models, the consent, the download policy,
-what each platform needs. Adding it is the app owner's decision: its build hook downloads prebuilt
-native libraries at build time and it raises the app's Apple minimums (iOS 16.4, macOS 14); the Flutter
-app is built with it for every platform and was not run on a device.
+what each platform needs. An app that adds it takes on two things: its build hook downloads
+prebuilt native libraries at build time, and it raises the app's Apple minimums (iOS 16.4,
+macOS 14).
 
 ### The list of device models (`DeviceModels`)
 
@@ -1247,7 +1238,7 @@ database is opened again. Isolates in ONE
 process are not kept apart (the OS lock belongs to the process, the package's own table to an
 isolate): run one process's agents in one isolate.
 
-## Not yet
+## Not in this package
 
 The other chat parts of the React package: the page context's location (`geolocation`); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).

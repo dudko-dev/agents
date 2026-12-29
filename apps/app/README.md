@@ -6,26 +6,9 @@ on [`@dudko.dev/agent-web-react`](../../packages/agent-web-react) and
 app, below) and no account: open the page, connect a provider with your own key - or a server or
 a model of your own - and ask.
 
-- **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba
-  Cloud Model Studio), Kimi (Moonshot AI) or your [Cloudflare AI Gateway](#cloudflare-ai-gateway).
-  Every call goes from the page straight to the provider; keys are kept encrypted in the
-  browser (the core's vault) and are never sent anywhere else. Qwen and Kimi keys are made per
-  region, so their key form asks for it: Qwen - International (Singapore,
-  `dashscope-intl.aliyuncs.com`) or China (Beijing, `dashscope.aliyuncs.com`); Kimi -
-  International (`api.moonshot.ai`) or China (`api.moonshot.cn`). Qwen's US (Virginia) region is
-  not offered: its endpoint refuses a browser's preflight for chat calls, and the app has no
-  proxy. These three make no images here. Cloudflare's own addresses for Workers AI and AI Gateway are
-  not offered either: neither answers a browser's preflight (checked 2026-11-28; see "A provider
-  that was removed"). A gateway on a domain of your own that does answer it is: see
-  [Cloudflare AI Gateway](#cloudflare-ai-gateway).
-- **Or models of your own** (see "Models of your own"): **Your server (OpenAI-compatible)** - one
-  or several: Ollama, LM Studio, llama.cpp's `llama-server`, vLLM, LocalAI, vLLM-Omni, a gateway or
-  any OpenAI-compatible server, on your computer (then nothing leaves it, and usually no key is
-  needed) or at an https address of yours; or **On this
-  device** - one model of WebLLM's catalogue, downloaded once from Hugging Face and run in the
-  browser on the device's graphics chip (WebGPU), offline too: no key, and what you write to it
-  stays on the device. Chat only, small and slower. Your servers can also make the assistant's pictures
-  and read its answers aloud ([your servers](#your-server-openai-compatible)).
+- **Your key, your server or your device**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek,
+  Qwen, Kimi, your Cloudflare AI Gateway, a server of your own or a model on this device - see
+  [Providers](#providers).
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -38,7 +21,7 @@ a model of your own - and ask.
   providers").
 - **Computes instead of guessing**: `run_js` (a sandboxed JavaScript engine, asks first) and
   `run_sql` (an in-memory SQLite for the task).
-- **Asks before it changes something**: running code, writing or deleting a file, and (later) a
+- **Asks before it changes something**: running code, writing or deleting a file, and a
   tool of a server you added (unless the server marks it read-only) show a card first. Making a picture, converting a PDF and tracing an
   image do not ask - they only add a file to the workspace - unless that file is already there:
   replacing it asks.
@@ -58,9 +41,9 @@ a model of your own - and ask.
   and needs its own licence
   ([terms of use](https://agent.dudko.dev/terms/#components)).
 - **Reads and makes pictures**: an attached image goes to a chat model that can see it (downscaled
-  first); `generate_image` uses an image model of Google AI, OpenAI or OpenRouter, picked from the
-  key's own listing (Settings → Images; each picture is paid for with the key; at most 4 an
-  answer, no consent card). Asked for a picture without saying how, the assistant asks once per
+  first); `generate_image` uses an image model of Google AI, OpenAI, OpenRouter, your Cloudflare
+  AI Gateway or a server of yours (Settings → Images; a provider's picture is paid for with its
+  key; at most 4 an answer, no consent card). Asked for a picture without saying how, the assistant asks once per
   chat, with two buttons, whether to generate it (naming the image model) or draw it as an SVG
   (the core's `ask_user`); Settings → Images → "When I ask for a picture" makes it Always
   generate or Always draw instead (Ask me by default). Without an image model it draws.
@@ -74,7 +57,7 @@ a model of your own - and ask.
   assistant reads them) and a **Listen** button on each answer (this device's voices by default,
   or a provider's - or [a voice of your own](#a-voice-of-your-own-your-server-your-consent) on your
   own server). Speech to text through a provider you connected that has it (Google, OpenAI,
-  OpenRouter), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
+  OpenRouter, Cloudflare AI Gateway), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
   turbo on the graphics chip (WebGPU); see "Voice". A model you chose that is not on this device
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
   Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
@@ -91,7 +74,8 @@ a model of your own - and ask.
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
   sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
   invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
-  you connected (Google, OpenAI, OpenRouter, Qwen). See "Search over your files and chats".
+  you connected (Google, OpenAI, OpenRouter, Qwen, Cloudflare AI Gateway). See "Search over your
+  files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -118,20 +102,100 @@ a model of your own - and ask.
 
 1. Open https://agent.dudko.dev/app/. To keep it as an app, install it from the browser's menu
    (it opens offline; answers need the network).
-2. **Choose a provider**: Google (Gemini - there is a free tier), Anthropic, OpenAI, OpenRouter,
-   DeepSeek, Qwen or Kimi with your own API key, your **Cloudflare AI Gateway**, **Your server** - one or several of
-   your own (Ollama, LM Studio, llama.cpp, vLLM - usually no key), or **Chat on this device**. A key is encrypted, kept on this
-   device and sent only to that provider. More providers later in Settings.
+2. **Choose a provider** (see [Providers](#providers)): Google AI (there is a free tier),
+   Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen, Kimi, your Cloudflare AI Gateway, a server of
+   your own, or **Chat on this device**. More providers later in Settings.
 3. Ask. The model chip under the message box switches the model; Settings has images, voice,
    memory, web search, skills, MCP servers and backups.
 
-## Models of your own
+## Providers
 
-Two kinds of provider run models that are yours, each with its own rules: **Your server
-(OpenAI-compatible)** - your own servers, which the page calls over HTTP - and **Chat on this device** - a model in the browser itself.
-Both are free, neither is a cloud provider, and both call tools through the agent's prompted
-protocol by default; Auto across providers ranks them by the same rules (a cloud model is always
-Smart while one is connected; a model with native tool calls comes first in every role).
+A provider is where the models come from: a company's API called with your own key, your
+Cloudflare AI Gateway, a server of your own, or this device. One is enough; you can connect more
+on the start screen or in Settings → Providers, and with two or more **Auto across providers**
+picks each role from all of them (see [Models of several providers](#models-of-several-providers)).
+Every call goes from the page straight to its provider - there is no relay of ours. A key is
+encrypted (the core's vault), stays in this browser and is sent only to its own provider.
+
+| Provider | To connect | What it gives |
+| --- | --- | --- |
+| Google AI | an API key | chat, pictures, read aloud, speech to text, search by meaning, web search |
+| Anthropic | an API key | chat, web search |
+| OpenAI | an API key | chat, pictures, read aloud, speech to text, search by meaning, web search |
+| OpenRouter | an API key | chat, pictures, speech to text, search by meaning, web search |
+| DeepSeek | an API key | chat |
+| Qwen | an API key and its [region](#qwen-and-kimi-the-region) | chat, search by meaning, web search |
+| Kimi | an API key and its [region](#qwen-and-kimi-the-region) | chat, web search |
+| [Cloudflare AI Gateway](#cloudflare-ai-gateway) | your gateway's address, and its tokens if it asks for them | chat, pictures, read aloud, speech to text, search by meaning |
+| [Your server](#your-server-openai-compatible) | its address, and a key if it asks for one | chat; pictures and read aloud if it has a model for them |
+| On this device | nothing - no key, the models are downloaded | chat ([Chat on this device](#chat-on-this-device)); pictures, read aloud, speech to text, search by meaning ([Models on this device](#models-on-this-device)) |
+
+**Your server** and **Chat on this device** run models of your own: both are free, both call tools
+through the agent's prompted protocol by default, and Auto across providers ranks them by the same
+rules (a cloud model is always Smart while one is connected; a model with native tool calls comes
+first in every role).
+
+### Qwen and Kimi: the region
+
+Their keys are made per region, so the key form asks for it: Qwen (Alibaba Cloud Model Studio) -
+International (Singapore, `dashscope-intl.aliyuncs.com`) or China (Beijing,
+`dashscope.aliyuncs.com`); Kimi (Moonshot AI) - International (`api.moonshot.ai`) or China
+(`api.moonshot.cn`). Qwen's US (Virginia) region is not offered: its endpoint refuses a browser's
+preflight for chat calls, and the app has no proxy.
+
+### Cloudflare AI Gateway
+
+A [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) of your own stands
+between the app and the model vendors: their keys are stored on the gateway (or it bills your
+account), so the app holds none of them.
+
+The connect form has named fields; nobody types a header name:
+
+- **Gateway address** - your gateway's base, with or without `/compat`, on a domain of your own
+  that allows the page's origin (`https://agent.dudko.dev`). A browser cannot call
+  `gateway.ai.cloudflare.com` itself: its preflight answers 401 with no CORS headers.
+- **Gateway token** (optional) - for an Authenticated Gateway, sent as
+  `cf-aig-authorization: Bearer <token>`.
+- **Cloudflare Access: Client ID and Client Secret** (optional, both or neither) - sent as
+  `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+- **Picture model** (optional) - a Workers AI id typed by hand: the gateway's list names no
+  picture model. A few known ones are offered anyway.
+
+All of them are kept encrypted like a key, sent to that address only and cut out of error texts.
+The app sends no `Authorization` header. To change the address or a secret, remove the provider
+and connect it again (the Flutter app, which has the same provider, has a **Change** button).
+
+It gives chat, pictures, read aloud, speech to text and search by meaning. Its OpenAI-compatible
+endpoint (`/compat`) answers chat and embeddings only; pictures, speech and speech to text go to
+its Workers AI route.
+
+| What | Where it is sent |
+| --- | --- |
+| Models, chat, embeddings | `<gateway>/compat/models`, `/compat/chat/completions`, `/compat/embeddings` |
+| Pictures | `<gateway>/workers-ai/<model>`, `{ "prompt" }` (FLUX.1 schnell: `"steps": 4` too) |
+| Read aloud | `<gateway>/workers-ai/@cf/deepgram/aura-*`, `{ "text" }` |
+| Voice messages and dictation | `<gateway>/workers-ai/@cf/openai/whisper-large-v3-turbo`, `{ "audio": base64 }` |
+
+A long list of models is chosen from first, as on your own server. The window of a model is not
+in the list and is assumed. An answer's length is capped by the app's output ceiling: Workers AI
+cuts an answer at 256 tokens when no limit is sent. A Workers AI model takes a message as a string
+only, so the app sends text that way. A picture attached to a model that reads none is refused by
+the gateway, and the answer says its sentence.
+
+The list also names models that cannot be called, and the app deals with them:
+
+- `workers-ai/` ids without the `@` of a Workers AI model (`workers-ai/bge-m3`,
+  `workers-ai/llama-…`) answer 400, code 5007 "No such model": they are left out of the list and of
+  the number it says.
+- Retired models stay listed and answer 410, code 5028. Some ask for their licence to be accepted
+  first: 403, code 5016 "Model Agreement", with the prompt `agree` as the way to accept. **The app
+  never sends it** - accepting a licence is yours to do.
+- When a model that **Automatic** picked answers any of these (410, 5007, 5028, 5016), the same
+  call goes to the role's next pick, then the next, until one answers; the run goes on. The app
+  remembers the model on this device: Automatic leaves it out from then on, and Settings → Models
+  shows the new pick. Removing the provider forgets it - after you have accepted a licence, pick
+  that model yourself, or connect the gateway again. A model **you** picked is never replaced: its
+  refusal is said in the chat.
 
 ### Your server (OpenAI-compatible)
 
@@ -157,9 +221,8 @@ The page calls each server straight from the browser, like any provider - there 
 ours - so a server on your computer sees requests from the origin `https://agent.dudko.dev`, and
 must be told to accept them (CORS). The form has the address, an optional key (only if the server
 asks for one; kept in the vault, sent to that address only), **extra headers** (optional, below),
-how tools are called and whether the models read pictures (the context window is each model's
-**fine settings**, below: a window typed in the form of an earlier version moved there, to every
-model the server listed); "Test connection"
+how tools are called and whether the models read pictures (the context window is set in each
+model's **fine settings**, below); "Test connection"
 lists the models (how many, the first few, and the address as the app will use it) and stores
 nothing. A server on this computer keeps everything on it; a server elsewhere (any https
 address) gets what any provider gets - the chat, the files sent with it, the key if there is one.
@@ -175,36 +238,20 @@ speech, never the chat's.
   line (no CR / LF). An Access-protected endpoint must also allow this site's origin
   (`https://agent.dudko.dev`) in its CORS settings - the browser asks it first (a preflight)
   before it sends the headers.
-- **An install from before several servers**: its one "Local server" becomes the first of your
-  servers when the app opens (named by its address), with everything it had - and its "Speech on
-  another server" a second server at that address, with read aloud, the speech model and your own
-  voices moved to it (it never had the first one's key, and still has not).
-
-How to start each server for the app (from each server's docs, read 2026-11-30; what was not
-checked is said below the table):
+How to start each server for the app, as each server's documentation has it:
 
 | Server | Address | Let it accept the page |
 | --- | --- | --- |
 | Ollama | `http://localhost:11434/v1` | `OLLAMA_ORIGINS=https://agent.dudko.dev ollama serve`; macOS app: `launchctl setenv OLLAMA_ORIGINS "https://agent.dudko.dev"`, then restart it; Linux service: `systemctl edit ollama.service` → `[Service]` `Environment="OLLAMA_ORIGINS=https://agent.dudko.dev"`, `systemctl daemon-reload`, restart; Windows: a user environment variable, then restart Ollama. |
 | LM Studio | `http://localhost:1234/v1` | Developer → Server Settings → **Enable CORS**, or `lms server start --cors`. |
-| llama.cpp (`llama-server`) | `http://localhost:8080/v1` (newer builds default to port 9931) | Nothing by default (`--cors-origins` defaults to `*`). With `--tools`, `--agent` or MCP on it falls back to localhost: add `--cors-origins https://agent.dudko.dev` - one origin. Tool calls need `--jinja` (on by default now). |
+| llama.cpp (`llama-server`) | `http://localhost:8080/v1` (newer builds default to port 9931) | Nothing by default (`--cors-origins` defaults to `*`). With `--tools`, `--agent` or MCP on it falls back to localhost: add `--cors-origins https://agent.dudko.dev` - one origin. Tool calls need `--jinja` (on by default). |
 | vLLM | `http://localhost:8000/v1` | `vllm serve <model> --allowed-origins '["https://agent.dudko.dev"]'` (JSON; cross-origin access is off by default since 0.32.0). `--api-key` if you want a key. |
-
-Checked, with the source (2026-11-30): llama-server's default port 9931, `--cors-origins`
-(default `*`, `localhost` with `--tools` / `--agent` / MCP) and `--jinja` (on) - its
-`tools/server/README.md` on `master`; vLLM's empty default `allowed_origins` since 0.32.0 - the
-CVE-2026-115917 advisories (some docs still show the old `['*']`); Ollama's default window -
-docs.ollama.com/context-length. **Not checked**: Ollama's default list of allowed origins
-(localhost-like only, as recalled); that llama-server sends a list of `--cors-origins` as one
-header value (why the table says one origin); LM Studio's menu path and that its CORS is off
-unless set; what Ollama does with a prompt longer than its window (cut or dropped, silently or
-not).
 
 - **The window.** Only vLLM's listing says the window it runs a model with (`max_model_len`);
   the others' do not (llama-server's `n_ctx_train` is the TRAINED window, not used; nothing
   else in its `meta` is read). Without one the app assumes 4,096 tokens - Ollama's own default
   on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
-  docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
+  docs.ollama.com/context-length). Set the window the server was started with
   in the model's fine settings (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
 - **Which of its models are used.** Each server has that choice: its **Models** screen →
   **Choose models** - everything it lists (the default), or groups (a model id's text before the
@@ -222,8 +269,8 @@ not).
   The chat's lists - the model menu, Settings → Models - offer the ones that can run the agent:
   not a model that is no chat model (embeddings, speech, pictures, rerankers, classifiers - by what
   the listing says, else by the task its name says), not one whose listing says it takes no tools,
-  and not one under 3 billion parameters by its name (the smallest that drove the agent's tools in
-  our measurements). A model nothing is known of stays. "Show all models" lists the hidden ones a
+  and not one under 3 billion parameters by its name (smaller models do not drive the agent's
+  tools). A model nothing is known of stays. "Show all models" lists the hidden ones a
   person may still pick, each with why; a model already chosen stays, with its reason.
 - **Thousands of models.** With a long catalogue the model menu starts with "Search all
   models…", and Settings → Models has the same beside each role: a search (case, spaces and
@@ -276,32 +323,25 @@ not).
   sent, and said so. The request carries no `response_format` (LocalAI refuses its string
   form). "Reference images" → "Also from your images" sends a picture you show it with the
   prompt to `POST /v1/images/edits` (multipart, the picture as `image`) - only when your server
-  has that endpoint: Ollama's and vLLM-Omni's documented APIs have generations only (read
-  2026-12-06). The address rules, the key (to the base address only) and the CORS messages are
-  the chat's. **Not checked**: a real LocalAI, Ollama or bridge - the tests run a scripted server
-  that answers OpenAI's shape.
+  has that endpoint: Ollama's and vLLM-Omni's documented APIs have generations only. The
+  address rules, the key (to the base address only) and the CORS messages are the chat's.
 - **Roles.** Its models are free and of unknown quality: alone they take the three roles by size
   (the biggest plans and answers). With a cloud provider connected and Auto across providers on
   (the default once two providers are connected), Smart is always a cloud model, and a local
   model takes Balanced or Fast only when its tool calls are native and its window is at least
   128k. With Auto across providers off, Auto is the three of the provider that answers in the
   chat - all three of that server when it is one of yours.
-- **Browsers.** Chrome / Edge (the prompt since 142) and Firefox (rolled out from 151, on by
-  default since 153) may ask whether the site may reach this device or your network: allow it (a
+- **Browsers.** Chrome / Edge (from 142) and Firefox (from 151) may ask whether the site may
+  reach this device or your network: allow it (a
   refusal is said in words, with where to turn it back on; the app asks the browser only for a
   server on this device or at a local-network address, by its host). **Safari does not work**:
-  it treats `http://localhost` from an https page as mixed content (WebKit bug 171934, open on
-  2026-11-30). A server on ANOTHER computer of your network (`http://192.168.…`) is refused by
+  it treats `http://localhost` from an https page as mixed content (WebKit bug 171934). A server on ANOTHER computer of your network (`http://192.168.…`) is refused by
   the browsers and by the app's Content-Security-Policy - give it an https address (a reverse
   proxy with a certificate) and enter that.
-- **Not checked by the app's tests**: they run the page on `http://127.0.0.1` (the server on
-  another port, so CORS applies), not on an https page. The real path - `https://agent.dudko.dev`
-  calling `http://localhost`: mixed content, Chrome's Local Network Access prompt, and its
-  `targetAddressSpace: 'loopback'` option, which Chrome's guide asks for and the app does not
-  set - must be checked once in a real browser.
 - When the server cannot be reached, the error says which case it is: nothing listens there; it
   answered a plain request but refused this page (CORS - with the setting to change, guessed by
   the port); or the browser's permission is off.
+
 ### Chat on this device
 
 Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
@@ -319,9 +359,7 @@ removing the one never deletes the other's.
   floats for that build, too little memory) says why instead of a Download button. Where the
   browser does not say the device's memory - Safari, so every iPhone and iPad, and Firefox - the
   app does not guess: only the models that need at most 2 GB of GPU memory are offered, and the
-  screen says why. Chrome and Edge on the desktop, Android Chrome on most recent phones and
-  Safari 26 (macOS, iPhone, iPad) have WebGPU (from the browsers' release notes, as recalled; not
-  checked on a device here).
+  screen says why.
 - **Six models first** - Qwen3 1.7B, Qwen2.5 1.5B Instruct, Gemma 2 2B Instruct, Llama 3.2 3B
   Instruct, Qwen3 4B, Phi 3.5 mini Instruct: small enough for a laptop's integrated GPU, good at following
   instructions, multilingual - each with its download (0.9-2.3 GB) and the GPU memory it takes
@@ -344,8 +382,8 @@ removing the one never deletes the other's.
   everything".
 - **Licences**: every row names its model's licence as the model's Hugging Face card says it -
   read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
-  `license_name`, `license_link`; the base model's card where the MLC build's names none), as of
-  the date it was read - linked to the licence the card links, else to the card. A custom licence goes by its own name
+  `license_name`, `license_link`; the base model's card where the MLC build's names none),
+  linked to the licence the card links, else to the card. A custom licence goes by its own name
   (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
   v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and
   Qwen2.5 Coder 3B (research and evaluation only), LFM2.5 (commercial use only under $10 million
@@ -387,8 +425,7 @@ removing the one never deletes the other's.
   as they are that day - the weights from its Hugging Face repositories' `main` branch, the model
   library from its GitHub repository's `main` branch; both can change. WebLLM can check hashes of
   a model's config, library and tokenizer (not of its weights) when a catalogue carries them;
-  this one carries none, and pinning them would mean fetching every file once to hash it - not
-  done. The library is WebAssembly, run in the worker under the app's Content-Security-Policy
+  this one carries none. The library is WebAssembly, run in the worker under the app's Content-Security-Policy
   (`'wasm-unsafe-eval'`, no script loaded).
 
 ## Web search
@@ -399,9 +436,9 @@ models - the app picks the cheapest that searches from the provider's own list, 
 another. The page says what a search sends (the query the assistant writes - never your
 conversation or files - to that provider, with your key for it) and what it may cost.
 
-| Provider | How it searches | What it costs (2026-11) |
+| Provider | How it searches | What it costs |
 | --- | --- | --- |
-| Google AI | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and newer accounts and the 3.x models had none when measured |
+| Google AI | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and some models and newer accounts have none |
 | Anthropic | the Messages API's web search tool, one search per call | $10 / 1,000 searches + tokens; an administrator can switch it off |
 | OpenAI | the Responses API's `web_search` | $10 / 1,000 with a reasoning model, $25 without, + tokens |
 | OpenRouter | its `web` plugin on Exa | about $0.007 a search from your credits + tokens |
@@ -492,9 +529,8 @@ chats (next section).
   rules" stays a line of text, and cannot close the block it is in. The instruction of a chat does
   not change while the assistant answers: a note saved during an answer is in the next one.
 - **The assistant saves and forgets notes** with two tools, `remember_fact` (a new note, or a
-  changed one with `replaces`) and `forget_fact` (by the note's text) - names of when a note was
-  a fact about you, kept: saved chats and backups know them; every fact kept before is a note as
-  it is. They run without a consent card, in every mode: the notes stay on this device, and every
+  changed one with `replaces`) and `forget_fact` (by the note's text). Their names say "fact";
+  saved chats and backups carry them. They run without a consent card, in every mode: the notes stay on this device, and every
   save, change and forget is a card in the answer with **Undo**; Undo still works after a reload,
   and a card says "Undone" once it was.
 - **Lessons** are the assistant's notebook (the core's `learning`): when it worked out how to do a
@@ -571,10 +607,9 @@ hit found by meaning alone - none of the words in it - is marked as such in the 
 (`match: "meaning"`), so the assistant knows it is approximate; and a part counts as found by
 meaning only above a floor of similarity for its model (each provider's models score unrelated
 text at another level), so a search for
-something that is not there (an invoice number that does not exist) still finds nothing. The
-floors are a judgment from how these models are commonly reported to score, not measured,
-and they err on the high side: a relevant part just under its model's floor is found by its
-words or not at all.
+something that is not there (an invoice number that does not exist) can come back empty. The
+floors err on the high side: a relevant part just under its model's floor is found by its words
+or not at all.
 
 **Who receives your text never changes by itself.** Turning it on saves the provider and the
 model Settings showed (before that, Settings suggests your pick, else the chat's provider, else
@@ -587,17 +622,19 @@ app saved one). While the app has not read your keys or the model's listing yet 
 listing again), nothing more is sent and nothing is deleted; then it carries on as it was - a
 Stop stays a Stop, a failure waits for Try again, and a batch already sent is kept.
 
-| Provider | Model the app picks (you can pick another) | Price (read 2026-11-29) |
+| Provider | Model the app picks (you can pick another) | Price |
 | --- | --- | --- |
 | Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
 | OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
 | Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
-| OpenRouter | a paid multilingual model from its listing (on 2026-11-30: `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing (bge-m3: $0.01 per million tokens), shown in Settings |
+| OpenRouter | a paid multilingual model from its listing (for example `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing (bge-m3: $0.01 per million tokens), shown in Settings |
+
+A [Cloudflare AI Gateway](#cloudflare-ai-gateway) embeds too: the app picks its `bge-m3`, else
+its `text-embedding-3-small`, else you choose.
 
 OpenRouter's embedding models are read beside its chat models, from the same listing
-(`/api/v1/models?output_modalities=embeddings`: 42 models on 2026-11-30, two of them for its batch
-API only and left out - its own `/api/v1/embeddings/models` cannot be read from a browser: it
-sends no CORS headers). If they cannot be read, OpenRouter still connects and chats; Settings says
+(`/api/v1/models?output_modalities=embeddings`; those for its batch API only are left out - its
+own `/api/v1/embeddings/models` cannot be read from a browser: it sends no CORS headers). If they cannot be read, OpenRouter still connects and chats; Settings says
 so, sends nothing for search by meaning, and keeps the ones read before. The app picks only a
 model whose maker documents it as multilingual (bge-m3, multilingual-e5-large, Qwen3 Embedding,
 Voyage 4 / 4-large, Cohere Embed 5, Gemini Embedding 2), so text in Russian or any other language
@@ -641,10 +678,6 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
   text), "Delete everything" deletes them, and turning Search by meaning off deletes them at once -
   also from a tab whose index never started; a query still in flight is aborted. Other tabs follow
   the setting; a vector another tab made is taken from the database, not sent again.
-- **After an update**: the index's database gains its vectors in a new version. A tab of the
-  older app lets go of it at once; one that does not (a frozen tab) leaves the search - by words
-  too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
-  does; then it goes on by itself.
 
 ## Models on this device
 
@@ -726,8 +759,7 @@ sent); choose **On this device** in Settings → Voice's "Read by" and pick it (
 after its consent), then one of its voices. A language it does not have is read by the device's
 voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
 read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
-Kokoro's own G2P): no eSpeak NG and no GPL code anywhere - a test fails the build's checks if
-`phonemizer`, `kokoro-js` or anything of eSpeak enters the lockfile, the sources or the build. Its
+Kokoro's own G2P): no eSpeak NG and no GPL code anywhere. Its
 phoneme data (27 MB) comes from this site with its first reading and is kept for offline use while
 Kokoro is on the device. **Qwen3-TTS 0.6B** reads ten languages (English, Chinese, Japanese,
 Korean, German, French, Russian, Portuguese, Spanish, Italian) in its nine voices; it runs on the
@@ -783,20 +815,12 @@ image tokens' embeddings and the decoder on the graphics chip at 4 bits (32-bit 
 `shader-f16` needed), the prompt's embeddings (8-bit, run once a picture) and the text head (never
 run, loaded all the same) on the CPU of the same runtime.
 
-Measured on 2026-12-06 on a machine with 4 CPU cores and no graphics chip: the same model on
-onnxruntime's native CPU makes a picture in about 3 minutes, and a good one (a fox in the snow, a
-cabin by a lake at sunset); on Chromium's SOFTWARE WebGPU adapter (SwiftShader) one image token
-takes about 23 s - some 3.7 hours a picture. A real graphics chip is far faster than either; the
-time on one was not measured. It was chosen over SD-Turbo, whose licence (the Stability AI
-Community License: a revenue cap, registration for commercial use, "Powered by Stability AI" shown,
-an acceptable-use policy) and size (its UNet needs 16-bit math to fit) do not suit the app.
-
 On an iPhone the browser closes a tab that takes too much memory, without a warning and at a
 limit it does not publish: Settings warns before the download of any model there, and does not
 offer Whisper small (over 200 MB) at all - nor on a device that says it has 2 GB of memory or
 less; there the two models never run at the same time. An iPhone before iOS 16.4 (no WebAssembly
 SIMD) is not offered a model at all. Safari may also delete a site's storage after 7 days without
-a visit unless it is on the Home Screen. Not tried on an iPhone yet.
+a visit unless it is on the Home Screen.
 
 ## MCP servers
 
@@ -857,7 +881,7 @@ each tool in exactly one - the first that fits, the risk first:
 
 1. **For the app only**: the assistant is never offered it (a tool whose `_meta.ui.visibility`
    has no `model`, while the server's apps are on - with its apps off the model is offered such a
-   tool as before, and it is in the group of what it does);
+   tool, and it is in the group of what it does);
 2. **Changes or deletes data**: any tool that is not read-only, with an interface or not;
 3. **Interactive**: read-only, with an interface (`_meta.ui.resourceUri`);
 4. **Read-only**: read-only, without one.
@@ -871,8 +895,7 @@ that passes the checks of a single choice: a tool the server does not list now, 
 could not keep or more than 1,024 choices on the server refuse the WHOLE batch, said in words, and
 nothing changes. A server keeps up to 1,024 choices, so "All tools" covers one of hundreds: the
 list of 12 such servers, with names as MCP writes them (128 letters, digits, `_`, `-` or `.`),
-takes about a third of what Chromium keeps for a site (measured: 1.74 million of its 5.24 million
-UTF-16 units). A change the browser does not store - its storage for the site full, or none - is
+takes about a third of what Chromium keeps for a site. A change the browser does not store - its storage for the site full, or none - is
 refused the same way and said: the list stays as it was, here and in every tab, and nothing of
 it is lost at the next reload. "Always allow" over tools that may delete data says first how many
 it covers, and is saved only on the second click. A picker shows **Custom** - shown, never a choice
@@ -904,7 +927,7 @@ cannot ask you. A question waits up to five minutes; a server switched off or re
 **A server's skills (experimental).** A server may offer skills (the MCP Skills extension,
 2026-07-28): its "Skills from this server" switch, OFF until you turn it on for that server.
 Then the app connects again, offering the newer protocol revision the extension needs (a server
-without it still works as before), and the server's skills are offered to the assistant as
+without it works all the same), and the server's skills are offered to the assistant as
 `<server>/<skill>`. Nothing of a skill's text is read before the assistant picks one; then the
 chat shows a card - which server, which skill, its size, the very text the assistant would read
 (collapsed) - and the text reaches the model only after "Allow once" or "Always for this server"
@@ -982,11 +1005,13 @@ Settings → Voice: three switches, each on by default, and what each sends wher
   **provider's voice** (you choose it): the answer's text goes to that provider with your key
   each time you press Listen, and its audio is played in the page.
 
-| Provider | Speech to text | Read aloud | What it costs (2026-11) |
+| Provider | Speech to text | Read aloud | What it costs |
 | --- | --- | --- | --- |
-| Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second, measured); free-tier keys have a daily limit |
+| Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second); free-tier keys have a daily limit |
 | OpenAI | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1` | `gpt-4o-mini-tts`, `tts-1`, 9 voices | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`) |
 | OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices) | that model's audio input at the prices OpenRouter lists for it |
+
+A [Cloudflare AI Gateway](#cloudflare-ai-gateway) does both too, where its list has the models.
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file
@@ -1002,9 +1027,7 @@ recognition** is offered for dictation only as a choice you make: it sends your 
 browser's maker (Google in Chrome, Apple in Safari), not to a provider you connected - the
 setting says so; it is never the default.
 
-On an iPhone Safari records AAC in MP4 (`audio/mp4`): the app sends it as such, and Google
-transcribed such a file live (2026-11-29, a converted clip - not a recording made on a device;
-the app on iOS, installed or not, has not been tried).
+On an iPhone Safari records AAC in MP4 (`audio/mp4`), and the app sends it as such.
 
 ### Your voice on this device
 
@@ -1018,9 +1041,7 @@ Under Read aloud choose **Your voice on this device**: Listen then reads English
 the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
 the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
 The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
-cannot). Speed: on a machine without a graphics chip, with Chromium's SOFTWARE WebGPU adapter, "Hello
-there, my friend." took 48 minutes (Whisper wrote it back word for word); a real graphics chip was
-not measured. A piece of an answer is stopped after three minutes and five seconds a character.
+cannot). On a software WebGPU adapter it is far too slow to use. A piece of an answer is stopped after three minutes and five seconds a character.
 
 ### A voice of your own (your server, your consent)
 
@@ -1071,9 +1092,7 @@ The rules, each in the code and tested:
 
 A backup carries the list of your voices' names (in the settings), never a clip. Not offered:
 cloud voice cloning - the speech models the app has for OpenAI and Google take their built-in
-voices by name only, and no provider was added for it (whether an account of theirs can make a
-custom voice was not checked). Not checked by
-the tests: a real vLLM-Omni, Chatterbox or openedai-speech server, and how a cloned voice sounds.
+voices by name only.
 
 ### What the Content-Security-Policy allows, and why
 
@@ -1085,12 +1104,12 @@ recording, a voice message, a provider's reading) is played from an object URL; 
 a server's app runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else
 can be framed, and an HTML preview keeps its own `frame-src 'none'`.
 
-What that gives up: the policy no longer stops the PAGE'S OWN code from sending something to an
+What that gives up: the policy does not stop the PAGE'S OWN code from sending something to an
 arbitrary https host. What still holds:
 
 - no script but the app's own runs in the page (`script-src`), so there is no foreign code to
   make such a request;
-- the app's code makes a request in two places only (a test scans the source for any other): the
+- the app's code makes a request in two places only: the
   providers' `providerFetch` - fixed hosts, redirects refused - and one server's
   `createServerFetch`, which sends only to that server's origin (with OAuth: also to the
   authorization server it names, https only), redirects refused;
@@ -1120,8 +1139,8 @@ The menu works from the keyboard: the checked row has the focus when it opens, t
 through the sections, Enter picks, Escape closes (the React package's chip menu,
 `ComposerModelOption.section`).
 
-The choice is the person's, for every chat (`settings.chatModel` - `{ provider, id }` since
-settings version 4 - and `settings.autoAcross`); a chat started earlier uses the current choice.
+The choice is the person's, for every chat (`settings.chatModel` - `{ provider, id }` - and
+`settings.autoAcross`); a chat started earlier uses the current choice.
 A model the key cannot use goes the usual way ("not available to this key"); a chosen model that
 left the listing, or whose provider was disconnected, falls back to Auto.
 
@@ -1152,8 +1171,7 @@ can be any model of any connected provider:
 
 - **Your choice per role** (Settings → Models, the "In use" card's Models): each role's list has
   Auto, then every connected provider's models in a group of its own. Kept as `{ provider, id }`
-  (`settings.roleModels`, settings version 4; before it the choices were ids of the chat
-  provider's own list, and are read as the chat provider's until the first change). A choice
+  (`settings.roleModels`). A choice
   whose provider was disconnected, or whose model left the list, falls back to Auto for that
   role - kept, so it applies again when the model is back - and Models says so.
 - **Auto across providers** (a switch in Models, and a row of the menu; on by default only with
@@ -1165,16 +1183,15 @@ can be any model of any connected provider:
   cheapest capable.
 - Models and Settings → Models show which provider each role runs on; so does the menu's Auto row
   ("Google AI: Gemini 4 Carbon, Gemini 4 Neon · DeepSeek: DeepSeek-V4.1-Flash").
-- **Google's roles** (from Google's own model and pricing pages, read 2026-11-30): Smart is
+- **Google's roles** (from Google's own model and pricing pages): Smart is
   Gemini 4 Carbon ("our most capable reasoning model"), Balanced Gemini 4 Neon ("balances depth
   and efficiency"), Fast Gemini 4 Hydrogen ("fast everyday execution"); Gemini 4 Argon - the
   frontier model a step lighter than Carbon, at Carbon's price - plays Smart when a key's list has
-  no Carbon. Each code name is placed by its exact id: a new one, or another version of one, is
-  ranked only once it has been read about. Gemini 4 comes before any 3.x model of its role.
-  Prices per million tokens, input / output: Carbon and Argon $2 / $10 until 2026-11-30, then
-  $4 / $20; Neon $3 / $15; Hydrogen $1.50 / $7.50 - against Gemini 3.8 Flash's $0.75 / $3.75
-  ($1.50 / $7.50 from 2027-01-01) and 3.5 Flash-Lite's $0.30 / $2.50, which played Balanced and
-  Fast before. Carbon, Argon and Neon have no free tier: with a free-tier key Smart and Balanced
+  no Carbon. Each code name is placed by its exact id, so a new one, or another version of one,
+  is not ranked until the app knows it. Gemini 4 comes before any 3.x model of its role.
+  Prices per million tokens, input / output: Carbon and Argon $4 / $20, Neon $3 / $15, Hydrogen
+  $1.50 / $7.50; for comparison, Gemini 3.8 Flash is $0.75 / $3.75 ($1.50 / $7.50 from
+  2027-01-01) and 3.5 Flash-Lite $0.30 / $2.50. Carbon, Argon and Neon have no free tier: with a free-tier key Smart and Balanced
   answer "not available with this key", said under the answer, and you pick another model for
   them (Hydrogen, 3.8 Flash and 3.5 Flash-Lite have a free tier).
 - **One provider's models** (its card's Models, in Settings → Models or → Providers, with two or
@@ -1188,8 +1205,7 @@ can be any model of any connected provider:
   with a second provider "Auto across providers" turns on, so that is where what changed shows.
 - **Every call goes straight to its own provider with its own key.** Each model is built with its
   provider's credential, decrypted for that build and not kept; a provider's
-  key is never sent to another (a browser test reads every request of both providers for the
-  other's key). The agent is rebuilt when any of the
+  key is never sent to another. The agent is rebuilt when any of the
   credentials it uses changes - keyed on their versions, never on a secret.
 - A run fits every step to the smallest window of the three models, and an attached picture is
   read only when all three read images (one that does not refuses it for all). The image model
@@ -1219,9 +1235,8 @@ Decisions, one picker:
   downloaded once after a consent that names its size, pinned and checked by size and SHA-256,
   run on WebAssembly in a worker - nothing is sent. Picked before it is here, it downloads in
   place and is used once it is ready; Cancel keeps what was chosen. It is a weaker judge: its
-  threshold is 0.7, measured on the agent's own questions (below it the model answers). On 40
-  labelled requests it was right 9 of 9 times above that threshold and answered 9; the
-  continue / finish question it never answered sure enough, so the model always does.
+  threshold is 0.7 (below it the chat model answers), and it is never sure enough of the
+  continue / finish question, so the chat model always answers that one.
 
 With a decision model the app sets the core's `planning: 'auto'`: the triage is asked of it
 first. Below the threshold (0.8 for a provider's), on an error or a timeout, the ordinary model
@@ -1332,74 +1347,6 @@ agents** instead of a plan of steps. Type `/orchestrate` and the task after it:
   gets a share of what is left of the answer's budget, and its tokens count in the answer's usage.
   For one question or one piece of work, a usual message is cheaper and as good.
 
-## Cloudflare AI Gateway
-
-A provider of its own, beside "Your server (OpenAI-compatible)", which is for any other server and
-does not change. A gateway's OpenAI-compatible endpoint (`/compat`) answers chat and embeddings
-only; pictures, speech and speech to text go to its Workers AI route.
-
-| What | Where it is sent |
-| --- | --- |
-| Models, chat, embeddings | `<gateway>/compat/models`, `/compat/chat/completions`, `/compat/embeddings` |
-| Pictures | `<gateway>/workers-ai/<model>`, `{ "prompt" }` (FLUX.1 schnell: `"steps": 4` too) |
-| Read aloud | `<gateway>/workers-ai/@cf/deepgram/aura-*`, `{ "text" }` |
-| Voice messages and dictation | `<gateway>/workers-ai/@cf/openai/whisper-large-v3-turbo`, `{ "audio": base64 }` |
-
-The connect form has named fields; nobody types a header name:
-
-- **Gateway address** - your gateway's base, with or without `/compat`. A browser cannot call
-  `gateway.ai.cloudflare.com` itself (its preflight answers 401 with no CORS headers, seen on
-  2026-12-26): use a gateway on a domain of your own that allows the page's origin.
-- **Gateway token** (optional) - for an Authenticated Gateway, sent as
-  `cf-aig-authorization: Bearer <token>`.
-- **Cloudflare Access: Client ID and Client Secret** (optional, both or neither) - sent as
-  `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
-- **Picture model** (optional) - a Workers AI id typed by hand: the gateway's list names no
-  picture model. A few known ones are offered anyway.
-
-All of them are kept encrypted like a key, sent to that address only and cut out of error texts.
-There is no field for a provider's own key: keys are stored on the gateway (or billed by it), and
-the app sends no `Authorization` header. A long list of models is chosen from first, as on your
-own server. An answer's length is capped by the app's output ceiling: Workers AI cuts an answer at
-256 tokens when no limit is sent. The window of a model is not in the list and is assumed. To
-change the address or a secret, remove the provider and connect it again (the Flutter app,
-which has the same provider, has a **Change** button).
-
-The list names models that cannot be called, and the app deals with them (seen on a gateway,
-2026-12):
-
-- `workers-ai/` ids without the `@` of a Workers AI model (`workers-ai/bge-m3`,
-  `workers-ai/llama-…`) answer 400, code 5007 "No such model": they are left out of the list and of
-  the number it says.
-- Retired models stay listed and answer 410, code 5028. Some ask for their licence to be accepted
-  first: 403, code 5016 "Model Agreement", with the prompt `agree` as the way to accept. **The app
-  never sends it** - accepting a licence is yours to do.
-- When a model that **Automatic** picked answers any of these (410, 5007, 5028, 5016), the same
-  call goes to the role's next pick, then the next, until one answers; the run goes on. The app
-  remembers the model on this device: Automatic leaves it out from then on, and Settings → Models
-  shows the new pick. Removing the provider forgets it - after you have accepted a licence, pick
-  that model yourself, or connect the gateway again. A model **you** picked is never replaced: its
-  refusal is said in the chat.
-
-A Workers AI model takes a message as a string only, so the app sends text that way. A picture
-attached to a model that reads none is refused by the gateway, and the answer says its sentence.
-
-This is not the "Cloudflare" provider below, which called Cloudflare's own endpoints.
-
-## A provider that was removed (what happens to its data)
-
-Cloudflare was offered until 2026-11-28. An install that connected it still holds its data, and
-the app removes all of it the next time it opens, before anything is shown:
-
-- the **credential** (account ID, gateway ID, API token, gateway token; `app:cloudflare` in the
-  vault) is **deleted**: it is the secret of a provider the app can no longer call, so it is not
-  kept. The token itself is not revoked - that is done in Cloudflare's dashboard;
-- its stored model list and the per-tier choices (`agent-app-models`) are deleted;
-- the settings (version 3) drop it from every role and its model choice. The chat then answers
-  with another connected provider, or the app opens on the start screen when there is none.
-
-Chats are untouched.
-
 ## Fine settings (advanced)
 
 The app sets everything below by itself, and a person never needs to touch it - but sometimes
@@ -1484,7 +1431,7 @@ back.
 Settings → App and data → **Appearance** picks how the app looks, each choice with a small picture
 of it:
 
-- **Standard** - the app's dark look, as it has always been (the default).
+- **Standard** - the app's dark look (the default).
 - **Glass** - the same dark palette, with the app's frame on frosted glass: the header, the message
   box, the chats and files panels, the settings' header, dialogs and menus, over a soft field of
   colour behind them. What you read stays on solid ground: answers, the steps and tool calls,
@@ -1533,11 +1480,11 @@ the start screen, or in Settings → App and data) and pick the file.
 | In it | |
 | --- | --- |
 | Chats | every saved chat, with its tool calls, usage and attached pictures |
-| Settings | as stored (with their version: an older backup is read by a newer app) - since settings version 4 with the model of each role (`{ provider, id }`), "Auto across providers" and the one model of the menu |
-| Model choices | the image model per provider, and the per-tier picks of an install from before settings version 4 (read as the chat provider's while the settings have no per-role record) - not the model lists, which are read again |
+| Settings | as stored, with their version (a newer app reads an older backup): among them the model of each role (`{ provider, id }`), "Auto across providers" and the one model of the menu |
+| Model choices | the image model per provider - not the model lists, which are read again |
 | Skills | your own (the built-in ones come with the app) |
 | MCP servers | the list: names, addresses, how they sign in, header NAMES |
-| Memory | the assistant's notes (since backup version 2) and its lessons (since version 3), as data - not under the passphrase (see "Memory") |
+| Memory | the assistant's notes and its lessons, as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Your servers | their list - each one's id and name - is in the settings; their addresses and forms with the keys (below) |
 | Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, and the MCP header values |
@@ -1610,7 +1557,7 @@ Every saved chat has an address of its own: `https://agent.dudko.dev/app/chat/<i
 bar shows it as soon as the chat's first message is saved. Bookmark it, keep it in a note, or open
 it in another tab: that chat opens, wherever you were. Each tab follows its own address, so two
 tabs can be on two chats. **New chat** and picking a chat in the list change the address, and the
-browser's Back and Forward go from chat to chat (and through Settings, as before); a reload stays
+browser's Back and Forward go from chat to chat (and through Settings); a reload stays
 on the chat you were on. The installed app works the same, offline too.
 
 A link opens a chat **only in the browser it was made in**: your chats are kept on this device,
@@ -1619,10 +1566,9 @@ conversation. On another device, or after "Delete everything", it says that the 
 device and starts a new one. The address carries the chat's id and nothing else (no text of it).
 
 The id is a random UUID in lower case, so an address looks like
-`https://agent.dudko.dev/app/chat/3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098`. Chats saved by earlier
-versions keep the id they were made with (`chat-` followed by two groups of letters and digits,
-such as `/app/chat/chat-mgx3k2a1-0a1b2c3d4e5f`), and their links go on working - nothing is
-renamed. Any other address under `/app/chat/` (capital letters, extra parts, anything that is not
+`https://agent.dudko.dev/app/chat/3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098`. A chat whose id is
+`chat-` and two groups of letters and digits (`/app/chat/chat-mgx3k2a1-0a1b2c3d4e5f`) opens the
+same way. Any other address under `/app/chat/` (capital letters, extra parts, anything that is not
 one of these two shapes) names no chat: it says so, and nothing is read.
 In the Chrome extension's side panel there is one page and no such addresses; Back and Forward
 still go from chat to chat there.

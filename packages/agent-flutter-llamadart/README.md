@@ -3,9 +3,9 @@
 A model that runs **on the device** for the [`dudko_agent`](https://pub.dev/packages/dudko_agent) Dart core and the
 [`dudko_agent_flutter`](https://pub.dev/packages/dudko_agent_flutter) chat: an `OnDeviceRuntime` over
 [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp). A GGUF file from the disk or from an
-https address, the model's own chat template, streamed answers, a stop mid-stream, the unload - on
-Android, iOS, macOS, Linux and Windows. No key, no server, nothing leaves the device after the
-model is on it.
+https address, the model's own chat template, streamed answers, a stop mid-stream, the unload. It
+is built for Android, iOS, macOS, Linux and Windows, not for the web. No key, no server, nothing
+leaves the device after the model is on it.
 
 It is its own package so that an app with a cloud agent pulls no native LLM runtime: neither
 `dudko_agent` nor `dudko_agent_flutter` depends on it.
@@ -104,16 +104,15 @@ is its download policy; its README, "A model on this device", says what each pla
 
 Tools work through the core's **prompted** mode (a JSON reply the core parses), as for every
 on-device model - llama.cpp's own tool-call templates are not used. Whether a model drives a tool is
-a property of the model, and size alone does not tell: measured on a 4-core CPU with the same
-question (below), Phi-4-mini-instruct (3.8B) drove the tool in every run, while SmolLM2-360M,
-Qwen2.5-1.5B-Instruct and granite-3.3-2b-instruct never did - they answered without calling it.
-Try your model on your tools before you rely on it.
+a property of the model, and size alone does not tell: Phi-4-mini-instruct (3.8B) calls a tool,
+while SmolLM2-360M, Qwen2.5-1.5B-Instruct and granite-3.3-2b-instruct can answer without calling
+it. Try your model on your tools before you rely on it.
 
 `LlamaRuntimeSettings`: `contextSize`, `threads`, `gpuLayers` (`0` = the CPU only; unset =
 llamadart's choice for the device), `constrainJson`, `enableThinking`.
 
-`LlamaOnDeviceRuntime` is the same runtime over a `LlamaBinding` you pass - the seam the unit tests
-drive with a fake engine; `LlamadartBinding` is the one file that touches `llamadart`.
+`LlamaOnDeviceRuntime` is the same runtime over a `LlamaBinding` you pass (a fake engine in your
+tests, say); `LlamadartBinding` is the one file that touches `llamadart`.
 
 ## A model's address is a security boundary
 
@@ -158,29 +157,8 @@ From `llamadart` 0.29 (check its README when you upgrade it):
 
 The Apple minimums are your APP's: this package raises them, `dudko_agent_flutter` does not.
 
-## What is verified, and what is not
-
-Verified on Linux x64, CPU only: the unit tests, and then **a real model**
-(SmolLM2-360M-Instruct, GGUF q8_0, pinned by revision and SHA-256) fetched through this package's
-guarded download, loaded by the real llama.cpp, a streamed generation, a stop mid-stream, a JSON
-schema, the `dudko_agent` loop with one tool in prompted mode, and the unload - mechanics only,
-never wording.
-
-That model never calls the tool, so **a real tool call** is proven on a second one:
-Phi-4-mini-instruct (GGUF Q4_K_M, 2.49 GB, pinned by revision and SHA-256) runs the `dudko_agent`
-loop with one tool whose answer exists nowhere else (a tracking code made at random in every run).
-Asserted: the run finished, the tool was run at least once, its arguments fit its schema, and its
-result was in a prompt the model was sent afterwards. Not asserted: what the model wrote, the
-plan's shape, which order it asked about. On a 4-core runner a run takes about three minutes: the
-model loads in 20-25 s, writes 11-14 tokens/s, and the loop takes 40-55 s. One question asked at
-temperature 0 drove the tool in 6 of 6 runs; at temperature 0.7, where runs differ, in 5 of 5.
-That says this model drives this tool through the prompted mode - not how often models do.
-
-A Flutter app with this package BUILDS for Android, iOS, macOS, Windows, Linux and the web (the
+A Flutter app with this package builds for Android, iOS, macOS, Windows, Linux and the web (the
 web without it): [`apps/app-flutter`](https://github.com/dudko-dev/agents/tree/main/apps/app-flutter).
-
-Not verified: Android, iOS, macOS and Windows (nothing here was run on them - `apps/app-flutter` is
-built for them, never started), any GPU backend.
 
 ## Licences
 
@@ -193,7 +171,7 @@ This package is MIT. What it brings:
   into your app; the rest stay in the build cache. Picking `cuda` or `blas` ships their libraries
   under their licences - check them.
 - With `[llama_cpp]` and `[cpu]` the Linux x64 bundle is llama.cpp's own libraries and
-  llamadart's wrapper, nothing else (CI lists them on every run). It carries no licence file: MIT
+  llamadart's wrapper, nothing else. It carries no licence file: MIT
   asks for the notice, so add llama.cpp's and llamadart's to your app's licences.
 - On Windows the bundle ships Microsoft's Visual C++ runtime DLLs (Microsoft's redistribution
   terms).

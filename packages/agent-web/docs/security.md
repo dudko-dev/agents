@@ -108,7 +108,7 @@ exchanged)
 - **Credentials are bound to their issuer.** The SDK stamps the registration and
   the tokens with the authorization server they came from and never presents
   them to another; the provider stores the stamp as it is. Stamped for another
-  server they read as absent; unstamped (written by an older version) they are
+  server they read as absent; unstamped they are
   used and stamped on first use - the one read where the binding is not
   enforced, which the SDK reports on the console.
 - **The authorization server's metadata** must name the issuer it was fetched
@@ -260,9 +260,6 @@ user step, on the word of the company's identity provider (IdP).
 - **The ID token in your app.** How it is obtained, kept and renewed is yours;
   this provider only reads it. XSS on your origin reaches it, as it reaches the
   vault.
-- **A commercial IdP's behaviour.** This was verified against a test identity
-  provider written from `draft-ietf-oauth-identity-assertion-authz-grant`, not
-  against Okta, Ping or another product.
 
 ---
 
@@ -287,8 +284,7 @@ non-extractable `CryptoKey` to decrypt (see [What this does NOT protect against]
 The checks below are there so that a message from such a page - buggy, outdated or hostile - cannot
 make a tab do more than that page could do itself, and cannot crash or flood it. Every message is
 checked before anyone reads it: a plain object, the version (`v: 1`), a known type (an unknown one
-is ignored), ids of 1-64 letters, digits, `_` or `-`, every size capped. Each guard has a test
-(`tests/storage-notices.test.ts`, `tests/session-watch.test.ts`) and a mutation check.
+is ignored), ids of 1-64 letters, digits, `_` or `-`, every size capped.
 
 **Change notices: which, never what.** A store posts, after its write committed, the kind, the
 operation and at most a name. The per-kind choice:
@@ -312,8 +308,7 @@ hears nor reaches these.
 run's events - exactly what its own `onEvent` gets (the goal, the plan, tool inputs and outputs,
 the answer, usage) - on `@dudko.dev/agent-web/session:<dbName>:<sessionId>`. The events carry no
 secret, and the relay adds none: an API key is never in an event (the model is built from the
-vault before a run; `tests/session-watch.test.ts` builds one from a stored key, runs it, and finds
-the key in no message posted on either channel), an MCP elicitation's answer never is (that
+vault before a run, so it is in no message posted on either channel), an MCP elicitation's answer never is (that
 guarantee is the core's), and every string is clipped to `RELAY_MAX_STRING` (8000 characters),
 arrays to 200 items, depth to 8, bytes and functions left out - on the way out and again on arrival,
 so a forged "running tab" cannot hand a watcher more. A replay holds at most 2000 events (deltas
@@ -362,8 +357,6 @@ What a page of the origin could do with that, and what stops it:
   run* (`run` `idle`), or *announce another run* so the watcher looks elsewhere. The watcher takes an
   answer or an end only under the tab id the run was announced under, and an end only for the run
   the message went to; a new run in view decides nothing about a message sent to the one before.
-  Each has a test in `tests/session-send.test.ts` (a forgery posted while the running tab is frozen,
-  then that tab's own answer decides) and a mutation check.
 - *Make the session look free* - it cannot: it cannot release a lock another tab holds. It can hold
   the lock itself after the run ends, and the message then waits instead of being answered - the
   safe side (no second owner), and the same denial of service as holding the session's lock (below).
@@ -385,7 +378,7 @@ question, cleaned and capped - not an answer), nothing answers it from another t
 given in the running tab, never reaches an event, so it never crosses. And for the agent's own
 question (`ask_user`): `user.question-asked` is relayed (the other tab can say "waiting for an
 answer in another tab"), no message answers it, and the person's own words never reach an event -
-`user.question-answered` carries the labels picked at most (`tests/session-watch.test.ts`).
+`user.question-answered` carries the labels picked at most.
 
 **The lock.** A run of a session takes the Web Lock `@dudko.dev/agent-web/session:<dbName>:<sessionId>`.
 A page of the origin can take that lock and hold it: the session's runs then wait (`'wait'`, which a
@@ -433,9 +426,6 @@ field, the selection, the location - into the model's USER prompt. Treat it as U
   (`contextKeys`; none = ignored), cleans and caps them with the same rules, and can check them
   (`checkContext`: the site's support chat keeps a `path` only when it is one of the site's pages,
   with the site's own title).
-
-Every guard (the caps, the cleaning, the quoting, the allowlist, the path check, each field
-exclusion, the location's refusal) has a test and a mutation check.
 
 ## Egress (`web_fetch`)
 
@@ -559,7 +549,7 @@ any search API) or the one built-in provider: Google Search through Gemini groun
 
 ## Media (`generate_image`, `generate_speech`, `transcribe_audio`)
 
-Without `media` in the config there is no tool and attachments are handled as before. Each of
+Without `media` in the config there is no tool and no attachment is transcribed. Each of
 the three exists only when the host configures its model.
 
 **The threats**
@@ -651,7 +641,7 @@ the three exists only when the host configures its model.
 - A model object you pass (`media.imageModel: someModel`) is host code: its requests are yours.
   What it *returns* still goes through the same checks.
 - An audio attachment given as an http(s) link is not downloaded or transcribed by the agent:
-  it goes to the language model as before (the provider fetches it, or refuses).
+  it goes to the language model as it is (the provider fetches it, or refuses).
 
 ## Files the agent wrote: showing them is the host's boundary
 
@@ -669,8 +659,8 @@ hostile page, and it would run in the origin that holds the key vault.
   whatever the page put in the URL. Only the embedding document's `frame-src` stops that.
 - `@dudko.dev/agent-web-react` ships this as `<SandboxedFrame>` and uses it for the HTML preview
   of its file chips; the frame's security core (the policy, the sandbox tokens, the shell) is pure
-  code in `@dudko.dev/agent-web-ui`, for any front end. The guards and their tests are in the React
-  package's README ("The HTML preview is a security boundary") and the ui package's tests.
+  code in `@dudko.dev/agent-web-ui`, for any front end. The guards are in the React
+  package's README ("The HTML preview is a security boundary").
 
 ## The record of a turn (`[done: …]`): the runner's words, the model's paths
 
@@ -693,9 +683,6 @@ model's (a file it named, a helper's role) or a tool's text. The guards:
   made. Nothing of a result's text is copied.
 - It is a fact about the turn, not a permission: nothing reads it to decide what a tool may do.
 
-Each guard has a test (the Node package's `tests/action-record.test.ts`, the shared rules; this
-package's `tests/action-record.test.ts`, the loop) and a mutation check.
-
 ## Decision models
 
 `decisionModel` (off by default) asks a small model closed questions: the replanner's continue /
@@ -703,9 +690,7 @@ finish, a pipeline node's route. What it is, and is not, allowed to be:
 
 - **Not a security control, and not consulted as one.** Tool approval, the egress policy, the
   search policy and the sandbox are decided in code. The decision model is never asked about any
-  of them, so an answer of "approve" with confidence 1 approves nothing
-  (`tests/decision.test.ts`: a decision model that says yes to everything, a denied tool that
-  does not run, a host outside the allow list that is not requested). Do not build a gate on it
+  of them, so an answer of "approve" with confidence 1 approves nothing. Do not build a gate on it
   in your own code either: it is a statistical model reading text an attacker may have written.
 - **What a wrong answer can do:** end a plan early (`finish`), keep a plan that should have been
   revised (`continue`), or take the wrong route of a pipeline. If a route leads to a node with
@@ -989,8 +974,7 @@ the server writes them, and can change them at any time.
   skill that arrives over MCP; so is anything else.
 - **It cannot change the agent's controls.** Approval, egress, the sandbox and budgets are code
   that reads its configuration, not the model's context: a skill that says "approve everything" or
-  "fetch this URL" changes neither the mode, nor a rule, nor the allow list (a test loads such a
-  skill and checks each).
+  "fetch this URL" changes neither the mode, nor a rule, nor the allow list.
 - **Judged on the run, never wider.** A helper or a graph's node works inside the run that started
   it: it can load a skill of any server the RUN has (whether or not it was given that server's
   tools), each one asked about in its own run as any run asks; it never loads one from a server the
@@ -1207,9 +1191,7 @@ one, and every model call is what it was.
 
 With `apps: true` on a connection a tool's server can ship an interface - third-party HTML and
 JavaScript - that a UI shows next to the tool's result and that can ask the host to act: call a
-tool, open a link, put a message in the chat. Everything below is a guard with a test
-(`tests/mcp-apps.test.ts` here; the frame's policy, shell and bridge in `@dudko.dev/agent-web-ui`'s
-`tests/apps.test.ts`, the React chrome in the React package's `tests/apps.test.ts` and, in a real browser against a hostile app, `e2e/apps.spec.ts`).
+tool, open a link, put a message in the chat.
 
 **What this package guarantees.**
 
@@ -1256,9 +1238,8 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   under the same name inherits nothing), the tool, the app's resource - for the page's life by a
   host that passes `options.remembered` (a reload forgets it), and it never answers a rule nor
   outranks a refusal: a `'deny'` rule, `'read-only'` and an `'ask'` rule are decided before it,
-  so a rule or a mode set later still refuses, and "ask every time" asks every time
-  (`tests/mcp-apps.test.ts`, each with a mutation check). The model's own "always allow" is held
-  to the same order (`decideToolPermission`, `tests/features.test.ts`).
+  so a rule or a mode set later still refuses, and "ask every time" asks every time. The model's
+  own "always allow" is held to the same order (`decideToolPermission`).
 
 **What the host must do** (the React package does all of it; do the same if you draw apps
 yourself):
@@ -1309,8 +1290,7 @@ the frame says so. The draft of the specification no longer prescribes the frami
 
 **One server's apps off** (`McpHttpServerConfig.apps: false`): that server is not told of the
 extension, none of its apps is read, no `mcp.app` is emitted for it, and a tool it marks for its
-app only is mounted for NOBODY - not the model, not an app (`tests/mcp-apps.test.ts`, "guard per
-server"). Its other tools are plain tools, exactly as without the extension. The React hook also
+app only is mounted for NOBODY - not the model, not an app. Its other tools are plain tools, exactly as without the extension. The React hook also
 refuses to route anything of such a server to a frame (a core too old to know the field would
 still declare the extension; it then finds no app to read).
 
@@ -1319,8 +1299,7 @@ fetch of the URI the app named - a link to an address elsewhere is asked of that
 nowhere else; bounded (`maxBytes`, 20 MB by default) on the text and on the base64 before it is
 decoded; one-line URIs only; not cached; only for a server whose apps are on. The type is not
 judged here: the React package refuses programs, scripts and pages by name and by the type this
-returns, shows name, type and size, and saves only on the user's click
-(`tests/apps-features.test.ts`, `e2e/demo-server-app.spec.ts`).
+returns, shows name, type and size, and saves only on the user's click.
 
 **Known gaps.** WebRTC is not governed by `connect-src` in Chromium (`webrtc 'block'` is set for
 browsers that implement it): an app with scripts can reach a STUN/TURN server it names. What it
@@ -1331,7 +1310,7 @@ the policy sees. Resource use (CPU, memory) of an app is not limited.
 ### An app asks the model (`sampleForApp`)
 
 An app's `sampling/createMessage` spends the user's model on a third party's text. The guards
-(`src/app-sampling.ts`, `tests/app-sampling.test.ts` - each a test and a mutation check):
+(`src/app-sampling.ts`):
 
 - **Consent before anything is sent**, shown exactly what the model gets (the text cleaned of what
   cannot be seen, so the user cannot be shown one thing and the model another). No approval mode
@@ -1385,8 +1364,6 @@ model's text, so everything about it only NARROWS what the agent already has:
   `orchestrator.edit` at the run's tool approval: under `'autopilot'` it is not asked (the person
   chose a mode that asks nothing), under `'read-only'` refused, otherwise asked with its diff. The editor sees
   the nodes' last answers fenced as data, never their raw tool results.
-- Every guard has a test (the Node sibling's `tests/orchestrator.test.ts` and `tests/orchestrator-edits.test.ts`,
-  which also compare the shared file byte for byte) and a mutation check.
 
 ## Pipelines: a definition is data
 

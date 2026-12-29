@@ -152,8 +152,7 @@ Two differences of the platform:
 `GATEWAY_AUTH=bearer` is one shared operator token: whoever holds it reaches every session, so it
 belongs on a server, never in a page. `GATEWAY_AUTH=visitor` lets the end users of **one website**
 talk to the gateway straight from their browsers, each reaching only the sessions they started
-(swarm-shared's `src/visitor.ts`; the same code would serve the other swarms, which keep bearer
-only for now).
+(swarm-shared's `src/visitor.ts`; the other swarms take the bearer token only).
 
 **Who a visitor is.** Either the website says so - its backend signs a short-lived token for the
 person - or, for a site with no backend, the gateway names anonymous visitors itself in a cookie
@@ -376,23 +375,21 @@ how they run here:
 - **A step throws** (the provider fails past the agent's retries, a journal append is refused):
   the engine retries it with backoff and the retry resumes the run from its last snapshot, as the
   Temporal swarm's retried activity does. A failure **between** two planned steps resumes at the
-  next step, and nothing the run did before is done again (`e2e/crash.test.ts` (a)). A run that
+  next step, and nothing the run did before is done again. A run that
   fails **inside** a step is recorded by the core as it stood when that step started, so the step
   is replayed from the journal and only the call that failed, and what follows it, is live (the
-  core's [resume](../../packages/agent/docs/capabilities.md#resume-after-crash); the end-to-end tests here
-  cover the failure between steps and the killed runtime, not this case).
+  core's [resume](../../packages/agent/docs/capabilities.md#resume-after-crash)).
 - **The isolate dies mid-step** (on Cloudflare: an eviction, a deploy, a machine; locally: `wrangler
   dev` killed): the engine runs the step again; the old attempt's lease runs out (it renews no
   more), the retry takes the run, raises its fence and resumes it - the write the dead attempt made
   is answered from the journal. Locally, Miniflare resumes an instance only when something sends it
   an event: the object's watchdog **nudges** an instance whose step went silent (no heartbeat, no
   event for three lease TTLs) with an event nothing waits for; on Cloudflare the engine restarts
-  the step itself and the nudge is a no-op. `e2e/crash.test.ts` (b).
+  the step itself and the nudge is a no-op.
 - **An attempt the engine gave up on, still running** (a step timeout while it is alive, a
   partition): before its first snapshot, the retry supersedes its run - its next journal append is
   refused and the core stops it before any tool call it makes runs; after its plan, the retry
   revokes its lease and raises the run's fence: it is aborted, and nothing of it is written again.
-  `tests/steps.test.ts` (both, with the real core).
 - **The result was lost** (the run ended, the report did not arrive): the retry finds the snapshot
   `complete` (or `waiting`) and reports it without running anything.
 - **A Workflow instance errors outside a step, or is terminated**: the watchdog (every four lease
@@ -418,7 +415,7 @@ how they run here:
   interactive MCP OAuth (as in the Temporal swarm). Static headers on HTTP MCP servers work.
 - **MCP tools with an `outputSchema`** need `@dudko.dev/agent` with `newOutputSchemaValidator`
   (Ajv compiles schemas to code, which workerd forbids; the core now picks the MCP SDK's code-free
-  validator there). `e2e/mcp.test.ts`.
+  validator there).
 - **Workflows' own limits**: a step result and an event payload ≤ 1 MiB (only ids and statuses
   cross here); a wait (a resume, a pipeline's `settled`) is taken again every 30 days, up to 1000
   times. See [Long turns: the limits to raise](#long-turns-the-limits-to-raise).

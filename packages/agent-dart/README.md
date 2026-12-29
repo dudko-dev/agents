@@ -148,8 +148,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   provider's own screen (`providerRoles`, `offeredModels`) and the model menu's rows (`menuRows`,
   `quickModels`, `parseQuickId`). The DATED data (the families, the classes, the windows, the
   regions, the servers' rules) is `data.g.dart`, GENERATED from the app's TypeScript
-  (`tool/gen_model_data.mjs`; `dart:gen-check` fails when it is stale), and the tests hold the
-  port to what the app's own functions give on its recorded listings, field for field. The host's
+  (`tool/gen_model_data.mjs`). The host's
   switches are `ModelChoiceConfig`: the providers that take part (none by default; `local` for
   every server) and `autoAcross` (off by default).
 - **Two tool modes**: native function calling, and the prompted JSON salvage (`parse.dart`) for
@@ -537,12 +536,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `singleInstanceSyncTab()` (one instance, nothing to tell) are here, the Flutter package has the
   web, desktop and mobile ones (`openSyncScope`).
 
-## Not yet
-
-What the browser core has and this package does not: nothing - every feature of the browser
-core is here, or has an analogue under "Where the Dart port differs".
-
 ## Where the Dart port differs
+
+Every feature of the browser core is here, or has an analogue below.
 
 - **No AI SDK in Dart**: the tool loop runs the rounds itself (the AI SDK's `streamText` with
   `stopWhen: stepCountIs(n)`), and an invalid tool input or an unknown tool is a failed call the

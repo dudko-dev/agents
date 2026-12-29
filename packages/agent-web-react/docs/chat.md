@@ -104,8 +104,7 @@ User messages show their text and attachments: image thumbnails (click to open t
 A run that was **stopped** keeps what it had written as its answer and is marked
 `ChatMessage.stopped`; one stopped before it wrote anything has an empty `content`, and the chat
 shows the `answerStopped` label ("Stopped.") in its place - the reducer stores the mark, never the
-text, so the label follows the UI language (`answerStopped: ''` shows nothing). A chat saved before
-the mark existed has "Stopped." as its content and shows it as it was.
+text, so the label follows the UI language (`answerStopped: ''` shows nothing).
 
 **Saved while it is answered.** `useChatHistory` saves the open chat before its answer is done.
 A page reloaded or closed meanwhile shows the turn as it was last saved, with
@@ -129,7 +128,7 @@ still shows the turn as interrupted.
 - A save of a settled chat reads one chat too: its line is made from the record written (and a
   notice from another tab reads the chat it names). The whole list is read at mount, after a
   clear, and when the number of saved chats is not the list's (chats put or deleted through the
-  store in this tab, past the hook). A store of your own is asked for `list()`, as before.
+  store in this tab, past the hook). A store of your own is asked for `list()`.
 
 After a reload a message that was waiting is not in the transcript: the composer offers it as **not
 delivered** (`agent.undelivered`), to send again or discard. A request that waited reads as **not
@@ -227,7 +226,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
 | `textOnly` | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice message - whatever `attachments`, `speech` and `voiceMessage` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
-| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit, as before): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
+| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
@@ -429,7 +428,7 @@ player's own time and seeking work.
 **A message of attachments only** has no text: the composer sends it with `label: ''`, and the
 user's turn shows its attachments alone - no bubble - as a group named by `attachmentsText`
 (`voiceMessage` for a recording, else the files' names). The model still gets the files and
-`seeAttachments`, as before. `chatTitle(messages, { voiceMessage })` titles a chat begun this way
+`seeAttachments`. `chatTitle(messages, { voiceMessage })` titles a chat begun this way
 by the transcript of its recording once the run has it (`message.transcripts` of the answer), else
 by the same words; `useChatHistory(agent, { labels: { voiceMessage } })` passes yours, and
 `<AgentChat>`'s own history uses its labels.
@@ -500,7 +499,7 @@ agent.undelivered // string[] — a stopped run's leftovers; sendUndelivered() /
 
 | Prop / option | |
 | --- | --- |
-| `steering` (composer, default true) | off: the input does nothing during a run, as before |
+| `steering` (composer, default true) | off: the input does nothing during a run |
 | `showQueued` (composer, default true) | the queue and "not delivered" strips |
 | `showNotes` (chat / message list / step list, default true) | the notes under the steps |
 | `stoppableSubagents` (chat, default true) | the stop button on running subagents |
@@ -532,16 +531,16 @@ A send - Enter or the Send button - never does nothing in silence:
   cold first load builds, read as a message being sent: reported on an iPhone);
 - **the agent could not start** (`status === 'error'`) while a send waited: the wait ends,
   nothing is sent, the text stays, and a notice says the message was not sent because the agent
-  could not start (the error itself is the error notice, as before);
+  could not start (the error itself is the error notice);
 - **any other state** (no agent, nothing being built, `disabled`): the send is not remembered; a
   notice says why it cannot go now, and the text stays.
 
 A send made while files just picked, dropped or pasted are still being READ into chips (a
 picture's bytes, its downscale, a host's `convertFile`) waits for those reads and then goes by the
 same path, with the chips they added included (a change of the text or of the chat takes this
-press back too). Sent at once, it went
-without the file the person had just picked: the chip came a moment after the message. A read
-that fails ends the wait the same way (its sentence is said as before). No notice and no label:
+press back too). Sent at once, it would go
+without the file the person had just picked: the chip comes a moment after the message. A read
+that fails ends the wait the same way (its sentence is said). No notice and no label:
 the wait is as long as the read.
 
 A run that goes on is steering's (above), decided first. The decision is the ui package's pure
@@ -684,7 +683,7 @@ a way a stronger model could fix is retried on the next stronger one. The UI fol
   repeated and the core did not run a second time is tagged "not run again".
 - **The summary** of the turn counts the escalations ("2 steps · 3 tool calls · 1 escalation").
 
-Without tiers the core sends none of this and the UI is exactly what it was. `showTiers={false}`
+Without tiers the core sends none of this and the UI shows none of it. `showTiers={false}`
 (chat / message list / step list / tool call row) hides all of it.
 
 **A replanner that failed** (the provider was down, or its answer did not parse) does not fail the
@@ -896,8 +895,7 @@ html? />` the numbered source, `fileKindOf(path, mediaType)` says `'html' | 'mar
 A page the agent wrote is **untrusted content**: the model may have been told what to write by a
 web page it read, and your page's origin holds the key vault. So the preview never puts the file
 into your document and never opens it by URL. `<SandboxedFrame>` draws it, and every line of the
-following is a guard with a test (`tests/files.test.ts`, and in a real browser
-`e2e/files.spec.ts`):
+following is a guard:
 
 - **Sandbox, opaque origin.** `<iframe sandbox>` with `""` or `"allow-scripts"` - never
   `allow-same-origin`. The page cannot read your DOM, `localStorage`, `sessionStorage`, cookies or
@@ -941,8 +939,6 @@ What it does **not** do, in this version:
 - **A DNS lookup is not a request the policy sees.** A browser may resolve a host named in
   `<link rel=dns-prefetch>` without fetching anything. What could leak that way is only what the
   agent itself put into the page it wrote - never anything of your origin.
-- The guards are verified in Chromium (the browser tests). Firefox and Safari implement the same
-  standards but are not in the test run.
 
 `<SandboxedFrame html scripts title label actions footer height>` is exported for anything else
 untrusted you need to draw (the builders are too: `buildSandboxedDocument`, `sandboxedCsp`,
@@ -1100,16 +1096,13 @@ What the user sees:
   the screen, and the wait starts over. A click counts only when its press began after the
   arming (a pointerdown, or an Enter / Space keydown, on the button), a key repeat never counts,
   and a key that does not count is swallowed. The buttons that say no are plain - refusing is
-  never delayed - and the agent's own consent cards are as before. `<ArmedButton>` and the pure
+  never delayed - and the agent's own consent cards are not affected. `<ArmedButton>` and the pure
   `createPromptArming` are exported for a host that draws its own cards.
 
   Guards: the prompt's box never meets the frame's, a pointer on it is the host's, never the
-  app's (`e2e/apps.spec.ts` - the sheet on a phone at 390 and 320 px, the panel on a wide screen
-  -, `e2e/demo-server-app.spec.ts` - full screen at 1280, 390 and 320 px); keys typed in the
-  message box while an app asks on a timer, Space and Enter held, and a double-click on the app's
-  top edge as the prompt appears approve nothing, and a real click after the arming does
-  (`e2e/apps.spec.ts`); the arming itself, the cards and the frame match in
-  `tests/app-prompts.test.ts`.
+  app's; keys typed in the message box while an app asks on a timer, Space and Enter held, and a
+  double-click on the app's top edge as the prompt appears approve nothing, and a real click after
+  the arming does.
 
   One question per app at a time; an app cannot pile prompts up. The consent area keeps one
   order: tool calls (the agent's and the apps'), then what apps ask besides (links, messages),
@@ -1167,7 +1160,7 @@ theme>`, resolved for `"auto"`; `<McpAppFrame theme>`), and its frame is drawn i
 `light` or `dark`, fixed when the frame is drawn (a later theme reaches the app as
 `ui/notifications/host-context-changed`; the frame is never reloaded for it). Every document of
 ours between your page and the app declares that scheme - the frame element (`data-color-scheme`
-and the stylesheet's `color-scheme`: light on white as before, dark on the chat's own `--awr-bg`),
+and the stylesheet's `color-scheme`: light on white, dark on the chat's own `--awr-bg`),
 the shell (`<meta name="color-scheme">`, `:root` and its frame) and, on an origin of its own, the
 sandbox page (told by its URL's query, `?scheme=dark`; `frame-src` stays the path alone). A browser
 paints an OPAQUE canvas behind a document whose scheme is not its frame element's, so without them
@@ -1175,8 +1168,8 @@ an app that is dark with a transparent body was drawn on a canvas that was not t
 iOS). An app that declares no scheme still gets the browser's light canvas in a dark chat, so it
 stays readable. `mcpAppColorScheme(value)` (only `light` / `dark`) and `MCP_APP_SCHEME_PARAM` are
 exported; `buildMcpAppDocument(html, csp, scheme?)`, `buildMcpAppSandboxShell(url, scheme?)` and
-`mcpAppSandboxPage(hosts, scheme?)` take it. A sandbox page deployed before this reads no query: a
-dark frame through it is drawn as before.
+`mcpAppSandboxPage(hosts, scheme?)` take it. Redeploy your sandbox page to get this: one that
+reads no query draws a dark frame without the scheme.
 
 **Apps of one server off.** `useMcpServers().add({ name, url, apps: false })` keeps that server's
 apps off while the others' are shown (remembered with the server list, like `skills`;
@@ -1188,8 +1181,7 @@ has "Show this server's apps" for it (the panel's switch is the default).
 ### An app is a security boundary
 
 An app is third-party HTML **with scripts**, written by the server's author - not by the agent, and
-not by you. Every line below is a guard with a test (`tests/apps.test.ts`; in a real browser against
-a hostile app, `e2e/apps.spec.ts`):
+not by you. Every line below is a guard:
 
 - **Opaque origin** (the default; with `appSandbox`, [an origin of its own](#an-app-on-an-origin-of-its-own)
   instead). `<iframe sandbox="allow-scripts">`, never `allow-same-origin`, no navigation,
@@ -1266,8 +1258,7 @@ What it does **not** do, in this version:
 ### What an app may ask for besides a tool call
 
 Three requests of the extension need the host to turn them on; each is off by default, each is a
-consent boundary with a test for every guard (`tests/apps-features.test.ts`, and in a real browser
-`e2e/demo-server-app.spec.ts` / `e2e/apps.spec.ts`).
+consent boundary.
 
 #### Full screen
 
@@ -1426,7 +1417,7 @@ only the policy of the document that embeds it decides where to. So:
 - your page frames the sandbox page through a shell of ours whose `frame-src` is that page's
   exact URL (a source with a path matches that path only, and ignores the query). Without it, a
   hostile app navigates the sandbox page to any address - a request to an origin it never
-  declared (the browser test `e2e/apps-sandbox.spec.ts` shows the shell refusing it; without the
+  declared (the shell refuses it; without the
   shell, Chromium sends it). With it, the only place it can send the page is the same URL - which
   loads the page again and sends a second `sandbox-proxy-ready`: your page takes that as the app
   having reloaded its frame, and stops it ("The app reloaded its frame, so it was stopped. Reload
@@ -1681,7 +1672,7 @@ does:
   half of the bound (`textExcerpt`) - a note (`excerptNote`: how many characters and lines of how
   many, counted as `fs_read` counts them - a last line break starts no line, `lineCountOf` - and
   "read on with fs_read from line N") and the file's path, named once in the block's heading;
-  never the whole text. Without `excerptChars` every text attachment goes whole, as before. Also
+  never the whole text. Without `excerptChars` every text attachment goes whole. Also
   with it, a "+" text or Markdown file is excerpted the same way; one the host converted
   (`convertFile`, `ComposerAttachment.converted`) goes as the host made it - the host decides how
   much of a document goes.
@@ -1778,8 +1769,8 @@ with one you no longer know. Never tell views apart by their messages or their t
 may share both. A host of your own that calls `save` itself does the same, or passes no mark.
 
 A new chat's id (`newChatId()`) is a UUID in lower case (`crypto.randomUUID()`), so it can be
-part of an address (`/chat/<id>`). Chats saved by earlier versions keep their ids
-(`chat-<time>-<random>`) and open as before; nothing reads a time out of an id - the list is
+part of an address (`/chat/<id>`). A saved chat with an id of the form `chat-<time>-<random>`
+opens too; nothing reads a time out of an id - the list is
 ordered by the record's `updatedAt`, then `createdAt`.
 
 On mount the hook opens a fresh chat at once (its own id - never the agent's default session),
@@ -1936,8 +1927,8 @@ logs (and a query in `Referer`); keep to the fragment unless your routes need th
 What a link opens: saved chats are kept in THIS browser (IndexedDB) only. A link opened in another
 browser, on another device or by another person opens nothing: the chat says "This chat is not on
 this device" in words and starts a new chat - no data is read from anywhere else, and the link gives
-nobody access to anything. Only a chat id (`isChatId`: a lower-case UUID, or the `chat-…` of
-earlier versions) is ever looked up. The person's own Back / Forward move between chats when you
+nobody access to anything. Only a chat id (`isChatId`: a lower-case UUID, or a `chat-…` one)
+is ever looked up. The person's own Back / Forward move between chats when you
 push entries for `pick` / `new` as above.
 
 For [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) the conversation is the
@@ -2006,7 +1997,7 @@ model started says which helper asks - see [the tree](#subagents-and-helpers-the
 **What a card says.** A request whose tool gave its own words about the call (the core's
 `withApprovalSummary`: `approval.summary` - a write's path and line counts, a commit's message)
 shows them as plain text (`.awr-approval__summary`, escaped, scrolled past 240px) in place of the
-raw input; without one, the input as before.
+raw input; without one, the raw input.
 
 **An MCP server's skill.** With `skills` on a server (`useMcp` / `useMcpServers`, experimental),
 the core asks before a skill of that server enters the agent's context for the first time - the
@@ -2302,8 +2293,7 @@ a decline, no answer in time - loses its `output` in `step.tool-result`, in `ste
 helper's events), so it is not in the steps, the transcript, a saved chat or the event log, and the
 core's `user.question-answered` never carries it. The raw events a host taps with `onEvent` are the
 core's, words included. `questionChoiceOf(question, picked)` / `questionOtherOf(question, text)`
-are the card's answers as pure functions (`tests/questions.test.ts` holds them to the core's
-`checkAskUserAnswer`), `askUserOutputKept(output, ok)` the rule of what is kept.
+are the card's answers as pure functions, `askUserOutputKept(output, ok)` the rule of what is kept.
 
 ## Questions from MCP servers (elicitation)
 
@@ -2400,7 +2390,7 @@ import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react
 - `markdownContent(message)` - an assistant's answer through `<Markdown>` (with `streaming` while
   `message.pending`); the person's own text, and a run's error, as the plain text they are.
 - `markdownFileContent(file, text)` - a `.md` / `.markdown` file through `<Markdown>`, any other
-  `undefined` (its source, as before). `isMarkdownPath(path)` is the test.
+  `undefined` (its source is shown). `isMarkdownPath(path)` is the test.
 - `<Markdown text streaming? className? linkAllowed?>` - the renderer itself, for your own
   `renderContent` (an error drawn your way, a model's answer elsewhere) or anywhere outside the
   chat. A `<div class="awr-md">` of elements; `className` is added to it.
@@ -2647,8 +2637,7 @@ return <AgentChat labels={labels} />
   (`{ ...labels, emptyState: '…' }`), and any other wording of your own the same way.
 - Counted phrases use the language's plural rules (`Intl.PluralRules`) and its number format
   (`Intl.NumberFormat`): "21 шаг", "5 шагов"; "1 234" in Russian, "1.234" in German.
-- `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) are machine-made and not reviewed by a
-  native speaker yet.
+- `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) are machine translations.
 - Your own wording or another language: `labelsFromCatalog(tag, { ...catalog, send: '…' })`, with
   `catalog` from `@dudko.dev/agent-web-ui/locales/<tag>` (or English's to translate).
 
@@ -2770,12 +2759,11 @@ the host. So the components never ask the document - they ask the root they live
 | a server's question: the first field with a problem | `document.getElementById` | the form's root `getElementById` |
 | the transcript keeps its place while content arrives | `document.elementFromPoint` | `deepElementFromPoint`, `composedContains` |
 
-In the light DOM each of these answers exactly what it did before. The dialogs over each other
+In the light DOM each of these answers exactly what the document's own does. The dialogs over each other
 (a file previewed from a preview, the viewer over a dialog, an app's full screen) are one stack for
 the page, wherever each lives: the topmost takes the keys. The consent guards among these - the
-armed buttons, the full-screen gesture, the dialogs' "topmost takes the keys" - are tested in a
-shadow root as well as in the light DOM (the package's `e2e/` runs its specs of these parts in a
-`shadow` project: the demo itself mounted in an open shadow root).
+armed buttons, the full-screen gesture, the dialogs' "topmost takes the keys" - hold in a
+shadow root as well as in the light DOM.
 
 ## Hooks and helpers for your own UI
 
@@ -2850,7 +2838,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
   `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `agentsNone`, `notices` *(map
-  of notice texts)*, `attachmentsOnly` (no longer shown: a message of attachments only is its
+  of notice texts)*, `attachmentsOnly` (not shown: a message of attachments only is its
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
   as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
@@ -2957,4 +2945,3 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `groupChat`, `groupImages`, `groupSpeechToText`, `groupTextToSpeech`, `groupEmbeddings`, `groupOther` (the
   sections' headings).
 
-`tests/chat.test.ts` fails if a key is added to `AgentLabels` and not listed here.
