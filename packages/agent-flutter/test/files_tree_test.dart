@@ -170,7 +170,10 @@ void main() {
     );
     expect(shown.data, contains('…'));
     expect(shown.data, endsWith('.md'));
-    expect(shown.data, startsWith('248'));
+    expect(shown.data, startsWith('24'));
+    // In the tree the name is in the chat's own font, as on the web.
+    expect(shown.style?.fontSize, 13);
+    expect(shown.style?.fontFamily, isNot(contains('mono')));
     // The icons keep one size beside a long name and a short one.
     final icons = find.descendant(of: rows, matching: find.byType(AwrIcon));
     expect({for (final e in icons.evaluate()) tester.getSize(find.byWidget(e.widget))}.length, 1);
@@ -397,6 +400,105 @@ void main() {
     expect(row('/old/zz-added.txt'), findsOneWidget);
     final list = tester.getRect(find.byType(FilesList));
     expect(list.overlaps(tester.getRect(row('/old/zz-added.txt'))), isTrue);
+  });
+
+  // An agent writing files must not take the list away from a person who is at it.
+  Future<void> writeFive(WidgetTester tester, WorkspaceFiles files, Finder held) async {
+    final y = top(tester, held);
+    var farthest = 0.0;
+    for (var n = 0; n < 5; n++) {
+      // Each in a folder above the held row, one of them new.
+      final path = n == 2 ? '/early/e.txt' : '/old/zz-$n.txt';
+      await tester.runAsync(() async {
+        await files.vfs.write(path, 'late');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      for (var i = 0; i < 18; i++) {
+        await tester.pump(frame);
+        farthest = math.max(farthest, (top(tester, held) - y).abs());
+      }
+    }
+    await settle(tester);
+    expect(farthest, lessThan(1), reason: 'the held row moved');
+    expect((top(tester, held) - y).abs(), lessThan(1));
+    // And the new files are there, above: folders opened, nothing scrolled to them.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 4000));
+    await settle(tester);
+    expect(folder('/early'), findsOneWidget);
+    expect(row('/early/e.txt'), findsOneWidget);
+  }
+
+  testWidgets('files that come while a preview is open: the open row stays, frame by frame', (
+    tester,
+  ) async {
+    final files = await workspace(tester, many());
+    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 560));
+    await tester.tap(row('/root-02.txt'));
+    await settle(tester);
+    expect(preview('/root-02.txt'), findsOneWidget);
+    await writeFive(tester, files, row('/root-02.txt'));
+  });
+
+  testWidgets('files that come while the pointer is over the list: what is in view stays', (
+    tester,
+  ) async {
+    final files = await workspace(tester, many());
+    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 560));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(700, 700));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(row('/root-02.txt')));
+    await tester.pump();
+    // No preview: the first row in view is the one held.
+    await writeFive(tester, files, folder('/new'));
+  });
+
+  testWidgets('files that come after the person scrolled: what is in view stays', (tester) async {
+    final files = await workspace(tester, many());
+    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 560));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+    await settle(tester);
+    await writeFive(tester, files, row('/root-09.txt'));
+  });
+
+  testWidgets('a file removed by itself leaves the open row where it is', (tester) async {
+    final files = await workspace(tester, many());
+    await pumpPanel(tester, FilesPanel(files: files), size: const Size(360, 560));
+    await tester.tap(row('/root-04.txt'));
+    await settle(tester);
+    final y = top(tester, row('/root-04.txt'));
+    await tester.runAsync(() async {
+      await files.vfs.delete('/root-01.txt');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(frame);
+      expect((top(tester, row('/root-04.txt')) - y).abs(), lessThan(1));
+    }
+    expect(row('/root-01.txt'), findsNothing);
+  });
+
+  testWidgets('"Show in Files" goes to its file, a preview open or not', (tester) async {
+    final files = await workspace(tester, many());
+    var asked = (null as String?, 0);
+    late StateSetter ask;
+    await pumpPanel(
+      tester,
+      StatefulBuilder(
+        builder: (context, set) {
+          ask = set;
+          return FilesPanel(files: files, initialPath: asked.$1, openRequest: asked.$2);
+        },
+      ),
+      size: const Size(360, 560),
+    );
+    await tester.tap(row('/root-02.txt'));
+    await settle(tester);
+    ask(() => asked = ('/old/o-03.txt', 1));
+    await settle(tester);
+    expect(preview('/old/o-03.txt'), findsOneWidget);
+    final list = tester.getRect(find.byType(FilesList));
+    expect(list.contains(tester.getCenter(row('/old/o-03.txt'))), isTrue);
   });
 
   testWidgets('"⋯": download all is one zip; delete all asks first', (tester) async {

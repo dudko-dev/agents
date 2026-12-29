@@ -304,7 +304,8 @@ approve / revise / any), port circles, the edges routed as the web routes them (
 loops back through lanes of their own) with arrowheads along each edge's end tangent, the labels as
 pills, the run's tones (fired, live, decided and not fired dashed), a node that never ran marked
 "Not run"; laid out in bands as the web lays it out (`graphSheetLayout`), fitted to its box when it
-opens, panned by a drag or the wheel, zoomed by a pinch, ctrl + wheel or + / − / 0, each node a
+opens - a phone never under a zoom of 0.7: as few bands as keep the cards read in its width, one
+under the other, from the entry, the rest a finger's pan away - panned by a drag or the wheel, zoomed by a pinch, ctrl + wheel or + / − / 0, each node a
 button (at least 44 px) that opens its visits; the
 versions of the graph (the planner's, then each edit - one picked draws it with what changed:
 added nodes marked, removed ones as ghosts) and the edits refused or waiting, as a strip of pills
@@ -525,7 +526,9 @@ with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
   extension stays (the whole path in its tooltip and for a screen reader), and opens its preview
   right under it, brought into view; each is downloaded (the platform's save dialog) or deleted.
   Few files (12 or less) start all open, otherwise the folder of the newest one; a file just added
-  or opened from the chat has its folders opened and is brought into view. The head has "+" to add
+  has its folders opened and is brought into view - unless a preview is open or somebody is at
+  the list (the pointer over it, the keyboard in it, scrolled): then what they look at stays where
+  it is while rows come above it. "Show in Files" always goes to its file. The head has "+" to add
   files (the platform's picker, under `/attachments/`, never over another file) and "⋯": Download
   all (`agent-files-YYYY-MM-DD.zip`, up to 512 MB) and Delete all files (asks first); under the
   list, a line says the files stay on this device. Only the rows in view are built.

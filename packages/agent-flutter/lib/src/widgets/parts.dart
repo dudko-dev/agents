@@ -148,16 +148,45 @@ BoxDecoration chatFocusRing(AgentChatTheme t, bool focused, double radius) => fo
       )
     : const BoxDecoration();
 
-/// The fill of a row of a side panel (a saved chat, a file): the one in view carries an accent
-/// tint and outline, so that it never looks like the one under the pointer. The outline's room is
-/// always there: a row does not move when it becomes the one in view.
-BoxDecoration chatRowFill(AgentChatTheme t, {required bool active, required bool hovered}) {
-  final tint = Color.alphaBlend(t.accent.withValues(alpha: hovered ? 0.2 : 0.14), t.bg);
-  return BoxDecoration(
-    color: active ? tint : (hovered ? t.bg : null),
-    borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: active ? t.accent.withValues(alpha: 0.55) : Colors.transparent),
-  );
+/// The colour of a side panel's row under the pointer: half the fill of the one in view.
+Color chatRowHover(AgentChatTheme t) => t.bg.withValues(alpha: t.bg.a * 0.5);
+
+/// A row of a side panel (a saved chat, a file), drawn as the web draws it: half the chat's
+/// background under the pointer; all of it for the one in view, with a bar of the accent at its
+/// start - so that never two rows look chosen.
+class ChatRowFill extends StatelessWidget {
+  const ChatRowFill({super.key, required this.active, required this.hovered, required this.child});
+  final bool active;
+  final bool hovered;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: active ? t.bg : (hovered ? chatRowHover(t) : null),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          child,
+          if (active)
+            PositionedDirectional(
+              key: const ValueKey('row-active-bar'),
+              start: 0,
+              top: 8,
+              bottom: 8,
+              width: 3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A card of the chat (an approval, a question, a notice).
@@ -1468,7 +1497,7 @@ class PlanStepsView extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(top: t.gap(2)),
             child: Text(
-              '${i + 1}. ${steps[i].description}',
+              '${i + 1}. ${plainText(steps[i].description)}',
               style: t.text(size: t.fontSize * 0.92),
             ),
           ),

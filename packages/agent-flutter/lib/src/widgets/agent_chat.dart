@@ -202,57 +202,63 @@ class _HistoryRowState extends State<_HistoryRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
-        decoration: chatRowFill(t, active: widget.active, hovered: _hovered),
-        child: Row(
-          children: [
-            Expanded(
-              child: ChatPressable(
-                onPressed: widget.onOpen,
-                selected: widget.active,
-                builder: (context, state) => Container(
-                  foregroundDecoration: chatFocusRing(t, state.focused, 8),
-                  // A narrow panel's row: at least 52 px, 8 10 inside, the title at the chat's
-                  // size, its time and count 2 px under it at 12 px.
-                  constraints: BoxConstraints(minHeight: bar ? 52 : 0),
-                  alignment: AlignmentDirectional.centerStart,
-                  padding: bar
-                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
-                      : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        c.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.text(size: bar ? null : 13),
-                      ),
-                      if (bar) const SizedBox(height: 2),
-                      Text(
-                        widget.meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.text(size: bar ? 12 : 11, color: t.muted),
-                      ),
-                    ],
+      child: ChatRowFill(
+        active: widget.active,
+        hovered: _hovered,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: ChatPressable(
+                  onPressed: widget.onOpen,
+                  selected: widget.active,
+                  builder: (context, state) => Container(
+                    foregroundDecoration: chatFocusRing(t, state.focused, 8),
+                    // A narrow panel's row: at least 52 px, 8 10 inside, the title at the chat's
+                    // size, its time and count 2 px under it at 12 px.
+                    constraints: BoxConstraints(minHeight: bar ? 52 : 0),
+                    alignment: AlignmentDirectional.centerStart,
+                    padding: bar
+                        ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                        : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.text(
+                            size: bar ? null : 13,
+                            weight: widget.active ? FontWeight.w600 : null,
+                          ),
+                        ),
+                        if (bar) const SizedBox(height: 2),
+                        Text(
+                          widget.meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.text(size: bar ? 12 : 11, color: t.muted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (widget.showDelete) ...[
-              SizedBox(width: bar ? 8 : 2),
-              ChatIconButton(
-                icon: AwrIcons.x,
-                iconSize: 14,
-                size: bar ? minTarget : null,
-                tooltip: '${l.t('deleteChat')}: ${c.title}',
-                onPressed: widget.onDelete,
-              ),
+              if (widget.showDelete) ...[
+                SizedBox(width: bar ? 8 : 2),
+                ChatIconButton(
+                  icon: AwrIcons.x,
+                  iconSize: 14,
+                  size: bar ? minTarget : null,
+                  tooltip: '${l.t('deleteChat')}: ${c.title}',
+                  onPressed: widget.onDelete,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -34,6 +34,34 @@ Future<void> pumpChat(WidgetTester tester, Widget chat, {Size size = const Size(
   await tester.pump();
 }
 
+/// Pans the graph, as a finger would, until [node] is in view.
+Future<void> bringIn(WidgetTester tester, Finder node) async {
+  final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
+  for (var i = 0; i < 24; i++) {
+    final at = tester.getRect(node);
+    final dx = at.right > canvas.right ? -100.0 : (at.left < canvas.left ? 100.0 : 0.0);
+    final dy = at.bottom > canvas.bottom ? -100.0 : (at.top < canvas.top ? 100.0 : 0.0);
+    if (dx == 0 && dy == 0) return;
+    await tester.dragFrom(canvas.center, Offset(dx, dy));
+    await tester.pump();
+  }
+}
+
+/// A phone's graph is read: at 0.7 of a card's size or more, the entry wholly in view, no card
+/// over another.
+void expectReadable(WidgetTester tester, String entry, List<String> ids) {
+  final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
+  Rect card(String id) => tester.getRect(find.byKey(ValueKey('graph-node-$id')));
+  final at = card(entry);
+  expect(at.width / graphCardWidth, greaterThanOrEqualTo(GraphCanvas.narrowMinZoom));
+  expect(canvas.expandToInclude(at), canvas, reason: 'the entry is wholly in view: $at $canvas');
+  for (final (i, a) in ids.indexed) {
+    for (final b in ids.skip(i + 1)) {
+      expect(card(a).overlaps(card(b)), isFalse, reason: '$a over $b');
+    }
+  }
+}
+
 Future<void> guidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(webTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -291,14 +319,10 @@ void main() {
       await tester.tap(find.byTooltip('Close').last);
       await tester.pump();
       expect(find.text('About this graph', skipOffstage: false), findsOneWidget);
-      // A phone opens a graph too wide for it at its entry, readable: the canvas is dragged to
-      // the last node, as a finger would.
+      // A phone opens the graph readable, at its entry: the last node is a finger's pan away.
       final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
       final node = find.byKey(const ValueKey('graph-node-build'));
-      for (var i = 0; i < 6 && tester.getRect(node).right > canvas.right; i++) {
-        await tester.dragFrom(canvas.center, const Offset(-120, 0));
-        await tester.pump();
-      }
+      await bringIn(tester, node);
       expect(canvas.contains(tester.getCenter(node)), isTrue);
       await tester.tap(node);
       await tester.pump();
@@ -482,16 +506,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      const ids = ['collect', 'pick', 'criteria', 'score', 'review', 'assemble'];
+      expectReadable(tester, 'collect', ids);
       await guidelines(tester);
-      final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
-      for (final id in ['collect', 'pick', 'criteria', 'score', 'review', 'assemble']) {
+      for (final id in ids) {
         final node = find.byKey(ValueKey('graph-node-$id'));
         expect(tester.getSemantics(node), isSemantics(isButton: true, hasTapAction: true));
         // Bring it into view the way a finger would, then open it.
-        for (var i = 0; i < 12 && tester.getRect(node).right > canvas.right; i++) {
-          await tester.dragFrom(canvas.center, const Offset(-120, 0));
-          await tester.pump();
-        }
+        await bringIn(tester, node);
         await tester.tap(node);
         await tester.pump();
         expect(find.byKey(ValueKey('graph-visit-$id#1')), findsOneWidget, reason: id);
@@ -504,10 +526,7 @@ void main() {
         findsOneWidget,
       );
       final score = find.byKey(const ValueKey('graph-node-score'));
-      for (var i = 0; i < 12 && tester.getRect(score).left < canvas.left; i++) {
-        await tester.dragFrom(canvas.center, const Offset(120, 0));
-        await tester.pump();
-      }
+      await bringIn(tester, score);
       await tester.tap(score);
       await tester.pump();
       // Its three visits, the last one open.
@@ -518,6 +537,21 @@ void main() {
       c.dispose();
     });
   }
+
+  testWidgets('390 px: a small graph is read at once, its entry at hand', (tester) async {
+    final c = FakeController()..events(review);
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(390, 844));
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pumpAndSettle();
+    expectReadable(tester, 'draft', ['draft', 'review', 'build']);
+    // Three nodes are all in view, one under another.
+    final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
+    for (final id in ['draft', 'review', 'build']) {
+      final at = tester.getRect(find.byKey(ValueKey('graph-node-$id')));
+      expect(canvas.expandToInclude(at), canvas, reason: id);
+    }
+    c.dispose();
+  });
 
   testWidgets('the labels in another language', (tester) async {
     final c = FakeController()..events(review);

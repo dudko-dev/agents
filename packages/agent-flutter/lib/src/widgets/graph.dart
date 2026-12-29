@@ -287,7 +287,7 @@ class GraphVisitsPanel extends StatelessWidget {
                     for (final s in v.steps)
                       GraphFold(
                         title: Text(
-                          s.description,
+                          plainText(s.description),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: s.blocked ? t.text(color: t.warn) : null,

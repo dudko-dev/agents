@@ -223,6 +223,16 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   _Slide? _leadBack;
   _Slide? _tailBack;
   _Flat _flat = _Flat();
+
+  // Whether a person is at the list: the pointer or a finger on it, the keyboard in it, or
+  // they have scrolled it. A file that comes by itself then does not move what they look at.
+  var _hovering = false;
+  var _pointers = 0;
+  var _focused = false;
+  var _scrolled = false;
+
+  /// The files a person deleted here: their rows go as a press expects, the rest move up.
+  final _deleted = <String>{};
   var _viewport = 0.0;
   var _padTop = 0.0;
   var _padBottom = 0.0;
@@ -320,18 +330,48 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     _tree = fileTreeOf(all);
   }
 
+  /// The row to hold still while files come and go by themselves: the open file's while it is
+  /// in view, else the first one wholly in view; with its place in the viewport.
+  (String, double)? _heldRow(Set<String> staying) {
+    if (!_scroll.hasClients || !_scroll.position.hasPixels) return null;
+    final flat = _layout();
+    double screen(String id) => _padTop + _lead + flat.at[id]! - _scroll.position.pixels;
+    final open = _open;
+    if (open != null && staying.contains(open) && flat.at.containsKey(_fileId(open))) {
+      final y = screen(_fileId(open));
+      if (y + _row > 0 && y < _viewport) return (_fileId(open), y);
+    }
+    (String, double)? partly;
+    for (final item in flat.items) {
+      final file = item.file;
+      if (file != null && !staying.contains(file.path)) continue;
+      final y = screen(item.id);
+      if (y >= _viewport) break;
+      if (y >= -0.5) return (item.id, y);
+      if (y + item.extent > 0) partly ??= (item.id, y);
+    }
+    return partly;
+  }
+
   void _filesChanged() {
     final files = widget.files.files;
     if (!_listed && !widget.files.listed) return;
     final before = {for (final f in _shown) f.path: f};
     final paths = {for (final f in files) f.path};
+    final busy = _listed && (_open != null || _hovering || _pointers > 0 || _focused || _scrolled);
+    final held = busy ? _heldRow(paths) : null;
+    var goneByItself = false;
     for (final f in before.values) {
       if (!paths.contains(f.path)) {
         _leaving[f.path] = f;
         (_appear[_fileId(f.path)] ??= _Slide(1)).aim(0);
         _previews[f.path]?.aim(0);
         if (_open == f.path) _open = null;
-        _release();
+        if (_deleted.remove(f.path) || !busy) {
+          _release();
+        } else {
+          goneByItself = true;
+        }
       }
     }
     for (final f in files) {
@@ -353,10 +393,20 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
         _appear[_folderId(folder)] = _Slide(0)..aim(1);
       }
     }
+    // A new file's folders open; the list goes to it only when nobody is at the list.
+    if (widget.folders && added.isNotEmpty) {
+      _openFolders({for (final f in added) ...foldersOfPath(f.path)}, true);
+    }
+    if (held != null && (added.isNotEmpty || goneByItself)) {
+      final (id, y) = held;
+      _leadBack = _tailBack = null;
+      // A row already held keeps its way (a preview still being brought into view).
+      if (_anchor?.key != id) _anchor = _Anchor(id, y);
+    }
     final wanted = _wanted;
     if (wanted != null && paths.contains(wanted)) {
       _openWanted();
-    } else if (added.isNotEmpty) {
+    } else if (added.isNotEmpty && !busy) {
       var newest = added.first;
       for (final f in added) {
         if (f.updatedAt >= newest.updatedAt) newest = f;
@@ -415,10 +465,9 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     _run();
   }
 
-  /// Open the folders of [path] and bring its row into view.
+  /// Bring the row of [path] into view (its folders are open).
   void _reveal(String path) {
     final id = _fileId(path);
-    if (widget.folders) _openFolders(foldersOfPath(path), true);
     final from = _screenY(id);
     if (from == null) {
       // Not drawn yet: the first layout places it.
@@ -646,9 +695,11 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
         _hold();
         final cap = math.max(160.0, (box.maxHeight * 0.6).floorToDouble());
         return MouseRegion(
+          onEnter: (_) => _hovering = true,
           // The room kept for a held row goes back; without any, a preview still opening goes
           // on being brought into view.
           onExit: (_) {
+            _hovering = false;
             if (_lead > 0 || _tail > 0) setState(_release);
           },
           child: NotificationListener<ScrollStartNotification>(
@@ -656,31 +707,43 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
               // A scroll of the person's (or one while nothing moves): the list holds nothing
               // any more.
               if (n.depth == 0 && (n.dragDetails != null || !_ticker.isActive)) _release();
+              if (n.depth == 0 && (n.dragDetails != null || _pointers > 0)) _scrolled = true;
               return false;
             },
             child: Listener(
+              onPointerDown: (_) => _pointers++,
+              onPointerUp: (_) => _pointers = math.max(0, _pointers - 1),
+              onPointerCancel: (_) => _pointers = math.max(0, _pointers - 1),
               onPointerSignal: (e) {
-                if (e is PointerScrollEvent) _release();
+                if (e is! PointerScrollEvent) return;
+                _scrolled = true;
+                _release();
               },
-              child: CustomScrollView(
-                controller: _scroll,
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(6, _padTop + _lead, 6, _padBottom + _tail),
-                    sliver: SliverVariedExtentList(
-                      itemExtentBuilder: (i, _) =>
-                          i < flat.items.length ? flat.items[i].extent : null,
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => i < flat.items.length
-                            ? _item(context, t, flat.items[i], cap, bar, coarse)
-                            : null,
-                        childCount: flat.items.length,
-                        findChildIndexCallback: (key) =>
-                            flat.index[(key as ValueKey<String>).value],
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onFocusChange: (v) => _focused = v,
+                child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(6, _padTop + _lead, 6, _padBottom + _tail),
+                      sliver: SliverVariedExtentList(
+                        itemExtentBuilder: (i, _) =>
+                            i < flat.items.length ? flat.items[i].extent : null,
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) => i < flat.items.length
+                              ? _item(context, t, flat.items[i], cap, bar, coarse)
+                              : null,
+                          childCount: flat.items.length,
+                          findChildIndexCallback: (key) =>
+                              flat.index[(key as ValueKey<String>).value],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -773,6 +836,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
                 key: ValueKey('files-item-${f.path}'),
                 path: f.path,
                 name: widget.folders ? name : f.path,
+                flat: !widget.folders,
                 size: formatBytes(f.size),
                 indent: item.depth * _indent,
                 height: _row,
@@ -783,7 +847,12 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
                 downloadLabel: l.t('fileDownload', {'name': name}),
                 onDownload: () => widget.files.download(f.path),
                 deleteLabel: '${l.t('delete')} $name',
-                onDelete: widget.onDelete == null ? null : () => widget.onDelete!(f.path),
+                onDelete: widget.onDelete == null
+                    ? null
+                    : () {
+                        _deleted.add(f.path);
+                        widget.onDelete!(f.path);
+                      },
               ),
             ),
           ),
@@ -1010,7 +1079,7 @@ class _FolderRowState extends State<_FolderRow> {
             height: widget.height,
             foregroundDecoration: chatFocusRing(t, state.focused, 8),
             decoration: BoxDecoration(
-              color: state.hovered ? t.bg : null,
+              color: state.hovered ? chatRowHover(t) : null,
               borderRadius: BorderRadius.circular(8),
             ),
             padding: EdgeInsetsDirectional.only(start: 6 + widget.indent, end: 8),
@@ -1051,6 +1120,7 @@ class _FileRow extends StatefulWidget {
     super.key,
     required this.path,
     required this.name,
+    required this.flat,
     required this.size,
     required this.indent,
     required this.height,
@@ -1065,6 +1135,7 @@ class _FileRow extends StatefulWidget {
   });
   final String path;
   final String name;
+  final bool flat;
   final String size;
   final double indent;
   final double height;
@@ -1090,61 +1161,65 @@ class _FileRowState extends State<_FileRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        height: widget.height,
-        decoration: chatRowFill(t, active: widget.active, hovered: _hovered),
-        child: Row(
-          children: [
-            Expanded(
-              child: Tooltip(
-                message: widget.path,
-                excludeFromSemantics: true,
-                child: ChatPressable(
-                  key: ValueKey('files-row-${widget.path}'),
-                  onPressed: widget.onOpen,
-                  expanded: widget.active,
-                  builder: (context, state) => Container(
-                    height: widget.height,
-                    foregroundDecoration: chatFocusRing(t, state.focused, 8),
-                    padding: EdgeInsetsDirectional.only(start: 8 + widget.indent, end: 8),
-                    child: Row(
-                      children: [
-                        AwrIcon(AwrIcons.file, size: 14, color: t.fg),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: MiddleEllipsis(
-                            widget.name,
-                            label: widget.path,
-                            style: t.text(size: 12, mono: true),
+      child: ChatRowFill(
+        active: widget.active,
+        hovered: _hovered,
+        child: SizedBox(
+          height: widget.height,
+          child: Row(
+            children: [
+              Expanded(
+                child: Tooltip(
+                  message: widget.path,
+                  excludeFromSemantics: true,
+                  child: ChatPressable(
+                    key: ValueKey('files-row-${widget.path}'),
+                    onPressed: widget.onOpen,
+                    expanded: widget.active,
+                    builder: (context, state) => Container(
+                      height: widget.height,
+                      foregroundDecoration: chatFocusRing(t, state.focused, 8),
+                      padding: EdgeInsetsDirectional.only(start: 8 + widget.indent, end: 8),
+                      child: Row(
+                        children: [
+                          AwrIcon(AwrIcons.file, size: 14, color: t.fg),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: MiddleEllipsis(
+                              widget.name,
+                              label: widget.path,
+                              // A name in the tree; a flat list shows paths, in the code's font.
+                              style: widget.flat ? t.text(size: 12, mono: true) : t.text(size: 13),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(widget.size, style: t.text(size: 11, color: t.muted)),
-                      ],
+                          const SizedBox(width: 6),
+                          Text(widget.size, style: t.text(size: 11, color: t.muted)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            SizedBox(width: widget.space),
-            ChatIconButton(
-              icon: AwrIcons.download,
-              iconSize: 14,
-              size: widget.button,
-              tooltip: widget.downloadLabel,
-              onPressed: widget.onDownload,
-            ),
-            if (widget.onDelete != null) ...[
               SizedBox(width: widget.space),
               ChatIconButton(
-                icon: AwrIcons.x,
+                icon: AwrIcons.download,
                 iconSize: 14,
                 size: widget.button,
-                tooltip: widget.deleteLabel,
-                onPressed: widget.onDelete,
+                tooltip: widget.downloadLabel,
+                onPressed: widget.onDownload,
               ),
+              if (widget.onDelete != null) ...[
+                SizedBox(width: widget.space),
+                ChatIconButton(
+                  icon: AwrIcons.x,
+                  iconSize: 14,
+                  size: widget.button,
+                  tooltip: widget.deleteLabel,
+                  onPressed: widget.onDelete,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
