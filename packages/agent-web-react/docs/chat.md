@@ -2012,8 +2012,8 @@ riding a dinosaur").
 
 The files are grouped by their folders: each folder's header (name, how many files and their size
 under it) opens and closes it; nested folders nest; files at the top are listed without one. A
-row shows the file's name, cut in the middle where it does not fit (its end and extension stay),
-with the full path in its tooltip and accessible name. With up to 12 files every folder starts
+row shows the file's name, cut in the middle where it does not fit (its beginning, end and
+extension stay; a very narrow row keeps less of the end), with the full path in its tooltip and accessible name. With up to 12 files every folder starts
 open, else the one with the newest file. A file that appears (written by the agent, attached,
 uploaded) opens its folders; the list scrolls to it only while no preview is open and the person
 is not in the list (no pointer over it, no focus in it, not scrolled by them away from its top) -

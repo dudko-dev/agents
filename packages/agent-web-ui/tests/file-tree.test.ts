@@ -71,13 +71,17 @@ test('a name too long for its room is cut in the middle: its end and extension s
   assert.equal(cutName('notes.md', 80, measure), 'notes.md')
   assert.equal(cutName('IMG_20240101_123231_n.jpeg', 160, measure), 'IMG_2…231_n.jpeg')
   // One word: the longest head that fits, never past the room, never short of it by a letter.
-  for (let width = 120; width < 260; width += 1) {
+  for (let width = 130; width < 260; width += 1) {
     const cut = cutName('quarterly-report-final_v2.pdf', width, measure)
     assert.ok(measure(cut) <= width, `${cut} at ${width}`)
     assert.ok(width - measure(cut) < 10, `${cut} leaves ${width - measure(cut)} at ${width}`)
-    assert.ok(cut.endsWith('al_v2.pdf'), cut)
+    assert.ok(cut.startsWith('qua') && cut.endsWith('al_v2.pdf'), cut)
   }
-  // No room for the end and a letter before it: as much of the end as fits.
+  // Narrower, a few letters of the beginning stay and the end gives way, the extension last.
+  assert.equal(cutName('IMG_20240101_123231_n.jpeg', 100, measure), 'IMG…n.jpeg')
+  assert.equal(cutName('quarterly-report-final_v2.pdf', 100, measure), 'qua…v2.pdf')
+  assert.equal(cutName('quarterly-report-final_v2.pdf', 80, measure), 'q…v2.pdf')
+  // No room for a letter before the end: as much of the end as fits.
   assert.equal(cutName('quarterly-report-final_v2.pdf', 60, measure), '…2.pdf')
   assert.equal(cutName('quarterly-report-final_v2.pdf', 0, measure), '…f')
   // No space left standing before the ellipsis.

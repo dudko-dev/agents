@@ -114,6 +114,8 @@ export const initialOpenFolders = <F extends FileTreeFile>(
 
 /** How much of a name's end stays beside its extension when its middle is cut. */
 const TAIL = 5
+/** The beginning kept before the end is shortened for it: `IMG…`. */
+const HEAD = 3
 
 /** The characters as a person counts them: an emoji or a letter with its marks is one. */
 const charsOf = (text: string): string[] => {
@@ -128,9 +130,10 @@ const charsOf = (text: string): string[] => {
 
 /**
  * A file's name in the room it has: the name itself when it fits, else its middle cut - the
- * longest head with "…" and the end that says what it is (the last few characters and the
- * extension): `IMG_2…231_n.jpeg`. With room for less than that end, "…" and as much of the end as
- * fits. `measure` is the width of a text as it is drawn.
+ * longest beginning with "…" and the end that says what it is (the last few characters and the
+ * extension): `IMG_2…231_n.jpeg`. A narrower room keeps a few letters of the beginning and less
+ * of the end (`IMG…n.jpeg`); with none for that, "…" and as much of the end as fits. `measure` is
+ * the width of a text as it is drawn.
  */
 export const cutName = (name: string, width: number, measure: (text: string) => number): string => {
   if (measure(name) <= width) return name
@@ -138,13 +141,10 @@ export const cutName = (name: string, width: number, measure: (text: string) => 
   const dot = chars.lastIndexOf('.')
   // An "extension" of a sentence's length is no extension.
   const stem = dot > 0 && chars.length - dot <= 10 ? dot : chars.length
-  const tailFrom = Math.max(1, stem - TAIL)
-  const tail = chars.slice(tailFrom).join('')
-  const withHead = (n: number) => `${chars.slice(0, n).join('').trimEnd()}…${tail}`
-  /** The largest `n` in `1..max` for which `fits` holds (it holds for every smaller one), else 0. */
-  const most = (max: number, fits: (n: number) => boolean): number => {
-    let low = 0
-    let high = max
+  const join = (head: number, from: number) =>
+    `${chars.slice(0, head).join('').trimEnd()}…${chars.slice(from).join('')}`
+  /** The largest `n` in `low..high` for which `fits` holds (it holds for `low` and every smaller). */
+  const most = (low: number, high: number, fits: (n: number) => boolean): number => {
     while (low < high) {
       const middle = Math.ceil((low + high) / 2)
       if (fits(middle)) low = middle
@@ -152,8 +152,17 @@ export const cutName = (name: string, width: number, measure: (text: string) => 
     }
     return low
   }
-  const head = most(tailFrom - 1, (n) => measure(withHead(n)) <= width)
-  if (head > 0) return withHead(head)
-  const end = most(chars.length - 1, (n) => measure(`…${chars.slice(-n).join('')}`) <= width)
-  return `…${chars.slice(chars.length - Math.max(1, end)).join('')}`
+  for (const head of [HEAD, 1]) {
+    for (let keep = TAIL; keep >= 1; keep--) {
+      const from = Math.max(0, stem - keep)
+      // (Something is cut between them.)
+      if (from <= head || measure(join(head, from)) > width) continue
+      return join(
+        most(head, from - 1, (n) => measure(join(n, from)) <= width),
+        from,
+      )
+    }
+  }
+  const end = most(1, chars.length - 1, (n) => measure(`…${chars.slice(-n).join('')}`) <= width)
+  return `…${chars.slice(chars.length - end).join('')}`
 }
