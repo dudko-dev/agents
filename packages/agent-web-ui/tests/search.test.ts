@@ -310,3 +310,10 @@ test('searchFiles: names first, then text; binary and large files by name only',
     [['/reports/checks.md', 'text']],
   )
 })
+
+test('a line of nothing but spaces for a long way is read as fast as any other', () => {
+  const started = performance.now()
+  assert.equal(visibleTextOf(`${' '.repeat(100_000)}word`).trim(), 'word')
+  assert.ok(performance.now() - started < 1000)
+  assert.equal(visibleTextOf('a\n  | :--- | ---: |  \nb\n * * * \nc\n---\nd'), 'a\nb\nc\nd')
+})

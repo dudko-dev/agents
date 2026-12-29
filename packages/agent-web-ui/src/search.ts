@@ -279,7 +279,7 @@ export const snippetOf = (
 
 const FENCE = /^\s*(`{3,}|~{3,})/
 /** A table's `|---|` line and a rule: nothing of them is read. */
-const SHAPE_ONLY = /^\s*(?:\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?|([-*_])(?:\s*\1){2,})\s*$/
+const SHAPE_ONLY = /^(?:(?:\|\s*)?:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?|([-*_])(?:\s*\1){2,})$/
 /** A link or a picture: its words stay, the address does not. */
 const LINK =
   /!?\[([^[\]]*)\]\(\s*(?:<[^<>]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g
@@ -328,7 +328,7 @@ export const visibleTextOf = (markdown: string): string => {
       if (marks && marks[0] === fence[0] && marks.length >= fence.length) fence = undefined
       else out.push(line)
     } else if (marks) fence = marks
-    else if (!SHAPE_ONLY.test(line)) out.push(lineOf(line))
+    else if (!SHAPE_ONLY.test(line.trim())) out.push(lineOf(line))
   }
   return out
     .join('\n')

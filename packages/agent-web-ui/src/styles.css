@@ -2582,7 +2582,8 @@
   border-radius: 3px;
   padding: 0 1px;
   background: color-mix(in srgb, var(--awr-accent) 38%, transparent);
-  color: inherit;
+  /* Not the muted colour of the line it is in: on the mark that would be hard to read. */
+  color: var(--awr-fg);
 }
 @media (forced-colors: active) {
   .awr-find__mark {
