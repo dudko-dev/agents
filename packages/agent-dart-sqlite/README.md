@@ -22,7 +22,7 @@ import 'package:dudko_agent_sqlite/dudko_agent_sqlite.dart';
 final sql = createSqlTools(worker: sqliteIsolateWorker(), files: files);
 final agent = createAgent(AgentConfig(model: model, tools: {...sql.tools}));
 // When a run ends (its tables last for that task only):
-sql.closeAll();
+sql.close(runId); // or sql.closeAll() when no run is left
 ```
 
 `files` (a `VirtualFileSystem`) is optional: with it the model also gets `sql_load_file`, which

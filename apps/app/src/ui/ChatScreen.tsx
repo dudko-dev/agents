@@ -761,7 +761,6 @@ export const ChatScreen = ({
   fit,
   overhead,
   unavailable,
-  watchRun,
   imageRefusals,
   searchFailures,
   onSearchSettings,
@@ -826,8 +825,6 @@ export const ChatScreen = ({
   fit: ReturnType<typeof useFitHistory>
   /** What every call carries besides the conversation (tokens, estimated). */
   overhead: number
-  /** A run started past `run` ("Send now"), watched the same way (`useUnavailableRun`). */
-  watchRun: <T>(go: () => T | Promise<T>) => Promise<T>
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
   unavailable: Record<string, UnavailableModel[]>
   /** By assistant message id: the images a provider refused to make (their markers). */
@@ -898,12 +895,9 @@ export const ChatScreen = ({
     () => ({
       ...agent,
       run: tracked,
-      // A run like any other: what fails in it is said under its answer.
-      sendUndelivered: keeping
-        ? () => {}
-        : () => track(() => watchRun(() => agent.sendUndelivered())),
+      sendUndelivered: keeping ? () => {} : () => track(async () => agent.sendUndelivered()),
     }),
-    [agent, tracked, track, watchRun, keeping],
+    [agent, tracked, track, keeping],
   )
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own

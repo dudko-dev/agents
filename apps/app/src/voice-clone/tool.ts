@@ -1,6 +1,6 @@
 import '../zod-config.ts'
 import { z } from 'zod'
-import { defineTool, type AgentToolSet } from '@dudko.dev/agent-web'
+import { defineTool, toolRunContextOf, type AgentToolSet } from '@dudko.dev/agent-web'
 import { localBaseUrlOf } from '../providers/local.ts'
 import type { Credential } from '../providers/types.ts'
 import { MAX_OWN_VOICES, VOICE_NAME, type OwnVoice, type VoiceApi } from './own.ts'
@@ -55,8 +55,6 @@ export const madeVoiceOf = (output: unknown): MakeVoiceOutput | undefined => {
 export interface VoiceToolDeps {
   /** The person's clips of each chat (`person-clips.ts`). */
   clips: PersonClips
-  /** The chat the run is in (the agent's session). */
-  chat: () => string | undefined
   /** A workspace file's bytes and type, or undefined. */
   read: (path: string) => Promise<{ bytes: Uint8Array; mimeType: string } | undefined>
   /**
@@ -89,8 +87,9 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
         .string()
         .describe('A short name for the voice: letters, digits, spaces, dots, dashes, underscores'),
     }),
-    execute: async ({ path, name }: { path: string; name: string }) => {
-      const chat = deps.chat()
+    execute: async ({ path, name }: { path: string; name: string }, options?: unknown) => {
+      // The chat of the RUN that asks (the call's session) - never the chat on screen.
+      const chat = toolRunContextOf(options)?.sessionId
       const voiceName = name.trim()
       if (!VOICE_NAME.test(voiceName))
         refuse(

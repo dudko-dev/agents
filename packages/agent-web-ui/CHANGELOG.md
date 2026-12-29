@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run)` is called when a run is over, however it ended (`AgentRunInfo`)
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
 
 # 1.15.1 / 2026-12-29

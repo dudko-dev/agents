@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `SqlToolSet.close(runId)` and `SqlSessions.close(runId)`: one run's database ended, the other
+  runs' databases kept.
+
 ## 0.1.1
 
 _2026-12-25_

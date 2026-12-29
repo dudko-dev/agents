@@ -12,7 +12,7 @@ import {
   type ToolApprovalMode,
   type ToolPermission,
 } from '@dudko.dev/agent-web'
-import { useAgent } from '@dudko.dev/agent-web-react'
+import { useAgent, type AgentRunInfo } from '@dudko.dev/agent-web-react'
 import { host } from '#app-host'
 import { getWorkspace, readBytes } from '../files/workspace.ts'
 import { TIERS, type Tier } from '../models/families.ts'
@@ -54,6 +54,7 @@ import {
   type HelperProfile,
 } from './helpers.ts'
 import type { ModelFailure } from './use-unavailable.ts'
+import { appRuns, closeDatabasesOf } from './runs.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
@@ -75,7 +76,7 @@ import {
 } from './instructions.ts'
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
-import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
+import { searchConfig, searchFailureMessage, type SearchChoice } from './search.ts'
 import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -89,7 +90,6 @@ import { createKnowledgeTools } from '../knowledge/tools.ts'
 import { createVoiceTools } from '../voice-clone/tool.ts'
 import { getPersonClips } from '../voice-clone/person-clips.ts'
 import { readSettings, updateSettings } from '../state/settings.ts'
-import { createRunLedger } from '../capabilities/ledger.ts'
 import { defaultOf, deviceBackendId, type Backend } from '../capabilities/registry.ts'
 import { registrySnapshot } from '../capabilities/store.ts'
 import { createImageRouter, imageModelsNow } from './image-tool.ts'
@@ -310,19 +310,13 @@ export const useAppAgent = (options: {
   const [built, setBuilt] = useState<Built | undefined>()
   // The models that could not be made (`key`), until the next try.
   const [failed, setFailed] = useState<string | undefined>()
-  // What the person said and picked in the run going on (the agent's events): the image policy's.
-  const [ledger] = useState(createRunLedger)
-  // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
-  const unavailable = useRef(new Map<string, ModelFailure>())
-  // The models a run found gone or gated (`ProviderDef.isGone`, `isGated`), by `roleKey`: written
-  // to their listings once no run goes, so that Auto's picks - and Settings - move on.
+  // What belongs to one run - the person's words and picks, the failures - is in `appRuns`.
+  // The models a run found gone or gated (`ProviderDef.isGone`, `isGated`), by `roleKey`: a fact
+  // of the listings, not of a chat, written to them once no run goes, so that Auto's picks - and
+  // Settings - move on.
   const goneNow = useRef(new Map<string, { provider: ProviderId; id: string }>())
   const repick = useRef(options.repick)
   repick.current = options.repick
-  // The images a provider refused to make since the last `takeImageRefusals` (their markers).
-  const imageRefusals = useRef<string[]>([])
-  // The searches that did not run since the last `takeSearchFailures`.
-  const searchFailures = useRef<SearchFailure[]>([])
   // `web_search` (Settings: Web search): the core's built-in Google provider or an engine of the
   // app's, each with ITS provider's key, read from the vault at each search (never held here).
   const searchKey = options.search ? `${options.search.provider}|${options.search.modelId}` : ''
@@ -331,7 +325,14 @@ export const useAppAgent = (options: {
       searchConfig(options.search, {
         credential: getCredential,
         fetch: providerFetch,
-        report: (failure) => searchFailures.current.push(failure),
+        report: (failure) =>
+          appRuns.report(
+            { of: 'search', failure },
+            // Google searches through the core's own provider, whose error words it itself.
+            failure.provider === 'google'
+              ? undefined
+              : searchFailureMessage(failure.provider, failure.model, failure.kind, failure.status),
+          ),
       }),
     // `searchKey` stands for the choice; the key is read at each search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -371,8 +372,8 @@ export const useAppAgent = (options: {
       setBuilt(undefined)
       return
     }
-    const report = (failure: ModelFailure) =>
-      unavailable.current.set(`${failure.provider}|${failure.id}|${failure.kind}`, failure)
+    const report = (failure: ModelFailure, error: string) =>
+      appRuns.report({ of: 'model', failure }, error)
     void (async () => {
       // One model, watched. Where its provider can say a model is gone or gated, one that Auto
       // picked goes on with the role's next pick; what the person picked by hand (a role's model,
@@ -392,17 +393,16 @@ export const useAppAgent = (options: {
           (roles.some((t) => picks[t].reason.code === 'override') ||
             (summariserPick !== undefined && slotKey(summariserPick) === name))
         const replaceable = !byHand && PROVIDERS[provider].isGone !== undefined
-        const unable = () => report({ provider, id, kind: 'unavailable' })
         const watched = watchModel(
           await buildModel(provider, id, credential),
           provider,
           id,
-          (_, gone) => {
+          (_, gone, error) => {
             if (gone) goneNow.current.set(name, { provider, id })
             // With a successor to ask for, it is said only when there is none.
-            if (!gone || !replaceable) unable()
+            if (!gone || !replaceable) report({ provider, id, kind: 'unavailable' }, error)
           },
-          (refusal) => report({ provider, id, kind: refusal }),
+          (refusal, error) => report({ provider, id, kind: refusal }, error),
           replaceable,
         )
         if (!replaceable) return watched
@@ -419,7 +419,10 @@ export const useAppAgent = (options: {
             : undefined
           // With none, a gated model is said as the refusal it is, in the provider's words.
           if (!successor)
-            report({ provider, id, kind: failed.otherwise ? 'refused' : 'unavailable' })
+            report(
+              { provider, id, kind: failed.otherwise ? 'refused' : 'unavailable' },
+              (failed.otherwise ?? failed).message,
+            )
           return successor
         })
       }
@@ -441,7 +444,7 @@ export const useAppAgent = (options: {
               return watchImageModel(
                 await factory.build(image.modelId, own),
                 image.provider,
-                (marker) => imageRefusals.current.push(marker),
+                (marker) => appRuns.report({ of: 'image', marker }, marker),
               )
             })().catch(() => undefined)
           : undefined
@@ -540,14 +543,9 @@ export const useAppAgent = (options: {
     maxSkillChars: LESSON_LIMITS.maxChars,
   }))
   // The search of the person's files and chats: its three tools, on the page's one index. The
-  // chat a run is in (the agent's session) is left out of `search_chats`.
-  const session = useRef<string | undefined>(undefined)
+  // chat a run is in (the call's session) is left out of `search_chats`.
   const [allKnowledgeTools] = useState(() =>
-    createKnowledgeTools({
-      index: options.knowledge.index,
-      chats: options.knowledge.chats,
-      currentChat: () => session.current,
-    }),
+    createKnowledgeTools({ index: options.knowledge.index, chats: options.knowledge.chats }),
   )
   // A voice of the person's own from THEIR recording in this chat, on their own server - only
   // a clip the person sent here (`getPersonClips`, filled by `ChatRoute`'s send), never a file a
@@ -557,7 +555,6 @@ export const useAppAgent = (options: {
   const [allVoiceTools] = useState(() =>
     createVoiceTools({
       clips: getPersonClips(),
-      chat: () => session.current,
       read: (path) => readBytes(files, path),
       server: async () => {
         const server = ownServerRef.current
@@ -690,14 +687,14 @@ export const useAppAgent = (options: {
       ready?.image
         ? createImageRouter({
             registry: registrySnapshot,
-            ledger,
+            ledgerOf: appRuns.ledgerOf,
             build: async (b: Backend) => {
               if (b.provider === 'device') return deviceImageModel(b.modelId as DeviceModelId)
               const own = await getCredential(b.provider)
               const factory = PROVIDERS[b.provider].image
               if (!own || !factory) return undefined
               return watchImageModel(await factory.build(b.modelId, own), b.provider, (marker) =>
-                imageRefusals.current.push(marker),
+                appRuns.report({ of: 'image', marker }, marker),
               )
             },
             files,
@@ -719,7 +716,7 @@ export const useAppAgent = (options: {
       ready?.transcription && features.workspace
         ? createTranscribeRouter({
             registry: registrySnapshot,
-            ledger,
+            ledgerOf: appRuns.ledgerOf,
             build: async (b: Backend) => {
               if (b.provider === 'device')
                 return deviceTranscriptionModel(b.modelId as DeviceModelId, context.current.locale)
@@ -945,12 +942,24 @@ export const useAppAgent = (options: {
   )
   const config = tuned.config
 
+  // A run that is over: its record goes, and with it its SQLite databases (its helpers' have ids
+  // of their own). `runsOver` wakes what waits until no run goes.
+  const [runsOver, setRunsOver] = useState(0)
+  const onRunEnd = useCallback(
+    (run: AgentRunInfo) => {
+      closeDatabasesOf(sql, appRuns.end(run), appRuns.idle())
+      setRunsOver((n) => n + 1)
+    },
+    [sql],
+  )
+
   // The chat's level is the app's (`settings.thinking`): the controller offers that one level
   // only, so it always holds it - 'auto' sends nothing, any other is the next run's
   // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
   const agent = useAgent(config, {
     ...controllerThinking(options.thinking ?? 'auto'),
-    onEvent: ledger.observe,
+    onRunEvent: appRuns.observe,
+    onRunEnd,
     deps: [
       ready?.key ?? '',
       extrasKey(extras),
@@ -967,7 +976,6 @@ export const useAppAgent = (options: {
       options.self?.key ?? '',
     ],
   })
-  session.current = agent.sessionId
   modeRef.current = agent.approvalMode as ToolApprovalMode
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
   // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
@@ -977,15 +985,15 @@ export const useAppAgent = (options: {
   useEffect(() => onFreeze(() => stopRef.current()), [])
   const pending = extrasKey(wanted) !== extrasKey(extras)
   useEffect(() => {
-    if (pending && !agent.isRunning) setExtras(wanted)
+    if (pending && !agent.isRunning && appRuns.idle()) setExtras(wanted)
     // `pending` stands for `wanted`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, agent.isRunning])
+  }, [pending, agent.isRunning, runsOver])
 
-  // What the run found gone goes to the listings once no run goes: the picks move on then, and
+  // What a run found gone goes to the listings once no run goes: the picks move on then, and
   // never under a run.
   useEffect(() => {
-    if (agent.isRunning || goneNow.current.size === 0) return
+    if (agent.isRunning || !appRuns.idle() || goneNow.current.size === 0) return
     const marks = [...goneNow.current.values()]
     goneNow.current.clear()
     for (const provider of new Set(marks.map((m) => m.provider)))
@@ -995,33 +1003,7 @@ export const useAppAgent = (options: {
           marks.filter((m) => m.provider === provider).map((m) => m.id),
         )
         .catch(() => {})
-  }, [agent.isRunning])
-
-  // A task's SQLite database lives as long as its run.
-  useEffect(() => {
-    if (!agent.isRunning) sql.closeAll()
-  }, [agent.isRunning, sql])
-
-  /** The models that failed since the last call (and forget them). */
-  const takeUnavailable = useCallback((): ModelFailure[] => {
-    const failures = [...unavailable.current.values()]
-    unavailable.current.clear()
-    return failures
-  }, [])
-
-  /** The searches that did not run since the last call (and forget them). */
-  const takeSearchFailures = useCallback((): SearchFailure[] => {
-    const failures = searchFailures.current
-    searchFailures.current = []
-    return failures
-  }, [])
-
-  /** The markers of the images a provider refused since the last call (and forget them). */
-  const takeImageRefusals = useCallback((): string[] => {
-    const markers = imageRefusals.current
-    imageRefusals.current = []
-    return markers
-  }, [])
+  }, [agent.isRunning, runsOver])
 
   /** One model built with its provider's credential, watched like the run's (a summary's writer). */
   const buildOne = useCallback(async (provider: ProviderId, id: string) => {
@@ -1044,9 +1026,8 @@ export const useAppAgent = (options: {
     buildOne,
     /** What every call carries besides the transcript (the core's base and the instruction). */
     overhead: overheadTokens(instruction),
-    takeUnavailable,
-    takeImageRefusals,
-    takeSearchFailures,
+    /** What each run leaves for its chat once it is over (`use-unavailable.ts`). */
+    runs: appRuns,
     /** What the run took instead of a fine setting the models cannot take (`tuneConfig`). */
     tuningNotes: tuned.notes,
     /** The window every step of a run fits. */

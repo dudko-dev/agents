@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { VirtualFileSystem, type MediaTranscriptionModel } from '@dudko.dev/agent-web'
 import { createTranscribeRouter } from '../src/agent/transcribe-tool.ts'
-import { createRunLedger } from '../src/capabilities/ledger.ts'
+import { createRunLedger, type RunLedger } from '../src/capabilities/ledger.ts'
+import { createAppRuns } from '../src/agent/runs.ts'
 import { voiceAndSearchNow } from '../src/capabilities/now.ts'
 import { decideUse } from '../src/capabilities/policy.ts'
 import {
@@ -318,7 +319,11 @@ describe('transcribe_audio routed by the registry and the policy', () => {
       }),
     }) as unknown as MediaTranscriptionModel
 
-  const setup = async (ready: DeviceModelId[], selected = WHISPER) => {
+  const setup = async (
+    ready: DeviceModelId[],
+    selected = WHISPER,
+    ledgerOf?: (options: unknown) => RunLedger,
+  ) => {
     const registry = registryOf(ready, { transcription: selected }, { browserRecognition: true })
     const ledger = createRunLedger()
     const built: string[] = []
@@ -326,7 +331,7 @@ describe('transcribe_audio routed by the registry and the policy', () => {
     await files.write('/attachments/memo.wav', btoa('RIFFxxxxWAVE'), { encoding: 'base64' })
     const tool = createTranscribeRouter({
       registry: () => registry,
-      ledger,
+      ledgerOf: ledgerOf ?? (() => ledger),
       build: async (b: Backend) => {
         built.push(b.id)
         return fakeStt(b.modelId)
@@ -335,10 +340,10 @@ describe('transcribe_audio routed by the registry and the policy', () => {
       maxCalls: 4,
       timeoutMs: () => undefined,
     })
-    const call = (input: Record<string, unknown>) =>
+    const call = (input: Record<string, unknown>, runId?: string) =>
       tool.execute!(
         { path: '/attachments/memo.wav', ...input } as never,
-        { toolCallId: 't1', messages: [] } as never,
+        { toolCallId: 't1', messages: [], ...(runId ? { agentRun: { runId } } : {}) } as never,
       ) as Promise<Record<string, unknown>>
     return { ledger, built, call }
   }
@@ -373,6 +378,21 @@ describe('transcribe_audio routed by the registry and the policy', () => {
     ledger.observe({ type: 'run.start', goal: 'Transcribe it with OpenAI please' } as never)
     const out = await call({ model: OPENAI_STT, choice: 'user-named', quote: 'with openai' })
     assert.equal((out.heardBy as { cost: string }).cost, "paid with the key's speech-to-text quota")
+    assert.deepEqual(built, [OPENAI_STT])
+  })
+
+  test('two runs at once: a paid model runs only on the words of the run that asks', async () => {
+    const runs = createAppRuns()
+    const { call, built } = await setup(['whisper-base'], WHISPER, runs.ledgerOf)
+    for (const [runId, goal] of [
+      ['a', 'Transcribe it with OpenAI please'],
+      ['b', 'Transcribe it'],
+    ])
+      runs.observe({ type: 'run.start', goal, runId } as never, { runId, sessionId: runId })
+    const paid = { model: OPENAI_STT, choice: 'user-named', quote: 'with openai' }
+    await assert.rejects(call(paid, 'b'), /is not in what the person wrote/)
+    assert.deepEqual(built, [])
+    await call(paid, 'a')
     assert.deepEqual(built, [OPENAI_STT])
   })
 

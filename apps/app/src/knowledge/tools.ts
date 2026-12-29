@@ -104,11 +104,12 @@ const limitOf = (limit: number | undefined) =>
 export interface KnowledgeToolsDeps {
   index: Pick<KnowledgeService, 'search'>
   chats: ChatSource
-  /** The chat this run is in: left out of `search_chats`, refused by `read_chat_excerpt`. */
-  currentChat: () => string | undefined
 }
 
 export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => {
+  // The chat of the run that asks (the call's session), never the chat on screen: left out of
+  // `search_chats`, refused by `read_chat_excerpt`.
+  const chatOf = (options: unknown) => toolRunContextOf(options)?.sessionId
   /**
    * The search; what embedding its query cost ("Search by meaning") is charged to the run that
    * asked, as a search's tokens (phase `search`) - input tokens, nothing written.
@@ -218,7 +219,7 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
       execute: async ({ query, limit }: { query: string; limit?: number }, options?: unknown) => {
         const q = queryOf(query)
         if (!q) throw new Error('the query is empty - write the words to look for')
-        const current = deps.currentChat()
+        const current = chatOf(options)
         const { hits, status } = await search(
           {
             kind: 'chat',
@@ -262,18 +263,21 @@ export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => 
       }),
       promptHint: '{ chatId: string, message: number, around?: number }',
       readOnly: true,
-      execute: async ({
-        chatId,
-        message,
-        around,
-      }: {
-        chatId: string
-        message: number
-        around?: number
-      }) => {
+      execute: async (
+        {
+          chatId,
+          message,
+          around,
+        }: {
+          chatId: string
+          message: number
+          around?: number
+        },
+        options?: unknown,
+      ) => {
         if (typeof chatId !== 'string' || !CHAT_ID.test(chatId))
           throw new Error('no such chat - pass the chatId of a search_chats hit')
-        if (chatId === deps.currentChat())
+        if (chatId === chatOf(options))
           throw new Error('that is this conversation - you have it already')
         const record = await deps.chats.get(chatId).catch(() => undefined)
         if (!record) throw new Error('no such chat - it may have been deleted; search again')

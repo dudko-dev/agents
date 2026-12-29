@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { APICallError, RetryError, generateText } from 'ai'
-import { describeUnavailable, notesOfChat } from '../src/agent/use-unavailable.ts'
+import {
+  describeUnavailable,
+  noteRun,
+  notesOfChat,
+  runNotes,
+  type ModelFailure,
+} from '../src/agent/use-unavailable.ts'
+import { createAppRuns, type EndedRun } from '../src/agent/runs.ts'
+import type { AgentEvent } from '@dudko.dev/agent-web'
 import { ProviderError } from '../src/providers/errors.ts'
 import { requestJson } from '../src/providers/http.ts'
 import { providerMarker, toUserError } from '../src/providers/user-error.ts'
@@ -539,8 +547,129 @@ describe('a key the provider does not know, said by a 400', () => {
   })
 })
 
+const turn = (runId: string) => [
+  { id: 'msg-1', role: 'user', runId },
+  { id: 'msg-2', role: 'assistant', runId },
+]
+
 test('the notes under answers are one chat’s: message ids repeat from chat to chat', () => {
-  const all = { 'a|msg-2': [1], 'b|msg-2': [2], 'ab|msg-4': [3] }
-  assert.deepEqual(notesOfChat(all, 'a'), { 'msg-2': [1] })
-  assert.deepEqual(notesOfChat(all, 'c'), {})
+  const all = { 'a|run-1': [1], 'b|run-2': [2], 'ab|run-1': [3] }
+  assert.deepEqual(notesOfChat(all, 'a', turn('run-1')), { 'msg-2': [1] })
+  assert.deepEqual(notesOfChat(all, 'b', turn('run-1')), {})
+  assert.deepEqual(notesOfChat(all, 'c', turn('run-1')), {})
+})
+
+describe('several runs at once: each failure goes to the chat whose run had it', () => {
+  const a = { runId: 'run-a', sessionId: 'chat-a' }
+  const b = { runId: 'run-b', sessionId: 'chat-b' }
+  const event = (e: Record<string, unknown>) => e as unknown as AgentEvent
+  const started = () => {
+    const runs = createAppRuns()
+    const ended: EndedRun[] = []
+    runs.subscribe((e) => ended.push(e))
+    for (const run of [a, b])
+      runs.observe(event({ type: 'run.start', goal: 'go', runId: run.runId }), run)
+    return { runs, ended }
+  }
+  const gone = (id: string): ModelFailure => ({ provider: 'google', id, kind: 'unavailable' })
+  const search = { provider: 'openai' as const, model: 'm', kind: 'quota' as const }
+
+  test('a failed model: the run whose error names it has it, the one that ended first not', () => {
+    const { runs, ended } = started()
+    const error = new ModelUnavailableError('google', 'gemini-b', 'http 404', true).message
+    runs.report({ of: 'model', failure: gone('gemini-b') }, error)
+    runs.observe(event({ type: 'error', phase: 'plan', error }), b)
+    runs.end(a)
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => [e.sessionId, e.unavailable.map((f) => f.id)]),
+      [
+        ['chat-a', []],
+        ['chat-b', ['gemini-b']],
+      ],
+    )
+  })
+
+  test('a search and a picture that failed in one run’s tool or helper are that run’s', () => {
+    const { runs, ended } = started()
+    runs.report({ of: 'search', failure: search }, 'the search failed: quota')
+    runs.report({ of: 'image', marker: '[provider google 400]' }, '[provider google 400]')
+    runs.observe(
+      event({
+        type: 'step.tool-result',
+        name: 'web_search',
+        output: new Error('the search failed: quota'),
+        ok: false,
+      }),
+      b,
+    )
+    // A helper of B's run.
+    runs.observe(
+      event({
+        type: 'subagent.event',
+        id: 's1',
+        name: 'painter',
+        event: {
+          type: 'step.tool-result',
+          name: 'generate_image',
+          output: 'generate_image failed [provider google 400].',
+          ok: false,
+        },
+      }),
+      b,
+    )
+    runs.end(a)
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => [e.searchFailures.length, e.imageRefusals]),
+      [
+        [0, []],
+        [1, ['[provider google 400]']],
+      ],
+    )
+  })
+
+  test('a search whose error the core words itself goes to the run whose web_search failed', () => {
+    const { runs, ended } = started()
+    runs.report({ of: 'search', failure: search })
+    const failed = { type: 'step.tool-result', name: 'web_search', output: 'x', ok: false }
+    runs.observe(event(failed), a)
+    runs.end(b)
+    runs.end(a)
+    assert.deepEqual(
+      ended.map((e) => [e.sessionId, e.searchFailures.length]),
+      [
+        ['chat-b', 0],
+        ['chat-a', 1],
+      ],
+    )
+  })
+
+  test('a failure no run’s error names stays with every run that was going', () => {
+    const { runs, ended } = started()
+    runs.report({ of: 'model', failure: gone('quiet') }, 'recovered from')
+    runs.end(a)
+    runs.report({ of: 'model', failure: gone('later') }, 'after A was over')
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => e.unavailable.map((f) => f.id)),
+      [['quiet'], ['quiet', 'later']],
+    )
+  })
+
+  test('the notes: written for the run’s chat, under that run’s answer, whatever is shown', () => {
+    const { runs } = started()
+    runs.subscribe((e) => noteRun(e, undefined))
+    const error = 'gemini-b is gone'
+    runs.report({ of: 'model', failure: gone('gemini-b') }, error)
+    runs.observe(event({ type: 'error', phase: 'plan', error }), b)
+    runs.end(a)
+    runs.end(b)
+    const all = runNotes().unavailable
+    assert.deepEqual(notesOfChat(all, 'chat-a', turn('run-a')), {})
+    assert.deepEqual(
+      notesOfChat(all, 'chat-b', turn('run-b'))['msg-2'].map((m) => m.id),
+      ['gemini-b'],
+    )
+  })
 })

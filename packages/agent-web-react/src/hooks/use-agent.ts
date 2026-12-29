@@ -12,6 +12,7 @@ import {
 } from '@dudko.dev/agent-web-ui/controller'
 
 export type {
+  AgentRunInfo,
   AppToolCall,
   ApproveOptions,
   RunGoalOptions,
@@ -19,10 +20,11 @@ export type {
 
 /**
  * The controller's options (`@dudko.dev/agent-web-ui/controller`'s `AgentControllerOptions`:
- * `onEvent`, `autoStart`, `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`,
- * `watch`, `thinking`, `thinkingLevels`), plus `deps`. Each is read where it is used, so a new value takes effect without a
- * rebuild (`autoStart` rebuilds): a new `thinkingLevels` is offered on the live chat (the
- * controller's `setThinkingLevels`; the agent, the session and the composer's draft stay).
+ * `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`, `maxEvents`, `appToolGrants`, `approvals`,
+ * `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels`), plus `deps`. Each is read
+ * where it is used, so a new value takes effect without a rebuild (`autoStart` rebuilds): a new
+ * `thinkingLevels` is offered on the live chat (the controller's `setThinkingLevels`; the agent,
+ * the session and the composer's draft stay).
  */
 // What `pageContextCollector` answers before there is a controller: it shares nothing.
 const noPageContext = createPageContextCollector(() => undefined)

@@ -125,15 +125,16 @@ export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | un
  * (`onUnavailable`, with whether the model is gone for good) and rethrown as
  * `ModelUnavailableError`; a refusal of the balance or the key
  * is reported (`onRefused`) and goes on as every other provider error; every other outcome
- * passes as it was. `auto`: a model Auto picked, with a successor to ask for (`withSuccessor`) -
+ * passes as it was. Each report carries the message of the error thrown: what the run's own
+ * error says of it (`agent/runs.ts`). `auto`: a model Auto picked, with a successor to ask for (`withSuccessor`) -
  * one that waits for the person (`ProviderDef.isGated`) is then left like a gone one.
  */
 export const watchModel = (
   model: LanguageModel,
   provider: ProviderId,
   modelId: string,
-  onUnavailable: (modelId: string, gone: boolean) => void,
-  onRefused?: (refusal: ModelRefusal) => void,
+  onUnavailable: (modelId: string, gone: boolean, error: string) => void,
+  onRefused?: (refusal: ModelRefusal, error: string) => void,
   auto = false,
 ): LanguageModel => {
   // Any other provider error: the same error for the SDK (its status and whether it may be
@@ -160,18 +161,20 @@ export const watchModel = (
     const gated = auto && APICallError.isInstance(err) && isModelGated(provider, err)
     if (gated || isModelUnavailable(provider, err)) {
       const gone = gated || isModelGone(provider, err)
-      onUnavailable(modelId, gone)
-      return new ModelUnavailableError(
+      const unavailable = new ModelUnavailableError(
         provider,
         modelId,
         describeFailure(err),
         gone,
         gated ? marked(err as APICallError, carried) : undefined,
       )
+      onUnavailable(modelId, gone, unavailable.message)
+      return unavailable
     }
     const refusal = refusalOf(provider, err)
-    if (refusal) onRefused?.(refusal)
-    return APICallError.isInstance(err) ? marked(err, carried) : err
+    const passed = APICallError.isInstance(err) ? marked(err, carried) : err
+    if (refusal) onRefused?.(refusal, (passed as Error).message)
+    return passed
   }
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v4',

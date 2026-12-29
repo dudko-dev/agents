@@ -213,13 +213,15 @@ its own.
   person's quoted word or real pick. The run's record is `ledger.ts` (`createRunLedger` over the
   agent's events: `run.start`'s goal and `message.delivered` for what the person wrote, and a
   `user.question-answered` that is a `choice` and NOT `automatic`, matched to its
-  `user.question-asked` options - never the model's text, never a helper's events). Guards:
-  `tests/capabilities.test.ts` (each rule, with mutation checks in the PR).
+  `user.question-asked` options - never the model's text, never a helper's events). ONE PER RUN
+  (`agent/runs.ts`): a call is judged by the run that makes it, never by another run's words.
+  Guards: `tests/capabilities.test.ts` (each rule, with mutation checks in the PR); two runs at
+  once: `tests/image-tool.test.ts`, `tests/capability-routing.test.ts`.
   `generate_image` is the app's own tool of that name (`agent/image-tool.ts`' `createImageRouter`: a
   host tool wins over the core's), mounted with an image model of Settings: `model` (a registry id;
   absent = the Settings default), `choice` (whose choice it is; left out = `default`, the most restrictive) and `quote` (for
   `user-named`); each call is decided by `decideUse` over the registry AS IT IS at the call and the
-  run's ledger (`useAgent`'s `onEvent`), then run by the CORE's own media tool for that backend
+  calling run's ledger (`appRuns.ledgerOf`), then run by the CORE's own media tool for that backend
   (`createMedia` per backend, built at its first use: its budget, checks, the file in `/media`, the
   picture shown once - a model on this device with its progress line and Stop, `IMAGE_BOUND_MS`). A
   refusal is the tool's error in words (ask / download / setup / unknown): nothing built, nothing
@@ -492,9 +494,10 @@ its own.
   `search_files` (`query`, `paths` - each through `workspacePath` -, `limit` 8 / 20: path,
   `startLine` / `endLine`, the best `line`, the score, a snippet; the model reads on with
   `fs_read`'s line range - the core's, browser only) and `search_chats` (`query`, `limit`: the
-  chat's id, title, date, the message's number and role, a snippet; the CURRENT chat left out) and
+  chat's id, title, date, the message's number and role, a snippet; the chat of the run that asks
+  - the call's `sessionId`, never the chat on screen - left out) and
   `read_chat_excerpt` (`chatId`, `message`, `around` 1 / 3: that message and its neighbours, each
-  cut at 3,000 characters, 9,000 in all; the current chat refused) - a chat has no file tool, and
+  cut at 3,000 characters, 9,000 in all; that same chat refused) - a chat has no file tool, and
   a small read costs only for the hit the model follows, where longer snippets would cost on every
   hit. All three READ: marked read-only (no card under "Ask before changes", asked under "Ask
   always"), NEVER in `CONSENT_RULES`; helpers (`ask_model`) never get them; off = no tools, no
@@ -1631,6 +1634,19 @@ its own.
   Always draw, shown only with an image model) has no version of its own: a record without it
   reads as `ask`. `e2e/pictures.spec.ts`: the two buttons, Generate → `generate_image`, Draw →
   an SVG in `/media` (through the `fs_write` card), the setting, phones.
+- `src/agent/runs.ts` — WHAT BELONGS TO ONE RUN. One agent may run several chats at once, so
+  nothing of a run is kept in one place for all runs, and nothing asks "the chat on screen".
+  `appRuns` (fed by `useAgent`'s `onRunEvent` / `onRunEnd`) keeps a record per run id: the policy's
+  ledger (`ledgerOf`: by the call's run id, a helper's mapped to its run; no run - an empty one),
+  the chat (`sessionOf`) and the failures heard while it went (`report`). A failed call does not
+  say which run made it, so every run going hears of it and the run whose own error names it
+  claims it; one nobody claimed stays with all of them. `end` hands the run's notes to
+  `use-unavailable` (written under `<chat>|<run id>`, shown under that run's answer) and names the
+  run ids whose SQL databases close (`closeDatabasesOf`). A tool that needs "this chat" reads
+  `toolRunContextOf(options).sessionId`. An MCP server's question carries the run's chat
+  (`routedQuestions`, the one handler of every connection). Guards: two interleaved runs in
+  `tests/image-tool.test.ts`, `capability-routing`, `voice-clone`, `knowledge`, `sql-load`,
+  `unavailable` and `mcp`.
 - `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
   hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next
   run (`ChatRoute`'s `run` awaits `prepare`), the conversation is summarised to fit
@@ -1862,7 +1878,8 @@ its own.
   (`MCP_ELICITATION` in `manager.ts`: no `url`, no `subagents` - the app opens no page a server
   names, a helper cannot ask): the manager owns ONE queue (the React package's
   `createElicitationQueue`, from its `./mcp` entry - aliased in `vite.config.ts`), every
-  connection hands the core its `handler`, the snapshot carries `elicitations` (the server's
+  connection hands the core one handler over it (`routedQuestions`, `agent/runs.ts`: the question
+  marked with the asking run's chat), the snapshot carries `elicitations` (the server's
   text only) and `answerElicitation` passes an answer straight to the queue - never kept,
   published, logged or saved; `close` cancels that server's waiting questions. `ChatRoute` →
   `ChatScreen` → `AgentChat` `elicitations` / `onElicitationAnswer` (the package's form). MCP
