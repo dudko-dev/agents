@@ -542,6 +542,7 @@ const hr: Catalog = {
   'set.connected': 'Povezano',
   'set.connect': 'Poveži',
   'set.recheck': 'Provjeri ključ',
+  'set.replaceKey': 'Zamijeni ključ',
   'set.keyOk': 'Ključ radi.',
   'set.remove': 'Ukloni ključ',
   'set.removeConfirm': 'Ukloniti ključ za {provider} s ovog uređaja?',

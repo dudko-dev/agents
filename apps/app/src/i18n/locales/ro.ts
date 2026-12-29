@@ -544,6 +544,7 @@ const ro: Catalog = {
   'set.connected': 'Conectat',
   'set.connect': 'Conectați',
   'set.recheck': 'Verificați cheia',
+  'set.replaceKey': 'Înlocuiți cheia',
   'set.keyOk': 'Cheia funcționează.',
   'set.remove': 'Eliminați cheia',
   'set.removeConfirm': 'Eliminați cheia pentru {provider} de pe acest dispozitiv?',

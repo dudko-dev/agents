@@ -397,3 +397,20 @@ test('performance: Standard vs Glass on a phone with the CPU slowed 4x', async (
   if (process.env.APPEARANCE_PERF_OUT)
     writeFileSync(process.env.APPEARANCE_PERF_OUT, JSON.stringify(results, null, 1))
 })
+
+for (const look of LOOKS)
+  test(`${look}: Settings' tabs scroll away with the screen, as in the native app`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await start(page)
+    await choose(page, look)
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const tabs = page.locator('.settings > .tabs')
+    const before = (await tabs.boundingBox())!
+    await page.evaluate(() => window.scrollTo(0, 300))
+    // Moved by exactly the scroll: nothing holds them, so no card can show through them.
+    await expect.poll(async () => (await tabs.boundingBox())!.y).toBeCloseTo(before.y - 300, 0)
+    await expect(tabs).not.toBeInViewport()
+    await expect(page.locator('.screenhead')).toBeInViewport()
+  })

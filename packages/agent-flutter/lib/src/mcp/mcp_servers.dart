@@ -581,23 +581,57 @@ class McpServers extends ChangeNotifier {
     final problem = mcpServerUrlProblem(spec.url, spec.auth);
     if (problem != null) throw ArgumentError('MCP server "${spec.name}": $problem');
     final before = _specs[spec.name];
-    if (before != null) await _forget(before);
-    _specs[spec.name] = spec;
-    if (spec.auth == McpAuthKind.headers && headers != null && headers.isNotEmpty) {
-      await vault.setSecret(mcpHeadersKey(spec.url), jsonEncode(headers));
-    }
-    await _saveList();
+    await _keptOnRefusal(spec.name, () async {
+      if (before != null) await _forget(before);
+      _specs[spec.name] = spec;
+      if (spec.auth == McpAuthKind.headers && headers != null && headers.isNotEmpty) {
+        await vault.setSecret(mcpHeadersKey(spec.url), jsonEncode(headers));
+      }
+      await _saveList();
+    });
     _touch();
     if (spec.enabled) await _connect(spec);
   }
 
-  /// Remove a server: its connection closed, its headers and tokens deleted.
+  /// Remove a server: its connection closed, its headers and tokens deleted. When the vault
+  /// refuses, the server stays in the list with the reason as its error (a server gone from the
+  /// screen would be back at the next start), the error is thrown, and it can be removed again.
   Future<void> remove(String name) async {
-    final spec = _specs.remove(name);
+    final spec = _specs[name];
     if (spec == null) return;
-    await _forget(spec);
-    await _saveList();
+    await _keptOnRefusal(name, () async {
+      await _forget(spec);
+      _specs.remove(name);
+      await _saveList();
+    });
     _touch();
+  }
+
+  /// Run [change] of the server [name]; when the vault refuses it, the server is what it was - as
+  /// it is stored - with the reason as its error, and the error is thrown on.
+  Future<void> _keptOnRefusal(String name, Future<void> Function() change) async {
+    final before = _specs[name];
+    try {
+      await change();
+    } catch (e) {
+      if (before == null) {
+        final added = _specs.remove(name);
+        _views.remove(name);
+        // Headers saved for a server that is not in the list would be a secret nobody sees.
+        if (added != null && !_specs.values.any((s) => s.url == added.url)) {
+          await vault.deleteSecret(mcpHeadersKey(added.url)).catchError((Object _) {});
+        }
+      } else {
+        _specs[name] = before;
+        _views[name] = McpServerView(
+          spec: before,
+          status: McpServerStatus.error,
+          error: errorMessage(e),
+        );
+      }
+      _touch();
+      rethrow;
+    }
   }
 
   Future<void> _forget(McpServerSpec spec) async {
@@ -638,8 +672,10 @@ class McpServers extends ChangeNotifier {
   Future<void> setEnabled(String name, bool enabled) async {
     final spec = _specs[name];
     if (spec == null) return;
-    _specs[name] = spec.copyWith(enabled: enabled);
-    await _saveList();
+    await _keptOnRefusal(name, () async {
+      _specs[name] = spec.copyWith(enabled: enabled);
+      await _saveList();
+    });
     if (enabled) {
       await _connect(_specs[name]!);
     } else {

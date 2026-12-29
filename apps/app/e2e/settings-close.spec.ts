@@ -217,7 +217,7 @@ test('no provider connected: Back leads to the start screen, and there is no Clo
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
 })
 
-test('a desktop window keeps the tabs under the header; a phone keeps the header only', async ({
+test('the header stays and the tabs scroll away with the screen: a desktop window and a phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 600 })
@@ -226,13 +226,9 @@ test('a desktop window keeps the tabs under the header; a phone keeps the header
   await toBottom(page)
   expect((await header(page)).top).toBe(0)
   const tabs = page.getByRole('tablist')
+  await expect(tabs).not.toBeInViewport()
+  await page.evaluate(() => window.scrollTo(0, 0))
   await expect(tabs).toBeInViewport({ ratio: 1 })
-  const edges = await page.evaluate(() => ({
-    head: Math.round(document.querySelector('.screenhead')!.getBoundingClientRect().bottom),
-    tabs: Math.round(document.querySelector('.tabs')!.getBoundingClientRect().top),
-  }))
-  // Right under the header: nothing of the list shows between them.
-  expect(edges.tabs).toBeLessThanOrEqual(edges.head)
   await page.getByRole('tab', { name: 'App and data' }).click()
   await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible()
 
@@ -252,7 +248,7 @@ test('a desktop window keeps the tabs under the header; a phone keeps the header
       expect(await sidewaysScroll(page), `${tab} at ${width}`).toBe(0)
       await expect(close(page)).toBeInViewport({ ratio: 1 })
     }
-    // On a phone the tabs go with the screen: the list of providers is long enough to show it.
+    // The list of providers is long enough to show that the tabs go with the screen.
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.getByRole('tab', { name: 'Providers' }).click()
     await toBottom(page)

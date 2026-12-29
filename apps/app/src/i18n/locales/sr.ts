@@ -538,6 +538,7 @@ const sr: Catalog = {
   'set.connected': 'Повезано',
   'set.connect': 'Повежи',
   'set.recheck': 'Провери кључ',
+  'set.replaceKey': 'Замени кључ',
   'set.keyOk': 'Кључ ради.',
   'set.remove': 'Уклони кључ',
   'set.removeConfirm': 'Уклонити кључ за {provider} са овог уређаја?',

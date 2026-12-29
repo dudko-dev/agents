@@ -543,6 +543,7 @@ const ru: Catalog = {
   'set.connected': 'Подключён',
   'set.connect': 'Подключить',
   'set.recheck': 'Проверить ключ',
+  'set.replaceKey': 'Заменить ключ',
   'set.keyOk': 'Ключ работает.',
   'set.remove': 'Удалить ключ',
   'set.removeConfirm': 'Удалить ключ {provider} с этого устройства?',

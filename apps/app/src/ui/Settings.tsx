@@ -254,6 +254,12 @@ const ProviderRow = ({
               {state === 'checking' ? t('key.checking') : t('set.recheck')}
             </button>
           )}
+          {!onDevice && !server && (
+            // The key's form again: the stored key stays until the new one is checked.
+            <button type="button" className="btn btn--small" onClick={onConnect}>
+              {t('set.replaceKey')}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--small btn--danger"

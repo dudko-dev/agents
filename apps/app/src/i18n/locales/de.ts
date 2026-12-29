@@ -546,6 +546,7 @@ const de: Catalog = {
   'set.connected': 'Verbunden',
   'set.connect': 'Verbinden',
   'set.recheck': 'Schlüssel prüfen',
+  'set.replaceKey': 'Schlüssel ersetzen',
   'set.keyOk': 'Der Schlüssel funktioniert.',
   'set.remove': 'Schlüssel entfernen',
   'set.removeConfirm': 'Den Schlüssel für {provider} von diesem Gerät entfernen?',

@@ -545,6 +545,7 @@ const qu: Catalog = {
   'set.connected': 'Tinkisqa',
   'set.connect': 'Tinkiy',
   'set.recheck': 'Llaveta qhawariy',
+  'set.replaceKey': 'Llaveta tikray',
   'set.keyOk': 'Llaveqa llamk’an.',
   'set.remove': 'Llaveta qichuy',
   'set.removeConfirm': '¿{provider} llaveta kay aparatomanta qichunki?',

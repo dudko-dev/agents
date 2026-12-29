@@ -542,6 +542,7 @@ const uk: Catalog = {
   'set.connected': 'Підключено',
   'set.connect': 'Підключити',
   'set.recheck': 'Перевірити ключ',
+  'set.replaceKey': 'Замінити ключ',
   'set.keyOk': 'Ключ працює.',
   'set.remove': 'Видалити ключ',
   'set.removeConfirm': 'Видалити ключ {provider} із цього пристрою?',

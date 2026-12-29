@@ -528,6 +528,7 @@ const da: Catalog = {
   'set.connected': 'Forbundet',
   'set.connect': 'Forbind',
   'set.recheck': 'Tjek nøglen',
+  'set.replaceKey': 'Udskift nøglen',
   'set.keyOk': 'Nøglen virker.',
   'set.remove': 'Fjern nøglen',
   'set.removeConfirm': 'Fjern nøglen til {provider} fra denne enhed?',

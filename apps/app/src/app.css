@@ -1130,19 +1130,6 @@ button.inuse__head {
   margin-left: auto;
 }
 
-/* Settings' tabs stay under the header where there is room for both (a desktop window); on a
-   phone only the header stays, and the tabs scroll away with the screen. */
-@media (min-width: 48rem) and (min-height: 36rem) {
-  .page--screen .settings > .tabs {
-    position: sticky;
-    top: calc(56px + 1px + env(safe-area-inset-top, 0px));
-    z-index: 2;
-    margin: -12px 0;
-    padding: 12px 0;
-    background: var(--c-bg);
-  }
-}
-
 .prows {
   list-style: none;
   margin: 0;
@@ -2358,17 +2345,12 @@ button.inuse__head {
     inset 0 1px 0 var(--g-highlight),
     var(--g-depth);
 }
-/* The screens' sticky header and Settings' sticky tabs: content scrolls under them. */
+/* The screens' sticky header: content scrolls under it. */
 :root[data-appearance='glass'] .screenhead {
   background: var(--g-fill-strong);
   -webkit-backdrop-filter: var(--g-filter);
   backdrop-filter: var(--g-filter);
   border-bottom-color: var(--g-edge);
-}
-@media (min-width: 48rem) and (min-height: 36rem) {
-  :root[data-appearance='glass'] .page--screen .settings > .tabs {
-    background: transparent;
-  }
 }
 /* Cards of the screens (providers, models, settings' rows): a quiet pane on the field. */
 :root[data-appearance='glass'] :is(.card, .prow, .provider, .tier) {

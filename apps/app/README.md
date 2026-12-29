@@ -1418,8 +1418,8 @@ Android gesture and the iOS swipe go one level up as well; Close goes back all t
 once, so Forward still leads in again. When a form holds text that was typed and not saved (a
 key, a server's address), Close and Esc ask once before dropping it - nothing typed is kept
 anywhere. With no provider connected there is no chat to close to: Back leads to the start
-screen, and there is no Close. In a wide window the tabs stay under the header; on a phone only
-the header stays.
+screen, and there is no Close. The header stays at the top; Settings' tabs scroll away with the
+screen.
 
 ## Tools
 

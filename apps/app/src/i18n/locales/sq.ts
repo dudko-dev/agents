@@ -534,6 +534,7 @@ const sq: Catalog = {
   'set.connected': 'I lidhur',
   'set.connect': 'Lidh',
   'set.recheck': 'Kontrollo çelësin',
+  'set.replaceKey': 'Zëvendëso çelësin',
   'set.keyOk': 'Çelësi funksionon.',
   'set.remove': 'Hiq çelësin',
   'set.removeConfirm': 'Të hiqet çelësi për {provider} nga kjo pajisje?',

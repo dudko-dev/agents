@@ -551,6 +551,7 @@ const fr: Catalog = {
   'set.connected': 'Connecté',
   'set.connect': 'Connecter',
   'set.recheck': 'Vérifier la clé',
+  'set.replaceKey': 'Remplacer la clé',
   'set.keyOk': 'La clé fonctionne.',
   'set.remove': 'Supprimer la clé',
   'set.removeConfirm': 'Supprimer la clé de {provider} de cet appareil ?',

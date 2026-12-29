@@ -532,3 +532,43 @@ test('every screen fits 320 px with no sideways scroll', async ({ page }) => {
     .evaluateAll((tabs) => tabs.map((el) => el.getBoundingClientRect().height)))
     expect(box).toBeGreaterThanOrEqual(40)
 })
+
+test('Settings: a key is replaced in place - one that is refused leaves the stored key', async ({
+  page,
+}) => {
+  const gemini = await mockGemini(page)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const row = page.locator('[data-provider="google"]')
+  const replace = async (key: string) => {
+    await row.getByRole('button', { name: 'Replace the key' }).click()
+    await expect(page.getByLabel('API key')).toHaveValue('')
+    await page.getByLabel('API key').fill(key)
+    await page.getByRole('button', { name: 'Connect' }).click()
+  }
+  // A refused one: said on its form, and the key before it still answers.
+  await page.route('https://generativelanguage.googleapis.com/v1beta/models?*', (route) =>
+    route.request().headers()['x-goog-api-key'] === 'AIza-wrong-key'
+      ? route.fulfill({
+          status: 401,
+          headers: { 'access-control-allow-origin': '*' },
+          json: { error: { code: 401, message: 'no', status: 'UNAUTHENTICATED' } },
+        })
+      : route.fallback(),
+  )
+  await replace('AIza-wrong-key')
+  await expect(page.getByRole('alert')).toContainText('(401)')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await row.getByRole('button', { name: 'Check the key' }).click()
+  await expect(row.getByRole('status')).toBeVisible()
+  expect(gemini.listing.keys.at(-1)).toBe('AIza-test-key')
+  // A good one takes its place, without the provider being removed.
+  await replace('AIza-new-key')
+  await expect(page.locator('.tier[data-tier="smart"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await row.getByRole('button', { name: 'Check the key' }).click()
+  await expect(row.getByRole('status')).toBeVisible()
+  expect(gemini.listing.keys.at(-1)).toBe('AIza-new-key')
+})

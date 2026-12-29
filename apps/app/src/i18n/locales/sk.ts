@@ -543,6 +543,7 @@ const sk: Catalog = {
   'set.connected': 'Pripojené',
   'set.connect': 'Pripojiť',
   'set.recheck': 'Overiť kľúč',
+  'set.replaceKey': 'Vymeniť kľúč',
   'set.keyOk': 'Kľúč funguje.',
   'set.remove': 'Odstrániť kľúč',
   'set.removeConfirm': 'Odstrániť kľúč pre {provider} z tohto zariadenia?',

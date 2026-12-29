@@ -542,6 +542,7 @@ const be: Catalog = {
   'set.connected': 'Падключаны',
   'set.connect': 'Падключыць',
   'set.recheck': 'Праверыць ключ',
+  'set.replaceKey': 'Замяніць ключ',
   'set.keyOk': 'Ключ працуе.',
   'set.remove': 'Выдаліць ключ',
   'set.removeConfirm': 'Выдаліць ключ {provider} з гэтай прылады?',

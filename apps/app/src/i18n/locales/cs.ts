@@ -541,6 +541,7 @@ const cs: Catalog = {
   'set.connected': 'Připojeno',
   'set.connect': 'Připojit',
   'set.recheck': 'Ověřit klíč',
+  'set.replaceKey': 'Vyměnit klíč',
   'set.keyOk': 'Klíč funguje.',
   'set.remove': 'Odebrat klíč',
   'set.removeConfirm': 'Odebrat klíč pro {provider} z tohoto zařízení?',

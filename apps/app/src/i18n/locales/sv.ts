@@ -536,6 +536,7 @@ const sv: Catalog = {
   'set.connected': 'Ansluten',
   'set.connect': 'Anslut',
   'set.recheck': 'Kontrollera nyckeln',
+  'set.replaceKey': 'Byt ut nyckeln',
   'set.keyOk': 'Nyckeln fungerar.',
   'set.remove': 'Ta bort nyckeln',
   'set.removeConfirm': 'Ta bort nyckeln för {provider} från den här enheten?',

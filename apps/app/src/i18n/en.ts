@@ -555,6 +555,7 @@ export const en = {
   'set.connected': 'Connected',
   'set.connect': 'Connect',
   'set.recheck': 'Check the key',
+  'set.replaceKey': 'Replace the key',
   'set.keyOk': 'The key works.',
   'set.remove': 'Remove the key',
   'set.removeConfirm': 'Remove the key for {provider} from this device?',

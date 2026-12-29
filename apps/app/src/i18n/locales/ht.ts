@@ -522,6 +522,7 @@ const ht: Catalog = {
   'set.connected': 'Konekte',
   'set.connect': 'Konekte',
   'set.recheck': 'Verifye kle a',
+  'set.replaceKey': 'Chanje kle a',
   'set.keyOk': 'Kle a mache.',
   'set.remove': 'Retire kle a',
   'set.removeConfirm': 'Retire kle {provider} sou aparèy sa a?',

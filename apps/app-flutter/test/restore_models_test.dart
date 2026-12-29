@@ -10,7 +10,8 @@ import 'package:dudko_agent_app/backup/format.dart';
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_app/storage/start.dart';
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MemoryVaultForTests;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show McpServerSpec, McpServers, MemoryVaultForTests;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -290,8 +291,14 @@ void main() {
     final vault = _Refusing();
     final again = Harness(h.db, vault);
     await again.keys.saveKey(ref: 'google', providerType: 'google', apiKey: 'not-a-key');
-    await pumpApp(tester, again);
+    final servers = McpServers(vault: vault, redirectUrl: 'dudkoagent://oauth');
+    addTearDown(servers.dispose);
+    await servers.add(
+      const McpServerSpec(name: 'docs', url: 'https://docs.example/mcp', enabled: false),
+    );
+    await pumpApp(tester, again, servers: servers);
     await openSettings(tester, 'app');
+    // The server's own removal is refused, then the sweep's first tries.
     vault.refusals = 3;
     await tap(tester, find.byKey(const ValueKey('delete-all')));
     await tap(tester, find.byKey(const ValueKey('confirm-yes')));
@@ -299,6 +306,30 @@ void main() {
     expect(vault.refusals, 0);
     expect(vault.raw, isEmpty);
     expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing, reason: 'nothing to ask');
+    expect(servers.servers, isEmpty, reason: 'nor is a server left on the screen');
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+  });
+
+  testWidgets('delete everything: a keychain that goes on refusing is told with its own words', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final vault = _Refusing();
+    final again = Harness(h.db, vault);
+    await again.keys.saveKey(ref: 'google', providerType: 'google', apiKey: 'not-a-key');
+    await pumpApp(tester, again);
+    await openSettings(tester, 'app');
+    vault.refusals = 1000;
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('Bad state: busy'), findsOneWidget);
+    // Asked again, and it goes this time.
+    vault.refusals = 0;
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    expect(vault.raw, isEmpty);
     expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
   });
 

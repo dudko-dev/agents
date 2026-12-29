@@ -547,6 +547,7 @@ const ca: Catalog = {
   'set.connected': 'Connectat',
   'set.connect': 'Connecta',
   'set.recheck': 'Comprova la clau',
+  'set.replaceKey': 'Substitueix la clau',
   'set.keyOk': 'La clau funciona.',
   'set.remove': 'Elimina la clau',
   'set.removeConfirm': 'Vols eliminar la clau de {provider} d’aquest dispositiu?',
