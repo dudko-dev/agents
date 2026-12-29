@@ -666,6 +666,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// The approval cards as last drawn, kept while a change card folds away.
   Widget? _leaving;
+  final _approvalsKey = GlobalKey(debugLabel: 'chat-approvals');
 
   /// The host's cards, and under them the line of each change of the app the assistant made.
   ToolCardBuilder? _toolCards() {
@@ -696,7 +697,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
     if (shown == null) return null;
     return ChatLeave(
-      key: const ValueKey('chat-approvals'),
+      // Kept as the same part while the transcript grows above it: its place in the list moves.
+      key: _approvalsKey,
       leaving: leaving,
       onGone: () {
         if (mounted) setState(() => _leaving = null);
@@ -1311,12 +1313,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             style: style,
             child: IconTheme(
               data: IconThemeData(color: t.icon),
-              child: t.isGlass
-                  ? CustomPaint(
-                      painter: _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2),
-                      child: panel,
-                    )
-                  : ColoredBox(color: t.bg, child: panel),
+              // One kind of widget on every skin: a skin changed under the chat (the host's, or
+              // the assistant's "App settings") keeps what is in it - the typed words, the
+              // transcript's place, what is open.
+              child: CustomPaint(
+                painter: t.isGlass
+                    ? _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2)
+                    : _GlassBackdrop(t.bg, null, null),
+                child: panel,
+              ),
             ),
           ),
         );
@@ -1808,14 +1813,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 /// Saved messages as `Json` (for a host that keeps its own history).
 List<Json> messagesJsonOf(AgentSnapshot s) => [for (final m in s.messages) m.json];
 
-/// The glass skin's backdrop (`--awr-glass-backdrop`): the canvas colour, and over it two
-/// elliptical tints - `radial-gradient(120% 90% at 0% 0%, tint-1, transparent 60%)` and
+/// The chat's backdrop: the canvas colour, and on the glass skin (`--awr-glass-backdrop`) two
+/// elliptical tints over it - `radial-gradient(120% 90% at 0% 0%, tint-1, transparent 60%)` and
 /// `radial-gradient(110% 80% at 100% 100%, tint-2, transparent 58%)`.
 class _GlassBackdrop extends CustomPainter {
   const _GlassBackdrop(this.canvasColor, this.tint1, this.tint2);
   final Color canvasColor;
-  final Color tint1;
-  final Color tint2;
+  final Color? tint1;
+  final Color? tint2;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1840,8 +1845,12 @@ class _GlassBackdrop extends CustomPainter {
       );
     }
 
-    tint(tint1, Offset.zero, size.width * 1.2, size.height * 0.9, 0.6);
-    tint(tint2, size.bottomRight(Offset.zero), size.width * 1.1, size.height * 0.8, 0.58);
+    if (tint1 case final color?) {
+      tint(color, Offset.zero, size.width * 1.2, size.height * 0.9, 0.6);
+    }
+    if (tint2 case final color?) {
+      tint(color, size.bottomRight(Offset.zero), size.width * 1.1, size.height * 0.8, 0.58);
+    }
   }
 
   @override

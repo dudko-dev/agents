@@ -311,8 +311,16 @@ void main() {
       expect(said, isNot(contains('Set up the app.')), reason: "never the model's words");
       expect(find.byKey(ValueKey('always-${asked.id}')), findsNothing);
       expect(app.settings.preset, 'default', reason: 'nothing before the answer');
+      // Words typed while the card waits outlive the change of the look itself.
+      final box = find.descendant(
+        of: find.byType(AgentComposer),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(box, 'half a thought');
       await answer(tester, c, 'approve', asked.id);
       expect((app.settings.preset, app.settings.theme), ('paper', 'light'));
+      expect(tester.widget<EditableText>(box).controller.text, 'half a thought');
+      expect(find.byKey(ValueKey('change-${asked.id}')), findsNothing, reason: 'the card left');
       // The line under the answer undoes it.
       expect(find.byKey(const ValueKey('host-change-undo')), findsOneWidget);
       await tap(tester, find.byKey(const ValueKey('host-change-undo')));

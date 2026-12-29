@@ -7,6 +7,7 @@
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent/src/host_settings/web_address.dart' as core show whatwgHref;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/widgets/motion.dart' show ChatLeave;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -326,6 +327,75 @@ void main() {
       await _settle(tester);
       expect(card, findsNothing);
     }
+  });
+
+  testWidgets('a change of the skin keeps the chat: typed words, the transcript, no stale card', (
+    tester,
+  ) async {
+    final c = FakeController(status: 'running')
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+      ]);
+    Future<void> skin(String skin) => _pump(tester, AgentChat(controller: c, skin: skin));
+    await skin('glass');
+    await _settle(tester);
+    c.events([_request('a', _theme)]);
+    await _settle(tester);
+    final box = find.descendant(
+      of: find.byType(AgentComposer),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(box, 'half a thought');
+    final transcript = tester.state(find.byType(MessageList));
+    // Allowed, and the change is the look itself: the card is on its way out as the skin goes.
+    c.events([
+      {'type': 'tool.approval-resolved', 'id': 'a', 'approved': true},
+    ]);
+    await skin('default');
+    await _settle(tester);
+    expect(tester.widget<EditableText>(box).controller.text, 'half a thought');
+    expect(tester.state(find.byType(MessageList)), same(transcript));
+    expect(find.byKey(const ValueKey('change-a')), findsNothing);
+    await skin('glass');
+    await _settle(tester);
+    expect(tester.widget<EditableText>(box).controller.text, 'half a thought');
+  });
+
+  testWidgets('the card folds away even when a message arrives above it', (tester) async {
+    final c = FakeController(status: 'running')
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+      ]);
+    await _pump(tester, AgentChat(controller: c));
+    await _settle(tester);
+    c.events([_request('a', _theme)]);
+    await _settle(tester);
+    final card = find.byKey(const ValueKey('change-a'));
+    final part = tester.element(card);
+    c.events([
+      {'type': 'tool.approval-resolved', 'id': 'a', 'approved': true},
+    ]);
+    await tester.pump();
+    // The next message's run starts while the card is on its way out.
+    c.events([
+      {'type': 'run.start', 'goal': 'and another'},
+    ]);
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(card, findsOneWidget);
+    expect(tester.element(card), same(part));
+    await _settle(tester);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('a part that is already leaving when it is built is gone at once', (tester) async {
+    var gone = 0;
+    await _pump(
+      tester,
+      ChatLeave(leaving: true, onGone: () => gone++, child: const Text('answered')),
+    );
+    expect(tester.getSize(find.byType(ChatLeave)).height, 0);
+    await tester.pump();
+    expect(gone, 1);
   });
 
   testWidgets('the line under an answer says what changed and takes it back once', (tester) async {

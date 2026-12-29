@@ -128,7 +128,22 @@ class ChatLeave extends StatefulWidget {
 }
 
 class _ChatLeaveState extends State<ChatLeave> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, value: 1);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    value: widget.leaving ? 0 : 1,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Built already leaving - answered while scrolled out of the list: it was not in sight, so
+    // it is gone at once, never left on the screen.
+    if (widget.leaving) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.leaving) widget.onGone();
+      });
+    }
+  }
 
   @override
   void didUpdateWidget(ChatLeave old) {
