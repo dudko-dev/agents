@@ -241,9 +241,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       ...(elicitations ? { elicitations } : {}),
       ...(clock ? { pause: clock.pause } : {}),
       ...(holdForTurn ? { holdForTurn } : {}),
-      ...(parent
-        ? { emit: parent.emit, sessionId: parent.sessionId, runKey: parent.runKey }
-        : {}),
+      ...(parent ? { emit: parent.emit, sessionId: parent.sessionId, runKey: parent.runKey } : {}),
     }
     return Object.fromEntries(
       Object.entries(tools ?? {}).map(([name, t]) => {

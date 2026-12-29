@@ -1417,8 +1417,7 @@ export const connectMcpHttp = async (
         const signal = call?.abortSignal ?? run?.signal
         // A worker's host tool comes without a run: what it says goes to the delegating run.
         const emit = (run?.emit ?? call?.subagentCall?.emit) as
-          | ((event: unknown) => void)
-          | undefined
+          ((event: unknown) => void) | undefined
         const step = run?.step
         // A call made by a helper says so: the agent marks its own
         // helpers' calls, a subagent tool the calls of its host tools.
