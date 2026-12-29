@@ -679,4 +679,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'Fassung {n}',
   notebookFrom: 'aus',
   filesNote: 'Dateien bleiben auf diesem Gerät. Der Assistent kann sie lesen und neue schreiben.',
+  filesZipTooLargeApp:
+    'Die Dateien sind zusammen größer als {mb} MB: zu viel für ein Archiv. Laden Sie sie einzeln herunter.',
 }

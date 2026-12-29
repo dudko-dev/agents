@@ -650,4 +650,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: '{n}. sürüm',
   notebookFrom: 'kaynak:',
   filesNote: 'Dosyalar bu cihazda kalır. Asistan onları okuyabilir ve yenilerini yazabilir.',
+  filesZipTooLargeApp:
+    'Dosyalar toplamda {mb} MB’tan büyük: tek bir arşiv için fazla. Dosyaları tek tek indirin.',
 }

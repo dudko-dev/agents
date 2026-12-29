@@ -675,6 +675,8 @@ const Map<String, Object> catalogNl = {
   'notebookRevision': 'versie {n}',
   'notebookFrom': 'uit',
   'filesNote': 'Bestanden blijven op dit apparaat. De assistent kan ze lezen en nieuwe schrijven.',
+  'filesZipTooLargeApp':
+      'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief. Download ze één voor één.',
 };
 
 /// The plural categories of `nl` (`Intl.PluralRules`).

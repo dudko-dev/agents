@@ -714,4 +714,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'verze {n}',
   notebookFrom: 'z',
   filesNote: 'Soubory zůstávají v tomto zařízení. Asistent je může číst a vytvářet nové.',
+  filesZipTooLargeApp:
+    'Soubory mají dohromady více než {mb} MB: to je na jeden archiv příliš. Stáhněte je jednotlivě.',
 }

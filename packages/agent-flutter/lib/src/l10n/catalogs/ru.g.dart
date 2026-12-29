@@ -728,6 +728,8 @@ const Map<String, Object> catalogRu = {
   'notebookRevision': 'редакция {n}',
   'notebookFrom': 'из',
   'filesNote': 'Файлы остаются на этом устройстве. Ассистент может читать их и создавать новые.',
+  'filesZipTooLargeApp':
+      'Файлы вместе занимают больше {mb} МБ: это слишком много для одного архива. Скачайте их по одному.',
 };
 
 /// The plural categories of `ru` (`Intl.PluralRules`).

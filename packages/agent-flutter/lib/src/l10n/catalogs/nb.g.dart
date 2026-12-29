@@ -651,6 +651,8 @@ const Map<String, Object> catalogNb = {
   'notebookRevision': 'versjon {n}',
   'notebookFrom': 'fra',
   'filesNote': 'Filene blir på denne enheten. Assistenten kan lese dem og skrive nye.',
+  'filesZipTooLargeApp':
+      'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv. Last dem ned én om gangen.',
 };
 
 /// The plural categories of `nb` (`Intl.PluralRules`).

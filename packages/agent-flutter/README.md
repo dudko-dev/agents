@@ -278,8 +278,9 @@ while the agent works it steers; Stop; the queue; "Not delivered" with Send now 
 commands, the model and thinking chips, attachments and the long-text rule - below; the agents
 chip - the run's agents at work, a menu of them with Stop for a running one), `SubagentTree` /
 `SubagentRow` (the run's subagents and the helpers the model started, nested by who started whom,
-each with its status, model, tokens, tool calls and time, its tools, what it is doing or its
-answer; `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter` (the web's: input / output / thinking / cached tokens
+each with its status, model, tokens, tool calls and time, its tools, what it is doing - in the
+chat's language (`SubagentView.doing`) - or its answer, the model's Markdown as plain words
+(`plainText`); `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter` (the web's: input / output / thinking / cached tokens
 with the cache's hit rate, a bar against `showContext`'s budget, the limit that stopped a run, the
 last compaction, Compact - `controller.compact()`), `PlanStepsView`, `StatusDot`, `ChatHistoryList`
 (a heading and New chat, each chat's title, time - the hour today, else the date - and messages,
@@ -302,10 +303,13 @@ approve / revise / any), port circles, the edges routed as the web routes them (
 loops back through lanes of their own) with arrowheads along each edge's end tangent, the labels as
 pills, the run's tones (fired, live, decided and not fired dashed), a node that never ran marked
 "Not run"; laid out in bands as the web lays it out (`graphSheetLayout`), fitted to its box when it
-opens, panned by a drag or the wheel, zoomed by a pinch, ctrl + wheel or + / − / 0, each node a
+opens - a phone never under a zoom of 0.7: as few bands as keep the cards read in its width, one
+under the other, from the entry, the rest a finger's pan away - panned by a drag or the wheel, zoomed by a pinch, ctrl + wheel or + / − / 0, each node a
 button (at least 44 px) that opens its visits; the
 versions of the graph (the planner's, then each edit - one picked draws it with what changed:
-added nodes marked, removed ones as ghosts) and the edits refused or waiting; a summary (nodes,
+added nodes marked, removed ones as ghosts) and the edits refused or waiting, as a strip of pills
+that is there only when there is something to choose (the run's state is in the sheet's head,
+whose title names the version when there are several); a summary (nodes,
 connections, visits per node, runs, edits used, visits so far, the planner's thought). A node
 picked shows its visits (`GraphVisitsPanel`): its task, what each visit was handed (a reviewer's
 notes among them), its steps and tool calls, its answer as Markdown, the route and why, tokens and
@@ -326,6 +330,23 @@ showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that 
 as the web's `slots`: `headerStart` (before the title: a brand) and `headerEnd` (after the files
 button: a Settings gear), and `headerStyle` (`ChatHeaderStyle`: its margin, padding, decoration,
 height and gap - what a web host does with CSS on `.awr-chat__header`, e.g. a service bar's pill).
+
+**The side panels' widths** (beside a wide chat only): a handle on a panel's inner edge drags it
+- 200 to 480 px for the saved chats, 240 to 640 px for the files - and the edge is where the pointer
+is at every frame; arrow keys step it (Home and End go to the bounds), a double click or tap puts
+the default back (`--awr-sidebar-width`, `--awr-files-width`), a screen reader has a slider, right
+to left the panels and handles change sides. The chat's column keeps 360 px: the panels give
+way first, down to their smallest width, when the window shrinks too (only a window too narrow for
+both at their smallest takes them under it, before the column goes under 300 px). The bounds are the
+tokens `--awr-sidebar-min-width` / `-max-width`, `--awr-files-min-width` / `-max-width` and
+`--awr-chat-min-width`. `resizableHistory: false` / `resizableFiles: false`
+take a handle away; a host keeps the choice with `onHistoryWidthChange` / `onFilesWidthChange`
+(null: the default again) and gives it back as `historyWidth` / `filesWidth`.
+
+**Motion**: a panel that opens, a width that changes by itself, a folder, a file's preview and a
+row that comes or goes move there (the theme's `--awr-motion-duration-base` and
+`--awr-motion-ease-out`); nothing jumps, and a second press half-way turns back from where it is. `motion: AgentMotion.auto` (the
+default) follows the device's "reduce motion"; `reduced` and `none` move nothing.
 
 **Accessibility**: the controls are the web's sizes - with a mouse 30 px icon buttons and 28 px
 chips, on a touch screen (Android, iOS; `coarsePointer:` to say otherwise) 38 px icon buttons and
@@ -349,7 +370,8 @@ as the web, and why:
 - text is rasterised by Flutter's engine, not the browser's: the same font at the same size and
   line height, the glyphs' edges a shade different; a scrollbar is the platform's;
 - the status dot does not pulse while a run goes, and menus, panels and cards appear without the
-  web's entrance and exit motion;
+  web's entrance and exit motion (the side panels, their widths, folders, previews and rows do
+  move);
 - the context meter's Compact is an icon button named by `cmd.compact` (the web's button is the
   English word, not a label);
 - an escalation's reason is shown as the core sends it (`tool-failed`);
@@ -551,10 +573,22 @@ file tools over it (`createFileTools(vfs)`: `fs_list`, `fs_read` with a line ran
 with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
 
 - a **Files** button in the header opens `FilesPanel` as a side panel at the chat's end (300 px
-  beside a wide chat; over a narrow one, with a close button) - every file, "+" to add files (the
-  platform's picker, under `/attachments/`, never over another file; `allowUpload: false` hides
-  it), each opened in its preview under the list, downloaded (the platform's save dialog) or
-  deleted; `showFilesPanel` still opens the same panel as a dialog for a host that wants one;
+  beside a wide chat, resizable; over a narrow one, with a close button) - every file, grouped by
+  its folder in a collapsible tree (a folder's count and total size; files of the root without
+  one; `fileTreeOf` is the pure grouping). A row shows the file's name, cut in the middle so the
+  extension stays (the whole path in its tooltip and for a screen reader), and opens its preview
+  right under it, brought into view; each is downloaded (the platform's save dialog) or deleted.
+  Few files (12 or less) start all open, otherwise the folder of the newest one; a file just added
+  has its folders opened and is brought into view - unless a preview is open or somebody is at
+  the list (the pointer over it, the keyboard in it, scrolled): then what they look at stays where
+  it is while rows come above it. "Show in Files" always goes to its file. The head has "+" to add
+  files (the platform's picker, under `/attachments/`, never over another file) and "⋯": Download
+  all (`agent-files-YYYY-MM-DD.zip`, up to 512 MB) and Delete all files (asks first); under the
+  list, a line says the files stay on this device. Only the rows in view are built.
+  `showFilesPanel` still opens the same panel as a dialog for a host that wants one;
+- what a host changes: `fileFolders: false` (one list of paths), `showFilesMenu: false`,
+  `showFilesNote: false`, `allowUpload: false` (on `FilesPanel`), and what is open is kept with
+  `onOpenFoldersChange` and given back as `openFolders` (the chat keeps it while it is up);
 - under an answer, `FileChips` for the files its run wrote (`file.written`; "no longer in the
   files" once deleted) and `NamedFileChips` for the workspace files its text names - an inline code
   span or a link whose whole content is an absolute path, never one in plain words, a code block or

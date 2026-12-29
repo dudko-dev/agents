@@ -672,4 +672,48 @@ class SettingsStore {
   Future<ModelChoice> loadModel() async => ModelChoice.fromStored(await records.get('model'));
 
   Future<void> saveModel(ModelChoice choice) => records.put('model', choice.toStored());
+
+  Future<ChatLayout> loadLayout() async => ChatLayout.fromStored(await records.get('layout'));
+
+  Future<void> saveLayout(ChatLayout layout) => records.put('layout', layout.toStored());
+}
+
+/// How a person arranged the chat on this device: the side panels' widths (null: the default) and
+/// the folders of the files panel they opened or closed.
+class ChatLayout {
+  const ChatLayout({this.historyWidth, this.filesWidth, this.openFolders = const {}});
+
+  factory ChatLayout.fromStored(Object? raw) {
+    if (raw is! Map) return const ChatLayout();
+    double? width(Object? v) => v is num && v.isFinite && v > 0 ? v.toDouble() : null;
+    final folders = raw['openFolders'];
+    return ChatLayout(
+      historyWidth: width(raw['historyWidth']),
+      filesWidth: width(raw['filesWidth']),
+      openFolders: {
+        if (folders is Map)
+          for (final e in folders.entries)
+            if (e.value case final bool open) '${e.key}': open,
+      },
+    );
+  }
+
+  final double? historyWidth;
+  final double? filesWidth;
+  final Map<String, bool> openFolders;
+
+  Map<String, Object?> toStored() => {
+    'historyWidth': ?historyWidth,
+    'filesWidth': ?filesWidth,
+    if (openFolders.isNotEmpty) 'openFolders': openFolders,
+  };
+
+  ChatLayout withHistoryWidth(double? width) =>
+      ChatLayout(historyWidth: width, filesWidth: filesWidth, openFolders: openFolders);
+
+  ChatLayout withFilesWidth(double? width) =>
+      ChatLayout(historyWidth: historyWidth, filesWidth: width, openFolders: openFolders);
+
+  ChatLayout withOpenFolders(Map<String, bool> folders) =>
+      ChatLayout(historyWidth: historyWidth, filesWidth: filesWidth, openFolders: folders);
 }

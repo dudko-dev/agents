@@ -711,6 +711,8 @@ const Map<String, Object> catalogEs = {
   'notebookFrom': 'de',
   'filesNote':
       'Los archivos se quedan en este dispositivo. El asistente puede leerlos y escribir otros nuevos.',
+  'filesZipTooLargeApp':
+      'Los archivos ocupan más de {mb} MB en total: demasiado para un solo archivo comprimido. Descárgalos uno por uno.',
 };
 
 /// The plural categories of `es` (`Intl.PluralRules`).

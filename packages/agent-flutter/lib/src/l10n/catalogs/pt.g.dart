@@ -712,6 +712,8 @@ const Map<String, Object> catalogPt = {
   'notebookRevision': 'revisão {n}',
   'notebookFrom': 'de',
   'filesNote': 'Os ficheiros ficam neste dispositivo. O assistente pode lê-los e escrever novos.',
+  'filesZipTooLargeApp':
+      'Os ficheiros têm mais de {mb} MB no total: é demasiado para um só arquivo. Transfira-os um a um.',
 };
 
 /// The plural categories of `pt` (`Intl.PluralRules`).

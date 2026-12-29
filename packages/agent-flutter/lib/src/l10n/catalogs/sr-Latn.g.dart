@@ -677,6 +677,8 @@ const Map<String, Object> catalogSrLatn = {
   'notebookRevision': 'verzija {n}',
   'notebookFrom': 'iz',
   'filesNote': 'Datoteke ostaju na ovom uređaju. Asistent može da ih čita i da pravi nove.',
+  'filesZipTooLargeApp':
+      'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu. Preuzmite ih jednu po jednu.',
 };
 
 /// The plural categories of `sr-Latn` (`Intl.PluralRules`).

@@ -656,4 +656,6 @@ export const catalog: AgentLabelCatalog = {
   notebookRevision: 'versio {n}',
   notebookFrom: 'lähde:',
   filesNote: 'Tiedostot pysyvät tällä laitteella. Avustaja voi lukea niitä ja kirjoittaa uusia.',
+  filesZipTooLargeApp:
+    'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle. Lataa ne yksi kerrallaan.',
 }

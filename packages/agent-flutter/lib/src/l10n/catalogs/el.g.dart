@@ -677,6 +677,8 @@ const Map<String, Object> catalogEl = {
   'notebookFrom': 'από',
   'filesNote':
       'Τα αρχεία μένουν σε αυτή τη συσκευή. Ο βοηθός μπορεί να τα διαβάζει και να γράφει νέα.',
+  'filesZipTooLargeApp':
+      'Τα αρχεία ξεπερνούν συνολικά τα {mb} MB: είναι πάρα πολλά για ένα αρχείο συμπίεσης. Κατεβάστε τα ένα ένα.',
 };
 
 /// The plural categories of `el` (`Intl.PluralRules`).

@@ -659,6 +659,8 @@ const Map<String, Object> catalogFi = {
   'notebookRevision': 'versio {n}',
   'notebookFrom': 'lähde:',
   'filesNote': 'Tiedostot pysyvät tällä laitteella. Avustaja voi lukea niitä ja kirjoittaa uusia.',
+  'filesZipTooLargeApp':
+      'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle. Lataa ne yksi kerrallaan.',
 };
 
 /// The plural categories of `fi` (`Intl.PluralRules`).

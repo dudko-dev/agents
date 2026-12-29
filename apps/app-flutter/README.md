@@ -203,6 +203,9 @@ has (the app's Voice is not here yet):
   `https://agent-demo-apps.dudko.workers.dev/sandbox/v1/<policy>`, with the device's page on
   `https://agent.dudko.dev`. An app's tool calls and sampling requests wait for the same consent
   as a message. Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), Windows the WebView2 runtime.
+- **The layout is kept**: the widths the chats and files panels were given (the handle on their
+  inner edge, wide windows) and the folders of the files panel left open or closed are remembered
+  on the device (`ChatLayout`, the settings store's `layout` record).
 - **App and data**: the language (the 33 below), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who

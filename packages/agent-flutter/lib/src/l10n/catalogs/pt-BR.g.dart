@@ -711,6 +711,8 @@ const Map<String, Object> catalogPtBR = {
   'notebookFrom': 'de',
   'filesNote':
       'Os arquivos ficam neste dispositivo. O assistente pode ler esses arquivos e escrever novos.',
+  'filesZipTooLargeApp':
+      'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado. Baixe-os um por um.',
 };
 
 /// The plural categories of `pt-BR` (`Intl.PluralRules`).

@@ -655,6 +655,8 @@ export const more = {
   notebookRevision: 'revision {n}',
   notebookFrom: 'from',
   filesNote: 'Files stay on this device. The assistant can read them and write new ones.',
+  filesZipTooLargeApp:
+    'The files are over {mb} MB together: too much for one archive. Download them one by one.',
 } satisfies Record<string, AgentLabelEntry>
 
 export const catalog = { ...read, ...more }

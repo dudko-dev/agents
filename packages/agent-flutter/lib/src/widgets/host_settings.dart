@@ -385,7 +385,7 @@ class _HostChangeNoteState extends State<HostChangeNote> {
                     ? body
                     : AnimatedSize(
                         duration: t.motionBase,
-                        curve: t.motionEaseOut,
+                        curve: t.motionCurve,
                         alignment: AlignmentDirectional.topStart,
                         child: body,
                       ),
@@ -534,7 +534,7 @@ class _HostSwitch extends StatelessWidget {
         child: Center(
           child: AnimatedContainer(
             duration: duration,
-            curve: t.motionEaseOut,
+            curve: t.motionCurve,
             width: 36,
             height: 20,
             padding: const EdgeInsets.all(2),

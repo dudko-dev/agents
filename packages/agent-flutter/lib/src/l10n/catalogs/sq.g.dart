@@ -665,6 +665,8 @@ const Map<String, Object> catalogSq = {
   'notebookFrom': 'nga',
   'filesNote':
       'Skedarët mbeten në këtë pajisje. Asistenti mund t’i lexojë dhe të shkruajë të rinj.',
+  'filesZipTooLargeApp':
+      'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm. Shkarkojini një nga një.',
 };
 
 /// The plural categories of `sq` (`Intl.PluralRules`).

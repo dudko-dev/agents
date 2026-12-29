@@ -859,8 +859,8 @@ class GraphCanvasPainter extends CustomPainter {
 // ── the widget ─────────────────────────────────────────────────────────────────
 
 /// A run's graph drawn read-only, as the web's graph sheet draws it: laid out by
-/// [graphSheetLayout] (or, [narrow], the columns of [autoLayout]), fitted to its box when it opens
-/// and when the version shown changes, panned by a drag or the wheel, zoomed by a pinch,
+/// [graphSheetLayout], fitted to its box when it opens (on a [narrow] one never under a readable
+/// zoom) and when the version shown changes, panned by a drag or the wheel, zoomed by a pinch,
 /// ctrl + wheel or the + / − / 0 keys. A tap on a node selects it ([onSelect]).
 class GraphCanvas extends StatefulWidget {
   const GraphCanvas({
@@ -880,7 +880,8 @@ class GraphCanvas extends StatefulWidget {
   final String? selected;
   final void Function(String nodeId)? onSelect;
 
-  /// A phone's layout: one band of columns, opened at its entry, readable.
+  /// A phone's layout: as few bands as keep the cards readable in its width, one under the
+  /// other, opened at the entry; what is past the box is a finger's pan away.
   final bool narrow;
 
   /// Change it to fit again (another version shown).
@@ -890,9 +891,10 @@ class GraphCanvas extends StatefulWidget {
   /// The sheet's fit: a small graph drawn up to this zoom.
   static const double fitMaxZoom = 1.5;
 
-  /// A phone opens a wide graph at this zoom from its entry, a small one whole
-  /// ([narrowWholeZoom]).
+  /// The zoom a card is still read at: a phone never opens a graph smaller.
   static const double narrowMinZoom = 0.7;
+
+  @Deprecated('A phone no longer draws a graph whole under narrowMinZoom')
   static const double narrowWholeZoom = 0.35;
 
   @override
@@ -915,14 +917,66 @@ class _GraphCanvasState extends State<GraphCanvas> {
     super.dispose();
   }
 
-  Json _laidOut(CanvasSize box) => widget.narrow || box.width <= 0
-      ? autoLayout(widget.definition, columnGap: 290, rowGap: 140)
-      : graphSheetLayout(
-          widget.definition,
-          width: box.width,
-          height: box.height,
-          maxZoom: GraphCanvas.fitMaxZoom,
-        );
+  // A phone's margin around the graph, and the room between two rows of cards.
+  static const double _narrowPad = 24;
+  static const double _cardGap = 64;
+
+  Json _laidOut(CanvasSize box) {
+    if (box.width <= 0) return autoLayout(widget.definition, columnGap: 290, rowGap: 140);
+    if (!widget.narrow) {
+      return graphSheetLayout(
+        widget.definition,
+        width: box.width,
+        height: box.height,
+        maxZoom: GraphCanvas.fitMaxZoom,
+      );
+    }
+    // Only the width counts: a finger pans down. No zoom past the readable one counts for more,
+    // so these are the fewest bands whose cards are read.
+    return _stacked(
+      graphSheetLayout(
+        widget.definition,
+        width: box.width,
+        height: double.infinity,
+        padding: _narrowPad,
+        maxZoom: GraphCanvas.narrowMinZoom,
+      ),
+    );
+  }
+
+  /// The rows of a phone's bands one under another at even gaps: by the cards' own heights, so
+  /// that a card with several routes covers nothing and a short band leaves no hole. A card's
+  /// room is the one it has with a note line: none moves when a run writes one.
+  Json _stacked(Json definition) {
+    final nodes = objs(definition, 'nodes');
+    num at(Json n, String k) => (obj(n, 'position')?[k] as num?) ?? 0;
+    final rows = [
+      ...{for (final n in nodes) at(n, 'y')},
+    ]..sort();
+    final free = <num, double>{};
+    final ys = <Object?, double>{};
+    for (final row in rows) {
+      final inRow = [
+        for (final n in nodes)
+          if (at(n, 'y') == row) n,
+      ];
+      final y = inRow.fold(0.0, (y, n) => math.max(y, free[at(n, 'x')] ?? 0));
+      for (final n in inRow) {
+        ys[n['id']] = y;
+        free[at(n, 'x')] = y + graphCardLayout(n, note: true).size.height + _cardGap;
+      }
+    }
+    return {
+      ...definition,
+      'nodes': [
+        for (final n in nodes)
+          <String, Object?>{
+            ...n,
+            'position': {'x': at(n, 'x'), 'y': ys[n['id']]},
+          },
+      ],
+    };
+  }
 
   void _set(CanvasViewport v, {bool byPerson = true}) {
     if (v == _viewport) return;
@@ -938,14 +992,30 @@ class _GraphCanvasState extends State<GraphCanvas> {
     FitOptions(padding: 64, minZoom: smallest, maxZoom: math.min(GraphCanvas.fitMaxZoom, 2)),
   );
 
-  CanvasViewport _autoFit(List<CanvasRect> rects) {
-    const min = defaultMinZoom;
-    final floor = widget.narrow ? math.max(min, GraphCanvas.narrowMinZoom) : min;
-    if (widget.narrow && floor > min) {
-      final whole = _fitTo(rects, min);
-      if (rects.isNotEmpty && whole.zoom >= GraphCanvas.narrowWholeZoom) return whole;
+  CanvasViewport _autoFit(List<CanvasRect> rects, CanvasRect? entry) {
+    final bounds = boundsOf(rects);
+    if (!widget.narrow || bounds == null) return _fitTo(rects, defaultMinZoom);
+    // A phone: as large as the width takes it, never unreadable; what does not fit starts at its
+    // top, and the entry is wholly in view.
+    final zoom = clamp(
+      (_size.width - _narrowPad * 2) / math.max(bounds.width, 1),
+      GraphCanvas.narrowMinZoom,
+      1,
+    );
+    double axis(double from, double length, double room, double? first, double firstLength) {
+      final fits = length * zoom <= room - _narrowPad * 2 + 0.5;
+      var v = fits ? (room - length * zoom) / 2 - from * zoom : _narrowPad - from * zoom;
+      if (first == null) return v;
+      final end = room - _narrowPad - firstLength * zoom - first * zoom;
+      v = math.min(v, end);
+      return math.max(v, _narrowPad - first * zoom);
     }
-    return _fitTo(rects, floor);
+
+    return CanvasViewport(
+      zoom: zoom,
+      x: axis(bounds.x, bounds.width, _size.width, entry?.x, entry?.width ?? 0),
+      y: axis(bounds.y, bounds.height, _size.height, entry?.y, entry?.height ?? 0),
+    );
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e, List<CanvasRect> rects) {
@@ -1036,7 +1106,7 @@ class _GraphCanvasState extends State<GraphCanvas> {
           if (_fitted is _Never || _fitted != key || (sized && !_touched)) {
             _fitted = key;
             _touched = false;
-            _viewport = _autoFit(rects);
+            _viewport = _autoFit(rects, scene.nodes[definition['entry']]);
           }
         }
         final words = GraphCanvasWords(
