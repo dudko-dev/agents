@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../markdown/parse.dart';
 import '../state/json.dart';
 import '../theme/theme.dart';
+import 'direction.dart';
 
 /// An answer's Markdown. [streaming]: the text is still being written (what its last line cannot
 /// be told yet is held back; what is open is drawn as if it closed).
@@ -81,7 +82,11 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
           ),
       ],
     );
-    return widget.selectable ? SelectionArea(child: body) : body;
+    final direction = directionOf(widget.text) ?? Directionality.of(context);
+    return Directionality(
+      textDirection: direction,
+      child: widget.selectable ? SelectionArea(child: body) : body,
+    );
   }
 
   Widget _block(BuildContext context, AgentChatTheme t, TextStyle base, Json b, int depth) {
@@ -100,9 +105,9 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
         return _codeBlock(t, base, '${b['v'] ?? ''}', '${b['lang'] ?? ''}');
       case 'quote':
         return Container(
-          padding: EdgeInsets.only(left: t.gap(10)),
+          padding: EdgeInsetsDirectional.only(start: t.gap(10)),
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: t.border, width: 3)),
+            border: BorderDirectional(start: BorderSide(color: t.border, width: 3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,10 +138,14 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
           borderRadius: BorderRadius.circular(t.radiusControl),
           border: Border.all(color: t.border),
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.all(t.gap(10)),
-          child: Text(code, style: style, softWrap: false),
+        // Code reads left to right in every language.
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.all(t.gap(10)),
+            child: Text(code, style: style, softWrap: false),
+          ),
         ),
       ),
     );
@@ -160,7 +169,7 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
                   child: Text(
                     ordered ? '${start + i}.' : (depth.isEven ? '•' : '◦'),
                     style: base.copyWith(color: t.muted),
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                   ),
                 ),
                 SizedBox(width: t.gap(6)),
@@ -188,7 +197,8 @@ class _AgentMarkdownState extends State<AgentMarkdown> {
     TextAlign alignOf(int k) => switch (k < align.length ? align[k] : null) {
       'center' => TextAlign.center,
       'right' => TextAlign.right,
-      _ => TextAlign.left,
+      'left' => TextAlign.left,
+      _ => TextAlign.start,
     };
     Widget cell(Object? runs, int k, {bool header = false}) => Padding(
       padding: EdgeInsets.symmetric(horizontal: t.gap(8), vertical: t.gap(4)),

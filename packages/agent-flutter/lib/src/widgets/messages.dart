@@ -15,6 +15,7 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import '../voice/read_aloud.dart';
+import 'direction.dart';
 import 'follow_scroll.dart';
 import 'format.dart';
 import 'graph.dart';
@@ -687,7 +688,11 @@ class _UserMessage extends StatelessWidget {
                 ),
                 // Not `SelectableText`: its caret room makes the bubble 3 px wider than the words.
                 child: SelectionArea(
-                  child: Text(words, style: t.text(color: t.userFg)),
+                  child: Text(
+                    words,
+                    textDirection: directionOf(message.content),
+                    style: t.text(color: t.userFg),
+                  ),
                 ),
               ),
             if (message.attachments.isNotEmpty)
