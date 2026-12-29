@@ -3,10 +3,10 @@ import { launchExtension, startSite, type Extension, type Site } from './extensi
 import { allowOnce, callsInTurn, guardNetwork, openPanel, scripted, send } from './panel.ts'
 
 /**
- * The bar above the composer with a LONG site name, in a narrow panel (320 px): the name is cut
- * with an ellipsis (the whole name in its tooltip) and the bar's words keep a readable width -
- * the button goes to a line of its own instead of squeezing them into a column. Chromium maps the
- * long name to the loopback site (`--host-resolver-rules`).
+ * The bar above the composer with a LONG site name, in a narrow panel (360 and 320 px): the whole
+ * name is shown, on more lines, and the bar's words keep a readable width - the button goes to a
+ * line of its own instead of squeezing them into a column. Chromium maps the long name to the
+ * loopback site (`--host-resolver-rules`).
  */
 
 const LONG = 'checkout.a-very-long-store-name-for-the-site-bar-test.example'
@@ -21,6 +21,20 @@ test.afterEach(async () => {
   expect(leaked).toEqual([])
 })
 
+/** Whether the last character of the element's text is on screen where it can be read. */
+const endIsSeen = (el: Element) => {
+  const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  let last: Text | undefined
+  while (texts.nextNode()) last = texts.currentNode as Text
+  if (!last) return false
+  const range = document.createRange()
+  range.setStart(last, last.length - 1)
+  range.setEnd(last, last.length)
+  const at = range.getBoundingClientRect()
+  const hit = document.elementFromPoint(at.right - 1, at.top + at.height / 2)
+  return at.width > 0 && at.right <= window.innerWidth && !!hit && (el === hit || el.contains(hit))
+}
+
 /** The bar holds its parts: nothing past its edges, the words at least `minWords` px wide. */
 const expectTidy = async (panel: Page, bar: Locator, minWords: number, host = LONG) => {
   const box = (await bar.boundingBox())!
@@ -31,18 +45,12 @@ const expectTidy = async (panel: Page, bar: Locator, minWords: number, host = LO
     expect(b.x).toBeGreaterThanOrEqual(box.x - 1)
     expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1)
   }
-  // Every site name in the bar is one line, cut (not wrapped), the whole name in its title.
+  // Every site name in the bar is whole, to its last character: nothing is cut or out of sight.
   const name = host
   for (const host of await bar.locator('.browser-bar__host').all()) {
     await expect(host).toHaveAttribute('title', name)
-    if (name !== LONG) continue
-    const cut = await host.evaluate((el) => ({
-      cut: el.scrollWidth > el.clientWidth,
-      lines: Math.round(
-        el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
-      ),
-    }))
-    expect(cut).toEqual({ cut: true, lines: 1 })
+    await expect(host).toHaveText(name)
+    expect(await host.evaluate(endIsSeen)).toBe(true)
   }
   // And the panel does not scroll sideways.
   expect(
@@ -89,21 +97,22 @@ test('a medium site name in the 400 px panel: the words are not squeezed beside 
   await expectTidy(panel, asking, 250, host)
 })
 
-test('a long site name in a 320 px panel: cut with an ellipsis, the words keep their width', async () => {
-  const { panel, page } = await askOn(LONG, 320)
+for (const width of [360, 320])
+  test(`a long site name in a ${width} px panel: shown whole, the words keep their width`, async () => {
+    const { panel, page } = await askOn(LONG, width)
 
-  // While the card waits: why it asks, and "Always allow on <site>".
-  const asking = panel.getByTestId('site-asking')
-  await expect(asking).toBeVisible()
-  await expect(asking.getByRole('button')).toHaveText(`Always allow on ${LONG}`)
-  await expectTidy(panel, asking, 200)
-  await allowOnce(panel).click()
-  await expect(asking).toHaveCount(0)
+    // While the card waits: why it asks, and "Always allow on <site>".
+    const asking = panel.getByTestId('site-asking')
+    await expect(asking).toBeVisible()
+    await expect(asking.getByRole('button')).toHaveText(`Always allow on ${LONG}`)
+    await expectTidy(panel, asking, 200)
+    await allowOnce(panel).click()
+    await expect(asking).toHaveCount(0)
 
-  // The tab's own bar: "Agent on <site>" and its rule.
-  const bar = panel.getByTestId('site-bar')
-  await page.bringToFront()
-  await expect(bar).toBeVisible()
-  await expect(bar).toContainText(`Agent on ${LONG}`)
-  await expectTidy(panel, bar, 150)
-})
+    // The tab's own bar: "Agent on <site>" and its rule.
+    const bar = panel.getByTestId('site-bar')
+    await page.bringToFront()
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText(`Agent on ${LONG}`)
+    await expectTidy(panel, bar, 150)
+  })
