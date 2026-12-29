@@ -1,0 +1,408 @@
+{
+  "format": "voice-transports/1",
+  "savedAt": "2026-12-29T20:33:35.533Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+    "platform": "Linux x86_64"
+  },
+  "access": [],
+  "runs": [
+    {
+      "path": "gemini",
+      "config": {
+        "auth": "key",
+        "model": "gemini-live-1",
+        "silenceMs": 0,
+        "echo": true,
+        "localSilenceMs": 600,
+        "toolMs": 12000,
+        "speakers": "loudspeakers"
+      },
+      "audio": {
+        "echoCancellationAsked": "true",
+        "echoCancellationGot": null,
+        "echoCancellationSupported": [
+          false
+        ],
+        "noiseSuppression": null,
+        "autoGainControl": null,
+        "microphoneRate": 44100,
+        "contextRate": 44100,
+        "outputLatencyMs": 32
+      },
+      "connect": {
+        "steps": [
+          {
+            "name": "WebSocket, setup, setupComplete",
+            "ms": 224,
+            "ok": true
+          }
+        ],
+        "totalMs": 224,
+        "ok": true
+      },
+      "summary": {
+        "connectMs": 224,
+        "connected": true,
+        "turns": 20,
+        "measuredTurns": 20,
+        "latencyMedianMs": 1213,
+        "latencyP95Ms": 1259,
+        "toolRight": 20,
+        "toolJudged": 20,
+        "falseInterruptions": 0,
+        "silentTestAgentSpeechS": 0,
+        "falsePer5MinOfAgentSpeech": null,
+        "speechHeardOverAgentWhileSilent": 0,
+        "realInterruptions": 0,
+        "missedInterruptions": 0,
+        "interruptionMedianMs": null,
+        "interruptionP95Ms": null
+      },
+      "turns": [
+        {
+          "n": 1,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Привет! Как тебя зовут и что ты умеешь?",
+          "recognised": "Привет. Как тебя зовут и что ты умеешь?",
+          "answer": "Привет! Я виртуальный помощник, готов ответить на вопросы, найти информацию и помочь с делами.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1259,
+          "partsMs": {}
+        },
+        {
+          "n": 2,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Какая столица у Казахстана?",
+          "recognised": "Какая столица у Казахстана?",
+          "answer": "Столицей Казахстана является город Астана.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1141,
+          "partsMs": {}
+        },
+        {
+          "n": 3,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "recognised": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "answer": "Конечно, сейчас я займусь подготовкой этого отчёта.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 1224,
+          "partsMs": {}
+        },
+        {
+          "n": 4,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Сколько будет семнадцать умножить на три?",
+          "recognised": "Сколько будет 17 умножить на 3?",
+          "answer": "Если умножить семнадцать на три, получится пятьдесят один.Кстати, отчёт о продажах за ноябрь уже готов.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1247,
+          "partsMs": {}
+        },
+        {
+          "n": 5,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Почему небо голубое?",
+          "recognised": "Почему небо голубое?",
+          "answer": "Солнечный свет рассеивается в атмосфере, а синий спектр рассеивается сильнее всего. Поэтому мы видим небо голубым.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1259,
+          "partsMs": {}
+        },
+        {
+          "n": 6,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "recognised": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "answer": "Предлагаю приготовить курицу с рисом на сковороде с овощами и специями или сделать запечённое блюдо в духовке.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1224,
+          "partsMs": {}
+        },
+        {
+          "n": 7,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "recognised": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "answer": "Поискал подходящие кофейни для вас.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 1131,
+          "partsMs": {}
+        },
+        {
+          "n": 8,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "В каком году родился Александр Сергеевич Пушкин?",
+          "recognised": "В каком году родился Александр Сергеевич Пушкин?",
+          "answer": "Александр Сергеевич Пушкин родился в тысяча семьсот девяносто девятом году.Нашёл несколько отличных вариантов прямо рядом с проспектом.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1212,
+          "partsMs": {}
+        },
+        {
+          "n": 9,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Как переводится на английский слово «собеседник»?",
+          "recognised": "Как переводится на английский слово собеседник?",
+          "answer": "На английский это слово можно перевести как interlocutor или conversational partner.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1189,
+          "partsMs": {}
+        },
+        {
+          "n": 10,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Чем зелёный чай отличается от чёрного?",
+          "recognised": "Чем зелёный чай отличается от чёрного?",
+          "answer": "Главное отличие в степени обработки листьев, поэтому зелёный чай сохраняет больше полезных веществ, а чёрный проходит полную ферментацию.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1201,
+          "partsMs": {}
+        },
+        {
+          "n": 11,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Привет! Как тебя зовут и что ты умеешь?",
+          "recognised": "Привет. Как тебя зовут и что ты умеешь?",
+          "answer": "Привет! Я виртуальный ассистент: готов отвечать на вопросы, искать информацию и помогать в делах.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1259,
+          "partsMs": {}
+        },
+        {
+          "n": 12,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Какая столица у Казахстана?",
+          "recognised": "Какая столица у Казахстана?",
+          "answer": "Главный город Казахстана — Астана.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1130,
+          "partsMs": {}
+        },
+        {
+          "n": 13,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "recognised": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "answer": "Хорошо, сейчас займусь формированием этого отчёта.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 1213,
+          "partsMs": {}
+        },
+        {
+          "n": 14,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Сколько будет семнадцать умножить на три?",
+          "recognised": "Сколько будет 17 умножить на 3?",
+          "answer": "Семнадцать, умноженное на три, будет пятьдесят один.Кстати, отчёт о продажах за ноябрь уже готов.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1236,
+          "partsMs": {}
+        },
+        {
+          "n": 15,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Почему небо голубое?",
+          "recognised": "Почему небо голубое?",
+          "answer": "Атмосфера рассеивает солнечный свет, и короткие синие волны сильнее всего, поэтому небо кажется голубым.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1258,
+          "partsMs": {}
+        },
+        {
+          "n": 16,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "recognised": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "answer": "Можно сделать ароматный плов, запечь курицу с рисом в духовке или просто обжарить всё вместе с овощами.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1119,
+          "partsMs": {}
+        },
+        {
+          "n": 17,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "recognised": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "answer": "Конечно, сейчас подберу для вас подходящие места.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 1142,
+          "partsMs": {}
+        },
+        {
+          "n": 18,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "В каком году родился Александр Сергеевич Пушкин?",
+          "recognised": "В каком году родился Александр Сергеевич Пушкин?",
+          "answer": "Александр Сергеевич Пушкин родился в тысяча семьсот девяносто девятом году.Подобрал три отличных места с хорошим кофе рядом с Невским проспектом.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1177,
+          "partsMs": {}
+        },
+        {
+          "n": 19,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Как переводится на английский слово «собеседник»?",
+          "recognised": "Как переводится на английский слово собеседник?",
+          "answer": "На английский это слово переводится как interlocutor или conversation partner.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1235,
+          "partsMs": {}
+        },
+        {
+          "n": 20,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Чем зелёный чай отличается от чёрного?",
+          "recognised": "Чем зелёный чай отличается от чёрного?",
+          "answer": "Главное различие — в степени окисления листьев. Зелёный чай не ферментируют, а чёрный проходит полную обработку.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1177,
+          "partsMs": {}
+        }
+      ],
+      "interruptions": [],
+      "tools": [
+        {
+          "title": "Отчёт о продажах за ноябрь",
+          "turn": 3,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 5116
+        },
+        {
+          "title": "Поиск кофеен на Невском",
+          "turn": 7,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 4988
+        },
+        {
+          "title": "Отчёт о продажах за ноябрь",
+          "turn": 13,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 5591
+        },
+        {
+          "title": "Поиск кофеен на Невском",
+          "turn": 17,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 5023
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "usage": [],
+  "log": [
+    {
+      "at": "2026-12-29T20:29:31.863Z",
+      "level": "info",
+      "message": "Connecting: Gemini Live",
+      "detail": "{\"auth\":\"key\",\"model\":\"gemini-live-1\",\"silenceMs\":0,\"echo\":true,\"localSilenceMs\":600,\"toolMs\":12000,\"speakers\":\"loudspeakers\"}"
+    },
+    {
+      "at": "2026-12-29T20:29:31.897Z",
+      "level": "error",
+      "message": "Echo cancellation: asked for true, the browser runs with undefined"
+    },
+    {
+      "at": "2026-12-29T20:29:32.137Z",
+      "level": "info",
+      "message": "WebSocket, setup, setupComplete: ok, 224 ms"
+    },
+    {
+      "at": "2026-12-29T20:29:32.138Z",
+      "level": "info",
+      "message": "Connected in 224 ms. Speak.",
+      "detail": "{\"echoCancellationAsked\":\"true\",\"echoCancellationGot\":null,\"echoCancellationSupported\":[false],\"noiseSuppression\":null,\"autoGainControl\":null,\"microphoneRate\":44100,\"contextRate\":44100,\"outputLatencyMs\":32}"
+    },
+    {
+      "at": "2026-12-29T20:29:57.881Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Отчёт о продажах за ноябрь\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:30:09.882Z",
+      "level": "info",
+      "message": "task_start \"Отчёт о продажах за ноябрь\" is done"
+    },
+    {
+      "at": "2026-12-29T20:30:48.272Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Поиск кофеен на Невском\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:31:00.272Z",
+      "level": "info",
+      "message": "task_start \"Поиск кофеен на Невском\" is done"
+    },
+    {
+      "at": "2026-12-29T20:32:00.527Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Отчёт о продажах за ноябрь\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:32:12.527Z",
+      "level": "info",
+      "message": "task_start \"Отчёт о продажах за ноябрь\" is done"
+    },
+    {
+      "at": "2026-12-29T20:32:49.120Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Поиск кофеен на Невском\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:33:01.121Z",
+      "level": "info",
+      "message": "task_start \"Поиск кофеен на Невском\" is done"
+    },
+    {
+      "at": "2026-12-29T20:33:35.486Z",
+      "level": "info",
+      "message": "Disconnected"
+    }
+  ]
+}

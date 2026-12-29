@@ -340,7 +340,7 @@ export class Run {
 }
 
 /** The file to save. Throws rather than write a key. */
-export function exportJson({ runs, access, log, secrets, environment }) {
+export function exportJson({ runs, access, usage, log, secrets, environment }) {
   const text = secrets.redact(
     JSON.stringify(
       {
@@ -349,6 +349,7 @@ export function exportJson({ runs, access, log, secrets, environment }) {
         environment,
         access,
         runs,
+        usage,
         log,
       },
       null,

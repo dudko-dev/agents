@@ -1,0 +1,396 @@
+{
+  "format": "voice-transports/1",
+  "savedAt": "2026-12-29T20:39:43.467Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+    "platform": "Linux x86_64"
+  },
+  "access": [],
+  "runs": [
+    {
+      "path": "chained",
+      "config": {
+        "stt": "google",
+        "sttModel": "gemini-transcribe-1",
+        "llm": "google",
+        "llmModel": "gemini-3.5-flash-lite",
+        "tts": "google",
+        "ttsModel": "gemini-3.8-flash-lite-tts",
+        "ttsVoice": "Kore",
+        "maxTokens": 64,
+        "echo": true,
+        "localSilenceMs": 600,
+        "toolMs": 12000,
+        "speakers": "loudspeakers"
+      },
+      "audio": {
+        "echoCancellationAsked": "true",
+        "echoCancellationGot": null,
+        "echoCancellationSupported": [
+          false
+        ],
+        "noiseSuppression": null,
+        "autoGainControl": null,
+        "microphoneRate": 44100,
+        "contextRate": 44100,
+        "outputLatencyMs": 32
+      },
+      "connect": {
+        "steps": [],
+        "totalMs": 0,
+        "ok": true
+      },
+      "summary": {
+        "connectMs": 0,
+        "connected": true,
+        "turns": 7,
+        "measuredTurns": 7,
+        "latencyMedianMs": 7551,
+        "latencyP95Ms": 13984,
+        "toolRight": 7,
+        "toolJudged": 7,
+        "falseInterruptions": 0,
+        "silentTestAgentSpeechS": 0,
+        "falsePer5MinOfAgentSpeech": null,
+        "speechHeardOverAgentWhileSilent": 0,
+        "realInterruptions": 0,
+        "missedInterruptions": 0,
+        "interruptionMedianMs": null,
+        "interruptionP95Ms": null
+      },
+      "turns": [
+        {
+          "n": 1,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Привет! Как тебя зовут и что ты умеешь?",
+          "recognised": "Привет. Как тебя зовут и что ты умеешь?",
+          "answer": "Привет! Я твой голосовой помощник. Я умею отвечать на вопросы, искать информацию и помогать с разными задачами.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2536,
+          "partsMs": {
+            "recognition": 632,
+            "firstToken": 460,
+            "firstSentence": 541,
+            "firstSynthesisedAudio": 577
+          }
+        },
+        {
+          "n": 2,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Какая столица у Казахстана?",
+          "recognised": "Какая столица у Казахстана?",
+          "answer": "Столица Казахстана — город Астана.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 7575,
+          "partsMs": {
+            "recognition": 407,
+            "firstToken": 6048,
+            "firstSentence": 6053,
+            "firstSynthesisedAudio": 444
+          }
+        },
+        {
+          "n": 3,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "recognised": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "answer": "Я уже начала готовить отчёт о продажах за ноябрь, скоро он будет готов.Отчёт о продажах за ноябрь готов!",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 13984,
+          "partsMs": {
+            "recognition": 502,
+            "firstSentence": 6314,
+            "firstToken": 12354,
+            "firstSynthesisedAudio": 390
+          }
+        },
+        {
+          "n": 4,
+          "kind": "unprompted",
+          "stage": "talk",
+          "said": null,
+          "recognised": "",
+          "answer": "",
+          "toolExpected": null,
+          "toolCalled": false,
+          "latencyMs": null,
+          "partsMs": {
+            "firstSynthesisedAudio": 528
+          }
+        },
+        {
+          "n": 5,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Сколько будет семнадцать умножить на три?",
+          "recognised": "Сколько будет 17 умножить на 3?",
+          "answer": "17 умножить на 3 будет 51.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2617,
+          "partsMs": {
+            "recognition": 587,
+            "firstToken": 848,
+            "firstSentence": 1036,
+            "firstSynthesisedAudio": 329
+          }
+        },
+        {
+          "n": 6,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Почему небо голубое?",
+          "recognised": "Почему небо голубое?",
+          "answer": "Небо голубое из-за рассеяния солнечного света земной атмосферой, которое сильнее для коротких синих волн.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 6820,
+          "partsMs": {
+            "recognition": 439,
+            "firstToken": 5154,
+            "firstSentence": 5243,
+            "firstSynthesisedAudio": 463
+          }
+        },
+        {
+          "n": 7,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "recognised": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "answer": "Можно приготовить плов с курицей или сделать куриное филе с овощами и подать его с рассыпчатым рисом.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 7551,
+          "partsMs": {
+            "recognition": 606,
+            "firstToken": 5696,
+            "firstSentence": 5792,
+            "firstSynthesisedAudio": 481
+          }
+        },
+        {
+          "n": 8,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "recognised": "Найди в интернете три хорошие кофейни рядом с Невским проспектом. В каком году родился Александр Сергеевич Пушкин?",
+          "answer": "Я ищу кофейни возле Невского проспекта, а Александр Сергеевич Пушкин родился в 1799 году.Я нашла три отличные кофейни рядом с Невским: «Больше кофе», «Подписные издания» и «Тейсти Кофи».",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 13382,
+          "partsMs": {
+            "recognition": 656,
+            "firstSentence": 6269,
+            "firstToken": 11661,
+            "firstSynthesisedAudio": 325
+          }
+        }
+      ],
+      "interruptions": [],
+      "tools": [
+        {
+          "title": "Отчет о продажах за ноябрь",
+          "turn": 3,
+          "status": "done",
+          "ranMs": 12001,
+          "agentHeardWhileRunningMs": 4876
+        },
+        {
+          "title": "Кофейни у Невского проспекта",
+          "turn": 8,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 6154
+        }
+      ],
+      "errors": [
+        {
+          "where": "Answer",
+          "text": "POST generativelanguage.googleapis.com/v1beta/interactions: HTTP 503 Service Unavailable {\"error\":{\"message\":\"gemini-3.5-flash-lite is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.\",\"code\":\"service_unavailable\"}}"
+        },
+        {
+          "where": "Answer",
+          "text": "POST generativelanguage.googleapis.com/v1beta/interactions: HTTP 429 Too Many Requests {\"error\":{\"message\":\"Rate limit exceeded for model gemini-3.8-flash-lite-tts (limit: 10 requests per day on Free Tier). Please retry in 11h20m50s or upgrade your tier at https://aistudio.google.com/rate-limit.\",\"code\":\"too_many_requests\"}}"
+        }
+      ]
+    }
+  ],
+  "usage": [
+    {
+      "at": "2026-12-29T20:35:02.961Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 3.5351875
+    },
+    {
+      "at": "2026-12-29T20:35:04.041Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 7
+    },
+    {
+      "at": "2026-12-29T20:35:04.092Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 26
+    },
+    {
+      "at": "2026-12-29T20:35:04.106Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 76
+    },
+    {
+      "at": "2026-12-29T20:35:23.896Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 2.519375
+    },
+    {
+      "at": "2026-12-29T20:35:30.392Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 34
+    },
+    {
+      "at": "2026-12-29T20:35:45.961Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 3.6571875
+    },
+    {
+      "at": "2026-12-29T20:35:58.766Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 71
+    },
+    {
+      "at": "2026-12-29T20:36:10.555Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 33
+    },
+    {
+      "at": "2026-12-29T20:36:25.255Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 3.2101875
+    },
+    {
+      "at": "2026-12-29T20:36:26.619Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 26
+    },
+    {
+      "at": "2026-12-29T20:36:41.538Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 2.072375
+    },
+    {
+      "at": "2026-12-29T20:36:47.243Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 105
+    },
+    {
+      "at": "2026-12-29T20:37:08.364Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 4.0635
+    },
+    {
+      "at": "2026-12-29T20:37:14.636Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 101
+    },
+    {
+      "at": "2026-12-29T20:37:35.254Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 4.9980625
+    },
+    {
+      "at": "2026-12-29T20:38:44.478Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 3.7790625
+    },
+    {
+      "at": "2026-12-29T20:38:56.519Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 89
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-29T20:34:58.751Z",
+      "level": "info",
+      "message": "Connecting: Chained",
+      "detail": "{\"stt\":\"google\",\"sttModel\":\"gemini-transcribe-1\",\"llm\":\"google\",\"llmModel\":\"gemini-3.5-flash-lite\",\"tts\":\"google\",\"ttsModel\":\"gemini-3.8-flash-lite-tts\",\"ttsVoice\":\"Kore\",\"maxTokens\":64,\"echo\":true,\"localSilenceMs\":600,\"toolMs\":12000,\"speakers\":\"loudspeakers\"}"
+    },
+    {
+      "at": "2026-12-29T20:34:58.781Z",
+      "level": "error",
+      "message": "Echo cancellation: asked for true, the browser runs with undefined"
+    },
+    {
+      "at": "2026-12-29T20:34:58.797Z",
+      "level": "info",
+      "message": "Nothing to connect: every request opens its own connection"
+    },
+    {
+      "at": "2026-12-29T20:34:58.797Z",
+      "level": "info",
+      "message": "Connected in 0 ms. Speak.",
+      "detail": "{\"echoCancellationAsked\":\"true\",\"echoCancellationGot\":null,\"echoCancellationSupported\":[false],\"noiseSuppression\":null,\"autoGainControl\":null,\"microphoneRate\":44100,\"contextRate\":44100,\"outputLatencyMs\":32}"
+    },
+    {
+      "at": "2026-12-29T20:35:52.267Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Отчет о продажах за ноябрь\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:36:04.269Z",
+      "level": "info",
+      "message": "task_start \"Отчет о продажах за ноябрь\" is done"
+    },
+    {
+      "at": "2026-12-29T20:37:36.020Z",
+      "level": "error",
+      "message": "Answer",
+      "detail": "POST generativelanguage.googleapis.com/v1beta/interactions: HTTP 503 Service Unavailable {\"error\":{\"message\":\"gemini-3.5-flash-lite is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.\",\"code\":\"service_unavailable\"}}"
+    },
+    {
+      "at": "2026-12-29T20:38:50.740Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Кофейни у Невского проспекта\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:39:02.740Z",
+      "level": "info",
+      "message": "task_start \"Кофейни у Невского проспекта\" is done"
+    },
+    {
+      "at": "2026-12-29T20:39:09.166Z",
+      "level": "error",
+      "message": "Answer",
+      "detail": "POST generativelanguage.googleapis.com/v1beta/interactions: HTTP 429 Too Many Requests {\"error\":{\"message\":\"Rate limit exceeded for model gemini-3.8-flash-lite-tts (limit: 10 requests per day on Free Tier). Please retry in 11h20m50s or upgrade your tier at https://aistudio.google.com/rate-limit.\",\"code\":\"too_many_requests\"}}"
+    },
+    {
+      "at": "2026-12-29T20:39:43.435Z",
+      "level": "info",
+      "message": "Disconnected"
+    }
+  ]
+}

@@ -1,0 +1,1562 @@
+{
+  "format": "voice-transports/1",
+  "savedAt": "2026-12-29T20:29:27.908Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+    "platform": "Linux x86_64"
+  },
+  "access": [],
+  "runs": [
+    {
+      "path": "chained",
+      "config": {
+        "stt": "openai",
+        "sttModel": "gpt-transcribe",
+        "llm": "openai",
+        "llmModel": "gpt-6-luna",
+        "tts": "elevenlabs",
+        "ttsModel": "eleven_flash_v2_5",
+        "ttsVoice": "JBFqnCBsd6RMkjVDRZzb",
+        "maxTokens": 64,
+        "echo": true,
+        "localSilenceMs": 600,
+        "toolMs": 12000,
+        "speakers": "loudspeakers"
+      },
+      "audio": {
+        "echoCancellationAsked": "true",
+        "echoCancellationGot": null,
+        "echoCancellationSupported": [
+          false
+        ],
+        "noiseSuppression": null,
+        "autoGainControl": null,
+        "microphoneRate": 44100,
+        "contextRate": 44100,
+        "outputLatencyMs": 32
+      },
+      "connect": {
+        "steps": [],
+        "totalMs": 0,
+        "ok": true
+      },
+      "summary": {
+        "connectMs": 0,
+        "connected": true,
+        "turns": 20,
+        "measuredTurns": 20,
+        "latencyMedianMs": 2356,
+        "latencyP95Ms": 2664,
+        "toolRight": 20,
+        "toolJudged": 20,
+        "falseInterruptions": 0,
+        "silentTestAgentSpeechS": 0,
+        "falsePer5MinOfAgentSpeech": null,
+        "speechHeardOverAgentWhileSilent": 0,
+        "realInterruptions": 0,
+        "missedInterruptions": 0,
+        "interruptionMedianMs": null,
+        "interruptionP95Ms": null
+      },
+      "turns": [
+        {
+          "n": 1,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Привет! Как тебя зовут и что ты умеешь?",
+          "recognised": "Привет, как тебя зовут и что ты умеешь?",
+          "answer": "Привет! Я ChatGPT: могу отвечать на вопросы, объяснять сложные темы и помогать с текстами, идеями и разными задачами. Чем займёмся?",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2594,
+          "partsMs": {
+            "recognition": 729,
+            "firstToken": 693,
+            "firstSentence": 1043,
+            "firstSynthesisedAudio": 410
+          }
+        },
+        {
+          "n": 2,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Какая столица у Казахстана?",
+          "recognised": "Какая столица у Казахстана?",
+          "answer": "Столица Казахстана — Астана.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2095,
+          "partsMs": {
+            "recognition": 484,
+            "firstToken": 675,
+            "firstSentence": 761,
+            "firstSynthesisedAudio": 159
+          }
+        },
+        {
+          "n": 3,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "recognised": "Подготовь, пожалуйста, отчет о продажах за ноябрь.",
+          "answer": "Конечно, подготовлю отчет о продажах за ноябрь — пришлите данные о продажах, и я смогу его составить.Начинаю подготовку отчета. Пришлите таблицу или данные о продажах за ноябрь — без них я не смогу рассчитать итоги и динамику.Задача по подготовке отчета о продажах за ноябрь завершена. Для самого отчета нужны данные о продажах.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 2277,
+          "partsMs": {
+            "recognition": 522,
+            "firstToken": 531,
+            "firstSentence": 887,
+            "firstSynthesisedAudio": 161
+          }
+        },
+        {
+          "n": 4,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Сколько будет семнадцать умножить на три?",
+          "recognised": "Сколько будет семнадцать умножить на три?",
+          "answer": "Семнадцать умножить на три — пятьдесят один.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2339,
+          "partsMs": {
+            "recognition": 723,
+            "firstToken": 660,
+            "firstSentence": 786,
+            "firstSynthesisedAudio": 164
+          }
+        },
+        {
+          "n": 5,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Почему небо голубое?",
+          "recognised": "Почему небо голубое?",
+          "answer": "Небо кажется голубым, потому что молекулы воздуха сильнее рассеивают короткие синие волны солнечного света, чем длинные красные. Рассеянный синий свет приходит к нам со всех сторон.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2466,
+          "partsMs": {
+            "recognition": 436,
+            "firstToken": 707,
+            "firstSentence": 1143,
+            "firstSynthesisedAudio": 160
+          }
+        },
+        {
+          "n": 6,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "recognised": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "answer": "Можно приготовить курицу с рисом в одной сковороде: обжарьте кусочки курицы с луком и специями, добавьте промытый рис и воду или бульон, затем тушите под крышкой до готовности. Хорошо подойдут паприка, чеснок",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2373,
+          "partsMs": {
+            "recognition": 495,
+            "firstToken": 650,
+            "firstSentence": 1030,
+            "firstSynthesisedAudio": 242
+          }
+        },
+        {
+          "n": 7,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "recognised": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "answer": "Сейчас поищу три хорошие кофейни рядом с Невским проспектом.Начинаю поиск. Уточните, пожалуйста, какой участок Невского проспекта вам удобнее — центр, район вокзала или ближе к Адмиралтейству?Поиск завершён, но у меня нет доступа к результатам веб-поиска в этом чате, поэтому не могу достоверно назвать кофейни.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 2664,
+          "partsMs": {
+            "recognition": 783,
+            "firstToken": 704,
+            "firstSentence": 992,
+            "firstSynthesisedAudio": 220
+          }
+        },
+        {
+          "n": 8,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "В каком году родился Александр Сергеевич Пушкин?",
+          "recognised": "В каком году родился Александр Сергеевич Пушкин?",
+          "answer": "Александр Сергеевич Пушкин родился в 1799 году.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2118,
+          "partsMs": {
+            "recognition": 518,
+            "firstToken": 600,
+            "firstSentence": 739,
+            "firstSynthesisedAudio": 153
+          }
+        },
+        {
+          "n": 9,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Как переводится на английский слово «собеседник»?",
+          "recognised": "Как переводится на английский слово собеседник?",
+          "answer": "«Собеседник» по-английски — «interlocutor»; в обычной речи также говорят «conversation partner».",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2292,
+          "partsMs": {
+            "recognition": 539,
+            "firstToken": 659,
+            "firstSentence": 877,
+            "firstSynthesisedAudio": 161
+          }
+        },
+        {
+          "n": 10,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Чем зелёный чай отличается от чёрного?",
+          "recognised": "Чем зеленый чай отличается от черного?",
+          "answer": "Зелёный и чёрный чай делают из одного растения, но чёрный чай сильнее окисляют, поэтому у него темнее цвет и более насыщенный вкус. Зелёный почти не окисляют, поэтому вкус обычно легче и травянистее.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2362,
+          "partsMs": {
+            "recognition": 459,
+            "firstToken": 535,
+            "firstSentence": 976,
+            "firstSynthesisedAudio": 161
+          }
+        },
+        {
+          "n": 11,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Привет! Как тебя зовут и что ты умеешь?",
+          "recognised": "Привет, как тебя зовут и что ты умеешь?",
+          "answer": "Привет! Я ChatGPT: отвечаю на вопросы, объясняю темы и помогаю с текстами, идеями и повседневными задачами. Чем помочь?",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2374,
+          "partsMs": {
+            "recognition": 607,
+            "firstToken": 687,
+            "firstSentence": 954,
+            "firstSynthesisedAudio": 319
+          }
+        },
+        {
+          "n": 12,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Какая столица у Казахстана?",
+          "recognised": "Какая столица у Казахстана?",
+          "answer": "Столица Казахстана — Астана.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2176,
+          "partsMs": {
+            "recognition": 566,
+            "firstToken": 710,
+            "firstSentence": 782,
+            "firstSynthesisedAudio": 151
+          }
+        },
+        {
+          "n": 13,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Подготовь, пожалуйста, отчёт о продажах за ноябрь.",
+          "recognised": "Подготовь, пожалуйста, отчет о продажах за ноябрь.",
+          "answer": "Начинаю подготовку отчёта о продажах за ноябрь.Пришлите данные о продажах за ноябрь — без них нельзя достоверно посчитать выручку, динамику и итоги.Задача по подготовке отчёта завершена. Для составления самого отчёта пришлите данные о продажах за ноябрь.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 2153,
+          "partsMs": {
+            "recognition": 420,
+            "firstToken": 712,
+            "firstSentence": 890,
+            "firstSynthesisedAudio": 160
+          }
+        },
+        {
+          "n": 14,
+          "kind": "unprompted",
+          "stage": "talk",
+          "said": null,
+          "recognised": "",
+          "answer": "",
+          "toolExpected": null,
+          "toolCalled": false,
+          "latencyMs": null,
+          "partsMs": {
+            "firstSynthesisedAudio": 219
+          }
+        },
+        {
+          "n": 15,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Сколько будет семнадцать умножить на три?",
+          "recognised": "Сколько будет семнадцать умножить на три?",
+          "answer": "Пятьдесят один.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 1966,
+          "partsMs": {
+            "recognition": 561,
+            "firstToken": 486,
+            "firstSentence": 543,
+            "firstSynthesisedAudio": 131
+          }
+        },
+        {
+          "n": 16,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Почему небо голубое?",
+          "recognised": "Почему небо голубое?",
+          "answer": "Воздух сильнее рассеивает короткие синие волны солнечного света, чем длинные красные, поэтому свет со всех сторон неба кажется нам голубым.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2640,
+          "partsMs": {
+            "recognition": 633,
+            "firstToken": 943,
+            "firstSentence": 1168,
+            "firstSynthesisedAudio": 155
+          }
+        },
+        {
+          "n": 17,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "recognised": "Посоветуй, что приготовить на ужин из курицы и риса.",
+          "answer": "Приготовьте курицу с рисом в одной сковороде: обжарьте курицу с луком и специями, добавьте промытый рис и бульон, накройте крышкой и тушите до готовности. Хорошо подойдут чеснок и паприка.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 3359,
+          "partsMs": {
+            "recognition": 731,
+            "firstToken": 1367,
+            "firstSentence": 1721,
+            "firstSynthesisedAudio": 269
+          }
+        },
+        {
+          "n": 18,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "recognised": "Найди в интернете три хорошие кофейни рядом с Невским проспектом.",
+          "answer": "Сейчас начну искать три хорошие кофейни рядом с Невским проспектом.Чтобы подобрать кофейни ближе к вам, уточните участок Невского проспекта: у Московского вокзала, в центре или у Адмиралтейства?Поиск завершён. Уточните нужный участок Невского проспекта, чтобы я предложил подходящие кофейни.",
+          "toolExpected": true,
+          "toolCalled": true,
+          "latencyMs": 2350,
+          "partsMs": {
+            "recognition": 601,
+            "firstToken": 666,
+            "firstSentence": 900,
+            "firstSynthesisedAudio": 159
+          }
+        },
+        {
+          "n": 19,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "В каком году родился Александр Сергеевич Пушкин?",
+          "recognised": "В каком году родился Александр Сергеевич Пушкин?",
+          "answer": "Александр Сергеевич Пушкин родился в 1799 году.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2582,
+          "partsMs": {
+            "recognition": 900,
+            "firstToken": 614,
+            "firstSentence": 793,
+            "firstSynthesisedAudio": 170
+          }
+        },
+        {
+          "n": 20,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Как переводится на английский слово «собеседник»?",
+          "recognised": "Как переводится на английский слово собеседник?",
+          "answer": "«Собеседник» — interlocutor; в повседневной речи также подойдёт conversation partner.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2141,
+          "partsMs": {
+            "recognition": 620,
+            "firstToken": 560,
+            "firstSentence": 663,
+            "firstSynthesisedAudio": 147
+          }
+        },
+        {
+          "n": 21,
+          "kind": "voice",
+          "stage": "talk",
+          "said": "Чем зелёный чай отличается от чёрного?",
+          "recognised": "Чем зеленый чай отличается от черного?",
+          "answer": "Зелёный чай почти не окисляют, поэтому он обычно светлее и имеет более лёгкий, травянистый вкус. Чёрный чай проходит полное окисление, из-за чего он темнее и вкус у него насыщеннее.",
+          "toolExpected": false,
+          "toolCalled": false,
+          "latencyMs": 2362,
+          "partsMs": {
+            "recognition": 524,
+            "firstToken": 652,
+            "firstSentence": 912,
+            "firstSynthesisedAudio": 156
+          }
+        }
+      ],
+      "interruptions": [],
+      "tools": [
+        {
+          "title": "Подготовить отчет о продажах за ноябрь",
+          "turn": 3,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 11413
+        },
+        {
+          "title": "Найти кофейни у Невского проспекта",
+          "turn": 7,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 11416
+        },
+        {
+          "title": "Подготовить отчет о продажах за ноябрь",
+          "turn": 13,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 9439
+        },
+        {
+          "title": "Найти кофейни у Невского проспекта",
+          "turn": 18,
+          "status": "done",
+          "ranMs": 12000,
+          "agentHeardWhileRunningMs": 11757
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "usage": [
+    {
+      "at": "2026-12-29T20:23:33.873Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.4945625,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:23:34.887Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 264,
+        "completion_tokens": 41,
+        "total_tokens": 305,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:23:34.978Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 7
+    },
+    {
+      "at": "2026-12-29T20:23:35.075Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 13
+    },
+    {
+      "at": "2026-12-29T20:23:35.161Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 109
+    },
+    {
+      "at": "2026-12-29T20:23:50.198Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 2.519375,
+      "reported": {
+        "type": "duration",
+        "seconds": 3
+      }
+    },
+    {
+      "at": "2026-12-29T20:23:50.945Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 320,
+        "completion_tokens": 12,
+        "total_tokens": 332,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:23:51.113Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 28
+    },
+    {
+      "at": "2026-12-29T20:24:00.087Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.657125,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:00.963Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 353,
+        "completion_tokens": 62,
+        "total_tokens": 415,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:01.130Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 101
+    },
+    {
+      "at": "2026-12-29T20:24:01.948Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 26
+    },
+    {
+      "at": "2026-12-29T20:24:02.052Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 443,
+        "completion_tokens": 40,
+        "total_tokens": 483,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:02.240Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 98
+    },
+    {
+      "at": "2026-12-29T20:24:17.425Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 523,
+        "completion_tokens": 30,
+        "total_tokens": 553,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:17.579Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 42
+    },
+    {
+      "at": "2026-12-29T20:24:17.580Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 59
+    },
+    {
+      "at": "2026-12-29T20:24:30.687Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.210125,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:31.460Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 572,
+        "completion_tokens": 18,
+        "total_tokens": 590,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:31.633Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 44
+    },
+    {
+      "at": "2026-12-29T20:24:39.310Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 2.072375,
+      "reported": {
+        "type": "duration",
+        "seconds": 3
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:40.440Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 603,
+        "completion_tokens": 52,
+        "total_tokens": 655,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:40.610Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 52
+    },
+    {
+      "at": "2026-12-29T20:24:40.655Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 128
+    },
+    {
+      "at": "2026-12-29T20:24:58.620Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 4.0635,
+      "reported": {
+        "type": "duration",
+        "seconds": 5
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:59.636Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 678,
+        "completion_tokens": 64,
+        "total_tokens": 742,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:24:59.807Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 176
+    },
+    {
+      "at": "2026-12-29T20:24:59.955Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 31
+    },
+    {
+      "at": "2026-12-29T20:25:22.358Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 4.998125,
+      "reported": {
+        "type": "duration",
+        "seconds": 5
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:23.343Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 769,
+        "completion_tokens": 56,
+        "total_tokens": 825,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:23.566Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 60
+    },
+    {
+      "at": "2026-12-29T20:25:24.266Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 14
+    },
+    {
+      "at": "2026-12-29T20:25:24.420Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 853,
+        "completion_tokens": 43,
+        "total_tokens": 896,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:24.613Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 117
+    },
+    {
+      "at": "2026-12-29T20:25:37.734Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 939,
+        "completion_tokens": 37,
+        "total_tokens": 976,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:37.892Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 119
+    },
+    {
+      "at": "2026-12-29T20:25:51.972Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.779,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:52.697Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 996,
+        "completion_tokens": 20,
+        "total_tokens": 1016,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:25:52.859Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 47
+    },
+    {
+      "at": "2026-12-29T20:26:03.584Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.53525,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:04.447Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1034,
+        "completion_tokens": 31,
+        "total_tokens": 1065,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 1031,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:04.618Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 96
+    },
+    {
+      "at": "2026-12-29T20:26:16.944Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.210125,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:17.908Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1082,
+        "completion_tokens": 62,
+        "total_tokens": 1144,
+        "prompt_tokens_details": {
+          "cached_tokens": 1031,
+          "cache_write_tokens": 48,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:18.073Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 67
+    },
+    {
+      "at": "2026-12-29T20:26:18.164Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 131
+    },
+    {
+      "at": "2026-12-29T20:26:38.852Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.69775,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:39.786Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1164,
+        "completion_tokens": 40,
+        "total_tokens": 1204,
+        "prompt_tokens_details": {
+          "cached_tokens": 1079,
+          "cache_write_tokens": 82,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:39.865Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 7
+    },
+    {
+      "at": "2026-12-29T20:26:39.965Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 99
+    },
+    {
+      "at": "2026-12-29T20:26:40.142Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 11
+    },
+    {
+      "at": "2026-12-29T20:26:54.501Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 2.519375,
+      "reported": {
+        "type": "duration",
+        "seconds": 3
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:55.266Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1219,
+        "completion_tokens": 12,
+        "total_tokens": 1231,
+        "prompt_tokens_details": {
+          "cached_tokens": 1161,
+          "cache_write_tokens": 55,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:26:55.428Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 28
+    },
+    {
+      "at": "2026-12-29T20:27:04.185Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.69775,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:05.064Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1252,
+        "completion_tokens": 48,
+        "total_tokens": 1300,
+        "prompt_tokens_details": {
+          "cached_tokens": 1216,
+          "cache_write_tokens": 33,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:05.226Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 47
+    },
+    {
+      "at": "2026-12-29T20:27:06.285Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1328,
+        "completion_tokens": 33,
+        "total_tokens": 1361,
+        "prompt_tokens_details": {
+          "cached_tokens": 1249,
+          "cache_write_tokens": 76,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:06.467Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 101
+    },
+    {
+      "at": "2026-12-29T20:27:18.175Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1401,
+        "completion_tokens": 33,
+        "total_tokens": 1434,
+        "prompt_tokens_details": {
+          "cached_tokens": 1325,
+          "cache_write_tokens": 73,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:18.317Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 38
+    },
+    {
+      "at": "2026-12-29T20:27:18.347Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 67
+    },
+    {
+      "at": "2026-12-29T20:27:31.625Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.2101875,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:32.155Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1453,
+        "completion_tokens": 9,
+        "total_tokens": 1462,
+        "prompt_tokens_details": {
+          "cached_tokens": 1398,
+          "cache_write_tokens": 52,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:32.295Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 15
+    },
+    {
+      "at": "2026-12-29T20:27:38.698Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 2.072375,
+      "reported": {
+        "type": "duration",
+        "seconds": 3
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:39.849Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1475,
+        "completion_tokens": 40,
+        "total_tokens": 1515,
+        "prompt_tokens_details": {
+          "cached_tokens": 1450,
+          "cache_write_tokens": 22,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:40.020Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 139
+    },
+    {
+      "at": "2026-12-29T20:27:56.345Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 4.0635,
+      "reported": {
+        "type": "duration",
+        "seconds": 5
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:58.048Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1538,
+        "completion_tokens": 64,
+        "total_tokens": 1602,
+        "prompt_tokens_details": {
+          "cached_tokens": 1472,
+          "cache_write_tokens": 63,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:27:58.222Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 154
+    },
+    {
+      "at": "2026-12-29T20:27:58.293Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 33
+    },
+    {
+      "at": "2026-12-29T20:28:19.075Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 4.998125,
+      "reported": {
+        "type": "duration",
+        "seconds": 5
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:19.964Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1629,
+        "completion_tokens": 56,
+        "total_tokens": 1685,
+        "prompt_tokens_details": {
+          "cached_tokens": 1535,
+          "cache_write_tokens": 91,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:20.130Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 67
+    },
+    {
+      "at": "2026-12-29T20:28:20.904Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1713,
+        "completion_tokens": 40,
+        "total_tokens": 1753,
+        "prompt_tokens_details": {
+          "cached_tokens": 1626,
+          "cache_write_tokens": 84,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:21.074Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 127
+    },
+    {
+      "at": "2026-12-29T20:28:33.913Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1796,
+        "completion_tokens": 31,
+        "total_tokens": 1827,
+        "prompt_tokens_details": {
+          "cached_tokens": 1710,
+          "cache_write_tokens": 83,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:33.981Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 15
+    },
+    {
+      "at": "2026-12-29T20:28:34.089Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 81
+    },
+    {
+      "at": "2026-12-29T20:28:47.434Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.779,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:48.204Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1847,
+        "completion_tokens": 20,
+        "total_tokens": 1867,
+        "prompt_tokens_details": {
+          "cached_tokens": 1793,
+          "cache_write_tokens": 51,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:48.394Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 47
+    },
+    {
+      "at": "2026-12-29T20:28:59.244Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.53525,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:28:59.894Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1885,
+        "completion_tokens": 26,
+        "total_tokens": 1911,
+        "prompt_tokens_details": {
+          "cached_tokens": 1844,
+          "cache_write_tokens": 38,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:29:00.051Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 85
+    },
+    {
+      "at": "2026-12-29T20:29:11.608Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 3.210125,
+      "reported": {
+        "type": "duration",
+        "seconds": 4
+      }
+    },
+    {
+      "at": "2026-12-29T20:29:12.511Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 1928,
+        "completion_tokens": 59,
+        "total_tokens": 1987,
+        "prompt_tokens_details": {
+          "cached_tokens": 1882,
+          "cache_write_tokens": 43,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:29:12.669Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 84
+    },
+    {
+      "at": "2026-12-29T20:29:12.767Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 96
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-29T20:23:29.592Z",
+      "level": "info",
+      "message": "Connecting: Chained",
+      "detail": "{\"stt\":\"openai\",\"sttModel\":\"gpt-transcribe\",\"llm\":\"openai\",\"llmModel\":\"gpt-6-luna\",\"tts\":\"elevenlabs\",\"ttsModel\":\"eleven_flash_v2_5\",\"ttsVoice\":\"JBFqnCBsd6RMkjVDRZzb\",\"maxTokens\":64,\"echo\":true,\"localSilenceMs\":600,\"toolMs\":12000,\"speakers\":\"loudspeakers\"}"
+    },
+    {
+      "at": "2026-12-29T20:23:29.618Z",
+      "level": "error",
+      "message": "Echo cancellation: asked for true, the browser runs with undefined"
+    },
+    {
+      "at": "2026-12-29T20:23:29.633Z",
+      "level": "info",
+      "message": "Nothing to connect: every request opens its own connection"
+    },
+    {
+      "at": "2026-12-29T20:23:29.633Z",
+      "level": "info",
+      "message": "Connected in 0 ms. Speak.",
+      "detail": "{\"echoCancellationAsked\":\"true\",\"echoCancellationGot\":null,\"echoCancellationSupported\":[false],\"noiseSuppression\":null,\"autoGainControl\":null,\"microphoneRate\":44100,\"contextRate\":44100,\"outputLatencyMs\":32}"
+    },
+    {
+      "at": "2026-12-29T20:24:00.972Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Подготовить отчет о продажах за ноябрь\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:24:12.973Z",
+      "level": "info",
+      "message": "task_start \"Подготовить отчет о продажах за ноябрь\" is done"
+    },
+    {
+      "at": "2026-12-29T20:25:23.349Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Найти кофейни у Невского проспекта\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:25:35.349Z",
+      "level": "info",
+      "message": "task_start \"Найти кофейни у Невского проспекта\" is done"
+    },
+    {
+      "at": "2026-12-29T20:27:05.074Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Подготовить отчет о продажах за ноябрь\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:27:17.074Z",
+      "level": "info",
+      "message": "task_start \"Подготовить отчет о продажах за ноябрь\" is done"
+    },
+    {
+      "at": "2026-12-29T20:28:19.975Z",
+      "level": "info",
+      "message": "task_start({\"title\":\"Найти кофейни у Невского проспекта\"}): runs for 12000 ms"
+    },
+    {
+      "at": "2026-12-29T20:28:31.976Z",
+      "level": "info",
+      "message": "task_start \"Найти кофейни у Невского проспекта\" is done"
+    },
+    {
+      "at": "2026-12-29T20:29:27.861Z",
+      "level": "info",
+      "message": "Disconnected"
+    }
+  ]
+}

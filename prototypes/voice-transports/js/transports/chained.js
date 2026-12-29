@@ -28,7 +28,7 @@ export async function speak({ options, keys, secrets, text, signal, onPcm }) {
   const o = { key: keys[tts], model, voice, text, signal, onPcm }
   if (tts === 'openai') return openaiSpeak(o)
   if (tts === 'google') return googleSpeak(o)
-  if (elevenTts === 'http') return elevenSpeak(o)
+  if (!elevenTts || elevenTts === 'http') return elevenSpeak(o)
   if (elevenTts === 'ws-key') return elevenSpeakSocket(o)
   const token = secrets.add(await elevenToken(o.key, 'tts_websocket'))
   return elevenSpeakSocket({ ...o, token })
@@ -150,7 +150,13 @@ export class Chained extends Transport {
       // A second pass only after a function call; three is a stop for a model that never ends.
       for (let pass = 0; called && pass < 3; pass++) {
         called = false
-        const request = { key: this.keys[llm], model, history: this.history, signal }
+        const request = {
+          key: this.keys[llm],
+          model,
+          history: this.history,
+          signal,
+          maxTokens: this.options.maxTokens,
+        }
         const splitter = new SentenceSplitter()
         const results = []
         for await (const event of chat(request)) {

@@ -1,0 +1,92 @@
+{
+  "format": "voice-transports/1",
+  "savedAt": "2026-12-29T20:29:31.343Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+    "platform": "Linux x86_64"
+  },
+  "access": [
+    {
+      "provider": "Google",
+      "name": "Live: WebSocket with the key",
+      "ok": true,
+      "ms": 245,
+      "text": "session accepted"
+    },
+    {
+      "provider": "Google",
+      "name": "Live: token minted by the page, then WebSocket with it",
+      "ok": true,
+      "ms": 547,
+      "text": "session accepted"
+    },
+    {
+      "provider": "Google",
+      "name": "Chat stream",
+      "ok": true,
+      "ms": 1146,
+      "text": "answered: Да."
+    },
+    {
+      "provider": "Google",
+      "name": "Transcription",
+      "ok": true,
+      "ms": 415,
+      "text": "accepted, text: \"\""
+    },
+    {
+      "provider": "Google",
+      "name": "Speech synthesis, streamed",
+      "ok": true,
+      "ms": 575,
+      "text": "0.7 s of audio"
+    }
+  ],
+  "runs": [],
+  "usage": [
+    {
+      "at": "2026-12-29T20:29:30.705Z",
+      "kind": "google transcription",
+      "model": "gemini-transcribe-1",
+      "seconds": 1
+    },
+    {
+      "at": "2026-12-29T20:29:31.131Z",
+      "kind": "google speech",
+      "model": "gemini-3.8-flash-lite-tts",
+      "characters": 9
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-29T20:29:28.592Z",
+      "level": "info",
+      "message": "Access: Google, Live: WebSocket with the key: ok",
+      "detail": "session accepted"
+    },
+    {
+      "at": "2026-12-29T20:29:29.143Z",
+      "level": "info",
+      "message": "Access: Google, Live: token minted by the page, then WebSocket with it: ok",
+      "detail": "session accepted"
+    },
+    {
+      "at": "2026-12-29T20:29:30.290Z",
+      "level": "info",
+      "message": "Access: Google, Chat stream: ok",
+      "detail": "answered: Да."
+    },
+    {
+      "at": "2026-12-29T20:29:30.706Z",
+      "level": "info",
+      "message": "Access: Google, Transcription: ok",
+      "detail": "accepted, text: \"\""
+    },
+    {
+      "at": "2026-12-29T20:29:31.281Z",
+      "level": "info",
+      "message": "Access: Google, Speech synthesis, streamed: ok",
+      "detail": "0.7 s of audio"
+    }
+  ]
+}

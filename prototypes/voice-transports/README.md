@@ -4,6 +4,10 @@
 hands-free voice agent can talk to voice providers directly from a web page, and how fast. No server
 of ours, no build, no dependencies. It lives on the branch `proto/voice-transports` only.
 
+**First real measurements, 2026-12-29: [RESULTS.md](RESULTS.md).** They cover Gemini Live and the chains, from
+a data centre with recorded speech. OpenAI Realtime, ElevenLabs' sockets and everything about loudspeakers
+still need you. The table "Verified by me / needs your keys" below describes the state before them.
+
 ## Run it
 
 ```bash

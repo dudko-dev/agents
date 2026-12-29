@@ -3,7 +3,7 @@
 import { fromBase64, pcmBytes, PcmJoiner, sse, toBase64, wav } from './util.js'
 
 export const INSTRUCTIONS =
-  'You are a voice assistant in a spoken conversation. Always answer in Russian, in one to three ' +
+  'You are a voice assistant in a spoken conversation. Always answer in Russian, in one or two ' +
   'short sentences, with no markdown. When the person asks you to DO a piece of work that takes ' +
   'time (prepare a report, find something on the web, write a document, check something), first say ' +
   'in one short sentence that you are starting, then call task_start with a short title in Russian. ' +
@@ -21,6 +21,14 @@ export const TASK_TOOL = {
 }
 
 export class ProviderError extends Error {}
+
+/** What was used, as the providers report it (or as counted here): goes into the saved file. */
+export const usage = []
+const used = (kind, model, amount) => {
+  const entry = { at: new Date().toISOString(), kind, model, ...amount }
+  usage.push(entry)
+  return entry
+}
 
 /** fetch, with the provider's own words when it refuses and a plain word when the browser does. */
 export async function call(url, init = {}) {
@@ -127,7 +135,9 @@ export async function googleTranscribe({ key, model, pcm, rate, signal }) {
   const audio = { type: 'audio', mime_type: 'audio/wav', data: toBase64(wav(pcm, rate)) }
   const generation_config = { transcription_config: { language_codes: ['ru-RU'] } }
   const body = { model, store: false, input: [audio], generation_config }
-  return outputText(await (await interactions(key, body, signal)).json())
+  const answer = await (await interactions(key, body, signal)).json()
+  used('google transcription', model, { seconds: pcm.length / rate })
+  return outputText(answer)
 }
 
 export async function googleSpeak({ key, model, voice, text, signal, onPcm }) {
@@ -143,6 +153,7 @@ export async function googleSpeak({ key, model, voice, text, signal, onPcm }) {
     },
     signal,
   )
+  used('google speech', model, { characters: text.length })
   const joiner = new PcmJoiner()
   for await (const event of sse(r)) {
     if (event.event_type === 'error')
@@ -252,13 +263,19 @@ export async function openaiTranscribe({ key, model, pcm, rate, signal }) {
   if (model === 'gpt-transcribe') body.append('languages[]', 'ru')
   else body.set('language', 'ru')
   const r = await call(`${OPENAI}/audio/transcriptions`, { headers: bearer(key), body, signal })
-  return ((await r.json()).text ?? '').trim()
+  const answer = await r.json()
+  used('openai transcription', model, { seconds: pcm.length / rate, reported: answer.usage })
+  return (answer.text ?? '').trim()
 }
 
 export async function openaiSpeak({ key, model, voice, text, signal, onPcm }) {
   const body = { model, voice, input: text, response_format: 'pcm' }
   const r = await call(`${OPENAI}/audio/speech`, { ...json(bearer(key), body), signal })
-  await readPcm(r, onPcm)
+  const count = used('openai speech', model, { characters: text.length, seconds: 0 })
+  await readPcm(r, (pcm) => {
+    count.seconds += pcm.length / 24000
+    onPcm(pcm)
+  })
 }
 
 async function readPcm(response, onPcm) {
@@ -271,10 +288,12 @@ async function readPcm(response, onPcm) {
   }
 }
 
-export async function* openaiChat({ key, model, history, signal }) {
+export async function* openaiChat({ key, model, history, signal, maxTokens = 400 }) {
   const body = {
     model,
     stream: true,
+    stream_options: { include_usage: true },
+    max_completion_tokens: maxTokens,
     reasoning_effort: 'none', // function calling in Chat Completions needs it on GPT-6 Luna
     messages: [{ role: 'system', content: INSTRUCTIONS }, ...history],
     tools: [{ type: 'function', function: TASK_TOOL }],
@@ -285,6 +304,7 @@ export async function* openaiChat({ key, model, history, signal }) {
   try {
     for await (const chunk of sse(r)) {
       if (chunk.error) throw new ProviderError(`OpenAI chat: ${JSON.stringify(chunk.error)}`)
+      if (chunk.usage) used('openai chat', model, { reported: chunk.usage })
       const delta = chunk.choices?.[0]?.delta
       if (delta?.content) {
         content += delta.content
@@ -358,6 +378,7 @@ export async function elevenSpeak({ key, model, voice, text, signal, onPcm }) {
       signal,
     },
   )
+  used('elevenlabs speech', model, { characters: text.length })
   await readPcm(r, onPcm)
 }
 

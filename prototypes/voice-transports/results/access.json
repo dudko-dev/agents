@@ -1,0 +1,215 @@
+{
+  "format": "voice-transports/1",
+  "savedAt": "2026-12-29T20:15:23.994Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+    "platform": "Linux x86_64"
+  },
+  "access": [
+    {
+      "provider": "OpenAI",
+      "name": "Realtime: client secret minted by the page",
+      "ok": true,
+      "ms": 761,
+      "text": "a client secret came back"
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Realtime: WebSocket with the client secret",
+      "ok": false,
+      "ms": 1075,
+      "text": "OpenAI Realtime WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Realtime: WebRTC with the client secret",
+      "ok": false,
+      "ms": 567,
+      "text": "POST api.openai.com/v1/realtime/calls: HTTP 400 Bad Request {\n    \"error\": {\n        \"message\": \"You must provide a model parameter, for example wss://api.openai.com/v1/realtime?model=gpt-realtime-1.5\",\n        \"type\": \"invalid_request_error\",\n        \"code\": \"missing_model\",\n        \"param\": \"\"\n    }\n}"
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Realtime: WebSocket with the standard key itself",
+      "ok": false,
+      "ms": 195,
+      "text": "OpenAI Realtime WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Realtime: WebRTC with the standard key itself",
+      "ok": false,
+      "ms": 15570,
+      "text": "WebRTC did not connect in 15 s (ICE: checking)"
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Chat stream",
+      "ok": true,
+      "ms": 2320,
+      "text": "answered: да."
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Transcription",
+      "ok": true,
+      "ms": 1082,
+      "text": "accepted, text: \"\""
+    },
+    {
+      "provider": "OpenAI",
+      "name": "Speech synthesis (these models stop on 2027-01-06)",
+      "ok": true,
+      "ms": 1036,
+      "text": "1.8 s of audio"
+    },
+    {
+      "provider": "ElevenLabs",
+      "name": "Speech synthesis over HTTP with the key",
+      "ok": true,
+      "ms": 183,
+      "text": "0.9 s of audio"
+    },
+    {
+      "provider": "ElevenLabs",
+      "name": "Speech synthesis over WebSocket, the key in its first message",
+      "ok": false,
+      "ms": 34,
+      "text": "ElevenLabs text-to-speech WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "provider": "ElevenLabs",
+      "name": "Speech synthesis over WebSocket with a token minted by the page",
+      "ok": false,
+      "ms": 135,
+      "text": "ElevenLabs text-to-speech WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "provider": "ElevenLabs",
+      "name": "Realtime recognition with a token minted by the page",
+      "ok": false,
+      "ms": 136,
+      "text": "ElevenLabs speech-to-text WebSocket: the handshake failed, code 1006, reason \"\""
+    }
+  ],
+  "runs": [],
+  "usage": [
+    {
+      "at": "2026-12-29T20:15:21.308Z",
+      "kind": "openai chat",
+      "model": "gpt-6-luna",
+      "reported": {
+        "prompt_tokens": 257,
+        "completion_tokens": 5,
+        "total_tokens": 262,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "audio_tokens": 0,
+          "accepted_prediction_tokens": 0,
+          "rejected_prediction_tokens": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-29T20:15:22.405Z",
+      "kind": "openai transcription",
+      "model": "gpt-transcribe",
+      "seconds": 1,
+      "reported": {
+        "type": "duration",
+        "seconds": 1
+      }
+    },
+    {
+      "at": "2026-12-29T20:15:23.240Z",
+      "kind": "openai speech",
+      "model": "gpt-4o-mini-tts",
+      "characters": 9,
+      "seconds": 0
+    },
+    {
+      "at": "2026-12-29T20:15:23.617Z",
+      "kind": "elevenlabs speech",
+      "model": "eleven_flash_v2_5",
+      "characters": 9
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-29T20:15:01.591Z",
+      "level": "info",
+      "message": "Access: OpenAI, Realtime: client secret minted by the page: ok",
+      "detail": "a client secret came back"
+    },
+    {
+      "at": "2026-12-29T20:15:02.669Z",
+      "level": "error",
+      "message": "Access: OpenAI, Realtime: WebSocket with the client secret: FAILED",
+      "detail": "OpenAI Realtime WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "at": "2026-12-29T20:15:03.236Z",
+      "level": "error",
+      "message": "Access: OpenAI, Realtime: WebRTC with the client secret: FAILED",
+      "detail": "POST api.openai.com/v1/realtime/calls: HTTP 400 Bad Request {\n    \"error\": {\n        \"message\": \"You must provide a model parameter, for example wss://api.openai.com/v1/realtime?model=gpt-realtime-1.5\",\n        \"type\": \"invalid_request_error\",\n        \"code\": \"missing_model\",\n        \"param\": \"\"\n    }\n}"
+    },
+    {
+      "at": "2026-12-29T20:15:03.432Z",
+      "level": "error",
+      "message": "Access: OpenAI, Realtime: WebSocket with the standard key itself: FAILED",
+      "detail": "OpenAI Realtime WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "at": "2026-12-29T20:15:19.002Z",
+      "level": "error",
+      "message": "Access: OpenAI, Realtime: WebRTC with the standard key itself: FAILED",
+      "detail": "WebRTC did not connect in 15 s (ICE: checking)"
+    },
+    {
+      "at": "2026-12-29T20:15:21.323Z",
+      "level": "info",
+      "message": "Access: OpenAI, Chat stream: ok",
+      "detail": "answered: да."
+    },
+    {
+      "at": "2026-12-29T20:15:22.405Z",
+      "level": "info",
+      "message": "Access: OpenAI, Transcription: ok",
+      "detail": "accepted, text: \"\""
+    },
+    {
+      "at": "2026-12-29T20:15:23.442Z",
+      "level": "info",
+      "message": "Access: OpenAI, Speech synthesis (these models stop on 2027-01-06): ok",
+      "detail": "1.8 s of audio"
+    },
+    {
+      "at": "2026-12-29T20:15:23.626Z",
+      "level": "info",
+      "message": "Access: ElevenLabs, Speech synthesis over HTTP with the key: ok",
+      "detail": "0.9 s of audio"
+    },
+    {
+      "at": "2026-12-29T20:15:23.660Z",
+      "level": "error",
+      "message": "Access: ElevenLabs, Speech synthesis over WebSocket, the key in its first message: FAILED",
+      "detail": "ElevenLabs text-to-speech WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "at": "2026-12-29T20:15:23.795Z",
+      "level": "error",
+      "message": "Access: ElevenLabs, Speech synthesis over WebSocket with a token minted by the page: FAILED",
+      "detail": "ElevenLabs text-to-speech WebSocket: the handshake failed, code 1006, reason \"\""
+    },
+    {
+      "at": "2026-12-29T20:15:23.931Z",
+      "level": "error",
+      "message": "Access: ElevenLabs, Realtime recognition with a token minted by the page: FAILED",
+      "detail": "ElevenLabs speech-to-text WebSocket: the handshake failed, code 1006, reason \"\""
+    }
+  ]
+}

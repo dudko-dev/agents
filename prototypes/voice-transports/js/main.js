@@ -2,6 +2,7 @@ import { checks } from './access.js'
 import { Log, Secrets } from './log.js'
 import { exportJson } from './metrics.js'
 import { PHRASES } from './phrases.js'
+import { usage } from './providers.js'
 import { Session } from './session.js'
 
 const $ = (id) => document.getElementById(id)
@@ -70,6 +71,7 @@ function chainOptions(path) {
   return {
     ...{ stt, sttModel: models[stt].stt, llm, llmModel: models[llm].llm },
     ...{ tts, ttsModel: models[tts].tts, ttsVoice: models[tts].voice },
+    maxTokens: number('max-tokens') || 400,
     ...(eleven && { commit: value('elevenlabs-commit'), elevenTts: value('elevenlabs-mode') }),
   }
 }
@@ -295,6 +297,7 @@ function save() {
   try {
     const text = exportJson({
       ...{ runs, access, secrets, log: log.entries },
+      usage,
       environment: { userAgent: navigator.userAgent, platform: navigator.platform },
     })
     const a = el('a')
@@ -306,6 +309,9 @@ function save() {
     log.error('Export', e.message)
   }
 }
+
+// For `test/live.cjs`, which speaks into the page and waits for the answers.
+globalThis.voicePrototype = { runs, usage, phrases: PHRASES, session: () => session }
 
 $('connect').onclick = connect
 $('disconnect').onclick = disconnect
