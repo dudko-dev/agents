@@ -45,11 +45,12 @@ dependencies:
   speech_to_text: ^7.5.0
   # Read aloud (lib/engines/): a provider's voice played by audioplayers (MIT; Android's
   # MediaPlayer, Apple's AVPlayer, Windows' Media Foundation, Linux's GStreamer, the browser's
-  # <audio>) and the device's voices by flutter_tts (MIT; Android, iOS, macOS, Windows - Linux reads
-  # through speech-dispatcher's spd-say, a separate program; the web through the package's
-  # speechSynthesis).
+  # <audio>) and the device's voices by this repository's plugin (Android, iOS, macOS, Windows -
+  # Linux reads through speech-dispatcher's spd-say, a separate program; the web through the
+  # package's speechSynthesis).
   audioplayers: ^6.8.1
-  flutter_tts: ^4.2.5
+  dudko_agent_flutter_tts:
+    path: ../../packages/agent-flutter-tts
   # The microphone for a voice message and for dictation through a provider (lib/engines/
   # recorder.dart): record (BSD-3-Clause) - 16-bit PCM into memory on every platform, wrapped as
   # WAV; Linux records through PulseAudio's parecord.

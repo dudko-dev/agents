@@ -47,6 +47,7 @@ export const NOT_WEB = [
   'packages/agent-dart-sqlite/',
   'packages/agent-flutter/',
   'packages/agent-flutter-llamadart/',
+  'packages/agent-flutter-tts/',
   'packages/agent-store-dart/',
   'packages/agent-store-indexeddb-dart/',
   'packages/agent-store-sqlite-dart/',
@@ -153,6 +154,7 @@ export const CALLED = {
     'packages/agent-dart/**',
     'packages/agent-flutter/**',
     'packages/agent-flutter-llamadart/**',
+    'packages/agent-flutter-tts/**',
     'packages/agent-dart-sqlite/**',
     'packages/agent-dart-quickjs/**',
     'apps/app-flutter/**',
@@ -177,7 +179,7 @@ const DART = [
   'packages/agent-protocol/',
 ]
 const RUST_GATE = [RUST, 'packages/agent-protocol/']
-const SITE = ['apps/site/', 'apps/app-flutter/', 'packages/agent-flutter/']
+const SITE = ['apps/site/', 'apps/app-flutter/', 'packages/agent-flutter/', 'packages/agent-flutter-tts/']
 /** The CI's own core: a change of it runs every gate over everything. */
 const CI_CORE = /^\.github\/(workflows\/ci\.yml$|scripts\/ci-scope\.mjs$|actions\/)/
 
@@ -229,7 +231,11 @@ export const LIGHT = {
   rust: [RUST, 'packages/agent-protocol/'],
 }
 
-const FLUTTER = { package: 'packages/agent-flutter/', app: 'apps/app-flutter/' }
+// The plugin in packages/agent-flutter-tts is the app's: its tests run with the app's part.
+const FLUTTER = {
+  package: ['packages/agent-flutter/'],
+  app: ['apps/app-flutter/', 'packages/agent-flutter-tts/'],
+}
 
 /** What the move of the old data depends on: the new store, what writes the old data, the app's
  * side of the switch, and ci.yml. */
@@ -312,7 +318,7 @@ export const planOf = ({ event, headRef, labels, files = [] }) => {
   }
 
   for (const [id, prefixes] of Object.entries(LIGHT)) if (touches(prefixes)) jobs.push(id)
-  const flutter = Object.keys(FLUTTER).filter((part) => touches([FLUTTER[part]]))
+  const flutter = Object.keys(FLUTTER).filter((part) => touches(FLUTTER[part]))
   if (flutter.length > 0) jobs.push('flutter')
   // The site's build compiles the Flutter app: minutes too many for the gate.
   if (everything || code.length === 0 || touches(SITE)) jobs.push('checks-site')
