@@ -1460,21 +1460,20 @@ source of the agent's skills, beside the host's and the lessons. The choices:
 
 ## The consent mode of one run
 
-The mode was one mutable value of the agent, so autopilot chosen in one chat ran another chat's
-next call unseen. Each run now keeps its own, one mode for writes and one for reads (no single mode
-is both `ask-all` for a read and `read-only` for a write), taken when the run is asked for. A choice
-goes whole to the run it names. It reaches the others only where it is stricter than **both** the
+One mode for the whole agent would let autopilot chosen in one chat run another chat's next call
+unseen. So each run keeps its own, one for writes and one for reads (no single mode is both
+`ask-all` for a read and `read-only` for a write), taken when the run is asked for. A choice goes
+whole to the run it names. It reaches the others only where it is stricter than **both** the
 agent's previous mode and the named run's: against the agent's alone, a chat loosening its own
-`ask-all` would tighten one that was given autopilot; against the named run's alone, repeating the
+`ask-all` would tighten one that is in autopilot; against the named run's alone, repeating the
 agent's mode would. The agent's own mode - what a run that brings none begins with, and what an MCP
 App's call that names nothing is judged by - follows the same rule for every choice made with the
-second argument, an empty one too: were it to take a looser one, another chat's next run would
-start in it. Only a choice made without that argument sets it, as a host with one chat expects; the
-price is that one chat's stricter choice stays in it until such a choice. An MCP App's call belongs
-to no run, so it names its chat (`runId`, `mode`) or is judged by that mode. The alternative - a
-mode per session kept by the agent - was not taken: the host already knows which run a chat shows,
-and a session-keyed store would be a second source of truth for it. `tools/run-approval.ts` holds
-the whole rule.
+second argument, an empty one too: a looser one taken there would start another chat's next run.
+Only a choice made without that argument sets it, as a host with one chat expects; the price is that
+one chat's stricter choice stays in it until such a choice. An MCP App's call belongs to no run, so
+it names its chat (`runId`, `mode`) or is judged by that mode. The agent keeps no mode per session:
+the host already knows which run a chat shows, and a session-keyed store would be a second source of
+truth for it. `tools/run-approval.ts` holds the whole rule.
 
 ## Time a person takes is not a step's time
 
