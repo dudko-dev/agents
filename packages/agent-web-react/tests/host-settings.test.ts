@@ -127,7 +127,8 @@ test('the settings card: each tool "Ask every time" or "Off", never "Allow"', ()
   assert.equal(html.match(/>Ask every time</g)?.length, 2)
   assert.match(html, /data-tool="connect_server"[\s\S]*value="off" selected=""/)
   assert.ok(!/>Allow|>Always/.test(html), html)
-  assert.ok(!render(false).includes('<select'), 'off: no tool list')
+  assert.match(render(false), /<div class="awr-hostsettings__fold" hidden="">/, 'off: hidden')
+  assert.match(html, /<div class="awr-hostsettings__fold">/)
 })
 
 test('the line under an answer: what changed, as text', () => {

@@ -116,6 +116,10 @@ export const HostChangeNote = ({
           <span className="awr-hostchange__label">{L.changeNextMessage}</span>
         )}
       </div>
+      {/* Until the host has said how it stands: the button's room, so the line never grows. */}
+      {undoable && state === undefined && (
+        <span className="awr-hostchange__done" aria-hidden="true" />
+      )}
       {undoable && state === 'undone' && (
         <span className="awr-hostchange__done">{L.memoryUndone}</span>
       )}
@@ -198,7 +202,9 @@ export const HostSettingsCard = ({
       </div>
       <p className="awr-hostsettings__lead">{L.hostSettingsLead}</p>
       <p className="awr-hostsettings__lead">{L.hostSettingsNote}</p>
-      {enabled && (
+      {/* The list folds by height (styles.css), so what is under the card slides, never jumps.
+          Without the styles, `hidden` alone takes it away. */}
+      <div className="awr-hostsettings__fold" hidden={!enabled}>
         <ul className="awr-hostsettings__list" role="list">
           {entries.map((entry) => {
             const { name, text } = wordsOf(entry)
@@ -223,7 +229,7 @@ export const HostSettingsCard = ({
             )
           })}
         </ul>
-      )}
+      </div>
     </section>
   )
 }

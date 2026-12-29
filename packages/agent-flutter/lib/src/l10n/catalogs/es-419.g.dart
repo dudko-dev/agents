@@ -357,7 +357,7 @@ const Map<String, Object> catalogEs419 = {
   'changeDone': 'Hecho',
   'changeSince': 'Se ha vuelto a cambiar desde entonces',
   'changeNextMessage': 'Se aplica desde tu próximo mensaje',
-  'hostSettingsTitle': 'Ajustes de la aplicación',
+  'hostSettingsTitle': 'Configuración de la aplicación',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':
       'Parte de esta aplicación, no un servidor. Permite que el asistente cambie ajustes cuando se lo pides.',

@@ -2428,7 +2428,7 @@
   inset-inline-start: 18px;
 }
 .awr-hostsettings__switch input:focus-visible + .awr-hostsettings__track {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 2px;
 }
 .awr-hostsettings__lead {
@@ -2436,7 +2436,35 @@
   font-size: 12px;
   color: var(--awr-muted);
 }
+/* The tools fold away by height when the switch goes off, and unfold the same way. */
+.awr-hostsettings__fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    margin-top var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    opacity var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    visibility var(--awr-motion-duration-base, 220ms);
+}
+.awr-hostsettings__fold[hidden] {
+  grid-template-rows: 0fr;
+  /* The card's gap before it goes too. */
+  margin-top: -8px;
+  opacity: 0;
+  visibility: hidden;
+}
+:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] .awr-hostsettings__fold {
+  transition-property: opacity, visibility;
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-hostsettings__fold {
+    transition-property: opacity, visibility;
+  }
+}
 .awr-hostsettings__list {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2478,6 +2506,7 @@
   padding: 0 8px;
 }
 @media (max-width: 480px), (pointer: coarse) {
+  .awr-approval--change .awr-approval__actions .awr-btn,
   .awr-hostchange__undo,
   .awr-hostchange__done,
   .awr-hostsettings__select {

@@ -360,7 +360,7 @@ const Map<String, Object> catalogFrCA = {
   'changeDone': 'Fait',
   'changeSince': 'Modifié de nouveau depuis',
   'changeNextMessage': 'S’applique à partir de votre prochain message',
-  'hostSettingsTitle': 'Réglages de l’application',
+  'hostSettingsTitle': 'Paramètres de l’application',
   'hostSettingsBuiltIn': 'Intégré',
   'hostSettingsLead':
       'Fait partie de l’application, pas un serveur. Permet à l’assistant de modifier des réglages quand vous le demandez.',
