@@ -499,6 +499,56 @@ void _tests() {
       expect(set['semanticModel'], 'workers-ai/@cf/baai/bge-m3');
     });
 
+    test('the assistant\'s switch and its tools off come with the web\'s settings', () async {
+      final b = open(
+        edited(
+          fixture('v3.zip'),
+          Entry.settings,
+          (v) => {
+            ...v! as Map,
+            'selfSettings': false,
+            'selfSettingsOff': ['connect_mcp_server'],
+          },
+        ),
+      );
+      final w = await world();
+      await restoreBackup(b, const RestoreChoice(), w.io);
+      final restored = await SettingsStore(w.storage.settings).load();
+      expect(restored.selfSettings, isFalse);
+      expect(restored.selfSettingsOff, ['connect_mcp_server']);
+    });
+
+    test('guard: the assistant\'s settings of another kind leave the settings out whole', () {
+      for (final bad in <Map<String, Object?>>[
+        {'selfSettings': 'no'},
+        {'selfSettingsOff': 'connect_mcp_server'},
+        {
+          'selfSettingsOff': [1],
+        },
+      ]) {
+        final b = open(edited(fixture('v3.zip'), Entry.settings, (v) => {...v! as Map, ...bad}));
+        expect(b.settings!.ok, isFalse, reason: '$bad');
+      }
+    });
+
+    test('guard: a restored server does not take the name of the app\'s own card', () async {
+      final b = open(
+        edited(fixture('v3.zip'), Entry.mcp, (v) {
+          final all = (v! as List).cast<Map<Object?, Object?>>();
+          return [
+            {...all.first, 'name': 'App_settings'},
+            ...all.skip(1),
+          ];
+        }),
+      );
+      expect(b.mcp!.ok, isTrue);
+      final w = await world();
+      await restoreBackup(b, const RestoreChoice(), w.io);
+      final names = w.mcp.servers.map((s) => s.spec.name).toList();
+      expect(names, contains('App_settings_2'));
+      expect(names, isNot(contains('App_settings')));
+    });
+
     test('guard: a web chat goes through this app\'s chat check', () {
       final b = open(
         edited(fixture('v3.zip'), chatEntry(1), (v) => {...v! as Map, 'id': '../escape'}),
