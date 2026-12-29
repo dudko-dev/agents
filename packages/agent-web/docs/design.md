@@ -1429,6 +1429,7 @@ source of the agent's skills, beside the host's and the lessons. The choices:
   unanswered form and its step would time out for a question its person cannot see. So the queue
   pauses the waiting run's clock (and its callers') while the connection is held by another run,
   and only then: behind its own run's call the time is the step's, as with one run.
+  It lives in `mcp/call-turns.ts`, outside `elicitation.ts`, which stays the Node package's file.
 - **Run context read structurally.** The `./mcp` entry does not import the core. A tool reads
   what the agent passes it as `options.agentRun` (the event sink, the step, the run id, the
   per-run counter, the helper mark) by shape; a subagent tool marks the calls of the tools it

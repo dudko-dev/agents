@@ -42,7 +42,9 @@ import {
   type McpElicitationHandler,
   type McpElicitationOptions,
   type McpElicitationSession,
+  type McpToolCallLeg,
 } from './elicitation.js'
+import { mcpCallTurnsOf } from './call-turns.js'
 import { createMcpListenSupervisor, type McpListenSupervisor } from './listen.js'
 import {
   createMcpSseReconnector,
@@ -1436,25 +1438,29 @@ export const connectMcpHttp = async (
           ...(helper ? { subagent: { id: helper.id, depth: helper.depth } } : {}),
           ...(counter ? { run: counter } : {}),
           ...(pause ? { pause } : {}),
-          ...(holdForTurn ? { holdForTurn } : {}),
         }
-        return await elicitation.call(
-          era,
-          info,
-          (leg) =>
-            client.request(
-              {
-                method: 'tools/call',
-                params: { name: toolName, arguments: args, ...leg.retry },
-              },
-              {
-                ...(leg.signal ? { signal: leg.signal } : {}),
-                ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
-                // Hand an `input_required` result back instead of failing
-                // on it: the session answers it.
-                ...(era === 'modern' ? { allowInputRequired: true } : {}),
-              },
-            ) as Promise<CallToolResult>,
+        const send = (leg: McpToolCallLeg) =>
+          client.request(
+            {
+              method: 'tools/call',
+              params: { name: toolName, arguments: args, ...leg.retry },
+            },
+            {
+              ...(leg.signal ? { signal: leg.signal } : {}),
+              ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
+              // Hand an `input_required` result back instead of failing
+              // on it: the session answers it.
+              ...(era === 'modern' ? { allowInputRequired: true } : {}),
+            },
+          ) as Promise<CallToolResult>
+        if (era === 'modern') return await elicitation.call(era, info, send)
+        // The 2025 revisions take one call at a time: a call behind another run's stops its
+        // clocks until its turn (call-turns.ts).
+        return await mcpCallTurnsOf(elicitation).follow(counter, holdForTurn, (taken) =>
+          elicitation.call(era, info, (leg) => {
+            taken()
+            return send(leg)
+          }),
         )
       }
       return await client.request(
