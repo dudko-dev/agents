@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { ProviderError, asProviderError } from '../providers/errors.ts'
+import { ProviderError, asProviderError, type ProviderErrorCode } from '../providers/errors.ts'
 import { listModels } from '../providers/registry.ts'
 import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
 import {
@@ -31,13 +31,58 @@ export interface ModelsEntry {
   /** The stored record was read (it may not exist). */
   loaded: boolean
   refreshing: boolean
+  /** Why the last read failed; kept while it is read again, gone once a read worked. */
   error?: ProviderError
+  /** It is read again by itself soon (`READ_AGAIN`): nothing to tell the person yet. */
+  again?: boolean
 }
 
 const EMPTY: ModelsEntry = { loaded: false, refreshing: false }
 const entries = new Map<ProviderId, ModelsEntry>()
 const listeners = new Set<() => void>()
 const loading = new Set<ProviderId>()
+
+/** When a listing nobody asked for could not be read, it is read again after each of these. */
+export const READ_AGAIN: readonly number[] = [2_000, 10_000, 60_000]
+/** The failures that may pass by themselves (never a refused key). */
+const MAY_PASS: ReadonlySet<ProviderErrorCode> = new Set([
+  'network',
+  'offline',
+  'server',
+  'rate-limited',
+])
+const timers = new Map<ProviderId, ReturnType<typeof setTimeout>>()
+const stopTimer = (provider: ProviderId) => {
+  clearTimeout(timers.get(provider))
+  timers.delete(provider)
+}
+
+/**
+ * A listing read on the app's own account (a start, a restore, a key come from another tab): a
+ * failure that may pass is tried again. Without this a provider whose first read failed had no
+ * models, and nothing to answer with, until the page was loaded again.
+ */
+const readQuietly = async (provider: ProviderId, attempt = 0): Promise<void> => {
+  stopTimer(provider)
+  const told = Boolean(entries.get(provider)?.error)
+  // Told from the second failure on: one that passes in a moment says nothing.
+  if (!told) set(provider, { again: true })
+  try {
+    await modelsStore.refresh(provider)
+  } catch (err) {
+    const passes = MAY_PASS.has(asProviderError(err).code) && attempt < READ_AGAIN.length
+    if (told || !passes) set(provider, { again: false })
+    if (!passes) return
+    timers.set(
+      provider,
+      setTimeout(() => {
+        timers.delete(provider)
+        const entry = entries.get(provider)
+        if (entry?.error && !entry.refreshing) void readQuietly(provider, attempt + 1)
+      }, READ_AGAIN[attempt]),
+    )
+  }
+}
 // Changes with every entry: what `useListings` keys its snapshot on.
 let revision = 0
 
@@ -64,24 +109,27 @@ export const modelsStore = {
       const record = await getModels(provider)
       set(provider, { record, loaded: true })
       if (!record || isStale(record.listing.fetchedAt, Date.now()) || isOutdated(record.listing))
-        await modelsStore.refresh(provider).catch(() => {})
+        await readQuietly(provider)
     } finally {
       loading.delete(provider)
     }
   },
 
-  /** The listings a day old are read again (a page left open: called when it is looked at again). */
+  /**
+   * The listings a day old, and those that could not be read, are read again (a page left open:
+   * called when it is looked at again, and when the device is online again).
+   */
   refreshOld(): void {
     for (const [provider, entry] of entries) {
+      if (!entry.loaded || entry.refreshing) continue
       const at = entry.record?.listing.fetchedAt
-      if (at !== undefined && !entry.refreshing && isStale(at, Date.now()))
-        void modelsStore.refresh(provider).catch(() => {})
+      if (at === undefined ? entry.error : isStale(at, Date.now())) void readQuietly(provider)
     }
   },
 
   /** Read the provider's models again, with its credential (decrypted for this call). */
   async refresh(provider: ProviderId): Promise<void> {
-    set(provider, { refreshing: true, error: undefined })
+    set(provider, { refreshing: true })
     try {
       const credential = await getCredential(provider)
       if (!credential) throw new ProviderError('unauthorized', 401)
@@ -112,7 +160,8 @@ export const modelsStore = {
       ...(gone.length ? { gone } : {}),
     }
     await putModels(record)
-    set(provider, { record, loaded: true, error: undefined })
+    stopTimer(provider)
+    set(provider, { record, loaded: true, error: undefined, again: false })
   },
 
   /** A run found these listed models gone (`ProviderDef.isGone`): kept over the stored record. */
@@ -170,12 +219,14 @@ export const modelsStore = {
   },
 
   async forget(provider: ProviderId): Promise<void> {
+    stopTimer(provider)
     await deleteModels(provider)
-    set(provider, { record: undefined, loaded: true, error: undefined })
+    set(provider, { record: undefined, loaded: true, error: undefined, again: false })
   },
 
   /** Everything forgotten (the "delete everything" of Settings). */
   reset(): void {
+    for (const provider of [...timers.keys()]) stopTimer(provider)
     entries.clear()
     revision++
     for (const l of listeners) l()
