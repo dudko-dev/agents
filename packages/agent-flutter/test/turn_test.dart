@@ -2,6 +2,7 @@
 // scrolled, searched and opened stays where it was.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,13 @@ import 'helpers/fake_controller.dart';
 
 const wide = Size(844, 600);
 const narrow = Size(390, 720);
+
+/// The events of a run that drew a graph of agents.
+List<Json> graphRun() {
+  final file = File('../agent-protocol/conformance/reducer-traces/orchestrator-review-loop.json');
+  final trace = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
+  return [for (final e in trace['events'] as List) (e as Map).cast<String, Object?>()];
+}
 
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
@@ -159,5 +167,52 @@ void main() {
     await turn(tester, wide);
     expect(tester.element(find.byType(ChatHistoryList)), same(list));
     expect(textOf(tester, 'chat-search'), 'zebra');
+  });
+
+  testWidgets('the graph sheet keeps the chat\'s box and what is open in it', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = narrow;
+    addTearDown(tester.view.reset);
+    final controller = FakeController();
+    addTearDown(controller.dispose);
+    controller.events(graphRun());
+    await tester.pumpWidget(
+      MaterialApp(
+        // An app's own bar over the chat: the sheet covers the chat, not the screen.
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: AgentChat(controller: controller),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    final sheet = find.byType(GraphSheet);
+    Rect chat() => tester.getRect(find.byType(AgentChat));
+
+    await tester.ensureVisible(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(sheet), chat(), reason: 'as it opens');
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('graph-node-draft')));
+    await settle(tester);
+    final visit = find.byWidgetPredicate((w) => w is GraphVisitsPanel);
+    expect(visit, findsOneWidget);
+    final canvas = tester.element(find.byType(GraphCanvas));
+
+    for (final size in [wide, const Size(1400, 900), narrow]) {
+      tester.view.physicalSize = size;
+      // The frame that lays the chat out, and the one that follows it.
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getRect(sheet), chat(), reason: '$size');
+      await settle(tester);
+      expect(visit, findsOneWidget, reason: '$size');
+      expect(tester.element(find.byType(GraphCanvas)), same(canvas), reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
   });
 }
