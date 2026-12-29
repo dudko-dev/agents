@@ -34,7 +34,7 @@ concurrency:
 
 env:
   # The pin is apps/app-flutter/flutter-sdk.json: bump this with it (and flutter-platforms.yml's).
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
   BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
 
 jobs:

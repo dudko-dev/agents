@@ -39,7 +39,7 @@ concurrency:
 env:
   # The pin is apps/app-flutter/flutter-sdk.json: bump this with it -
   # apps/site/tests/app-flutter.test.ts fails while they differ.
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
   BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
