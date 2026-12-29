@@ -21,8 +21,10 @@ import { cleanActionText } from '../memory/action-record.js'
  * Every name is one short, cleaned line. `tests/tasks.test.ts` has a test per guard ("guard: ...").
  */
 export interface TaskProgress {
-  /** Steps of the plan (nodes of the graph) that are done. */
+  /** Steps of the plan (nodes of the graph) that are done: not the failed ones. */
   done: number
+  /** Steps that ended blocked or in an error (nodes whose last visit failed). */
+  failed: number
   /** Steps of the plan as it stands now. Absent before there is one. */
   planned?: number
   /** Steps running now: 0 or 1, or the nodes of the graph at work. */
@@ -129,6 +131,7 @@ export interface TaskTracker {
 
 export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTracker => {
   let done = 0
+  let failed = 0
   let planned: number | undefined
   // The first plan's titles, by step (or node) id.
   let titles: Map<string, string> | undefined
@@ -136,6 +139,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   let graph = false
   const nodes = new Set<string>()
   const nodesDone = new Set<string>()
+  const nodesFailed = new Set<string>()
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
@@ -236,7 +240,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         )
         return true
       case 'plan.revised':
-        planned = done + event.plan.steps.length
+        planned = done + failed + event.plan.steps.length
         titles = new Map()
         return true
       case 'orchestrator.edit':
@@ -249,19 +253,23 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return true
       case 'step.complete':
         running = undefined
-        done += 1
+        // Blocked: the step ended in an error, or its model could not do it.
+        if (event.result.blocked) failed += 1
+        else done += 1
         return true
       case 'pipeline.node.started':
         nodes.add(event.nodeId)
         // Another visit: its work is not done after all.
         nodesDone.delete(event.nodeId)
+        nodesFailed.delete(event.nodeId)
         return true
       case 'pipeline.node.finished':
         nodes.delete(event.nodeId)
-        if (event.failed === undefined) nodesDone.add(event.nodeId)
+        ;(event.failed === undefined ? nodesDone : nodesFailed).add(event.nodeId)
         return true
       case 'pipeline.node.failed':
         nodes.delete(event.nodeId)
+        nodesFailed.add(event.nodeId)
         return true
       default:
         return false
@@ -274,6 +282,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       const at = graph ? [...nodes] : running !== undefined ? [running] : []
       return {
         done: graph ? nodesDone.size : done,
+        failed: graph ? nodesFailed.size : failed,
         // An empty plan is an answer without steps: nothing to count.
         ...(planned ? { planned } : {}),
         active: at.length,
@@ -319,16 +328,29 @@ export const renderTaskSummary = (task: {
   progress: TaskProgress
   pending: readonly TaskPending[]
   budgetExceeded?: unknown
+  undelivered?: number
 }): string => {
   const { state, progress: p } = task
   const steps =
-    p.planned !== undefined ? `${Math.min(p.done, p.planned)} of ${p.planned} steps done` : ''
+    p.planned !== undefined
+      ? `${Math.min(p.done, p.planned)} of ${p.planned} steps done${p.failed ? `, ${p.failed} failed` : ''}`
+      : ''
   if (state === 'queued') return 'Waiting to start.'
   if (state === 'done' || state === 'failed' || state === 'stopped') {
-    const head = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' }[state]
+    const head = {
+      done: p.failed ? 'Finished with failures' : 'Finished',
+      failed: 'Failed',
+      stopped: 'Stopped',
+    }[state]
+    const lost = task.undelivered ?? 0
     return [
       `${head}${steps ? `: ${steps}` : ''}.`,
       ...(task.budgetExceeded ? ['It ended early: the budget was used up.'] : []),
+      ...(lost
+        ? [
+            `${lost} message${lost === 1 ? '' : 's'} sent to it came too late and ${lost === 1 ? 'was' : 'were'} not delivered.`,
+          ]
+        : []),
     ].join(' ')
   }
   const waits = task.pending.find(

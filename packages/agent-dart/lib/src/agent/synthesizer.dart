@@ -39,6 +39,7 @@ Future<SynthesizedAnswer> synthesizeAnswer(
       done: done,
       findings: findings,
       updates: ctx.userUpdates?.call(),
+      updatesShared: ctx.updatesShared,
       direct: direct,
       history: direct ? ctx.historyMessages : null,
       effects: effects,

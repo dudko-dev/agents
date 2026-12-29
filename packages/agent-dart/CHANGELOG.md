@@ -8,11 +8,16 @@
   `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
   are made from the run's events without a model call; nothing a tool, a page or an MCP server
   returned can appear in them.
-- **A message reaches the graph's nodes at work**: in the Orchestrator mode `RunControl.send` is
-  also read by the running nodes at their next tool-calling round, not only at the end of the wave;
-  `OrchestratorConfig(steerNodes: false)` turns it off.
-- `StepToolCallEvent` / `StepToolResultEvent` carry `callId`, the id the tool was called with (null in
-  the prompted tool mode); `ToolLoopCallbacks.onToolCallId`.
+- **Behaviour change, with or without a task board - a message reaches the graph's nodes at work**:
+  in the Orchestrator mode `RunControl.send` is also read by the running nodes at their next
+  tool-calling round, not only at the end of the wave. A node is told to change only its own task
+  and start no new work; the graph editor is told which nodes read it.
+  `OrchestratorConfig(steerNodes: false)` restores the old behaviour.
+- A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
+  variation selectors and tags outside the BMP too.
+- **Change to events, with or without a task board**: `StepToolCallEvent` / `StepToolResultEvent`
+  carry `callId`, the id the tool was called with (null in the prompted tool mode);
+  `ToolLoopCallbacks.onToolCallId`.
 - **The agent sets up its own app**, as the browser core's `host-settings` does:
   `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
   `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a

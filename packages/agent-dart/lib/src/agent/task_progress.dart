@@ -27,6 +27,7 @@ import '../memory/action_record.dart' show cleanActionText;
 class TaskProgress {
   const TaskProgress({
     this.done = 0,
+    this.failed = 0,
     this.planned,
     this.active = 0,
     this.steps = const [],
@@ -36,8 +37,11 @@ class TaskProgress {
     this.lastTool,
   });
 
-  /// Steps of the plan (nodes of the graph) that are done.
+  /// Steps of the plan (nodes of the graph) that are done: not the failed ones.
   final int done;
+
+  /// Steps that ended blocked or in an error (nodes whose last visit failed).
+  final int failed;
 
   /// Steps of the plan as it stands now. Null before there is one.
   final int? planned;
@@ -62,6 +66,7 @@ class TaskProgress {
 
   Map<String, Object?> toJson() => compact({
     'done': done,
+    'failed': failed,
     'planned': planned,
     'active': active,
     'steps': steps,
@@ -169,6 +174,7 @@ class TaskTracker {
   final Map<String, String> _labels;
 
   int _done = 0;
+  int _failed = 0;
   int? _planned;
 
   // The first plan's titles, by step (or node) id.
@@ -177,6 +183,7 @@ class TaskTracker {
   bool _graph = false;
   final _nodes = <String>{};
   final _nodesDone = <String>{};
+  final _nodesFailed = <String>{};
 
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   final _subagents = <String, String?>{};
@@ -209,7 +216,7 @@ class TaskTracker {
 
   // A call and its result share the id; without one (the prompted mode: a call at a time) the name.
   String _keyOf(String path, String name, Object? callId) =>
-      callId == null ? '$path/$name' : '$path/#$callId';
+      callId == null || callId == '' ? '$path/$name' : '$path/#$callId';
 
   void _called(String path, Map<Object?, Object?> e) {
     final id = e['callId'];
@@ -308,7 +315,7 @@ class TaskTracker {
         };
         return true;
       case 'plan.revised':
-        _planned = _done + _stepsOf(json()).length;
+        _planned = _done + _failed + _stepsOf(json()).length;
         _titles = {};
         return true;
       case 'orchestrator.edit':
@@ -324,21 +331,29 @@ class TaskTracker {
         return true;
       case 'step.complete':
         _running = null;
-        _done += 1;
+        // Blocked: the step ended in an error, or its model could not do it.
+        if ((json()['result'] as Map?)?['blocked'] == true) {
+          _failed += 1;
+        } else {
+          _done += 1;
+        }
         return true;
       case 'pipeline.node.started':
         final id = '${json()['nodeId']}';
         _nodes.add(id);
         // Another visit: its work is not done after all.
         _nodesDone.remove(id);
+        _nodesFailed.remove(id);
         return true;
       case 'pipeline.node.finished':
         final e = json();
         _nodes.remove('${e['nodeId']}');
-        if (e['failed'] == null) _nodesDone.add('${e['nodeId']}');
+        (e['failed'] == null ? _nodesDone : _nodesFailed).add('${e['nodeId']}');
         return true;
       case 'pipeline.node.failed':
-        _nodes.remove('${json()['nodeId']}');
+        final id = '${json()['nodeId']}';
+        _nodes.remove(id);
+        _nodesFailed.add(id);
         return true;
       default:
         return false;
@@ -352,6 +367,7 @@ class TaskTracker {
     final at = _graph ? [..._nodes] : [?_running];
     return TaskProgress(
       done: _graph ? _nodesDone.length : _done,
+      failed: _graph ? _nodesFailed.length : _failed,
       // An empty plan is an answer without steps: nothing to count.
       planned: _planned == 0 ? null : _planned,
       active: at.length,
@@ -393,13 +409,17 @@ String renderTaskSummary({
   required TaskProgress progress,
   List<TaskPending> pending = const [],
   bool budgetExceeded = false,
+  int undelivered = 0,
 }) {
   final p = progress;
   final planned = p.planned;
-  final steps = planned != null ? '${math.min(p.done, planned)} of $planned steps done' : '';
+  final steps = planned != null
+      ? '${math.min(p.done, planned)} of $planned steps done'
+            '${p.failed > 0 ? ', ${p.failed} failed' : ''}'
+      : '';
   final head = switch (state) {
     TaskState.queued => 'Waiting to start.',
-    TaskState.done => 'Finished',
+    TaskState.done => p.failed > 0 ? 'Finished with failures' : 'Finished',
     TaskState.failed => 'Failed',
     TaskState.stopped => 'Stopped',
     TaskState.running => 'Working',
@@ -415,7 +435,8 @@ String renderTaskSummary({
   if (state == TaskState.queued) return head;
   if (state == TaskState.done || state == TaskState.failed || state == TaskState.stopped) {
     return '$head${steps.isEmpty ? '' : ': $steps'}.'
-        '${budgetExceeded ? ' It ended early: the budget was used up.' : ''}';
+        '${budgetExceeded ? ' It ended early: the budget was used up.' : ''}'
+        '${undelivered == 0 ? '' : ' $undelivered message${undelivered == 1 ? '' : 's'} sent to it came too late and ${undelivered == 1 ? 'was' : 'were'} not delivered.'}';
   }
   final names = _listed(p.subagentNames, p.subagentNames.length);
   final parts = [

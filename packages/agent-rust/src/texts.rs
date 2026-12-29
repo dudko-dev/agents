@@ -8,6 +8,8 @@ pub const PROMPTS__ACTION_RECORD_NOTE: &str = r#"NOTE: a "[done: ...]" line at t
 /// `prompts.dart`
 pub const PROMPTS__NO_ATTACHMENT_NOTE: &str = r#"NOTE: nothing is attached to THIS message. The files of earlier messages (marked "[attached: ...]" in the conversation) are not visible to you now - only what was said about them then is. If this message is about a file you cannot see, say so and ask the user to attach it again; never describe a file you cannot see."#;
 /// `prompts.dart`
+pub const PROMPTS__SHARED_UPDATES_RULE: &str = r#"They went to every step now running and to the planner, not to you alone. Apply only what changes YOUR OWN task: stop it, narrow it, correct it, use a new fact in it. Start no new work and take no new outward action (send, write, delete, buy, book) because of them: what they ask for beyond your task is the planner's to give out, once - doing it here would do it twice."#;
+/// `prompts.dart`
 pub const PROMPTS__PLANNER_RULES: &str = r#"- Act autonomously: whenever the TOOLS can do the work or look up the answer, plan the steps — a question that needs data, a lookup or a check is a real goal too.
 - Never plan a step that asks the user something. If the request is ambiguous, pick the most reasonable interpretation and say which one you chose.
 - Plan realistic steps the available TOOLS can perform, grounded in the current STATE.

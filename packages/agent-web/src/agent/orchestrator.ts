@@ -391,14 +391,21 @@ export interface OrchestratorNodeRun {
 }
 
 /** What the person has sent and this node was not told yet, each message once. */
-const steerOf = (control: RunControlPort): (() => QueuedMessage[]) => {
+const steerOf = (control: RunControlPort, nodeId: string): (() => QueuedMessage[]) => {
   const told = new Set<string>()
   return () => {
     const fresh = control.peek().filter((m) => !told.has(m.id))
-    for (const m of fresh) told.add(m.id)
+    for (const m of fresh) {
+      told.add(m.id)
+      if (!m.told?.includes(nodeId)) m.told = [...(m.told ?? []), nodeId]
+    }
     return fresh
   }
 }
+
+// The editor must know who read it already: the nodes were told to leave new work to it.
+const personWrote = (m: QueuedMessage): string =>
+  `the person wrote: ${m.text}${m.told?.length ? `\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once)` : ''}`
 
 let seq = 0
 const newId = (): string =>
@@ -519,7 +526,7 @@ export const runAgentNode = async (
     ...(run.mcpSkills ? { mcpSkills: run.mcpSkills } : {}),
     mcpSkillSources: deps.mcpSkillSources(),
     ...(run.askUser ? { askUser: run.askUser } : {}),
-    ...(run.control && run.steer ? { steer: steerOf(run.control) } : {}),
+    ...(run.control && run.steer ? { steer: steerOf(run.control, node.id) } : {}),
   }
   seedHelperConfig(config, seed)
   const reservation: ISpawnReservation = {
@@ -833,7 +840,7 @@ export const isTierWorker = (worker: string | undefined): boolean =>
 
 export interface GraphReviserOptions {
   snapshot: OrchestratorSnapshot
-  takeMessages: () => string[]
+  takeMessages: () => QueuedMessage[]
   onRevision: () => Promise<void>
   request: string
   resources: IOrchestratorResources
@@ -931,7 +938,7 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
     }
     if (on.has('message') && messages.length) {
       trigger ??= 'message'
-      for (const m of messages) events.push(`the person wrote: ${m}`)
+      for (const m of messages) events.push(personWrote(m))
     }
     if (!trigger && on.has('wave')) {
       trigger = 'wave'

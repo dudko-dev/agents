@@ -305,6 +305,12 @@ no arguments, only the call's id, which a tool is also given (`toolCallId`). A t
 change back keeps what that needs under that id, on its own side of the boundary. A call without a
 result stays without one: after a stop nobody knows whether it took effect.
 
+A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
+over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
+the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
+editor is told who read the message (`QueuedMessage.told`): one reader owns new work. The nodes still
+hear of it at once, which is what a correction or a "stop that" needs.
+
 ## Page context: in the user prompt, flat, off by default
 
 A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {

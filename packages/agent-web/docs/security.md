@@ -1425,8 +1425,8 @@ is built from the run's events under these guards, each with a test (`tests/task
 - Titles come from the first plan or graph only: a later one was written by a model that had read
   tool results. A run without a planner shows none (its one step is the goal, which may hold a
   transcript).
-- A title is one line of at most 80 characters, without control or invisible characters, brackets
-  or double quotes.
+- A title is one line of at most 80 characters, without control or invisible characters (every
+  Unicode default-ignorable one, tags and variation selectors too), brackets or double quotes.
 - A tool is named only when it is in the agent's catalogue; an MCP server's by the label the host
   gave the server; a WebMCP tool never (the page chose its name).
 - `actions(id)` names tools by the same rule, and a call's id only when it is a plain id (letters,

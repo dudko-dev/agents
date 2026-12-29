@@ -42,10 +42,12 @@ const NO_ANSWER = '(No answer was written.)'
 // Control characters (a line break among them) become a space; the invisible and the
 // direction-changing ones a line can hide behind go - soft hyphen, zero widths, joiners, marks,
 // isolates and overrides, the line and paragraph separators, variation selectors, the byte-order
-// mark, interlinear annotations, the Hangul fillers and the TAG block (U+E0000-E007F, as a pair).
+// mark, interlinear annotations, the Hangul fillers, and outside the BMP (as pairs) the shorthand
+// format controls, the musical ones and U+E0000-E0FFF (tags, the other variation selectors, what is
+// reserved with them): every Default_Ignorable_Code_Point of Unicode, and a few more.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g
 const INVISIBLE =
-  /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]|\udb40[\udc00-\udc7f]/g
+  /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]|\ud82f[\udca0-\udca3]|\ud834[\udd73-\udd7a]|[\udb40-\udb43][\udc00-\udfff]/g
 
 /**
  * One name, path or role, as a record may show it: one line, no control or invisible character,

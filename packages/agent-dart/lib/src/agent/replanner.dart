@@ -57,6 +57,7 @@ Future<ReplanOutcome> decideReplan(
         remaining: remaining,
         mode: mode,
         updates: updates != null && updates.isNotEmpty ? updates : null,
+        updatesShared: ctx.updatesShared,
         newUpdates: updates != null && updates.isNotEmpty ? newUpdates : 0,
         answered: answered,
         tiers: ctx.tiers != null,

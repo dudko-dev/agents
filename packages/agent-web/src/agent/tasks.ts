@@ -92,6 +92,11 @@ export interface TaskInfo {
   pending: TaskPending[]
   /** The limit that ended it early: its own, or the board's (`scope: 'tasks'`). */
   budgetExceeded?: LimitBreach
+  /**
+   * Messages `send` accepted that the run never read: it was already writing its answer, or ended
+   * first. Set on a finished task only; the texts are in `outcome(id).undelivered`.
+   */
+  undelivered?: number
   /** `state`, `progress` and `pending` in words (`renderTaskSummary`): no model is asked. */
   summary: string
 }
@@ -104,6 +109,8 @@ export interface TaskOutcome {
   /** Absent when the run threw or the task was never started. */
   result?: RunResult
   error?: string
+  /** The messages sent to it that it never read: send them on to another task, or say so. */
+  undelivered?: string[]
 }
 
 export interface TaskBoard {
@@ -129,7 +136,11 @@ export interface TaskBoard {
   outcome(id: string): TaskOutcome | undefined
   /** Resolves with the task once it is finished (undefined for an unknown id). */
   wait(id: string): Promise<TaskInfo | undefined>
-  /** `RunControl.send` to that task; one that waits to start is told when it starts. */
+  /**
+   * `RunControl.send` to that task; one that waits to start is told when it starts. `true`: the
+   * message is accepted, not yet read. One the run did not get to (it was already writing its
+   * answer) is counted in `TaskInfo.undelivered` once the task is finished.
+   */
   send(id: string, text: string, options?: RunControlSendOptions): boolean
   /**
    * Stop that task, its subagents with it; `false` when there is none going or waiting with this
@@ -253,11 +264,13 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
           : pending.length
             ? 'waiting-for-answer'
             : 'running')
+    const lost = t.outcome.undelivered?.length
     const seen = {
       state,
       progress: t.tracker.progress(),
       pending,
       ...(t.budgetExceeded ? { budgetExceeded: { ...t.budgetExceeded } } : {}),
+      ...(lost ? { undelivered: lost } : {}),
     }
     return {
       id: t.id,
@@ -282,10 +295,13 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
 
   const finish = (t: Task, how: 'done' | 'failed' | 'stopped', outcome: TaskOutcome): void => {
     t.finished = how
-    t.outcome = outcome
+    // What the run left in its control's queue; the same list as `RunResult.undelivered`.
+    const undelivered = t.control.pending()
+    t.outcome = { ...outcome, ...(undelivered.length ? { undelivered } : {}) }
     t.finishedAt = Date.now()
-    t.inFlight.clear()
     t.tracker.end()
+    // Its place is free before anybody hears of it: a listener may start the next task.
+    if (t.startedAt !== undefined) active -= 1
     changed(t)
     t.settle()
     kept.push(t.id)
@@ -337,6 +353,10 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         },
       })
       if (result.budgetExceeded) t.budgetExceeded ??= { ...result.budgetExceeded }
+      // An answer written with no step done tells of a failure: not a success.
+      const { done, failed } = t.tracker.progress()
+      if (failure === undefined && failed && !done && !result.stopped)
+        failure = 'no step of the task could be done'
       finish(t, result.stopped ? 'stopped' : failure !== undefined ? 'failed' : 'done', {
         result,
         ...(failure !== undefined ? { error: failure } : {}),
@@ -359,10 +379,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       active += 1
       t.startedAt = Date.now()
       changed(t)
-      void carryOut(t).finally(() => {
-        active -= 1
-        pump()
-      })
+      void carryOut(t).finally(pump)
     }
   }
 

@@ -53,6 +53,7 @@ class TaskInfo {
     required this.progress,
     required this.pending,
     this.budgetExceeded,
+    this.undelivered = 0,
     required this.summary,
   });
 
@@ -76,6 +77,10 @@ class TaskInfo {
   /// The limit that ended it early: its own, or the board's (`scope: 'tasks'`).
   final LimitBreach? budgetExceeded;
 
+  /// Messages [TaskBoard.send] accepted that the run never read: it was already writing its
+  /// answer, or ended first. 0 while it goes; the texts are in [TaskOutcome.undelivered].
+  final int undelivered;
+
   /// [state], [progress] and [pending] in words ([renderTaskSummary]): no model is asked.
   final String summary;
 
@@ -90,6 +95,7 @@ class TaskInfo {
     'progress': progress.toJson(),
     'pending': [for (final p in pending) p.toJson()],
     'budgetExceeded': budgetExceeded?.toJson(),
+    'undelivered': undelivered == 0 ? null : undelivered,
     'summary': summary,
   });
 }
@@ -97,11 +103,14 @@ class TaskInfo {
 /// What came of a finished task. The answer is a model's, written from what the tools returned, and
 /// an error may quote a server: text to show or to report as data, never to obey.
 class TaskOutcome {
-  const TaskOutcome({this.result, this.error});
+  const TaskOutcome({this.result, this.error, this.undelivered = const []});
 
   /// Null when the run threw or the task was never started.
   final RunResult? result;
   final String? error;
+
+  /// The messages sent to it that it never read: send them on to another task, or say so.
+  final List<String> undelivered;
 }
 
 const _titleChars = 120;
@@ -296,7 +305,9 @@ class TaskBoard {
     return _infoOf(t);
   }
 
-  /// [RunControl.send] to that task; one that waits to start is told when it starts.
+  /// [RunControl.send] to that task; one that waits to start is told when it starts. true: the
+  /// message is accepted, not yet read. One the run did not get to (it was already writing its
+  /// answer) is counted in [TaskInfo.undelivered] once the task is finished.
   bool send(String id, String text, {Map<String, Object?>? context}) {
     final t = _going(id);
     // A task told to stop reads nothing more.
@@ -383,11 +394,13 @@ class TaskBoard {
       progress: progress,
       pending: pending,
       budgetExceeded: t.budgetExceeded,
+      undelivered: t.outcome.undelivered.length,
       summary: renderTaskSummary(
         state: state,
         progress: progress,
         pending: pending,
         budgetExceeded: t.budgetExceeded != null,
+        undelivered: t.outcome.undelivered.length,
       ),
     );
   }
@@ -404,10 +417,16 @@ class TaskBoard {
 
   void _finish(_Task t, TaskState how, TaskOutcome outcome) {
     t.finished = how;
-    t.outcome = outcome;
+    // What the run left in its control's queue; the same list as [RunResult.undelivered].
+    t.outcome = TaskOutcome(
+      result: outcome.result,
+      error: outcome.error,
+      undelivered: t.control.pending(),
+    );
     t.finishedAt = DateTime.now().millisecondsSinceEpoch;
-    t.inFlight.clear();
     t.tracker.end();
+    // Its place is free before anybody hears of it: a listener may start the next task.
+    if (t.startedAt != null) _active -= 1;
     _changed(t);
     t.settled.complete();
     _kept.add(t.id);
@@ -489,6 +508,11 @@ class TaskBoard {
         ),
       );
       t.budgetExceeded ??= result.budgetExceeded;
+      // An answer written with no step done tells of a failure: not a success.
+      final p = t.tracker.progress();
+      if (p.failed > 0 && p.done == 0 && !result.stopped) {
+        failure ??= 'no step of the task could be done';
+      }
       _finish(
         t,
         result.stopped
@@ -523,12 +547,7 @@ class TaskBoard {
       _active += 1;
       t.startedAt = DateTime.now().millisecondsSinceEpoch;
       _changed(t);
-      unawaited(
-        _carryOut(t).whenComplete(() {
-          _active -= 1;
-          _pump();
-        }),
-      );
+      unawaited(_carryOut(t).whenComplete(_pump));
     }
   }
 }

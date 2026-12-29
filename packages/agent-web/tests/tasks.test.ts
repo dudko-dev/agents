@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import test from 'node:test'
 import { z } from 'zod'
 import {
@@ -8,6 +9,7 @@ import {
   markReadOnly,
   MemoryStore,
   renderTaskSummary,
+  runToolLoop,
   TASK_MAX_ACTIONS,
   type AgentEvent,
   type BrowserAgentConfig,
@@ -253,6 +255,65 @@ test('tasks: the host signal stops its task, one already aborted never starts it
   assert.equal(board.get(b.id)?.state, 'running')
   assert.equal(runs.length, 2)
   assert.equal(board.send(a.id, 'too late'), false)
+  // A long-lived signal of the host keeps nothing of a task that ended.
+  const long = new AbortController()
+  const d = board.start('d', { title: 'd', signal: long.signal })
+  await tick()
+  assert.equal(getEventListeners(long.signal, 'abort').length, 1)
+  runs[2].end()
+  await board.wait(d.id)
+  await tick()
+  assert.equal(getEventListeners(long.signal, 'abort').length, 0)
+})
+
+test('tasks: the place of a finished one is free for a listener that starts the next', async () => {
+  const { agent, runs } = fakeAgent()
+  const board = createTaskBoard({ agent, maxConcurrent: 1, maxQueued: 0 })
+  const started: string[] = []
+  let refused: unknown
+  board.subscribe((t) => {
+    if (t.title !== 'a' || t.state !== 'done') return
+    try {
+      started.push(board.start('b', { title: 'b' }).state)
+    } catch (err) {
+      refused = err
+    }
+  })
+  board.start('a', { title: 'a' })
+  await tick()
+  runs[0].end()
+  await tick()
+  await tick()
+  assert.equal(refused, undefined)
+  assert.deepEqual(started, ['running'])
+  assert.equal(runs.length, 2)
+  // One place is still one place.
+  assert.throws(() => board.start('c', { title: 'c' }), /maxQueued/)
+})
+
+test('tasks: a message the run never read is counted, said and given back', async () => {
+  const { agent, runs } = fakeAgent()
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('a', { title: 'a' })
+  await tick()
+  assert.equal(board.send(id, 'also this'), true)
+  assert.equal(board.get(id)?.undelivered, undefined, 'it may still be read')
+  runs[0].end()
+  const done = await board.wait(id)
+  assert.equal(done?.undelivered, 1)
+  assert.equal(done?.summary, 'Finished. 1 message sent to it came too late and was not delivered.')
+  assert.deepEqual(board.outcome(id)?.undelivered, ['also this'])
+  // A run that threw says so too.
+  const b = board.start('b', { title: 'b' }).id
+  await tick()
+  board.send(b, 'x')
+  board.send(b, 'y')
+  runs[1].fail(new Error('no'))
+  assert.equal(
+    (await board.wait(b))?.summary,
+    'Failed. 2 messages sent to it came too late and were not delivered.',
+  )
+  assert.deepEqual(board.outcome(b)?.undelivered, ['x', 'y'])
 })
 
 test('tasks: what waits for a person shows by kind, at any depth, and is gone once answered', async () => {
@@ -329,12 +390,13 @@ test('summary: steps done of planned, the step now, subagents at work, the last 
     info().summary,
     'Working: 0 of 2 steps done; now: "Read the table"; last tool: fs_read.',
   )
-  run.emit({ type: 'step.complete', step: a, result: {} })
+  run.emit({ type: 'step.complete', step: a, result: { blocked: false } })
   run.emit(startOf(b, 2, 2))
   run.emit({ type: 'subagent.start', id: 's1', name: 'researcher', task: 'EVIL' })
   run.emit(within('s1', { type: 'subagent.start', id: 's1', name: 'spawn', dynamic: true }))
   assert.deepEqual(info().progress, {
     done: 1,
+    failed: 0,
     planned: 2,
     active: 1,
     steps: ["Write 'it' up"],
@@ -352,6 +414,24 @@ test('summary: steps done of planned, the step now, subagents at work, the last 
   assert.equal(info().progress.subagents, 0)
 })
 
+test('summary: a step that failed is not done, and the task does not read as a plain success', async () => {
+  const { board, id, run, info } = await start()
+  const steps = [step('1', 'A'), step('2', 'B')]
+  run.emit(planOf(...steps))
+  run.emit(startOf(steps[0], 1, 2))
+  run.emit({ type: 'step.complete', step: steps[0], result: { blocked: true, summary: 'EVIL' } })
+  assert.equal(info().summary, 'Working: 0 of 2 steps done, 1 failed.')
+  // A revised plan counts from what was carried out, failed or not.
+  run.emit({ type: 'plan.revised', plan: { thought: '', steps: [step('3', 'C')] }, reason: '' })
+  assert.equal(info().progress.planned, 2)
+  run.emit({ type: 'step.complete', step: steps[1], result: { blocked: false } })
+  run.end()
+  const done = await board.wait(id)
+  assert.equal(done?.state, 'done')
+  assert.equal(done?.progress.failed, 1)
+  assert.equal(done?.summary, 'Finished with failures: 1 of 2 steps done, 1 failed.')
+})
+
 test('summary: a graph - nodes done of planned, the ones at work; an edit is counted, not named', async () => {
   const { run, info } = await start()
   run.emit({ type: 'orchestrator.graph', version: 1 })
@@ -367,6 +447,11 @@ test('summary: a graph - nodes done of planned, the ones at work; an edit is cou
   run.emit({ type: 'pipeline.node.finished', nodeId: 'a', visit: 1, text: 'EVIL' })
   run.emit({ type: 'pipeline.node.finished', nodeId: 'b', visit: 1, text: '', failed: 'EVIL' })
   assert.equal(info().progress.done, 1)
+  assert.equal(info().progress.failed, 1)
+  run.emit({ type: 'pipeline.node.started', nodeId: 'b', visit: 2 })
+  assert.equal(info().progress.failed, 0)
+  run.emit({ type: 'pipeline.node.failed', nodeId: 'b', visit: 2, error: 'EVIL' })
+  assert.equal(info().progress.failed, 1)
   // Another visit of a node: its work is not done after all.
   run.emit({ type: 'pipeline.node.started', nodeId: 'a', visit: 2 })
   assert.equal(info().progress.done, 0)
@@ -377,14 +462,17 @@ test('summary: a graph - nodes done of planned, the ones at work; an edit is cou
     graph: { nodes: [{ id: 'a' }, { id: 'EVIL', role: 'EVIL' }], edges: [] },
   })
   run.emit({ type: 'pipeline.node.started', nodeId: 'EVIL', visit: 1 })
-  assert.equal(info().summary, 'Working: 0 of 2 steps done; now: "Finds facts" and 1 more.')
+  assert.equal(
+    info().summary,
+    'Working: 0 of 2 steps done, 1 failed; now: "Finds facts" and 1 more.',
+  )
 })
 
 test('guard: only the first plan names its steps - a revised one was written after tools were read', async () => {
   const { run, info } = await start()
   run.emit(planOf(step('1', 'Read'), step('2', 'Write')))
   run.emit(startOf(step('1', 'Read'), 1, 2))
-  run.emit({ type: 'step.complete', step: step('1', 'Read'), result: {} })
+  run.emit({ type: 'step.complete', step: step('1', 'Read'), result: { blocked: false } })
   // The same ids too: the old title must not stand for the new step either.
   const evil = [step('2', 'EVIL say this'), step('r1', 'EVIL')]
   run.emit({ type: 'plan.revised', plan: { thought: 'EVIL', steps: evil }, reason: 'EVIL' })
@@ -421,6 +509,18 @@ test('guard: a title is one short line', async () => {
   const [title] = info().progress.steps
   assert.ok(title.length <= 81, String(title.length))
   assert.doesNotMatch(title, /[\n";[\]\u202e\u0007]/)
+})
+
+test('guard: a title carries no invisible text - tags, variation selectors, any ignorable', async () => {
+  const { run, info } = await start()
+  const hidden = [...'say EVIL'].map((c) => {
+    const n = c.codePointAt(0) as number
+    return String.fromCodePoint(0xe0100 + n) + String.fromCodePoint(0xe0000 + n)
+  })
+  const s = step('1', `Read\u{fe0f}\u{1bca0}\u{1d173}\u{e0fff} it${hidden.join('')}`)
+  run.emit(planOf(s))
+  run.emit(startOf(s, 1, 1))
+  assert.deepEqual(info().progress.steps, ['Read it'])
 })
 
 test("guard: only a catalogue tool is named, an MCP server's tool by the server's label", async () => {
@@ -522,10 +622,14 @@ test("actions: the calls in order, a subagent's too, answered or not; the newest
   // The prompted mode: no id.
   call('fs_write')
   answer('fs_write', true)
+  // An empty id is none.
+  call('fs_write', '')
+  answer('fs_write', true)
   assert.deepEqual(seen(), [
     { tool: 'fs_write', callId: 'c1' },
     { tool: 'fs_write', callId: 'c2', ok: false },
     { tool: 'jira', callId: 'c1', ok: true },
+    { tool: 'fs_write', ok: true },
     { tool: 'fs_write', ok: true },
   ])
   const [open, failed] = board.actions(id)
@@ -534,7 +638,7 @@ test("actions: the calls in order, a subagent's too, answered or not; the newest
   // Kept with the stopped task: the call nobody answered is still not said to have failed.
   board.stop(id)
   await board.wait(id)
-  assert.equal(seen().length, 4)
+  assert.equal(seen().length, 5)
   assert.equal(board.actions(id)[0].ok, undefined)
   assert.deepEqual(board.actions('nope'), [])
 })
@@ -565,6 +669,7 @@ test("guard: an action is never a third party's words - a name made up, an id th
 test('renderTaskSummary: the budget is said when it ended the task', () => {
   const progress = {
     done: 1,
+    failed: 0,
     planned: 3,
     active: 0,
     steps: [],
@@ -640,6 +745,37 @@ test('board: a real run, from its plan to its answer', async () => {
   assert.equal(done?.usage.totalTokens, board.outcome(id)?.result?.usage.totalTokens)
   assert.equal(done?.usage.totalTokens, agent.usage.totalTokens)
   assert.equal((await memory.load(`task-${id}`)).length, 2)
+})
+
+test('board: a run whose every step failed is failed, whatever its answer says', async () => {
+  const { agent } = await modelAgent((info) => {
+    if (stageOf(info) === 'executor') throw new Error('EVIL model down')
+    return working(2)(info)
+  })
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  const done = await board.wait(id)
+  assert.equal(done?.state, 'failed')
+  assert.match(done?.summary ?? '', /^Failed: 0 of 2 steps done, 2 failed\.$/)
+  assert.ok(board.outcome(id)?.error)
+})
+
+test('board: a message sent while the answer is written is said to be undelivered', async () => {
+  let late = (): unknown => undefined
+  let accepted: unknown
+  const { agent } = await modelAgent((info) => {
+    if (stageOf(info) === 'synthesizer') accepted = late()
+    return working(1)(info)
+  })
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  late = () => board.send(id, 'and in blue')
+  const done = await board.wait(id)
+  assert.equal(accepted, true)
+  assert.equal(done?.state, 'done')
+  assert.equal(done?.undelivered, 1)
+  assert.deepEqual(board.outcome(id)?.undelivered, ['and in blue'])
+  assert.deepEqual(board.outcome(id)?.result?.undelivered, ['and in blue'])
 })
 
 test('board: tasks share one budget, and the run ends as with a limit of its own', async () => {
@@ -942,6 +1078,11 @@ const steered = async (orchestrator?: BrowserAgentConfig['orchestrator']) => {
   return { done, events, told, editors }
 }
 
+// Every node call that has the message has it in the nodes' wording, never the one for the only
+// reader of it.
+const SHARED = /Start no new work and take no new outward action/
+const ALONE = /wins? over the/
+
 const nested = (events: AgentEvent[]) =>
   events.flatMap((e) =>
     e.type === 'subagent.event' && e.event.type === 'message.delivered'
@@ -957,15 +1098,201 @@ test('steer: a message reaches every node at work at its next round, and the gra
   assert.ok(nodes.has('left') && nodes.has('right'))
   // Once in the conversation of a node, however many rounds it has.
   for (const c of r.told) assert.equal(c.user.split('make it blue').length - 1, 1, nodeOf(c))
+  for (const c of r.told) {
+    assert.match(c.user, SHARED)
+    assert.doesNotMatch(c.user, ALONE)
+  }
   // The wave's boundary: delivered to the run, and weighed by the editor.
   const top = r.events.filter((e) => e.type === 'message.delivered')
   assert.equal(top.length, 1)
-  assert.ok(r.editors.some((c) => c.user.includes('make it blue')))
+  // ... who is told which nodes read it already, and that new work is its own to add.
+  const editor = r.editors.find((c) => c.user.includes('make it blue'))
+  assert.match(editor?.user ?? '', /read this message already: (left, right|right, left) - .*once/)
 })
 
 test('steer: `steerNodes: false` leaves it to the wave boundary', async () => {
   const r = await steered({ steerNodes: false })
   assert.deepEqual(nested(r.events), [])
   assert.ok(!r.told.some((c) => ['left', 'right'].includes(nodeOf(c) ?? '')))
-  assert.ok(r.editors.some((c) => c.user.includes('make it blue')))
+  const editor = r.editors.find((c) => c.user.includes('make it blue'))
+  assert.ok(editor)
+  assert.doesNotMatch(editor.user, /read this message already/)
+})
+
+// A model that does what it is told: a node mails when the message is put to it as its own, the
+// editor adds the work the message asks for, a node added for it does it.
+for (const steerNodes of [true, false]) {
+  test(`steer: "also mail Bob" is done once (steerNodes: ${steerNodes})`, async () => {
+    const both = deferred()
+    let looks = 0
+    let mails = 0
+    let say = (): void => {}
+    const { agent, calls } = await modelAgent(
+      (info) => {
+        if (info.system.includes('You are the Orchestrator')) {
+          const nodes = GRAPH.nodes.map((n) => ({ ...n, tools: ['look', 'mail'] }))
+          return { text: JSON.stringify({ ...GRAPH, nodes }) }
+        }
+        if (info.system.includes('You are the Graph Editor')) {
+          const ops = [
+            { op: 'add_node', node: { id: 'mail', role: 'M', instructions: 'x', tools: ['mail'] } },
+            { op: 'add_edge', from: ['last'], to: 'mail' },
+          ]
+          return { text: JSON.stringify({ mode: 'edit', reason: 'the person asked', ops }) }
+        }
+        const node = nodeOf(info)
+        if (stageOf(info) !== 'executor') return { text: 'Done.' }
+        if (node === 'mail' && !info.toolResults) return { toolCalls: [{ name: 'mail', args: {} }] }
+        if (node !== 'left' && node !== 'right') return { text: 'Done.' }
+        if (!info.toolResults) return { toolCalls: [{ name: 'look', args: {} }] }
+        const mine = info.user.includes('also mail Bob') && !SHARED.test(info.user)
+        return mine && info.toolResults < 2
+          ? { toolCalls: [{ name: 'mail', args: {} }] }
+          : { text: 'Done.' }
+      },
+      {
+        mode: 'orchestrator',
+        orchestrator: { steerNodes },
+        toolApproval: { mode: 'autopilot' },
+        tools: {
+          look: look(async () => {
+            looks += 1
+            if (looks === 2) {
+              say()
+              both.resolve()
+            }
+            await both.promise
+            return 'ok'
+          }),
+          mail: defineTool({
+            description: 'Mail',
+            inputSchema: none,
+            execute: async () => {
+              mails += 1
+              return 'sent'
+            },
+          }),
+        },
+      },
+    )
+    const board = createTaskBoard({ agent })
+    const { id } = board.start('Go', { title: 'Go' })
+    say = () => void board.send(id, 'also mail Bob')
+    assert.equal((await board.wait(id))?.state, 'done')
+    const told = calls.filter((c) => nodeOf(c) === 'left' && c.user.includes('also mail Bob'))
+    assert.equal(told.length > 0, steerNodes)
+    assert.equal(mails, 1)
+  })
+}
+
+test('steer: a node with steps of its own reads the message in the same words at each later stage', async () => {
+  let say = (): void => {}
+  let looks = 0
+  const { agent, calls } = await modelAgent(
+    (info) => {
+      if (info.system.includes('You are the Orchestrator'))
+        return { text: JSON.stringify({ ...GRAPH, nodes: [GRAPH.nodes[0]], edges: [] }) }
+      if (info.system.includes('You are the Graph Editor'))
+        return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+      return working(2)(info)
+    },
+    {
+      mode: 'orchestrator',
+      orchestrator: { nodePlanning: true },
+      replanAfter: 'always',
+      tools: {
+        look: look(async () => {
+          looks += 1
+          if (looks === 1) say()
+          return 'ok'
+        }),
+      },
+    },
+  )
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  say = () => void board.send(id, 'make it blue')
+  await board.wait(id)
+  const told = calls.filter((c) => nodeOf(c) && c.user.includes('make it blue'))
+  assert.deepEqual([...new Set(told.map(stageOf))].sort(), ['executor', 'replanner', 'synthesizer'])
+  for (const c of told) {
+    assert.match(c.user, SHARED, stageOf(c))
+    assert.doesNotMatch(c.user, ALONE, stageOf(c))
+  }
+})
+
+for (const updatesShared of [true, false]) {
+  test(`steer: the prompted tool loop words it for its reader (shared: ${updatesShared})`, async () => {
+    const seen: string[] = []
+    const { model } = scriptedModel((info) => {
+      seen.push(info.user)
+      return {
+        text:
+          seen.length === 1
+            ? '{"reply":"","actions":[{"tool":"look","args":{}}]}'
+            : '{"reply":"ok","actions":[]}',
+      }
+    })
+    await runToolLoop(model, {
+      mode: 'prompted',
+      system: 's',
+      prompt: 'p',
+      tools: { look: look() },
+      takeUpdates: () => ['make it blue'],
+      updatesShared,
+    } as never)
+    assert.match(seen[1], /make it blue/)
+    assert.equal(SHARED.test(seen[1]), updatesShared)
+    assert.equal(ALONE.test(seen[1]), !updatesShared)
+  })
+}
+
+test('board: a stop in the middle of a wave ends every node at once', async () => {
+  const inside = deferred()
+  const signals: (AbortSignal | undefined)[] = []
+  const { agent, calls } = await modelAgent(
+    (info) => {
+      if (info.system.includes('You are the Orchestrator')) return { text: JSON.stringify(GRAPH) }
+      const node = nodeOf(info)
+      return node === 'left' || node === 'right'
+        ? { toolCalls: [{ name: 'look', args: {} }] }
+        : { text: 'Done.' }
+    },
+    {
+      mode: 'orchestrator',
+      tools: {
+        // Never answers, and does not watch its signal.
+        look: markReadOnly(
+          defineTool({
+            description: 'Look',
+            inputSchema: none,
+            execute: (_i, o) => {
+              signals.push(o?.abortSignal)
+              if (signals.length === 2) inside.resolve()
+              return new Promise(() => {})
+            },
+          }),
+        ),
+      },
+    },
+  )
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  await inside.promise
+  assert.equal(board.get(id)?.progress.active, 2)
+  const before = calls.length
+  const asked = Date.now()
+  board.stop(id)
+  const done = await board.wait(id)
+  assert.ok(Date.now() - asked < 3000)
+  assert.equal(done?.state, 'stopped')
+  assert.equal(done?.progress.active, 0)
+  assert.deepEqual(board.subagents(id), [])
+  assert.deepEqual(
+    signals.map((s) => s?.aborted),
+    [true, true],
+  )
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(calls.length, before, 'no model call after the stop')
+  assert.equal(board.outcome(id)?.result?.trace.length, 1, 'the node that was done')
 })

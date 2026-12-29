@@ -64,6 +64,7 @@ class ToolLoopOptions {
     this.timeoutMs,
     this.clearToolResults,
     this.takeUpdates,
+    this.updatesShared = false,
     this.pictures,
     this.callbacks = const ToolLoopCallbacks(),
   });
@@ -97,6 +98,9 @@ class ToolLoopOptions {
 
   /// At every round boundary, what the user said in the meantime.
   final List<String> Function()? takeUpdates;
+
+  /// The updates went to other agents at work too (the nodes of a graph): worded for that.
+  final bool updatesShared;
 
   /// Native mode, `media.viewGenerated`: the run's pictures - each one generate_image leaves is
   /// put into that call's result in the next request, once; one shown before is taken out again.
@@ -204,7 +208,9 @@ Future<ToolLoopResult> _runNative(
     // What the user said since the last round goes in as a user turn after the tool results.
     if (step > 0) {
       final said = opts.takeUpdates?.call() ?? const [];
-      if (said.isNotEmpty) messages.add(ModelMessage.user(renderUserMessages(said)));
+      if (said.isNotEmpty) {
+        messages.add(ModelMessage.user(renderUserMessages(said, shared: opts.updatesShared)));
+      }
     }
     // Signed thinking in the history: no edit from here on - the tools as they were, no stubs -
     // or the provider refuses the whole request (preserved_thinking.dart).
@@ -388,14 +394,14 @@ Future<ToolLoopResult> _runNative(
   );
 }
 
-String _toolResultsPrompt(List<ToolCall> results, String newTools, List<String> said) {
+String _toolResultsPrompt(List<ToolCall> results, String newTools, String said) {
   final lines = results.map(
     (r) =>
         '- ${r.name} ${clip(jsonStringify(r.input), 160)} → ${r.ok ? 'ok' : 'FAILED'}: ${clip(jsonStringify(r.output), 400)}',
   );
   return 'TOOL RESULTS:\n${lines.join('\n')}\n'
       '${newTools.isNotEmpty ? '\nTOOLS NOW AVAILABLE (call them by these exact names):\n$newTools\n' : ''}'
-      '${said.isNotEmpty ? '\n${renderUserMessages(said)}\n' : ''}'
+      '${said.isNotEmpty ? '\n$said\n' : ''}'
       '\nContinue THIS step using the results above. Reply with a single JSON object, nothing else:\n'
       '{ "reply": string, "actions": [ { "tool": string, "args": object } ] }\n'
       '- If the step is now complete: "actions": [] and a short outcome in "reply".\n'
@@ -470,13 +476,14 @@ Future<ToolLoopResult> _runPrompted(
     }
     if (round == maxRounds || signal?.aborted == true) break;
     final added = callable().keys.where((n) => !before.contains(n)).toList();
+    final said = opts.takeUpdates?.call() ?? const [];
     messages.add(ModelMessage.assistant(result.text));
     messages.add(
       ModelMessage.user(
         _toolResultsPrompt(
           results,
           added.isNotEmpty && opts.describeTools != null ? opts.describeTools!(added) : '',
-          opts.takeUpdates?.call() ?? const [],
+          said.isEmpty ? '' : renderUserMessages(said, shared: opts.updatesShared),
         ),
       ),
     );

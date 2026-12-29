@@ -1419,7 +1419,7 @@ class Agent implements HelperAgent, TaskAgent {
       ),
     );
 
-    List<String> deliver(String at) {
+    List<QueuedMessage> deliver(String at) {
       if (port == null) return const [];
       final taken = port.drain();
       for (final m in taken) {
@@ -1441,7 +1441,7 @@ class Agent implements HelperAgent, TaskAgent {
           ),
         );
       }
-      return [for (final m in taken) m.text];
+      return taken;
     }
 
     // A node of a graph at work is told what the person sent the run, at its own next round. It
@@ -1615,10 +1615,11 @@ class Agent implements HelperAgent, TaskAgent {
       setCurrentStep: (s) => currentStep = s,
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null
-          ? () => deliver('round')
+          ? () => [for (final m in deliver('round')) m.text]
           : steer != null
           ? steered
           : null,
+      updatesShared: steer != null,
       pageContext: () => renderPageContext(pageContext),
       pictures: pictureDesk == null
           ? null

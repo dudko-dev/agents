@@ -76,6 +76,8 @@ export interface QueuedMessage {
   context?: PageContext
   /** Set when another tab of the site sent it (the session relay), not this tab's host. */
   origin?: 'another-tab'
+  /** The nodes of the graph that read it while it waits here for the wave's boundary (`steerOf`). */
+  told?: string[]
 }
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */

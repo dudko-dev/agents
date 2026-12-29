@@ -11,7 +11,7 @@ import '../limits.dart';
 import '../page_context.dart';
 
 class QueuedMessage {
-  const QueuedMessage(this.id, this.text, {this.context, this.origin});
+  QueuedMessage(this.id, this.text, {this.context, this.origin});
   final String id;
   final String text;
 
@@ -20,6 +20,9 @@ class QueuedMessage {
 
   /// 'another-tab' when another instance of the app sent it (the session relay), not this host.
   final String? origin;
+
+  /// Internal: the nodes of the graph that read it while it waits for the wave's boundary.
+  final Set<String> told = {};
 }
 
 /// One running subagent, as the host sees it (`SubagentInfo`).

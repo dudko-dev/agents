@@ -96,6 +96,8 @@ export interface ExecutorPromptContext {
   searchMode?: boolean
   /** What the user said while the run was going (`RunControl.send`), oldest first. */
   updates?: string[]
+  /** The messages went to every node at work and to the graph editor: this is one of the nodes. */
+  updatesShared?: boolean
   /** Set when `config.learning` is on (and not muted): the executor is told to keep a notebook. */
   learning?: { fetch: boolean }
   /** Set when `config.sandbox` is on: what `run_js` is, and never to report code as run without it. */
@@ -122,6 +124,8 @@ export interface ReplannerPromptContext {
   activeSkills?: string
   /** What the user said while the run was going, oldest first. */
   updates?: string[]
+  /** The messages went to every node at work and to the graph editor: this is one of the nodes. */
+  updatesShared?: boolean
   /** How many of `updates` (the last ones) the plan has not been weighed against yet. */
   newUpdates?: number
   /** The person answered a question (`ask_user`) in the step just done. */
@@ -144,6 +148,8 @@ export interface SynthesizerPromptContext {
   activeSkills?: string
   /** What the user said while the run was going, oldest first. */
   updates?: string[]
+  /** The messages went to every node at work and to the graph editor: this is one of the nodes. */
+  updatesShared?: boolean
   /** Set when `config.sandbox` is on: the output of code is reported only when `run_js` returned it. */
   sandbox?: string
   /**
@@ -224,30 +230,41 @@ const section = (title: string, body?: string): string =>
 const quoted = (text: string): string => text.trim().replace(/\n/g, '\n  ')
 
 /**
+ * What a node of a graph is told with the user's messages: every node at work and the graph editor
+ * get the same ones, so new work they ask for would be done once by each.
+ */
+const SHARED_UPDATES_RULE = `They went to every step now running and to the planner, not to you alone. Apply only what changes YOUR OWN task: stop it, narrow it, correct it, use a new fact in it. Start no new work and take no new outward action (send, write, delete, buy, book) because of them: what they ask for beyond your task is the planner's to give out, once - doing it here would do it twice.`
+
+/**
  * What the user said while the run was going, for a stage prompt. `fresh` = how many of
  * the last ones the stage is meeting for the first time.
  */
-const updatesBlock = (updates?: string[], fresh = 0, advice = ''): string => {
+const updatesBlock = (updates?: string[], fresh = 0, advice = '', shared = false): string => {
   if (!updates || updates.length === 0) return ''
   const firstNew = fresh > 0 ? updates.length - fresh : updates.length
   const lines = updates.map(
     (u, i) =>
       `${i + 1}. ${quoted(u)}${i >= firstNew ? '   [NEW — not yet reflected in the plan]' : ''}`,
   )
+  if (shared)
+    return `MESSAGES FROM THE USER, sent while the agent was working (oldest first):\n${lines.join('\n')}\n${SHARED_UPDATES_RULE}`
   const head = `MESSAGES FROM THE USER, sent while the agent was working (oldest first; they speak for the user and win over the original goal where they conflict):\n${lines.join('\n')}`
   return advice ? `${head}\n${advice}` : head
 }
 
 /**
  * The message a model gets in the MIDDLE of a step, after a round of tool calls: what the
- * user just said. Not a stage prompt — the tool loop appends it as a user turn.
+ * user just said. Not a stage prompt — the tool loop appends it as a user turn. `shared`: the model is
+ * a node of a graph (`SHARED_UPDATES_RULE`).
  */
-export const renderUserMessages = (texts: string[]): string =>
-  `NEW MESSAGE FROM THE USER, sent while you were working:\n${texts
+export const renderUserMessages = (texts: string[], shared = false): string => {
+  const said = `NEW MESSAGE FROM THE USER, sent while you were working:\n${texts
     .map((t) => `- ${quoted(t)}`)
-    .join(
-      '\n',
-    )}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.`
+    .join('\n')}`
+  if (shared)
+    return `${said}\n${SHARED_UPDATES_RULE} Then carry on with your task - or finish it now if the message makes the rest of it pointless.`
+  return `${said}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.`
+}
 
 // --- planner ---------------------------------------------------------------
 
@@ -400,7 +417,7 @@ export const defaultPrompts: Prompts = {
       ctx.direct ? historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart() : '',
       stateBlock(ctx.state).trimStart(),
       ctx.mode === 'prompted' ? `TOOLS:\n${ctx.toolCatalog}` : '',
-      updatesBlock(ctx.updates),
+      updatesBlock(ctx.updates, 0, '', ctx.updatesShared),
       ctx.done.length ? `Already done:\n${numbered(ctx.done, '')}` : '',
       ctx.direct ? EXECUTOR_DIRECT_STEP : `STEP ${ctx.index}/${ctx.total}: ${ctx.step}`,
     ]
@@ -416,7 +433,7 @@ export const defaultPrompts: Prompts = {
       `GOAL: ${ctx.goal}`,
       ctx.pageContext ?? '',
       stateBlock(ctx.state).trimStart(),
-      updatesBlock(ctx.updates, ctx.newUpdates, REPLANNER_UPDATES_ADVICE),
+      updatesBlock(ctx.updates, ctx.newUpdates, REPLANNER_UPDATES_ADVICE, ctx.updatesShared),
       ctx.answered ? REPLANNER_ANSWER_ADVICE : '',
       `Already done:\n${numbered(ctx.done, '(nothing yet)')}`,
       `Remaining plan:\n${numbered(ctx.remaining, '(none)')}`,
@@ -436,7 +453,7 @@ export const defaultPrompts: Prompts = {
           ctx.pageContext ?? '',
           historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart(),
           stateBlock(ctx.state).trimStart(),
-          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
+          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE, ctx.updatesShared),
           ctx.effects ?? '',
           'Write the answer for the user.',
         ]
@@ -446,7 +463,7 @@ export const defaultPrompts: Prompts = {
           `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
           ctx.pageContext ?? '',
           stateBlock(ctx.state).trimStart(),
-          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
+          updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE, ctx.updatesShared),
           `What was done:\n${numbered(ctx.done, '(no changes)')}`,
           ctx.findings?.length ? `FINDINGS (tool results):\n${ctx.findings.join('\n')}` : '',
           ctx.effects ?? '',

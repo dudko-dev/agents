@@ -1518,7 +1518,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     )
     // Take what the user sent since the last boundary and hand it to the model: recorded (a
     // resume keeps it, and so does the session transcript), announced, returned as texts.
-    const deliver = (at: 'round' | 'step' | 'final'): string[] => {
+    const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
       if (!port) return []
       const taken = port.drain()
       for (const m of taken) {
@@ -1547,7 +1547,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           content: withPageContextNote(neutralizeActionRecords(m.text), sent),
         })
       }
-      return taken.map((m) => m.text)
+      return taken
     }
     // A node of a graph at work is told what the person sent the run, at its own next round. It
     // needs no weighing here: the graph editor of the run weighs it at the wave's boundary.
@@ -1745,9 +1745,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       userUpdates: () => userUpdates.map((u) => u.text),
       pageContext: () => renderPageContext(pageContext),
       ...(port
-        ? { takeRoundUpdates: () => deliver('round') }
+        ? { takeRoundUpdates: () => deliver('round').map((m) => m.text) }
         : steer
-          ? { takeRoundUpdates: () => steered(steer) }
+          ? { takeRoundUpdates: () => steered(steer), updatesShared: true }
           : {}),
     }
     // Memory is text: an image is remembered by its name, not its pixels.

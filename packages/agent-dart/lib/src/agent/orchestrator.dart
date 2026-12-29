@@ -497,13 +497,17 @@ class OrchestratorNodeRun {
 }
 
 /// What the person has sent and this node was not told yet, each message once.
-List<QueuedMessage> Function() _steerOf(RunControl control) {
+List<QueuedMessage> Function() _steerOf(RunControl control, String nodeId) {
   final told = <String>{};
   return () => [
     for (final m in control.peek())
-      if (told.add(m.id)) m,
+      if (told.add(m.id)) m..told.add(nodeId),
   ];
 }
+
+// The editor must know who read it already: the nodes were told to leave new work to it.
+String _personWrote(QueuedMessage m) =>
+    'the person wrote: ${m.text}${m.told.isEmpty ? '' : '\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once)'}';
 
 /// One visit's answer (`NodeAnswer`).
 class NodeAnswer {
@@ -628,7 +632,7 @@ Future<NodeAnswer> runAgentNode(
       mcpSkills: run.mcpSkills,
       mcpSkillSources: deps.mcpSkillSources?.call(),
       askUser: run.askUser,
-      steer: run.steer && run.control != null ? _steerOf(run.control!) : null,
+      steer: run.steer && run.control != null ? _steerOf(run.control!, node['id'] as String) : null,
     ),
   );
   final reservation = SpawnReservation(
@@ -974,7 +978,7 @@ bool isTierWorker(Object? worker) => worker == null || _tierNames.contains(worke
 PipelineReviser createGraphReviser(
   AgentContext ctx, {
   required Map<String, Object?> snapshot,
-  required List<String> Function() takeMessages,
+  required List<QueuedMessage> Function() takeMessages,
   required Future<void> Function() onRevision,
   required String request,
   required OrchestratorResources resources,
@@ -1087,7 +1091,7 @@ PipelineReviser createGraphReviser(
     if (on.contains('message') && messages.isNotEmpty) {
       trigger ??= 'message';
       for (final m in messages) {
-        events.add('the person wrote: $m');
+        events.add(_personWrote(m));
       }
     }
     if (trigger == null && on.contains('wave')) {
