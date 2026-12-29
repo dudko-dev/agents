@@ -1498,8 +1498,13 @@ const agent = await createAgent({
   ...config, // providerType: 'openai', apiKey, model: the language model
   media: {
     imageModel: { model: 'gpt-image-1' }, // -> generate_image
-    speechModel: { model: 'gpt-4o-mini-tts' }, // -> generate_speech
-    transcriptionModel: { model: 'gpt-4o-mini-transcribe' }, // -> transcribe_audio + audio attachments
+    // generate_speech, on a provider of its own: it brings its own key
+    speechModel: {
+      providerType: 'google',
+      model: 'gemini-3.8-flash-lite-tts',
+      apiKey: process.env.GOOGLE_API_KEY!,
+    },
+    transcriptionModel: { model: 'gpt-transcribe' }, // -> transcribe_audio + audio attachments
     dir: './out', // keep the generated files here
   },
 })

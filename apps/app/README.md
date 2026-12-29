@@ -1008,10 +1008,15 @@ Settings → Voice: three switches, each on by default, and what each sends wher
 | Provider | Speech to text | Read aloud | What it costs |
 | --- | --- | --- | --- |
 | Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second); free-tier keys have a daily limit |
-| OpenAI | `gpt-4o-mini-transcribe` / `gpt-4o-transcribe` / `whisper-1` | `gpt-4o-mini-tts`, `tts-1`, 9 voices | about $0.003-0.006 a minute to transcribe; about $0.015 a minute to read (`gpt-4o-mini-tts`) |
+| OpenAI | `gpt-transcribe` (else another transcription model your key lists) | the speech models your key lists, 9 voices | about $0.0045 a minute to transcribe with `gpt-transcribe`; reading is billed by the text read |
 | OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices) | that model's audio input at the prices OpenRouter lists for it |
 
 A [Cloudflare AI Gateway](#cloudflare-ai-gateway) does both too, where its list has the models.
+
+Which model speaks or listens follows your key's list. A call refused because the model is no
+longer served, or is not your key's, goes to the next listed one. A provider with no speech model
+left is not offered to read by: Listen reads with another connected provider's voice, else the
+device's, and says so. Your own servers are asked for their model as it is.
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file

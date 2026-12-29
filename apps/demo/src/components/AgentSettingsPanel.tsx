@@ -43,6 +43,8 @@ export interface AgentSettingsPanelProps {
   savedKeys?: ReadonlySet<string>
   /** Whose media models are in use; undefined = media is not in effect. */
   mediaProvider?: MediaProvider
+  /** The speech model in use; undefined = the media provider has none. */
+  mediaSpeech?: string
   /** The decision model is built and in the agents' config. */
   decisionOn?: boolean
   /** Which tier models are built and in the agents' config. */
@@ -116,6 +118,7 @@ export const AgentSettingsPanel = ({
   model,
   savedKeys,
   mediaProvider,
+  mediaSpeech,
   decisionOn = false,
   tiersOn = { light: false, strong: false },
   onKeyChange,
@@ -161,7 +164,7 @@ export const AgentSettingsPanel = ({
       view !== 'chess' &&
       'ask you a question with buttons when only you can decide',
     mediaOn &&
-      `generate images and speech and transcribe audio, billed to your ${mediaLabel} key (8 media calls a run at most)`,
+      `generate images${mediaSpeech ? ' and speech' : ''} and transcribe audio, billed to your ${mediaLabel} key (8 media calls a run at most)`,
   ].filter((x): x is string => Boolean(x))
 
   const tierState = (tier: 'light' | 'strong'): { on: boolean; text: string } => {
@@ -358,7 +361,7 @@ export const AgentSettingsPanel = ({
           </Cap>
           <Cap
             label="Let it make images and speech, and hear audio (media)"
-            title="On when a Google or an OpenAI key is saved. The model gets generate_image, generate_speech and transcribe_audio, and an audio file you attach is transcribed before the model reads it. Generated files are written to the workspace (/media) and shown in the answer; the bytes never go to the language model. Every call is billed to your key by the provider; a run makes 8 media calls at most."
+            title="On when a Google or an OpenAI key is saved. The model gets generate_image, transcribe_audio and, where the provider has a speech model, generate_speech, and an audio file you attach is transcribed before the model reads it. Generated files are written to the workspace (/media) and shown in the answer; the bytes never go to the language model. Every call is billed to your key by the provider; a run makes 8 media calls at most."
             checked={settings.media}
             onChange={(media) => update({ media })}
             on={mediaOn}
@@ -381,11 +384,16 @@ export const AgentSettingsPanel = ({
                   </>
                 ) : (
                   <>
-                    Image <code>{MEDIA_MODELS.openai.image}</code>, speech{' '}
-                    <code>{MEDIA_MODELS.openai.speech}</code>, transcription{' '}
-                    <code>{MEDIA_MODELS.openai.transcription}</code>. Whether OpenAI’s media
-                    endpoints answer a browser page directly has not been checked: if they do not,
-                    the tool says so.
+                    Image <code>{MEDIA_MODELS.openai.image}</code>,{' '}
+                    {mediaSpeech ? (
+                      <>
+                        speech <code>{mediaSpeech}</code>,{' '}
+                      </>
+                    ) : (
+                      'no speech model in your key’s list, '
+                    )}
+                    transcription <code>{MEDIA_MODELS.openai.transcription}</code>. If OpenAI’s
+                    media endpoints do not answer a browser page, the tool says so.
                   </>
                 )}
               </span>

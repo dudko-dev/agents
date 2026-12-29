@@ -463,8 +463,7 @@ export const en = {
   'voice.sttModel': 'Speech-to-text model',
   'voice.sttSends':
     'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
-  'voice.sttCostOpenai':
-    'OpenAI bills by the minute of audio: about $0.003 (gpt-4o-mini-transcribe) to $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI bills by the minute of audio: about $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has a daily limit.',
   'voice.sttCostOpenrouter':
@@ -523,6 +522,8 @@ export const en = {
   'voice.ttsCostLocal': 'Free: your own server reads it.',
   'voice.readFallback':
     "Your server did not answer, so this answer is read with this device's voice.",
+  'voice.readReplaced':
+    '{provider} has no voice available now, so this answer is read with another voice.',
   'voice.readFailed': 'Reading aloud did not work: {reason}',
   'voice.notTranscript':
     'The model did not answer with a transcript of what was said: choose another speech-to-text model in Settings → Voice.',

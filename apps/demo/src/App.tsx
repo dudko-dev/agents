@@ -596,6 +596,7 @@ export const App = () => {
               model={model}
               savedKeys={savedKeys}
               mediaProvider={media.provider}
+              mediaSpeech={media.speech}
               decisionOn={Boolean(decision.model)}
               tiersOn={{
                 light: Boolean(tiers.executorTiers?.light),

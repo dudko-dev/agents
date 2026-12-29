@@ -11,15 +11,30 @@
 //
 // The key: a speech model reads the provider's key from the vault at each call, bound to that
 // provider and its endpoint ([ImageKeyStore], the same one-ref store) - nothing else answers it.
+//
+// A provider retires voice models. Only what the key's list has is used, a call refused for its
+// MODEL moves to the next listed one ([isVoiceModelRefused]), and with none another voice reads
+// ([VoiceModelRefused], [withVoiceFallback]).
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show ProviderCredentialStore, SpeechAudio, SpeechFailure, SynthesizeSpeech, TranscribeAudio;
+    show
+        ProviderCredentialStore,
+        ReadAloudState,
+        SpeakText,
+        SpeechAudio,
+        SpeechFailure,
+        SpeechPlayback,
+        SynthesizeSpeech,
+        TranscribeAudio;
 import 'package:http/http.dart' as http;
 
 import 'images.dart' show ImageKeyStore;
+import 'search.dart' show FailedCall, isModelUnavailable;
 import 'words.dart' show providerErrorText;
 import 'i18n.dart';
 
@@ -81,6 +96,8 @@ String get ttsCostGoogle => tr('voice.ttsCostGoogle');
 final _googleTranscribes = RegExp(r'^gemini-[\w.-]*transcribe');
 final _googleSpeaks = RegExp(r'^gemini-[\w.-]*-tts\b');
 final _openaiTranscribes = RegExp(r'^gpt-[\w.-]*transcribe(?:-\d{4}-\d{2}-\d{2})?$');
+final _openaiTranscribeFirst = RegExp(r'^gpt-transcribe(?:-\d{4}-\d{2}-\d{2})?$');
+final _openaiNotAFile = RegExp('diarize|live|realtime');
 final _openaiSpeaks = RegExp(r'^gpt-[\w.-]*-tts(?:-\d{4}-\d{2}-\d{2})?$');
 final _tts1 = RegExp(r'^tts-1(?:-hd)?$');
 final _preview = RegExp('preview|exp');
@@ -98,15 +115,21 @@ final Map<String, ProviderVoiceDef> providerTranscription = {
     rank: (m) => [_preview.hasMatch(m.id) ? 0 : 1, ..._versionOfId(m.id)],
     cost: sttCostGoogle,
   ),
-  // A mini first (half the price), a gpt model before whisper-1; then the newest.
+  // `gpt-transcribe` first; then a mini (the cheapest), a gpt model before whisper-1, the newest.
+  // Not a diarizing one (speaker turns), nor a live or realtime one (a streaming session, which
+  // the file endpoint does not serve).
   'openai': ProviderVoiceDef(
     isModel: (m) =>
-        (_openaiTranscribes.hasMatch(m.id) && !m.id.contains('diarize')) || m.id == 'whisper-1',
-    rank: (m) => [
-      m.id.contains('mini') ? 1 : 0,
-      m.id.startsWith('gpt-') ? 1 : 0,
-      ..._versionOfId(m.id),
-    ],
+        (_openaiTranscribes.hasMatch(m.id) && !_openaiNotAFile.hasMatch(m.id)) ||
+        m.id == 'whisper-1',
+    rank: (m) => _openaiTranscribeFirst.hasMatch(m.id)
+        ? const [1]
+        : [
+            0,
+            m.id.contains('mini') ? 1 : 0,
+            m.id.startsWith('gpt-') ? 1 : 0,
+            ..._versionOfId(m.id),
+          ],
     cost: sttCostOpenai,
   ),
 };
@@ -200,20 +223,39 @@ ProviderVoiceDef? transcriptionDefOf(String provider) =>
 ProviderVoiceDef? _defOf(VoiceKind kind, String provider) =>
     kind == 'transcription' ? transcriptionDefOf(provider) : speechDefOf(provider);
 
-/// Whether a provider can turn speech into text here at all.
-bool canTranscribe(String provider) => transcriptionDefOf(provider) != null;
+/// Whether a provider can turn speech into text here: a list that was read ([listed]) has a
+/// model for it.
+bool canTranscribe(String provider, [List<ModelInfo>? listed]) =>
+    transcriptionDefOf(provider) != null &&
+    (listed == null || voiceModels('transcription', provider, listed).isNotEmpty);
 
-/// Whether a provider can read text aloud here at all.
-bool canSpeak(String provider) => speechDefOf(provider) != null;
+/// Whether a provider can read text aloud here: a list that was read ([listed]) has a speech
+/// model.
+bool canSpeak(String provider, [List<ModelInfo>? listed]) =>
+    speechDefOf(provider) != null &&
+    (listed == null || voiceModels('speech', provider, listed).isNotEmpty);
 
-/// The models of a listing of that kind (none for a provider without it).
+/// The provider the person chose to read by when its list, read, has no speech model for them:
+/// another voice reads, and the person is told. Not one of their own servers.
+String? voicelessProvider(
+  String? chosen,
+  List<String> connected,
+  List<ModelInfo>? Function(String provider) listed,
+) {
+  if (chosen == null || isServerProvider(chosen) || !connected.contains(chosen)) return null;
+  if (speechDefOf(chosen) == null) return null;
+  final models = listed(chosen);
+  return models != null && !canSpeak(chosen, models) ? chosen : null;
+}
+
+/// The models of a listing of that kind that are not gone (none for a provider without it).
 List<ModelInfo> voiceModels(VoiceKind kind, String provider, List<ModelInfo> models) {
   final def = _defOf(kind, provider);
   return def == null
       ? const []
       : [
           for (final m in models)
-            if (def.isModel(m)) m,
+            if (!m.gone && def.isModel(m)) m,
         ];
 }
 
@@ -226,6 +268,16 @@ int _compare(List<num> a, List<num> b) {
   return 0;
 }
 
+/// The models of a kind a provider lists, the app's best first (`rank`).
+List<ModelInfo> rankedVoiceModels(VoiceKind kind, String provider, List<ModelInfo> models) {
+  final def = _defOf(kind, provider);
+  if (def == null) return const [];
+  return [...voiceModels(kind, provider, models)]..sort((a, b) {
+    final c = _compare(def.rank(a), def.rank(b));
+    return c != 0 ? c : a.id.compareTo(b.id);
+  });
+}
+
 /// The model of a kind a provider uses: the person's choice while the listing has it, else the
 /// provider's best (`pickVoiceModel`). Null when the provider has none here or lists none.
 ({ModelInfo model, bool chosen})? pickVoiceModel(
@@ -234,30 +286,29 @@ int _compare(List<num> a, List<num> b) {
   List<ModelInfo> models, [
   String? override,
 ]) {
-  final def = _defOf(kind, provider);
-  if (def == null) return null;
-  final candidates = voiceModels(kind, provider, models);
-  final chosen = override == null ? null : candidates.where((m) => m.id == override).firstOrNull;
+  final ranked = rankedVoiceModels(kind, provider, models);
+  final chosen = override == null ? null : ranked.where((m) => m.id == override).firstOrNull;
   if (chosen != null) return (model: chosen, chosen: true);
-  final sorted = [...candidates]
-    ..sort((a, b) {
-      final c = _compare(def.rank(a), def.rank(b));
-      return c != 0 ? c : a.id.compareTo(b.id);
-    });
-  return sorted.isEmpty ? null : (model: sorted.first, chosen: false);
+  return ranked.isEmpty ? null : (model: ranked.first, chosen: false);
 }
 
 /// The provider of a kind (`resolveVoiceProvider`): the person's choice while it is connected and
 /// can; else the chat's provider when it can; else the first connected one that can - one the
-/// person connected, never another.
+/// person connected, never another. [listed]: a provider whose list has no model of the kind
+/// cannot.
 String? resolveVoiceProvider({
   required VoiceKind kind,
   required String? chosen,
   required String? operator,
   required List<String> connected,
+  List<ModelInfo>? Function(String provider)? listed,
 }) {
   final able = connected
-      .where((id) => kind == 'transcription' ? canTranscribe(id) : canSpeak(id))
+      .where(
+        (id) => kind == 'transcription'
+            ? canTranscribe(id, listed?.call(id))
+            : canSpeak(id, listed?.call(id)),
+      )
       .toList();
   if (chosen != null && able.contains(chosen)) return chosen;
   if (operator != null && able.contains(operator)) return operator;
@@ -328,36 +379,168 @@ String speechMediaType(Uint8List bytes, String? format) =>
       _ => 'audio/wav',
     };
 
+/// Whether a speech or speech-to-text call was refused because of its MODEL - retired, unknown,
+/// or not this key's (`isVoiceModelRefused`): another listed model, or another voice, can take
+/// it. Never a wrong key, a rate limit or an overload; nothing is billed for such an answer.
+bool isVoiceModelRefused(String provider, FailedCall call) {
+  if (isModelUnavailable(provider, call)) return true;
+  if (!const [400, 404, 410].contains(call.status)) return false;
+  final body = call.body;
+  final error = body is Map ? body['error'] : null;
+  if (error is! Map) return false;
+  return _retiredCode.hasMatch('${error['code'] ?? ''}') || error['param'] == 'model';
+}
+
+/// A code that says the model itself is not served any more.
+final _retiredCode = RegExp(r'^model_(?:not_found|deprecated|decommissioned|retired)$');
+
+/// What a voice call asks of the providers' lists (`VoiceModels` of the app): the provider's
+/// models of a kind, the app's best first, and what it refused - not picked again.
+typedef VoiceModels = ({
+  List<String> Function(VoiceKind kind, String provider) others,
+  void Function(String provider, Set<String> ids) refused,
+});
+
+/// A voice model the provider refused, with no other of its list to take the call: [cause] as
+/// the core said it.
+class _NoModel implements Exception {
+  const _NoModel(this.cause);
+  final Object cause;
+  @override
+  String toString() => '$cause';
+}
+
+/// The client of one media call: the answer it was refused with is kept (the core's error says
+/// only the status).
+class _Answer extends http.BaseClient {
+  _Answer(this._inner);
+  final http.Client _inner;
+  FailedCall? failed;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final res = await _inner.send(request);
+    if (res.statusCode < 400) return res;
+    final bytes = await res.stream.toBytes();
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(bytes, allowMalformed: true));
+    } on FormatException {
+      body = null;
+    }
+    failed = (status: res.statusCode, body: body);
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      res.statusCode,
+      contentLength: bytes.length,
+      request: res.request,
+      headers: {...res.headers}..remove('content-length'),
+    );
+  }
+}
+
+/// A call with the chosen model and, when the provider refuses that model, with the next of its
+/// list (`nextModel` of the app). The model that answered is kept for the calls after (a
+/// reading's later pieces); what was refused is told when the call is over. One of the person's
+/// own servers is asked for the chosen model only.
+class _NextModel {
+  _NextModel(this.kind, this.provider, this._current, this.models, http.Client? client)
+    : _client = client ?? http.Client();
+  final VoiceKind kind;
+  final String provider;
+  final VoiceModels? models;
+  final http.Client _client;
+  final _refused = <String>{};
+  String _current;
+
+  Future<T> call<T>(Future<T> Function(String modelId, http.Client client) run) async {
+    final found = <String>{};
+    try {
+      while (true) {
+        final asked = _current;
+        final answer = _Answer(_client);
+        try {
+          return await run(asked, answer);
+        } catch (err) {
+          final failed = answer.failed;
+          if (isServerProvider(provider) ||
+              failed == null ||
+              !isVoiceModelRefused(provider, failed)) {
+            rethrow;
+          }
+          if (_refused.add(asked)) found.add(asked);
+          final other = models
+              ?.others(kind, provider)
+              .where((id) => !_refused.contains(id))
+              .firstOrNull;
+          if (other == null) throw _NoModel(err);
+          _current = other;
+        }
+      }
+    } finally {
+      if (found.isNotEmpty) models?.refused(provider, found);
+    }
+  }
+}
+
+/// Reading aloud failed because the provider refused the speech model and no other of its list
+/// took the text: the device's voice reads ([withVoiceFallback]).
+class VoiceModelRefused extends SpeechFailure {
+  const VoiceModelRefused(super.message);
+}
+
+ProviderModelSpec _specOfModel(ProviderModelSpec spec, String model) => model == spec.model
+    ? spec
+    : ProviderModelSpec(
+        providerType: spec.providerType,
+        model: model,
+        baseURL: spec.baseURL,
+        credentialRef: spec.credentialRef,
+        headers: spec.headers,
+      );
+
 /// Read aloud with the provider's voice (`synthesizeWith`): a piece of text to audio, by THAT
 /// provider's speech model, with THAT provider's key read from the vault at the call and bound
-/// to it ([ImageKeyStore]); nothing retried (a retry is a second charge). A failure in the app's
-/// words ([SpeechFailure]); a stop is a stop.
+/// to it ([ImageKeyStore]); nothing retried (a retry is a second charge) - but a refused MODEL
+/// hands the piece to the next of the list. A failure in the app's words ([SpeechFailure]); a
+/// stop is a stop. [build]: the model of an id, for a provider the core has no spec of (the
+/// gateway), on the client given.
 SynthesizeSpeech synthesizeWith(
   VoiceChoice choice,
   ProviderModelSpec spec,
   ProviderCredentialStore keys, {
   http.Client? client,
-  SpeechModel? ready,
+  SpeechModel? Function(String modelId, http.Client client)? build,
+  VoiceModels? models,
 }) {
   final def = speechDefOf(choice.provider);
-  final model =
-      ready ??
-      buildMediaModelFromSpec(spec, 'speech', ImageKeyStore(keys, spec), httpClient: client)
-          as SpeechModel;
-  final instructions = def?.instructions?.call(choice.modelId);
+  final next = _NextModel('speech', choice.provider, choice.modelId, models, client);
   return (text, {lang, required signal}) async {
     try {
-      final bytes = await model.generate(
-        SpeechRequest(
-          text: instructions == null ? text : '$instructions: $text',
-          voice: choice.voice,
-          outputFormat: def?.format,
-        ),
-        signal,
-      );
+      final bytes = await next.call((id, client) async {
+        final model =
+            build?.call(id, client) ??
+            buildMediaModelFromSpec(
+                  _specOfModel(spec, id),
+                  'speech',
+                  ImageKeyStore(keys, spec),
+                  httpClient: client,
+                )
+                as SpeechModel;
+        final instructions = def?.instructions?.call(id);
+        return model.generate(
+          SpeechRequest(
+            text: instructions == null ? text : '$instructions: $text',
+            voice: choice.voice,
+            outputFormat: def?.format,
+          ),
+          signal,
+        );
+      });
       return SpeechAudio(bytes, speechMediaType(bytes, def?.format));
     } catch (err) {
       if (signal.aborted) rethrow;
+      if (err is _NoModel) throw VoiceModelRefused(readFailedText(err));
       throw SpeechFailure(readFailedText(err));
     }
   };
@@ -381,5 +564,129 @@ TranscriptionModel? transcriptionModelOf(
         as TranscriptionModel;
   } on ArgumentError {
     return null;
+  }
+}
+
+/// The speech-to-text model (dictation, voice messages) that moves to the next listed model when
+/// the provider refuses it (`servedTranscriptionModel`); it names the model chosen. Null when
+/// [build] has none for it.
+TranscriptionModel? servedTranscriptionModel(
+  String provider,
+  String modelId,
+  TranscriptionModel? Function(String modelId, http.Client client) build, {
+  http.Client? client,
+  VoiceModels? models,
+}) {
+  final inner = client ?? http.Client();
+  final first = build(modelId, inner);
+  return first == null
+      ? null
+      : _ServedTranscription(
+          first,
+          build,
+          _NextModel('transcription', provider, modelId, models, inner),
+        );
+}
+
+class _ServedTranscription implements TranscriptionModel {
+  _ServedTranscription(this._first, this._build, this._next);
+  final TranscriptionModel _first;
+  final TranscriptionModel? Function(String modelId, http.Client client) _build;
+  final _NextModel _next;
+
+  @override
+  String get provider => _first.provider;
+  @override
+  String get modelId => _first.modelId;
+  @override
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) =>
+      _next.call((id, client) => _build(id, client)!.transcribe(audio, signal));
+}
+
+/// Read by [primary], and by [fallback] instead when, before anything was heard, the provider
+/// has no speech model that takes the text ([VoiceModelRefused]) - said once ([onFallback]). Any
+/// other failure is said as it is, never hidden by another voice. A stop is a stop for both.
+SpeakText withVoiceFallback(SpeakText primary, SpeakText fallback, void Function() onFallback) =>
+    (text, {lang, required onState}) =>
+        _Fallback(primary, fallback, onFallback, text, lang, onState);
+
+class _Fallback implements SpeechPlayback {
+  _Fallback(
+    SpeakText primary,
+    SpeakText fallback,
+    void Function() onFallback,
+    String text,
+    String? lang,
+    void Function(ReadAloudState state) onState,
+  ) {
+    _done.future.ignore();
+    _current = primary(
+      text,
+      lang: lang,
+      onState: (state) {
+        if (state == ReadAloudState.playing) _heard = true;
+        onState(state);
+      },
+    );
+    _current.done.then(
+      (_) => _done.complete(),
+      onError: (Object err) {
+        if (_stopped || _heard || err is! VoiceModelRefused) return _done.completeError(err);
+        onFallback();
+        _current = fallback(text, lang: lang, onState: onState);
+        _current.done.then((_) => _done.complete(), onError: (Object e) => _done.completeError(e));
+      },
+    );
+  }
+
+  late SpeechPlayback _current;
+  final _done = Completer<void>();
+  var _heard = false;
+  var _stopped = false;
+
+  @override
+  void pause() => _current.pause();
+  @override
+  void resume() => _current.resume();
+  @override
+  void stop() {
+    _stopped = true;
+    _current.stop();
+  }
+
+  @override
+  Future<void> get done => _done.future;
+}
+
+/// What a reading finds is applied once nothing is being read (`readingQueue`): a change of the
+/// voice in use makes a new engine, which stops a reading under way.
+class ReadingQueue {
+  var _going = 0;
+  final _waiting = <void Function()>[];
+
+  void later(void Function() one) {
+    _waiting.add(one);
+    _apply();
+  }
+
+  SpeakText track(SpeakText speak) => (text, {lang, required onState}) {
+    final playback = speak(text, lang: lang, onState: onState);
+    _going++;
+    void over() {
+      _going--;
+      _apply();
+    }
+
+    playback.done.then((_) => over(), onError: (Object _) => over());
+    return playback;
+  };
+
+  void _apply() {
+    if (_going > 0) return;
+    final all = [..._waiting];
+    _waiting.clear();
+    for (final one in all) {
+      one();
+    }
   }
 }

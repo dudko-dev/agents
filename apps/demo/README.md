@@ -112,7 +112,8 @@ effect and what is missing:
 Tool consent is not changed by any of this: it is the mode you chose (autopilot unless you
 changed it), and the panel's first lines say what the agent may do on its own under it. Media
 calls are billed by the provider to your key; Google's image models have no free quota, so on a
-free-tier key `generate_image` answers with Google's quota error, shown under the tool call.
+free-tier key `generate_image` answers with Google's quota error, shown under the tool call. With
+an OpenAI key `generate_speech` is offered only when the key's model list has a speech model.
 The models are built in the app from the vault's key (`src/use-extras.ts`), like the chat
 models: the core's own `{ providerType, model, credentialRef }` spec imports the provider by a
 bare specifier, which a bundle cannot resolve.
