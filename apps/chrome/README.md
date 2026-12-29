@@ -44,6 +44,11 @@ agent - with what an extension adds:
 - the site bar above the message box ("Allow on" and the site's name, or the site's rule);
 - the page context (the active tab, its selection, the focus).
 
+The assistant's changes to the app's settings (`apps/app/README.md`, "App settings") work here as
+on the site: each one is a card you answer. A page cannot reach them: the tools are the side
+panel's own, a site's tools are only ever called through `site_tool_call`, and what a page says
+is data - at most the model proposes a change, and you see it first.
+
 And leaves out what an extension must not or need not carry:
 
 | Left out | Why |

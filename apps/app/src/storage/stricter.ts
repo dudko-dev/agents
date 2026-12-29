@@ -83,6 +83,11 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   runJs: off,
   runSql: off,
   workspace: off,
+  selfSettings: off,
+  selfSettingsOff: (stored, chosen) => {
+    const more = chosen.filter((name) => !stored.includes(name))
+    return more.length === 0 ? stored : [...stored, ...more]
+  },
   semanticSearch: off,
   autoAcross: off,
   semanticEngine: engine,
@@ -173,7 +178,8 @@ const chosenSince = (
   if (key === 'agentPrefs')
     return changedBudgets(current.agentPrefs, before.agentPrefs, after.agentPrefs)
   if (key === 'modelTuning') return changedCaps(before.modelTuning ?? {}, after.modelTuning ?? {})
-  if (key === 'skillsOff') return after.skillsOff.filter((name) => !before.skillsOff.includes(name))
+  if (key === 'skillsOff' || key === 'selfSettingsOff')
+    return after[key].filter((name) => !before[key].includes(name))
   return JSON.stringify(before[key]) === JSON.stringify(after[key]) ? current[key] : after[key]
 }
 

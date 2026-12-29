@@ -57,6 +57,7 @@ import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
+import type { SelfTools } from './use-self-settings.ts'
 import {
   ALL_FEATURES,
   excludedFor,
@@ -268,6 +269,11 @@ export const useAppAgent = (options: {
   features?: ToolFeatures
   /** What `picks` are made of is still being read: the listings, the notes. */
   reading?: boolean
+  /**
+   * The assistant changing the app (`self-settings.ts`): its tools, each change asked whatever
+   * the mode - never a helper's. Absent, or off: none of it in any request.
+   */
+  self?: Pick<SelfTools, 'tools' | 'key'>
 }) => {
   const { picks, image, transcription, listings, versions } = options
   const features = options.features ?? ALL_FEATURES
@@ -781,6 +787,9 @@ export const useAppAgent = (options: {
         ...(options.ownServer ? voiceTools : {}),
         ...(imageRouter ? { generate_image: imageRouter } : {}),
         ...(transcribeRouter ? { transcribe_audio: transcribeRouter } : {}),
+        // The app's own settings: the library asks before every change - not in CONSENT_RULES,
+        // no rule could make one run by itself.
+        ...options.self?.tools,
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -876,6 +885,7 @@ export const useAppAgent = (options: {
               ...Object.keys(memoryTools),
               ...Object.keys(knowledgeTools),
               ...Object.keys(voiceTools),
+              ...Object.keys(options.self?.tools ?? {}),
             ],
             features,
           ),
@@ -914,6 +924,7 @@ export const useAppAgent = (options: {
       voiceTools,
       tools,
       featureKey,
+      options.self?.key,
     ],
   )
   // The person's fine settings over it: the same object when none is set (Auto is today's).
@@ -953,6 +964,7 @@ export const useAppAgent = (options: {
       JSON.stringify(config.stageThinking ?? null),
       options.subagents ? 'spawn' : '',
       featureKey,
+      options.self?.key ?? '',
     ],
   })
   session.current = agent.sessionId

@@ -7,6 +7,7 @@ import { catalog as es } from './es.js'
 export const catalog: AgentLabelCatalog = {
   ...es,
   'status.error': 'No se pudo iniciar',
+  hostSettingsTitle: 'Configuración de la aplicación',
   compacted: 'La conversación se resumió para que quepa · {before} → {after} tokens',
   declinedReason: 'el usuario lo rechazó',
   mediaReferencesUnused:

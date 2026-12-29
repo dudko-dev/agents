@@ -5,12 +5,16 @@ import type { AgentEvent, UsagePhase } from '../events.js'
 import { ToolBudgetError } from '../limits.js'
 import {
   approvalSummaryOf,
+  consentEveryTimeOf,
   decideToolPermission,
   gateToolCall,
+  ToolDeniedError,
   isCodeExecutionTool,
   isReadOnlyTool,
   type ApprovalState,
   type ApprovalSummarizer,
+  type ConsentEveryTime,
+  type ToolChangeView,
 } from './approval.js'
 import { beginWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { promptHintOf } from './types.js'
@@ -188,6 +192,101 @@ export interface WrapToolsOptions {
   pictures?: IGeneratedPictures
 }
 
+/**
+ * A person's refusals of changes to the app, within one run: the change refused is not asked
+ * again, and after {@link MAX_REFUSALS} none is - an instruction planted in a page or a tool's
+ * result cannot keep the cards coming.
+ */
+interface Refusals {
+  /** The changes waiting for an answer or refused (`ConsentPrepared.key`). */
+  asked: Set<string>
+  count: number
+}
+
+const MAX_REFUSALS = 3
+
+const unchanged = (reason: string) => ({ changed: false, reason })
+
+/**
+ * The `execute` of a tool that is asked every time: check, ask, apply. The answer to a refusal is
+ * an ordinary result, so the run goes on.
+ */
+const consented =
+  (
+    o: WrapToolsOptions,
+    name: string,
+    readOnly: boolean,
+    consent: ConsentEveryTime,
+    gate: (
+      input: unknown,
+      change: ToolChangeView | undefined,
+      signal: AbortSignal | undefined,
+      toolCallId: string | undefined,
+    ) => Promise<void>,
+    refusals: Refusals,
+  ) =>
+  async (input: unknown, options: unknown): Promise<unknown> => {
+    const { abortSignal, toolCallId } = (options ?? {}) as {
+      abortSignal?: AbortSignal
+      toolCallId?: string
+    }
+    // Helpers and subagents do not get these tools; one that does anyway changes nothing.
+    if (o.subagent) return unchanged('only the main assistant may change the app')
+    const permission = decideToolPermission({
+      toolName: name,
+      readOnly,
+      mode: o.approval.mode,
+      rules: o.approval.config.rules,
+      remembered: o.approval.remembered,
+      everyTime: true,
+    })
+    const writes = o.stepWrites?.()
+    const earlier = replayedWrite(writes, name, input)
+    if (earlier) return replayOutput(earlier.output)
+    const refused = async (change?: ToolChangeView): Promise<unknown> => {
+      try {
+        await gate(input, change, abortSignal, toolCallId)
+        return undefined
+      } catch (err) {
+        if (!(err instanceof ToolDeniedError) || (abortSignal ?? o.signal)?.aborted) throw err
+        return unchanged(err.message)
+      }
+    }
+    // Refused by the policy: the gate says so, and nothing is looked up.
+    if (permission === 'deny') return refused()
+    const prepared = await consent.prepare(input)
+    if ('answer' in prepared) return prepared.answer
+    if (refusals.count >= MAX_REFUSALS)
+      return unchanged('the user declined several changes: propose no more in this run')
+    if (refusals.asked.has(prepared.key))
+      return unchanged('this change was already asked for in this run: do not ask again')
+    refusals.asked.add(prepared.key)
+    let allowed = false
+    try {
+      const answer = await refused(prepared.change)
+      if (answer !== undefined) {
+        refusals.count += 1
+        return answer
+      }
+      allowed = true
+    } finally {
+      // An allowed change may be asked for again (a setting switched back and forth).
+      if (allowed) refusals.asked.delete(prepared.key)
+    }
+    // Stopped while the person decided: nothing is applied.
+    ;(abortSignal ?? o.signal)?.throwIfAborted()
+    o.countCall()
+    const settle = writes ? beginWrite(writes, name, input) : undefined
+    try {
+      const output = await prepared.apply()
+      settle?.({ output })
+      return output
+    } catch (err) {
+      settle?.(undefined)
+      throw err
+    }
+  }
+
 const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> =>
   typeof v === 'object' && v !== null && Symbol.asyncIterator in v
 
@@ -233,6 +332,7 @@ const recording = (out: unknown, done: (value: unknown) => void, failed: () => v
  */
 export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet => {
   const out: ToolSet = {}
+  const refusals: Refusals = { asked: new Set(), count: 0 }
   const gate = (
     toolName: string,
     input: unknown,
@@ -241,6 +341,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     codeExecution?: boolean,
     toolCallId?: string,
     summarize?: ApprovalSummarizer,
+    every?: { change?: ToolChangeView },
   ) =>
     gateToolCall(
       o.approval,
@@ -253,6 +354,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
         ...(toolCallId ? { toolCallId } : {}),
         ...(summarize ? { summarize } : {}),
+        ...(every ? { everyTime: true } : {}),
+        ...(every?.change ? { change: every.change } : {}),
       },
       {
         requested: (req) =>
@@ -267,6 +370,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
             ...(req.rule ? { rule: req.rule } : {}),
             ...(req.summary ? { summary: req.summary } : {}),
+            ...(req.change ? { change: req.change } : {}),
           }),
         resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
         ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -282,7 +386,20 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     if (o.maxToolOutputChars > 0) {
       wrapped.toModelOutput = limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
     }
-    if (typeof execute === 'function') {
+    const consent = consentEveryTimeOf(t)
+    if (consent) {
+      wrapped.execute = consented(
+        o,
+        name,
+        readOnly,
+        consent,
+        (input, change, signal, toolCallId) =>
+          gate(name, input, readOnly, signal, undefined, toolCallId, undefined, {
+            ...(change ? { change } : {}),
+          }),
+        refusals,
+      )
+    } else if (typeof execute === 'function') {
       wrapped.execute = (input: unknown, options: unknown) => {
         // A read-only or built-in tool is never held back or recorded.
         const writes = readOnly ? undefined : o.stepWrites?.()

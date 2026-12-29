@@ -6,7 +6,7 @@ import type { AgentEvent } from '../events.js'
 import { clip } from '../llm/util.js'
 import type { ProviderModelSpec } from '../providers/types.js'
 import type { CredentialStore } from '../secrets/store.js'
-import { isReadOnlyTool } from '../tools/approval.js'
+import { isReadOnlyTool, withoutMainRunTools } from '../tools/approval.js'
 import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
 import { toolRunContextOf } from '../tools/wrap.js'
@@ -235,8 +235,9 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       ...(elicitations ? { elicitations } : {}),
       ...(clock ? { pause: clock.pause } : {}),
     }
+    // A subagent never gets a tool that changes the app (`createHostSettings`).
     return Object.fromEntries(
-      Object.entries(tools ?? {}).map(([name, t]) => {
+      Object.entries(withoutMainRunTools(tools ?? {})).map(([name, t]) => {
         const execute = (t as { execute?: (i: unknown, o: unknown) => unknown }).execute
         if (typeof execute !== 'function') return [name, t]
         // A copy with every own property as it was (a spread would drop the hidden marks some
@@ -337,7 +338,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
 
   const proxiedSpecs = async (): Promise<ProxiedToolSpec[]> =>
     Promise.all(
-      Object.entries(opts.tools ?? {}).map(async ([name, t]) => ({
+      Object.entries(withoutMainRunTools(opts.tools ?? {})).map(async ([name, t]) => ({
         name,
         description: typeof t.description === 'string' ? t.description : '',
         inputSchema: toCloneable(await asSchema(t.inputSchema as never).jsonSchema),

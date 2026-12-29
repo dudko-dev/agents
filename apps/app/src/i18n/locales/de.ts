@@ -1318,6 +1318,27 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Er läuft hier: Was er liest, wird dafür nirgendwohin gesendet. Er beantwortet die geschlossenen Fragen des Agenten nur, wenn er sicher ist, und überlässt den Rest dem Modell des Chats. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
   'od.deleteAskDecisions':
     '{model} ({size}) von diesem Gerät löschen? Entscheidungen auf diesem Gerät enden, bis Sie es erneut herunterladen.',
+  'self.chatModel': 'Chat-Modell',
+  'self.roleModel': 'Modell: {role}',
+  'self.skill': 'Skill: {name}',
+  'self.connectMcp': 'MCP-Server verbinden',
+  'self.connectMcpText':
+    'Fügt einen Server über seine Adresse hinzu. Schlüssel oder Anmeldung geben Sie selbst in der App ein.',
+  'self.connectMcpNote':
+    'Verbinden Sie nur einen Server, dem Sie vertrauen: Seine Antworten gehen an das Modell.',
+  'self.serverOff': 'MCP-Server ausschalten',
+  'self.serverOffText':
+    'Der Server bleibt in der Liste; der Assistent erhält seine Tools nicht mehr.',
+  'self.server': 'Server',
+  'self.connectProvider': 'Formular zum Verbinden eines Anbieters öffnen',
+  'self.connectProviderText':
+    'Den Schlüssel geben Sie dort selbst ein; der Assistent sieht ihn nie.',
+  'self.provider': 'Anbieter',
+  'self.openSettings': 'Eine Seite der Einstellungen öffnen',
+  'self.openSettingsText': 'Zeigt die Seite; ändert selbst nichts.',
+  'self.page': 'Seite',
+  'self.toolsWhere':
+    'Sie sehen jede Änderung, bevor sie gemacht wird. Einzurichten im Tab „MCP-Server“ unter „App-Einstellungen“.',
 }
 
 export default de

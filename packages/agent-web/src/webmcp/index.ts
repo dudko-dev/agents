@@ -1,4 +1,5 @@
 import { asSchema, jsonSchema, tool, type Tool, type ToolSet } from 'ai'
+import { withoutMainRunTools } from '../tools/consent-mark.js'
 import type { AgentTool, AgentToolSet } from '../tools/types.js'
 
 /**
@@ -124,14 +125,15 @@ const inputSchemaOf = async (t: Tool): Promise<Record<string, unknown>> => {
 
 /**
  * The WebMCP definitions of a ToolSet, without registering them. A tool without an `execute`
- * (the model's side of a client tool) is left out, as are names WebMCP does not allow.
+ * (the model's side of a client tool) is left out, as are names WebMCP does not allow and the
+ * tools that change the app (`createHostSettings`): no page and no other agent gets those.
  */
 export const toWebMcpTools = async (
   tools: ToolSet,
   options: Pick<WebMcpPublishOptions, 'prefix' | 'only' | 'except' | 'consequential'> = {},
 ): Promise<WebMcpToolDefinition[]> => {
   const out: WebMcpToolDefinition[] = []
-  for (const [key, t] of Object.entries(tools)) {
+  for (const [key, t] of Object.entries(withoutMainRunTools(tools))) {
     if (options.only && !options.only.includes(key)) continue
     if (options.except?.includes(key)) continue
     const name = `${options.prefix ?? ''}${key}`

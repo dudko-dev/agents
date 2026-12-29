@@ -85,6 +85,9 @@ a model of your own - and ask.
   open source, provided as is, with no warranty) and link the site's
   [terms of use](https://agent.dudko.dev/terms/) and how to
   [support the project](https://agent.dudko.dev/support/).
+- **The assistant changes settings when you ask**: theme, language, models, voice, tools, an MCP
+  server - each change shown first and made only when you allow it, with Undo - see "App
+  settings (the assistant changes settings)".
 - **Tools you can switch off**: Settings → App and data → Tools - "Run JavaScript", "SQL tables"
   and "Files", each on by default. See "Tools".
 - **Appearance**: Settings → App and data → Appearance - Standard (the default), Glass, Paper or
@@ -821,7 +824,8 @@ a visit unless it is on the Home Screen.
 
 ## MCP servers
 
-Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of its tools:
+The first card there, "App settings", is the app's own and not a server (see "App settings (the
+assistant changes settings)"). Then yours. Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of its tools:
 `<name>__<tool>`), and how the server is authorized:
 
 - **None**.
@@ -942,6 +946,40 @@ own permission ("Always ask" asks even under Auto, "Block" refuses before anythi
 link it wants opened or a message it offers for your box waits for your
 click. It cannot go full screen, save files or ask the model anything. If that page cannot be
 reached, the app is not run (the frame says so) - nothing is loosened to run it here.
+
+## App settings (the assistant changes settings)
+
+Ask for it in words - "use the paper theme", "switch web search on", "connect the server at
+https://…" - and the assistant proposes the change on a card: the setting's own name and "now →
+new", both written by the app, never by the model. Nothing changes until you press **Allow
+once**, in every approval mode, "Auto" included; the card has no "Always allow". A setting you
+changed while the card waited is not overwritten. After a change the answer keeps a line saying
+what changed, with **Undo** where it can go back. A change that rebuilds the assistant
+(language, models, tools) does not cut the answer being written: it goes on, and the change
+holds from your next message.
+
+- **What it can change**: appearance, language, the chat's model and the model per role (only of
+  providers you connected, or "Auto"), who makes pictures and what happens when you ask for
+  one, web search (the card says it costs money), read aloud and the device's voice, dictation,
+  memory, helper agents, Run JavaScript, SQL tables, Files, each skill.
+- **What it can do**: connect an MCP server by its address (when the server wants a key or a
+  sign-in, the app's own form opens and you type it there), switch a server off, open the form
+  that connects a provider, open a Settings page.
+- **Never**: the approval mode, per-tool permissions, consent for a server's skills, keys and
+  headers, budgets and limits, backup and restore, "Delete everything", and its own switch.
+
+It is on by default. Its switch and the list of what it may do are on **Settings → MCP
+servers**, in the card **App settings** - built into the app, not a server: no address, not
+counted among your servers, and no server of yours can take its name. Each row there is "Ask
+every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
+no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+there.
+
+Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
+hostile server, change the model. It can then only propose it, and you see the whole address
+(its host set apart, look-alike letters written out) before anything is contacted. The rules are
+the library's: `packages/agent-web/docs/security.md`, "Host settings". The app's own
+declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 

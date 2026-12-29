@@ -55,6 +55,16 @@
         "default": "./dist/secrets.cjs"
       }
     },
+    "./host-settings": {
+      "import": {
+        "types": "./dist/host-settings.d.ts",
+        "default": "./dist/host-settings.js"
+      },
+      "require": {
+        "types": "./dist/host-settings.d.cts",
+        "default": "./dist/host-settings.cjs"
+      }
+    },
     "./sandbox-worker": {
       "import": {
         "types": "./dist/sandbox-worker.d.ts",
