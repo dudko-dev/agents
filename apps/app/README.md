@@ -350,7 +350,7 @@ How to start each server for the app, as each server's documentation has it:
 ### Chat on this device
 
 Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
-[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
+[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89),
 run in this browser on the device's GPU through WebGPU, in a Web Worker of the app's - no key,
 no server of yours, and the model makes no request during a chat. It is not the **On this
 device** choice of search by meaning and speech to text ([Models on this
@@ -767,8 +767,8 @@ says them). It reads 31 languages in ten voices of its own on the CPU (no phonem
 sent); choose **On this device** in Settings → Voice's "Read by" and pick it (downloaded first,
 after its consent), then one of its voices. A language it does not have is read by the device's
 voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
-read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
-Kokoro's own G2P): no eSpeak NG and no GPL code anywhere. Its
+read by the device's voice. Its phonemes come from misaki-js, a JavaScript port of Kokoro's own
+G2P. Its
 phoneme data (27 MB) comes from this site with its first reading and is kept for offline use while
 Kokoro is on the device. **Qwen3-TTS 0.6B** reads ten languages (English, Chinese, Japanese,
 Korean, German, French, Russian, Portuguese, Spanish, Italian) in its nine voices; it runs on the
@@ -1049,14 +1049,14 @@ On an iPhone Safari records AAC in MP4 (`audio/mp4`), and the app sends it as su
 ### Your voice on this device
 
 Settings → Voice → **Your voice on this device** (only where the browser gives WebGPU a graphics
-chip): download **Chatterbox** (Resemble AI's, MIT; onnx-community's ONNX, 1.4 GB; its consent says
+chip): download **Chatterbox** (Resemble AI's; onnx-community's ONNX, 1.4 GB; its consent says
 the size, where it comes from and that it speaks English only), then record or choose a short clip
 of your own voice - under the same one instruction line as below ("Use only your own voice, or one
 whose speaker has allowed you to copy it") - name it and **Make the voice**. The clip is KEPT in this
 browser (it is what the voice is made of), is never sent anywhere, and is deleted with the voice.
 Under Read aloud choose **Your voice on this device**: Listen then reads English answers in it, on
 the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
-the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
+the chat says so once. Its text tokenizer is plain character BPE - no phonemizer.
 The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
 cannot). On a software WebGPU adapter it is far too slow to use. A piece of an answer is stopped after three minutes and five seconds a character.
 
@@ -1306,7 +1306,7 @@ Decisions, one picker:
 - **A model of your own server** that returns token logprobs (llama.cpp, vLLM): the question as
   a lettered choice cut to one token, the probabilities read from the letters. A server that
   returns no logprobs is said once in the run and not asked again.
-- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, MIT, about 340 MB),
+- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, about 340 MB),
   downloaded once after a consent that names its size, pinned and checked by size and SHA-256,
   run on WebAssembly in a worker - nothing is sent. Picked before it is here, it downloads in
   place and is used once it is ready; Cancel keeps what was chosen. It is a weaker judge: its
@@ -1752,3 +1752,9 @@ decrypt the vault (the non-extractable key stops copying the key material, not a
   an MCP server's own UI runs on a separate sandbox host.
 - Should the app ever move to an origin of its own, you would export your data, enter your keys
   again and reinstall the app.
+
+## License
+
+MIT © Siarhei Dudko, except the two converters named at the top of this page. Third-party
+parts have licences of their own, among them `@mlc-ai/web-llm` and misaki-js (Apache-2.0). A model
+you download has a licence of its own, which its consent names.

@@ -151,11 +151,9 @@ test('a page carries no licence section, however it is spelt; what follows it st
 
 test('the pages of the Dart packages show no licence but our own', () => {
   const added = (PAGES as { source: string; route: string }[]).filter((p) =>
-    /^(dart\/(store|store-sqlite|store-indexeddb|sqlite|quickjs)|flutter\/llamadart)$/.test(
-      p.route,
-    ),
+    /^(dart|flutter)\//.test(p.route),
   )
-  assert.equal(added.length, 6)
+  assert.equal(added.length, 8)
   for (const { source } of added) {
     const out = transform(
       readFileSync(new URL(`../../../${source}`, import.meta.url), 'utf8'),

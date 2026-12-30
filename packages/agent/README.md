@@ -721,4 +721,4 @@ This package moved from `@modelcontextprotocol/sdk` 1.x to `@modelcontextprotoco
 
 ## License
 
-MIT
+MIT. The sandbox's engine, `quickjs-emscripten`, is MIT too.

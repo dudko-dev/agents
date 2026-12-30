@@ -1480,4 +1480,4 @@ If you do import it:
 
 ## License
 
-MIT © Siarhei Dudko
+MIT © Siarhei Dudko. The sandbox's engine, `quickjs-emscripten`, is MIT too.

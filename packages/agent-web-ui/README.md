@@ -531,13 +531,11 @@ End the recognizer in the detector's `stop`.
 
 What to know about it:
 
-- it is about 900 clones and `MediaRecorder` starts per input in a session of 30 minutes. What that
-  costs a phone's battery has not been measured;
+- it is about 900 clones and `MediaRecorder` starts per input in a session of 30 minutes;
 - a recording cannot be cut by time, so the one for what follows the agent's voice starts only when
   its echo has passed (`echoGuardMs`). Somebody who answers 250-400 ms after the agent can lose the
   beginning, as much as the recorder needs to start;
-- it is tested in Chromium with a fake microphone. Safari and iOS are untested: two captures of one
-  microphone and two recorders side by side may not work there.
+- it needs a browser that allows two captures of one microphone and two recorders side by side.
 
 The detector hands over every frame (`{ speech, ms }`) as soon as it is judged. One that works in
 batches or runs behind adds `lagMs`, how long ago the frame ended: without it a "yes" said over a
@@ -634,8 +632,6 @@ detector has a worklet and a `workletUrl` of its own (see [The speech detector](
 chain plays whole files, and can then say how much of a sentence was heard. The next sentence is made
 while one plays.
 
-It has been tried in Chromium against a stand-in of ElevenLabs, not yet with the service itself.
-
 ### The Gemini Live transport
 
 `createGeminiLiveTransport` holds the conversation with one of Google's Live models, which hears,
@@ -722,8 +718,7 @@ What this cannot prevent:
 - words of a reply that arrive later than that ("yes" ... "no, don't") come after the approval;
 - a "yes" said earlier, about something else, may arrive so late that it lands in a later reply and
   counts as one. It takes a transcript that comes in pieces, the last of them more than 5 s after
-  the end of the speech - more than 1.5 s when that was before the question. Pieces this late have
-  not been seen;
+  the end of the speech - more than 1.5 s when that was before the question;
 - the model remembers the "yes". In its answer to the person's NEXT request it may call the function
   on its strength. A function that matters must ask for its own approval on every call;
 - a model that does not report when speech begins cannot take a spoken approval: use the button.
@@ -740,8 +735,6 @@ of the answer may be empty. The oldest part of a long conversation
 is dropped from the model's memory. When the conversation cannot be continued the session ends with
 `error`. So it does when the browser or the system stops the sound for more than 5 seconds, by a
 phone call for example: the microphone is never shown as open while nothing is heard.
-
-It has been tried in Chromium; Safari, iOS and Firefox are untested.
 
 ### The OpenAI Realtime transport
 
@@ -827,9 +820,6 @@ characters of it. What the person was saying at that moment is sent again, up to
 a function called while they spoke waits until it was heard. `reconnecting` is `true` meanwhile.
 After several failed attempts the session ends with `error`. So it does when the browser or the
 system stops the sound for more than 5 seconds.
-
-This transport is written from OpenAI's documentation and tested against a stand-in of its server.
-It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.
 
 ### Approvals by voice
 

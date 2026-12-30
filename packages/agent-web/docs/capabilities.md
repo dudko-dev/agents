@@ -3796,7 +3796,7 @@ there is no tool, not a word more in the prompts, and neither the sandbox code n
 engine is loaded. `sandbox: true` works too — see "Where it runs".
 
 **What the guest is.** QuickJS compiled to WebAssembly
-([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten), MIT): standard
+([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten)): standard
 JavaScript (ES2023, top-level `await`, `setTimeout` / `setInterval` bounded by the run)
 and nothing of the page — no `window`, `document`, `fetch`, `XMLHttpRequest`,
 `WebSocket`, `indexedDB`, `localStorage`, no network, no packages.
