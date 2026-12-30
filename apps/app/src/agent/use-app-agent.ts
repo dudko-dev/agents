@@ -78,7 +78,7 @@ import {
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
 import { searchConfig, type SearchChoice } from './search.ts'
-import { webRun } from './egress.ts'
+import { webRun } from './web-run.ts'
 import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'

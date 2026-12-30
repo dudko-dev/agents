@@ -1,12 +1,4 @@
-import {
-  createWebSearchTool,
-  findSecret,
-  WEB_SEARCH_TOOL,
-  type AgentToolSet,
-  type CredentialStore,
-  type IEgressPolicy,
-  type ISearchConfig,
-} from '@dudko.dev/agent-web'
+import { findSecret } from '@dudko.dev/agent-web/secrets'
 
 /**
  * Reading the web (Settings → Tools): the core's `web_fetch` under its egress
@@ -15,6 +7,10 @@ import {
  * referrer, no redirect followed, and in a browser only a site that allows cross-origin reads
  * answers. The assistant's self-configuration has no setting and no action for either value
  * (`self-settings.ts`). The Flutter app's switch and hosts, with the same defaults and bounds.
+ *
+ * The list only, with nothing of the core: the settings read it, so it is in the main chunk, where
+ * the core would come with zod before its `jitless` config (a CSP violation) and with its weight.
+ * What a run gets of it: `web-run.ts`.
  */
 
 export const DEFAULT_EGRESS_ALLOW = 'en.wikipedia.org, api.github.com'
@@ -106,46 +102,4 @@ export const readableFrom = (hosts: readonly string[]): string => {
   const named = hosts.filter((host) => HOST_SHAPE.test(host))
   if (named.length) return `only from these sites: ${named.join(', ')}`
   return hosts.length ? 'only from the sites the user allowed' : 'from any public site'
-}
-
-/** What a run gets of the web: the parts of its config, and the tools beside the run's own. */
-export interface WebRun {
-  config: { egress?: IEgressPolicy; search?: ISearchConfig; credentials?: CredentialStore }
-  tools: AgentToolSet
-}
-
-export const webRun = ({
-  hosts,
-  deny,
-  searching,
-}: {
-  /** The hosts `web_fetch` may read; empty: any public host. Undefined: no `web_fetch`. */
-  hosts: readonly string[] | undefined
-  /** Hosts no request of the run's goes to (the Chrome extension's sites set to Deny). */
-  deny?: readonly string[] | undefined
-  /** `searchConfig`'s result; undefined: web search is off. */
-  searching: { search: ISearchConfig; credentials?: CredentialStore } | undefined
-}): WebRun => {
-  if (!hosts) {
-    if (!searching) return { config: {}, tools: {} }
-    const { search, credentials } = searching
-    return { config: { search, ...(credentials ? { credentials } : {}) }, tools: {} }
-  }
-  const denied = deny?.length ? { deny: [...deny] } : {}
-  const config = { egress: { allow: [...hosts], ...denied } }
-  if (!searching) return { config, tools: {} }
-  // The core keeps of a search's results only what the run's `egress` may fetch: under a short
-  // list of hosts to READ, a search would find next to nothing. The two are separate switches, so
-  // the search is mounted beside `web_fetch` with a policy of its own: results on any public
-  // site, the denied hosts still left out.
-  return {
-    config,
-    tools: {
-      [WEB_SEARCH_TOOL]: createWebSearchTool({
-        search: searching.search,
-        egress: { protocols: ['https', 'http'], ...denied },
-        ...(searching.credentials ? { credentials: searching.credentials } : {}),
-      }),
-    },
-  }
 }

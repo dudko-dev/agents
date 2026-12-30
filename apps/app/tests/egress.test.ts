@@ -15,8 +15,8 @@ import {
   readableFrom,
   removeSite,
   siteOf,
-  webRun,
 } from '../src/agent/egress.ts'
+import { webRun } from '../src/agent/web-run.ts'
 import {
   NO_WEB_LINE,
   SYSTEM_INSTRUCTION,
