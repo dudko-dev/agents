@@ -121,7 +121,7 @@ export interface TaskDispatcherSchedules {
     tool: string
     summary: string
     required: boolean
-  }) => boolean | Promise<boolean>
+  }) => boolean | 'person' | Promise<boolean | 'person'>
 }
 
 export interface TaskCallCounts {
@@ -829,15 +829,22 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     signal?: AbortSignal,
   ): Promise<TaskDispatcherResult> => {
     const { turn, ...given } = caller()
-    const by = { ...given, foreign: given.foreign === true || resultRead === turn }
+    const by = {
+      ...given,
+      foreign: given.foreign === true || resultRead === turn,
+      // The model keeps a task's answer in front of it in the turns after.
+      earlier: given.earlier === true || resultRead !== undefined,
+    }
     const asked = await schedules.prepare(tool, args, by)
     if ('answer' in asked) return asked.answer
+    let approved = false
     if (tool !== SCHEDULE_LIST_TOOL) {
       const yes = await approve({ tool, summary: asked.summary ?? '', required: asked.ask })
-      if (yes !== true) return refusal('refused', NOT_ALLOWED)
+      if (yes !== true && yes !== 'person') return refusal('refused', NOT_ALLOWED)
+      approved = yes === 'person'
     }
     if (signal?.aborted) return refusal('cancelled', CANCELLED)
-    return schedules.call(tool, args, by)
+    return schedules.call(tool, args, approved ? { ...by, approved } : by)
   }
 
   // ── what the host hears ──

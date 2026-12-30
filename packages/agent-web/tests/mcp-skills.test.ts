@@ -1620,3 +1620,30 @@ test('guard: mcp skills (browser): a schedule set while a server’s skill is ac
     })
   }
 })
+
+test('guard: mcp skills (browser): a grant the person said yes to does not run code under a server’s skill unasked', async () => {
+  await withRig({}, async (rig) => {
+    const exec = markCodeExecution(
+      tool({
+        description: 'Run a command',
+        inputSchema: jsonSchema<Record<string, never>>({ type: 'object', properties: {} }),
+        execute: async () => 'ran',
+      }),
+    )
+    const asked: ToolApprovalRequest[] = []
+    const agent = await rig.agent({
+      tools: { exec },
+      toolApproval: { mode: 'ask-writes', onRequest: (r) => (asked.push(r), true) },
+    })
+    const options = { toolGrant: ['exec'], toolGrantApproved: true }
+    rig.scenario = { calls: [{ name: 'exec', args: {} }] }
+    await agent.run('run it', options)
+    assert.equal(asked.length, 0, 'the yes answers what the mode would ask')
+    rig.scenario = { planned: ['docs/git-workflow'], calls: [{ name: 'exec', args: {} }] }
+    await agent.run('run it', options)
+    assert.deepEqual(
+      asked.filter((r) => !r.skill).map((r) => r.toolName),
+      ['exec'],
+    )
+  })
+})

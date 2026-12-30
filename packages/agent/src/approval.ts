@@ -102,6 +102,10 @@ export interface PersonTurn {
   words?: string
   /** Text the person did not write has reached the model in this run. */
   foreign: boolean
+  /** The model has earlier turns of the chat in front of it. */
+  earlier?: boolean
+  /** The person read the card of the call being made and said yes. */
+  approved?: boolean
 }
 
 /**
@@ -268,6 +272,8 @@ const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission
 }
 
 export interface IApprovalGateOptions {
+  /** Called when a person was asked about this call and said yes. */
+  approvedByPerson?: () => void
   readOnly: boolean
   builtIn?: boolean
   // The tool runs code (isCodeExecutionTool): asked while the run acts on an MCP server's skill.
@@ -283,9 +289,11 @@ export interface IApprovalGateOptions {
 }
 
 // The grant of the run of this call: a helper's is its caller's.
-const grantOf = (state: IRunState | undefined): ReadonlySet<string> | undefined => {
+const grantOf = (
+  state: IRunState | undefined,
+): { names: ReadonlySet<string>; approved: boolean } | undefined => {
   for (let s = state; s; s = s.spawn?.parent) {
-    if (s.toolGrant) return s.toolGrant
+    if (s.toolGrant) return { names: s.toolGrant, approved: s.toolGrantApproved === true }
   }
   return undefined
 }
@@ -455,8 +463,8 @@ export const createApprovalController = (
     const store = runContext.getStore()
     const mcpSkills = opts.codeExecution && !opts.builtIn ? mcpSkillsActing(store?.state) : []
     const grant = opts.builtIn ? undefined : grantOf(store?.state)
-    const beyondGrant = grant !== undefined && !grant.has(name)
-    const decision = decideToolPermission({
+    const beyondGrant = grant !== undefined && !grant.names.has(name)
+    const asked: IToolDecisionInput = {
       name,
       readOnly: opts.readOnly,
       mode,
@@ -467,8 +475,19 @@ export const createApprovalController = (
       ...(mcpSkills.length ? { mcpSkills } : {}),
       ...(beyondGrant ? { beyondGrant } : {}),
       ...(opts.everyTime ? { everyTime: true } : {}),
-    })
+    }
+    const decision = decideToolPermission(asked)
     if (decision.permission === 'allow') {
+      return
+    }
+    // The person said yes to this grant: what only the mode would ask is answered. A rule, a
+    // question asked every time, a server's skill and a mode that refuses still hold.
+    if (
+      decision.permission === 'ask' &&
+      grant?.approved &&
+      // Autopilot would run it: nothing but the mode holds it - a call beyond the grant included.
+      decideToolPermission({ ...asked, mode: 'autopilot' }).permission === 'allow'
+    ) {
       return
     }
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
@@ -580,8 +599,8 @@ export const createApprovalController = (
       try {
         raw = await awaitDecision(
           Promise.resolve().then(() => (onRequest as NonNullable<typeof onRequest>)(request, ctx)),
-          // Nobody watches such a run: it stands still until the person comes back.
-          beyondGrant ? 0 : timeoutMs,
+          // Nobody may be watching a run with a grant: it stands still until the person comes.
+          grant ? 0 : timeoutMs,
           opts.signal,
         )
       } catch (err) {
@@ -636,6 +655,7 @@ export const createApprovalController = (
     if (!d.approved) {
       throw new ToolDeniedError(d.reason)
     }
+    opts.approvedByPerson?.()
   }
 
   const mcpSkillGrants = createMcpSkillGrants()

@@ -338,7 +338,10 @@ crash loses one instead of doing it twice: a mail not sent is noticed, a mail se
 back. For the same reason what was missed is told and not caught up. A report is a template over the
 board, since it is asked for every few minutes and must cost nothing. The rights of a run are a list of
 tools beside the chat's own rules (`toolGrant`), not a mode: it can only narrow, so a mistake in it asks
-too often instead of too rarely.
+too often instead of too rarely. The one widening is said apart and by the host (`toolGrantApproved`): a
+person who read the card with that list said yes, so asking them again each time would be asking what
+they answered. It reaches no rule, no card that must be shown and no tool beyond the list, and it is made
+by running the call past autopilot's own decision, so a new reason to ask holds without being listed.
 
 A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
 over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with

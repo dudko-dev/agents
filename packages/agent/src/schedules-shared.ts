@@ -81,7 +81,15 @@ export interface ScheduleRecord {
   /** How often it has fired. */
   fired: number
   /** The run going now. */
-  running?: { at: number; task?: string; tokens: number }
+  running?: {
+    at: number
+    task?: string
+    tokens: number
+    /** Its page is asked to stop it: from another page, or the record changed under it. */
+    stop?: true
+  }
+  /** The person read the card that named `tools` and said yes: a mode that asks does not ask. */
+  approved?: true
   /** What came due while nobody was there to carry it out: the person decides. */
   missed?: { count: number; first: number; last: number }
   /** How the latest firing ended. */
@@ -264,10 +272,12 @@ export const describeSchedule = (
           record.tools.length
             ? `May use WITHOUT ASKING: ${record.tools.map((t) => `${t}${readOnly(t) ? ' (only reads)' : ''}`).join(', ')}`
             : 'May use without asking: nothing',
+          ...(record.tools.length ? ['(what this app forbids or always asks about stays so)'] : []),
           'Anything else it wants to do stops it and waits for you',
           `Tokens: at most ${perRun} each time, ${total} in all`,
         ]
       : []),
+    ...(record.state === 'paused' ? ['It is paused, and stays paused'] : []),
     // Before the person's own words: a card is capped, and what they did not say must be on it.
     ...(record.note ? ['Added by the assistant, NOT said by you:', quoteLines(record.note)] : []),
     ...(record.part ? ['For this part of what you said:', quoteLines(record.part)] : []),
@@ -643,6 +653,8 @@ export const makeSchedule = (
   const next = moved || before?.nextAt === undefined ? nextDue(when, s.now) : before.nextAt
   if (
     next === undefined &&
+    // One that came due or was missed keeps its time.
+    !(before && !moved) &&
     (when.kind === 'daily' || when.kind === 'every' || when.kind === 'once')
   )
     throw invalid('It would never come due.')
@@ -665,8 +677,10 @@ export const makeSchedule = (
     when,
     end,
     tools,
-    tokens: { ...s.tokens, spent: 0 },
-    state: 'active',
+    // A change neither resumes a paused one nor gives it its budget back.
+    tokens: { ...s.tokens, spent: before?.tokens.spent ?? 0 },
+    state: before?.state ?? 'active',
+    ...(before?.paused ? { paused: before.paused } : {}),
     createdAt: before?.createdAt ?? s.now,
     ...(next === undefined ? {} : { nextAt: next }),
     fired: before && end === before.end && !moved ? before.fired : 0,
@@ -751,7 +765,9 @@ export const readScheduleRecord = (value: unknown): ScheduleRecord | undefined =
       (isObject(running) &&
         isCount(running.at) &&
         isCount(running.tokens) &&
-        (running.task === undefined || isText(running.task, 256)))) &&
+        (running.task === undefined || isText(running.task, 256)) &&
+        (running.stop === undefined || running.stop === true))) &&
+    (value.approved === undefined || value.approved === true) &&
     (missed === undefined ||
       (isObject(missed) &&
         isCount(missed.count) &&

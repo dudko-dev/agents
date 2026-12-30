@@ -242,7 +242,10 @@
     `schedule-tools.ts` mounts the tools (`withPreflight`: the call is checked before the consent gate, may
     answer without a card or force a question). A security boundary: who began the turn
     (`personWords`, `person-turn.ts`, marked `foreign` in `tool-wrap.ts` by any tool call), and what a run may use
-    (`toolGrant`: only ever tightens). A new way text reaches a run must mark the turn foreign. A `guard:` test
+    (`toolGrant`: only ever tightens; `toolGrantApproved`, a person's yes to that list, answers only what the
+    mode alone would ask - `approval.ts`). A new way text reaches a run must mark the turn `foreign`, one that
+    brings earlier turns of the chat `earlier`. A change is made from the record as it is at the moment of
+    writing (inside `store.update`). A `guard:` test
     and a mutation check per guard: `tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
     (real runs, both packages). Dart and Rust have no schedules yet.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks

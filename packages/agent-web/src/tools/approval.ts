@@ -393,6 +393,8 @@ export interface ApprovalState {
   readonly mcpSkillGrants: McpSkillGrants
   /** A run's: the tools it may use without the person (`RunOptions.toolGrant`). */
   readonly grant?: ReadonlySet<string> | undefined
+  /** A run's: the person said yes to that grant (`RunOptions.toolGrantApproved`). */
+  readonly grantApproved?: boolean
 }
 
 /** The mode one call is judged by. */
@@ -455,11 +457,20 @@ export const gateToolCall = async (
     everyTime?: boolean
     /** What the call would change, for the card (with `everyTime`). */
     change?: ToolChangeView
+    /** Called when a person was asked about this call and said yes. */
+    approvedByPerson?: () => void
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
 ): Promise<void> => {
-  const { codeExecution, mcpSkills: acting, summarize, everyTime, ...shown } = call
+  const {
+    codeExecution,
+    mcpSkills: acting,
+    summarize,
+    everyTime,
+    approvedByPerson,
+    ...shown
+  } = call
   const beyondGrant = isBeyondGrant(state, call.toolName)
   const mode = approvalModeOf(state, call.readOnly)
   const permission = decideToolPermission({
@@ -474,6 +485,25 @@ export const gateToolCall = async (
     ...(beyondGrant ? { beyondGrant } : {}),
   })
   if (permission === 'allow') return
+  // The person said yes to this grant: what only the mode would ask is answered. A rule, a
+  // question asked every time and a mode that refuses still hold.
+  if (
+    permission === 'ask' &&
+    state.grantApproved === true &&
+    state.grant?.has(call.toolName) === true &&
+    // Autopilot would run it: nothing but the mode holds it.
+    decideToolPermission({
+      toolName: call.toolName,
+      readOnly: call.readOnly,
+      mode: 'autopilot',
+      rules: state.config.rules,
+      ...(codeExecution ? { codeExecution } : {}),
+      ...(acting?.length ? { mcpSkills: acting } : {}),
+      ...(everyTime ? { everyTime } : {}),
+    }) === 'allow'
+  ) {
+    return
+  }
   // Asked only because the run acts on an MCP server's skill: the request says which.
   const bySkill =
     Boolean(codeExecution && acting?.length) &&
@@ -532,8 +562,8 @@ export const gateToolCall = async (
     decision = normalizeDecision(
       await withDeadline(
         Promise.resolve(onRequest(req, { signal: asked.signal })),
-        // Nobody watches such a run: it stands still until the person comes back.
-        beyondGrant ? 0 : state.timeoutMs,
+        // Nobody may be watching a run with a grant: it stands still until the person comes.
+        state.grant !== undefined ? 0 : state.timeoutMs,
         signal,
       ),
     )
@@ -555,6 +585,7 @@ export const gateToolCall = async (
     automatic: false,
   })
   if (!decision.approved) throw new ToolDeniedError(decision.reason)
+  approvedByPerson?.()
 }
 
 /**
@@ -627,7 +658,7 @@ const askPerson = async (
     events.resolved({ id, name, approved: false, reason, automatic: true })
     return { approved: false, reason, by: 'no-handler' }
   }
-  // A site for a run nobody watches, by a tool it was not given: it waits as the call would.
+  // A site for a tool a run was not given is said to be beyond its grant, as the call would be.
   const beyondGrant = !call.skill && isBeyondGrant(state, name)
   const req: ToolApprovalRequest = { id, ...call, ...(beyondGrant ? { beyondGrant } : {}) }
   events.requested(req)
@@ -638,7 +669,8 @@ const askPerson = async (
     decision = normalizeDecision(
       await withDeadline(
         Promise.resolve(onRequest(req, { signal: asked.signal })),
-        beyondGrant ? 0 : state.timeoutMs,
+        // A run with a grant waits as long as its calls do.
+        state.grant !== undefined ? 0 : state.timeoutMs,
         signal,
       ),
     )

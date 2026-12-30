@@ -700,6 +700,10 @@ const runAgentLoopInner = async (
         Boolean(options.files?.length),
     },
     ...(toolGrant ? { toolGrant } : {}),
+    // The yes was to the grant given now, not to one a snapshot kept.
+    ...(resumed === undefined && options.toolGrantApproved === true
+      ? { toolGrantApproved: true }
+      : {}),
     strategy: runToolStrategy(ctx),
     discovered: [],
     activeSkills: [...(resumed?.activeSkills ?? [])],
@@ -964,6 +968,8 @@ const runAgentLoopInner = async (
   if (stored?.turns.length) {
     history = stored.turns
   }
+  // Earlier turns are in front of the model: their answers are not the person's words.
+  if (history?.length && state.turn) state.turn.earlier = true
   if (!resumed && history?.length && compaction.auto) {
     const r = await compactTurns(history)
     if (r.compacted) {

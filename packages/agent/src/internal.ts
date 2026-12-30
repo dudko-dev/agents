@@ -68,6 +68,7 @@ export interface IRunState {
   turn?: PersonTurn
   // IAgentRunOptions.toolGrant: a helper's is its caller's (approval.ts walks up).
   toolGrant?: ReadonlySet<string>
+  toolGrantApproved?: boolean
   strategy: EffectiveToolStrategy
   // Tools find_tools activated, oldest first (search strategy).
   discovered: string[]
