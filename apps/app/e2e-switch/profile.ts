@@ -222,13 +222,14 @@ const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voic
 
 /**
  * Added to Settings since the releases before the switch: to Providers a provider's row and a
- * button of a row, to MCP servers the built-in "App settings" card. Those builds do not have them,
- * so they are hidden where the screens of the two are compared.
+ * button of a row, to MCP servers the built-in "App settings" card, to Voice the conversation's
+ * settings. Those builds do not have them, so they are hidden where the screens of the two are
+ * compared.
  */
 const ADDED_SINCE = {
   rows: ['cloudflare-gateway'],
   buttons: ['Replace the key'],
-  cards: ['.awr-hostsettings'],
+  cards: ['.awr-hostsettings', '[data-testid="talk"]'],
 }
 
 /**
