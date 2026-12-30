@@ -647,6 +647,12 @@ const ca: Catalog = {
   'set.hostsFull': 'La llista és plena. Traieu un lloc per afegir-ne un altre.',
   'set.hostLast':
     'L’últim lloc es queda a la llista. Per no llegir cap lloc, desactiveu la lectura.',
+  'set.hostsAsk': 'Si cal un lloc que no és a la llista, l’assistent ho preguntarà al xat.',
+  'set.siteFromChat': 'afegit des del xat',
+  'set.siteListFull':
+    'La llista de llocs és plena, així que {host} no s’ha desat. De moment l’assistent el pot llegir, i més endavant ho tornarà a preguntar.',
+  'set.siteNotSaved':
+    'No s’ha pogut afegir {host} a la llista de llocs. De moment l’assistent el pot llegir, i més endavant ho tornarà a preguntar.',
   'set.ask': 'Preguntes per a vós',
   'set.askLead': 'L’assistent us pot demanar aclariments quan li falta alguna cosa.',
   'set.approvals': 'Aprovacions',

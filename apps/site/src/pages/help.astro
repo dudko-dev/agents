@@ -176,7 +176,10 @@ const SECTIONS: [id: string, title: string][] = [
           <strong>Approvals.</strong> By default the assistant runs tools that only read on its own
           and asks before anything that changes something. Such a request reads “The assistant
           wants to run …” with <strong>Allow once</strong>, <strong>Always allow</strong> and
-          <strong> Deny</strong>. Change the mode in the chat, or in Settings → Tools → Approvals.
+          <strong> Deny</strong>. Change the mode in the chat, or in Settings → Tools → Approvals. A
+          public site that is not on your list of sites is asked about in every mode: “The assistant
+          wants to read a site” with <strong>Once</strong>, <strong>Always</strong> (adds it to the
+          list) and <strong>No</strong>.
         </li>
         <li>
           <strong>Questions.</strong> When only you can decide, the assistant asks one short
@@ -297,7 +300,8 @@ const SECTIONS: [id: string, title: string][] = [
         <dt>Tools</dt>
         <dd>
           What the assistant can do by itself, each with a switch: <strong>Reading sites</strong>
-          (the sites on your list, or any), Run JavaScript, SQL tables, Files and
+          (the sites on your list, and another one when you allow it in the chat; or any), Run
+          JavaScript, SQL tables, Files and
           <strong> Questions to you</strong>; and <strong>Approvals</strong> - when to ask before an
           action.
         </dd>

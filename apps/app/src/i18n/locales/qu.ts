@@ -645,6 +645,12 @@ const qu: Catalog = {
   'set.hostsFull': 'Listaqa hunt’asqam. Huk sitiota hurquy hukta yapanaykipaq.',
   'set.hostLast':
     'Qhipa sitioqa listapim qhipan. Mana sitiokunata ñawinchananpaq, ñawinchayta wañuchiy.',
+  'set.hostsAsk': 'Listapi mana kaq sitio necesitakuqtinqa, yanapaqqa rimanakuypi tapunqa.',
+  'set.siteFromChat': 'rimanakuymanta yapasqa',
+  'set.siteListFull':
+    'Sitiokunap listanqa hunt’asqam, chayrayku {host} mana waqaychasqachu. Kunanpaqqa yanapaqqa ñawinchayta atin, qhipamanñataq hukmanta tapunqa.',
+  'set.siteNotSaved':
+    '{host} sitiokunap listanman mana yapayta atikurqanchu. Kunanpaqqa yanapaqqa ñawinchayta atin, qhipamanñataq hukmanta tapunqa.',
   'set.ask': 'Qampaq tapukuykuna',
   'set.askLead': 'Yanapaqqa imapas pisiptin tapusunkiman.',
   'set.approvals': 'Ari niykuna',

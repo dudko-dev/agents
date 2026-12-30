@@ -115,7 +115,7 @@ import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
 import { ChooseModelsNote, ModelsInUseCard } from './ui/ModelsInUseNote.tsx'
 import { useOnline } from './ui/use-online.ts'
 import type { ToolFeatures } from './agent/features.ts'
-import { egressHosts } from './agent/egress.ts'
+import { allowSite, egressHosts, keptChatSites } from './agent/egress.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
@@ -280,13 +280,33 @@ export const App = ({
     [settings.runJs, settings.runSql, settings.workspace],
   )
   const setFeatures = useCallback((patch: Partial<ToolFeatures>) => update(patch), [update])
-  // Settings → Tools: what `web_fetch` may read, and the switch. Only Settings writes them.
+  // Settings → Tools: what `web_fetch` may read, and the switch. Settings writes them, and
+  // "Always" on a site a chat asked about (`allowSite`).
   const readHosts = useMemo(
     () => (settings.egress ? egressHosts(settings.egressAllow) : undefined),
     [settings.egress, settings.egressAllow],
   )
   const setEgress = useCallback(
-    (patch: { egress?: boolean; egressAllow?: string }) => update(patch),
+    (patch: { egress?: boolean; egressAllow?: string }) =>
+      update((stored) => {
+        const next = patch.egressAllow
+        if (next === undefined || !stored.egressFromChat) return patch
+        const marks = keptChatSites(stored.egressFromChat, stored.egressAllow, next)
+        return { ...patch, egressFromChat: marks }
+      }),
+    [update],
+  )
+  /** "Always" on a site a chat asked about; why it was not saved, when it was not. */
+  const addAllowedSite = useCallback(
+    (host: string) => {
+      let refused: ReturnType<typeof allowSite>['refused']
+      update((stored) => {
+        const added = allowSite(stored, host)
+        refused = added.refused
+        return added.patch
+      })
+      return refused
+    },
     [update],
   )
   const setAskUser = useCallback((askUser: boolean) => update({ askUser }), [update])
@@ -1200,6 +1220,7 @@ export const App = ({
         subagents={settings.subagents}
         features={features}
         egress={readHosts}
+        onAllowSite={addAllowedSite}
         askUser={settings.askUser}
         localSearch={settings.localSearch}
         approvalMode={settings.approvalMode}
@@ -1414,6 +1435,7 @@ export const App = ({
             onFeatures={setFeatures}
             egress={settings.egress}
             egressAllow={settings.egressAllow}
+            egressFromChat={settings.egressFromChat}
             onEgress={setEgress}
             askUser={settings.askUser}
             onAskUser={setAskUser}

@@ -637,6 +637,12 @@ const sv: Catalog = {
   'set.hostsFull': 'Listan är full. Ta bort en webbplats för att lägga till en annan.',
   'set.hostLast':
     'Den sista webbplatsen stannar i listan. Stäng av läsningen om ingen webbplats ska läsas.',
+  'set.hostsAsk': 'Behövs en webbplats som inte finns i listan frågar assistenten i chatten.',
+  'set.siteFromChat': 'tillagd från chatten',
+  'set.siteListFull':
+    'Listan över webbplatser är full, så {host} sparades inte. Assistenten kan läsa den tills vidare och frågar igen senare.',
+  'set.siteNotSaved':
+    '{host} kunde inte läggas till i listan över webbplatser. Assistenten kan läsa den tills vidare och frågar igen senare.',
   'set.ask': 'Frågor till dig',
   'set.askLead': 'Assistenten kan fråga dig när den saknar något.',
   'set.approvals': 'Godkännanden',

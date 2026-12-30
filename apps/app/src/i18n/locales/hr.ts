@@ -641,6 +641,12 @@ const hr: Catalog = {
   'set.hostDuplicate': '{host} već je na popisu.',
   'set.hostsFull': 'Popis je pun. Uklonite neko mjesto da biste dodali drugo.',
   'set.hostLast': 'Posljednje mjesto ostaje na popisu. Da se ne čita nijedno, isključite čitanje.',
+  'set.hostsAsk': 'Ako zatreba web-mjesto koje nije na popisu, asistent će pitati u razgovoru.',
+  'set.siteFromChat': 'dodano iz razgovora',
+  'set.siteListFull':
+    'Popis web-mjesta je pun, pa {host} nije spremljen. Asistent ga zasad može čitati, a kasnije će ponovno pitati.',
+  'set.siteNotSaved':
+    '{host} nije bilo moguće dodati na popis web-mjesta. Asistent ga zasad može čitati, a kasnije će ponovno pitati.',
   'set.ask': 'Pitanja za vas',
   'set.askLead': 'Asistent vas može pitati kad mu nešto nedostaje.',
   'set.approvals': 'Odobrenja',

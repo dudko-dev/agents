@@ -619,6 +619,12 @@ const ht: Catalog = {
   'set.hostDuplicate': '{host} deja nan lis la.',
   'set.hostsFull': 'Lis la plen. Retire yon sit pou ajoute yon lòt.',
   'set.hostLast': 'Dènye sit la rete nan lis la. Pou pa li okenn sit, etenn lekti a.',
+  'set.hostsAsk': 'Si w bezwen yon sit ki pa nan lis la, asistan an ap mande nan chat la.',
+  'set.siteFromChat': 'ajoute apati chat la',
+  'set.siteListFull':
+    'Lis sit yo plen, kidonk {host} pa sove. Pou kounye a asistan an ka li l, epi l ap mande ankò pita.',
+  'set.siteNotSaved':
+    'Nou pa t ka ajoute {host} nan lis sit yo. Pou kounye a asistan an ka li l, epi l ap mande ankò pita.',
   'set.ask': 'Kesyon pou ou',
   'set.askLead': 'Asistan an ka mande ou lè yon bagay manke li.',
   'set.approvals': 'Apwobasyon',

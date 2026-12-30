@@ -626,6 +626,12 @@ const tr: Catalog = {
   'set.hostDuplicate': '{host} zaten listede.',
   'set.hostsFull': 'Liste dolu. Başka bir site eklemek için birini kaldırın.',
   'set.hostLast': 'Son site listede kalır. Hiçbir site okunmasın istiyorsanız okumayı kapatın.',
+  'set.hostsAsk': 'Listede olmayan bir site gerekirse asistan sohbette sorar.',
+  'set.siteFromChat': 'sohbetten eklendi',
+  'set.siteListFull':
+    'Site listesi dolu olduğu için {host} kaydedilmedi. Asistan şimdilik okuyabilir, daha sonra yeniden sorar.',
+  'set.siteNotSaved':
+    '{host} site listesine eklenemedi. Asistan şimdilik okuyabilir, daha sonra yeniden sorar.',
   'set.ask': 'Size sorular',
   'set.askLead': 'Asistan bir şey eksik kaldığında size sorabilir.',
   'set.approvals': 'Onaylar',

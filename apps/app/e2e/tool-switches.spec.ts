@@ -17,8 +17,8 @@ import { workspacePaths } from './saved.ts'
  * Settings → Tools: "Run JavaScript", "SQL tables", "Files", "Reading sites" and "Questions to
  * you", each ON by default. Off, the tool is in no request to the model (and the Files panel, its
  * button and the saving of attachments are gone with "Files"); on again, everything is back - and
- * the files were never deleted. `web_fetch` reads the listed sites and no other. "Approvals" is the
- * chat's consent mode, seen both ways.
+ * the files were never deleted. `web_fetch` reads the listed sites, and another one only on a yes
+ * (ask-site.spec.ts). "Approvals" is the chat's consent mode, seen both ways.
  * `TOOLS_RENDERS=<dir>` writes the Settings renders (1280 / 390 / 320 px, Standard and
  * Glass) and the chat with Files off.
  */
@@ -223,11 +223,18 @@ const openSettingsTab = async (page: Page, name: string) =>
 
 const back = (page: Page) => page.getByRole('button', { name: 'Back to the chat' }).click()
 
+/** "No" to the chat's question about a site off the list. */
+const refuseSite = (page: Page, host: string) =>
+  page
+    .locator(`.awr-approval--site[data-site="${host}"]`)
+    .getByRole('button', { name: 'No', exact: true })
+    .click()
+
 /** The system prompt of the executor's first call since `from`. */
 const executorSystem = (calls: GeminiCall[], from: number) =>
   calls.slice(from).find((c) => c.stage === 'executor')!.system
 
-test('"Reading sites": web_fetch reads a listed site and no other; the list by rows; "Any" is only chosen; off, no tool and no word of it', async ({
+test('"Reading sites": web_fetch reads a listed site, another only on a yes; the list by rows; "Any" is only chosen; off, no tool and no word of it', async ({
   page,
 }) => {
   const asked: string[] = []
@@ -244,12 +251,14 @@ test('"Reading sites": web_fetch reads a listed site and no other; the list by r
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await send(page, 'Read it.')
+  await ask(page, 'Read it.')
+  await refuseSite(page, 'other.example.com')
+  await answered(page)
 
   const executor = calls.filter((c) => c.stage === 'executor')
   expect(executor[0]!.tools).toContain('web_fetch')
   expect(executor[0]!.system).toContain(
-    'read a page or an API answer with web_fetch (https, only from these sites: en.wikipedia.org, api.github.com)',
+    'read a page or an API answer with web_fetch (https, from these sites without asking: en.wikipedia.org, api.github.com)',
   )
   expect(executor[0]!.system).not.toContain('You cannot browse the web')
   const answers = executor.at(-1)!.functionResponses.map((r) => JSON.stringify(r.response))
@@ -289,8 +298,13 @@ test('"Reading sites": web_fetch reads a listed site and no other; the list by r
   await expect(card.getByRole('radio', { name: 'Only allowed' })).toBeChecked()
   await back(page)
   let from = calls.length
-  await send(page, 'Again.')
-  expect(executorSystem(calls, from)).toContain('only from these sites: example.org')
+  await ask(page, 'Again.')
+  // Neither is on the list now: each is asked about.
+  await refuseSite(page, 'en.wikipedia.org')
+  await refuseSite(page, 'other.example.com')
+  await answered(page)
+  expect(executorSystem(calls, from)).toContain('from these sites without asking: example.org')
+  expect(asked).toEqual(['en.wikipedia.org'])
 
   // "Any": said with a warning, and the list comes back with "Only allowed" in the same visit.
   await openTools(page)

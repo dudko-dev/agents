@@ -645,6 +645,13 @@ const nl: Catalog = {
   'set.hostsFull': 'De lijst is vol. Verwijder een site om een andere toe te voegen.',
   'set.hostLast':
     'De laatste site blijft in de lijst. Zet lezen uit als er geen site gelezen mag worden.',
+  'set.hostsAsk':
+    'Is er een site nodig die niet in de lijst staat, dan vraagt de assistent het in de chat.',
+  'set.siteFromChat': 'toegevoegd vanuit de chat',
+  'set.siteListFull':
+    'De lijst met sites is vol, dus {host} is niet opgeslagen. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
+  'set.siteNotSaved':
+    '{host} kon niet aan de lijst met sites worden toegevoegd. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
   'set.ask': 'Vragen aan u',
   'set.askLead': 'De assistent kan bij u navragen wanneer hij iets mist.',
   'set.approvals': 'Bevestigingen',

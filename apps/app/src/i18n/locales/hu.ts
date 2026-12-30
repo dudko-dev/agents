@@ -643,6 +643,13 @@ const hu: Catalog = {
   'set.hostsFull': 'A lista megtelt. Távolítson el egy webhelyet, hogy másikat adhasson hozzá.',
   'set.hostLast':
     'Az utolsó webhely a listán marad. Ha egyet se olvasson, kapcsolja ki az olvasást.',
+  'set.hostsAsk':
+    'Ha a listán nem szereplő webhelyre van szükség, az asszisztens rákérdez a csevegésben.',
+  'set.siteFromChat': 'a csevegésből hozzáadva',
+  'set.siteListFull':
+    'A webhelyek listája megtelt, ezért a(z) {host} nem lett elmentve. Az asszisztens egyelőre olvashatja, később pedig újra rákérdez.',
+  'set.siteNotSaved':
+    'A(z) {host} nem volt hozzáadható a webhelyek listájához. Az asszisztens egyelőre olvashatja, később pedig újra rákérdez.',
   'set.ask': 'Kérdések Önhöz',
   'set.askLead': 'Az asszisztens rákérdezhet, ha valami hiányzik neki.',
   'set.approvals': 'Jóváhagyások',

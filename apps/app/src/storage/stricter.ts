@@ -112,6 +112,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   workspace: off,
   egress: off,
   egressAllow: readHosts,
+  // Which of them a chat added: a mark, no permission.
+  egressFromChat: null,
   selfSettings: off,
   selfSettingsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

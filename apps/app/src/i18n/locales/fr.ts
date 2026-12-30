@@ -657,6 +657,13 @@ const fr: Catalog = {
   'set.hostsFull': 'La liste est pleine. Retirez un site pour en ajouter un autre.',
   'set.hostLast':
     'Le dernier site reste dans la liste. Pour ne lire aucun site, désactivez la lecture.',
+  'set.hostsAsk':
+    'S’il faut un site absent de la liste, l’assistant le demandera dans la discussion.',
+  'set.siteFromChat': 'ajouté depuis la discussion',
+  'set.siteListFull':
+    'La liste des sites est pleine : {host} n’a pas été enregistré. L’assistant peut le lire pour le moment et le redemandera plus tard.',
+  'set.siteNotSaved':
+    'Impossible d’ajouter {host} à la liste des sites. L’assistant peut le lire pour le moment et le redemandera plus tard.',
   'set.ask': 'Questions pour vous',
   'set.askLead': 'L’assistant peut vous demander une précision quand il lui manque quelque chose.',
   'set.approvals': 'Confirmations',

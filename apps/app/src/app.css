@@ -1883,10 +1883,19 @@ button.inuse__head {
   min-height: 56px;
   border-top: 1px solid var(--c-border);
 }
-.sites__host {
+.sites__name {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
+  padding-block: 6px;
+}
+.sites__host {
   overflow-wrap: anywhere;
+}
+.sites__from {
+  color: var(--c-text-muted);
+  font-size: 0.8125rem;
 }
 .sites__row .btn {
   margin-inline-start: auto;

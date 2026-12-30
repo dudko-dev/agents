@@ -649,6 +649,12 @@ const pl: Catalog = {
   'set.hostsFull': 'Lista jest pełna. Usuń witrynę, aby dodać inną.',
   'set.hostLast':
     'Ostatnia witryna zostaje na liście. Aby nie czytać żadnych witryn, wyłącz czytanie.',
+  'set.hostsAsk': 'Gdy potrzebna będzie witryna spoza listy, asystent zapyta w czacie.',
+  'set.siteFromChat': 'dodane z czatu',
+  'set.siteListFull':
+    'Lista witryn jest pełna, więc {host} nie został zapisany. Na razie asystent może go czytać, a później zapyta ponownie.',
+  'set.siteNotSaved':
+    'Nie udało się dodać {host} do listy witryn. Na razie asystent może go czytać, a później zapyta ponownie.',
   'set.ask': 'Pytania do Ciebie',
   'set.askLead': 'Asystent może dopytać, gdy czegoś mu brakuje.',
   'set.approvals': 'Zatwierdzanie',

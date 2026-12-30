@@ -649,6 +649,12 @@ const it: Catalog = {
   'set.hostsFull': 'L’elenco è pieno. Rimuovete un sito per aggiungerne un altro.',
   'set.hostLast':
     'L’ultimo sito resta nell’elenco. Per non leggere nessun sito, disattivate la lettura.',
+  'set.hostsAsk': 'Se serve un sito che non è nell’elenco, l’assistente lo chiede nella chat.',
+  'set.siteFromChat': 'aggiunto dalla chat',
+  'set.siteListFull':
+    'L’elenco dei siti è pieno, quindi {host} non è stato salvato. Per ora l’assistente può leggerlo, più avanti lo chiederà di nuovo.',
+  'set.siteNotSaved':
+    'Non è stato possibile aggiungere {host} all’elenco dei siti. Per ora l’assistente può leggerlo, più avanti lo chiederà di nuovo.',
   'set.ask': 'Domande per voi',
   'set.askLead': 'L’assistente può chiedervi un chiarimento quando gli manca qualcosa.',
   'set.approvals': 'Conferme',
