@@ -467,6 +467,16 @@ test('digest: a change that failed is made good by the same arguments only', asy
     'failed-calls',
   ])
   assert.deepEqual((await after({ to: ['a', 'b'] }, { to: ['b', 'a'] }))?.trouble, ['failed-calls'])
+  // Numbers: the same one written in another way, and large ones that differ.
+  assert.equal((await after({ n: -3 }, { n: -3.0 }))?.trouble, undefined)
+  assert.equal((await after({ n: 1e19 }, { n: 1e19 }))?.trouble, undefined)
+  for (const [a, b] of [
+    [1e19, 2e19],
+    [-1e19, -2e19],
+    [2 ** 63, 1e19],
+    [1, 1.5],
+  ])
+    assert.deepEqual((await after({ n: a }, { n: b }))?.trouble, ['failed-calls'])
   // Arguments that are not known are other arguments.
   assert.deepEqual((await after(undefined, undefined))?.trouble, ['failed-calls'])
 })
