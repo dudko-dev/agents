@@ -399,7 +399,7 @@ const main = (argv) => {
         `${push ? ', pushed' : ''}. Next:`,
       ...(push ? [] : [`  git push -u ${remote} ${result.branch}`]),
       `  gh api -X POST 'repos/{owner}/{repo}/pulls' -f title='<title>' -f head=${result.branch} \\`,
-      `    -f base=${defaultBranch} -F draft=true -F body=@body.md`,
+      `    -f base=${defaultBranch} -F draft=false -F body=@body.md`,
     ].join('\n'),
   )
   return 0

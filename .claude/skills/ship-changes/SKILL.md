@@ -10,7 +10,8 @@ one task:       feature branch ────────────────�
 several tasks:  feature branches 1..N ──> batch/<name> ──> main ──> site, releases
 ```
 
-- A feature pull request gets the **light** CI run: a quick answer to "is it broken".
+- A draft gets the **gate** only: runners are shared by everybody. A pull request that is ready for
+  review gets the **light** CI run: a quick answer to "is it broken".
 - Every pull request run goes in two stages: the gate (typecheck, format, build, unit tests of what
   changed), and the rest only when the gate is green. At the light level the first job that fails after it cancels
   the run; a full run goes to its end and shows every failure.
@@ -31,6 +32,9 @@ What each level and stage runs is in [CONTRIBUTING.md](../../../CONTRIBUTING.md)
 | A change to CI itself | Single, before the batch: the batch then runs on the new rules |
 | A release (version bumps) | Single, after what it releases is in `main` |
 
+Before a release of the Flutter app or its packages, run `flutter-platforms.yml` by hand on `main` and
+wait for it to be green: a merge does not build iOS and macOS (CONTRIBUTING.md, "CI").
+
 Do not hold a ready pull request to fill a batch: if no other one will be reviewed within the
 hour, it goes in alone.
 
@@ -41,7 +45,8 @@ hour, it goes in alone.
    commit.
 3. Review the diff. A finding is fixed on the same branch. What a person sees is looked at in the
    sizes and states of [docs/layout-checks.md](../../../docs/layout-checks.md).
-4. Add the label `full-ci` and watch it (below). A change of only `.md` files needs no full run.
+4. Add the label `full-ci`, mark it ready for review (that starts the full run; a draft gets none)
+   and watch it (below). A change of only `.md` files needs no full run.
 5. Green (the check `CI result`): **Squash and merge**, with the head commit that was reviewed.
 6. After the merge: delete the branch, check that the site was redeployed if the change touches it.
 
@@ -50,7 +55,8 @@ hour, it goes in alone.
 1. **Split.** One task, one branch, one draft pull request, one worktree per executor. Tasks that
    change the same files go to one executor, or one is stacked on the other (say so in its body).
    Executors never merge.
-2. **Feature pull requests** get the light run only: no `full-ci` label on them.
+2. **Feature pull requests** get the light run only: no `full-ci` label on them. Each is marked
+   ready for review when it is done, not before: without its green light run the batch refuses it.
 3. **Review** each one and write down the head commit that was reviewed. An executor does not push
    after that; a later fix is a new pull request.
 4. **Build the batch** from a fresh `main`, a stacked pull request after its parent:
@@ -63,7 +69,7 @@ hour, it goes in alone.
    other (a test that names a line another one changed, a generated file), and pushes the branch
    only when the gate is green; else it names what failed. The gate leaves out the Flutter tests
    and the browsers, so the script refuses a pull request whose `CI result` is not green at that
-   very commit: a cancelled or missing run is not a pass. Then open one draft pull request with
+   very commit: a cancelled or missing run is not a pass. Then open one pull request (not a draft) with
    the body it printed (the command is printed too).
 5. **Watch** it (below).
 6. Green: **Rebase and merge**, so each task stays its own commit. Never squash a batch.
