@@ -186,7 +186,7 @@ avoided goes in the README.
   `Agent.decide` on the device, null on a server). Their
   TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
   `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
-  `controller_voice` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
+  `controller_voice`, `controller_voice_lanes` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
   scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: a run of
   another tab, a core with no mode per run. A follow-up of a run that asked about its writes asks
   too, shown or not (the web's shown one only while a view still holds the chat). Not tried with a real

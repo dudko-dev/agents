@@ -1,7 +1,8 @@
 // What a voice conversation needs of the controller, over a real core with a scripted model: runs
 // that ask about writes while somebody answers them, exchanges no run made (transcript and memory),
-// an answer shown as far as it was said. agent-web-ui's `tests/controller-voice.test.ts`; its
-// `forgetSession` and "core without a mode per run" cases have no counterpart here.
+// an answer shown as far as it was said. agent-web-ui's `tests/controller-voice.test.ts`: its
+// "lanes" and `forgetSession` cases are in `controller_voice_lanes_test.dart`; "a core without a
+// mode per run" has no counterpart here.
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart'
