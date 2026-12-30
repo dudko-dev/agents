@@ -82,7 +82,7 @@ test('while held, a run of an autopilot chat asks about its writes; the chat’s
   const note = noting()
   const { c } = make(note)
   await ready(c)
-  const release = c.askAboutWrites()
+  const release = c.askAboutWrites()!
   void c.run('note it')
   await asked(c)
   assert.equal(c.getSnapshot().pendingApprovals[0]?.name, 'save_note')
@@ -104,8 +104,8 @@ test('two holds: released one, the other still asks', async () => {
   const note = noting()
   const { c } = make(note)
   await ready(c)
-  const first = c.askAboutWrites()
-  const second = c.askAboutWrites()
+  const first = c.askAboutWrites()!
+  const second = c.askAboutWrites()!
   first()
   first()
   void c.run('note it')

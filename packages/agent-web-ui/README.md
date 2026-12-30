@@ -742,8 +742,9 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   runs started during the conversation (a run already going keeps its mode); `ask-all` and
   `read-only` ask as ever. It needs a core newer than 1.12.0: an older one starts no run on an
   `autopilot` chat.
-- **With an agent on a server** (`createRemoteAgentController`) the server's policy decides what
-  asks: the conversation only answers the requests the server raises, and cannot make it ask.
+- **With an agent on a server** (`createRemoteAgentController`) autopilot is off: the server's
+  policy raised the request, so it is a question for a person, and the conversation cannot make
+  the server ask about more.
 - **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared,
   or another conversation of the page. A run under way goes on in the chat.
 

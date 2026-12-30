@@ -430,8 +430,10 @@ export interface AgentController extends AgentControllerActions {
    * chat's mode is `'autopilot'` (a stricter mode stays as it is): for a view that answers the
    * requests itself, a voice conversation. `approvalMode` does not change. Returns the release.
    * A core without a mode per run (`RunOptions.toolApprovalMode`) refuses such a run.
+   * `undefined`: this controller cannot be made to ask (an agent on a server, whose policy
+   * raises the requests), so the view does not decide any by itself.
    */
-  askAboutWrites: () => () => void
+  askAboutWrites: () => (() => void) | undefined
   /**
    * An exchange no run made (a live voice model answered by itself): added to the transcript and
    * to the agent's memory of the conversation, so the next run knows of it. It waits for whatever
