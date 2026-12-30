@@ -184,7 +184,8 @@ export interface ICompactionConfig {
   contextWindowTokens?: number
   // Compact when the estimated context - the fixed prompt (system, tool
   // definitions, skills), the history and the run's trace together - exceeds
-  // this. Default: thresholdRatio of the window.
+  // this. Default: thresholdRatio of the window, or less where the next answer
+  // would not fit after it (compactionThresholdTokens).
   thresholdTokens?: number
   // The same threshold as a share of the window, 0 < ratio <= 1 (default
   // 0.85). thresholdTokens wins when both are set.
@@ -193,7 +194,8 @@ export interface ICompactionConfig {
   keepRecentTurns?: number
   // Trace steps kept verbatim (default 3).
   keepRecentSteps?: number
-  // Output cap of a summary call (default 1024).
+  // Output cap of a summary call (default 1024; none for a model that reasons,
+  // whose thoughts count against it).
   summaryMaxTokens?: number
   // Per tool result the MODEL sees (default 20_000; 0 = unlimited). The raw
   // output still lands in the trace and the events.
@@ -1104,6 +1106,8 @@ type AgentEventBody =
       scope: 'history' | 'trace' | 'tool-results'
       beforeTokens: number
       afterTokens: number
+      // No summary could be written: the older part was shortened without one.
+      fallback?: true
     }
   // `server`: the MCP server the skill came from (a skill served with `skills: true`).
   | { type: 'skill.activated'; name: string; by: 'plan' | 'tool'; server?: string }

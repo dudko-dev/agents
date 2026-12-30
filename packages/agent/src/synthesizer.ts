@@ -6,7 +6,7 @@ import {
   stageCallOptions,
   stageOutputCap,
 } from './call-options.ts'
-import type { IAgentInternalContext } from './internal.ts'
+import { traceViewOf, type IAgentInternalContext } from './internal.ts'
 import { modelCallReplayed } from './journal.ts'
 import { resolveLimits } from './limits.ts'
 import { buildSynthesizerUserPrompt, composeSynthesizerSystem } from './prompts.ts'
@@ -84,9 +84,7 @@ const streamOnce = async (
       ...(ctx.sandbox ? { sandbox: ctx.sandbox } : {}),
     }),
   )
-  const view = ctx.run
-    ? { summary: ctx.run.traceSummary, upTo: ctx.run.traceSummaryUpTo }
-    : undefined
+  const view = ctx.run ? traceViewOf(ctx.run) : undefined
   const emitThoughts = stageEmitsThoughts(ctx.config, 'synthesizer')
   const result = streamText({
     model: stageModel(ctx, 'synthesizer', ctx.synthesizerModel),

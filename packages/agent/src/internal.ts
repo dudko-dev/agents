@@ -77,6 +77,8 @@ export interface IRunState {
   // Running summary of trace[0, traceSummaryUpTo).
   traceSummary?: string
   traceSummaryUpTo: number
+  // Without a summary the older steps are shortened for this run's calls alone, never saved.
+  traceShortened?: { summary: string; upTo: number }
   // What the user said while the run was going (RunControl.send), oldest first, and whether
   // the replanner has weighed each. Reconciled ones always precede the unreconciled ones.
   userUpdates: { text: string; reconciled: boolean }[]
@@ -104,6 +106,10 @@ export interface IRunState {
   // of a subagent below it - waits for a person (a tool approval, an MCP elicitation).
   clock?: IWaitClock
 }
+
+/** The trace as this run's calls are shown it: the shortened view while there is one. */
+export const traceViewOf = (run: IRunState): { summary: string | undefined; upTo: number } =>
+  run.traceShortened ?? { summary: run.traceSummary, upTo: run.traceSummaryUpTo }
 
 // The executor models by tier, when config.executorTiers is on. `standard` is always there (it
 // is ctx.executorModel).
