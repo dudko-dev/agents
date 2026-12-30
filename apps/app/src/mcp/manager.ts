@@ -22,6 +22,7 @@ import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './
 import {
   clearPending,
   hostedOAuthReturn,
+  signInFinished,
   takeOAuthReturn,
   writePending,
   type OAuthReturn,
@@ -306,7 +307,7 @@ export class McpManager {
       this.followOtherTabs()
       this.retryWhenBack()
       const back = takeOAuthReturn()
-      if (back) await this.finishSignIn(back)
+      if (back) await this.finishSignIn(back).finally(signInFinished)
       await Promise.all(
         this.records
           .filter((r) => r.enabled && r.id !== back?.serverId)

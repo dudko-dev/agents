@@ -52,11 +52,12 @@ export type Strategy = 'navigate' | 'network-first' | 'cache-first' | 'pass'
  * How a request is answered.
  * - `pass`: not ours - another origin (every model provider, AI Gateway), another path of the
  *   site (`/demo/`, `/mcp/`, the docs), or not a GET. The worker does not touch it at all.
- * - `navigate`: a page of the app. The network's answer is passed through and never stored; offline
- *   it is the app shell - the scope's page as installed, whatever the URL's query.
+ * - `navigate`: a page of the app. The network's answer is passed through and never stored;
+ *   offline, or when it takes too long (`networkOrKept`), it is the app shell - the scope's page as
+ *   installed, whatever the URL's query.
  * - `cache-first`: a file under `<scope>assets/`, whose name carries its content hash.
- * - `network-first`: the other files of the app (manifest, icons): from the network, else as
- *   installed. Not stored at run time either.
+ * - `network-first`: the other files of the app (manifest, icons): from the network, else - or when
+ *   it takes too long - as installed. Not stored at run time either.
  */
 export const strategyFor = (
   url: URL,
@@ -71,6 +72,40 @@ export const strategyFor = (
   if (mode === 'navigate') return 'navigate'
   if (url.pathname.startsWith(`${scope}assets/`)) return 'cache-first'
   return 'network-first'
+}
+
+/** How long the network is waited for before the installed copy of a page or file is answered. */
+export const NETWORK_WAIT_MS = 4000
+
+/**
+ * The network's answer; the installed copy when the network fails, or does not answer within
+ * `waitMs` (a connection that is up but dead must not leave the installed app blank). With no copy
+ * the network is waited for as long as it takes. What it brings after the copy was given is
+ * dropped.
+ */
+export const networkOrKept = async <R extends { body?: { cancel(): Promise<unknown> } | null }>(
+  network: Promise<R>,
+  kept: () => Promise<R | undefined>,
+  waitMs = NETWORK_WAIT_MS,
+): Promise<R> => {
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const first = await Promise.race([
+    network.then(
+      (response) => ({ response }),
+      () => ({ response: undefined }),
+    ),
+    new Promise<undefined>((resolve) => (limit = setTimeout(() => resolve(undefined), waitMs))),
+  ])
+  clearTimeout(limit)
+  if (first?.response) return first.response
+  const copy = await kept()
+  // Without one: the answer, or the failure, as it comes.
+  if (!copy) return network
+  network.then(
+    (late) => void late.body?.cancel().catch(() => {}),
+    () => {},
+  )
+  return copy
 }
 
 // STORAGE.shellCache (src/storage.ts), written out: the worker is one classic script and imports

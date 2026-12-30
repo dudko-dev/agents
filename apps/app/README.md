@@ -80,7 +80,10 @@ a model of your own - and ask.
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
-- **Installable** (PWA): opens offline (answers need the network), in 33 languages.
+- **Installable** (PWA): opens offline (answers need the network), in 33 languages - also on a
+  connection that is up but does not answer. A new version is taken by itself; while something
+  would be lost by it (an answer being written, a draft, a typed field, a recording, a download) it
+  says "A new version of the app is ready" and waits, or goes on **Reload**.
 - **Terms and support**: the start screen and Settings → App and data say what the app is (free,
   open source, provided as is, with no warranty) and link the site's
   [terms of use](https://agent.dudko.dev/terms/) and how to

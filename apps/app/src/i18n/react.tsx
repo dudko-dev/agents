@@ -47,26 +47,44 @@ const applyDocumentLanguage = (locale: Locale) => {
   document.documentElement.lang = locale
 }
 
+/** The language shown: its catalog and the chat's labels (`loadChatLabels`), loaded. */
+interface Words {
+  language: 'auto' | Locale
+  locale: Locale
+  catalog: Catalog
+  chat: AgentLabelsOverride
+}
+
 export const I18nProvider = ({
   initial,
   onLanguage,
   followLanguage,
   children,
 }: {
-  initial: {
-    language: 'auto' | Locale
-    locale: Locale
-    catalog: Catalog
-    /** The chat's labels in `locale` (`loadChatLabels`). */
-    chat: AgentLabelsOverride
-  }
+  /** `late`: the language chosen, where it was not there in time and `initial` is English. */
+  initial: Words & { late?: Promise<Words> }
   /** The person chose a language here: kept. */
   onLanguage: (language: 'auto' | Locale) => void
   /** The language chosen in another tab, as it changes: shown here too (and not kept again). */
   followLanguage?: (apply: (language: 'auto' | Locale) => void) => () => void
   children: ReactNode
 }) => {
-  const [state, setState] = useState(initial)
+  const [state, setState] = useState<Words>(initial)
+  useEffect(() => {
+    let live = true
+    void initial.late?.then((words) => {
+      if (!live) return
+      // Not over a language picked while it was on its way.
+      setState((now) => {
+        if (now !== initial) return now
+        applyDocumentLanguage(words.locale)
+        return words
+      })
+    })
+    return () => {
+      live = false
+    }
+  }, [initial])
   const detected = useMemo(browserLocale, [])
   const t = useMemo(() => {
     const translate = createTranslator(state.locale, state.catalog, en)
