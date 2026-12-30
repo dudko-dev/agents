@@ -1,3 +1,4 @@
+import { asSchema, jsonSchema } from 'ai'
 import { z } from 'zod'
 import { defineTool } from './define.js'
 import { markReadOnly, withCallConsent, type CallConsent } from './approval.js'
@@ -12,6 +13,8 @@ import {
   siteDescription,
   siteKeyNames,
   siteMethodOf,
+  asksToWrite,
+  SITE_READ_ONLY,
   siteSecrets,
   siteWriteGrant,
   type IEgressSiteHeaders,
@@ -1061,6 +1064,27 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
       .optional()
       .describe(`Cap on the returned text (default ${DEFAULT_MAX_CHARS})`),
   }
+  // A tool that only reads: what the providers are sent is the schema of `shape` alone, but a
+  // parsed call keeps a `method` or a `body` sent all the same, so that it can be refused.
+  // Dropped, a write would be made as a read and look done.
+  const offered = asSchema(z.object(shape))
+  const parsed = z.object({
+    ...shape,
+    method: z.unknown().optional(),
+    body: z.unknown().optional(),
+  })
+  const reading = Object.assign(
+    jsonSchema<z.infer<typeof parsed>>(() => offered.jsonSchema, {
+      validate: async (value) => {
+        const result = await parsed.safeParseAsync(value)
+        return result.success
+          ? { success: true, value: result.data }
+          : { success: false, error: result.error }
+      },
+    }),
+    // For the prompted path, which validates with this.
+    { safeParse: (value: unknown) => parsed.safeParse(value) },
+  )
   const t = defineTool({
     description:
       (writable
@@ -1088,7 +1112,7 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
             .optional()
             .describe('What the body is (default json)'),
         })
-      : z.object(shape),
+      : reading,
     promptHint: writable
       ? '{ url: string, maxChars?: number, method?: "GET"|"POST"|"PUT"|"PATCH"|"DELETE", body?: string, contentType?: "json"|"text"|"form" }'
       : '{ url: string, maxChars?: number }',
@@ -1101,6 +1125,7 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
         // Without a site to write to, the tool only reads, whatever the input holds.
         const writing = writable && siteMethodOf(input) !== 'GET'
         let res: Response
+        if (!writable && asksToWrite(input)) throw new EgressError('bad-method', SITE_READ_ONLY)
         if (writing) {
           const { plan, url: address } = writeOf(input)
           res = await doFetch(address.href, {
@@ -1179,12 +1204,16 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
     },
   })
   markReadOnly(t, !writable && policy.allow.length > 0)
-  if (writable) withCallConsent(t, consentOf)
+  // A refused call changes nothing and is not one to ask about.
+  withCallConsent(
+    t,
+    writable ? consentOf : (input) => (asksToWrite(input) ? { readOnly: true, refused: true } : {}),
+  )
   if (!asking) return t
   return withSiteConsent(t, {
     question: (input) => {
       // A write is never a question about a site: only a site set up for it is written to.
-      if (writable && siteMethodOf(input) !== 'GET') return undefined
+      if (writable ? siteMethodOf(input) !== 'GET' : asksToWrite(input)) return undefined
       const site = siteToAsk((input as { url?: unknown } | undefined)?.url, policy)
       return site && !allowed.has(site.host) ? site : undefined
     },

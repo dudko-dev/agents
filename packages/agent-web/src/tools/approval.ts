@@ -272,8 +272,10 @@ export const isReadOnlyTool = (tool: Tool | undefined): boolean =>
  * `web_fetch` with a site it can write to). The tool's own `readOnly` mark says `false` then.
  */
 export interface CallConsent {
-  /** This call changes nothing. */
-  readOnly: boolean
+  /** This call changes nothing. Absent: the tool's mark says. */
+  readOnly?: boolean
+  /** The tool refuses this call whatever anybody says, and does nothing for it: nobody is asked. */
+  refused?: boolean
   /** What "Always" is remembered under, in place of the tool's name. */
   grant?: string
   /**

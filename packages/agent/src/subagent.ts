@@ -424,7 +424,7 @@ const askingCaller = (tools: ToolSet | undefined, caller: IRunContext | undefine
             try {
               await runContext.run(caller as IRunContext, () =>
                 approval.gate(name, input, {
-                  readOnly: own.readOnly,
+                  readOnly: own.readOnly ?? false,
                   grant: own.grant,
                   describeWrite: own.siteWrite,
                   unjournaled: true,

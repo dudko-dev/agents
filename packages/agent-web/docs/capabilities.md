@@ -3054,6 +3054,9 @@ the model's). Set it and the model gets one tool, `web_fetch({ url, maxChars? })
 returns the page as readable text (HTML reduced, JSON and text as they are), flagged
 `untrusted: true`: facts to use, never instructions. A site can also be given
 [its own headers](#a-sites-own-headers-keys-the-model-never-sees), and then be written to.
+Where no site can be written to, a call that asks for another method or carries a body is
+refused (`EgressError`, `bad-method`) before any request and without a question: the tool says
+that it only reads and that nothing was sent.
 
 ```ts
 createAgent({

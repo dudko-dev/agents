@@ -596,7 +596,10 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
         })
-        if (permission === 'allow' || site?.covered) return run()
+        // A call the tool refuses anyway is left to it: a question about it would promise it.
+        if (permission === 'allow' || site?.covered || (permission === 'ask' && own?.refused)) {
+          return run()
+        }
         return gate(
           name,
           input,
