@@ -15,6 +15,9 @@ class FakeTransport implements VoiceTransport {
   Future<void> Function() opening = () async {};
   void Function()? onClose;
   final calls = <String>[];
+
+  /// `interrupt` and `hold` throw it.
+  Object? broken;
   late VoiceTransportHandlers on;
   Completer<SpokenText>? _saying;
 
@@ -56,9 +59,17 @@ class FakeTransport implements VoiceTransport {
   }
 
   @override
-  void hold(bool on) => calls.add('hold $on');
+  void hold(bool on) {
+    calls.add('hold $on');
+    if (broken case final error?) throw error;
+  }
+
   @override
-  void interrupt() => calls.add('interrupt');
+  void interrupt() {
+    calls.add('interrupt');
+    if (broken case final error?) throw error;
+  }
+
   @override
   void sendFunctionResult(String id, Object? output) => calls.add('result $id $output');
 }
@@ -637,5 +648,18 @@ void main() {
     expect(h.calls, isNot(contains('say Too late.')));
     expect(h.types, isNot(contains('function-call')));
     h.session.stop();
+  });
+
+  test('guard: a sound that cannot be stopped keeps no microphone past the limit', () async {
+    final h = Harness(maxDurationMs: 1000);
+    await h.session.start();
+    final report = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = report);
+    h.transport.broken = StateError('no sound');
+    await h.clock.advance(1000);
+    FlutterError.onError = report;
+    expect(h.now.microphone, VoiceMicrophone.off);
+    expect(h.calls.last, 'close');
   });
 }

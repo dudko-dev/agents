@@ -4,7 +4,7 @@
 // `forgetSession` and "core without a mode per run" cases have no counterpart here.
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show ToolApprovalMode;
+import 'package:dudko_agent/dudko_agent.dart' show AgentConfig, MemoryStore, ToolApprovalMode;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' hide Json;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -269,5 +269,28 @@ void main() {
     expect(chat.record(user: 'hi'), isFalse);
     expect(() => chat.showSpoken('m', 'x'), returnsNormally);
     chat.dispose();
+  });
+
+  test('guard: a goal left while the page context is read stays its own chat’s', () async {
+    final memory = MemoryStore();
+    final chat = LocalAgentController(
+      AgentConfig(model: scripted(), memory: memory, sessionId: 'first'),
+      pageContextOptions: PageContextOptions(extra: () => {'screen': 'Orders'}),
+    );
+    await until(() => chat.value.isReady, 'the agent');
+    final run = chat.run('the secret of the first');
+    chat.loadChat('other', messages: const []);
+    expect(await run, isNull);
+    await _turns();
+    for (final session in ['first', 'other']) {
+      expect(await memory.load(session), isEmpty, reason: session);
+    }
+    chat.loadChat('first', messages: const []);
+    expect(chat.value.undelivered, ['the secret of the first']);
+    // With the chat closed meanwhile, nothing begins.
+    final last = chat.run('never');
+    chat.dispose();
+    expect(await last, isNull);
+    expect(await memory.load('first'), isEmpty);
   });
 }

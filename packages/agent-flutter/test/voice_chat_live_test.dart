@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show AgentController;
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/gemini_live.dart' hide Json;
@@ -774,5 +775,21 @@ void main() {
       expect(h.now.saying, x.said, reason: '$x');
       h.voice.dispose();
     }
+  });
+
+  test('guard: the end lets go of the host’s sound, also of one that is broken', () async {
+    final c = await TestChat.open();
+    final h = await _Live.open(c);
+    h.socket.speak('A long story.', 3000);
+    await h.flush(200);
+    final report = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = report);
+    h.live.lostClock = StateError('no clock');
+    h.voice.stop();
+    await h.flush();
+    FlutterError.onError = report;
+    expect(h.live.closed, 1);
+    expect(h.now.session.microphone, VoiceMicrophone.off);
   });
 }

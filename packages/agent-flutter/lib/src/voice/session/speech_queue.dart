@@ -213,7 +213,7 @@ class SpeechQueue {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _unlocked?.stop().ignore();
+    if (_unlocked case final player?) Future.sync(player.stop).ignore();
     _unlocked = null;
     final dropped = _waiting;
     _waiting = [];

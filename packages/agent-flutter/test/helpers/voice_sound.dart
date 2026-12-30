@@ -28,6 +28,9 @@ class FakeMic extends VoiceActivityDetector {
   /// The detector's start, or a recording's, fails with it.
   Object? refuse;
   Object? failRecord;
+
+  /// The detector's stop throws it.
+  Object? failStop;
   Future<void> Function() starting = () async {};
   Future<void> stopping = Future.value();
 
@@ -59,6 +62,7 @@ class FakeMic extends VoiceActivityDetector {
   void stop() {
     stops++;
     _onFrame = null;
+    if (failStop case final error?) throw error;
   }
 
   void frame(VoiceFrame f) => _onFrame?.call(f);
@@ -114,6 +118,9 @@ class FakeSound {
   /// Sentences end by themselves.
   var auto = false;
   final players = <FakePlayer>[];
+
+  /// A player's stop throws it.
+  Object? refuse;
 
   /// What plays now, and how far it is.
   FakePlayer? now;
@@ -176,8 +183,10 @@ class FakePlayer extends PositionedAudioPlayer {
   @override
   Future<void> resume() async {}
   @override
-  Future<void> stop() async {
+  Future<void> stop() {
     playing = false;
     if (_sound.now == this) _sound.now = null;
+    if (_sound.refuse case final error?) throw error;
+    return Future.value();
   }
 }

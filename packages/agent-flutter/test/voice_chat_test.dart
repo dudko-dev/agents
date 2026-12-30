@@ -880,4 +880,16 @@ void main() {
       expect(h.mic.recording, 0);
     });
   });
+
+  test('a level that is no number stops nothing', () async {
+    final chat = NotingChat({'isReady': true});
+    addTearDown(chat.dispose);
+    final h = Chained(chat, listenFor: VoiceListenFor.everything);
+    await h.voice.start();
+    for (final level in [double.nan, double.infinity]) {
+      await h.clock.advance(1000);
+      h.mic.frame(VoiceFrame(speech: false, ms: 20, level: level));
+      expect(h.now.level, 0);
+    }
+  });
 }

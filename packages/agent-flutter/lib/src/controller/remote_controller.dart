@@ -658,13 +658,7 @@ class RemoteAgentController extends AgentController {
     }
     final text = goal.trim().isNotEmpty ? goal : (label ?? '');
     if (text.trim().isEmpty) return null;
-    // What the person is looking at (the message's `context`; the gateway keeps only the keys
-    // its operator allows). Read before anything is shown, as the web's controller does.
     final view = _view;
-    final got = pageContextFor(context);
-    final pageCtx = got is Future ? await got : got;
-    // New chat, or another one, while it was read: the words were for the chat that went.
-    if (disposed || view != _view || state['status'] == 'running') return null;
     final id = _newId();
     final shown = (label?.trim().isNotEmpty ?? false) ? label! : text;
     apply(const StatusAction('running'));
@@ -674,10 +668,16 @@ class RemoteAgentController extends AgentController {
     final ended = Completer<ChatRunResult?>();
     _runs[id] = ended;
     try {
-      // Not before the caller has the word back: after a [reset] made right away, the words were
-      // for the chat that went, and nothing is sent.
+      // What the person is looking at (the message's `context`; the gateway keeps only the keys
+      // its operator allows). The turn is shown as under way while it is read.
+      final got = pageContextFor(context);
+      final pageCtx = got is Future ? await got : got;
+      // Not before the caller has the word back.
       await Future<void>.value();
-      if (view == _view) await _sendMessage(id, text, pageCtx);
+      // Another chat, or a stop (it gave the words back), meanwhile: nothing is sent.
+      if (!disposed && view == _view && _waiting.any((w) => w.id == id)) {
+        await _sendMessage(id, text, pageCtx);
+      }
     } catch (err) {
       // No longer waiting here: the chat went, a turn took the words, or they were given back
       // already (Stop, a lost session).

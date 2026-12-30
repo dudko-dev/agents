@@ -449,8 +449,9 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
     if (_run != r || r.closing != null) return;
     r.closing = reason;
     r.approvals.close();
-    transport.interrupt();
-    transport.hold(false);
+    // The session ends whatever the sound does.
+    _safely(transport.interrupt);
+    _safely(() => transport.hold(false));
     Future<SpokenText>? goodbye;
     var open = true;
     _emit(

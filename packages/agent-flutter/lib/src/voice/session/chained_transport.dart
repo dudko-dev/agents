@@ -145,16 +145,21 @@ class ChainedTransport extends VoiceTransport {
     try {
       await mine.open();
     } catch (_) {
-      mine.close();
       if (_session == mine) _session = null;
+      try {
+        mine.close();
+      } catch (_) {
+        // The failure to open is what is told.
+      }
       rethrow;
     }
   }
 
   @override
   void close() {
-    _session?.close();
+    final old = _session;
     _session = null;
+    old?.close();
   }
 
   @override
@@ -236,12 +241,26 @@ class _Listening {
 
   void close() {
     if (closed) return;
-    closing.abort();
-    if (turn case final t?) endTurn(t, interrupted: true);
-    queue.dispose();
-    for (final channel in channels) {
-      channel.close();
+    (Object, StackTrace)? failure;
+    void step(void Function() run) {
+      try {
+        run();
+      } catch (error, stack) {
+        failure ??= (error, stack);
+      }
     }
+
+    // Every microphone is let go of, whatever the host's own parts do.
+    step(closing.abort);
+    for (final channel in channels) {
+      step(channel.stopRecording);
+      step(channel.input.detector.stop);
+    }
+    step(() {
+      if (turn case final t?) endTurn(t, interrupted: true);
+    });
+    step(queue.dispose);
+    if (failure case (final error, final stack)?) Error.throwWithStackTrace(error, stack);
   }
 
   // ── answers ──
@@ -546,8 +565,5 @@ class _Channel {
     opened = true;
   }
 
-  void close() {
-    input.detector.stop();
-    drop([...takes, ...stopping]);
-  }
+  void stopRecording() => drop([...takes, ...stopping]);
 }

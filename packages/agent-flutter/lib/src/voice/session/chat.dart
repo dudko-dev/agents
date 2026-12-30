@@ -765,7 +765,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }
 
   void _hearLevel(num value) {
-    final next = (value * 20).round() / 20;
+    // A host's detector may give no number.
+    final next = value.isFinite ? (value * 20).round() / 20 : 0.0;
     if (_talk == null || next == _level || now() - _levelAt < _levelMs) return;
     _level = next;
     _levelAt = now();

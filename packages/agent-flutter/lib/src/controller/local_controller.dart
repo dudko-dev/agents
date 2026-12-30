@@ -381,19 +381,21 @@ class LocalAgentController extends AgentController {
       apply(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
     }
     try {
-      // What the person is looking at, read before the run starts (a resume has its own goal): the
-      // location may ask the device now. The run is shown as under way meanwhile, and can be stopped.
+      // What the person is looking at, read before the run starts (a resume has its own goal). The
+      // run is shown as under way meanwhile, and can be stopped.
       Map<String, Object?>? pageCtx;
       if (resumeFromRunId == null) {
         final got = pageContextFor(context);
         pageCtx = got is Future ? await got : got;
+        // Another chat, or none, meanwhile: the goal goes back to its own.
+        if (disposed || view != _view) return null;
       }
       final result = await current.run(
         goal,
         RunOptions(
           signal: controller.signal,
           control: control,
-          sessionId: resumeFromRunId == null ? _sessionId : null,
+          sessionId: resumeFromRunId == null ? mine.session : null,
           runId: runId,
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,

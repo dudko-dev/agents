@@ -157,6 +157,9 @@ class FakeLive {
   /// Sound is coming out right now.
   bool get sounding => _played.any((p) => p.at <= _clock.now() && _clock.now() < p.at + p.ms);
 
+  /// The sound's `playedMs` throws it.
+  Object? lostClock;
+
   GeminiLiveAudio createAudio() => _FakeAudio(this);
 
   /// The microphone hears `ms` of something, while the clock runs.
@@ -195,10 +198,13 @@ class _FakeAudio extends GeminiLiveAudio {
   }
 
   @override
-  num playedMs() => _live._played.fold(
-    0,
-    (sum, p) => sum + math.max(0, math.min(p.ms, _live._clock.now() - p.at)),
-  );
+  num playedMs() {
+    if (_live.lostClock case final error?) throw error;
+    return _live._played.fold(
+      0,
+      (sum, p) => sum + math.max(0, math.min(p.ms, _live._clock.now() - p.at)),
+    );
+  }
 
   @override
   void silence() {

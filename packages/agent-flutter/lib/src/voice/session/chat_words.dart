@@ -166,9 +166,13 @@ String _describe(ApprovalView call) {
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _filler = RegExp(r' (?:please|the)(?= )');
 
-/// Words alone, small, without "please" and "the".
-String _bare(String text) =>
-    ' ${nfkc(text).toLowerCase()} '.replaceAll(_notWord, ' ').replaceAll(_filler, '').trim();
+/// Words alone, small, without "please" and "the". The Greek sigma at a word's end is written as
+/// the other one: it has no small form of its own in Dart.
+String _bare(String text) => ' ${nfkc(text).toLowerCase()} '
+    .replaceAll('ς', 'σ')
+    .replaceAll(_notWord, ' ')
+    .replaceAll(_filler, '')
+    .trim();
 
 /// Whether all of an utterance is one of the phrases.
 bool isVoicePhrase(String utterance, List<String> phrases) {

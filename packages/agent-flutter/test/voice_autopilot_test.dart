@@ -176,6 +176,7 @@ void main() {
     expect(hasVoicePhrase('anything', ['']), isFalse);
     // Letters of any language, not only of English.
     expect(isVoicePhrase('Стоп.', ['стоп']), isTrue);
+    expect(isVoicePhrase('ΑΚΥΡΩΣ', ['ακυρως']), isTrue);
   });
 
   group('the detector', () {

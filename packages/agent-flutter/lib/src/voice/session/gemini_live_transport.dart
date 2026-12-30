@@ -1489,11 +1489,14 @@ class _Listening {
     }
     final turnsLeft = List.of(turns);
     final sayingsLeft = [...sayings, ...questions];
-    for (final clip in [...turnsLeft.map((t) => t.clip), ...sayingsLeft.map((s) => s.clip)]) {
-      clip.heard = heardOf(clip);
+    try {
+      for (final clip in [...turnsLeft.map((t) => t.clip), ...sayingsLeft.map((s) => s.clip)]) {
+        clip.heard = heardOf(clip);
+      }
+    } finally {
+      playing = null;
+      audio.close();
     }
-    playing = null;
-    audio.close();
     for (final turn in turnsLeft) {
       endTurn(turn, true);
     }

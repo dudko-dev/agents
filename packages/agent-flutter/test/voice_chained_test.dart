@@ -5,8 +5,10 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal;
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/voice_chat.dart' show until;
 import 'helpers/voice_clock.dart';
 import 'helpers/voice_sound.dart';
 
@@ -875,6 +877,35 @@ void main() {
     session.stop();
     words('after the end');
     expect(shown, ['utterance-1 what is', 'utterance-1 what is new', 'utterance-2 and then']);
+  });
+
+  test('guard: a sound or a detector that cannot be stopped keeps no microphone', () async {
+    for (final speaking in [true, false]) {
+      final told = <Object>[];
+      final report = FlutterError.onError;
+      FlutterError.onError = (d) => told.add(d.exception);
+      addTearDown(() => FlutterError.onError = report);
+      final s = _Setup();
+      await s.session.start();
+      if (speaking) {
+        await s.say('hello');
+        await until(() => s.sound.playing, 'the answer');
+      }
+      s.sound.refuse = StateError('no sound');
+      s.mic.failStop = StateError('no detector');
+      s.session.stop();
+      await settled();
+      expect(s.now.microphone, VoiceMicrophone.off);
+      expect((s.mic.stops, s.call.stops), (1, 1));
+      expect((s.mic.recording, s.call.recording), (0, 0));
+      expect(told.map((e) => '$e'), ['Bad state: no detector']);
+      FlutterError.onError = report;
+      // And a new one begins.
+      s.mic.failStop = null;
+      await s.session.start();
+      expect(s.mic.listening, isTrue);
+      s.session.stop();
+    }
   });
 }
 
