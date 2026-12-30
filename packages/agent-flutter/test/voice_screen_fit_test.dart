@@ -3,6 +3,7 @@
 // off the screen.
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/voice/screen/parts.dart' show WholeWords;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,14 @@ Future<List<String>> _faults(WidgetTester tester) async {
   final out = <String>[];
   final window = Offset.zero & tester.view.physicalSize;
   if (tester.takeException() case final error?) out.add('$error'.split('\n').first);
+  // The state in large letters: no word of it is broken.
+  for (final p in tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: find.byType(WholeWords), matching: find.byType(RichText)),
+  )) {
+    if (p.getMinIntrinsicWidth(double.infinity) > p.constraints.maxWidth + 0.5) {
+      out.add('"${p.text.toPlainText()}" is broken inside a word');
+    }
+  }
   final dialog = voiceKey('dialog').evaluate().isNotEmpty;
   for (final part in (dialog ? voiceKey('dialog') : _parts).evaluate().toList()) {
     final one = find.byElementPredicate((e) => e == part);
@@ -128,6 +137,23 @@ void main() {
     }
     return out;
   }
+
+  testWidgets('a state in one long word is smaller, not broken', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: 150,
+              child: WholeWords('Wiederherstellungsversuch', style: TextStyle(fontSize: 20)),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(await _faults(tester), isEmpty);
+    expect(tester.getSize(find.byType(RichText)).height, lessThan(30));
+  });
 
   for (final size in _sizes) {
     for (final scale in [1.0, 2.0]) {

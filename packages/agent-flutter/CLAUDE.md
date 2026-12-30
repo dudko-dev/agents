@@ -191,6 +191,19 @@ avoided goes in the README.
   another tab, a core with no mode per run. A follow-up of a run that asked about its writes asks
   too, shown or not (the web's shown one only while a view still holds the chat). Not tried with a real
   microphone, on a device or against Google's servers.
+  The conversation's SCREEN is an entry of its own too (`lib/voice_screen.dart`, `voice/screen/`):
+  agent-web-react's `src/voice/*` ported, its container queries read as widths and heights in `em`
+  (`emOf`) in `screen.dart` / `bar.dart` / `dialog.dart`. `controller.dart` is `use-voice-chat.tsx`
+  (what stands where, the focus, the indicator over what covers the header), `options.dart` the
+  public options, `header.dart`, `approval.dart`, `orb.dart` (drawn, no assets) and `parts.dart` the
+  pieces. The chat knows only the slot, `widgets/voice_slot.dart` (`AgentChatVoice`, its parts, and
+  `AgentChatVoiceCover`: a side panel lies over the chat), and gives way with
+  `widgets/giving_column.dart`. A change to the web's screen is made here too. Different on
+  purpose: a failure in a narrow bar has its buttons under the words; a failure put away stays away
+  whatever it says next, until a start; the indicator over a sheet or a page is an entry of the root
+  overlay. NOT ported: the list of background tasks. Tests: `test/voice_screen_test.dart` (what a tap
+  does, the guards), `test/voice_screen_fit_test.dart` (every state at every size, text at twice the
+  size, right to left, 33 languages), over `test/helpers/voice_rig.dart`.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
   speech plugin, no permission: an engine is the host's (the Flutter app's `lib/engines/`). Tests:
@@ -497,7 +510,13 @@ timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
 `test/controller_voice_lanes_test.dart`,
 `test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
 `test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
-`test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`) and the session lock's
+`test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`), the conversation's screen
+(the indicator drawn at every moment the microphone is not off, over a panel, a sheet, a dialog, a
+page and a chat out of sight; `onStart` inside a tap and never otherwise; autopilot only from Start
+under its warning; `allow` only from Allow, none on an announced action, a tap begun on one request
+never answering the next; a failure put away staying away; the state told and never the words; the
+focus never into the message box by itself; nothing moving with reduced motion - the `guard:`
+groups of `test/voice_screen_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
 `test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see

@@ -48,6 +48,14 @@ bool focusIn(Finder what) {
   return inside;
 }
 
+/// A tap whole in one call: what follows sees only what ran inside it, no microtask and no frame.
+void tapNow(WidgetTester tester, Finder what) {
+  final pointer = TestPointer(77);
+  final at = tester.getCenter(what);
+  tester.binding.handlePointerEvent(pointer.down(at));
+  tester.binding.handlePointerEvent(pointer.up());
+}
+
 void main() {
   setUpAll(loadVoiceFonts);
 
@@ -338,8 +346,7 @@ void main() {
     testWidgets('no dialog wanted: onStart runs inside the tap', (tester) async {
       final r = VoiceRig(tester, options: _instant);
       await r.pump();
-      await tester.tap(voiceKey('entry'));
-      // No frame and no turn of the event loop since.
+      tapNow(tester, voiceKey('entry'));
       expect(r.starts, [const VoiceStartChoice(way: 'live')]);
     });
 
@@ -354,13 +361,11 @@ void main() {
       await r.tap(voiceKey('way-steps'));
       expect(r.calls, ['way:steps']);
       expect(r.starts, isEmpty);
-      await tester.tap(voiceKey('begin'));
+      tapNow(tester, voiceKey('begin'));
       expect(r.starts, [const VoiceStartChoice(way: 'steps')]);
-      // Its buttons are done with, though it is still on its way out.
-      await tester.pump();
-      if (voiceKey('begin').evaluate().isNotEmpty) {
-        await tester.tap(voiceKey('begin'), warnIfMissed: false);
-      }
+      // Its buttons are done with, though they are still on the screen: a screen reader's second
+      // press comes this way.
+      tester.widget<VoiceWordButton>(voiceKey('begin')).onPressed();
       await r.settle();
       expect(r.starts, hasLength(1));
       expect(voiceKey('dialog'), findsNothing);
@@ -397,7 +402,7 @@ void main() {
         await r.tap(voiceKey('way-steps'));
         await r.tap(voiceKey('begin'));
         await r.show(voiceFailed);
-        await tester.tap(voiceKey('retry'));
+        tapNow(tester, voiceKey('retry'));
         expect(r.starts, const [
           VoiceStartChoice(way: 'steps', autopilot: true),
           VoiceStartChoice(way: 'steps', autopilot: true),
@@ -716,6 +721,21 @@ void main() {
       expect(focusIn(_box), isTrue);
     });
 
+    testWidgets('moved to the message box as the state changes, it stays there', (tester) async {
+      final r = VoiceRig(tester, start: voiceOn());
+      await r.pump(size: _desktop);
+      await r.tap(named('Text'));
+      for (var i = 0; i < 40 && !focusIn(voiceKey('dock')); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(focusIn(voiceKey('dock')), isTrue);
+      r.state.value = voiceOn(status: VoiceSessionStatus.thinking);
+      tester.widget<TextField>(_box).focusNode!.requestFocus();
+      await r.settle();
+      expect(focusIn(_box), isTrue);
+    });
+
     testWidgets('what stands under the screen is not reached by Tab', (tester) async {
       final r = VoiceRig(tester, start: voiceOn());
       await r.pump();
@@ -759,6 +779,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1));
       expect(tester.hasRunningAnimations, isFalse, reason: 'dialog');
+    });
+
+    testWidgets('the level shows as light and dark, at once', (tester) async {
+      final levels = ValueNotifier(0.0);
+      addTearDown(levels.dispose);
+      final r = VoiceRig(tester, start: voiceOn(), levels: levels);
+      for (final size in [_phone, _desktop]) {
+        await r.pump(size: size);
+        levels.value = levels.value == 0 ? 1 : 0;
+        for (var i = 0; i < 3; i++) {
+          await tester.pump();
+        }
+        expect(tester.hasRunningAnimations, isFalse);
+      }
     });
 
     testWidgets('otherwise the circle moves while it speaks and thinks, and rests after', (

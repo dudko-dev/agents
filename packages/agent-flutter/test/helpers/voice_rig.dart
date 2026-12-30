@@ -246,9 +246,11 @@ class VoiceRig {
         theme: ThemeData(brightness: brightness, fontFamily: font),
         builder: (context, child) {
           final page = MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: still),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: still,
+              platformBrightness: brightness,
+            ),
             child: child!,
           );
           return direction == null ? page : Directionality(textDirection: direction, child: page);
