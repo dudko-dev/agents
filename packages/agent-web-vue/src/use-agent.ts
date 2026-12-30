@@ -72,6 +72,12 @@ export interface UseAgentReturn extends AgentControllerMethods {
   thinkingLevels: ComputedRef<ThinkingChoice[]>
   /** The built agent, once ready (`undefined` before, while rebuilding, after a failure). */
   agent: Readonly<ShallowRef<Agent | undefined>>
+  /**
+   * The controller underneath, once made (`undefined` before the mount and on the server). For
+   * what the refs and methods do not cover: a voice conversation's `askAboutWrites`, `record`,
+   * `showSpoken` and `decide`. `dispose` is the scope's to call.
+   */
+  controller: Readonly<ShallowRef<AgentController | undefined>>
 }
 
 /** Whether this runs where there is no page: a server render, a test without a DOM. */
@@ -108,6 +114,7 @@ export const useAgent = (
     createInitialAgentSnapshot(configOf(), optionsOf()),
   )
   const agent = shallowRef<Agent | undefined>(undefined)
+  const controllerRef = shallowRef<AgentController | undefined>(undefined)
   let controller: AgentController | undefined
   let disposed = false
   let unsubscribe = (): void => {}
@@ -127,6 +134,7 @@ export const useAgent = (
     unsubscribe = made.subscribe(read)
     read()
     for (const call of early.splice(0)) call(made)
+    controllerRef.value = made
   }
 
   // A new config object: a new agent. The same object (a getter that returns it again) never.
@@ -240,6 +248,7 @@ export const useAgent = (
     thinking: computed(() => state.value.thinking),
     thinkingLevels: computed(() => state.value.thinkingLevels),
     agent: shallowReadonly(agent) as Readonly<ShallowRef<Agent | undefined>>,
+    controller: shallowReadonly(controllerRef) as Readonly<ShallowRef<AgentController | undefined>>,
     ...actions,
   }
 }
