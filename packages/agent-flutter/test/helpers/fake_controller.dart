@@ -4,6 +4,9 @@
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 class FakeController extends AgentController {
+  /// An opened chat: its messages and what it has used so far.
+  void loaded(LoadAction chat) => apply(chat);
+
   FakeController({
     String status = 'ready',
     super.thinking,

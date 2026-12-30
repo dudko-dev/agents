@@ -131,6 +131,8 @@ export interface VoiceSwitches extends SpeechVoices {
   voiceMessages: boolean
   readAloud: boolean
   ownServer: ServerProviderId | undefined
+  /** The chosen provider with no voice now (`ChatVoice.voiceless`). */
+  voiceless?: ProviderId
   versions: Partial<Record<ProviderId, number>>
 }
 
@@ -176,6 +178,7 @@ export const routeChatVoice = (
       voiceMessages: s.voiceMessages ? sttRun : undefined,
       readAloud,
       ownServer: s.ownServer,
+      ...(s.voiceless ? { voiceless: s.voiceless } : {}),
     },
     pending,
   }

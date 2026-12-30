@@ -454,8 +454,7 @@ const ro: Catalog = {
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSends':
     'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
-  'voice.sttCostOpenai':
-    'OpenAI taxează pe minut de audio: circa $0.003 (gpt-4o-mini-transcribe) până la $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio: circa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
   'voice.sttCostOpenrouter':
@@ -514,6 +513,8 @@ const ro: Catalog = {
   'voice.ttsCostLocal': 'Gratuit: citește propriul tău server.',
   'voice.readFallback':
     'Serverul tău nu a răspuns, așa că acest răspuns e citit cu vocea acestui dispozitiv.',
+  'voice.readReplaced':
+    '{provider} nu are acum o voce disponibilă, așa că acest răspuns e citit cu altă voce.',
   'voice.readFailed': 'Citirea cu voce tare nu a mers: {reason}',
   'voice.notTranscript':
     'Modelul nu a răspuns cu o transcriere a ce s-a spus: alegeți alt model de vorbire în text în Setări → Voce.',

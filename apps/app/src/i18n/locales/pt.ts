@@ -456,8 +456,7 @@ const pt: Catalog = {
   'voice.sttModel': 'Modelo de fala para texto',
   'voice.sttSends':
     'Uma gravação vai para {provider} com a sua chave, só quando usa o microfone. Não fica neste dispositivo, a menos que a envie como mensagem de voz.',
-  'voice.sttCostOpenai':
-    'A OpenAI cobra ao minuto de áudio: cerca de $0.003 (gpt-4o-mini-transcribe) a $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'A OpenAI cobra ao minuto de áudio: cerca de $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem um limite diário.',
   'voice.sttCostOpenrouter':
@@ -516,6 +515,8 @@ const pt: Catalog = {
   'voice.ttsCostLocal': 'Grátis: lê o seu próprio servidor.',
   'voice.readFallback':
     'O seu servidor não respondeu, por isso esta resposta é lida com a voz deste dispositivo.',
+  'voice.readReplaced':
+    '{provider} não tem nenhuma voz disponível neste momento, por isso esta resposta é lida com outra voz.',
   'voice.readFailed': 'A leitura em voz alta não funcionou: {reason}',
   'voice.notTranscript':
     'O modelo não respondeu com uma transcrição do que foi dito: escolha outro modelo de fala para texto em Definições → Voz.',

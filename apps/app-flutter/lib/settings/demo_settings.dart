@@ -267,6 +267,12 @@ class DemoSettings {
   bool get history => _v('history');
   bool get filesPanel => _v('filesPanel');
 
+  /// The search field of the chats' panel (`showChatSearch`).
+  bool get chatSearch => _v('chatSearch');
+
+  /// The search field of the files' panel (`showFileSearch`).
+  bool get fileSearch => _v('fileSearch');
+
   /// The message box holds 4,000 characters; a longer text becomes a file.
   bool get messageLimit => _v('messageLimit');
 
@@ -346,6 +352,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'showUsage': true,
   'history': true,
   'filesPanel': true,
+  'chatSearch': true,
+  'fileSearch': true,
   'messageLimit': true,
   // The chat's own features, each a switch (version 2 of the record).
   'thinkingChip': true,

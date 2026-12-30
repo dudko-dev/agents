@@ -61,13 +61,13 @@ void main() {
   group('the models (models/voice.ts)', () {
     test('picks as the app does on the same listings', () {
       final openai = listing('openai');
-      expect(pickVoiceModel('transcription', 'openai', openai)!.model.id, 'gpt-4o-transcribe');
+      expect(pickVoiceModel('transcription', 'openai', openai)!.model.id, 'gpt-transcribe');
       expect(pickVoiceModel('speech', 'openai', openai)!.model.id, 'gpt-4o-mini-tts');
       expect(
         voiceModels('transcription', 'openai', openai).map((m) => m.id),
-        unorderedEquals(['gpt-4o-transcribe', 'whisper-1']),
+        unorderedEquals(['gpt-transcribe', 'gpt-4o-transcribe', 'whisper-1']),
       );
-      // A mini first (half the price), a gpt model before whisper-1; never a diarizing one.
+      // With no `gpt-transcribe`: a mini first, a gpt model before whisper-1; never a diarizing one.
       expect(
         pickVoiceModel('transcription', 'openai', [
           m('whisper-1'),

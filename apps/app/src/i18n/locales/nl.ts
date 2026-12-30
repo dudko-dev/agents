@@ -448,8 +448,7 @@ const nl: Catalog = {
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSends':
     'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
-  'voice.sttCostOpenai':
-    'OpenAI rekent per minuut audio: ongeveer $0.003 (gpt-4o-mini-transcribe) tot $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI rekent per minuut audio: ongeveer $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
   'voice.sttCostOpenrouter':
@@ -508,6 +507,8 @@ const nl: Catalog = {
   'voice.ttsCostLocal': 'Gratis: je eigen server leest voor.',
   'voice.readFallback':
     'Je server antwoordde niet, dus dit antwoord wordt voorgelezen met de stem van dit apparaat.',
+  'voice.readReplaced':
+    '{provider} heeft nu geen stem beschikbaar, dus dit antwoord wordt met een andere stem voorgelezen.',
   'voice.readFailed': 'Voorlezen werkte niet: {reason}',
   'voice.notTranscript':
     'Het model antwoordde niet met een transcriptie van wat er werd gezegd: kies een ander spraak-naar-tekstmodel bij Instellingen → Spraak.',

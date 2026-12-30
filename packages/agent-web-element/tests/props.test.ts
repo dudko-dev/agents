@@ -41,6 +41,12 @@ test('parseThinking / parseThinkingLevels: the chat’s levels only, any case; t
   assert.equal(parseThinkingLevels(null), undefined)
   // The chip is opt-in, like the other options the page sets.
   assert.ok(CHAT_OPTION_KEYS.includes('showThinking'))
+  // The two searches are two switches, each taken on its own, and a search of one's own with them.
+  const own = () => []
+  assert.deepEqual(
+    pickOptions({ showChatSearch: false, showFileSearch: true, fileSearch: own }, CHAT_OPTION_KEYS),
+    { picked: { showChatSearch: false, showFileSearch: true, fileSearch: own }, dropped: [] },
+  )
 })
 
 test('parseSwitch: yes / no words, else undefined', () => {

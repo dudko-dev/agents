@@ -915,7 +915,7 @@ its status only (its text can echo what was sent); no redirect is followed; an a
 config.media = Some(MediaConfig {
     image_model: Some(MediaModelRef::Spec(ProviderModelSpec::new("openai", "gpt-image-1"))),
     transcription_model: Some(MediaModelRef::Override(StageOverride {
-        model: Some("whisper-1".into()),
+        model: Some("gpt-transcribe".into()),
         ..Default::default()
     })),
     max_calls: Some(10), // per run; 0 = no cap
