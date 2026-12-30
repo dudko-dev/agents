@@ -123,7 +123,8 @@ void main() {
     expect(tester.getSize(address).width, lessThanOrEqualTo(320));
     // Five and a half lines of it in sight; the rest is a scroll away, by hand and by key.
     final box = find.ancestor(of: address, matching: find.byType(SingleChildScrollView)).first;
-    expect(tester.getSize(box).height, closeTo(12 * 1.5 * 5.5, 0.5));
+    // Its 6 px of air and five and a half lines.
+    expect(tester.getSize(box).height, closeTo(6 + 12 * 1.5 * 5.5, 0.5));
     final position = tester.widget<SingleChildScrollView>(box).controller!.position;
     expect(position.maxScrollExtent, greaterThan(0));
     final node = Focus.of(tester.element(box));

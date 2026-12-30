@@ -437,7 +437,9 @@ class _SiteAddressState extends State<_SiteAddress> {
             onFocusChange: (v) => setState(() => _focused = v),
             onKeyEvent: (_, event) => _key(event, most),
             child: Container(
-              constraints: BoxConstraints(maxHeight: most),
+              // The air above the first line, and then five and a half lines: the cut one says there
+              // is more.
+              constraints: BoxConstraints(maxHeight: most + 6),
               foregroundDecoration: chatFocusRing(t, _focused, 6),
               decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(6)),
               // The bar stays in sight: a cut line alone does not say that there is more.
