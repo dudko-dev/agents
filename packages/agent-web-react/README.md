@@ -246,7 +246,8 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | Field | Description |
 | --- | --- |
 | `run(goal, { images, files, attachments, label, context })` | Start a run (with attachments; `context`: a page context you collected, `false` for none - absent, it is read now from the `pageContext` option); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
-| `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
+| `stop()` | Abort the in-flight run of the chat on screen (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
+| `chats`, `runRefusal()`, `stopChat(id)`, `stopAll()`, `followHiddenChats(follower)` | with `backgroundRuns`: what goes on in the chats not on screen, why a run over a limit would be refused (ask before you take the text), stop one chat or every one, and who saves the hidden ones (`useChatHistory` does) - see [Several chats at once](docs/chat.md#several-chats-at-once) |
 | `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text waits in `queued` (`sentTo: 'another-tab'`, "waiting for the other tab to pick it up") until that tab answers - with no time limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its place; refused, or that run ended without it, it comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
 | `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
@@ -279,7 +280,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 
 **Options:** `deps` (rebuild the agent when these change — e.g. on a model
 switch), `onEvent` (tap the raw event stream), `onRunEvent` (the same with `{ runId, sessionId }`,
-the run the event is of), `onRunEnd` (a run is over, however it ended), `autoStart`, `maxEvents`,
+the run the event is of), `onRunEnd` (a run is over, however it ended, and how), `autoStart`, `maxEvents`,
 `approvals` (route consent requests into the hook; default true), `questions` (answer the
 model's `ask_user` questions in the hook when `askUser` is on without an `onQuestion` of the
 host's; default true), `followUp` (a message that came too late for the run, while the answer
@@ -290,7 +291,9 @@ another one under the same name starts with none, and a `'deny'` rule or Read-on
 refuses), `watch` (follow the
 conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
 `IndexedDBStore`), `thinking` / `thinkingLevels` (the first run's level and the levels offered -
-the ui package's [thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking)). The queue behind `approve` /
+the ui package's [thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking)),
+`backgroundRuns` (a chat goes on answering after another is opened: `true` or `{ maxRuns }`, off
+by default - see [Several chats at once](docs/chat.md#several-chats-at-once)). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives
 `handler` (pass it as `toolApproval.onRequest`; a request whose `signal` aborts leaves the queue),
 `approve(id, { remember })`, `deny(id, reason)`, `settleAll(decision)` and `pending()`.
@@ -1039,7 +1042,7 @@ chat's sheet over its tokens; an unknown id is ignored (a warning in development
 | `<DeviceModels>` | "Models on this device": the models your page can run in the browser (WebLLM, transformers.js - yours to run; this package imports neither) with their size, licence and fit for this device, what is on the device, and the total - warned past 5 GB (`limitBytes`). Download opens a consent in the row (the size, where from, the licence, the total with it); only its confirm calls `onDownload`. Then the progress with Stop, Delete (asked first), whether the browser keeps the files. `models` (`group` - chat / speech to text / text to speech / embeddings, a section each -, `consentNote`), `statuses`, `selected`, `consent` (`inline` in the row, or `dialog` - a modal for a narrow list), `onDownload`, `onStop`, `onDelete`, `onConsentOpen`, `consentFor` (a host's picker opens a model's consent without its Download pressed - still only the question), `onConsentCancel`, `canConfirm`, `hosts`, `extraBytes`, `limitBytes`, `labels` (`deviceModels`), `show*`, `lead`, `notice`, `renderGroupNote`, `renderRowExtra`, `renderRowActions`, `renderConsentExtra`, `theme`. The view model is the ui package's `deviceModelsView`. See [docs/chat.md](docs/chat.md#models-on-this-device). |
 | `<UsageBadge>` | Compact token readout; media and decision calls when there were some (`showCalls`). |
 | `<ApiKeyForm>` | BYOK key entry that writes to the encrypted vault. |
-| `<Composer>` | The minimal textarea + send/stop (kept for existing apps). |
+| `<Composer>` | The minimal textarea + send/stop. `onSubmit` returning `false` keeps the text in the box. |
 | `<PipelineEditor>` and its parts | The pipeline editor - from `@dudko.dev/agent-web-react/pipeline`, styled by `pipeline.css`. See [Pipelines](#pipelines-an-editor-on-a-canvas). |
 
 ### The HTML preview is a security boundary

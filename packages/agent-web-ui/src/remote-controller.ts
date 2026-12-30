@@ -352,6 +352,7 @@ const snapshotOf = (
     restoring,
     // Leaving a chat only closes its stream (the server goes on): nothing is followed here.
     chats: NO_CHATS,
+    backgroundRuns: false,
   })
 
 /** One action of the turn in view, kept so the turn can be folded again without an old copy. */
@@ -1113,6 +1114,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     followHiddenChats: () => () => {},
     stop,
     stopAll: stop,
+    stopChat: (id) => {
+      if (id === sessionId) stop()
+    },
     stopRemote: () => {},
     send,
     previewPageContext: () => pageContexts.preview(),

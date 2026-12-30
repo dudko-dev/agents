@@ -279,6 +279,7 @@ const Map<String, Object> catalogBe = {
       'Мадэль на гэтай прыладзе адказвае ў іншым чаце. Дачакайцеся канца або спыніце яго.',
   'chatNewAnswer': 'новы адказ',
   'deleteAnsweringChat': 'У гэтым чаце асістэнт яшчэ адказвае. Выдаленне спыніць адказ.',
+  'stopAll': 'Спыніць усё',
   'fromAnotherTab': 'з іншай укладкі',
   'failed': 'памылка',
   'toolUnfinished': 'не завершана',

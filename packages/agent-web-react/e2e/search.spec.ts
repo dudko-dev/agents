@@ -90,6 +90,25 @@ const FILES: NonNullable<SearchMount['files']> = [
 
 const BOTH = { defaultHistoryOpen: true, defaultFilesOpen: true }
 
+test('a page with a focus rule of its own: one ring, around the box, none inside', async ({
+  page,
+}) => {
+  await mount(page, { chats: CHATS, files: FILES, props: BOTH, width: 1100 })
+  await page.addStyleTag({ content: ':focus-visible { outline: 2px solid red }' })
+  for (const [input, box] of [
+    [field(chats(page)), chats(page).locator('.awr-find__field')],
+    [field(files(page)), files(page).locator('.awr-find__field')],
+    [page.locator('.awr-composer2__input'), page.locator('.awr-composer2')],
+  ] as const) {
+    const shadow = () => box.evaluate((el) => getComputedStyle(el).boxShadow)
+    const quiet = await shadow()
+    await input.focus()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveCSS('outline-style', 'none')
+    await expect.poll(shadow).not.toBe(quiet)
+  }
+})
+
 test('chats: titles first, then messages; a result opens the chat at the message', async ({
   page,
 }) => {

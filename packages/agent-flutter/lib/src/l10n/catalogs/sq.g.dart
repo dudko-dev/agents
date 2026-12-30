@@ -261,6 +261,7 @@ const Map<String, Object> catalogSq = {
   'chatNewAnswer': 'përgjigje e re',
   'deleteAnsweringChat':
       'Kjo bisedë është ende duke marrë përgjigje. Fshirja e saj e ndal përgjigjen.',
+  'stopAll': 'Ndalo të gjitha',
   'fromAnotherTab': 'nga një skedë tjetër',
   'failed': 'dështoi',
   'toolUnfinished': 'pa përfunduar',

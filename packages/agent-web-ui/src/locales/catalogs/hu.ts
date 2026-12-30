@@ -255,6 +255,7 @@ export const catalog: AgentLabelCatalog = {
     'Az eszközön futó modell egy másik csevegésben válaszol. Várja meg, amíg végez, vagy állítsa le.',
   chatNewAnswer: 'új válasz',
   deleteAnsweringChat: 'Ebben a csevegésben még készül a válasz. A törlés leállítja a választ.',
+  stopAll: 'Összes leállítása',
   fromAnotherTab: 'egy másik lapról',
   failed: 'sikertelen',
   toolUnfinished: 'befejezetlen',

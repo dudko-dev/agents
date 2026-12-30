@@ -260,6 +260,7 @@ const Map<String, Object> catalogFi = {
       'Tämän laitteen malli vastaa toisessa keskustelussa. Odota, että se valmistuu, tai pysäytä se.',
   'chatNewAnswer': 'uusi vastaus',
   'deleteAnsweringChat': 'Tähän keskusteluun vastataan vielä. Poistaminen pysäyttää vastauksen.',
+  'stopAll': 'Pysäytä kaikki',
   'fromAnotherTab': 'toisesta välilehdestä',
   'failed': 'epäonnistui',
   'toolUnfinished': 'jäi kesken',

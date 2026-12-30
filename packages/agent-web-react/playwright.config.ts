@@ -42,6 +42,7 @@ const SHADOW_SPECS = [
   'skin.spec.ts',
   'panels.spec.ts',
   'search.spec.ts',
+  'lanes.spec.ts',
   'site.spec.ts',
 ]
 

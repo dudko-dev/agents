@@ -5,11 +5,17 @@ export { useAgent, type UseAgentOptions, type UseAgentReturn } from './use-agent
 export { AGENT_KEY, injectAgent, provideAgent } from './context.js'
 export type {
   AgentControllerActions,
+  AgentControllerMethods,
   AgentControllerOptions,
   AgentControllerSnapshot,
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ForgetSessionOptions,
   ApproveOptions,
+  ChatActivity,
+  HiddenChatFollower,
   RunGoalOptions,
+  RunRefusal,
 } from '@dudko.dev/agent-web-ui/controller'
+export type { ChatView } from '@dudko.dev/agent-web-ui'

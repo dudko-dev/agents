@@ -269,6 +269,7 @@ export const catalog: AgentLabelCatalog = {
     'Modelul de pe acest dispozitiv răspunde în altă conversație. Așteptați să termine sau opriți-l.',
   chatNewAnswer: 'răspuns nou',
   deleteAnsweringChat: 'În această conversație încă se răspunde. Ștergerea ei oprește răspunsul.',
+  stopAll: 'Opriți tot',
   fromAnotherTab: 'din altă filă',
   failed: 'eșuat',
   toolUnfinished: 'neterminat',

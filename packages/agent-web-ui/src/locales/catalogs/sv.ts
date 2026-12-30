@@ -256,6 +256,7 @@ export const catalog: AgentLabelCatalog = {
   chatNewAnswer: 'nytt svar',
   deleteAnsweringChat:
     'Det svaras fortfarande i den här chatten. Om du raderar den stoppas svaret.',
+  stopAll: 'Stoppa alla',
   fromAnotherTab: 'från en annan flik',
   failed: 'misslyckades',
   toolUnfinished: 'inte slutfört',

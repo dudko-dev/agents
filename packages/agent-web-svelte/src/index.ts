@@ -14,21 +14,28 @@ import {
   createAgentController,
   createInitialAgentSnapshot,
   type AgentController,
-  type AgentControllerActions,
+  type AgentControllerMethods,
   type AgentControllerOptions,
   type AgentControllerSnapshot,
+  type HiddenChatFollower,
 } from '@dudko.dev/agent-web-ui/controller'
 
 export type {
   AgentControllerActions,
+  AgentControllerMethods,
   AgentControllerOptions,
   AgentControllerSnapshot,
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ForgetSessionOptions,
   ApproveOptions,
+  ChatActivity,
+  HiddenChatFollower,
   RunGoalOptions,
+  RunRefusal,
 } from '@dudko.dev/agent-web-ui/controller'
+export type { ChatView } from '@dudko.dev/agent-web-ui'
 import { createPageContextCollector } from '@dudko.dev/agent-web-ui/controller'
 
 // What `pageContextCollector` answers before there is a controller: it shares nothing.
@@ -52,7 +59,7 @@ export type CreateAgentOptions = AgentControllerOptions
  * controller's methods (plain functions: destructure them freely), derived stores, `select`,
  * `update` and `destroy`.
  */
-export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentControllerActions {
+export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentControllerMethods {
   /** The agent is built and nothing runs. */
   readonly isReady: Readable<boolean>
   /** A run is in flight (this tab's, or this conversation's in another tab). */
@@ -110,6 +117,10 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
  * agent is built; unmounted, the run is aborted and nothing is left. A server render subscribes
  * and unsubscribes in one tick, so it never makes one. `destroy()` ends the store at once.
  *
+ * With `backgroundRuns` a chat goes on answering after another is opened: `$agent.chats` marks
+ * it, `runRefusal()` asks whether a run may start, `followHiddenChats` hands those chats to
+ * whoever saves them.
+ *
  * ```svelte
  * <script>
  *   import { createAgent } from '@dudko.dev/agent-web-svelte'
@@ -125,8 +136,16 @@ export const createAgent = (
 ): AgentStore => {
   let latestConfig = config
   let latestOptions = options
+  // Who follows the chats answered unseen, and how to leave the controller there is now: each
+  // controller the store makes is followed by all of them.
+  const followers = new Map<HiddenChatFollower, () => void>()
   const store = controllerStore<AgentControllerSnapshot, AgentController>(
-    () => createAgentController(latestConfig, latestOptions),
+    () => {
+      const made = createAgentController(latestConfig, latestOptions)
+      for (const follower of followers.keys())
+        followers.set(follower, made.followHiddenChats(follower))
+      return made
+    },
     () => createInitialAgentSnapshot(latestConfig, latestOptions),
   )
   const { select, set, later } = store
@@ -138,9 +157,21 @@ export const createAgent = (
     if (!controller) throw new Error('The agent is not ready')
     return controller
   }
-  const actions: AgentControllerActions = {
+  const actions: AgentControllerMethods = {
     run: async (goal, runOptions) => live()?.run(goal, runOptions),
     stop: () => live()?.stop(),
+    stopAll: () => live()?.stopAll(),
+    stopChat: (sessionId) => live()?.stopChat(sessionId),
+    runRefusal: (of) => live()?.runRefusal(of),
+    followHiddenChats: (follower) => {
+      if (store.destroyed) return () => {}
+      followers.get(follower)?.()
+      followers.set(follower, live()?.followHiddenChats(follower) ?? (() => {}))
+      return () => {
+        followers.get(follower)?.()
+        followers.delete(follower)
+      }
+    },
     stopRemote: () => live()?.stopRemote(),
     send: (text, sendOptions) => live()?.send(text, sendOptions) ?? false,
     previewPageContext: () => live()?.previewPageContext(),
