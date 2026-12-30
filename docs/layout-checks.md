@@ -6,16 +6,16 @@ in the apps built on them.
 
 ## Sizes
 
-| Screen                            | Size, px               | What is special                                        |
-| --------------------------------- | ---------------------- | ------------------------------------------------------ |
-| The narrowest phone, upright      | 320 x 568              | the least width                                        |
-| A phone, upright                  | 390 x 844              | most people                                            |
-| The narrowest phone, on its side  | 568 x 320              | the least height                                       |
-| A phone, on its side              | 844 x 390              | wide enough for the chat list beside the chat, but low |
-| A large phone, on its side        | 932 x 430              | the same, with a second panel                          |
-| A tablet, upright and on its side | 768 x 1024, 1024 x 768 | two panels leave the chat the least width              |
-| A computer                        | 1440 x 900             |                                                        |
-| A computer's smallest window      | 400 x 480              | the desktop app does not go below it                   |
+| Screen | Size, px | What is special |
+| --- | --- | --- |
+| The narrowest phone, upright | 320 x 568 | the least width |
+| A phone, upright | 390 x 844 | most people |
+| The narrowest phone, on its side | 568 x 320 | the least height |
+| A phone, on its side | 844 x 390 | wide enough for the chat list beside the chat, but low |
+| A large phone, on its side | 932 x 430 | the same, with a second panel |
+| A tablet, upright and on its side | 768 x 1024, 1024 x 768 | two panels leave the chat the least width |
+| A computer | 1440 x 900 | |
+| A computer's smallest window | 400 x 480 | the desktop app does not go below it |
 
 A phone on its side is the size most often forgotten: by width it is a small tablet, by height it
 has less room than any phone upright.
@@ -65,14 +65,14 @@ What no test sees: a real keyboard, a real notch, a platform's own views.
 
 ## Tests that hold it
 
-| What                                                                                       | Where                                                   |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| The web app's header at every size above                                                   | `apps/app/e2e/header-room.spec.ts`                      |
-| The Flutter header at the same sizes, text at 100 % and 200 %                              | `packages/agent-flutter/test/widgets_test.dart`         |
-| Turning and resizing the chat keeps the draft, the preview, the open folders and the graph | `packages/agent-flutter/test/turn_test.dart`            |
-| A low chat with messages waiting keeps the input and Stop                                  | `packages/agent-flutter/test/footer_fit_test.dart`      |
-| The composer's toolbar in every language                                                   | `packages/agent-flutter/test/toolbar_locales_test.dart` |
-| The Flutter app's screens on small ones, large text, the keyboard up                       | `apps/app-flutter/test/screens_fit_test.dart`           |
+| What | Where |
+| --- | --- |
+| The web app's header at every size above | `apps/app/e2e/header-room.spec.ts` |
+| The Flutter header at the same sizes, text at 100 % and 200 % | `packages/agent-flutter/test/widgets_test.dart` |
+| Turning and resizing the chat keeps the draft, the preview, the open folders and the graph | `packages/agent-flutter/test/turn_test.dart` |
+| A low chat with messages waiting keeps the input and Stop | `packages/agent-flutter/test/footer_fit_test.dart` |
+| The composer's toolbar in every language | `packages/agent-flutter/test/toolbar_locales_test.dart` |
+| The Flutter app's screens on small ones, large text, the keyboard up | `apps/app-flutter/test/screens_fit_test.dart` |
 
 A layout fault that reached a person gets a test at the size it was seen at, in the web and in
 Flutter, and the fix goes into the library. The test measures (what is out of its box, what lies
