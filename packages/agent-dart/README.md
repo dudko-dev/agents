@@ -265,6 +265,22 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `checkEgressUrl`, `classifyAddress` and `createWebFetchTool` are public for a host's own tools;
   a source a run fetched is recorded in a lesson's `origin.fetched`. A helper the model starts
   never gets a `web_fetch` of its own.
+- **A site's own headers** (keys the model never sees; off by default):
+  `EgressPolicy(siteHeaders: [EgressSiteHeaders(host: 'api.github.com', headers: () async =>
+  {'Authorization': 'Bearer ${await readToken()}'}, write: true)])`, the browser core's
+  [`egress.siteHeaders`](../agent-web/docs/capabilities.md#a-sites-own-headers-keys-the-model-never-sees),
+  with its names, rules and words. `host` is one exact public host name (https, port 443), allowed
+  by this alone; a pattern, an address, a URL, an internal name or a host listed twice is a
+  configuration error. `headers` is a map or a function, sync or async, called for every request;
+  the library adds them after every check, and the model can neither set nor read them. A request
+  with them follows no redirect, and an answer that repeats a value is masked (`[hidden]`) before
+  anything reads it. `write: true` permits POST, PUT, PATCH and DELETE to that host: the tool
+  takes `method`, `body` (up to 100 000 bytes) and `contentType` (`json`, `text`, `form`); such a
+  call is never read-only, and the question about it carries `ToolApprovalRequest.siteWrite`
+  (`EgressSiteWrite`: `method`, `url`, `host`, `body`, `contentType`, the headers' names), where
+  "Always" covers the writes to that host alone. Under `autopilot`, the default, it runs unasked.
+  Where `web_fetch` can write to no site, a call with another method or a body is refused
+  (`bad-method`: nothing is sent and nobody is asked), with or without `siteHeaders`.
 - **Web search** (`search: SearchConfig(...)`): OFF by default; with it the model has
   `web_search` (`query`, `maxResults`). Either the host's `engine` (`(query, options) => results`,
   or `SearchEngineAnswer(results, usage)`), or the one built-in provider, `provider: 'google'` -
@@ -850,6 +866,12 @@ Every feature of the browser core is here, or has an analogue below.
   character DNS does not allow) is refused as `bad-url` rather than normalised; text is decoded
   as UTF-8, or Latin-1 when the content type says so; a private CA is
   `EgressPolicy.trustedCertificates` (PEM bytes; Node's `ca`); no system proxy is used.
+- **A site's own headers**: on the Dart VM, a `content-encoding` other than `gzip` or `identity`
+  in an answer of such a site is refused (nothing in it could be masked). On the web platform the
+  browser's rules apply - the headers need the site to allow them (a CORS preflight) - and a
+  redirected request of such a site ends as `network`, not `bad-redirect`. A worker subagent's
+  config has no `egress`, so there is nothing to refuse there; its call of a `web_fetch` you lend
+  it is made, and asked about, on your side.
 - **Web search** has no inline `apiKey`: the key is a `credentialRef` into the `CredentialStore`.
   Google's redirect links are, as in the Node core, never resolved by the search - `web_fetch`
   follows one with every hop judged (on the web platform a redirect link can be fetched only

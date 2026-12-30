@@ -644,6 +644,28 @@ void main() {
     });
   });
 
+  test('guard: a body is sent as UTF-8, whatever its content type says of a charset', () async {
+    final got = <List<int>>[];
+    final lengths = <int>[];
+    final site = await Site.start((req) async {
+      lengths.add(req.contentLength);
+      got.add([for (final chunk in await req.toList()) ...chunk]);
+    });
+    addTearDown(closeSites);
+    final fetch = createGuardedFetch(local(site, methods: const ['POST']));
+    const body = '{"q":"привет é 😀"}';
+    for (final type in ['application/json', 'application/x-www-form-urlencoded', null]) {
+      await (await fetch(
+        'http://ok.example:${site.port}/',
+        method: 'POST',
+        headers: {'content-type': ?type},
+        body: body,
+      )).text();
+    }
+    expect(got, List.filled(3, utf8.encode(body)));
+    expect(lengths, List.filled(3, utf8.encode(body).length));
+  });
+
   group('the transport over TLS', () {
     late Directory dir;
     late SecurityContext serverContext;

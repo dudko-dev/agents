@@ -2425,7 +2425,8 @@ class Agent implements HelperAgent, TaskAgent {
               if (c.ok &&
                   !isReplayedToolOutput(c.output) &&
                   (c.name == spawnSubagentTool ||
-                      (!builtinNames.contains(c.name) && baseTools[c.name]?.readOnly != true)))
+                      (!builtinNames.contains(c.name) &&
+                          !isReadOnlyCall(baseTools[c.name], c.input))))
                 WriteCall(c.name, c.input),
           ], List.of(writes.open));
           stepResult = StepResult(
