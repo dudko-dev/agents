@@ -834,6 +834,30 @@ export class ChatSaver {
     state.timer = setTimeout(write, wait)
   }
 
+  /**
+   * A draft of each of these chats whose answer is being written, not waiting for its time. It
+   * takes the chat's turn (the screen's place in the queue) now, so that what `saveNow` asks
+   * after it comes after it.
+   */
+  private draftNow(ids: string[]): void {
+    if (this.off || this.every() === undefined) return
+    for (const id of ids) {
+      const state = this.chats.get(id)
+      const view = this.viewOf(id)
+      if (!state || !view?.isRunning || view.remote?.running || answeredHere(view)) continue
+      if (state.written === view.messages) continue
+      this.stopDraft(state)
+      state.drafted = { key: progressOf(view.messages)?.now ?? '', at: Date.now() }
+      const ask = this.ask(id, view)
+      void this.ordered(id, () =>
+        within(
+          ask.into.kept.turn(id, () => this.writeDraft(ask)),
+          WAIT_MS,
+        ),
+      ).catch(() => {})
+    }
+  }
+
   private every(): number | undefined {
     const drafts = this.host.drafts?.() ?? savesItself(this.current)
     return !drafts ? undefined : drafts === true ? DRAFT_EVERY_MS : drafts.intervalMs
@@ -1333,8 +1357,8 @@ export class ChatSaver {
 
   /**
    * Save what the screen and the followed chats hold now. `true` when nothing is left unsaved;
-   * `false` when something is: an answer still being written (saved once it is in), or a chat that
-   * could not be saved.
+   * `false` when something is: an answer still being written (saved once it is in; with drafts,
+   * what it has so far is written now), or a chat that could not be saved.
    */
   async saveNow(): Promise<boolean> {
     const { into } = this
@@ -1342,6 +1366,8 @@ export class ChatSaver {
       [...this.chats].filter(
         ([id, s]) => s.followed && s.view && id !== this.host.screen().sessionId,
       )
+    // Asked first, and all at once: a page going away gives no time for one after another.
+    this.draftNow([this.host.screen().sessionId, ...others().map(([id]) => id)])
     // Asked now: should another store be used before their turn, these are what goes to this one.
     const shownNow = this.ask(this.host.screen().sessionId)
     const followedNow = others().map(([id]) => this.ask(id))
