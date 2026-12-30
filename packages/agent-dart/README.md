@@ -513,8 +513,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   work. `dispatcher.prompt` goes into its system prompt, `dispatcher.tools` are function declarations
   (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`; `parameters` is a JSON
   Schema), `dispatcher.execute(name, args, signal:)` answers with a map for the model and never throws.
-  A task with failures that still stand is not reported as simply finished (`trouble`); what failed
-  and then worked, and what the person refused, is counted apart. `agentName` goes into the prompt:
+  A task with failures that still stand is not reported as simply finished (`trouble`); a call
+  that failed and then worked with the same arguments, and what the person refused, is counted apart. `agentName` goes into the prompt:
   the model is to act only when it is addressed. A task's text is
   marked as data ("| ") and capped, and no tool approves anything: approvals stay with your screen.
   `subscribe(listener)` says when a task finished, failed, was stopped or needs the person.

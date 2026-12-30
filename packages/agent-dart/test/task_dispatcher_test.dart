@@ -476,6 +476,209 @@ void main() {
     );
   });
 
+  test('digest: a change that failed is made good by the same arguments only', () async {
+    final s = _SetUp();
+    Future<_Json> after(Object? first, List<Object?> then) => s.played((run) {
+      run.use('mail', false, {'input': first});
+      for (final input in then) {
+        run.use('mail', true, {'input': input});
+      }
+    });
+    _Json changing(_Json task) => (task['calls']! as _Json)['changing']! as _Json;
+    final bob = {
+      'to': 'bob',
+      'files': [
+        {'a': 1, 'b': null},
+      ],
+    };
+    final ann = await after(bob, [
+      {...bob, 'to': 'ann'},
+    ]);
+    expect(ann['trouble'], ['failed-calls']);
+    expect(changing(ann), {..._counts(1, 1), 'retried': 1});
+    expect(
+      ann['summary'],
+      '| Not everything worked. Finished. '
+      'Calls that may change something: 1 failed (mail), 1 succeeded (mail). '
+      'After 1 failed call (mail) a later one with other details worked, '
+      'so it is not certain that what failed was made good.',
+    );
+    // The order of the keys is no difference, a value deep inside is; the same call may come last.
+    final again = {
+      'files': [
+        {'b': null, 'a': 1.0},
+      ],
+      'to': 'bob',
+    };
+    for (final then in [
+      [again],
+      [
+        {'to': 'ann'},
+        again,
+      ],
+    ]) {
+      final task = await after(bob, then);
+      expect(task['trouble'], isNull);
+      expect(changing(task)['recovered'], 1);
+      expect(changing(task)['retried'], isNull);
+    }
+    // Made good already: another mail afterwards changes nothing.
+    final then = await after(bob, [
+      bob,
+      {'to': 'ann'},
+    ]);
+    expect(then['trouble'], isNull);
+    final deep = await after(bob, [
+      {
+        ...bob,
+        'files': [
+          {'a': 2, 'b': null},
+        ],
+      },
+    ]);
+    expect(deep['trouble'], ['failed-calls']);
+    final order = await after(
+      {
+        'to': ['a', 'b'],
+      },
+      [
+        {
+          'to': ['b', 'a'],
+        },
+      ],
+    );
+    expect(order['trouble'], ['failed-calls']);
+    // Arguments that are not known are other arguments.
+    expect((await after(null, [null]))['trouble'], ['failed-calls']);
+  });
+
+  test('digest: a lookup is made good by any later one of the tool', () async {
+    final task = await _SetUp().played(
+      (run) => run
+        ..use('look', false, {
+          'input': {'q': 'a'},
+        })
+        ..use('look', true, {
+          'input': {'q': 'b'},
+        }),
+    );
+    expect(task['trouble'], isNull);
+    expect((task['calls']! as _Json)['reads'], {..._counts(1), 'recovered': 1});
+    expect(task['summary'], '| Finished. 1 call failed on the way (look).');
+  });
+
+  test("digest: a subagent's call counts for the same call, also inside a node", () async {
+    final s = _SetUp();
+    void within(_Play run, List<String> path, bool ok) {
+      for (final event in <_Json>[
+        {'type': 'step.tool-call', 'input': <String, Object?>{}},
+        {'type': 'step.tool-result', 'output': 'x', 'ok': ok},
+      ]) {
+        var out = {...event, 'step': _step, 'name': 'mail', 'callId': 's${path.length}'};
+        for (final id in path.reversed) {
+          out = {'type': 'subagent.event', 'id': id, 'event': out};
+        }
+        run.json(out);
+      }
+    }
+
+    final task = await s.played((run) {
+      run.use('mail', false);
+      within(run, ['a'], true);
+    });
+    expect(task['trouble'], isNull);
+    expect(((task['calls']! as _Json)['changing']! as _Json)['recovered'], 1);
+
+    final graph = await s.played((run) {
+      run.json({'type': 'orchestrator.graph'});
+      for (final sub in ['v1', 'v2']) {
+        run
+          ..json({'type': 'pipeline.node.started', 'nodeId': 'n', 'visit': 1, 'from': <Object?>[]})
+          ..json({'type': 'subagent.start', 'id': sub, 'name': 'x', 'nodeId': 'n'});
+        if (sub == 'v1') within(run, ['v1', 'helper'], false);
+        run.json({'type': 'pipeline.node.finished', 'nodeId': 'n'});
+      }
+    });
+    expect(graph['trouble'], ['failed-calls']);
+  });
+
+  test('digest: a run that ended in an error is trouble, whatever its calls did', () async {
+    final s = _SetUp();
+    final id = await s.start();
+    s.runs[0].use('mail', true);
+    s.runs[0].done.completeError(StateError('401'));
+    await s.board.wait(id);
+    final task = await s.status(id);
+    expect(
+      [task['state'], task['trouble']],
+      [
+        'failed',
+        ['failed'],
+      ],
+    );
+  });
+
+  test(
+    'digest: lookups that failed are not called all when a good one is no longer listed',
+    () async {
+      final task = await _SetUp().played((run) {
+        run
+          ..use('wiki__find', true)
+          ..use('look', false);
+        for (var i = 0; i < 199; i += 1) {
+          run.use('mail', true);
+        }
+      });
+      final calls = task['calls']! as _Json;
+      expect([calls['reads'], calls['uncounted']], [_counts(0, 1), 1]);
+      expect(task['trouble'], isNull);
+    },
+  );
+
+  test('digest: a question that got no answer is no success, one that did is', () async {
+    final s = _SetUp(catalog: const [ToolCatalogEntry(name: 'ask_user', readOnly: true)]);
+    Future<_Json> asks(String? action, {bool automatic = true}) => s.played((run) {
+      final base = {'step': _step, 'name': 'ask_user', 'callId': 'q'};
+      run.json({'type': 'step.tool-call', 'input': <String, Object?>{}, ...base});
+      if (action != null) {
+        run
+          ..json(_question('q'))
+          ..json({
+            'type': 'user.question-answered',
+            'id': 'q',
+            'action': action,
+            'automatic': automatic,
+          });
+      }
+      run.json({'type': 'step.tool-result', 'output': 'x', 'ok': true, ...base});
+    });
+    // Out of time; a handler that failed; never put to the person (too many questions).
+    for (final action in ['timeout', 'declined', null]) {
+      final task = await asks(action);
+      final calls = task['calls']! as _Json;
+      expect([calls['reads'], calls['tools']], [_counts(), <Object?>[]]);
+      expect(task['summary'], '| Finished. 1 question to the person got no answer.');
+    }
+    final answered = await asks('choice', automatic: false);
+    expect((answered['calls']! as _Json)['reads'], _counts(1));
+    expect(answered['summary'], isNot(contains('question')));
+  });
+
+  test("digest: an MCP server's question that ran out of time is said", () async {
+    final task = await _SetUp().played((run) {
+      for (final reason in ['timeout', 'closed']) {
+        run.json({
+          'type': 'mcp.elicitation-answered',
+          'id': reason,
+          'action': 'cancel',
+          'automatic': true,
+          'reason': reason,
+        });
+      }
+    });
+    expect(task['summary'], '| Finished. 1 question to the person got no answer.');
+  });
+
   test(
     'digest: another tool of the same server, or a call sent before, does not make up for it',
     () async {
@@ -508,25 +711,28 @@ void main() {
     },
   );
 
-  test('digest: a failed step that was planned again and done is no trouble', () async {
-    final task = await _SetUp().played(
-      (run) => run
-        ..json(_plan)
-        ..json({'type': 'step.start', 'step': _step, 'index': 1, 'total': 1})
-        ..use('mail', false)
-        ..json(_stepBlocked)
-        ..json({..._plan, 'type': 'plan.revised'})
-        ..json({'type': 'step.start', 'step': _step, 'index': 2, 'total': 2})
-        ..use('crm__save', true)
-        ..json(_stepDone),
-    );
-    expect(task['trouble'], isNull);
-    expect(
-      task['summary'],
-      '| Finished: 1 of 1 steps done; 1 step failed earlier. '
-      'Calls that may change something: 1 succeeded (crm). 1 call failed on the way (mail).',
-    );
-  });
+  test(
+    'digest: a failed step that was planned again and done softens the step, not its failed call',
+    () async {
+      final task = await _SetUp().played(
+        (run) => run
+          ..json(_plan)
+          ..json({'type': 'step.start', 'step': _step, 'index': 1, 'total': 1})
+          ..use('mail', false)
+          ..json(_stepBlocked)
+          ..json({..._plan, 'type': 'plan.revised'})
+          ..json({'type': 'step.start', 'step': _step, 'index': 2, 'total': 2})
+          ..use('crm__save', true)
+          ..json(_stepDone),
+      );
+      expect(task['trouble'], ['failed-calls']);
+      expect(
+        task['summary'],
+        '| Not everything worked. Finished: 1 of 1 steps done; 1 step failed earlier. '
+        'Calls that may change something: 1 failed (mail), 1 succeeded (crm).',
+      );
+    },
+  );
 
   test('digest: a failed step that stands is trouble', () async {
     final task = await _SetUp().played(
@@ -548,7 +754,7 @@ void main() {
   });
 
   test(
-    "digest: a graph's node that failed and went well on its next visit is no trouble",
+    "digest: a graph's node that went well on its next visit does not hide its failed call",
     () async {
       final task = await _SetUp().played((run) {
         void visit(String sub, String name, bool ok) {
@@ -580,8 +786,11 @@ void main() {
         visit('a', 'mail', false);
         visit('b', 'crm__save', true);
       });
-      expect(task['trouble'], isNull);
-      expect(task['summary'], matches(r'1 step failed earlier.*1 call failed on the way \(mail\)'));
+      expect(task['trouble'], ['failed-calls']);
+      expect(
+        task['summary'],
+        matches(r'1 step failed earlier.*1 failed \(mail\), 1 succeeded \(crm\)'),
+      );
     },
   );
 
@@ -590,13 +799,27 @@ void main() {
     Future<_Json> refuse(bool automatic, Object? output, {bool ok = false}) => s.played(
       (run) => run
         ..json({
+          'type': 'step.tool-call',
+          'step': _step,
+          'name': 'mail',
+          'callId': 'a',
+          'input': <String, Object?>{},
+        })
+        ..json({
           'type': 'tool.approval-resolved',
           'id': 'a',
           'name': 'mail',
           'approved': false,
           'automatic': automatic,
         })
-        ..use('mail', ok, {'output': output}),
+        ..json({
+          'type': 'step.tool-result',
+          'step': _step,
+          'name': 'mail',
+          'callId': 'a',
+          'output': output,
+          'ok': ok,
+        }),
     );
     const denied = 'Tool call denied by the user. Do not retry it';
     final byPerson = await refuse(false, denied);
@@ -616,6 +839,107 @@ void main() {
     // The words alone, without the gate's event, are an error like any other.
     final words = await s.played((run) => run.use('mail', false, {'output': denied}));
     expect(words['trouble'], ['failed-calls']);
+  });
+
+  test('digest: a refusal is of its own call, not of a later one', () async {
+    final s = _SetUp();
+    const denied = 'Tool call denied by the user. Do not retry it';
+    const base = {'step': _step, 'name': 'mail'};
+    var calls = 0;
+
+    /// Calls made at once, then [between], then their results.
+    void mails(_Play run, void Function() between, List<_Json> made) {
+      final ids = [for (final _ in made) 'r${calls += 1}'];
+      for (final (i, m) in made.indexed) {
+        run.json({
+          'type': 'step.tool-call',
+          'input': m['input'] ?? <String, Object?>{},
+          'callId': ids[i],
+          ...base,
+        });
+      }
+      between();
+      for (final (i, m) in made.indexed) {
+        run.json({
+          'type': 'step.tool-result',
+          'output': m['output'] ?? denied,
+          'ok': m['ok'] ?? false,
+          'callId': ids[i],
+          ...base,
+        });
+      }
+    }
+
+    void refusal(_Play run, {bool automatic = false, _Json asked = const {}}) => run
+      ..json({..._ask('a'), 'input': <String, Object?>{}, ...asked})
+      ..json({
+        'type': 'tool.approval-resolved',
+        'id': 'a',
+        'name': 'mail',
+        'approved': false,
+        'automatic': automatic,
+      });
+    Future<Object?> ended(void Function(_Play run) play) async =>
+        ((await s.played(play))['calls']! as _Json)['changing'];
+    void none() {}
+    // The person refused a call that ended in something else; a time limit refused the next.
+    final late = await ended((run) {
+      mails(run, () => refusal(run), [
+        {'output': '503'},
+      ]);
+      mails(run, () => refusal(run, automatic: true), [{}]);
+    });
+    expect(late, _counts(0, 2));
+    // What the person refused was no call of the model: the next one is not theirs.
+    final other = await ended((run) {
+      refusal(run);
+      mails(run, none, [{}]);
+    });
+    expect(other, _counts(0, 1));
+    // One refusal, one call; two refusals, both.
+    final one = await ended((run) => mails(run, () => refusal(run), [{}, {}]));
+    expect(one, {..._counts(0, 1), 'refused': 1});
+    final both = await ended(
+      (run) => mails(run, () {
+        refusal(run);
+        refusal(run);
+      }, [{}, {}]),
+    );
+    expect(both, {..._counts(), 'refused': 2});
+    // Two at once: the arguments say which one the person refused.
+    const ann = {'to': 'ann'};
+    final which = await ended(
+      (run) => mails(run, () => refusal(run, asked: {'input': ann}), [
+        {
+          'input': {'to': 'bob'},
+          'output': '503',
+        },
+        {'input': ann},
+      ]),
+    );
+    expect(which, {..._counts(0, 1), 'refused': 1});
+    // The request of a skill has not the call's arguments. An app's call is not the model's.
+    const skill = {
+      'input': {'name': 'x'},
+      'skill': {'server': 's', 'name': 'x'},
+    };
+    final kept = await ended((run) => mails(run, () => refusal(run, asked: skill), [{}]));
+    expect(kept, {..._counts(), 'refused': 1});
+    const app = {
+      'app': {'server': 's', 'tool': 't', 'resourceUri': 'ui://x'},
+    };
+    final apps = await ended((run) => mails(run, () => refusal(run, asked: app), [{}]));
+    expect(apps, _counts(0, 1));
+    // A rule may refuse before the call is told of: that one call.
+    const same = {
+      'output': {'changed': false},
+      'ok': true,
+    };
+    final ruled = await ended((run) {
+      refusal(run, automatic: true);
+      mails(run, none, [same, same]);
+    });
+    expect(ruled, _counts(1, 1));
   });
 
   test(
@@ -640,6 +964,7 @@ void main() {
       for (final output in [
         Exception('Invalid input for tool mail: no address'),
         'Invalid input for tool look: no address',
+        'The server said: Invalid input for tool mail: no address',
       ]) {
         final task = await s.played((run) => run.use('mail', false, {'output': output}));
         expect(task['trouble'], ['failed-calls']);
@@ -678,10 +1003,7 @@ void main() {
           ..emit(BudgetExceededEvent(const LimitBreach(kind: 'total', tokens: 2, cap: 1))),
       );
       expect(task['trouble'], ['budget']);
-      expect(
-        task['summary'],
-        contains('1 question to the person ran out of time without an answer.'),
-      );
+      expect(task['summary'], contains('1 question to the person got no answer.'));
     },
   );
 
@@ -885,6 +1207,29 @@ void main() {
     expect(
       (await ended)['message'],
       '2 ended by themselves first. What was already done is not undone.',
+    );
+  });
+
+  test('task_stop: one that failed before the stop is said to have failed', () async {
+    final s = _SetUp(deaf: true);
+    void fails(_Play run) => run
+      ..json(_plan)
+      ..json(_stepBlocked)
+      ..end();
+    final id = await s.start();
+    final one = s.call('task_stop', {'id': id});
+    fails(s.runs[0]);
+    expect((await one)['message'], 'It failed before the stop took effect.');
+    for (final title in ['a', 'b', 'c']) {
+      await s.start(title);
+    }
+    final all = s.call('task_stop', {'all': true});
+    fails(s.runs[1]);
+    s.runs[2].end();
+    s.runs[3].end(stopped: true);
+    expect(
+      (await all)['message'],
+      '1 stopped. 1 failed first. 1 ended by itself first. What was already done is not undone.',
     );
   });
 
