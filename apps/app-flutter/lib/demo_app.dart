@@ -2524,7 +2524,11 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
-    if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    // A new level of the chip rebuilds too: the config carries the models' own thinking only
+    // while the chip is at its default.
+    if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
+      scheduleMicrotask(_apply);
+    }
     // A run ended. A chat saved, a file written: search by meaning makes the vectors of what
     // changed. (What was the run's own is taken up in `_runEnded`.)
     if (_wasRunning && !c.value.isRunning) _searchIndex.kick();

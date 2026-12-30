@@ -3340,6 +3340,25 @@ void main() {
     expect(h.listings.requests.length, before);
   });
 
+  testWidgets('the chat\'s thinking level is over a model\'s fine setting at once', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    await tap(tester, find.byKey(const ValueKey('tune-smart')));
+    await choose(tester, 'thinking-select', 'Low');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    expect(h.config.stageThinking?['planner'], 'low');
+    // Picked in the chat: nothing else changes, and the agent asks for no level of its own.
+    app.controller!.setThinking('high');
+    await settle(tester);
+    expect(h.config.stageThinking, isNull);
+    app.controller!.setThinking('auto');
+    await settle(tester);
+    expect(h.config.stageThinking?['planner'], 'low');
+  });
+
   testWidgets('two providers: Auto across, each call with its own key, a provider\'s models', (
     tester,
   ) async {
