@@ -557,17 +557,34 @@ const ca: Catalog = {
   'set.subagentsLead':
     "L'assistent pot engegar ajudants per a parts d'una tasca. Funcionen amb els mateixos models, gasten el pressupost d'aquest xat i demanen permís abans dels canvis, igual que l'assistent.",
   'set.tools': 'Eines',
-  'set.toolsLead':
-    'El que l’assistent pot fer servir en aquest navegador. Tot és gratuït i funciona aquí. Si en desactiveu una, l’assistent no la rep de cap manera.',
+  'set.toolsLead': 'El que l’assistent pot fer tot sol. Desactiveu alguna cosa i no la tindrà.',
   'set.runJs': 'Executar JavaScript',
-  'set.runJsLead':
-    'Programes petits en un entorn aïllat per obtenir resultats exactes: aritmètica, dates, recomptes, anàlisi de dades. Un programa no té accés a la xarxa.',
+  'set.runJsLead': 'Càlculs exactes, dates i anàlisi de dades. Sense accés a la xarxa.',
   'set.runSql': 'Taules SQL',
   'set.runSqlLead':
-    'Una base de dades en memòria per a dades en files i columnes: totals, agrupacions, classificacions. Les taules duren una tasca.',
+    'Una base de dades en memòria per a totals, agrupacions i classificacions. Dura una tasca.',
   'set.workspace': 'Fitxers',
   'set.workspaceLead':
-    'El que adjunteu es desa en aquest navegador, l’assistent pot llegir els vostres fitxers i desar-ne de nous, i el tauler Fitxers els mostra. Desactivat, un adjunt continua anant amb el missatge però no es desa, i l’assistent no pot llegir ni desar fitxers. Desactivar-ho no esborra res: els fitxers es queden i tornen quan ho activeu.',
+    'L’assistent llegeix els vostres fitxers i en desa de nous. Es conserven en aquest dispositiu. Desactivar-ho no suprimeix res.',
+  'set.webFetch': 'Lectura de llocs web',
+  'set.webFetchLead': 'L’assistent obre pàgines i les llegeix.',
+  'set.hosts': 'Adreça del lloc',
+  'set.hostsNote':
+    '{wildcard} inclou els subdominis. Des d’un navegador només es poden llegir els llocs que ho permeten.',
+  'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
+  'set.onlyAllowed': 'Només els permesos',
+  'set.anySite': 'Qualsevol',
+  'set.anySiteWarn':
+    'Llavors l’assistent pot llegir qualsevol lloc públic, i una pàgina pot contenir text escrit per dirigir-lo.',
+  'set.hostBad': 'Escriviu l’adreça d’un lloc, per exemple en.wikipedia.org.',
+  'set.hostDuplicate': '{host} ja és a la llista.',
+  'set.hostsFull': 'La llista és plena. Traieu un lloc per afegir-ne un altre.',
+  'set.hostLast':
+    'L’últim lloc es queda a la llista. Per no llegir cap lloc, desactiveu la lectura.',
+  'set.ask': 'Preguntes per a vós',
+  'set.askLead': 'L’assistent us pot demanar aclariments quan li falta alguna cosa.',
+  'set.approvals': 'Aprovacions',
+  'set.approvalsLead': 'Quan preguntar abans d’una acció. El mateix es canvia al xat.',
   'set.data': 'Les teves dades',
   'set.dataText':
     'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van als proveïdors els models dels quals responen al xat, cadascun amb la seva pròpia clau.',
@@ -639,7 +656,7 @@ const ca: Catalog = {
   'bk.fl.server': "L'adreça del vostre servidor només torna amb les claus.",
   'bk.fl.gateway': "L'adreça de la passarel·la només torna amb les claus.",
   'bk.fl.settings':
-    "Els interruptors propis de l'app de Flutter, els amfitrions web permesos i els models escrits a mà.",
+    "Els interruptors propis de l'app de Flutter, la seva finestra de context i les rondes per pas, la veu d'aquell dispositiu i els models escrits a mà.",
   'bk.fl.keysLeft': 'Claus sense proveïdor aquí, omeses: {count}',
   'bk.unread': 'Omesos perquè una restauració no els pot admetre: {count}',
   'bk.leftOut': 'No són al fitxer, perquè una restauració no els admetria ({count}): {names}',

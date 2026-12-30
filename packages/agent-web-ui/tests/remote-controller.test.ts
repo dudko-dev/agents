@@ -513,6 +513,7 @@ test('remote: what a server agent does not have answers as not available', async
   assert.equal(chat.answerQuestion('q', { declined: true }), false)
   assert.equal(chat.stopSubagent('s'), false)
   assert.equal(chat.sendRemote('x'), false)
+  assert.equal(chat.askAboutWrites(), undefined)
   assert.equal(await chat.forgetSkill('x'), false)
   assert.equal(await chat.compact(), undefined)
   await assert.rejects(chat.approveAppToolCall({ name: 't', arguments: {} } as never))

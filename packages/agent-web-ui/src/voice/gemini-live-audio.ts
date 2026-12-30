@@ -3,6 +3,8 @@
  * `createGeminiLiveAudio` is the browser's.
  */
 
+import { keepRunning } from './audio-context.js'
+
 /** What the Live API hears: 16-bit PCM, mono, at this rate. */
 export const GEMINI_LIVE_INPUT_RATE = 16_000
 /** What it speaks. */
@@ -80,9 +82,6 @@ export const GEMINI_LIVE_CAPTURE_WORKLET = `registerProcessor('dd-gemini-live-ca
 })
 `
 
-/** A context that does not run for this long hears and says nothing: the session must end. */
-const STUCK_MS = 5000
-
 /** Sound given now starts this much later, so that the next piece arrives in time. */
 const LEAD_S = 0.05
 
@@ -104,26 +103,6 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
         autoGainControl: true,
         channelCount: 1,
       },
-    })
-  /**
-   * Keep a context running: a phone call or the system suspends it, and nothing would be heard while
-   * the page shows an open microphone. Settles when it runs, or with an error when it does not.
-   */
-  const run = (context: AudioContext) =>
-    new Promise<void>((resolve, reject) => {
-      const look = () => {
-        if (!closed && context.state !== 'running') return
-        clearTimeout(timer)
-        context.removeEventListener('statechange', look)
-        resolve()
-      }
-      const timer = setTimeout(() => {
-        context.removeEventListener('statechange', look)
-        reject(new Error('The sound was stopped by the browser or the system'))
-      }, STUCK_MS)
-      context.addEventListener('statechange', look)
-      context.resume().then(look, () => {})
-      look()
     })
   const release = () => {
     stream?.getTracks().forEach((track) => track.stop())
@@ -180,21 +159,7 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
         track.addEventListener('ended', () => {
           if (!closed) onLost(new Error('The microphone was lost'))
         })
-      const contexts = [input, output]
-      await Promise.all(contexts.map(run))
-      if (closed) return
-      for (const context of contexts) {
-        let trying = false
-        context.addEventListener('statechange', () => {
-          if (closed || trying || context.state === 'running') return
-          trying = true
-          run(context)
-            .catch((err) => {
-              if (!closed) onLost(err)
-            })
-            .finally(() => (trying = false))
-        })
-      }
+      await keepRunning([input, output], { closed: () => closed, onLost })
     },
     play(pcm) {
       if (closed || !output || !pcm.length) return

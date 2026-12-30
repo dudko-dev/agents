@@ -237,7 +237,8 @@ It reads the options of:
 | `web_search` over your `engine` | the engine's options |
 | `web_search` over the built-in Google provider with your `search.fetch` | the `init` of that fetch |
 
-A call that belongs to no run has none: `agent.compact()`, `agent.chooseMode()`, an MCP App's
+A call that belongs to no run has none: `agent.compact()`, `agent.chooseMode()`,
+`agent.decide()`, an MCP App's
 question (`sampleForApp`), a pipeline's own route (`createPipeline`). The answer is per call, so it
 holds for calls made in parallel and for every retry the SDK makes.
 
@@ -3955,6 +3956,17 @@ const agent = await createAgent({
   (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`false`;
   `true`: a message sent to the run also reaches the nodes at work, at their next round). A bad value throws at
   `createAgent`.
+
+## One closed question, outside a run
+
+`agent.decide({ question, options, context }, { signal?, timeoutMs?, sessionId?, onEvent? })` asks
+one question with a fixed set of answers and returns an option's `id`, or `undefined`: the model
+gave no option's word, the call failed, was stopped or ran out of time. It is for a host that has to
+judge something before it acts (were these words meant for the assistant?). The `decisionModel`
+answers first when there is one and it is sure enough; then the light executor tier, else the
+planner's model, with no thinking. `context` is data - say what is quoted in it, never put it into
+`question`. Nothing is read from or written to memory, nothing is thrown, and the cost goes into
+`usage` / `sessionUsage(sessionId)` (a `usage` event of phase `'app'`).
 
 ## Running without a planner
 

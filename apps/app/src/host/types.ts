@@ -112,6 +112,11 @@ export interface HostRunTools {
   instruction?: string
   /** Tool calls in one step of the plan (the core's `maxStepsPerTask`; its default is 4). */
   maxStepsPerTask?: number
+  /**
+   * Hosts the run's own web requests never go to (`web_fetch`'s deny list): the sites the person
+   * set to Deny in the Chrome extension.
+   */
+  denyHosts?: readonly string[]
 }
 
 /**

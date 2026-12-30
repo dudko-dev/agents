@@ -1,0 +1,440 @@
+// The browser's speech detector: speech against the room's noise, the worklet that measures it,
+// and the microphone it opens and lets go, over a fake AudioContext. Which ways of a
+// conversation a host can offer, at the end.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { MicError } from '../dist/index.js'
+import {
+  createBrowserVoiceDetector,
+  createEnergyVad,
+  VOICE_DETECTOR_WORKLET,
+  voiceWays,
+  type VoiceFrame,
+} from '../dist/voice-session.js'
+import { settled } from './helpers/voice.ts'
+
+// ── speech or not ──
+
+/** Feed `ms` of a level in frames of 20 ms; what was judged of the last. */
+const feed = (vad: ReturnType<typeof createEnergyVad>, db: number, ms: number) => {
+  let speech = false
+  for (let t = 0; t < ms; t += 20) speech = vad(db, 20)
+  return speech
+}
+
+test('speech is what is louder than the room', () => {
+  const vad = createEnergyVad()
+  assert.equal(feed(vad, -50, 1000), false, 'the room’s own noise')
+  assert.equal(feed(vad, -42, 100), false, 'less than 10 dB above it')
+  assert.equal(feed(vad, -30, 100), true)
+  assert.equal(feed(vad, -50, 100), false)
+})
+
+test('in a silent room a whisper of the device is still not speech', () => {
+  const vad = createEnergyVad()
+  feed(vad, -90, 1000)
+  assert.equal(feed(vad, -60, 100), false, 'below -55 dBFS')
+  assert.equal(feed(vad, -50, 100), true)
+})
+
+test('once it is speech it stays so a little below what started it', () => {
+  const vad = createEnergyVad()
+  feed(vad, -50, 1000)
+  assert.equal(feed(vad, -43, 20), false)
+  assert.equal(feed(vad, -38, 20), true)
+  assert.equal(feed(vad, -43, 20), true)
+  assert.equal(feed(vad, -45, 20), false)
+  assert.equal(feed(vad, -43, 20), false)
+})
+
+test('somebody speaking from the first moment is heard', () => {
+  assert.equal(createEnergyVad()(-18, 20), true)
+})
+
+test('a new steady noise becomes the room after a few seconds', () => {
+  const vad = createEnergyVad()
+  feed(vad, -70, 1000)
+  assert.equal(feed(vad, -40, 1000), true, 'at first it stands out')
+  assert.equal(feed(vad, -40, 4000), false)
+})
+
+test('digital silence before the microphone gives sound says nothing of the room', () => {
+  const vad = createEnergyVad()
+  feed(vad, -200, 1000)
+  assert.equal(feed(vad, -45, 200), false, 'this is the room')
+})
+
+test('its thresholds are the host’s to set', () => {
+  const vad = createEnergyVad({ thresholdDb: 20, minDb: -40 })
+  feed(vad, -60, 1000)
+  assert.equal(feed(vad, -41, 40), false)
+  assert.equal(feed(vad, -39, 40), true)
+})
+
+// ── the worklet ──
+
+test('the worklet measures 20 ms at a time and says when it ended', () => {
+  const posted: { rms: number; ms: number; end: number }[] = []
+  let Processor!: new () => { process(inputs: Float32Array[][]): boolean }
+  const scope = {
+    sampleRate: 48_000,
+    currentTime: 0,
+    AudioWorkletProcessor: class {
+      port = { postMessage: (m: never) => posted.push({ ...(m as object) } as never) }
+    },
+    registerProcessor: (name: string, processor: never) => {
+      assert.equal(name, 'dd-voice-detector')
+      Processor = processor
+    },
+  }
+  runInNewContext(VOICE_DETECTOR_WORKLET, scope)
+  const node = new Processor()
+  for (let block = 0; block < 15; block++) {
+    scope.currentTime = (block * 128) / 48_000
+    assert.equal(node.process([[new Float32Array(128).fill(0.5)]]), true)
+  }
+  // 960 samples are 7.5 blocks.
+  assert.equal(posted.length, 2)
+  assert.ok(Math.abs(posted[0].rms - 0.5) < 1e-6)
+  assert.equal(posted[0].ms, 20)
+  assert.ok(Math.abs(posted[0].end - 0.02) < 1e-9, String(posted[0].end))
+  assert.ok(Math.abs(posted[1].end - 0.04) < 1e-9)
+  // No input (the track ended): silence, not a crash.
+  for (let block = 0; block < 8; block++) node.process([[]])
+  assert.equal(posted.length, 3)
+  assert.equal(posted[2].rms, 0)
+})
+
+// ── the microphone ──
+
+const fakeBrowser = () => {
+  const contexts: FakeContext[] = []
+  const nodes: { port: { onmessage: ((e: { data: unknown }) => void) | null } }[] = []
+  const tracks: { stopped: boolean; end: () => void }[] = []
+  const modules: string[] = []
+
+  const stream = (): MediaStream => {
+    let ended = () => {}
+    const track = {
+      stopped: false,
+      end: () => ended(),
+      stop() {
+        track.stopped = true
+      },
+      addEventListener: (_: string, listener: () => void) => (ended = listener),
+      getSettings: () => ({ latency: 0.01 }),
+    }
+    tracks.push(track)
+    return {
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+      clone: () => stream(),
+    } as unknown as MediaStream
+  }
+
+  /** The worklet's load waits for this. */
+  const loading: { until?: Promise<void> } = {}
+
+  class FakeContext {
+    state = 'running'
+    currentTime = 0
+    destination = {}
+    resumed = 0
+    listeners = new Set<() => void>()
+    audioWorklet = {
+      addModule: async (url: string) => {
+        modules.push(url)
+        await loading.until
+      },
+    }
+    constructor() {
+      contexts.push(this)
+    }
+    resume = async () => {
+      this.resumed += 1
+      if (this.state !== 'closed') this.state = 'running'
+    }
+    close = async () => {
+      this.state = 'closed'
+    }
+    createMediaStreamSource = () => ({ connect: () => {} })
+    addEventListener(_: string, listener: () => void) {
+      this.listeners.add(listener)
+    }
+    removeEventListener(_: string, listener: () => void) {
+      this.listeners.delete(listener)
+    }
+  }
+
+  const asked: MediaStreamConstraints[] = []
+  const refusals: (Error | undefined)[] = []
+  const g = globalThis as Record<string, any>
+  const before = {
+    AudioContext: g.AudioContext,
+    AudioWorkletNode: g.AudioWorkletNode,
+    MediaRecorder: g.MediaRecorder,
+    navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator')!,
+  }
+  g.AudioContext = FakeContext
+  g.AudioWorkletNode = class {
+    port = { onmessage: null }
+    constructor() {
+      nodes.push(this)
+    }
+    connect() {}
+  }
+  g.MediaRecorder = class {
+    state = 'inactive'
+    mimeType = 'audio/webm'
+    onstop: (() => void) | null = null
+    start() {
+      this.state = 'recording'
+    }
+    stop() {
+      this.state = 'inactive'
+      this.onstop?.()
+    }
+  }
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          asked.push(constraints)
+          const refusal = refusals.shift()
+          if (refusal) throw refusal
+          return stream()
+        },
+      },
+    },
+  })
+  return {
+    loading,
+    contexts,
+    nodes,
+    tracks,
+    modules,
+    asked,
+    refusals,
+    stream,
+    restore() {
+      g.AudioContext = before.AudioContext
+      g.AudioWorkletNode = before.AudioWorkletNode
+      g.MediaRecorder = before.MediaRecorder
+      Object.defineProperty(globalThis, 'navigator', before.navigator)
+    },
+  }
+}
+
+const named = (name: string) => Object.assign(new Error(name), { name })
+
+const listen = async (detector: ReturnType<typeof createBrowserVoiceDetector>) => {
+  const heard: VoiceFrame[] = []
+  const errors: unknown[] = []
+  await detector.start(
+    (f) => heard.push(f),
+    (e) => errors.push(e),
+  )
+  return { heard, errors }
+}
+
+test('it opens the microphone with echo cancellation, hands over frames and lets all go', async () => {
+  const browser = fakeBrowser()
+  try {
+    const detector = createBrowserVoiceDetector()
+    const { heard, errors } = await listen(detector)
+    assert.deepEqual(browser.asked, [
+      {
+        audio: {
+          echoCancellation: 'all',
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      },
+    ])
+    assert.match(browser.modules[0], /^blob:/)
+    await assert.rejects(listen(detector), /already running/)
+    const [context] = browser.contexts
+    context.currentTime = 1.05
+    const post = (rms: number) =>
+      browser.nodes[0].port.onmessage!({ data: { rms, ms: 20, end: 1 } })
+    post(0.001)
+    post(0.1)
+    assert.equal(heard[0].speech, false)
+    assert.equal(heard[1].speech, true)
+    assert.equal(heard[1].ms, 20)
+    // 50 ms on the way and 10 ms in the device.
+    assert.ok(Math.abs(heard[1].lagMs! - 60) < 1e-6, String(heard[1].lagMs))
+    assert.ok(heard[0].level! < 1e-6)
+    assert.ok(Math.abs(heard[1].level! - 0.8) < 1e-6)
+
+    browser.tracks[0].end()
+    assert.ok(errors[0] instanceof MicError)
+
+    detector.stop()
+    detector.stop()
+    await settled()
+    assert.ok(browser.tracks[0].stopped)
+    assert.equal(context.state, 'closed')
+    post(0.1)
+    assert.equal(heard.length, 2, 'nothing more after stop')
+
+    await listen(detector)
+    assert.equal(browser.contexts.length, 2, 'it can listen again')
+    detector.stop()
+  } finally {
+    browser.restore()
+  }
+})
+
+test('a browser that refuses `all` is asked again for plain echo cancellation', async () => {
+  const browser = fakeBrowser()
+  try {
+    for (const name of ['TypeError', 'OverconstrainedError']) {
+      browser.asked.length = 0
+      browser.refusals.push(named(name))
+      const detector = createBrowserVoiceDetector()
+      await listen(detector)
+      assert.deepEqual(
+        browser.asked.map((c) => (c.audio as MediaTrackConstraints).echoCancellation),
+        ['all', true],
+      )
+      detector.stop()
+    }
+  } finally {
+    browser.restore()
+  }
+})
+
+test('a refused microphone is a MicError, and everything is let go', async () => {
+  const browser = fakeBrowser()
+  try {
+    browser.refusals.push(named('NotAllowedError'))
+    const detector = createBrowserVoiceDetector()
+    await assert.rejects(listen(detector), (e: unknown) => {
+      return e instanceof MicError && e.code === 'not-allowed'
+    })
+    assert.equal(browser.asked.length, 1, 'not asked twice for a refusal')
+    assert.equal(browser.contexts[0].state, 'closed')
+    await listen(detector)
+    detector.stop()
+  } finally {
+    browser.restore()
+  }
+})
+
+test('stopped while the browser still asks: the microphone goes as soon as it is given', async () => {
+  const browser = fakeBrowser()
+  try {
+    let give!: (s: MediaStream) => void
+    const detector = createBrowserVoiceDetector({
+      getStream: () => new Promise((resolve) => (give = resolve)),
+    })
+    const starting = listen(detector)
+    detector.stop()
+    give(browser.stream())
+    await starting
+    await settled()
+    assert.ok(browser.tracks[0].stopped)
+    assert.equal(browser.nodes.length, 0)
+    assert.equal(browser.modules.length, 0)
+  } finally {
+    browser.restore()
+  }
+})
+
+test('stopped while the worklet loads: nothing is connected, and start just returns', async () => {
+  const browser = fakeBrowser()
+  try {
+    let loaded = () => {}
+    browser.loading.until = new Promise<void>((resolve) => (loaded = resolve))
+    const detector = createBrowserVoiceDetector()
+    const starting = listen(detector)
+    await settled()
+    assert.equal(browser.modules.length, 1)
+    detector.stop()
+    loaded()
+    await starting
+    assert.equal(browser.nodes.length, 0)
+    assert.ok(browser.tracks[0].stopped)
+  } finally {
+    browser.restore()
+  }
+})
+
+test('a context the system stops is started again: never a deaf open microphone', async () => {
+  const browser = fakeBrowser()
+  try {
+    const detector = createBrowserVoiceDetector()
+    await listen(detector)
+    const [context] = browser.contexts
+    const before = context.resumed
+    context.state = 'interrupted'
+    for (const changed of [...context.listeners]) changed()
+    await settled()
+    assert.equal(context.resumed, before + 1)
+    assert.equal(context.state, 'running')
+    detector.stop()
+  } finally {
+    browser.restore()
+  }
+})
+
+test('with workletUrl nothing is loaded from a blob', async () => {
+  const browser = fakeBrowser()
+  try {
+    const detector = createBrowserVoiceDetector({ workletUrl: '/vad.js' })
+    await listen(detector)
+    assert.deepEqual(browser.modules, ['/vad.js'])
+    detector.stop()
+  } finally {
+    browser.restore()
+  }
+})
+
+test('record() records a clone of the detector’s own microphone, only while it runs', async () => {
+  const browser = fakeBrowser()
+  try {
+    const detector = createBrowserVoiceDetector()
+    await assert.rejects(detector.record(), /not running/)
+    await listen(detector)
+    const recording = await detector.record()
+    assert.equal(browser.asked.length, 1, 'the microphone is asked for once')
+    assert.equal(browser.tracks.length, 2)
+    recording.cancel()
+    assert.ok(browser.tracks[1].stopped)
+    assert.ok(!browser.tracks[0].stopped)
+    detector.stop()
+    await assert.rejects(detector.record(), /not running/)
+  } finally {
+    browser.restore()
+  }
+})
+
+// ── which way ──
+
+test('voiceWays: Gemini Live with a Google key, else the chain, with the host’s prices', () => {
+  const price = { 'gemini-live': 0.05, chain: 0.02 }
+  assert.deepEqual(
+    voiceWays({ googleKey: true, speechToText: true, textToSpeech: true, pricePerMinute: price }),
+    {
+      ways: [
+        { way: 'gemini-live', pricePerMinute: 0.05 },
+        { way: 'chain', pricePerMinute: 0.02 },
+      ],
+      default: 'gemini-live',
+    },
+  )
+  assert.deepEqual(voiceWays({ speechToText: true, textToSpeech: true }), {
+    ways: [{ way: 'chain' }],
+    default: 'chain',
+  })
+  assert.deepEqual(voiceWays({ googleKey: true }), {
+    ways: [{ way: 'gemini-live' }],
+    default: 'gemini-live',
+  })
+  for (const has of [{}, { speechToText: true }, { textToSpeech: true }])
+    assert.deepEqual(voiceWays(has), { ways: [], default: undefined })
+})

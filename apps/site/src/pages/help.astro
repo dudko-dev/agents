@@ -176,7 +176,7 @@ const SECTIONS: [id: string, title: string][] = [
           <strong>Approvals.</strong> By default the assistant runs tools that only read on its own
           and asks before anything that changes something. Such a request reads “The assistant
           wants to run …” with <strong>Allow once</strong>, <strong>Always allow</strong> and
-          <strong> Deny</strong>. Change the mode in Settings → App and data → Tool consent.
+          <strong> Deny</strong>. Change the mode in the chat, or in Settings → Tools → Approvals.
         </li>
         <li>
           <strong>Questions.</strong> When only you can decide, the assistant asks one short
@@ -222,7 +222,7 @@ const SECTIONS: [id: string, title: string][] = [
         </li>
       </ul>
       <p>
-        Files are a switch in Settings → App and data → Tools: off, an attachment still goes with
+        Files are a switch in Settings → Tools: off, an attachment still goes with
         its message but is not kept, and the files already there are not deleted.
       </p>
 
@@ -264,8 +264,8 @@ const SECTIONS: [id: string, title: string][] = [
         <dt>Models</dt>
         <dd>
           The models in use, picked for you from what your providers offer - change any of them.
-          Below: what the agent can do (read the web from a list of sites, start helper agents, ask
-          you a question) and Advanced limits of a run.
+          Below: what the agent can do (start helper agents, use a small decision model) and
+          Advanced limits of a run.
         </dd>
         <dt>Images</dt>
         <dd>
@@ -283,6 +283,13 @@ const SECTIONS: [id: string, title: string][] = [
           Speech to text, dictation, voice messages and read aloud: who does each, and with which
           voice (see <a href="#voice">Voice</a>).
         </dd>
+        <dt>Tools</dt>
+        <dd>
+          What the assistant can do by itself, each with a switch: <strong>Reading sites</strong>
+          (the sites on your list, or any), Run JavaScript, SQL tables, Files and
+          <strong> Questions to you</strong>; and <strong>Approvals</strong> - when to ask before an
+          action.
+        </dd>
         <dt>Memory</dt>
         <dd>
           <strong>Remember between chats</strong>: the notes and lessons the assistant keeps on
@@ -299,10 +306,9 @@ const SECTIONS: [id: string, title: string][] = [
         <dd>Your own tool servers (see <a href="#mcp">MCP servers</a>).</dd>
         <dt>App and data</dt>
         <dd>
-          Language, Appearance (Standard, Glass, Paper, High contrast), Tools (Run JavaScript, SQL
-          tables, Files), Tool consent, the parts of the chat, Backup, and Your data - what you
-          allowed to receive your messages, <strong>Reset the settings</strong> and
-          <strong> Delete everything on this device</strong>.
+          Language, Appearance (Standard, Glass, Paper, High contrast), the parts of the chat,
+          Backup, and Your data - what you allowed to receive your messages,
+          <strong> Reset the settings</strong> and <strong>Delete everything on this device</strong>.
         </dd>
       </dl>
 

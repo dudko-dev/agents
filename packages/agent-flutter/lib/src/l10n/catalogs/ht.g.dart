@@ -248,6 +248,8 @@ const Map<String, Object> catalogHt = {
   },
   'deviceModelBusy':
       'Modèl ki sou aparèy sa a ap reponn nan yon lòt chat. Tann li fini, oswa kanpe l.',
+  'chatNewAnswer': 'nouvo repons',
+  'deleteAnsweringChat': 'Chat sa a ap resevwa repons toujou. Si ou efase l, repons lan ap kanpe.',
   'fromAnotherTab': 'soti nan yon lòt onglè',
   'failed': 'echwe',
   'toolUnfinished': 'pa fini',

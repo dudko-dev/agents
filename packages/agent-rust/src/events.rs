@@ -339,7 +339,8 @@ pub enum AgentEvent {
     MessageDelivered {
         id: String,
         text: String,
-        /// `round` | `step` | `final`
+        /// `round` | `step` (in a graph: the graph editor's decision about it is on record) |
+        /// `final`
         at: String,
     },
     /// A resumed run stopped replaying its journal: the call made at `position` is not the one

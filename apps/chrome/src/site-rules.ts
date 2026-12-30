@@ -63,6 +63,12 @@ export const ruleFor = (rules: SiteRules, address: string | undefined): SiteRule
   return Object.hasOwn(rules, site) ? rules[site] : 'ask'
 }
 
+/** The sites set to Deny: where the agent's own web requests (`web_fetch`) do not go either. */
+export const deniedSites = (rules: SiteRules): string[] =>
+  Object.keys(rules)
+    .filter((site) => rules[site] === 'deny')
+    .sort()
+
 /**
  * What a page tool does: reads a page, acts on it, types into a secret field, or runs code the
  * model wrote in the page (`code`: DevTools, with the person's login on that site).

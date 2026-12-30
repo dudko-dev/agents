@@ -88,6 +88,9 @@ class _Own implements ChatHistory {
   /// Holds a list.
   Completer<void>? listGate;
 
+  /// Holds a read of one chat.
+  Completer<void>? getGate;
+
   /// A record that is there is merged onto, as a store does with a chat another window wrote.
   bool merging = false;
   final calls = <String>[];
@@ -133,7 +136,10 @@ class _Own implements ChatHistory {
   Stream<List<ChatRecord>> watch() => Stream.value([...records.values]);
 
   @override
-  Future<ChatRecord?> get(String id) async => records[id];
+  Future<ChatRecord?> get(String id) async {
+    await getGate?.future;
+    return records[id];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -152,6 +158,18 @@ class _SessionController extends FakeController {
     session = sessionId;
     apply(LoadAction(messages ?? const []));
   }
+}
+
+/// Its listing reads no messages, as the ports' does not.
+class _Headers extends _Own {
+  @override
+  Future<List<ChatRecord>> list() async => [
+    for (final r in records.values)
+      ChatRecord.header(id: r.id, title: r.title, createdAt: r.createdAt, updatedAt: r.updatedAt),
+  ];
+
+  @override
+  Stream<List<ChatRecord>> watch() => Stream.fromFuture(list());
 }
 
 void main() {
@@ -218,6 +236,204 @@ void main() {
 
   Future<String> stored(WidgetTester tester, String id) async =>
       jsonEncode((await tester.runAsync(() => store.get(id)))?.messages);
+
+  int loads(FakeController c) => c.calls.where((x) => x.startsWith('load:')).length;
+
+  for (final headers in [true, false]) {
+    testWidgets('AgentChat: a chat left with its last save under way opens as it was left '
+        '(headers: $headers)', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final c = _SessionController();
+      final own = headers ? _Headers() : _Own();
+      for (final id in [a, b]) {
+        own.records[id] = ChatRecord(
+          id: id,
+          title: 'Chat ${id == a ? 'one' : 'two'}',
+          createdAt: 1,
+          updatedAt: 1,
+          messages: [user('u$id', 'Earlier')],
+        );
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentChat(controller: c, history: own),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(c.session, a);
+      c.status('running');
+      c.events([
+        {'type': 'run.start', 'goal': 'A question'},
+      ]);
+      await settle(tester);
+      // The run's end is slow to be saved.
+      final gate = own.gate = Completer<void>();
+      c.events([
+        {'type': 'final', 'text': 'The whole answer'},
+      ]);
+      c.status('idle');
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('history-$b')));
+      await settle(tester);
+      expect(c.session, b);
+      await tester.tap(find.byKey(const ValueKey('history-$a')));
+      await settle(tester);
+      gate.complete();
+      await settle(tester);
+      expect(c.session, a);
+      expect(c.value.messages.last.content, 'The whole answer');
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      c.dispose();
+    });
+  }
+
+  testWidgets('AgentChat: a chat named again with its last save under way opens as it was left', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = _SessionController();
+    final own = _Own();
+    for (final id in [a, b]) {
+      own.records[id] = ChatRecord(
+        id: id,
+        title: id,
+        createdAt: 1,
+        updatedAt: 1,
+        messages: [user('u$id', 'Earlier')],
+      );
+    }
+    Widget app({String? chatId}) => MaterialApp(
+      home: Scaffold(
+        body: AgentChat(controller: c, history: own, chatId: chatId),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(c.session, a);
+    c.status('running');
+    c.events([
+      {'type': 'run.start', 'goal': 'A question'},
+    ]);
+    await settle(tester);
+    final gate = own.gate = Completer<void>();
+    c.events([
+      {'type': 'final', 'text': 'The whole answer'},
+    ]);
+    c.status('idle');
+    await settle(tester);
+    await tester.pumpWidget(app(chatId: b));
+    await settle(tester);
+    expect(c.session, b);
+    await tester.pumpWidget(app(chatId: a));
+    await settle(tester);
+    gate.complete();
+    await settle(tester);
+    expect(c.session, a);
+    expect(c.value.messages.last.content, 'The whole answer');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: a named chat read late does not replace what was said meanwhile', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final c = _SessionController();
+    final own = _Own();
+    Widget app({String? chatId}) => MaterialApp(
+      home: Scaffold(
+        body: AgentChat(controller: c, history: own, chatId: chatId),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await settle(tester);
+    final id = c.session;
+    own.records[id] = ChatRecord(
+      id: id,
+      title: 'Older',
+      createdAt: 1,
+      updatedAt: 1,
+      messages: [user('u', 'Older')],
+    );
+    final reading = own.getGate = Completer<void>();
+    await tester.pumpWidget(app(chatId: id));
+    await settle(tester);
+    // The person says something before the read is over.
+    c.status('running');
+    c.events([
+      {'type': 'run.start', 'goal': 'Said meanwhile'},
+    ]);
+    await settle(tester);
+    final before = loads(c);
+    reading.complete();
+    await settle(tester);
+    expect(loads(c), before);
+    expect(c.value.messages.first.content, 'Said meanwhile');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+  });
+
+  for (final ended in [false, true]) {
+    testWidgets('AgentChat: the chat on screen named again stays as it is (run over: $ended)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800) * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final c = _SessionController();
+      // A history whose list has not got the chat yet, and whose record of it is older.
+      final own = _Own();
+      Widget app({String? chatId}) => MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: c, history: own, chatId: chatId),
+        ),
+      );
+      await tester.pumpWidget(app());
+      await settle(tester);
+      final gate = own.gate = Completer<void>();
+      c.status('running');
+      c.events([
+        {'type': 'run.start', 'goal': 'A question'},
+      ]);
+      await settle(tester);
+      c.events([
+        {'type': 'final', 'text': 'The whole answer'},
+      ]);
+      if (ended) c.status('idle');
+      await tester.pump();
+      final id = c.session;
+      own.records[id] = ChatRecord(
+        id: id,
+        title: 'A question',
+        createdAt: 1,
+        updatedAt: 1,
+        messages: [user('u', 'A question')],
+      );
+      final before = loads(c);
+      await tester.pumpWidget(app(chatId: id));
+      await settle(tester);
+      expect(loads(c), before);
+      expect(c.value.messages.last.content, 'The whole answer');
+      gate.complete();
+      await settle(tester);
+      expect(loads(c), before);
+      expect(c.value.messages.last.content, 'The whole answer');
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      c.dispose();
+    });
+  }
 
   testWidgets('AgentChat writes what is unwritten of a run when the chat is closed', (
     tester,
@@ -339,6 +555,40 @@ void main() {
     expect(c.session, isNot(first));
     expect((await tester.runAsync(() => store.get(first)))!.updatedAt, before.updatedAt);
     c.dispose();
+  });
+
+  test('what the screen has ahead of the history', () async {
+    final own = _Own();
+    final s = _Screen(own);
+    final said = [user('a1', 'said')];
+    final gate = own.gate = Completer<void>();
+    s.show(view(a, said));
+    // The first write is under way.
+    expect(s.saver.writing(a), isTrue);
+    expect(s.saver.aheadOnScreen(a), isTrue);
+    expect(s.saver.writing(b), isFalse);
+    gate.complete();
+    await pumpEventQueue();
+    // Written, and nothing goes on: the history has it.
+    expect(s.saver.writing(a), isFalse);
+    expect(s.saver.aheadOnScreen(a), isFalse);
+    // A run goes on over what is written.
+    s.shown = view(a, said, running: true);
+    expect(s.saver.aheadOnScreen(a), isTrue);
+    expect(s.saver.aheadOnScreen(b), isFalse);
+    // Something no write has taken.
+    s.shown = view(a, [...said, answer('a2', 'unwritten')]);
+    expect(s.saver.aheadOnScreen(a), isTrue);
+    s.shown = view(a, const [], running: true);
+    expect(s.saver.aheadOnScreen(a), isFalse);
+    // Deleted while still on screen: it is ahead of nothing.
+    s.shown = view(a, said);
+    await s.saver.forget(a);
+    expect(s.saver.aheadOnScreen(a), isFalse);
+    // Said something since: it is a chat again.
+    s.shown = view(a, [...said, user('a3', 'and again')]);
+    expect(s.saver.aheadOnScreen(a), isTrue);
+    s.saver.stop();
   });
 
   test('a transcript is left unwritten only for the history that has it', () async {
@@ -570,6 +820,55 @@ void main() {
     s.show(view(a, [...first, user('a2', 'again')]));
     await pumpEventQueue();
     expect(await contents(a), ['gone', 'again']);
+  });
+
+  // A run builds the person's message anew as it starts (`run.start`): the same words, a new
+  // object.
+  List<Json> starting(String id) => [
+    {'id': '$id-q', 'role': 'user', 'content': 'ask', 'runId': 'r'},
+    {'id': '$id-a', 'role': 'assistant', 'content': '', 'pending': true, 'runId': 'r'},
+  ];
+
+  for (final shown in [true, false]) {
+    test('a deleted chat ${shown ? 'on screen' : 'answered unseen'} is not brought back as its '
+        'run starts', () async {
+      final s = _Screen(store);
+      void say(List<Json> messages, {bool running = true}) {
+        final next = view(shown ? a : b, messages, running: running);
+        shown ? s.show(next) : s.saver.update(next);
+      }
+
+      say(starting('x'));
+      await pumpEventQueue();
+      await s.saver.forget(shown ? a : b);
+      say(starting('x'));
+      say(starting('x'));
+      await pumpEventQueue();
+      expect(await store.get(shown ? a : b), isNull);
+      say([starting('x').first, answer('x-a', 'late')], running: false);
+      await s.saver.saveNow();
+      await pumpEventQueue();
+      expect(await store.get(shown ? a : b), isNull, reason: 'nor by its end');
+      s.saver.stop();
+    });
+  }
+
+  test('words said after a deletion bring the chat back, also as their run starts', () async {
+    final s = _Screen(store);
+    s.saver.update(view(b, starting('x'), running: true));
+    await pumpEventQueue();
+    await s.saver.forget(b);
+    // Sent into it since: another run.
+    List<Json> more() => [
+      ...starting('x'),
+      {'id': 'n-q', 'role': 'user', 'content': 'and now', 'runId': 'n'},
+    ];
+    s.saver.update(view(b, starting('x'), running: true));
+    s.saver.update(view(b, more(), running: true));
+    s.saver.update(view(b, more()));
+    await pumpEventQueue();
+    expect(await contents(b), ['ask', '', 'and now']);
+    s.saver.stop();
   });
 
   testWidgets('frozen, nothing is written - a draft that was scheduled neither', (tester) async {
