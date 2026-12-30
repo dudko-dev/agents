@@ -54,6 +54,7 @@ import 'package:dudko_agent_app/skills/skills_section.dart';
 import 'package:dudko_agent_app/speech/stt_model.dart' show DeviceSpeech;
 import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
+import 'package:dudko_agent_app/update/web_update.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -215,6 +216,7 @@ Future<DemoAppState> pumpApp(
   Future<void> Function()? restartStorage,
   UpdateInstaller? updater,
   Future<String> Function()? appVersion,
+  WebBuild? webBuild,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -262,6 +264,7 @@ Future<DemoAppState> pumpApp(
     pictureModel: pictureModel,
     updater: updater,
     appVersion: appVersion,
+    webBuild: webBuild,
     createAgentWith: (config) {
       h.built.add(config);
       return createAgent(alter?.call(config) ?? config);

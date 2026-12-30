@@ -413,6 +413,8 @@ const appWordsEn =
     'One key for models from many companies.\u0001'
     'Qwen models from Alibaba Cloud.\u0001'
     'Chat on this device\u0001'
+    'Reload\u0001'
+    'A new version of the app is ready.\u0001'
     '{reason}, the best of your providers for this role\u0001'
     'lowest price among models that use tools\u0001'
     'priced between the other two\u0001'

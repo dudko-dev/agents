@@ -12,6 +12,11 @@
 // storage ports did.
 // ignore_for_file: deprecated_member_use
 
+// Some of these start `dart run` for another process (`helpers/child.dart`), which compiles first:
+// twenty seconds each on a busy machine, and a test starts it more than once.
+@Timeout(Duration(minutes: 3))
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
