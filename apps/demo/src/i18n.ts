@@ -121,6 +121,11 @@ export const ES_LABELS: AgentLabels = {
   changeDone: 'Hecho',
   changeSince: 'Se ha vuelto a cambiar desde entonces',
   changeNextMessage: 'Se aplica desde tu próximo mensaje',
+  siteLead: 'El asistente quiere leer un sitio web',
+  siteOnce: 'Una vez',
+  siteAlways: 'Siempre',
+  siteNo: 'No',
+  siteAlwaysNote: '«Siempre» añade el sitio a la lista en los ajustes.',
   hostSettingsTitle: 'Ajustes de la aplicación',
   hostSettingsBuiltIn: 'Integrado',
   hostSettingsLead:
@@ -862,6 +867,11 @@ export const DE_LABELS: AgentLabels = {
   changeDone: 'Erledigt',
   changeSince: 'Seitdem erneut geändert',
   changeNextMessage: 'Gilt ab Ihrer nächsten Nachricht',
+  siteLead: 'Der Assistent möchte eine Website lesen',
+  siteOnce: 'Einmal',
+  siteAlways: 'Immer',
+  siteNo: 'Nein',
+  siteAlwaysNote: '„Immer“ fügt die Website zur Liste in den Einstellungen hinzu.',
   hostSettingsTitle: 'App-Einstellungen',
   hostSettingsBuiltIn: 'Integriert',
   hostSettingsLead:
