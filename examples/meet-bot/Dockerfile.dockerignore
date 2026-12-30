@@ -1,0 +1,27 @@
+# The build context is the monorepo root. An allowlist: only what the image is built from is sent -
+# never node_modules, a dist, an .env, a config or anything else lying in the tree.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!packages/agent/package.json
+!packages/agent/README.md
+!packages/agent/tsconfig.json
+!packages/agent/tsup.config.ts
+!packages/agent/src/**
+!packages/agent-web/package.json
+!packages/agent-web/tsconfig.json
+!packages/agent-web/tsup.config.ts
+!packages/agent-web/src/**
+!packages/agent-web-ui/package.json
+!packages/agent-web-ui/tsconfig.json
+!packages/agent-web-ui/tsconfig.build.json
+!packages/agent-web-ui/tsup.config.ts
+!packages/agent-web-ui/src/**
+!packages/test-servers/package.json
+!examples/meet-bot/package.json
+!examples/meet-bot/src/**
+**/node_modules
+**/dist
+**/.env
+**/.env.*

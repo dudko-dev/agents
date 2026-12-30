@@ -6,7 +6,7 @@
  * Said to the bot: its name is in it, or it began while the bot was speaking or shortly after (the
  * exchange goes on). Speech recognition mangles names and writes them in the call's alphabet, so
  * they are compared by sound, roughly. It errs towards answering: a false "yes" costs a needless
- * answer, and what the bot can do at all is the list of tools.
+ * answer, and what the bot can do at all is what the server's operator connected.
  */
 
 const CYRILLIC: Record<string, string> = {

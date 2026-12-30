@@ -1,0 +1,85 @@
+name: Meet server example
+
+# examples/meet-bot: a self-hosted agent in a Google Meet call. ci.yml already runs its typecheck,
+# format and unit tests with every other project; this adds its end-to-end tests - the real server
+# and a real browser against a stand-in for Meet, a scripted voice and a scripted model - and its
+# image, built without a push. No call of Google's is joined, no key is used: there are no secrets in
+# this workflow, and none must be added.
+on:
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - 'examples/meet-bot/**'
+      - 'packages/agent-web-ui/src/voice/**'
+      - 'packages/agent-web-ui/src/voice-session.ts'
+      - 'packages/agent/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/meet-bot.yml'
+  workflow_dispatch:
+
+concurrency:
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'meet-bot @ ${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: End-to-end tests (Chromium, a stand-in for Meet)
+    # 24.04 and not latest: support-cloudflare.yml says why.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # The runner's AppArmor allows no user namespaces, which Chromium's own sandbox needs.
+      CHROMIUM_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/playwright
+        with:
+          package: 'meet-bot'
+      - run: pnpm nx run meet-bot:test:e2e
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -f examples/meet-bot/Dockerfile -t meet-bot:ci .
+      - name: Smoke - it starts, answers nobody without a token, and stops
+        run: |
+          TOKEN_HASH=$(printf x | sha256sum | cut -d' ' -f1)
+          mkdir config
+          echo '{"name":"Nova","lang":"en-US","people":[{"id":"ci","tokenSha256":"'"$TOKEN_HASH"'"}],"voice":{"provider":"gemini-live","keyEnv":"NO_KEY"}}' > config/meet-bot.json
+          docker run -d --name bot --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/config:/config:ro" -e NO_KEY=none -p 8080:8080 meet-bot:ci
+          for _ in $(seq 20); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          docker logs bot
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/calls)" = 401
+          docker stop bot
+          test "$(docker inspect -f '{{.State.ExitCode}}' bot)" = 0
+      - name: Smoke - the browser opens in it, with Chromium's sandbox and without
+        run: |
+          cat > open.mjs <<'JS'
+          import { chromium } from '/app/node_modules/playwright/index.mjs'
+          const browser = await chromium.launch({ chromiumSandbox: process.env.CHROMIUM_NO_SANDBOX !== '1' })
+          const page = await browser.newPage()
+          console.log(await page.evaluate(() => typeof MediaStreamTrackProcessor + ' ' + typeof MediaStreamTrackGenerator))
+          await browser.close()
+          JS
+          run() { docker run --rm --read-only --tmpfs /tmp --shm-size 1g -v "$PWD/open.mjs:/open.mjs:ro" --entrypoint node "$@" meet-bot:ci /open.mjs; }
+          run --cap-drop ALL -e CHROMIUM_NO_SANDBOX=1
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          run --cap-drop ALL --security-opt seccomp=unconfined
