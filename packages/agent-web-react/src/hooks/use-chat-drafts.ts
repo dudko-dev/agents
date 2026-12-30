@@ -21,6 +21,7 @@ export const useChatDrafts = <A>({
   write,
   onSwitch,
   onHeld,
+  chats,
 }: {
   /** The chat shown; `undefined`: one box for all (the option is off), or one is being opened. */
   chat: string | undefined
@@ -32,11 +33,15 @@ export const useChatDrafts = <A>({
   onSwitch: (left: string) => void
   /** Whether anything is kept for a chat that is not shown, told as it changes. */
   onHeld?: ((held: boolean) => void) | undefined
+  /** The chats there are; `undefined`: not known. */
+  chats?: readonly string[] | undefined
 }) => {
   const [kept] = useState(() => ({
     stash: new Map<string, ChatDraft<A>>(),
     /** The key each chat's draft is stored under. */
     keys: new Map<string, string>(),
+    /** The chats that were in `chats` at some time: one that is not now was deleted. */
+    listed: new Set<string>(),
   }))
   const shown = useRef<{ chat: string; key: string } | undefined>(undefined)
   const heldRef = useRef(false)
@@ -65,6 +70,17 @@ export const useChatDrafts = <A>({
     kept.stash.delete(key)
     onSwitch(was.chat)
     tell()
+  })
+  // A deleted chat's draft goes (after the switch above, which may be what just put it by).
+  useLayoutEffect(() => {
+    if (!chats) return
+    const now = new Set(chats)
+    for (const id of chats) kept.listed.add(id)
+    let gone = false
+    for (const id of kept.stash.keys()) {
+      if (kept.listed.has(id) && !now.has(id)) gone = kept.stash.delete(id) || gone
+    }
+    if (gone) tell()
   })
 
   const isShown = (of: string): boolean => {

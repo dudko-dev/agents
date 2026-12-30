@@ -29,7 +29,9 @@ export const RunRefusalNotice = ({
     <span>
       {refusal.reason === 'device-busy'
         ? L.deviceModelBusy
-        : L.tooManyChatsAnswering(refusal.limit)}
+        : refusal.reason === 'not-ready'
+          ? L.notSentUnavailable
+          : L.tooManyChatsAnswering(refusal.limit)}
       {onOpenChat && answering.length > 0 && (
         <span className="awr-notice__actions">
           {answering.map((chat) => (

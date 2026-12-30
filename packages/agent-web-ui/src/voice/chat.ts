@@ -259,6 +259,8 @@ const LIVE_FUNCTIONS: GeminiLiveFunction[] = [
 ]
 
 const NO_TASKS: readonly VoiceChatTask[] = Object.freeze([])
+/** A refused run of the voice's keeps its words in the chat itself: no view puts them in a box. */
+const KEPT = { onRefused: () => {} }
 /** The same with the way to stay silent, and `request` for what was said to the assistant only. */
 const PARTICIPANT_FUNCTIONS: GeminiLiveFunction[] = [
   ...LIVE_FUNCTIONS.map((f) =>
@@ -939,7 +941,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       if (!steer(s, text)) return recorded(words.notReady)
     } else {
       if (!s.isReady) return recorded(words.notReady)
-      void chat.run(text).catch(() => {})
+      void chat.run(text, KEPT).catch(() => {})
       // Refused at once (too many chats answer at once, say): what was said stays in the chat.
       if (!chat.getSnapshot().isRunning) return recorded(words.failed)
     }
@@ -1614,7 +1616,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           return reply({ state: 'not started', reason: 'The agent is not ready.' })
         }
         const before = s.messages.length
-        void chat.run(said).catch(() => {})
+        void chat.run(said, KEPT).catch(() => {})
         if (!chat.getSnapshot().isRunning) {
           chat.record({ user: said }, t.sessionId)
           return reply({

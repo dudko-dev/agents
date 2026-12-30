@@ -34,8 +34,12 @@ export type { ChatBase }
 export interface UseChatHistoryOptions {
   /** Where chats are saved (default: a ChatHistoryStore on IndexedDB; or any `ChatRecordStore` of yours). */
   store?: ChatRecordStore
-  /** Switch the hook off (keeps hook order stable in components). Default true. */
-  enabled?: boolean
+  /**
+   * Switch the hook off (keeps hook order stable in components). Default true. A function is asked
+   * again at every write: for a host that must stop writing at once, before the next render (its
+   * data was just deleted or replaced).
+   */
+  enabled?: boolean | (() => boolean)
   /** Open the most recent chat on mount (default true). */
   resumeLatest?: boolean
   /**
@@ -206,7 +210,9 @@ export const useChatHistory = (
   agent: UseAgentReturn,
   options: UseChatHistoryOptions = {},
 ): UseChatHistoryReturn => {
-  const enabled = options.enabled !== false
+  const enabledNow = () =>
+    typeof options.enabled === 'function' ? options.enabled() : options.enabled !== false
+  const enabled = enabledNow()
   // The title words, read at each save (a new language is used from the next save on).
   const textsRef = useRef(options.labels)
   textsRef.current = options.labels
@@ -241,8 +247,8 @@ export const useChatHistory = (
   const storeRef = useRef(store)
   storeRef.current = store
   // Read at each write: a history switched off writes nothing, also what was asked before.
-  const enabledRef = useRef(enabled)
-  enabledRef.current = enabled
+  const enabledRef = useRef(enabledNow)
+  enabledRef.current = enabledNow
   const onSaveErrorRef = useRef(options.onSaveError)
   onSaveErrorRef.current = options.onSaveError
   const onDeleteErrorRef = useRef(options.onDeleteError)
@@ -378,7 +384,7 @@ export const useChatHistory = (
           agentRef.current.loadChat(chat)
         },
         texts: () => textsRef.current,
-        enabled: () => enabledRef.current,
+        enabled: () => enabledRef.current(),
         drafts: () => draftsRef.current,
         listed: relist,
         // Its own line, from what was written: no draft reads all the chats again.
@@ -427,7 +433,7 @@ export const useChatHistory = (
   const retrySave = useCallback(() => saver.retryAll(), [saver])
   const saveNow = useCallback(() => {
     // Each chat answered unseen as it is now, not as it was last told: following again tells.
-    if (enabledRef.current) agentRef.current.followHiddenChats?.(saver)
+    if (enabledRef.current()) agentRef.current.followHiddenChats?.(saver)
     return saver.saveNow()
   }, [saver])
   const select = useCallback(

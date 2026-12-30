@@ -440,7 +440,7 @@ export type {
   IResolvedEgressPolicy,
   IWebFetchOptions,
 } from './tools/egress.js'
-export type { EgressSite } from './tools/site-consent.js'
+export type { EgressSite, SiteRunSource } from './tools/site-consent.js'
 // A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
 export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './tools/site-keys.js'
 // Its rules, judged without throwing: for a settings form (also `./site-headers`, without the agent).

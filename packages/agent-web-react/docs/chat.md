@@ -1692,7 +1692,8 @@ data) wants a `maxTotalBytes` of about 14 MB. `messageOverLimit(inMessage, next,
 rule.
 
 What a host keeps of a converted file's original is the host's business: the composer hands it
-to `convertFile` and attaches the text. A `ConvertedFile` may also say the chip's `note` (instead
+to `convertFile` (with `{ chat }`, the chat whose box it goes into, when several are answered at
+once) and attaches the text. A `ConvertedFile` may also say the chip's `note` (instead
 of `convertedFrom`) and carry `images` - pictures that go with the text, such as the pages of a
 scanned PDF, each `{ name, blob }` (the blob's `type` an `image/*`): every one is attached as if it
 were an image of "+" - its pixels by `imageMaxSourcePixels`, downscaled to `imageMaxDimension` /
@@ -2080,6 +2081,8 @@ the person opens another one:
   answering, each a button that opens it. "Send now" is refused the same way. Compacting is not a
   run: `/compact` and the context meter's "Compact" are refused only while another chat is answered
   by the model on this device; an MCP App's sampling on that model is then refused as rate-limited.
+  The run of a command, of a suggestion or of a button of yours that is refused puts its words into
+  the box, and the notice says why (`followRefusals` of the controller, for a box of your own).
 - **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
   clock of its run. Dictated words go to the chat the dictation was started in, and a file still
   being read lands in the chat it was added to. Read aloud stops, the graph window closes and a
@@ -2088,7 +2091,8 @@ the person opens another one:
   stops every one.
 - **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted. The
   open chat cannot be deleted while its answer is written in another tab
-  (`useChatHistory().answeredElsewhere`).
+  (`useChatHistory().answeredElsewhere`). What was typed in a deleted chat goes with it
+  (`<AgentComposer chatIds>`; `<AgentChat history>` gives it).
 - **Going back to a chat that is answering** shows the answer as far as it has come.
 
 What the host can hide, replace or ask its own way:
@@ -2109,7 +2113,7 @@ with a question of your own.
 
 `<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
 too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
-`showRunRefusal`, `renderRunRefusal` and `onHiddenDrafts`. The minimal `<Composer>` keeps the text when its
+`showRunRefusal`, `renderRunRefusal`, `onHiddenDrafts` and `chatIds`. The minimal `<Composer>` keeps the text when its
 `onSubmit` returns `false`.
 
 In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'working'`, `'waiting'`,
@@ -2117,6 +2121,12 @@ In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'workin
 `onRefused` says the same), `stopChat(sessionId)`, `stopAll()` and `followHiddenChats(follower)`;
 `useChatHistory` saves the hidden chats by itself and gives `activity`; its `saveNow()` writes
 what every answer under way has so far, the hidden ones included (call it as the page is hidden).
+
+For a host that changes what the runs are on (a key removed, data restored): `useAgent`'s
+`runsHeld` answers `true` while no run may start (`run` is refused with `{ reason: 'not-ready' }`,
+and the message stays in the box), and `useChatHistory`'s `enabled` may be a function, asked at
+every write, for a host that must stop writing at once. `onApprovalModeChosen` tells a mode the
+person picked, apart from the mode of the chat shown changing: keep that one.
 An agent on a server
 (`useRemoteAgent`) has no hidden chats: leaving one closes its stream, and the server goes on.
 

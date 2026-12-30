@@ -1707,6 +1707,7 @@ const AgentChatInner = ({
                     ...(showRunRefusal ? {} : { showRunRefusal }),
                     ...(renderRunRefusal ? { renderRunRefusal } : {}),
                     ...(onHiddenDrafts ? { onHiddenDrafts } : {}),
+                    ...(chats && !chats.loading ? { chatIds: chats.chats.map((c) => c.id) } : {}),
                   }
                 : {})}
               {...composer}
