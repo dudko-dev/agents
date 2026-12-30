@@ -162,8 +162,9 @@ class WholeWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      final whole = DefaultTextStyle.of(context).style.merge(style);
       final painter = TextPainter(
-        text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+        text: TextSpan(text: text, style: whole),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();
@@ -175,7 +176,10 @@ class WholeWords extends StatelessWidget {
       return Text(
         text,
         textAlign: align,
-        style: style.copyWith(fontSize: style.fontSize! * part),
+        style: style.copyWith(
+          fontSize: style.fontSize! * part,
+          letterSpacing: (whole.letterSpacing ?? 0) * part,
+        ),
       );
     },
   );

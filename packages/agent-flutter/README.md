@@ -784,6 +784,120 @@ What the chain needs of the host:
 `voiceWays(googleKey:, speechToText:, textToSpeech:, pricePerMinute:)` returns the ways that can
 work with what a host has: Gemini Live first when there is a Google key, else the chain.
 
+#### The screen of a conversation
+
+`package:dudko_agent_flutter/voice_screen.dart` draws a conversation in the chat. Give
+`AgentChat` a `VoiceScreenController`: it adds a headphones button to the header, and while the
+microphone is not off an indicator with the time instead of it. On a wide chat a bar stands in the
+message box's place; on a narrow or low one the conversation has a screen of its own, over the
+messages. It draws the state you give it and reports taps; it opens no microphone and runs no
+agent.
+
+```dart
+import 'package:dudko_agent_flutter/voice_screen.dart';
+
+final view = ValueNotifier(const VoiceViewState());
+
+// `voice` is the VoiceChat of the last section. A notifier of your own, so that a failure of
+// `start` is shown too.
+void show([Object? failure]) {
+  final now = voice.value;
+  final asked = now.approval;
+  final error = failure ?? now.closed?.error;
+  view.value = VoiceViewState(
+    status: now.session.status,
+    working: now.session.working,
+    microphone: now.session.microphone,
+    reconnecting: now.session.reconnecting,
+    hearing: now.session.hearing,
+    closing: now.session.closing,
+    error: error,
+    elapsedSeconds: now.seconds,
+    heard: now.heard,
+    said: now.saying,
+    level: now.level,
+    autopilot: now.autopilot,
+    assistantName: now.assistantName,
+    overheard: now.overheard,
+    approval: asked == null
+        ? null
+        : VoiceViewApproval(
+            id: asked.id,
+            question: 'Allow ${asked.name}?', // your words for this call
+            attempt: 0,
+            waiting: asked.stage != VoiceChatApprovalStage.announcing,
+            detail: jsonEncode(asked.input),
+            auto: asked.stage == VoiceChatApprovalStage.asking
+                ? null
+                : (line: 'It runs in a moment. Speak to be asked.', stop: 'Stop'),
+          ),
+  );
+}
+
+voice.addListener(show);
+
+final screen = VoiceScreenController(
+  state: view,
+  options: const VoiceScreenOptions(
+    ways: [VoiceScreenWay(id: 'chain', title: 'Speech to text and a voice', price: r'$0.01 a minute')],
+    limits: VoiceScreenLimits(silenceMinutes: 1, maxMinutes: 30),
+    warnAutopilot: true,
+  ),
+  onStart: (choice) { // inside the tap: open the microphone from here, await nothing before it
+    voice.setAutopilot(choice.autopilot);
+    voice.start().catchError((Object error) => show(error));
+  },
+  onEnd: voice.stop,
+  onAnswer: (id, decision) => decision == VoiceApprovalDecision.allow
+      ? controller.approve(id)
+      : controller.deny(id),
+  onAutopilotOff: () => voice.setAutopilot(false),
+  onSendOverheard: voice.sendOverheard,
+);
+
+AgentChat(controller: controller, voice: screen);
+```
+
+Dispose the controller after the chat that shows it. Its options (`VoiceScreenOptions`, set
+`screen.options` to change them):
+
+| Option | What it does |
+| --- | --- |
+| `ways` | The ways to talk, each with a title, its price and a note. One: a card; several: a choice. |
+| `way` | The way chosen. Without it the dialog keeps what the person picks; with it, set the new one in `onWayChange`. |
+| `limits` | When the conversation ends by itself, said in the dialog. `inSettings`: that the limits are changed in your settings. |
+| `warnAutopilot` | Warn that actions run without questions, and offer "Start without autopilot". Asked even with `confirm: false`. |
+| `approvalModeName` | The name of the chat's own approval mode in that warning (default "Ask"). |
+| `confirm` | `false`: no dialog, the header's button starts at once (unless there is the warning). |
+| `needsChat` | Something in the chat waits for the person (a question's form): the chat with the bar is shown in place of the screen. |
+| `disabled` | The button cannot be pressed. |
+
+- **`onStart` is called only by the person's tap and inside it**: the header's button when no
+  dialog is needed, the dialog's Start, Retry after a failure (unless you give `onRetry`). It gets
+  a `VoiceStartChoice`: `way`, and `autopilot`, true only from Start under the warning. For a
+  button of your own call `screen.open(context)` in its tap.
+- **The microphone's indicator** is shown whenever `microphone` is not `off`: in the header, and in
+  the window's corner while a side panel, a sheet, a dialog or another page covers the chat or your
+  `headerBuilder` leaves the header's own out. It is the chat's: when you take the chat out of the
+  tree with the microphone open, show one of your own.
+- **A request for approval** (`VoiceViewState.approval`) is a card with Allow and Deny. The card with
+  the same id is then left out of the chat, so use the id of the chat's request. `allow` comes only
+  from a tap on Allow. With `auto` (an action that runs by itself after a wait) there is one button
+  that answers `deny`.
+- **A failure** (`error`, or your own `problem`) is shown with what to do about it, Retry and Close;
+  closed, it stays closed until the next start.
+- `onMute` adds the microphone's switch: set `muted` in the state and stop listening yourself. Without
+  `onAutopilotOff` the header only says that autopilot is on.
+- `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
+  state for each frame; without it they follow `state.level`.
+- A screen reader is told the state and a request's question, not each word heard or said. With
+  `MediaQuery.disableAnimations` nothing moves.
+- The words are the labels `voice.*`, in all 33 languages; `ways`, `auto` and a request's `title`,
+  `detail` and `say` are yours.
+
+For a screen of your own implement `AgentChatVoice` (in the main library) and give the parts to
+draw (`AgentChatVoiceParts`).
+
 ### Search in the panels
 
 The saved chats' panel has a **Search chats** field and the files' panel a **Search files** one.

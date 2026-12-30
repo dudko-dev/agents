@@ -116,7 +116,6 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   final _headFocus = FocusNode(debugLabel: 'voice header', canRequestFocus: false);
   final _entryFocus = FocusNode(debugLabel: 'voice entry');
   FocusNode? _held;
-  var _enteredByKey = false;
 
   /// The one rule of the indicator: whatever else is shown, it is there while this is true.
   bool get _on => state.value.microphone != VoiceMicrophone.off;
@@ -140,10 +139,6 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
       _putAway = false;
       // Begun, by these buttons or by other means: the dialog does not come back after it.
       _closeDialog();
-      if (_enteredByKey) {
-        _enteredByKey = false;
-        _hold(_entryFocus);
-      }
     } else if (_phase == VoicePhase.off) {
       _text = false;
       _chat = false;
@@ -177,7 +172,6 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   /// conversation at once when nothing is to be asked before it, else it opens the dialog.
   void open(BuildContext context) {
     if (_disposed || _options.disabled || _on || _dialog != null) return;
-    _enteredByKey = _entryFocus.hasFocus;
     if (!_options.confirm && !_options.warnAutopilot) return _start(_plain);
     final chat = _host;
     late final Route<void> route;

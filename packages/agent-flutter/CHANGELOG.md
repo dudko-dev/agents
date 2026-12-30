@@ -17,6 +17,12 @@
   `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
   `RunOptions.toolApprovalMode` and `agent.decide`.
+- **The screen of a voice conversation** (`package:dudko_agent_flutter/voice_screen.dart`,
+  `AgentChat(voice: VoiceScreenController(...))`, off unless given): a button in the header, the
+  dialog before a start with its price, limits and the autopilot warning, the microphone's
+  indicator with the time wherever you are in the chat, a bar in the message box's place and, on a
+  narrow or low chat, a screen of its own; approvals on a card, a failure with Retry. It draws a
+  `VoiceViewState` and opens no microphone. `AgentChatVoice` is the slot for a screen of your own.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
   works once the server has given the chat a session.
