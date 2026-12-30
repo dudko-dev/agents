@@ -197,7 +197,7 @@ test('on the screen a request nobody asks about aloud has its card in its row', 
   // Beside the transcript the chat's own card is in view.
   assert.ok(!draw(on, false, { tasks }).extra.includes('awr-voiceask'))
   // What this card cannot say whole stays with the chat's.
-  for (const more of [{ skill: {} }, { app: {} }, { change: {} }])
+  for (const more of [{ skill: {} }, { app: {} }, { change: {} }, { site: {} }])
     assert.ok(
       !list({ tasks: [asks('a', request('r1', more))], onAnswer: () => {} }).includes('r1.md'),
     )
