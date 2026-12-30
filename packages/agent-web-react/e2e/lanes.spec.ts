@@ -311,7 +311,8 @@ test('a chat that is not listed yet still has a name in the refusal', async ({ p
 })
 
 test('a button of the refusal opens the chat that is answering', async ({ page }) => {
-  await mount(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mount(page, { height: 760 })
   await begin(page, 'a')
   await newChat(page)
   await begin(page, 'b')
@@ -319,6 +320,14 @@ test('a button of the refusal opens the chat that is answering', async ({ page }
   await begin(page, 'c')
   await newChat(page)
   await send(page, '[delta] go')
+  // On a phone the three are all there to tap, none under the box's edge.
+  const open = refusal(page).getByRole('button', { name: /^Open: / })
+  await expect(open).toHaveCount(3)
+  const box = (await chat(page).locator('.awr-composer2 > .awr-notices').boundingBox())!
+  for (const button of await open.all()) {
+    const at = (await button.boundingBox())!
+    expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height + 0.5)
+  }
   await refusal(page).getByRole('button', { name: 'Open: [b] go' }).click()
   await expect(bubbles(page).last()).toContainText('b one.')
   await expect(refusal(page)).toHaveCount(0)

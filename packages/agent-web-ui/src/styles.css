@@ -6298,6 +6298,10 @@ button.awr-graphvisits__row:hover {
 .awr-composer2 > .awr-notices > * {
   flex: none;
 }
+/* A refused message names every chat that is answering, each a button: three have their room. */
+.awr-composer2 > .awr-notices:has(> .awr-refusal) {
+  max-height: min(180px, 35dvh);
+}
 .awr-composer2 > .awr-files {
   align-content: flex-start;
   max-height: min(160px, 30dvh);
