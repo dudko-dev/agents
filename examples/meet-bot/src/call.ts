@@ -117,7 +117,7 @@ const WAITING_HINT =
   'Asked to join. Somebody in the call has to admit it. If they see no request: the host should look at the second list of requests in the people panel, which is turned down by default.'
 
 const UNHEARD_HINT =
-  'The call does not hear it: it is muted, or Meet is reconnecting. It cannot turn its microphone on, and it says and does nothing until it is heard. If this stays, end the call here and send the link again.'
+  'The call does not hear it: it is muted, or Meet is reconnecting. It cannot turn its microphone on. Until it is heard it does nothing that it has to announce first. If this stays, end the call here and send the link again.'
 
 const MAX_LINES = 5000
 /** What was spoken over is said again, so often in all. */

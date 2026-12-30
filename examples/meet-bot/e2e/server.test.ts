@@ -344,6 +344,7 @@ test('guard: a bot that is muted has said nothing: neither what it is nor how a 
     'the greeting',
   )
   await settle()
+  assert.equal((await view('anna', id)).hint, undefined)
   await talk.hears('Nova, tag it')
   assert.equal(talk.released.length, 1)
   await act(page, 'mute')
@@ -447,7 +448,8 @@ test('guard: nothing is done while the call and the bot do not hear each other',
     await until(announced, (n) => n > before, 'the announcement')
     before = announced()
     await off()
-    await settle()
+    // A reconnection is known at once, however short.
+    if (before > 1) await settle()
     await on()
     await settle()
     await ended()
