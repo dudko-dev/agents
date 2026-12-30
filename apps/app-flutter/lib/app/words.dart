@@ -9,6 +9,17 @@ import 'package:dudko_agent/dudko_agent.dart';
 import '../servers/server_calls.dart' show serverAnswerIn;
 import 'i18n.dart';
 
+/// The thinking levels as the fine settings and the roles name them.
+Map<String, String> get thinkingWords => {
+  'off': tr('img.off'),
+  'low': tr('tune.optLow'),
+  'medium': tr('tune.optMedium'),
+  'high': tr('tune.optHigh'),
+  'xhigh': tr('fl.tune.xhigh'),
+  'max': tr('fl.tune.max'),
+  'budget': tr('tune.optBudget'),
+};
+
 /// A failed key check or listing, in words (`toUserError` of a [ProviderError]).
 String providerErrorText(Object error) {
   if (error is! ProviderError) {

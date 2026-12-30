@@ -168,6 +168,7 @@ const CARRIED: Record<string, Check> = {
   approvalMode: is('approvalMode', 'ask-all'),
   thinking: is('thinking', 'low'),
   maxTotalTokens: pref('maxTotalTokens', 500000),
+  roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
   autoCompact: pref('compaction', false),

@@ -223,6 +223,8 @@ const es: Catalog = {
   'tiers.single':
     'El chat usa {model} para todo. Estos tres vuelven a aplicarse cuando elijas «Automático» en el chat.',
   'tiers.cheapHint': 'Pasos sencillos, al menor coste.',
+  'tiers.thinkingHint': 'Lo elegido en el chat tiene prioridad.',
+  'tiers.thinkingDevice': 'En este dispositivo: lo fija el modelo, no aquí.',
   'tiers.acrossHint':
     'Cada papel se elige entre todos tus proveedores: el más potente para «Inteligente», el de mejor relación calidad-precio para «Equilibrado», el más barato para «Rápido». Cada llamada va a su propio proveedor, con su propia clave.',
   'tiers.fallback':

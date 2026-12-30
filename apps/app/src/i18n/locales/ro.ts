@@ -221,6 +221,8 @@ const ro: Catalog = {
   'tiers.single':
     'Chatul folosește {model} pentru tot. Acestea trei se aplică din nou când alegeți „Automat” în chat.',
   'tiers.cheapHint': 'Pași simpli, la cel mai mic cost.',
+  'tiers.thinkingHint': 'Alegerea din chat are prioritate.',
+  'tiers.thinkingDevice': 'Pe acest dispozitiv: o stabilește modelul, nu aici.',
   'tiers.acrossHint':
     'Fiecare rol este ales dintre toți furnizorii dumneavoastră: cel mai puternic model pentru „Inteligent”, cel mai avantajos pentru „Echilibrat”, cel mai ieftin pentru „Rapid”. Fiecare apel merge la furnizorul său, cu propria cheie.',
   'tiers.fallback':

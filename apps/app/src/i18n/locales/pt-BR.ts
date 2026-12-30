@@ -222,6 +222,8 @@ const ptBR: Catalog = {
   'tiers.single':
     'O chat usa {model} para tudo. Estes três voltam a valer quando você escolher “Automático” no chat.',
   'tiers.cheapHint': 'Etapas simples, pelo menor custo.',
+  'tiers.thinkingHint': 'A escolha feita no chat tem prioridade.',
+  'tiers.thinkingDevice': 'Neste dispositivo: definido pelo modelo, não aqui.',
   'tiers.acrossHint':
     'Cada papel é escolhido entre todos os seus provedores: o mais forte para “Inteligente”, o de melhor custo-benefício para “Equilibrado”, o mais barato para “Rápido”. Cada chamada vai para o próprio provedor, com a própria chave.',
   'tiers.fallback':

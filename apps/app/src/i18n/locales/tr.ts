@@ -219,6 +219,8 @@ const tr: Catalog = {
   'tiers.single':
     'Sohbet her şey için {model} modelini kullanıyor. Sohbette “Otomatik” seçtiğinizde bu üçü yeniden geçerli olur.',
   'tiers.cheapHint': 'Basit adımlar, en düşük maliyetle.',
+  'tiers.thinkingHint': 'Sohbette yapılan seçim önceliklidir.',
+  'tiers.thinkingDevice': 'Bu cihazda: model belirler, burada değil.',
   'tiers.acrossHint':
     'Her rol tüm sağlayıcılarınız arasından seçilir: “Akıllı” için en güçlüsü, “Dengeli” için fiyatına göre en iyisi, “Hızlı” için en ucuzu. Her çağrı kendi sağlayıcısına, kendi anahtarıyla gider.',
   'tiers.fallback':

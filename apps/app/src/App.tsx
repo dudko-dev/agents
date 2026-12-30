@@ -51,9 +51,11 @@ import {
   tunedListings,
   tuningOf,
   withPrefs,
+  withRoleThinking,
   withTuning,
   withoutTuning,
   type AgentPrefs,
+  type ThinkingRole,
   type TunePatch,
 } from './agent/tuning.ts'
 import { host } from '#app-host'
@@ -1007,6 +1009,12 @@ export const App = ({
       })),
     [update],
   )
+  // A role's thinking level (its card in Models); '' is Auto.
+  const setRoleThinking = useCallback(
+    (role: ThinkingRole, level: string) =>
+      update((stored) => ({ roleTuning: withRoleThinking(stored.roleTuning, role, level) })),
+    [update],
+  )
   const openTune = useCallback(
     (provider: ProviderId, model: string, focus?: TuneFocus) =>
       open({ name: 'tune', provider, model, ...(focus ? { focus } : {}) }),
@@ -1048,9 +1056,10 @@ export const App = ({
         ?.models.every((m) => m.id !== summary.id)
     return {
       models: settings.modelTuning,
+      roles: settings.roleTuning,
       prefs: off ? { ...settings.agentPrefs, summariser: undefined } : settings.agentPrefs,
     }
-  }, [settings.modelTuning, settings.agentPrefs, listings])
+  }, [settings.modelTuning, settings.roleTuning, settings.agentPrefs, listings])
   // Who may write the summaries: every connected chat model (the agent's Advanced).
   const summarisers = useMemo(
     () =>
@@ -1367,6 +1376,8 @@ export const App = ({
               onContinue={leave}
               onTune={openTune}
               onChooseModels={openChoice}
+              roleTuning={settings.roleTuning}
+              onThinking={setRoleThinking}
             />
           ) : (
             noRoles(viewed)

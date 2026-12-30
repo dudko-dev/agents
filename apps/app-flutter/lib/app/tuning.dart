@@ -84,6 +84,28 @@ class ModelTuning {
   }
 }
 
+/// The roles that have a thinking level of their own (`settings.roleTuning`, the app's
+/// `RoleTuning`): a level of [thinkingLevels] each, no budget.
+const thinkingRoles = ['smart', 'medium'];
+
+/// The stored levels read back (`parseRoleTuning`): `{smart?: {thinking}, medium?: {thinking}}`
+/// as role → level. A role that is not there, or anything else, is Auto.
+Map<String, String> parseRoleTuning(Object? v) => {
+  if (v is Map)
+    for (final role in thinkingRoles)
+      if (v[role] case {'thinking': final String level} when thinkingLevels.contains(level))
+        role: level,
+};
+
+/// The stored shape of [levels].
+Map<String, Object?> storedRoleTuning(Map<String, String> levels) => {
+  for (final e in levels.entries) e.key: {'thinking': e.value},
+};
+
+/// [tuning] with one role's level set (null: Auto), as stored (`withRoleThinking`).
+Map<String, Object?> withRoleThinking(Map<String, String> tuning, String role, String? level) =>
+    storedRoleTuning(parseRoleTuning(storedRoleTuning({...tuning, role: level ?? ''})));
+
 /// `provider|id` (`tuningKey`).
 String tuningKey(String provider, String id) => '$provider|$id';
 
@@ -221,12 +243,13 @@ List<String> levelsAbove(String provider, String id) => switch (provider) {
   _ => const [],
 };
 
-/// Which role each stage runs on (`STAGE_ROLE`).
+/// Which role each stage runs on (`STAGE_ROLE`). The core runs the replanner on the planner's
+/// model.
 const stageRole = {
   'planner': 'smart',
   'synthesizer': 'smart',
   'executor': 'medium',
-  'replanner': 'medium',
+  'replanner': 'smart',
 };
 
 /// A thinking choice as the core takes it (`thinkingSetting`): Off is `none`, a budget is High
@@ -245,39 +268,40 @@ int? budgetRoom(int? cap, int? window) => [
 ].fold<int?>(null, (a, b) => a == null || b < a ? b : a);
 
 /// The overrides of the roles' models into the agent's config (`tuneConfig`): per stage the
-/// thinking of its role's model (unless the chat's own thinking chip is set: [chatThinking]) and
-/// its output cap (never over the run's [window]). A level the model does not take is High; a
-/// budget that leaves no room for the answer is High as well. [config] itself when nothing is set.
+/// thinking of its role ([roleTuning]), else of the role's model - neither while the chat's own
+/// thinking chip is set ([chatThinking]) - and the model's output cap (never over the run's
+/// [window]). A level the model does not take is High; a budget that leaves no room for the answer
+/// is High as well. [config] itself when nothing is set.
 AgentConfig tuneConfig(
   AgentConfig config, {
   required RolePicks? picks,
   required Map<String, ModelTuning> tunings,
   required int? window,
+  Map<String, String> roleTuning = const {},
   bool chatThinking = false,
 }) {
-  if (picks == null || tunings.isEmpty) return config;
+  if (picks == null || (tunings.isEmpty && roleTuning.isEmpty)) return config;
   final thinking = <String, Object?>{};
   final perCall = <String, int>{};
   for (final e in stageRole.entries) {
     final pick = picks[e.value];
     final t = tunings[tuningKey(pick.provider, pick.model.id)];
-    if (t == null) continue;
-    var cap = t.outputCap;
+    var cap = t?.outputCap;
     if (cap != null) {
       if (window != null && window > 0 && cap > window) cap = window;
       perCall[e.key] = cap;
     }
-    if (t.thinking != null && !chatThinking) {
-      var level = t.thinking!;
+    var level = roleTuning[e.value] ?? t?.thinking;
+    if (level != null && !chatThinking) {
       if ((level == 'xhigh' || level == 'max') &&
           !levelsAbove(pick.provider, pick.model.id).contains(level)) {
         level = 'high';
       }
       if (level == 'budget') {
         final room = budgetRoom(cap, window);
-        if (room != null && t.budget! >= room) level = 'high';
+        if (room != null && t!.budget! >= room) level = 'high';
       }
-      thinking[e.key] = thinkingSetting(level, t.budget);
+      thinking[e.key] = thinkingSetting(level, t?.budget);
     }
   }
   if (thinking.isEmpty && perCall.isEmpty) return config;

@@ -1093,6 +1093,11 @@ button.inuse__head {
   margin-bottom: 4px;
 }
 
+/* A role's thinking level, at the end of its card. */
+.tier__thinking {
+  margin-top: 6px;
+}
+
 /* The provider a role runs on (with more than one connected), and "In use" on a provider's own
    models: at the end of the role's head. */
 .tier__provider,

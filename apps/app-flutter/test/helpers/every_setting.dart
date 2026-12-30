@@ -7,6 +7,10 @@ import 'package:dudko_agent_app/settings/demo_settings.dart';
 const everySetting = <String, Object?>{
   'approvalMode': 'ask-all',
   'thinking': 'low',
+  'roleTuning': {
+    'smart': {'thinking': 'high'},
+    'medium': {'thinking': 'off'},
+  },
   'showThoughts': false,
   'maxTotalTokens': 500000,
   'maxToolCalls': 40,

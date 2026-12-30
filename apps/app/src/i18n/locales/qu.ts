@@ -223,6 +223,8 @@ const qu: Catalog = {
   'tiers.single':
     'Chatqa {model} nisqata tukuy imapaq llamk’achin. Kay kimsaqa wakmanta llamk’anku chatpi “Kikillanmanta” nisqata akllaptiyki.',
   'tiers.cheapHint': 'Pisi ruraykuna, aswan pisi chaniyuq.',
+  'tiers.thinkingHint': 'Chatpi akllasqaqa ñawpaqmi.',
+  'tiers.thinkingDevice': 'Kay antapi: modelo churan, mana kaypichu.',
   'tiers.acrossHint':
     'Sapa llamk’ayqa tukuy quqniykikunamanta akllasqa: aswan kallpayuqta "Yachayniyuq"paq, aswan allin chaniyuqta "Tupachisqa"paq, aswan pisi chaniyuqta "Utqaylla"paq. Sapa mañakuyqa kikin quqninmanmi rin, kikin llavenwan.',
   'tiers.fallback':

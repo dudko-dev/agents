@@ -220,6 +220,8 @@ const fi: Catalog = {
   'tiers.single':
     'Keskustelu käyttää kaikkeen mallia {model}. Nämä kolme ovat taas käytössä, kun valitset keskustelussa ”Automaattinen”.',
   'tiers.cheapHint': 'Yksinkertaiset vaiheet edullisimmin.',
+  'tiers.thinkingHint': 'Keskustelussa tehty valinta on etusijalla.',
+  'tiers.thinkingDevice': 'Tällä laitteella: mallin asettama, ei täällä.',
   'tiers.acrossHint':
     'Jokainen rooli valitaan kaikista tarjoajistasi: vahvin malli rooliin ”Älykäs”, edullisin laatuunsa nähden rooliin ”Tasapainoinen”, halvin rooliin ”Nopea”. Jokainen kutsu menee omalle tarjoajalleen sen omalla avaimella.',
   'tiers.fallback':

@@ -234,6 +234,8 @@ export const en = {
   'tiers.single':
     'The chat is set to {model} for everything. These three apply again when you choose Auto in the chat.',
   'tiers.cheapHint': 'Simple steps, at the lowest cost.',
+  'tiers.thinkingHint': 'A level picked in the chat wins.',
+  'tiers.thinkingDevice': 'On this device: set by the model, not here.',
   'tiers.acrossHint':
     'Each role is picked from all your providers: the strongest for Smart, the best value for Balanced, the lowest cost for Fast. Every call goes to its own provider, with its own key.',
   'tiers.fallback':

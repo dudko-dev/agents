@@ -98,6 +98,13 @@ has (the app's Voice is not here yet):
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
   me, Always generate, Always draw) - see [Images](#images).
+- **Thinking per role**: the Smart and the Balanced cards each have **Thinking** - Auto (nothing
+  of its own), Off, Low, Medium, High, and Extra high / Max where the role's model takes them. It
+  is used for the role's stages only (Smart: the plan, its revisions and the answer; Balanced: the
+  steps), over its model's fine setting, and waits while the chat's own thinking level is not
+  Default. It stays with the role when the model changes; a level the new model lacks runs as High,
+  and the card shows it. The same setting as the web app's (`roleTuning`), carried by the backups
+  of both apps; the assistant cannot change it.
 - **Fine settings** of a model ("Fine-tune <model>" under each role): its context window, its
   thinking (a level, or a token budget), the output cap of one call and how it calls tools
   (native, or through instructions) - each empty for Auto, saying what Auto gives, kept on the

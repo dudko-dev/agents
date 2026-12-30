@@ -184,6 +184,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   thinking: null,
   voiceChatWay: null,
   voiceChatName: null,
+  roleTuning: null,
 }
 
 /** The output caps of the models whose cap differs between the two, as `after` has them. */

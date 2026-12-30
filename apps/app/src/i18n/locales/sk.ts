@@ -220,6 +220,8 @@ const sk: Catalog = {
   'tiers.single':
     'Chat používa na všetko model {model}. Tieto tri platia znova, keď v chate zvolíte „Automaticky“.',
   'tiers.cheapHint': 'Jednoduché kroky za najnižšiu cenu.',
+  'tiers.thinkingHint': 'Voľba priamo v chate má prednosť.',
+  'tiers.thinkingDevice': 'Na tomto zariadení: určuje to model, nie tu.',
   'tiers.acrossHint':
     'Každá rola sa vyberá zo všetkých vašich poskytovateľov: najsilnejší model pre „Múdry“, najvýhodnejší pre „Vyvážený“, najlacnejší pre „Rýchly“. Každé volanie ide k svojmu poskytovateľovi, s jeho vlastným kľúčom.',
   'tiers.fallback':

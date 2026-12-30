@@ -100,7 +100,7 @@ test('the planner on Google, the steps on DeepSeek: each provider gets its calls
     'the best of your providers for this role',
   )
   // Balanced: DeepSeek's model, chosen from its group of the list.
-  const balanced = role(page, 'medium').getByRole('combobox')
+  const balanced = role(page, 'medium').locator('.tier__pick')
   await expect(balanced.locator('optgroup')).toHaveCount(2)
   await balanced.selectOption('deepseek|deepseek-flash')
   await expect(role(page, 'medium').locator('.tier__provider')).toHaveText('DeepSeek')
@@ -197,7 +197,7 @@ test('a provider disconnected: its role falls back to Auto, Settings says so, an
     deepseekScript,
   )
   await connectBoth(page)
-  await role(page, 'medium').getByRole('combobox').selectOption('deepseek|deepseek-flash')
+  await role(page, 'medium').locator('.tier__pick').selectOption('deepseek|deepseek-flash')
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   page.once('dialog', (d) => void d.accept())
@@ -301,7 +301,7 @@ test("a role's provider refuses (no balance): said for that role and provider, w
       : { text: 'x' },
   )
   await connectBoth(page)
-  await role(page, 'medium').getByRole('combobox').selectOption('deepseek|deepseek-flash')
+  await role(page, 'medium').locator('.tier__pick').selectOption('deepseek|deepseek-flash')
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await send(page, 'Capital of France?')
   const notice = page.locator('.unavailable [data-provider="deepseek"]')
