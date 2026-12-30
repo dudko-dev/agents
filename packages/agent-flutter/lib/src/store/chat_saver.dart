@@ -18,6 +18,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../controller/controller.dart';
+import '../controller/hidden_chats.dart';
 import '../state/json.dart';
 import 'chat_history.dart';
 
@@ -103,8 +104,27 @@ class _Chat {
   Timer? retry;
 }
 
+/// A chat deleted here.
+class _Deleted {
+  _Deleted(this.had);
+
+  /// The runs whose words its view held when it was deleted: as such a run starts, its message is
+  /// built anew, and says nothing new.
+  final Set<String> had;
+
+  /// What its view held when it was first seen after - weakly (an [Expando] keeps no key alive):
+  /// a deleted chat keeps no message alive.
+  Expando<bool>? messages;
+}
+
+/// The runs the person's messages among [messages] started.
+Set<String> _runsSaid(Iterable<Json> messages) => {
+  for (final m in messages)
+    if (m['role'] == 'user' && m['runId'] != null) '${m['runId']}',
+};
+
 /// The one writer of the chats of a [ChatHistory].
-class ChatSaver {
+class ChatSaver implements HiddenChatFollower {
   ChatSaver({
     required this.screen,
     required this.failed,
@@ -159,9 +179,7 @@ class ChatSaver {
   /// The last write of each chat that its history was asked for.
   final _latest = <_Key, _Write>{};
 
-  /// Chats deleted here, with what their view held when it was first seen after - weakly (an
-  /// [Expando] keeps no key alive): a deleted chat keeps no message alive.
-  final _deleted = <_Key, Expando<bool>?>{};
+  final _deleted = <_Key, _Deleted>{};
 
   /// The deletes under way, and of those the ones their history was asked for: each completes
   /// once its outcome is known.
@@ -355,6 +373,7 @@ class ChatSaver {
   /// for every change of it, and [release] once it holds it no more. At once when no run goes;
   /// while one does, after each model call that finishes and each message added, and every
   /// [drafts] - never a write per streamed word.
+  @override
   void update([AgentSnapshot? view]) {
     final shown = screen();
     if (shown.sessionId != _shown) {
@@ -418,10 +437,13 @@ class ChatSaver {
   }
 
   /// The host holds the chat [id] (not on screen) no more.
+  @override
   void release(String id) {
     final chat = _chats[id];
-    if (chat == null || id == screen().sessionId) return;
+    if (chat == null) return;
     chat.view = null;
+    // (Shown again: what waits of it is the screen's.)
+    if (id == screen().sessionId) return;
     chat.draft?.cancel();
     chat.draft = null;
     _prune();
@@ -431,21 +453,22 @@ class ChatSaver {
   /// of a run it had brings it back.
   bool _blocked(_Key key, Object? messages) {
     if (_deleting.contains(key)) return true;
-    if (!_deleted.containsKey(key)) return false;
+    final deleted = _deleted[key];
+    if (deleted == null) return false;
     final list = messages is List ? messages : const [];
-    var known = _deleted[key];
+    var known = deleted.messages;
     if (known == null) {
-      final first = Expando<bool>();
+      known = deleted.messages = Expando<bool>();
       for (final m in list) {
-        if (m is Map) first[m] = true;
+        if (m is Map) known[m] = true;
       }
-      known = _deleted[key] = first;
     }
     final said = list.any((m) {
       final message = asJsonObject(m);
       return message?['role'] == 'user' &&
           message?['remote'] != true &&
-          known![m as Object] != true;
+          known![m as Object] != true &&
+          !(message?['runId'] != null && deleted.had.contains('${message?['runId']}'));
     });
     if (!said) return true;
     _deleted.remove(key);
@@ -815,6 +838,8 @@ class ChatSaver {
     final history = _history;
     if (history == null) return;
     final key = (history, id);
+    // What was said before this: the run of it under way, say.
+    final had = _runsSaid(objs(_viewOf(id)?.json, 'messages'));
     // From now on no write of this chat is asked.
     _deleting.add(key);
     _landedInDelete.remove(key);
@@ -860,7 +885,7 @@ class ChatSaver {
     _refused.remove(key);
     _sources.remove(id);
     _missed.remove(id);
-    _deleted[key] = null;
+    _deleted[key] = _Deleted(had);
     _idle(key);
   }
 

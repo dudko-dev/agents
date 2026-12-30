@@ -572,6 +572,55 @@ void main() {
     expect(await contents(a), ['gone', 'again']);
   });
 
+  // A run builds the person's message anew as it starts (`run.start`): the same words, a new
+  // object.
+  List<Json> starting(String id) => [
+    {'id': '$id-q', 'role': 'user', 'content': 'ask', 'runId': 'r'},
+    {'id': '$id-a', 'role': 'assistant', 'content': '', 'pending': true, 'runId': 'r'},
+  ];
+
+  for (final shown in [true, false]) {
+    test('a deleted chat ${shown ? 'on screen' : 'answered unseen'} is not brought back as its '
+        'run starts', () async {
+      final s = _Screen(store);
+      void say(List<Json> messages, {bool running = true}) {
+        final next = view(shown ? a : b, messages, running: running);
+        shown ? s.show(next) : s.saver.update(next);
+      }
+
+      say(starting('x'));
+      await pumpEventQueue();
+      await s.saver.forget(shown ? a : b);
+      say(starting('x'));
+      say(starting('x'));
+      await pumpEventQueue();
+      expect(await store.get(shown ? a : b), isNull);
+      say([starting('x').first, answer('x-a', 'late')], running: false);
+      await s.saver.saveNow();
+      await pumpEventQueue();
+      expect(await store.get(shown ? a : b), isNull, reason: 'nor by its end');
+      s.saver.stop();
+    });
+  }
+
+  test('words said after a deletion bring the chat back, also as their run starts', () async {
+    final s = _Screen(store);
+    s.saver.update(view(b, starting('x'), running: true));
+    await pumpEventQueue();
+    await s.saver.forget(b);
+    // Sent into it since: another run.
+    List<Json> more() => [
+      ...starting('x'),
+      {'id': 'n-q', 'role': 'user', 'content': 'and now', 'runId': 'n'},
+    ];
+    s.saver.update(view(b, starting('x'), running: true));
+    s.saver.update(view(b, more(), running: true));
+    s.saver.update(view(b, more()));
+    await pumpEventQueue();
+    expect(await contents(b), ['ask', '', 'and now']);
+    s.saver.stop();
+  });
+
   testWidgets('frozen, nothing is written - a draft that was scheduled neither', (tester) async {
     final own = _Own();
     final s = _Screen(own, drafts: const Duration(seconds: 3));
