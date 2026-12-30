@@ -272,6 +272,8 @@ const Map<String, Object> catalogHr = {
   },
   'deviceModelBusy':
       'Model na ovom uređaju odgovara u drugom razgovoru. Pričekajte da završi ili ga zaustavite.',
+  'chatNewAnswer': 'novi odgovor',
+  'deleteAnsweringChat': 'U ovom razgovoru odgovor još traje. Brisanjem se odgovor zaustavlja.',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspjelo',
   'toolUnfinished': 'nije dovršeno',

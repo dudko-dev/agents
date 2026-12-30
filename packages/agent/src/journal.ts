@@ -748,7 +748,13 @@ export const checkJournal = (persistence: IPersistence | undefined): void => {
   }
 }
 
-/** A new segment of the run starts: before the loop `0`, an iteration `1`, `2`, ..., the answer `f`. */
+/** The segment of an Orchestrator-mode run's graph. */
+export const GRAPH_SEGMENT = 'g'
+
+/**
+ * A new segment of the run starts: before the loop `0`, an iteration `1`, `2`, ..., the graph `g`,
+ * the answer `f`.
+ */
 export const startJournalSegment = (scope: IJournalScope, segment: string): void => {
   scope.segment = segment
   scope.pendingRound = false
@@ -890,8 +896,8 @@ const beginModelCall = (
   const call = toolCallScope.getStore()
   const inside = call && call.scope === scope ? call : undefined
   const base = inside ? `${inside.position}.m` : `${scope.prefix}${scope.segment}.`
-  const n = scope.counts.get(base) ?? 0
-  const position = `${base}${n}`
+  let n = scope.counts.get(base) ?? 0
+  let position = `${base}${n}`
   const hash = journalHash({
     // A generate_image result is hashed without its output: the picture it may carry is in one
     // request only, and a replayed call carries none (media-shared.ts).
@@ -905,10 +911,25 @@ const beginModelCall = (
   const lookUp = inside ? inside.replay : !scope.live
   let hit: IJournalModelEntry | undefined
   if (lookUp) {
-    const here = (scope.session.byPosition.get(position) ?? []).filter(
-      (e): e is IJournalModelEntry => e.kind === 'model',
-    )
-    hit = findLast(here, (e) => e.stage === stage && e.hash === hash)
+    const modelsAt = (at: number): IJournalModelEntry[] =>
+      (scope.session.byPosition.get(`${base}${at}`) ?? []).filter(
+        (e): e is IJournalModelEntry => e.kind === 'model',
+      )
+    const hitAt = (at: number): IJournalModelEntry | undefined =>
+      findLast(modelsAt(at), (e) => e.stage === stage && e.hash === hash)
+    const here = modelsAt(n)
+    hit = hitAt(n)
+    // The graph's own calls (its editor, its routes): the ones of the visits and the boundaries a
+    // resume answers from the snapshot are not made again, so this one may be further on.
+    if (!hit && !inside && !scope.nested && scope.segment === GRAPH_SEGMENT) {
+      for (let at = n + 1; !hit && modelsAt(at).length; at++) {
+        hit = hitAt(at)
+        if (hit) {
+          n = at
+          position = `${base}${at}`
+        }
+      }
+    }
     if (!hit) {
       if (!inside) {
         scope.live = true

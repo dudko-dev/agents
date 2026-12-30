@@ -102,6 +102,9 @@ describe('which permission is the stricter', () => {
       runJs: [true, false],
       runSql: [true, false],
       workspace: [true, false],
+      egress: [true, false],
+      // No host listed is any public host.
+      egressAllow: ['', 'a.example, b.example', 'a.example'],
       semanticSearch: [true, false],
       autoAcross: [true, false],
       semanticEngine: ['provider', 'device'],

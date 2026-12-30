@@ -276,6 +276,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Мадэль на гэтай прыладзе адказвае ў іншым чаце. Дачакайцеся канца або спыніце яго.',
+  chatNewAnswer: 'новы адказ',
+  deleteAnsweringChat: 'У гэтым чаце асістэнт яшчэ адказвае. Выдаленне спыніць адказ.',
   fromAnotherTab: 'з іншай укладкі',
   failed: 'памылка',
   toolUnfinished: 'не завершана',

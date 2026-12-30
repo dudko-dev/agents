@@ -4,6 +4,9 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
+import { EGRESS_ALLOW_MAX } from '../agent/egress.ts'
+import { DECISION_MODELS } from '../agent/decision-models.ts'
+import { BOUNDS } from '../agent/tuning.ts'
 import {
   cleanServerName,
   MAX_SERVER_NAME,
@@ -218,6 +221,10 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   skin: 'glass',
   preset: 'default',
   theme: 'dark',
+  deviceImageModel: 'lcm-dreamshaper-v7',
+  readModel: 'kokoro-82m-en',
+  decision: true,
+  decisionBy: 'google',
 }
 
 /** The gateway's provider id in both apps, and the names its two secrets are kept under there. */
@@ -228,7 +235,14 @@ const GATEWAY_ACCESS = 'cloudflare-gateway-access'
 const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
 
 /** The kinds of the Flutter settings this mapping reads: another kind fails the part whole. */
-const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings'> = {
+const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> = {
+  egress: 'boolean',
+  egressAllow: 'hosts',
+  askUser: 'boolean',
+  autoCompact: 'boolean',
+  deviceImageModel: 'string',
+  decision: 'boolean',
+  decisionBy: 'string',
   approvalMode: 'string',
   thinking: 'string',
   lang: 'string',
@@ -283,6 +297,8 @@ const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
       return typeof v === 'number' && Number.isInteger(v)
     case 'strings':
       return Array.isArray(v) && v.length <= 200 && v.every((s) => typeof s === 'string')
+    case 'hosts':
+      return typeof v === 'string' && v.length <= EGRESS_ALLOW_MAX
   }
 }
 
@@ -504,11 +520,15 @@ export const flutterSettings = (
     'runJs',
     'runSql',
     'workspace',
+    'egress',
+    'askUser',
     'selfSettings',
   ]) {
     const v = flag(k)
     if (v !== undefined) out[k] = v
   }
+  // Empty is a choice too: any public host.
+  if (typeof s.egressAllow === 'string') out.egressAllow = s.egressAllow
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')
@@ -526,30 +546,39 @@ export const flutterSettings = (
   capability('sttProvider', 'sttModel', 'transcription', 'transcriptionModel')
   capability('ttsProvider', 'ttsModel', 'speech', 'speechModel')
   if (text('ttsVoice')) out.speechVoice = text('ttsVoice')
-  if (text('imageProvider')) roles.image = text('imageProvider') as string
+  // Pictures from the model on the device are a choice of their own here, not a provider.
+  if (text('imageProvider') === 'device') {
+    out.imageEngine = 'device'
+    out.deviceImageModel = text('deviceImageModel') ?? (FLUTTER_DEFAULTS.deviceImageModel as string)
+  } else {
+    if (text('imageProvider')) roles.image = text('imageProvider') as string
+    if (text('deviceImageModel')) out.deviceImageModel = text('deviceImageModel')
+  }
 
   const dictation = text('dictationEngine')
   if (dictation) out.dictationEngine = dictation === 'platform' ? 'browser' : dictation
   for (const k of ['sttEngine', 'deviceSttModel', 'readAloudEngine', 'readModel', 'readModelVoice'])
     if (text(k)) out[k] = text(k)
+  if (text('readAloudEngine') === 'model') out.readModel ??= FLUTTER_DEFAULTS.readModel
 
-  // Search by meaning: on with its provider (or the device).
-  if (flag('semanticSearch') === true) {
-    const provider = text('semanticProvider')
-    if (provider === 'device') {
-      out.semanticSearch = true
-      out.semanticEngine = 'device'
-    } else if (provider) {
-      out.semanticSearch = true
-      roles.embeddings = provider
-      const id = text('semanticModel')
-      if (id) out.embeddingModel = { provider, id }
-    }
+  // Search by meaning: its provider (or the device) and model, on or off.
+  const semantic = text('semanticProvider')
+  if (semantic === 'device') out.semanticEngine = 'device'
+  else if (semantic) {
+    roles.embeddings = semantic
+    const id = text('semanticModel')
+    if (id) out.embeddingModel = { provider: semantic, id }
   }
-  // The fine settings of a run this app has (`agentPrefs`); 0 is "no cap" there, none here.
-  const prefs: Record<string, number> = {}
-  for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'])
-    if (typeof s[k] === 'number' && (s[k] as number) > 0) prefs[k] = s[k] as number
+  if (semantic && flag('semanticSearch') !== undefined) out.semanticSearch = flag('semanticSearch')
+  // The fine settings of a run this app has (`agentPrefs`), within this app's bounds; 0 is "no
+  // cap" there, none here.
+  const prefs: Record<string, number | false> = {}
+  for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'] as const) {
+    const n = s[k]
+    if (typeof n === 'number' && n > 0)
+      prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
+  }
+  if (flag('autoCompact') === false) prefs.compaction = false
   if (Object.keys(prefs).length) out.agentPrefs = prefs
   // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
   const look = Object.fromEntries(
@@ -587,6 +616,37 @@ export const flutterSettings = (
     const one = choice(chat)
     if (one) out.chatModel = one
   }
+  // Decisions: on by default in the Flutter app, where the default does something only for a run
+  // on Google's models; off here until chosen. Carried where it was chosen there, or did something.
+  const chosen = Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')
+  const runsOn = [
+    roles.chat,
+    (out.chatModel as { provider: string } | undefined)?.provider,
+    ...Object.values((out.roleModels ?? {}) as Record<string, { provider: string }>).map(
+      (m) => m.provider,
+    ),
+  ]
+  const onGoogle = runsOn.includes('google')
+  if ((flag('decision') ?? FLUTTER_DEFAULTS.decision) && (chosen || onGoogle)) {
+    out.decisionRole =
+      (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
+        ? { engine: 'device' }
+        : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
+  }
+  // The models' fine settings (`modelTunings`): the same shape, under the providers as here.
+  if (isRecord(s.modelTunings)) {
+    const tunings: Record<string, unknown> = {}
+    for (const [key, tuning] of Object.entries(s.modelTunings)) {
+      const at = key.indexOf('|')
+      const provider = key.slice(0, at)
+      const here =
+        CLOUD.includes(provider) ||
+        (provider === GATEWAY && !!notes.gateway) ||
+        servers.some((x) => `local:${x.id}` === provider)
+      if (at > 0 && here) tunings[key] = tuning
+    }
+    if (Object.keys(tunings).length) out.modelTuning = tunings
+  }
   note(notes, 'settings')
   return out
 }
@@ -598,7 +658,7 @@ export const flutterSettings = (
 export const flutterModels = (settings: unknown): unknown[] => {
   if (!isRecord(settings) || !isRecord(settings.set)) return []
   const { imageProvider, imageModel } = settings.set
-  if (typeof imageProvider !== 'string' || !imageProvider) return []
+  if (typeof imageProvider !== 'string' || !imageProvider || imageProvider === 'device') return []
   if (typeof imageModel !== 'string' || !imageModel) return []
   return [{ provider: imageProvider, overrides: {}, imageModel }]
 }

@@ -823,6 +823,27 @@ SearchConfig? searchConfigOf(SearchChoice? choice, SearchDeps deps, {EgressTrans
 /// The ref the core's Google provider asks the run's credentials for (`searchKeyStore`).
 const googleKeyRef = 'google';
 
+/// [config] with web search on. The core cuts `config.search`'s results to what `egress` lets
+/// `web_fetch` open, and the hosts listed there are for reading, not for searching. So beside
+/// `egress` the same tool is mounted with a policy of its own: any public site.
+AgentConfig withWebSearch(AgentConfig config, SearchConfig search, CredentialStore? credentials) {
+  final egress = config.egress;
+  if (egress is! EgressPolicy) {
+    return config.copyWith(search: search, credentials: credentials);
+  }
+  return config.copyWith(
+    credentials: credentials,
+    tools: {
+      ...?createSearchTools(
+        search,
+        EgressPolicy(protocols: const ['https', 'http'], deny: egress.deny),
+        credentials,
+      ),
+      ...?config.tools,
+    },
+  );
+}
+
 /// The run's credentials with the Google search key added: [googleKeyRef] is answered with the
 /// Google key (read at each call, bound to Google's own endpoint), every other ref by [inner] -
 /// the store scoped to the run's stages. It only reads.

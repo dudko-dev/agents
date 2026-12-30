@@ -280,6 +280,8 @@ const Map<String, Object> catalogCs = {
   },
   'deviceModelBusy':
       'Model v tomto zařízení odpovídá v jiném chatu. Počkejte, až skončí, nebo ho zastavte.',
+  'chatNewAnswer': 'nová odpověď',
+  'deleteAnsweringChat': 'V tomto chatu se ještě odpovídá. Smazáním odpověď zastavíte.',
   'fromAnotherTab': 'z jiné karty',
   'failed': 'selhalo',
   'toolUnfinished': 'nedokončeno',

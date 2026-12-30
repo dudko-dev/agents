@@ -280,6 +280,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Model na tym urządzeniu odpowiada w innym czacie. Poczekaj, aż skończy, albo go zatrzymaj.',
+  chatNewAnswer: 'nowa odpowiedź',
+  deleteAnsweringChat: 'W tym czacie wciąż powstaje odpowiedź. Usunięcie czatu ją zatrzyma.',
   fromAnotherTab: 'z innej karty',
   failed: 'błąd',
   toolUnfinished: 'nieukończone',

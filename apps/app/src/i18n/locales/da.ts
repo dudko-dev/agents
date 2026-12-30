@@ -538,17 +538,34 @@ const da: Catalog = {
   'set.subagentsLead':
     'Assistenten kan starte hjælpere til dele af en opgave. De kører på de samme modeller, bruger denne chats budget og spørger før ændringer, ligesom assistenten.',
   'set.tools': 'Værktøjer',
-  'set.toolsLead':
-    'Det, assistenten kan bruge i denne browser. Det er gratis og kører her. Slår du et fra, får assistenten det slet ikke.',
+  'set.toolsLead': 'Det, assistenten selv kan. Slår du noget fra, får den det ikke.',
   'set.runJs': 'Kør JavaScript',
-  'set.runJsLead':
-    'Små programmer i en sandkasse til præcise resultater: regning, datoer, optælling, fortolkning af data. Et program har ingen netværksadgang.',
+  'set.runJsLead': 'Nøjagtige beregninger, datoer og tolkning af data. Uden netadgang.',
   'set.runSql': 'SQL-tabeller',
   'set.runSqlLead':
-    'En database i hukommelsen til data i rækker og kolonner: summer, gruppering, rangering. Dens tabeller holder én opgave.',
+    'En database i hukommelsen til summer, gruppering og rangering. Den varer én opgave.',
   'set.workspace': 'Filer',
   'set.workspaceLead':
-    'Det, du vedhæfter, gemmes i denne browser, assistenten kan læse dine filer og gemme nye, og panelet Filer viser dem. Slået fra sendes en vedhæftning stadig med beskeden, men gemmes ikke, og assistenten kan ikke læse eller gemme filer. Det sletter intet at slå det fra: filerne bliver og er tilbage, når du slår det til.',
+    'Assistenten læser dine filer og gemmer nye. De bliver på denne enhed. At slå det fra sletter intet.',
+  'set.webFetch': 'Læsning af websteder',
+  'set.webFetchLead': 'Assistenten åbner sider og læser dem.',
+  'set.hosts': 'Webstedets adresse',
+  'set.hostsNote':
+    '{wildcard} dækker underdomæner. I en browser kan der kun læses fra websteder, der tillader det.',
+  'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
+  'set.onlyAllowed': 'Kun tilladte',
+  'set.anySite': 'Alle',
+  'set.anySiteWarn':
+    'Så kan assistenten læse ethvert offentligt websted, og en side kan indeholde tekst, der er skrevet for at styre den.',
+  'set.hostBad': 'Skriv en webadresse, fx en.wikipedia.org.',
+  'set.hostDuplicate': '{host} er allerede på listen.',
+  'set.hostsFull': 'Listen er fuld. Fjern et websted for at tilføje et andet.',
+  'set.hostLast':
+    'Det sidste websted bliver på listen. Slå læsning fra, hvis ingen websteder skal læses.',
+  'set.ask': 'Spørgsmål til dig',
+  'set.askLead': 'Assistenten kan spørge dig, når den mangler noget.',
+  'set.approvals': 'Godkendelser',
+  'set.approvalsLead': 'Hvornår der spørges før en handling. Det samme skiftes i chatten.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøgler, chats og indstillinger bliver i denne browser. Dine beskeder går kun til de udbydere, hvis modeller svarer i chatten, hver med sin egen nøgle.',
@@ -621,7 +638,7 @@ const da: Catalog = {
   'bk.fl.server': 'Din servers adresse kommer kun tilbage sammen med nøglerne.',
   'bk.fl.gateway': 'Gatewayens adresse kommer kun tilbage sammen med nøglerne.',
   'bk.fl.settings':
-    'Flutter-appens egne kontakter, tilladte webværter og modeller skrevet i hånden.',
+    'Flutter-appens egne kontakter, dens kontekstvindue og runder pr. trin, den enheds stemme og modeller skrevet i hånden.',
   'bk.fl.keysLeft': 'Nøgler uden udbyder her, udeladt: {count}',
   'bk.unread': 'Udeladt, fordi en gendannelse ikke kan tage dem: {count}',
   'bk.leftOut': 'Ikke i filen, fordi en gendannelse ikke ville tage dem ({count}): {names}',

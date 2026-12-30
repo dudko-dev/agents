@@ -542,16 +542,34 @@ const gn: Catalog = {
     "Pytyvõhára ikatu omoñepyrũ ambue pytyvõhára peteĩ tembiapo pehẽnguépe. Omba'apo umi modelo peteĩchaguápe, oipuru ko chat viru ha oporandu oñemoambue mboyve, pytyvõhára ojapoháicha.",
   'set.tools': 'Tembiporu',
   'set.toolsLead':
-    'Mba’e pytyvõhára ikatúva oipuru ko navegador-pe. Opavave ndovaléi mba’eve ha omba’apo ápe. Remboguéramo peteĩ, pytyvõhára ndohupytymo’ãi.',
+    'Mba’éichapa pytyvõhára ojapo ijeheguiete. Embogue peteĩ mba’e ha ndoguerekomo’ãi.',
   'set.runJs': 'JavaScript momba’apo',
-  'set.runJsLead':
-    'Programa michĩva peteĩ sandbox-pe oñemohenda hag̃ua hekopete: papapy, ára, ñepapa, marandu ñemoñe’ẽ. Programa ndoikekuaái red-pe.',
+  'set.runJsLead': 'Papapy hekopete, arange ha marandu ñehesa’ỹijo. Ndoikéi ñandutíme.',
   'set.runSql': 'Tabla SQL',
   'set.runSqlLead':
-    'Peteĩ banco de datos memoria-pe marandu oĩva fila ha columna-pe g̃uarã: papapy paha, aty, ñemohenda. Itabla opyta peteĩ tembiapo aja.',
+    'Marandurenda mandu’ápe oñembyaty, oñembojoaju ha oñemohenda hag̃ua. Opyta peteĩ tembiapo aja.',
   'set.workspace': 'Archivokuéra',
   'set.workspaceLead':
-    'Umi remoirũva oñeñongatu ko navegador-pe, pytyvõhára ikatu omoñe’ẽ ne archivokuéra ha oñongatu ipyahúva, ha panel Archivokuéra ohechauka chupekuéra. Oñembogue jave, pe ñemoirũ oho ne ñe’ẽmondo ndive, ha katu noñeñongatúi, ha pytyvõhára ndaikatúi omoñe’ẽ ni oñongatu archivo. Remboguéramo ndojepe’ái mba’eve: ne archivokuéra opyta ha ou jey remyendýramo.',
+    'Pytyvõhára omoñe’ẽ ne marandurenda ha oñongatu ipyahúva. Opyta ko tembipurúpe. Embogue rire ndoipe’amo’ãi mba’eve.',
+  'set.webFetch': 'Ñanduti renda moñe’ẽ',
+  'set.webFetchLead': 'Pytyvõhára oipe’a kuatiarogue ha omoñe’ẽ.',
+  'set.hosts': 'Tenda kundaharape',
+  'set.hostsNote':
+    '{wildcard} ojaho’i dominio-ra’y. Navegador guive ikatu oñemoñe’ẽ umi tenda ohejáva upéva año.',
+  'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
+  'set.onlyAllowed': 'Ñemoneĩmbyre año',
+  'set.anySite': 'Oimeraẽva',
+  'set.anySiteWarn':
+    'Upéicharõ pytyvõhára omoñe’ẽkuaa oimeraẽ tenda público, ha peteĩ kuatiaroguépe ikatu oĩ moñe’ẽrã ojehaíva omotenonde hag̃ua chupe.',
+  'set.hostBad': 'Ehai peteĩ tenda kundaharape, techapyrã en.wikipedia.org.',
+  'set.hostDuplicate': '{host} oĩma tysýipe.',
+  'set.hostsFull': 'Tysýi henyhẽma. Eipe’a peteĩ tenda embojoapy hag̃ua ambue.',
+  'set.hostLast': 'Tenda paha opyta tysýipe. Ani hag̃ua oñemoñe’ẽ tenda, embogue moñe’ẽ.',
+  'set.ask': 'Porandu ndéve g̃uarã',
+  'set.askLead': 'Pytyvõhára ikatu oporandu ndéve ofaltárõ chupe peteĩ mba’e.',
+  'set.approvals': 'Ñemoneĩ',
+  'set.approvalsLead':
+    'Araka’épa oporandúta ojapo mboyve peteĩ mba’e. Upéva voi ikatu emoambue ñemongetápe.',
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',
@@ -623,7 +641,7 @@ const gn: Catalog = {
   'bk.fl.server': 'Nde servidor rape ojevy llave ndive añoite.',
   'bk.fl.gateway': 'Gateway rape ojevy llave ndive añoite.',
   'bk.fl.settings':
-    "Flutter aplicación mba'e jepokuaa, web host oñemoneĩva ha modelo ojehaíva pópe.",
+    "Flutter aplicación mba'e jepokuaa, iventana contexto ha ivuelta peteĩ paso-pe, upe aparato ñe'ẽ ha modelo ojehaíva pópe.",
   'bk.fl.keysLeft': "Llave ndorekóiva me'ẽhára ko'ápe, opyta okápe: {count}",
   'bk.unread': 'Opyta okápe, pórque ñemyatyrõ ndaikatúi oguerujey: {count}',
   'bk.leftOut': "Ndaipóri marandurendápe, pórque ñemyatyrõ nomoingejeýi va'erã ({count}): {names}",

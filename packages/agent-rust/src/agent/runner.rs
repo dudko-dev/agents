@@ -1,9 +1,10 @@
 //! `create_agent` and the loop of one run (`runner.ts`).
 
 use super::context::{ExecutorTiers, RunCtx, TierModel};
-use super::control::RunControl;
+use super::control::{RunControl, Waiting};
 use super::journal::{
-    JournalScope, JournaledModel, ParkedItem, ParkedRun, check_no_journal, load_journal,
+    GRAPH_SEGMENT, JournalScope, JournaledModel, ParkedItem, ParkedRun, check_no_journal,
+    load_journal,
 };
 use super::lifecycle::{AgentInner, AgentSlot, Carry, CloseOptions, Remake, tools_changed_handler};
 use super::persistence::ConversationTurn;
@@ -37,10 +38,10 @@ use crate::memory::compress::{
 };
 use crate::memory::store::{ContextStore, StoredMessage};
 use crate::orchestrator::{
-    AgentMode, GraphNote, GraphPlan, GraphReviser, GraphState, GraphVisit, NodeDeps, NodeRun,
-    OrchestratedRun, ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan,
-    orchestrator_resources, render_graph_failure, resolve_orchestrator, run_orchestrated_graph,
-    single_terminal, visited_nodes,
+    AgentMode, GraphMessages, GraphNote, GraphPlan, GraphReviser, GraphState, GraphVisit, NodeDeps,
+    NodeRun, OrchestratedRun, ResolvedOrchestrator, create_graph_plan, failure_parts,
+    graph_as_plan, orchestrator_resources, render_graph_failure, resolve_orchestrator,
+    run_orchestrated_graph, single_terminal, visited_nodes,
 };
 use crate::page_context::{
     PageContextConfig, clean_page_context, page_context_keys, page_context_note,
@@ -81,6 +82,8 @@ use crate::tools::tool::{ToolSet, render_catalog};
 use crate::tools::wait_clock::WaitClock;
 use crate::tools::wrap::{CallCounter, Emit, RunShared, ToolRun, wrap_tools_for_run};
 use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
+use futures::FutureExt;
+use futures::future::BoxFuture;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -88,6 +91,7 @@ use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 /// What `Agent::run` returns.
@@ -944,6 +948,7 @@ struct Run<'a> {
     updates: Arc<Mutex<Vec<UserUpdate>>>,
     /// Takes the queued messages at a boundary (`round` | `step` | `final`).
     deliver: Arc<dyn Fn(&str) -> Vec<QueuedMessage> + Send + Sync>,
+    record: RecordMessage,
     /// The control the host gave the run.
     port: Option<crate::agent::RunControl>,
     /// The run's call journal, when its store keeps one.
@@ -960,7 +965,12 @@ struct Run<'a> {
     actions: Arc<Mutex<ActionRecorder>>,
     /// The assistant's turn is in memory (once a run).
     turn_kept: AtomicBool,
+    /// The checkpoint's write a stop did not wait for.
+    late_write: Mutex<Option<BoxFuture<'static, Result<()>>>>,
 }
+
+/// How long the closing record of a stopped run waits for a checkpoint still being written.
+const LATE_WRITE_WAIT: Duration = Duration::from_secs(1);
 
 /// Where the step loop stands: what a checkpoint is made of.
 #[derive(Default)]
@@ -982,6 +992,37 @@ struct Progress {
     /// The Orchestrator mode's part of the record (the graph, its visits and edits): shared with
     /// the graph's reviser, which keeps its edits there.
     graph: Option<GraphState>,
+}
+
+/// Puts a message of the person into the run's record (its text, whether it was weighed, its page
+/// context), and hands back what says that it is delivered (`at`).
+type RecordMessage =
+    Arc<dyn Fn(&QueuedMessage, &str, bool) -> Box<dyn FnOnce() + Send> + Send + Sync>;
+
+impl Core {
+    /// `orchestrator.steer_nodes`: the graph's nodes at work read the messages.
+    fn steer_nodes(&self) -> bool {
+        let set = self.config.orchestrator.as_ref();
+        set.and_then(|o| o.steer_nodes) == Some(true)
+    }
+}
+
+/// The messages the checkpoint of a graph still had queued (the last of its `user_updates`), with
+/// their page context; and the updates before them.
+fn queued_of(snapshot: Option<&RunSnapshot>) -> (Vec<UserUpdate>, Vec<Waiting>) {
+    let mut taken = snapshot
+        .and_then(|s| s.user_updates.clone())
+        .unwrap_or_default();
+    let marks = snapshot
+        .and_then(|s| s.orchestrator.as_ref()?.get("queued")?.as_array().cloned())
+        .unwrap_or_default();
+    let queued = taken.split_off(taken.len().saturating_sub(marks.len()));
+    let waiting = queued
+        .into_iter()
+        .zip(marks)
+        .map(|(u, mark)| (u.text, mark["context"].as_object().cloned()))
+        .collect();
+    (taken, waiting)
 }
 
 impl Run<'_> {
@@ -1052,6 +1093,100 @@ impl Run<'_> {
         }
     }
 
+    /// A note of the graph taken into the run's record. What it returns says the messages it
+    /// decided about are delivered.
+    fn take_note(
+        &self,
+        p: &mut Progress,
+        result: &mut RunResult,
+        state: &GraphState,
+        note: GraphNote,
+    ) -> Vec<Box<dyn FnOnce() + Send>> {
+        match note {
+            GraphNote::Visit(visit) => {
+                let GraphVisit { record, step } = *visit;
+                if let Some(v) = state.lock().unwrap()["visits"].as_array_mut() {
+                    v.push(record);
+                }
+                self.take_visit(p, result, step);
+                vec![]
+            }
+            GraphNote::Decision(weighed) => {
+                let taken = self.port.as_ref().map(|c| c.drain_only(&weighed));
+                let taken = taken.unwrap_or_default();
+                taken
+                    .iter()
+                    .map(|m| (self.record)(m, "step", true))
+                    .collect()
+            }
+        }
+    }
+
+    /// A record of a run that is going. A message to a graph nobody decided about yet is on it as
+    /// queued: a run that dies here is resumed with it.
+    fn going(&self, p: &Progress, result: &RunResult) -> RunSnapshot {
+        let mut snapshot = self.snapshot(p, result, RunStatus::Executing);
+        let steered = self.core.steer_nodes();
+        let waiting = self.port.as_ref().filter(|_| !steered).map(|c| c.peek());
+        if let (Some(waiting), Some(graph)) = (
+            waiting.filter(|w| !w.is_empty()),
+            &mut snapshot.orchestrator,
+        ) {
+            // Its context cleaned, as the run's.
+            let config = &self.core.page_context_config;
+            graph["queued"] = waiting
+                .iter()
+                .map(|m| {
+                    let context = m.context.as_ref()?;
+                    clean_page_context(&serde_json::Value::Object(context.clone()), Some(config))
+                })
+                .map(|context| match context {
+                    Some(c) => {
+                        let entries = c.entries.into_iter().map(|(k, v)| (k, v.into()));
+                        let entries: serde_json::Map<_, _> = entries.collect();
+                        serde_json::json!({"context": entries})
+                    }
+                    None => serde_json::json!({}),
+                })
+                .collect();
+            let updates = snapshot.user_updates.get_or_insert_default();
+            updates.extend(waiting.into_iter().map(|m| UserUpdate {
+                text: m.text,
+                reconciled: false,
+            }));
+        }
+        snapshot
+    }
+
+    /// A checkpoint while the graph runs. A stop does not wait for the write: the run's closing
+    /// record has what it had, and is written after it ([`Run::late_write_done`]).
+    async fn graph_checkpoint(&self, p: &Progress, result: &RunResult) {
+        let Some(store) = self.persistence.clone().filter(|_| !self.ctx.aborted()) else {
+            return;
+        };
+        let snapshot = self.going(p, result);
+        let mut write = async move { store.on_step_complete(&snapshot).await }.boxed();
+        tokio::select! {
+            biased;
+            written = &mut write => {
+                if let Err(err) = written {
+                    self.ctx
+                        .warn_event(&format!("[persistence] onStepComplete threw: {err}"));
+                }
+            }
+            _ = self.ctx.cancel.cancelled() => *self.late_write.lock().unwrap() = Some(write),
+        }
+    }
+
+    /// The write a stop went past, ended before the run's last record is written: landing after
+    /// it, it would say that the run still goes on. A store that hangs is not waited for longer.
+    async fn late_write_done(&self) {
+        let late = self.late_write.lock().unwrap().take();
+        if let Some(write) = late {
+            let _ = tokio::time::timeout(LATE_WRITE_WAIT, write).await;
+        }
+    }
+
     /// Hand a checkpoint to the store. Observability, not a correctness boundary: a store that
     /// fails is reported and the run carries on.
     async fn persist(&self, hook: &str, snapshot: RunSnapshot) {
@@ -1071,11 +1206,7 @@ impl Run<'_> {
 
     async fn checkpoint(&self, p: &Progress, result: &RunResult) {
         if self.persistence.is_some() {
-            self.persist(
-                "onStepComplete",
-                self.snapshot(p, result, RunStatus::Executing),
-            )
-            .await;
+            self.persist("onStepComplete", self.going(p, result)).await;
         }
     }
 
@@ -1663,7 +1794,12 @@ impl Agent {
                 .store(r.subagents_spawned.unwrap_or(0), Ordering::SeqCst);
         }
         // The run's control: the host's, or - for a helper - the one of the run that started it.
-        let port = options.control.clone();
+        // Resumed with a message that still waits, and no control of the host's: it needs a queue.
+        let (had, waiting) = queued_of(resumed.as_ref());
+        let port = options
+            .control
+            .clone()
+            .or_else(|| (!waiting.is_empty()).then(crate::agent::RunControl::new));
         let steer = seed.as_ref().and_then(|s| s.steer.clone());
         let control = port
             .clone()
@@ -1766,48 +1902,41 @@ impl Agent {
         };
         // What the user says while the run goes: taken at a boundary, recorded in the run's
         // state (and its snapshots), announced, and kept in the conversation.
-        let updates: Arc<Mutex<Vec<UserUpdate>>> = Arc::new(Mutex::new(
-            resumed
-                .as_ref()
-                .and_then(|r| r.user_updates.clone())
-                .unwrap_or_default(),
-        ));
-        let deliver: Arc<dyn Fn(&str) -> Vec<QueuedMessage> + Send + Sync> = {
-            let (port, updates, emit) = (port.clone(), updates.clone(), emit.clone());
+        let updates: Arc<Mutex<Vec<UserUpdate>>> = Arc::new(Mutex::new(had));
+        let record: RecordMessage = {
+            let (updates, emit) = (updates.clone(), emit.clone());
             let (memory, session) = (memory.clone(), session.clone());
             let (page_context, page_config) =
                 (page_context.clone(), core.page_context_config.clone());
-            Arc::new(move |at: &str| {
-                let Some(port) = &port else { return vec![] };
-                let taken = port.drain();
-                for m in &taken {
-                    updates.lock().unwrap().push(UserUpdate {
-                        text: m.text.clone(),
-                        reconciled: false,
-                    });
+            Arc::new(move |m: &QueuedMessage, at: &str, reconciled: bool| {
+                updates.lock().unwrap().push(UserUpdate {
+                    text: m.text.clone(),
+                    reconciled,
+                });
+                // A context sent with the message replaces the run's: only the latest one is
+                // shown.
+                let sent = m.context.as_ref().and_then(|c| {
+                    clean_page_context(&serde_json::Value::Object(c.clone()), Some(&page_config))
+                });
+                if let Some(sent) = &sent {
+                    *page_context.lock().unwrap() = Some(sent.clone());
+                }
+                let (m, at, emit) = (m.clone(), at.to_string(), emit.clone());
+                let (memory, session) = (memory.clone(), session.clone());
+                Box::new(move || {
                     emit(AgentEvent::MessageDelivered {
-                        id: m.id.clone(),
+                        id: m.id,
                         text: m.text.clone(),
-                        at: at.to_string(),
-                    });
-                    // A context sent with the message replaces the run's: only the latest one
-                    // is shown.
-                    let sent = m.context.as_ref().and_then(|c| {
-                        clean_page_context(
-                            &serde_json::Value::Object(c.clone()),
-                            Some(&page_config),
-                        )
+                        at,
                     });
                     if let Some(sent) = &sent {
-                        *page_context.lock().unwrap() = Some(sent.clone());
                         emit(AgentEvent::PageContext {
                             keys: page_context_keys(Some(sent)),
                             at: "message".to_string(),
                             dropped: sent.dropped,
                         });
                     }
-                    if let Some(memory) = memory.clone() {
-                        let session = session.clone();
+                    if let Some(memory) = memory {
                         let text = with_page_context_note(&m.text, sent.as_ref());
                         // Persistence is best-effort.
                         tokio::spawn(async move {
@@ -1816,6 +1945,16 @@ impl Agent {
                                 .await;
                         });
                     }
+                })
+            })
+        };
+        let deliver: Arc<dyn Fn(&str) -> Vec<QueuedMessage> + Send + Sync> = {
+            let (port, record) = (port.clone(), record.clone());
+            Arc::new(move |at: &str| {
+                let Some(port) = &port else { return vec![] };
+                let taken = port.drain();
+                for m in &taken {
+                    record(m, at, false)();
                 }
                 taken
             })
@@ -1975,6 +2114,7 @@ impl Agent {
             goal: goal.to_string(),
             updates,
             deliver,
+            record,
             port: port.clone(),
             journal: journal.clone(),
             boundary: None,
@@ -1982,6 +2122,7 @@ impl Agent {
             escalations: 0,
             actions: actions.clone(),
             turn_kept: AtomicBool::new(false),
+            late_write: Mutex::default(),
         };
         run.escalations = run
             .resumed
@@ -2020,7 +2161,9 @@ impl Agent {
             );
         }
         if let Some(port) = &port {
-            port.attach(emit.clone());
+            // What still waited for the graph editor when the resumed run was cut off waits for
+            // it again.
+            port.attach(emit.clone(), waiting);
         }
         let planning = options.planning.unwrap_or(config.planning);
         let mut progress = Progress::default();
@@ -2179,6 +2322,7 @@ impl Agent {
             closing.text = Some(result.final_text.clone());
             closing.error = failure;
             closing.completed_at = Some(now_ms());
+            run.late_write_done().await;
             run.persist("onRunComplete", closing).await;
         }
         Ok(result)
@@ -2214,6 +2358,8 @@ impl Run<'_> {
         let updates = self.updates.lock().unwrap().clone();
         snapshot.user_updates = (!updates.is_empty()).then_some(updates);
         snapshot.parked = Some(parked.clone());
+        // (No checkpoint is still being written: a stop went past it, and a stopped graph never
+        // comes to the boundary it would park at.)
         if let Some(store) = &self.persistence
             && let Err(err) = store.on_run_park(&snapshot).await
         {
@@ -2417,7 +2563,12 @@ impl Run<'_> {
                 ));
             }
             graph = Some((o["graph"].clone(), o["definition"].clone()));
-            p.graph = Some(Arc::new(Mutex::new(o.clone())));
+            let mut o = o.clone();
+            // Back in the queue already: a checkpoint says what is queued as it is written.
+            if let Some(o) = o.as_object_mut() {
+                o.remove("queued");
+            }
+            p.graph = Some(Arc::new(Mutex::new(o)));
         }
         let mut laid_out: Option<Plan> = None;
         if graph_first {
@@ -2590,7 +2741,7 @@ impl Run<'_> {
         if resumed.is_none()
             && let Some(store) = &self.persistence
         {
-            let first = self.snapshot(p, result, RunStatus::Executing);
+            let first = self.going(p, result);
             if self.journal.is_some() {
                 // With a journal the first snapshot is what a resume replays against: a run
                 // that cannot write it does not go on to make calls nobody could replay.
@@ -2612,10 +2763,11 @@ impl Run<'_> {
             (&graph, &core.node_deps, p.graph.clone())
         {
             if let Some(journal) = &self.journal {
-                journal.start_segment("g");
+                journal.start_segment(GRAPH_SEGMENT);
             }
             let shared = &self.ctx.shared;
             let usage = self.usage.clone();
+            let steered = core.steer_nodes();
             let node_run = Arc::new(NodeRun {
                 deps: deps.clone(),
                 settings: core.orchestrator.clone(),
@@ -2638,13 +2790,7 @@ impl Run<'_> {
                 elicitations: shared.elicitations.clone(),
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
-                steer: self.port.clone().filter(|_| {
-                    core.config
-                        .orchestrator
-                        .as_ref()
-                        .and_then(|o| o.steer_nodes)
-                        == Some(true)
-                }),
+                steer: self.port.clone().filter(|_| steered),
                 run_tools: self.ctx.tools.clone(),
                 route: crate::pipeline::agents::RouteParts {
                     config: self.ctx.config.clone(),
@@ -2670,34 +2816,39 @@ impl Run<'_> {
                 core.orchestrator.clone(),
                 Some(notes.clone()),
             );
-            // Edits while it runs: the person's messages are taken at each pause between waves.
-            if self.ctx.take_round_updates.is_some() {
-                let deliver = self.deliver.clone();
-                reviser.take_messages = Some(Arc::new(move || deliver("step")));
-            }
+            // Edits while it runs: the editor weighs the person's messages at each pause between
+            // waves - decided first, then delivered.
+            reviser.messages = match &self.port {
+                Some(_) if steered => {
+                    let deliver = self.deliver.clone();
+                    GraphMessages::Taken(Arc::new(move || deliver("step")))
+                }
+                Some(control) => GraphMessages::Waiting(control.clone()),
+                None => GraphMessages::None,
+            };
             let reviser = Arc::new(reviser);
             let ran = run_orchestrated_graph(
                 &self.ctx, goal, definition, node_run, &recorded, notes, reviser,
             );
             tokio::pin!(ran);
             // Each finished visit is a step of the trace and a checkpoint, written before the
-            // graph goes on; so is an applied edit.
+            // graph goes on; so is a decision of the editor.
             let ran = loop {
                 tokio::select! {
                     ran = &mut ran => break ran,
                     Some((n, taken)) = noted.recv() => {
-                        if let GraphNote::Visit(visit) = n {
-                            let GraphVisit { record, step } = *visit;
-                            if let Some(v) = state.lock().unwrap()["visits"].as_array_mut() {
-                                v.push(record);
-                            }
-                            self.take_visit(p, result, step);
-                        }
-                        self.checkpoint(p, result).await;
+                        let delivered = self.take_note(p, result, &state, n);
+                        self.graph_checkpoint(p, result).await;
+                        delivered.into_iter().for_each(|say| say());
                         let _ = taken.send(());
                     }
                 }
             };
+            // Stopped with a note on its way: what it says happened all the same.
+            while let Ok((n, _)) = noted.try_recv() {
+                let delivered = self.take_note(p, result, &state, n);
+                delivered.into_iter().for_each(|say| say());
+            }
             let ran = ran?;
             if let Some(failure) = &ran.error {
                 let message = failure.to_string();
@@ -3253,6 +3404,12 @@ impl Run<'_> {
         }
         if !own_words_only {
             deliver("final");
+            // The graph is over: the answer weighs what is left, on a resume too.
+            if graph_run.as_ref().is_some_and(|g| g.error.is_none()) {
+                for u in self.updates.lock().unwrap().iter_mut() {
+                    u.reconciled = true;
+                }
+            }
             let acted = result
                 .trace
                 .iter()

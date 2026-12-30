@@ -276,6 +276,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Model v tomto zariadení odpovedá v inom chate. Počkajte, kým skončí, alebo ho zastavte.',
+  chatNewAnswer: 'nová odpoveď',
+  deleteAnsweringChat: 'V tomto chate sa ešte odpovedá. Odstránením odpoveď zastavíte.',
   fromAnotherTab: 'z inej karty',
   failed: 'zlyhalo',
   toolUnfinished: 'nedokončené',

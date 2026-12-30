@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "Assistenten svarer i ⟦nb: 1234⟧ chatter. Vent til en av dem er ferdig, eller stopp en.",
  "tooManyChatsAnswering([1234567])": "Assistenten svarer i ⟦nb: 1234567⟧ chatter. Vent til en av dem er ferdig, eller stopp en.",
  "deviceModelBusy": "Modellen på denne enheten svarer i en annen chat. Vent til den er ferdig, eller stopp den.",
+ "chatNewAnswer": "nytt svar",
+ "deleteAnsweringChat": "Det svares fortsatt i denne chatten. Sletter du den, stopper svaret.",
  "fromAnotherTab": "fra en annen fane",
  "failed": "mislyktes",
  "toolUnfinished": "ikke fullført",

@@ -27,7 +27,7 @@ import {
   type ICompactHistoryResult,
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
-import { portOf, type QueuedMessage, type RunControlPort } from './control.ts'
+import { createRunControl, portOf, type QueuedMessage, type RunControlPort } from './control.ts'
 import { isReadOnlyTool } from './approval.ts'
 import { runContext } from './context.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
@@ -96,6 +96,7 @@ import { holdRunLease, type IHeldRunLease } from './run-lease.ts'
 import { stageModel } from './shared-limits.ts'
 import {
   openJournal,
+  GRAPH_SEGMENT,
   startJournalSegment,
   takeReplayedUsage,
   unusedAnswers,
@@ -421,12 +422,22 @@ interface IRunFrame {
   actionRecord: () => string | undefined
 }
 
+// The messages the checkpoint of a graph still had queued: the last of its `userUpdates`.
+const queuedOf = (snapshot: IRunSnapshot | undefined): Omit<QueuedMessage, 'id'>[] => {
+  const saved = snapshot?.userUpdates ?? []
+  const queued = snapshot?.orchestrator?.queued?.slice(0, saved.length) ?? []
+  return queued.map((m, i) => ({
+    text: saved[saved.length - queued.length + i].text,
+    ...(m.context ? { context: m.context } : {}),
+  }))
+}
+
 export const runAgentLoop = async (
   ctx: IAgentInternalContext,
   options: IAgentRunOptions,
 ): Promise<IAgentRunResult> => {
   // Before anything is spent: a hand-made object in place of createRunControl() is refused.
-  const port = portOf(options.control)
+  const given = portOf(options.control)
   const sessionId = sessionIdOf(options.sessionId, 'sessionId')
   const runId = runIdOf(options)
   // config.runLease: taken before anything of the run happens - its snapshot is read under it.
@@ -443,6 +454,8 @@ export const runAgentLoop = async (
       await assertRunIdFree(ctx, runId)
     }
     const resumed = await resolveResume(ctx, options)
+    // Resumed with a message that still waits, and no control of the host's: it needs a queue.
+    const port = given ?? (queuedOf(resumed).length ? portOf(createRunControl()) : undefined)
     // config.memory: the person's session - never a helper's. A resumed run keeps its own.
     if (ctx.config.memory && !ctx.spawn) {
       session = new SessionLog(
@@ -678,7 +691,9 @@ const runAgentLoopInner = async (
     mcpSkillConsent: createMcpSkillRunConsent(),
     traceSummary: resumed?.traceSummary,
     traceSummaryUpTo: resumed?.traceSummaryUpTo ?? 0,
-    userUpdates: (resumed?.userUpdates ?? []).map((u) => ({ ...u })),
+    userUpdates: (resumed?.userUpdates ?? [])
+      .slice(0, (resumed?.userUpdates?.length ?? 0) - queuedOf(resumed).length)
+      .map((u) => ({ ...u })),
     escalations: resumed?.escalations ?? 0,
     ...(resumed?.subagentsSpawned ? { subagentsSpawned: resumed.subagentsSpawned } : {}),
     ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
@@ -758,26 +773,28 @@ const runAgentLoopInner = async (
     })
   }
   // From here a `send` is announced as it comes (and anything sent earlier, now).
-  port?.attach(proxiedCtx.emit)
-  // Take what the user sent since the last boundary and hand it to the model: recorded (a
-  // resume keeps it), announced, returned.
-  const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
-    if (!port) {
-      return []
+  // What still waited for the graph editor when the resumed run was cut off waits for it again.
+  port?.attach(proxiedCtx.emit, queuedOf(resumed))
+  // A message of the user goes into the run's record (a resume keeps it); returns what says so.
+  const record = (
+    m: QueuedMessage,
+    at: 'round' | 'step' | 'final',
+    reconciled: boolean,
+  ): (() => void) => {
+    state.userUpdates.push({ text: m.text, reconciled })
+    // A context sent with the message replaces the run's: only the latest one is shown.
+    const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+    if (pageContext) {
+      state.pageContext = pageContext
     }
-    const taken = port.drain()
-    for (const m of taken) {
-      state.userUpdates.push({ text: m.text, reconciled: false })
+    return () => {
       proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at })
-      // A context sent with the message replaces the run's: only the latest one is shown.
-      const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
       // Queued behind the run's earlier writes, so it lands before the answer.
       void frame.session?.append(
         'user',
         withPageContextNote(neutralizeActionRecords(m.text), pageContext),
       )
       if (pageContext) {
-        state.pageContext = pageContext
         proxiedCtx.emit({
           type: 'page.context',
           keys: pageContextKeys(pageContext),
@@ -785,6 +802,17 @@ const runAgentLoopInner = async (
           ...(pageContext.dropped ? { dropped: pageContext.dropped } : {}),
         })
       }
+    }
+  }
+  // Take what the user sent since the last boundary and hand it to the model: recorded, announced,
+  // returned.
+  const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
+    if (!port) {
+      return []
+    }
+    const taken = port.drain()
+    for (const m of taken) {
+      record(m, at, false)()
     }
     return taken
   }
@@ -1009,6 +1037,8 @@ const runAgentLoopInner = async (
   let orchestrator: IOrchestratorSnapshot | undefined = resumed?.orchestrator
     ? (JSON.parse(JSON.stringify(resumed.orchestrator)) as IOrchestratorSnapshot)
     : undefined
+  // Back in the queue already: a checkpoint says what is queued as it is written.
+  delete orchestrator?.queued
   const orchestratorSettings = resolveOrchestrator(ctx.config.orchestrator)
   const announceGraph = (snap: IOrchestratorSnapshot): void => {
     proxiedCtx.emit({
@@ -1188,6 +1218,26 @@ const runAgentLoopInner = async (
     ...extra,
   })
 
+  // A record of a run that is going. A message to a graph nobody decided about yet is on it as
+  // queued: a run that dies here is resumed with it.
+  const checkpoint = (): IRunSnapshot => {
+    const snapshot = buildSnapshot('executing')
+    const steered = ctx.config.orchestrator?.steerNodes === true
+    const queued = snapshot.orchestrator && !steered ? (port?.peek() ?? []) : []
+    if (queued.length && snapshot.orchestrator) {
+      snapshot.userUpdates = [
+        ...(snapshot.userUpdates ?? []),
+        ...queued.map((m) => ({ text: m.text, reconciled: false })),
+      ]
+      // Its context cleaned, as the run's.
+      snapshot.orchestrator.queued = queued.map((m) => {
+        const context = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+        return context ? { context: Object.fromEntries(context.entries) } : {}
+      })
+    }
+    return snapshot
+  }
+
   // Skip onRunStart on resume - the original run already fired it. We don't
   // want consumers seeing two starts for the same runId.
   if (!resumed) {
@@ -1200,7 +1250,7 @@ const runAgentLoopInner = async (
         throw held.lost
       }
       try {
-        await persistence.onRunStart(buildSnapshot('executing'))
+        await persistence.onRunStart(checkpoint())
       } catch (err) {
         const e = new Error(
           `[start] persistence.onRunStart threw while recording run ${runId}; with a call journal a run that is not on record cannot be resumed, so it stops before its first step: ${asError(err).message}`,
@@ -1214,7 +1264,7 @@ const runAgentLoopInner = async (
         throw e
       }
     } else {
-      await callPersistence('onRunStart', buildSnapshot('executing'))
+      await callPersistence('onRunStart', checkpoint())
     }
   }
 
@@ -1223,7 +1273,7 @@ const runAgentLoopInner = async (
   // crash recovery from the last checkpoint resumes at exactly the saved
   // stepIndex / currentPlan / trace, with no re-execution of completed steps.
   const persistCheckpoint = async (): Promise<void> => {
-    await callPersistence('onStepComplete', buildSnapshot('executing'))
+    await callPersistence('onStepComplete', checkpoint())
   }
 
   // persistence.journal: the run as it stood at the start of the step in flight (after the loop:
@@ -1355,9 +1405,33 @@ const runAgentLoopInner = async (
   if (orchestrator) {
     const graph = orchestrator
     const recorded = [...graph.visits]
+    const steerNodes = ctx.config.orchestrator?.steerNodes === true
+    // A visit or a decision is on record: with a journal, a run stopped later is written with it.
+    const persistGraph = async (): Promise<void> => {
+      markBoundary()
+      await persistCheckpoint()
+    }
+    // A stop does not wait for the snapshot's write (the store may hang, or be what stopped the
+    // run): the decision is made, and the closing snapshot has it, so the messages are said to be
+    // delivered at once.
+    const onDecision = async (weighed: readonly Pick<QueuedMessage, 'text'>[]): Promise<void> => {
+      const unsaid = (port?.drain(weighed) ?? []).map((m) => record(m, 'step', true))
+      const say = (): void => {
+        for (const one of unsaid.splice(0)) {
+          one()
+        }
+      }
+      if (signal?.aborted) {
+        say()
+      }
+      signal?.addEventListener('abort', say, { once: true })
+      await persistGraph()
+      signal?.removeEventListener('abort', say)
+      say()
+    }
     markBoundary()
     if (journal) {
-      startJournalSegment(journal, 'g')
+      startJournalSegment(journal, GRAPH_SEGMENT)
     }
     try {
       graphRun = await runOrchestratedGraph(proxiedCtx, {
@@ -1365,21 +1439,23 @@ const runAgentLoopInner = async (
         definition: graph.definition,
         resources: orchestratorResources(proxiedCtx),
         settings: orchestratorSettings,
-        steerNodes: ctx.config.orchestrator?.steerNodes === true,
+        steerNodes,
         state,
         done: recorded,
         onVisit: async (record, step) => {
           graph.visits.push(record)
           trace.push(step)
           iterations++
-          await persistCheckpoint()
+          await persistGraph()
         },
         ...(signal ? { signal } : {}),
-        // Edits while it runs: the person's messages are taken at each pause between waves.
+        // Edits while it runs: the editor weighs the person's messages at each pause between
+        // waves - decided first, then delivered.
         edits: {
           snapshot: graph,
-          takeMessages: () => deliver('step'),
-          onRevision: persistCheckpoint,
+          waitingMessages: () => port?.peek() ?? [],
+          ...(steerNodes ? { takeMessages: () => deliver('step') } : {}),
+          onDecision,
         },
       })
     } catch (err) {
@@ -1877,8 +1953,13 @@ const runAgentLoopInner = async (
     startJournalSegment(journal, 'f')
   }
   try {
-    // Last chance to be heard before the answer is written.
-    deliver('final')
+    // Last chance to be heard before the answer is written: by the call that writes it. Without one
+    // (the steps' own words are the answer) what is still queued is `undelivered`.
+    const written = async (): Promise<string> => {
+      deliver('final')
+      await maybeCompactTrace(trace)
+      return synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+    }
     const own = ctx.config.synthesize === true ? '' : stepsOwnWords(trace)
     // 'auto': only a run that was one direct step - asked for the answer itself - and said
     // something goes without the synthesizer.
@@ -1894,8 +1975,7 @@ const runAgentLoopInner = async (
       ) {
         text = words
       } else {
-        await maybeCompactTrace(trace)
-        text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+        text = await written()
       }
     } else if (
       ctx.config.synthesize === false ||
@@ -1904,8 +1984,7 @@ const runAgentLoopInner = async (
       // No answering call: the steps' own words are the answer.
       text = own
     } else {
-      await maybeCompactTrace(trace)
-      text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+      text = await written()
     }
   } catch (err) {
     const stopped = await journalStop('synthesize')

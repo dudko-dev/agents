@@ -282,8 +282,8 @@ export const proposeGraphEdit = async (
   }
   const reviser = createGraphReviser(asking, {
     snapshot,
-    takeMessages: () => (options.messages ?? []).map((text) => ({ text })),
-    onRevision: async () => undefined,
+    waitingMessages: () => (options.messages ?? []).map((text) => ({ text })),
+    onDecision: async () => undefined,
     request: options.request,
     resources,
     settings,

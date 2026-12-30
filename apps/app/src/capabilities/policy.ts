@@ -45,6 +45,8 @@ export interface UseContext {
   said: readonly string[]
   /** The options the person picked in this run's question cards. */
   choices: readonly string[]
+  /** The run has `ask_user` (absent: yes). Off, no refusal tells the model to call it. */
+  asks?: boolean
 }
 
 /** Where the person downloads or sets up a backend of a capability (the model's words). */
@@ -117,6 +119,9 @@ export const decideUse = (
   capability: Capability,
   ctx: UseContext,
 ): UseDecision => {
+  const asks = ctx.asks !== false
+  const askThem = asks ? 'ask them with ask_user' : 'ask them in your reply'
+  const without = asks ? 'without asking them (ask_user)' : 'without asking them in your reply'
   const requested = ctx.requested?.trim()
   const backend = requested ? find(reg, capability, requested) : defaultOf(reg, capability)
   if (!backend)
@@ -138,8 +143,8 @@ export const decideUse = (
       need,
       message:
         need === 'download'
-          ? `${backend.label} is ${stateWords(backend)}. Nothing was done. Tell the person it is not on this device yet and that they can download it in ${SETTINGS_PLACE[capability]} (a card there names the size and the licence before anything is downloaded) - offer that; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`
-          : `${backend.label}: ${stateWords(backend)}. Nothing was done. Say so plainly; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`,
+          ? `${backend.label} is ${stateWords(backend)}. Nothing was done. Tell the person it is not on this device yet and that they can download it in ${SETTINGS_PLACE[capability]} (a card there names the size and the licence before anything is downloaded) - offer that; do not use another model in its place ${without}. The models: ${listOf(reg, capability)}.`
+          : `${backend.label}: ${stateWords(backend)}. Nothing was done. Say so plainly; do not use another model in its place ${without}. The models: ${listOf(reg, capability)}.`,
     }
   }
   switch (ctx.choice) {
@@ -148,7 +153,7 @@ export const decideUse = (
         return {
           ok: false,
           need: 'ask',
-          message: `${backend.label} is not the model chosen in Settings (${defaultOf(reg, capability)?.label ?? 'none'}). Use it only when the person named it (choice "user-named", quoting their words) or picked it in ask_user (choice "user-picked"); otherwise leave model out.`,
+          message: `${backend.label} is not the model chosen in Settings (${defaultOf(reg, capability)?.label ?? 'none'}). Use it only when the person named it (choice "user-named", quoting their words)${asks ? ' or picked it in ask_user (choice "user-picked")' : ''}; otherwise leave model out.`,
         }
       return { ok: true, backend }
     case 'user-named':
@@ -156,7 +161,7 @@ export const decideUse = (
         return {
           ok: false,
           need: 'ask',
-          message: `The quote ${JSON.stringify(ctx.quote ?? '')} is not in what the person wrote in this message. Nothing was made. "user-named" needs their own words, quoted exactly; if they did not name a model, use the default or ask them with ask_user.`,
+          message: `The quote ${JSON.stringify(ctx.quote ?? '')} is not in what the person wrote in this message. Nothing was made. "user-named" needs their own words, quoted exactly; if they did not name a model, use the default or ${askThem}.`,
         }
       return { ok: true, backend }
     case 'user-picked':
@@ -164,7 +169,9 @@ export const decideUse = (
         return {
           ok: false,
           need: 'ask',
-          message: `The person has not picked ${backend.label} in a question in this run. Nothing was made. Ask them with ask_user first - one option per model, each label naming the model (as in the list) and whether it is paid or free - and call again only after they picked it.`,
+          message: asks
+            ? `The person has not picked ${backend.label} in a question in this run. Nothing was made. Ask them with ask_user first - one option per model, each label naming the model (as in the list) and whether it is paid or free - and call again only after they picked it.`
+            : `The person has not picked ${backend.label}. Nothing was made. Use the default, or ask them in your reply and, once they name it, pass choice "user-named" with their words.`,
         }
       return { ok: true, backend }
     default:

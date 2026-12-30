@@ -100,8 +100,9 @@ test('off by default: no web_search for the model and no search request; the set
   expect(executor.length).toBeGreaterThan(0)
   for (const c of gemini.calls) expect(c.tools).not.toContain('web_search')
   expect(gemini.calls.filter((c) => c.search)).toEqual([])
-  // The instruction says the assistant cannot browse.
-  expect(executor[0].system).toContain('You cannot browse the web')
+  // The instruction says the assistant cannot search, only read (web_fetch, on by default).
+  expect(executor[0].system).toContain('You cannot search the web, but you can read')
+  expect(executor[0].tools).toContain('web_fetch')
 
   await openSettings(page, 'Web search')
   const section = page.getByTestId('search')

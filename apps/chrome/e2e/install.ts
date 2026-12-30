@@ -348,7 +348,8 @@ export const shown = async (panel: Page) => {
     )
   await panel.getByRole('tab', { name: 'Memory' }).click()
   await expect(panel.getByTestId('memory-count')).toBeVisible()
-  out['notes'] = await panel.getByTestId('memory-count').innerText()
+  // How many there are, not how many there may be: a version may raise that.
+  out['notes'] = (await panel.getByTestId('memory-count').innerText()).replace(/ of \d+$/, '')
   await expect(panel.getByText('The garden project is due in May')).toBeVisible()
   await panel.getByRole('tab', { name: 'App and data' }).click()
   out['appearance'] = await panel
