@@ -572,6 +572,47 @@ test('digest: a change that failed is made good by the same arguments only', asy
     assert.deepEqual((await after({ n: a }, { n: b }))?.trouble, ['failed-calls'])
   // Arguments that are not known are other arguments.
   assert.deepEqual((await after(undefined, undefined))?.trouble, ['failed-calls'])
+  // What JSON would show as something else is not known either; a URL and a date say what they are.
+  const pairs: [unknown, unknown][] = [
+    [new Set(['bob']), new Set(['ann'])],
+    [new Map([['bob', 1]]), new Map([['ann', 1]])],
+    [/bob/, /ann/],
+    [new URLSearchParams({ to: 'bob' }), new URLSearchParams({ to: 'ann' })],
+    [() => 'bob', () => 'ann'],
+    [Symbol('bob'), Symbol('ann')],
+    [NaN, Infinity],
+    [1n, 2n],
+    [new URL('https://bob.example'), new URL('https://ann.example')],
+    [new Date(1), new Date(2)],
+  ]
+  for (const [a, b] of pairs)
+    assert.deepEqual((await after({ to: [a] }, { to: [b] }))?.trouble, ['failed-calls'], String(a))
+  const known = () => ({
+    at: new Date(1),
+    url: new URL('https://bob.example'),
+    o: Object.create(null),
+  })
+  assert.equal((await after(known(), known()))?.trouble, undefined)
+})
+
+test('digest: an answer is of the call with its id and its name', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  const [run] = runs
+  run.emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId: 'x' })
+  const found = { type: 'step.tool-result', step, name: 'look', output: 'x', ok: true }
+  run.emit({ ...found, callId: 'x' } as never)
+  run.end()
+  await board.wait(id)
+  assert.deepEqual((await call('task_status', { id })).task?.trouble, ['unanswered-calls'])
+  // Also of a call the board no longer lists.
+  const next = await start()
+  for (let i = 0; i < 201; i += 1)
+    runs[1].emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId: `m${i}` })
+  runs[1].emit({ ...found, callId: 'm0' } as never)
+  assert.deepEqual(board.get(next)?.progress.dropped, { succeeded: 0, failed: 0, unanswered: 1 })
+  runs[1].emit({ ...found, name: 'mail', callId: 'm0' } as never)
+  assert.deepEqual(board.get(next)?.progress.dropped, { succeeded: 1, failed: 0, unanswered: 0 })
 })
 
 test('digest: a lookup is made good by any later one of the tool', async () => {

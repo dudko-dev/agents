@@ -52,14 +52,23 @@ typedef EgressErrorCode = String;
 
 /// Thrown for every refusal, with a message the model can read and act on (`EgressError`).
 class EgressError implements Exception {
-  EgressError(this.code, this.message);
+  EgressError(this.code, this.message, {this.declined = false});
   final EgressErrorCode code;
   final String message;
+
+  /// A person said no to the site (`EgressPolicy.ask`), now or earlier in the run.
+  final bool declined;
   String get name => 'EgressError';
   String toJson() => message;
   @override
   String toString() => message;
 }
+
+/// Internal: `web_fetch` failed with this because a person said no to the site. The prompted tool mode
+/// has the error's text only.
+bool isDeclinedSite(Object? output) => output is String
+    ? RegExp('^egress denied: the person (already )?declined ').hasMatch(output)
+    : output is EgressError && output.declined;
 
 /// One address a name resolved to (`IResolvedAddress`).
 class ResolvedAddress {
@@ -1209,7 +1218,9 @@ AgentTool createWebFetchTool({EgressPolicy? policy, GuardedFetch? fetch}) {
     final site = asking ? siteToAsk(input, resolved) : null;
     if (site == null) return (doFetch, input);
     final refused = verdict?.refused;
-    if (refused != null) throw EgressError('not-allowed-host', refused);
+    if (refused != null) {
+      throw EgressError('not-allowed-host', refused, declined: verdict!.declined);
+    }
     if (allowed.contains(site.host) || verdict?.granted?.url == site.url) {
       return (fetchSite(site.host), site.url);
     }
