@@ -144,7 +144,8 @@ test('two chats answer at once, and coming back shows the live answer at once', 
 
   await expect(mark(page, '[alpha]')).toHaveAttribute('data-activity', 'working')
   await expect(mark(page, '[alpha]')).toContainText('Working…')
-  await expect(mark(page, '[beta]')).toHaveAttribute('data-activity', 'working')
+  // The one on screen has no mark: it is looked at.
+  await expect(chat(page).locator('.awr-chatmark[data-activity]')).toHaveCount(1)
   // The one not shown goes on, and nothing of it is drawn here.
   await api(page, 'push', 'alpha', 'alpha two. ')
 
@@ -188,15 +189,18 @@ test('each mark says what goes on: a question waiting, an answer that failed', a
   await expect(mark(page, '[qa]')).toContainText('waiting for you')
   await expect(body(page).locator('.awr-question')).toHaveCount(0)
 
-  await begin(page, 'bad')
+  // A run that fails once it is not looked at.
+  await api(page, 'hold', 'plan')
+  await send(page, '[f] go')
   await newChat(page)
-  await api(page, 'fail', 'bad')
-  await expect(mark(page, '[bad]')).toHaveAttribute('data-activity', 'failed')
-  await expect(mark(page, '[bad]')).toContainText('failed')
+  await expect(mark(page, '[f]')).toHaveAttribute('data-activity', 'working')
+  await api(page, 'release', 'plan')
+  await expect(mark(page, '[f]')).toHaveAttribute('data-activity', 'failed')
+  await expect(mark(page, '[f]')).toContainText('failed')
   // Shapes, not colour alone: a question, a warning.
   await expect(mark(page, '[qa]').locator('svg')).toHaveCount(1)
   const shapes = await Promise.all(
-    ['[qa]', '[bad]'].map((t) => mark(page, t).locator('svg').innerHTML()),
+    ['[qa]', '[f]'].map((t) => mark(page, t).locator('svg').innerHTML()),
   )
   expect(shapes[0]).not.toBe(shapes[1])
 })
@@ -316,6 +320,8 @@ test('compacting and a second run are refused while another chat holds the on-de
   await send(page, '/compact')
   await expect(refusal(page)).toContainText('model on this device')
   await expect(input(page)).toHaveValue('/compact')
+  // The command stays typed, and its list does not lie over the notice.
+  await expect(chat(page).getByRole('listbox', { name: 'Commands' })).toHaveCount(0)
   await refusal(page).getByRole('button', { name: 'Dismiss' }).click()
   await input(page).fill('')
 

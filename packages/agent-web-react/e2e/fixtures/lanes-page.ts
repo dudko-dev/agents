@@ -25,7 +25,8 @@ import { addStyles, mountPoint } from './mount.ts'
  * each answer by hand (`push`, `end`) and holds what it needs held.
  *
  * What is asked says how its run goes: `[w…]` calls a tool that asks for consent, `[q…]` asks the
- * person a question, `[f…]` fails. Any other `[tag]` answers at once, and then waits for the test.
+ * person a question, `[f…]` fails (once `release('plan')` lets it, where `hold('plan')` holds it). Any
+ * other `[tag]` answers at once, and then waits for the test.
  *
  * Not part of the demo, not part of any published package and never deployed: `page-server.ts`
  * bundles this file when the browser test starts and serves it on loopback for that test alone.
@@ -69,8 +70,6 @@ export interface LanesPageApi {
   /** A piece of the answer of the run asked `[tag]`. */
   push: (tag: string, delta: string) => void
   end: (tag: string) => void
-  /** The answer breaks off with an error. */
-  fail: (tag: string) => void
   /** Whether that answer is being written (false once it ended or was stopped). */
   writing: (tag: string) => boolean
   /** What the tool wrote: the consented calls. */
@@ -90,7 +89,7 @@ export interface LanesPageApi {
   minimal: (keep: boolean) => void
 }
 
-type Held = 'write' | 'list' | 'geo' | 'read'
+type Held = 'write' | 'list' | 'geo' | 'read' | 'plan'
 
 addStyles(styles)
 
@@ -138,15 +137,27 @@ const scripted = (device = false) => {
         return { text: 'Summary.' }
     }
   })
+  type Call = { prompt: unknown; abortSignal?: AbortSignal }
   const real = model as unknown as {
-    doStream: (options: { prompt: unknown; abortSignal?: AbortSignal }) => Promise<unknown>
+    doGenerate: (options: Call) => Promise<unknown>
+    doStream: (options: Call) => Promise<unknown>
+  }
+  const askedIn = (options: Call): string => {
+    const prompt = options.prompt as { role: string; content: unknown }[]
+    return tagOf(JSON.stringify(prompt.filter((m) => m.role === 'user').at(-1)?.content))
+  }
+  const generate = real.doGenerate
+  real.doGenerate = async (options) => {
+    if (askedIn(options).startsWith('f')) await held('plan')
+    return generate(options)
   }
   const answer = real.doStream
   real.doStream = async (options) => {
+    const tag = askedIn(options)
+    if (tag.startsWith('f')) await held('plan')
     const prompt = options.prompt as { role: string; content: unknown }[]
     const system = JSON.stringify(prompt.filter((m) => m.role === 'system'))
     if (!system.includes('SYNTHESIZER')) return answer(options)
-    const tag = tagOf(JSON.stringify(prompt.filter((m) => m.role === 'user').at(-1)?.content))
     return {
       stream: new ReadableStream({
         start(controller) {
@@ -209,6 +220,7 @@ const Page = ({ store, options }: { store: ChatRecordStore; options: LanesMount 
       tools: { save_note: saveNote },
       toolApproval: { mode: 'ask-writes' as const },
       askUser: true,
+      maxRetries: 0,
     }),
     // One page, one set of options.
     [options.device],
@@ -354,11 +366,6 @@ const api: LanesPageApi = {
       },
     })
     controller.close()
-  },
-  fail: (tag) => {
-    const controller = open.get(tag)!
-    open.delete(tag)
-    controller.error(new Error('the stream broke'))
   },
   writing: (tag) => open.has(tag),
   written: () => [...written],
