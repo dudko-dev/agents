@@ -699,6 +699,12 @@ test('digest: a refusal is of its own call, not of a later one', async () => {
     mails(run, none, same, same)
   })
   assert.deepEqual(ruled, counts(1, 1))
+  // And of two at once, the one with its arguments.
+  const byArgs = await ended((run) => {
+    refusal(run, true, { input: ann })
+    mails(run, none, { input: { to: 'bob' }, output: 'sent', ok: true }, { input: ann, ...same })
+  })
+  assert.deepEqual(byArgs, counts(1, 1))
 })
 
 test('digest: a call that never ran is no failed change; an error that only says so is', async () => {

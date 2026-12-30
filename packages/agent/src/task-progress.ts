@@ -375,6 +375,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // prompted mode (no ids, one call at a time) it asks with the checked arguments, which may differ.
   // Only a rule or a mode refuses before the call is told of. A person's refusal of no open call was
   // of something else (a tool called by the model's code, a skill nobody loads now): it waits for none.
+  // (Or an `inputSanitizer` slower than the answer held the call's event back: a plain failure then.)
   const refuse = (refusal: Refusal): void => {
     const { path, name, print } = refusal
     const could = openCall(path, name).filter(
