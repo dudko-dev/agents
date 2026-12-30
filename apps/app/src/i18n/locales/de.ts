@@ -569,7 +569,7 @@ const de: Catalog = {
   'set.webFetchLead': 'Der Assistent öffnet Seiten und liest sie.',
   'set.hosts': 'Adresse der Website',
   'set.hostsNote':
-    '{wildcard} umfasst Subdomains. Nur Websites, die Cross-Origin-Lesen (CORS) erlauben, antworten.',
+    '{wildcard} umfasst Subdomains. Aus dem Browser lassen sich nur Websites lesen, die das erlauben.',
   'set.hostsSecret': 'Das sieht nach einem Passwort oder Schlüssel aus.',
   'set.onlyAllowed': 'Nur erlaubte',
   'set.anySite': 'Alle',

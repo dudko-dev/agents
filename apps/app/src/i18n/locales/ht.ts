@@ -544,7 +544,7 @@ const ht: Catalog = {
   'set.webFetchLead': 'Asistan an louvri paj epi li li yo.',
   'set.hosts': 'Adrès sit la',
   'set.hostsNote':
-    '{wildcard} kouvri soudomèn yo. Sèl sit ki pèmèt lekti soti nan yon lòt orijin (CORS) reponn.',
+    '{wildcard} kouvri soudomèn yo. Nan yon navigatè, se sèlman sit ki pèmèt sa a ou ka li.',
   'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
   'set.onlyAllowed': 'Sèlman sa ki otorize',
   'set.anySite': 'Nenpòt',

@@ -555,7 +555,7 @@ const gn: Catalog = {
   'set.webFetchLead': 'Pytyvõhára oipe’a kuatiarogue ha omoñe’ẽ.',
   'set.hosts': 'Tenda kundaharape',
   'set.hostsNote':
-    '{wildcard} ojaho’i dominio-ra’y. Umi tenda ohejáva oñemoñe’ẽ ambue origen guive (CORS) año ombohovái.',
+    '{wildcard} ojaho’i dominio-ra’y. Navegador guive ikatu oñemoñe’ẽ umi tenda ohejáva upéva año.',
   'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
   'set.onlyAllowed': 'Ñemoneĩmbyre año',
   'set.anySite': 'Oimeraẽva',

@@ -578,7 +578,7 @@ export const en = {
   'set.webFetchLead': 'The assistant opens pages and reads them.',
   'set.hosts': 'Site address',
   'set.hostsNote':
-    '{wildcard} covers subdomains. Only sites that allow cross-origin reads (CORS) answer.',
+    '{wildcard} covers subdomains. In a browser, only sites that allow it can be read.',
   'set.hostsSecret': 'This looks like a password or a key.',
   'set.onlyAllowed': 'Only allowed',
   'set.anySite': 'Any',

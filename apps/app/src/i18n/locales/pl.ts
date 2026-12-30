@@ -566,7 +566,7 @@ const pl: Catalog = {
   'set.webFetchLead': 'Asystent otwiera strony i je czyta.',
   'set.hosts': 'Adres witryny',
   'set.hostsNote':
-    '{wildcard} obejmuje subdomeny. Odpowiadają tylko witryny, które pozwalają na odczyt z innego źródła (CORS).',
+    '{wildcard} obejmuje subdomeny. Z przeglądarki można czytać tylko witryny, które na to pozwalają.',
   'set.hostsSecret': 'To wygląda na hasło lub klucz.',
   'set.onlyAllowed': 'Tylko dozwolone',
   'set.anySite': 'Dowolne',

@@ -556,7 +556,7 @@ const sq: Catalog = {
   'set.webFetchLead': 'Asistenti hap faqe dhe i lexon.',
   'set.hosts': 'Adresa e sajtit',
   'set.hostsNote':
-    '{wildcard} përfshin nëndomenet. Përgjigjen vetëm sajtet që lejojnë lexim nga një origjinë tjetër (CORS).',
+    '{wildcard} përfshin nëndomenet. Nga një shfletues mund të lexohen vetëm sajtet që e lejojnë.',
   'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
   'set.onlyAllowed': 'Vetëm të lejuarat',
   'set.anySite': 'Çdo sajt',

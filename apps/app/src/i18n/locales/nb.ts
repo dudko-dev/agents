@@ -555,7 +555,7 @@ const nb: Catalog = {
   'set.webFetchLead': 'Assistenten åpner sider og leser dem.',
   'set.hosts': 'Nettstedets adresse',
   'set.hostsNote':
-    '{wildcard} dekker underdomener. Bare nettsteder som tillater lesing fra et annet opphav (CORS), svarer.',
+    '{wildcard} dekker underdomener. I en nettleser kan bare nettsteder som tillater det, leses.',
   'set.hostsSecret': 'Dette ser ut som et passord eller en nøkkel.',
   'set.onlyAllowed': 'Bare tillatte',
   'set.anySite': 'Alle',

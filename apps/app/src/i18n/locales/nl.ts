@@ -562,7 +562,7 @@ const nl: Catalog = {
   'set.webFetchLead': 'De assistent opent pagina’s en leest ze.',
   'set.hosts': 'Adres van de site',
   'set.hostsNote':
-    '{wildcard} omvat subdomeinen. Alleen sites die lezen vanaf een andere oorsprong (CORS) toestaan, antwoorden.',
+    '{wildcard} omvat subdomeinen. In een browser kunnen alleen sites worden gelezen die dat toestaan.',
   'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
   'set.onlyAllowed': 'Alleen toegestane',
   'set.anySite': 'Alle',

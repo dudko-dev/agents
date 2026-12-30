@@ -568,7 +568,7 @@ const qu: Catalog = {
   'set.webFetchLead': 'Yanapaqqa p’anqakunata kichaspa ñawinchan.',
   'set.hosts': 'Sitio tiyasqan',
   'set.hostsNote':
-    '{wildcard} subdominiokunatapas hap’in. Huk laduman ñawinchayta saqiq sitiokunallam kutichinku (CORS).',
+    '{wildcard} subdominiokunatapas hap’in. Navegadormantaqa chayta saqiq sitiokunallatam ñawinchay atikun.',
   'set.hostsSecret': 'Kayqa contraseña utaq llave hinam.',
   'set.onlyAllowed': 'Saqisqallakuna',
   'set.anySite': 'Mayqinpas',

@@ -570,7 +570,7 @@ const es: Catalog = {
   'set.webFetchLead': 'El asistente abre páginas y las lee.',
   'set.hosts': 'Dirección del sitio',
   'set.hostsNote':
-    '{wildcard} incluye los subdominios. Solo responden los sitios que permiten lecturas desde otro origen (CORS).',
+    '{wildcard} incluye los subdominios. Desde un navegador solo se pueden leer los sitios que lo permiten.',
   'set.hostsSecret': 'Esto parece una contraseña o una clave.',
   'set.onlyAllowed': 'Solo los permitidos',
   'set.anySite': 'Cualquiera',

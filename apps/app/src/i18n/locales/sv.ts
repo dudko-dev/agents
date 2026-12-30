@@ -559,7 +559,7 @@ const sv: Catalog = {
   'set.webFetchLead': 'Assistenten öppnar sidor och läser dem.',
   'set.hosts': 'Webbplatsens adress',
   'set.hostsNote':
-    '{wildcard} omfattar underdomäner. Bara webbplatser som tillåter läsning från ett annat ursprung (CORS) svarar.',
+    '{wildcard} omfattar underdomäner. I en webbläsare kan bara webbplatser som tillåter det läsas.',
   'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
   'set.onlyAllowed': 'Bara tillåtna',
   'set.anySite': 'Alla',

@@ -565,7 +565,7 @@ const hr: Catalog = {
   'set.webFetchLead': 'Asistent otvara stranice i čita ih.',
   'set.hosts': 'Adresa web-mjesta',
   'set.hostsNote':
-    '{wildcard} obuhvaća poddomene. Odgovaraju samo mjesta koja dopuštaju čitanje s drugog izvora (CORS).',
+    '{wildcard} obuhvaća poddomene. Iz preglednika se mogu čitati samo mjesta koja to dopuštaju.',
   'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
   'set.onlyAllowed': 'Samo dopuštena',
   'set.anySite': 'Bilo koja',

@@ -561,7 +561,7 @@ const hu: Catalog = {
   'set.webFetchLead': 'Az asszisztens oldalakat nyit meg és elolvassa őket.',
   'set.hosts': 'Webhely címe',
   'set.hostsNote':
-    'A {wildcard} az altartományokat is lefedi. Csak a más eredetről való olvasást (CORS) engedő webhelyek válaszolnak.',
+    'A {wildcard} az altartományokat is lefedi. Böngészőből csak az ezt engedő webhelyek olvashatók.',
   'set.hostsSecret': 'Ez jelszónak vagy kulcsnak tűnik.',
   'set.onlyAllowed': 'Csak az engedélyezettek',
   'set.anySite': 'Bármelyik',

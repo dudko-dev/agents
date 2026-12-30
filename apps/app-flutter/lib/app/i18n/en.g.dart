@@ -481,7 +481,7 @@ const appWordsEn =
     'The last site stays on the list. To read no sites, switch reading off.\u0001'
     'Site address\u0001'
     'The list is full. Remove a site to add another.\u0001'
-    '{wildcard} covers subdomains. Only sites that allow cross-origin reads (CORS) answer.\u0001'
+    '{wildcard} covers subdomains. In a browser, only sites that allow it can be read.\u0001'
     'This looks like a password or a key.\u0001'
     'The key works.\u0001'
     'Language\u0001'

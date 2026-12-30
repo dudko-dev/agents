@@ -551,7 +551,7 @@ const da: Catalog = {
   'set.webFetchLead': 'Assistenten åbner sider og læser dem.',
   'set.hosts': 'Webstedets adresse',
   'set.hostsNote':
-    '{wildcard} dækker underdomæner. Kun websteder, der tillader læsning på tværs af oprindelser (CORS), svarer.',
+    '{wildcard} dækker underdomæner. I en browser kan der kun læses fra websteder, der tillader det.',
   'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
   'set.onlyAllowed': 'Kun tilladte',
   'set.anySite': 'Alle',

@@ -550,7 +550,7 @@ const tr: Catalog = {
   'set.webFetchLead': 'Asistan sayfaları açar ve okur.',
   'set.hosts': 'Site adresi',
   'set.hostsNote':
-    '{wildcard} alt alan adlarını kapsar. Yalnızca başka kaynaktan okumaya (CORS) izin veren siteler yanıt verir.',
+    '{wildcard} alt alan adlarını kapsar. Tarayıcıda yalnızca buna izin veren siteler okunabilir.',
   'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
   'set.onlyAllowed': 'Yalnızca izin verilenler',
   'set.anySite': 'Herhangi biri',

@@ -565,7 +565,7 @@ const sk: Catalog = {
   'set.webFetchLead': 'Asistent otvára stránky a číta ich.',
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
-    '{wildcard} zahŕňa subdomény. Odpovedia len weby, ktoré povoľujú čítanie z iného pôvodu (CORS).',
+    '{wildcard} zahŕňa subdomény. Z prehliadača možno čítať len weby, ktoré to povoľujú.',
   'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
   'set.onlyAllowed': 'Len povolené',
   'set.anySite': 'Akékoľvek',

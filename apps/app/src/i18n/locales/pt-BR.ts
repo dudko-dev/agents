@@ -569,7 +569,7 @@ const ptBR: Catalog = {
   'set.webFetchLead': 'O assistente abre páginas e as lê.',
   'set.hosts': 'Endereço do site',
   'set.hostsNote':
-    '{wildcard} inclui os subdomínios. Só respondem os sites que permitem leitura de outra origem (CORS).',
+    '{wildcard} inclui os subdomínios. Em um navegador, só é possível ler os sites que permitem isso.',
   'set.hostsSecret': 'Isto parece uma senha ou uma chave.',
   'set.onlyAllowed': 'Só os permitidos',
   'set.anySite': 'Qualquer um',

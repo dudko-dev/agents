@@ -557,7 +557,7 @@ const fi: Catalog = {
   'set.webFetchLead': 'Avustaja avaa sivuja ja lukee ne.',
   'set.hosts': 'Sivuston osoite',
   'set.hostsNote':
-    '{wildcard} kattaa aliverkkotunnukset. Vain sivustot, jotka sallivat luvun toisesta alkuperästä (CORS), vastaavat.',
+    '{wildcard} kattaa aliverkkotunnukset. Selaimessa voi lukea vain sivustoja, jotka sallivat sen.',
   'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
   'set.onlyAllowed': 'Vain sallitut',
   'set.anySite': 'Kaikki',

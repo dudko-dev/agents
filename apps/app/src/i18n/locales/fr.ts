@@ -574,7 +574,7 @@ const fr: Catalog = {
   'set.webFetchLead': 'L’assistant ouvre des pages et les lit.',
   'set.hosts': 'Adresse du site',
   'set.hostsNote':
-    '{wildcard} couvre les sous-domaines. Seuls les sites qui autorisent la lecture depuis une autre origine (CORS) répondent.',
+    '{wildcard} couvre les sous-domaines. Depuis un navigateur, seuls les sites qui l’autorisent peuvent être lus.',
   'set.hostsSecret': 'Cela ressemble à un mot de passe ou à une clé.',
   'set.onlyAllowed': 'Seulement les autorisés',
   'set.anySite': 'Tous',

@@ -570,7 +570,7 @@ const ca: Catalog = {
   'set.webFetchLead': 'L’assistent obre pàgines i les llegeix.',
   'set.hosts': 'Adreça del lloc',
   'set.hostsNote':
-    '{wildcard} inclou els subdominis. Només responen els llocs que permeten lectures d’un altre origen (CORS).',
+    '{wildcard} inclou els subdominis. Des d’un navegador només es poden llegir els llocs que ho permeten.',
   'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
   'set.onlyAllowed': 'Només els permesos',
   'set.anySite': 'Qualsevol',

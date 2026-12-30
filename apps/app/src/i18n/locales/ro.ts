@@ -568,7 +568,7 @@ const ro: Catalog = {
   'set.webFetchLead': 'Asistentul deschide pagini și le citește.',
   'set.hosts': 'Adresa site-ului',
   'set.hostsNote':
-    '{wildcard} include subdomeniile. Răspund numai site-urile care permit citirea din altă origine (CORS).',
+    '{wildcard} include subdomeniile. Dintr-un browser pot fi citite doar site-urile care permit asta.',
   'set.hostsSecret': 'Pare o parolă sau o cheie.',
   'set.onlyAllowed': 'Doar cele permise',
   'set.anySite': 'Oricare',

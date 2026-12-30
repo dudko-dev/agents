@@ -563,7 +563,7 @@ const cs: Catalog = {
   'set.webFetchLead': 'Asistent otevírá stránky a čte je.',
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
-    '{wildcard} zahrnuje subdomény. Odpoví jen weby, které povolují čtení z jiného původu (CORS).',
+    '{wildcard} zahrnuje subdomény. Z prohlížeče lze číst jen weby, které to povolují.',
   'set.hostsSecret': 'Vypadá to jako heslo nebo klíč.',
   'set.onlyAllowed': 'Jen povolené',
   'set.anySite': 'Jakékoli',
