@@ -360,6 +360,17 @@ test('Allow is never on a low screen without what it allows: the chat is', async
   await expect(allow(page)).toBeInViewport()
 })
 
+test('a phone turned upright again has the card on the screen', async ({ page }) => {
+  const screen = page.locator('.awr-voicescreen')
+  await open(page, [844, 390], { state: ON, list: [asks('a', 'Tidy', TMP), REPORT] })
+  await expect(screen).toHaveCount(0)
+  await page.setViewportSize({ width: PHONE[0], height: PHONE[1] })
+  await expect(screen).toBeVisible()
+  await expect(allow(page)).toBeInViewport()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(screen).toHaveCount(0)
+})
+
 test('a Stop that found nothing to stop says nothing', async ({ page }) => {
   await open(page, DESKTOP, { state: ON, list: [REPORT], refuseStop: true })
   await stop(page, REPORT.title).click()

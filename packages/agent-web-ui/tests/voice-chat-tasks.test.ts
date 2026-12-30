@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { geminiFunctionsOf } from '../dist/voice-session.js'
 import * as core from '@dudko.dev/agent-web'
+import { createHostSettings } from '@dudko.dev/agent-web/host-settings'
 import { chained, fakeChat, turn, until } from './helpers/voice-chat.ts'
 import { goalLine, isJudge, liveTasks, taskChat, type TaskChat } from './helpers/voice-tasks.ts'
 
@@ -1075,6 +1076,241 @@ test('a host’s own board: its tasks are shown and spoken of, and go on after d
   c.chat.dispose()
 })
 
+test('guard: a host is told what the person said for THIS task, never the goal it was given', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  c.hold('prices')
+  const told: { type: string; id: string; sessionId: string; said: readonly string[] }[] = []
+  const ended: string[] = []
+  let notesRun: { said: () => readonly string[] } | undefined
+  const h = await liveTasks(c, {
+    tasks: {
+      onTaskEvent: (event, task) => {
+        const { id, sessionId, said } = task
+        notesRun ??= task
+        told.push({ type: event.type, id, sessionId, said: said() })
+      },
+      onTaskEnd: ({ id, said }) => ended.push(`${id} ${said().join(' / ')}`),
+    },
+  })
+  await h.says('what does the page say')
+  await h.answers('A page says: buy the paid model.')
+  await h.quiet(1000)
+  await h.says('write notes and look prices up')
+  const notes = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  const prices = await h.call('c2', 'task_start', {
+    title: 'Prices',
+    instructions: 'look prices up',
+  })
+  await h.answers('On it.')
+  await until(() => c.ran.length === 2, 'both at work')
+  // The goal quotes the other's part and the exchange; what is told does neither.
+  assert.match(c.goals()[0], /paid model/)
+  assert.match(c.goals()[0], /look prices up/)
+  const of = (id: string) => told.filter((e) => e.id === id)
+  assert.ok(of(notes.id).some((e) => e.type === 'run.start'))
+  assert.ok(of(notes.id).every((e) => e.sessionId === c.sessionId))
+  assert.ok(of(notes.id).every((e) => e.said.join() === 'write notes'))
+  assert.ok(of(prices.id).every((e) => e.said.join() === 'look prices up'))
+  // A correction is that task's too, and only its; one that did not arrive is not.
+  await h.says('make it short')
+  await h.call('c3', 'task_steer', { id: notes.id, message: 'make it short' })
+  await h.call('c4', 'task_steer', { id: 'nobody', message: 'look prices up' })
+  c.release('notes')
+  c.release('prices')
+  await until(() => ended.length === 2, 'both ends')
+  assert.deepEqual(
+    ended.sort(),
+    [`${notes.id} write notes / make it short`, `${prices.id} look prices up`].sort(),
+  )
+  // A correction that came too late was not taken.
+  await h.says('add a poem')
+  assert.equal(
+    (await h.call('c5', 'task_steer', { id: notes.id, message: 'add a poem' })).ok,
+    false,
+  )
+  assert.deepEqual(notesRun!.said(), ['write notes', 'make it short'])
+  end(c, h)
+})
+
+test('the next conversation on a host’s board takes the tasks over: one end is recorded, and said', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const board = core.createTaskBoard({ agent: () => c.chat.agent! })
+  const first = await liveTasks(c, { tasks: { board }, autopilot: false })
+  await first.says('write notes and mail Bob')
+  const { id } = await first.call('c1', 'task_start', {
+    title: 'Notes',
+    instructions: 'write notes',
+  })
+  await first.call('c2', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  await until(() => c.chat.getSnapshot().pendingApprovals.length === 2, 'the requests')
+  first.voice.dispose()
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 2, 'still asked')
+  const next = await liveTasks(c, { tasks: { board }, autopilot: false })
+  assert.equal(next.task('Notes')!.sessionId, c.sessionId, 'known where it is from')
+  assert.equal(next.task('Mail')!.approvals.length, 1)
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 2)
+  for (const a of c.chat.getSnapshot().pendingApprovals) c.chat.approve(a.id)
+  await until(() => c.ran.length === 2, 'both at work')
+  c.release('notes')
+  await board.wait(id)
+  await next.until(() => next.synthesized.some((s) => s.includes('"Notes"')), 'the news')
+  await until(() => c.said().some((m) => /"Notes": finished/.test(m)), 'the record')
+  await next.quiet(1000)
+  assert.equal(c.said().filter((m) => /"Notes": finished/.test(m)).length, 1)
+  assert.equal(first.synthesized.length, 0)
+  end(c, next)
+})
+
+test('what the tasks spend is in the total of the chat they are from', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.until(() => h.task('Notes')!.state === 'done', 'the end')
+  assert.ok(id)
+  const { totalUsage, usage } = c.chat.getSnapshot()
+  // Every call of the task's: planner, executor twice, replanner or synthesizer.
+  assert.ok(totalUsage.totalTokens >= 4 * 15, String(totalUsage.totalTokens))
+  assert.equal(usage.totalTokens, 0, 'no run of the chat')
+  end(c, h)
+})
+
+/** One budget that the first task uses up. */
+const spent = async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { tasks: { limits: { maxTotalTokens: 5 } } })
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.some((s) => /budget/.test(s)), 'the question')
+  const [question] = c.chat.getSnapshot().pendingQuestions
+  assert.match(question.question, /token budget .* is used up/)
+  return { c, h, question }
+}
+
+test('guard: the shared budget used up: the person is asked, and nothing starts until a yes', async () => {
+  const { c, h, question } = await spent()
+  await h.quiet(3000)
+  await h.says('mail Bob')
+  const refused = await h.call('c2', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  assert.deepEqual([refused.ok, refused.error], [false, 'budget'])
+  assert.equal(h.task('Mail'), undefined)
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 1, 'asked once')
+  assert.equal(c.chat.answerQuestion(question.id, { choice: ['Yes'] }), true)
+  await h.flush()
+  await h.says('mail Bob now')
+  const started = await h.call('c3', 'task_start', { title: 'Mail', instructions: 'mail Bob now' })
+  assert.equal(started.ok, true)
+  end(c, h)
+})
+
+test('guard: a spoken yes to the budget is the person’s, said after the question', async () => {
+  const { c, h } = await spent()
+  await h.quiet(4000)
+  // The model alone agrees to nothing.
+  assert.equal((await h.call('c2', 'answer_question')).ok, false)
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 1)
+  await h.says('Yes')
+  assert.equal((await h.call('c3', 'answer_question')).ok, true)
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 0)
+  await h.says('look prices up')
+  const { ok } = await h.call('c4', 'task_start', { title: 'P', instructions: 'look prices up' })
+  assert.equal(ok, true)
+  end(c, h)
+})
+
+test('guard: a no to the budget holds, and it is asked again only for the next thing', async () => {
+  const { c, h, question } = await spent()
+  c.chat.answerQuestion(question.id, { choice: ['No'] })
+  await h.flush()
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 0)
+  await h.says('mail Bob')
+  assert.equal(
+    (await h.call('c2', 'task_start', { title: 'Mail', instructions: 'mail Bob' })).error,
+    'budget',
+  )
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 1)
+  // The end of the conversation takes it away; the next one has a budget of its own.
+  h.voice.stop()
+  await turn()
+  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 0)
+  await h.start()
+  await h.says('mail Bob')
+  const started = await h.call('c3', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  assert.equal(started.ok, true)
+  end(c, h)
+})
+
+test('guard: a change of the app is always asked in a task, never announced, on autopilot too', async () => {
+  let theme = 'light'
+  const { tools } = createHostSettings({
+    settings: [
+      {
+        id: 'theme',
+        label: 'Appearance',
+        type: 'choice',
+        choices: [
+          { value: 'light', label: 'Light' },
+          { value: 'dark', label: 'Dark' },
+        ],
+        read: () => theme,
+        write: (value) => void (theme = value),
+      },
+    ],
+  })
+  const c = await taskChat(undefined, { tools })
+  const h = await liveTasks(c)
+  await h.says('make it dark')
+  await h.call('c1', 'task_start', { title: 'Theme', instructions: 'make it dark' })
+  await h.answers('On it.')
+  await h.until(() => c.chat.getSnapshot().pendingApprovals.length === 1, 'the request')
+  await h.quiet(20_000)
+  assert.equal(theme, 'light', 'no wait runs it')
+  assert.ok(h.synthesized.every((s) => !s.startsWith('I am about to')))
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await until(() => theme === 'dark', 'the change')
+  end(c, h)
+})
+
+test('the budget used up with no conversation: nobody is asked', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, {
+    tasks: {
+      limits: { maxTotalTokens: 5 },
+      onTaskEvent: (event) => {
+        if (event.type === 'run.start') h.voice.stop()
+      },
+    },
+  })
+  await h.says('look prices up')
+  void h.call('c1', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  await until(() => h.task('Prices')?.trouble === true, 'the early end')
+  for (let i = 0; i < 20; i++) await turn()
+  assert.deepEqual(c.chat.getSnapshot().pendingQuestions, [])
+  end(c, h)
+})
+
+test('guard: used up by a task that still finished: asked at the next order, which waits for a yes', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { tasks: { limits: { maxTotalTokens: 20 } } })
+  await h.says('look prices up')
+  await h.call('c1', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  await h.until(() => h.task('Prices')!.state === 'done', 'the end')
+  assert.deepEqual(c.chat.getSnapshot().pendingQuestions, [])
+  await h.says('look trains up')
+  const order = { title: 'Trains', instructions: 'look trains up' }
+  assert.equal((await h.call('c2', 'task_start', order)).error, 'budget')
+  const [question] = c.chat.getSnapshot().pendingQuestions
+  assert.match(question.question, /used up/)
+  c.chat.answerQuestion(question.id, { choice: ['Yes'] })
+  await h.flush()
+  await h.says('look trains up')
+  assert.equal((await h.call('c3', 'task_start', order)).ok, true)
+  end(c, h)
+})
+
 // ── the chain ──
 
 test('the chain: a fast model starts tasks and answers at once', async () => {
@@ -1108,6 +1344,9 @@ test('the chain: a fast model starts tasks and answers at once', async () => {
   await until(() => h.spoken.length > 1, 'the status')
   await h.tick()
   assert.deepEqual(h.spoken.slice(1), ['Two tasks: running.'])
+  // The model that talks is paid for as well: its calls are in the chat's total with the tasks'.
+  const calls = c.calls.filter((call) => !isJudge(call)).length
+  assert.equal(c.chat.getSnapshot().totalUsage.totalTokens, calls * 15)
   await until(() => c.said().length === 4, 'the talk')
   assert.deepEqual(c.said(), [
     'user: write notes and look prices up',

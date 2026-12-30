@@ -48,6 +48,11 @@ export interface VoiceTaskWords {
   startedOnly: (titles: readonly string[]) => string
   /** The message left in the chat when the conversation ends while these tasks go on. */
   tasksGoOn: (titles: readonly string[]) => string
+  /** The token budget of the tasks is used up: asked, with the two answers after it. */
+  budgetUsedUp: string
+  /** Its two answers: a new budget of the same size, or none. */
+  budgetMore: string
+  budgetEnough: string
 }
 
 const quoted = (titles: readonly string[]) => titles.map((t) => `"${t}"`).join(', ')
@@ -107,4 +112,8 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
     `I have started: ${quoted(titles)}. Then something went wrong with my answer; if you asked for more, say it again.`,
   tasksGoOn: (titles) =>
     `Still working in the background: ${quoted(titles)}. A change that needs your approval waits for it on the screen.`,
+  budgetUsedUp:
+    'The token budget for the background tasks of this conversation is used up, so they ended early. Do you want to go on with a new one?',
+  budgetMore: 'Yes',
+  budgetEnough: 'No',
 }

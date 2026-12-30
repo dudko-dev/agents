@@ -107,6 +107,8 @@ export const createHiddenFeed = () => {
       told.delete(sessionId)
       for (const follower of followers) guarded(() => follower.release(sessionId))
     },
+    /** Whether somebody saves what a hidden chat is told. */
+    followed: (): boolean => followers.size > 0,
     /** `hidden`: the chats answering unseen now, which the new follower is told at once. */
     follow(follower: HiddenChatFollower, hidden: ChatView[]): () => void {
       followers.add(follower)
