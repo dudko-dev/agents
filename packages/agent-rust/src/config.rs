@@ -450,7 +450,7 @@ pub struct ResolvedConfig {
     pub limits: TokenLimits,
     pub compress_after_chars: usize,
     pub compaction: ResolvedCompaction,
-    /// What a summary may take ([`summary_tokens`]).
+    /// What a summary may take (see `summary_tokens`).
     pub compaction_budget: u32,
 }
 
