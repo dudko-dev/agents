@@ -60,6 +60,8 @@ export interface ElevenLabsSpeechOptions {
   /** Default: the page's (tests). */
   fetch?: typeof globalThis.fetch
   WebSocket?: new (url: string) => ElevenLabsSocket
+  /** A monotonic clock in ms (default `performance.now`) and its timers (tests). */
+  now?: () => number
   setTimer?: (run: () => void, ms: number) => () => void
 }
 
@@ -114,8 +116,10 @@ const wavOf = (pieces: readonly Int16Array<ArrayBuffer>[]): Blob => {
 /** One recording: a part of what the open microphone hears. */
 interface Part {
   pieces: Int16Array<ArrayBuffer>[]
-  /** The piece that was being filled when it began is older than it. */
-  begun: boolean
+  askedAt: number
+  /** What came since, in ms, and how much of that is taken for older than `askedAt`. */
+  heardMs: number
+  olderMs: number
   /** Samples of the segment under way. */
   segment: number
   stream?: ScribeStream
@@ -128,6 +132,7 @@ interface Part {
  * `synthesize: speech.synthesize`.
  */
 export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): ElevenLabsSpeech => {
+  const now = options.now ?? (() => performance.now())
   const api = createElevenLabsApi({
     credentials: async (use) => options.credentials(use),
     region: options.region,
@@ -158,13 +163,20 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
     const hear = (pcm: Int16Array) => {
       const piece = pcm as Int16Array<ArrayBuffer>
       for (const part of parts) {
-        if (!part.begun) {
-          part.begun = true
-          continue
-        }
         part.pieces.push(piece)
         part.segment += piece.length
-        if (!part.stream) continue
+        if (!part.stream) {
+          part.heardMs += msOf(piece.length)
+          // The piece that was being filled is older than the recording, and so are those that
+          // waited for a page that was busy: more came than there was time to say.
+          const older = Math.max(0.001, part.heardMs - (now() - part.askedAt))
+          while (part.pieces.length && part.olderMs < older) {
+            const { length } = part.pieces.shift()!
+            part.olderMs += msOf(length)
+            part.segment -= length
+          }
+          continue
+        }
         part.stream.push(piece)
         if (msOf(part.segment) >= LONGEST_SEGMENT_MS) endSegment(part)
       }
@@ -206,7 +218,9 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
       let audio: RecordedAudio | undefined
       const part: Part = {
         pieces: [],
-        begun: false,
+        askedAt: now(),
+        heardMs: 0,
+        olderMs: 0,
         segment: 0,
         cancel() {
           parts.delete(part)
@@ -292,7 +306,11 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
         } catch (err) {
           signal.throwIfAborted()
           // Not a word of it is kept: the whole recording is recognized again.
-          options.onFallback?.(err)
+          try {
+            options.onFallback?.(err)
+          } catch (thrown) {
+            console.error(thrown)
+          }
         } finally {
           signal.removeEventListener('abort', abort)
         }

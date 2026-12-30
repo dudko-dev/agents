@@ -40,6 +40,7 @@ const setup = (
   const speech = createElevenLabsSpeech({
     voiceId: 'voice/1',
     ...labs.deps,
+    now: clock.now,
     onFallback: (err) => fallbacks.push(err),
     ...rest,
     credentials: (use) => {
@@ -364,6 +365,89 @@ test('an upload can be cancelled, and does not wait for ever', async () => {
   assert.equal(t.clock.pending(), 0)
 })
 
+test('guard: a credential that never comes holds up neither the next words nor a cancel', async () => {
+  const t = setup({
+    credentials: (use) =>
+      use === 'batch_scribe' ? new Promise(() => {}) : { apiKey: t.labs.apiKey },
+  })
+  await t.start()
+  await t.hear('', 1000)
+  await t.hear('one', 1000)
+  t.labs.realtime[0].drop(1006)
+  await t.hear('', 700)
+  await t.hear('two', 1000)
+  await t.hear('', 700)
+  assert.deepEqual(t.users(), [], 'in their order')
+  await t.clock.advance(30_000)
+  assert.deepEqual(t.users(), ['two'])
+  assert.match(String(t.errors()[0]), /did not answer in time/)
+  t.session.dispose()
+  const controller = new AbortController()
+  const cancelled = t.speech.transcribe(recorded('a'), { lang: '', signal: controller.signal })
+  await settled()
+  controller.abort(new Error('mine'))
+  await assert.rejects(cancelled, /mine/)
+  assert.equal(t.clock.pending(), 0)
+})
+
+test('a host’s onFallback that throws does not cost the words', async (ctx) => {
+  const logged = ctx.mock.method(console, 'error', () => {})
+  const t = setup({
+    onFallback: () => {
+      throw new Error('mine')
+    },
+  })
+  await t.start()
+  await t.hear('', 1000)
+  await t.hear('hello', 1000)
+  t.labs.realtime[0].drop(1006)
+  await t.hear('', 700)
+  assert.deepEqual(t.users(), ['hello'])
+  assert.equal(logged.mock.callCount(), 1)
+})
+
+test('a pause that ends a segment and then the utterance: nothing is paid for twice', async () => {
+  for (let ms = 17_800; ms <= 20_400; ms += 200) {
+    const t = setup()
+    await t.start()
+    await t.hear('', 1000)
+    await t.hear('one', ms)
+    await t.hear('', 700)
+    assert.deepEqual([t.users(), t.fallbacks, t.labs.uploads], [['one'], [], []], `${ms}`)
+    t.session.dispose()
+  }
+})
+
+test('a recognition that failed before its end leaves no timer', async () => {
+  const t = setup()
+  await t.start()
+  await t.hear('', 1000)
+  await t.hear('hello', 1000)
+  t.labs.realtime[0].drop(1006)
+  t.labs.state.held = true
+  await t.hear('', 700)
+  t.session.stop()
+  await settled()
+  assert.equal(t.clock.pending(), 0)
+})
+
+test('an upload that is given up is ended, not only forgotten', async () => {
+  const signals: AbortSignal[] = []
+  const t = setup({
+    fetch: (_, init) => {
+      signals.push(init!.signal!)
+      return new Promise(() => {})
+    },
+  })
+  const late = assert.rejects(t.speech.transcribe(recorded('a'), context()), /in time/)
+  await t.clock.advance(30_000)
+  await late
+  assert.deepEqual(
+    signals.map((s) => s.aborted),
+    [true],
+  )
+})
+
 test('guard: nothing is asked of ElevenLabs for a recording that was cancelled before', async () => {
   const t = setup()
   const signal = AbortSignal.abort(new Error('mine'))
@@ -396,7 +480,9 @@ test('guard: a recording has nothing that was heard before it was asked for', as
   const first = await t.input.record!()
   // Half of this piece is older than the next recording.
   const second = await t.input.record!()
+  await t.clock.advance(45)
   t.mic.hear(t.labs.sound('older', 40))
+  await t.clock.advance(40)
   t.mic.hear(t.labs.sound('newer', 40))
   first.cancel()
   const { blob, durationMs, mediaType } = await second.stop()
@@ -408,6 +494,29 @@ test('guard: a recording has nothing that was heard before it was asked for', as
   )
   await second.ended
   await assert.rejects(first.stop())
+})
+
+test('guard: sound a busy page is given late is not of a recording asked for since', async () => {
+  const t = setup()
+  await t.input.detector.start(
+    () => {},
+    () => {},
+  )
+  const recording = await t.input.record!()
+  // Eight pieces waited for it, half of the last one too: then the page keeps up again.
+  await t.clock.advance(20)
+  for (let i = 0; i < 8; i++) t.mic.hear(t.labs.sound('older', 40))
+  for (let i = 0; i < 10; i++) {
+    await t.clock.advance(40)
+    t.mic.hear(t.labs.sound('newer', 40))
+  }
+  const { blob } = await recording.stop()
+  const { length } = new Int16Array(await blob.arrayBuffer(), 44)
+  assert.equal(length, 16 * 400)
+  assert.deepEqual(
+    [...new Set(new Int16Array(await blob.arrayBuffer(), 44))],
+    [...new Set(t.labs.sound('newer', 1))],
+  )
 })
 
 // ── text to speech ──
@@ -559,8 +668,12 @@ test('guard: the credential is in no event, error, snapshot or console line', as
       const t: ReturnType<typeof setup> = setup({
         ...options,
         credentials: (use) => {
-          const credential = options.credentials?.(use) ?? { apiKey: t.labs.apiKey }
-          secrets.push(...Object.values(credential as object))
+          const credential = options.credentials
+            ? options.credentials(use)
+            : { apiKey: t.labs.apiKey }
+          const parts =
+            typeof credential === 'string' ? [credential] : Object.values(credential ?? {})
+          secrets.push(...parts.filter(Boolean))
           return credential
         },
       })
@@ -579,6 +692,9 @@ test('guard: the credential is in no event, error, snapshot or console line', as
     }
     await failing({ credentials: () => ({ apiKey: 'xi-wrong-key' }) })
     await failing({ credentials: () => ({ token: 'sutkn_spent' }) })
+    // Not what the types ask for: V8 quotes it in its error.
+    for (const wrong of ['xi-bare-key', undefined, { apiKey: undefined }])
+      await failing({ credentials: () => wrong as never })
     await failing({ speechModel: 'nope', realtimeModel: 'nope', recordingModel: 'nope' })
     await failing({
       fetch: async (url, init) => {
@@ -768,6 +884,26 @@ test('guard: a recording asked for before the end of listening does not begin af
   opened()
   await late
   assert.equal(t.mic.open(), 0)
+})
+
+test('guard: a key that comes after the stop asks for no token', async () => {
+  let give!: (credential: { apiKey: string }) => void
+  let requests = 0
+  const t = setup({
+    credentials: () => new Promise((resolve) => (give = resolve)),
+    fetch: async () => {
+      requests++
+      return new Response('{}')
+    },
+  })
+  await t.start()
+  await t.hear('', 1000)
+  await t.hear('hello', 500)
+  t.session.stop()
+  give({ apiKey: t.labs.apiKey })
+  await settled()
+  assert.equal(requests, 0)
+  assert.equal(t.clock.pending(), 0)
 })
 
 test('guard: the recognition of an utterance can be cancelled', async () => {

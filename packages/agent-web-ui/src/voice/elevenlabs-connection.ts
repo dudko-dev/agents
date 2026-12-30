@@ -76,6 +76,8 @@ export interface ScribeStream {
 /** From `finish` to the last words; then the recording is sent instead. */
 const FINISH_MS = 5000
 const REQUEST_MS = 30_000
+/** The least sound a segment is ended with, in samples (half a second). */
+const LEAST_SEGMENT = ELEVENLABS_INPUT_RATE / 2
 /** A voice that sends nothing for this long is not coming. */
 const SILENT_MS = 10_000
 /** MP3: every browser's audio element plays it, and every plan has it. */
@@ -107,18 +109,44 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
   }
   const logging = deps.logging === false ? 'false' : undefined
 
+  /** The host's credential, of either kind; a key by itself would end up in an error's message. */
+  const credentialFor = async (use: ElevenLabsUse): Promise<ElevenLabsCredential> => {
+    const given = (await deps.credentials(use)) as { apiKey?: unknown; token?: unknown } | undefined
+    if (typeof given?.apiKey === 'string') return { apiKey: given.apiKey }
+    if (typeof given?.token === 'string') return { token: given.token }
+    throw new TypeError('ElevenLabs: credentials must give { apiKey } or { token }')
+  }
+
+  /** `run`, until `signal` or `REQUEST_MS` ends it, whatever it is waiting for then. */
+  const bounded = <T>(signal: AbortSignal, run: (signal: AbortSignal) => Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      if (signal.aborted) return reject(signal.reason)
+      const controller = new AbortController()
+      const abort = () => stop(signal.reason)
+      const stopTimer = deps.setTimer(
+        () => stop(new ElevenLabsError('ElevenLabs did not answer in time')),
+        REQUEST_MS,
+      )
+      const done = () => {
+        stopTimer()
+        signal.removeEventListener('abort', abort)
+      }
+      const stop = (reason: unknown) => {
+        done()
+        reject(reason)
+        controller.abort()
+      }
+      signal.addEventListener('abort', abort, { once: true })
+      run(controller.signal).then(resolve, reject).finally(done)
+    })
+
   const post = async (
     path: string,
     credential: ElevenLabsCredential,
     body: FormData | undefined,
     signal: AbortSignal,
   ): Promise<Record<string, unknown>> => {
-    const controller = new AbortController()
-    const abort = () => controller.abort()
-    signal.addEventListener('abort', abort, { once: true })
-    const stopTimer = deps.setTimer(abort, REQUEST_MS)
     try {
-      signal.throwIfAborted()
       const { fetch } = deps
       const response = await fetch(`https://${host}${path}`, {
         method: 'POST',
@@ -128,7 +156,7 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
         redirect: 'error',
         credentials: 'omit',
         cache: 'no-store',
-        signal: controller.signal,
+        signal,
       })
       const answer = (await response.json().catch(() => ({}))) as Record<string, unknown>
       if (response.ok) return answer
@@ -138,14 +166,10 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
         codeOf(detail?.code) ?? codeOf(detail?.status) ?? response.status,
       )
     } catch (err) {
-      signal.throwIfAborted()
       // The message of a failed `fetch` may quote the address or the header.
       throw err instanceof ElevenLabsError
         ? err
         : new ElevenLabsError('ElevenLabs could not be reached')
-    } finally {
-      stopTimer()
-      signal.removeEventListener('abort', abort)
     }
   }
 
@@ -222,6 +246,9 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
       let waiting: object[] = []
       let commits = 0
       let finished = false
+      let over = false
+      /** Of the segment under way. */
+      let samples = 0
       const words: string[] = []
       let resolve!: (text: string) => void
       let reject!: (error: unknown) => void
@@ -237,32 +264,41 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
         if (started) socket.send(message)
         else waiting.push(message)
       }
-      const chunk = (audio: string, commit: boolean) =>
+      const chunk = (audio: string, commit: boolean) => {
+        if (over) return
         send({
           message_type: 'input_audio_chunk',
           audio_base_64: audio,
           commit,
           sample_rate: ELEVENLABS_INPUT_RATE,
         })
+      }
+      const push = (pcm: Int16Array) => {
+        samples += pcm.length
+        chunk(encodePcm(pcm), false)
+      }
       const commit = () => {
+        const missing = LEAST_SEGMENT - samples
+        // One that is too short is refused: it is made up with quiet.
+        if (missing > 0) push(new Int16Array(missing))
+        samples = 0
         commits++
         chunk('', true)
       }
       const end = () => {
+        over = true
         stopTimer()
         waiting = []
         socket.close()
       }
       const socket = connect(
         async (signal) => {
-          let credential = await deps.credentials('realtime_scribe')
+          let credential = await credentialFor('realtime_scribe')
           // A browser's WebSocket has no headers, and this address takes no key.
           if ('apiKey' in credential) {
-            const { token } = await post(
-              '/v1/single-use-token/realtime_scribe',
-              credential,
-              undefined,
-              signal,
+            const key = credential
+            const { token } = await bounded(signal, (s) =>
+              post('/v1/single-use-token/realtime_scribe', key, undefined, s),
             )
             if (typeof token !== 'string') throw new ElevenLabsError('ElevenLabs gave no token')
             credential = { token }
@@ -303,7 +339,7 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
       )
       return {
         push(pcm) {
-          if (!finished) chunk(encodePcm(pcm), false)
+          if (!finished) push(pcm)
         },
         commit() {
           if (!finished) commit()
@@ -312,6 +348,7 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
           if (!finished) {
             commit()
             finished = true
+            if (over) return result
             stopTimer = deps.setTimer(
               () => socket.fail(new ElevenLabsError('ElevenLabs did not answer in time')),
               FINISH_MS,
@@ -327,25 +364,27 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
     },
 
     /** Recognize a finished recording. */
-    async transcribe(
+    transcribe(
       audio: RecordedAudio,
       model: string,
       lang: string | undefined,
       signal: AbortSignal,
     ): Promise<string> {
-      const credential = await deps.credentials('batch_scribe')
-      const form = new FormData()
-      form.set('model_id', model)
-      form.set('file', audio.blob, `audio.${audioExtensionOf(audio.mediaType)}`)
-      // "(laughter)" is not something the person said.
-      form.set('tag_audio_events', 'false')
-      const language = elevenLabsLanguage(lang)
-      if (language) form.set('language_code', language)
-      const token = 'token' in credential ? credential.token : undefined
-      const path = `/v1/speech-to-text${query({ enable_logging: logging, token })}`
-      const { text } = await post(path, credential, form, signal)
-      if (typeof text !== 'string') throw new ElevenLabsError('ElevenLabs gave no transcript')
-      return text.trim()
+      return bounded(signal, async (s) => {
+        const credential = await credentialFor('batch_scribe')
+        const form = new FormData()
+        form.set('model_id', model)
+        form.set('file', audio.blob, `audio.${audioExtensionOf(audio.mediaType)}`)
+        // "(laughter)" is not something the person said.
+        form.set('tag_audio_events', 'false')
+        const language = elevenLabsLanguage(lang)
+        if (language) form.set('language_code', language)
+        const token = 'token' in credential ? credential.token : undefined
+        const path = `/v1/speech-to-text${query({ enable_logging: logging, token })}`
+        const { text } = await post(path, credential, form, s)
+        if (typeof text !== 'string') throw new ElevenLabsError('ElevenLabs gave no transcript')
+        return text.trim()
+      })
     },
 
     /** Read a text aloud: the whole of it as one MP3, or an error - never a part. */
@@ -378,7 +417,7 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
         signal.addEventListener('abort', abort, { once: true })
         const socket = connect(
           async () => {
-            const credential = await deps.credentials('tts_websocket')
+            const credential = await credentialFor('tts_websocket')
             if ('apiKey' in credential) apiKey = credential.apiKey
             return `wss://${host}/v1/text-to-speech/${encodeURIComponent(voice.id)}/stream-input${query(
               {

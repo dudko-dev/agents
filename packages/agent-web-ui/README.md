@@ -562,7 +562,7 @@ recordings are uploaded when they are finished, and `transcribe` and `synthesize
 | `region` | the global address | `us`, `eu`, `in` or `sg`: where the account's data lives |
 | `logging` | on | `false` asks ElevenLabs to keep nothing (enterprise accounts only) |
 | `onFallback(error)` | - | an utterance could not be recognized while it was spoken, and its recording was uploaded instead |
-| `fetch`, `WebSocket`, `setTimer` | the page's | for tests |
+| `fetch`, `WebSocket`, `now`, `setTimer` | the page's | for tests |
 
 `speech.input(detector, options)` takes `source`, as every input, and `getStream` and `workletUrl`,
 as the [Gemini Live transport](#the-gemini-live-transport). It opens a microphone of its own for the
@@ -1208,7 +1208,7 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 
 ## Security boundaries
 
-Six parts of this package are security boundaries.
+Seven parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
