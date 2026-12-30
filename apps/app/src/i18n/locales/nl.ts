@@ -280,6 +280,7 @@ const nl: Catalog = {
   'chat.voiceMessage': 'Spraakbericht',
   'chat.notHere':
     'Dit gesprek staat niet op dit apparaat. Gesprekken blijven in de browser waarin ze zijn gemaakt: een link naar een gesprek opent het alleen daar.',
+  'chats.stops': 'Er worden nog antwoorden geschreven. Hiermee stoppen ze.',
   'chat.emptyLead':
     'Vraag het in elke taal. Voor exacte antwoorden, zoals sommen, datums of een lijst opruimen, kan ik een klein programma draaien.',
   'chat.try1': 'Hoeveel dagen is het nog tot het einde van het jaar?',

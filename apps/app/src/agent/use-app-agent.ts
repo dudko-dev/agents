@@ -636,9 +636,10 @@ export const useAppAgent = (options: {
   })
 
   // What the person added - skills, MCP servers' tools, the facts of the memory - is part of the
-  // agent's config, and a change of it rebuilds the agent. Never under a run: a server that
-  // connects, a skill saved in another window, or a fact the assistant saves while it works is
-  // taken up when it has finished - so the system prompt of a run never changes under it.
+  // agent's config, and a change of it rebuilds the agent. Not under the run of the chat shown: a
+  // server that connects, a skill saved in another window, or a fact the assistant saves while it
+  // works is taken up when it has finished. A chat answered unseen keeps the agent its run began
+  // with (the controller's), so it does not hold the change back from the next run.
   const wanted = {
     skills: options.skills,
     mcp: options.mcp,
@@ -672,8 +673,8 @@ export const useAppAgent = (options: {
   // `web_fetch` costs its definition on every call, and a page it reads is thousands of tokens:
   // none in a small window, like the lessons.
   // "Always" on a site adds it to the list while the run that asked goes on - in this tab or in
-  // another. A list that only grew is the next agent's, once no run goes: the agent going is not
-  // made again under its run. Any other change of the list is taken at once - also a site
+  // another. A list that only grew is the next agent's, once the chat shown is not answered: the
+  // agent going is not made again under its run. Any other change of the list is taken at once - also a site
   // "Always" saved that the person takes off again, which the agent going still reads.
   const wantedHosts = compact ? undefined : options.egress
   const saved = useRef(new Set<string>())
@@ -1066,6 +1067,8 @@ export const useAppAgent = (options: {
   // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
   const agent = useAgent(config, {
     ...controllerThinking(options.thinking ?? 'auto'),
+    // A chat left goes on answering; how many at once is the host's (`features.chatsAtOnce`).
+    backgroundRuns: { maxRuns: host.features.chatsAtOnce },
     onRunEvent: owned.observe,
     onRunEnd,
     deps: [
@@ -1090,21 +1093,21 @@ export const useAppAgent = (options: {
   // this one): what its runs still hold goes too.
   useEffect(() => () => owned.drop(), [owned])
   modeRef.current = agent.approvalMode as ToolApprovalMode
-  // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
-  // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
+  // Another tab deleted everything or restored a backup: this tab starts again, and its runs -
+  // every chat's (`stopAll` never reaches another tab's) - are stopped first, so that they write
   // nothing more (`state/other-tabs.ts`).
-  const stopRef = useRef(agent.stop)
-  stopRef.current = agent.stop
+  const stopRef = useRef(agent.stopAll)
+  stopRef.current = agent.stopAll
   useEffect(() => onFreeze(() => stopRef.current()), [])
   const pending = extrasKey(wanted) !== extrasKey(extras)
   useEffect(() => {
-    if (pending && !agent.isRunning && appRuns.idle()) setExtras(wanted)
+    if (pending && !agent.isRunning) setExtras(wanted)
     // `pending` stands for `wanted`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, agent.isRunning, runsOver])
   useEffect(() => {
     if (builtHosts === wantedHosts) return
-    if (!held || (!agent.isRunning && appRuns.idle())) setBuiltHosts(wantedHosts)
+    if (!held || !agent.isRunning) setBuiltHosts(wantedHosts)
   }, [builtHosts, wantedHosts, held, agent.isRunning, runsOver])
 
   // What a run found gone goes to the listings once no run goes: the picks move on then, and

@@ -278,6 +278,7 @@ const sq: Catalog = {
   'chat.voiceMessage': 'Mesazh zanor',
   'chat.notHere':
     'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
+  'chats.stops': 'Përgjigjet po shkruhen ende. Kjo i ndal ato.',
   'chat.emptyLead':
     'Pyesni në çdo gjuhë. Për përgjigje të sakta, si shuma, data ose rregullimi i një liste, mund të ekzekutoj një program të vogël.',
   'chat.try1': 'Sa ditë kanë mbetur deri në fund të vitit?',

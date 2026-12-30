@@ -289,6 +289,7 @@ const sk: Catalog = {
   'chat.voiceMessage': 'Hlasová správa',
   'chat.notHere':
     'Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.',
+  'chats.stops': 'Odpovede sa ešte píšu. Týmto ich zastavíte.',
   'chat.emptyLead':
     'Pýtajte sa v akomkoľvek jazyku. Na presné odpovede — súčty, dátumy, upratanie zoznamu — viem spustiť malý program.',
   'chat.try1': 'Koľko dní zostáva do konca roka?',

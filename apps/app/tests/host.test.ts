@@ -25,9 +25,11 @@ const files = (dir: string): string[] =>
 describe('the host seam (src/host/)', () => {
   test('the web host: everything on, every worker named, nothing added', () => {
     assert.equal(host.name, 'web')
+    const { chatsAtOnce, ...switches } = host.features
+    assert.equal(chatsAtOnce, 3)
     assert.deepEqual(
-      Object.values(host.features),
-      Object.keys(host.features).map(() => true),
+      Object.values(switches),
+      Object.keys(switches).map(() => true),
     )
     for (const name of ['pdf', 'scan', 'vectorize', 'onDeviceModels'] as const)
       assert.equal(typeof host.workers[name], 'function', name)

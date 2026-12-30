@@ -23,6 +23,8 @@ import { useI18n } from '../i18n/react.tsx'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'
+import { registerWork, until } from '../state/work.ts'
+import { holdAsAnswer } from '../switch/locks.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import type { TalkSettings } from '../ui/settings/ConversationBlock.tsx'
 import {
@@ -368,6 +370,23 @@ export const Conversation = memo(function Conversation({
     },
     [controller],
   )
+
+  // A conversation is work under way, like an answer: what ends the answers ends it too
+  // (`state/work.ts`), and a move of the storage by another tab waits for it.
+  const activeRef = useRef(active)
+  activeRef.current = active
+  useEffect(
+    () =>
+      registerWork({
+        working: () => activeRef.current,
+        stop: async () => {
+          current.current?.stop()
+          await until(() => !activeRef.current)
+        },
+      }),
+    [],
+  )
+  useEffect(() => (active ? holdAsAnswer() : undefined), [active])
 
   // Closing or reloading the page asks first while the microphone is on.
   useEffect(() => {

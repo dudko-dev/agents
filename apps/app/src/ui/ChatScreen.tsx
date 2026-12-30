@@ -741,6 +741,7 @@ export const ChatScreen = ({
   offerTalk = false,
   onTalkOffered,
   onTalking,
+  onHiddenDrafts,
   voice,
   voicePending,
   onVoiceSettings,
@@ -796,6 +797,8 @@ export const ChatScreen = ({
   onTalkOffered?: () => void
   /** A conversation holds the microphone. */
   onTalking?: (talking: boolean) => void
+  /** Something is typed or attached in a chat that is not shown. */
+  onHiddenDrafts?: (held: boolean) => void
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
   /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
@@ -896,7 +899,7 @@ export const ChatScreen = ({
       compactions: now.compactions.length,
       done: false,
     }
-    thisRun.current = r
+    thisRun.current.set(now.sessionId, r)
     try {
       return await go()
     } finally {
@@ -1123,25 +1126,26 @@ export const ChatScreen = ({
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
   // A run of this page: the answers there were and the compactions counted when it began; once it
   // has ended, its answer gets the line.
-  const thisRun = useRef<{ before: Set<string>; compactions: number; done: boolean } | undefined>(
-    undefined,
+  // (One per chat: several are answered at once.)
+  const thisRun = useRef(
+    new Map<string, { before: Set<string>; compactions: number; done: boolean }>(),
   )
   const [runEnded, setRunEnded] = useState(0)
   useEffect(() => {
-    const r = thisRun.current
+    const r = thisRun.current.get(agent.sessionId)
     if (!r || !r.done || agent.isRunning || !runWin) return
     const answer = [...agent.messages]
       .reverse()
       .find((m) => m.role === 'assistant' && !m.pending && !r.before.has(m.id))
     if (!answer) return
-    thisRun.current = undefined
+    thisRun.current.delete(agent.sessionId)
     setRunCtx((c) => ({
       ...c,
       [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
     }))
     // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.messages, agent.isRunning, agent.compactions.length, runEnded])
+  }, [agent.sessionId, agent.messages, agent.isRunning, agent.compactions.length, runEnded])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -1232,6 +1236,7 @@ export const ChatScreen = ({
       skin={appearanceSkin(appearance)}
       labels={chatLabels}
       history={chats}
+      {...(onHiddenDrafts ? { onHiddenDrafts } : {})}
       // A host that draws its own title (Chrome's side panel names the extension) shows the mark
       // alone: one "Agent" on the screen, not two.
       title={

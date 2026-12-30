@@ -22,6 +22,9 @@ import type { ChatVoice } from '../state/use-voice.ts'
 import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import type { Pending } from '../capabilities/route.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
+import { marksWithQuestions, questionsOf } from '../agent/runs.ts'
+import { holdReload } from '../state/reload-safety.ts'
+import { registerWork, until } from '../state/work.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
@@ -148,8 +151,10 @@ export default function ChatRoute(props: {
   onModels: () => void
   /** One of the person's servers' choice of models in use. */
   onChooseModels: (provider: ProviderId) => void
-  /** A run is going (the update notice waits for it). */
+  /** An answer in any chat, or a conversation by voice, goes on (the update notice waits for it). */
   onRunning: (running: boolean) => void
+  /** Something is typed or attached in a chat that is not shown: only this page holds it. */
+  onHiddenDrafts: (held: boolean) => void
   /**
    * Another screen (Settings, the models) is over the chat, which is kept under it: a run goes on
    * and a draft stays. Nothing of it is shown, and the address is the screen's.
@@ -280,7 +285,7 @@ export default function ChatRoute(props: {
 
   // The consent mode the user picks in the composer outlives the page. One changed in another tab
   // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
-  const { onApprovalMode, onRunning, covered } = props
+  const { onApprovalMode, onRunning, onHiddenDrafts, covered } = props
   const shownMode = useRef(agent.approvalMode as ToolApprovalMode)
   useEffect(() => {
     const now = agent.approvalMode as ToolApprovalMode
@@ -288,10 +293,24 @@ export default function ChatRoute(props: {
     shownMode.current = now
     if (save) onApprovalMode(save)
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
+  // Answers of THIS tab under way: the chat shown - a run of another tab followed here is not
+  // this tab's - and those answered while another chat is shown (`backgroundRuns`).
+  const mine =
+    agent.isRunning && (agent.remote?.running !== true || agent.sessionBusy !== undefined)
+  const unseen = Object.values(agent.chats).some((c) => c === 'working' || c === 'waiting')
+  const answering = mine || unseen
   // A conversation by voice is work going on, as a run is: no update loads the page under it.
   const [talking, setTalking] = useState(false)
-  useEffect(() => onRunning(agent.isRunning || talking), [agent.isRunning, talking, onRunning])
+  useEffect(
+    () => onRunning(agent.isRunning || unseen || talking),
+    [agent.isRunning, unseen, talking, onRunning],
+  )
   useEffect(() => () => onRunning(false), [onRunning])
+  // What is typed in a chat not shown is only in this page: no update loads the page over it.
+  const [drafts, setDrafts] = useState(false)
+  useEffect(() => onHiddenDrafts(drafts), [drafts, onHiddenDrafts])
+  useEffect(() => () => onHiddenDrafts(false), [onHiddenDrafts])
+  useEffect(() => (drafts ? holdReload(() => true) : undefined), [drafts])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
   // backup, or this one wipes): a write of what this tab read before would bring it back - and the
@@ -337,11 +356,13 @@ export default function ChatRoute(props: {
   // while the save made when it was sent keeps it.
   const agentRef = useRef(agent)
   agentRef.current = agent
+  const unseenRef = useRef(unseen)
+  unseenRef.current = unseen
   useEffect(
     () =>
       keepBeforeRestart(() => {
         const { submitted, sessionBusy } = agentRef.current
-        return !chatsRef.current.loading && !submitted && !sessionBusy
+        return !chatsRef.current.loading && ((!submitted && !sessionBusy) || unseenRef.current)
       }),
     [],
   )
@@ -353,7 +374,55 @@ export default function ChatRoute(props: {
     void chatsRef.current.saveNow?.().then((saved) => {
       if (saved) restartKept()
     })
-  }, [keeping, chats0.loading, chats0.revision, unsavedCount, agent.messages])
+  }, [keeping, chats0.loading, chats0.revision, unsavedCount, agent.messages, agent.chats])
+  // ── What ends the answers ───────────────────────────────────────────────────
+  // Whatever would end them asks first, then stops them all and has each chat saved
+  // (`state/work.ts`: a key or a server removed, a sign-out, a restore).
+  const answeringRef = useRef(answering)
+  answeringRef.current = answering
+  useEffect(
+    () =>
+      registerWork({
+        working: () => answeringRef.current,
+        stop: async () => {
+          agentRef.current.stopAll()
+          await until(() => !answeringRef.current)
+          await chatsRef.current.saveNow?.()
+        },
+        save: async () => chatsRef.current.saveNow?.(),
+      }),
+    [],
+  )
+  // Closing or reloading the page ends them too: the browser asks first. Not once this tab is to
+  // start again (another tab deleted or restored the data).
+  useEffect(() => {
+    if (!answering) return
+    const ask = (event: BeforeUnloadEvent) => {
+      if (isFrozen()) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [answering])
+  // The page hidden or going: what has been answered so far is saved at once, in every chat. A
+  // draft otherwise waits its turn, and a page a phone ends waits for nothing.
+  useEffect(() => {
+    const save = () => {
+      // (Nothing is written by a tab that is to start again, except what it keeps for a restore.)
+      if (isFrozen() && !isKeeping()) return
+      void chatsRef.current.saveNow?.()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', save)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [])
   /** Open a saved chat this address named; false when it is not on this device. */
   const openNamed = async (id: string): Promise<boolean> => {
     const c = chatsRef.current
@@ -399,9 +468,10 @@ export default function ChatRoute(props: {
       // To a screen over the chat, not to a chat.
       if ((entryOf(e.state)?.screen.name ?? 'home') !== 'home') return
       const c = chatsRef.current
-      // An answer is on its way: the chats cannot be left for now (the list and "New chat" are off
-      // too), and this Back would stop it. The address goes back to the chat that is shown.
-      if (runningRef.current && !uncovering.current) {
+      // An answer is on its way and leaving its chat would stop it (no `backgroundRuns`): the list
+      // and "New chat" are off then, and this Back would stop it too. The address goes back to the
+      // chat that is shown.
+      if (runningRef.current && !uncovering.current && !agentRef.current.backgroundRuns) {
         const now = address.read()
         const saved = c.chats.some((x) => x.id === c.currentId) ? c.currentId : undefined
         if (now.kind === 'unknown' || (now.kind === 'chat' ? now.id : undefined) !== saved)
@@ -518,6 +588,16 @@ export default function ChatRoute(props: {
     summariser: props.tuning.prefs?.summariser,
     off: props.tuning.prefs?.compaction === false,
   })
+  // A server's question is shown in the chat whose run asked it.
+  const questions = useMemo(
+    () => questionsOf(mcp.elicitations, agent.sessionId),
+    [mcp.elicitations, agent.sessionId],
+  )
+  // A chat not shown whose server asks is marked as waiting, as one with a consent card.
+  const marks = useMemo(
+    () => marksWithQuestions(agent.chats, mcp.elicitations),
+    [agent.chats, mcp.elicitations],
+  )
   const prepareFit = fit.prepare
   const agentRun = agent.run
   // The person's own recordings and audio files of this message, noted by their chat, path and
@@ -528,11 +608,15 @@ export default function ChatRoute(props: {
     () => async (goal, options) => {
       const moved = applyMoves(goal, options?.attachments, files.takeMoves())
       const clips = getPersonClips()
-      for (const a of moved.attachments ?? []) {
-        if (!a.path || !isAudioType(a.mediaType)) continue
-        const file = await readBytes(files, a.path).catch(() => undefined)
-        if (file) await clips.note(chatId, a.path, file.bytes)
-      }
+      // Noted beside the run, not before it: a wait here would let the message go to a chat
+      // opened meanwhile.
+      void (async () => {
+        for (const a of moved.attachments ?? []) {
+          if (!a.path || !isAudioType(a.mediaType)) continue
+          const file = await readBytes(files, a.path).catch(() => undefined)
+          if (file) await clips.note(chatId, a.path, file.bytes)
+        }
+      })().catch((err: unknown) => console.error(err))
       return agentRun(
         moved.goal,
         moved.attachments ? { ...options, attachments: moved.attachments } : options,
@@ -572,10 +656,11 @@ export default function ChatRoute(props: {
         offerTalk={props.offerTalk}
         onTalkOffered={props.onTalkOffered}
         onTalking={setTalking}
+        onHiddenDrafts={setDrafts}
         voice={props.voice}
         voicePending={props.voicePending}
         onVoiceSettings={props.onVoiceSettings}
-        agent={agent}
+        agent={marks === agent.chats ? agent : { ...agent, chats: marks }}
         files={files}
         workspace={props.features.workspace}
         runJs={props.features.runJs}
@@ -613,7 +698,7 @@ export default function ChatRoute(props: {
         kept={kept.facts}
         lessons={lessonStore}
         learned={learned}
-        elicitations={mcp.elicitations}
+        elicitations={questions}
         onElicitationAnswer={mcpManager?.answerElicitation}
         mcpApps={mcp.apps}
         hostSettings={self.host}

@@ -280,6 +280,7 @@ const gn: Catalog = {
   'chat.voiceMessage': "Ñe'ẽ marandu",
   'chat.notHere':
     "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
+  'chats.stops': 'Ñembohovái ojehai gueteri. Péva ombopyta.',
   'chat.emptyLead':
     'Eporandu oimeraẽ ñe’ẽme. Mbohovái hekopete hag̃ua, ñembojuaju, ára térã peteĩ lista ñemohenda, ikatu amomba’apo peteĩ programa michĩ.',
   'chat.try1': '¿Mboy ára opyta ary opa peve?',

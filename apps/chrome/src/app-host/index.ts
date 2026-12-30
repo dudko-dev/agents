@@ -124,6 +124,8 @@ export const host: AppHost = {
     // One page in the side panel (`app/index.html`): no path per chat - the chat goes in the
     // history entry's state (the app's `chatAddress(false)`).
     paths: false,
+    // The page's tools act on the person's tabs: one chat at a time answers. A chat left goes on.
+    chatsAtOnce: 1,
   },
   // Models on this device (search by meaning, speech to text): the app's worker, transformers.js
   // and onnxruntime-web's WebAssembly bundled into the extension (the worker sets `wasmPaths` to

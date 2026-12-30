@@ -281,6 +281,7 @@ const sv: Catalog = {
   'chat.voiceMessage': 'Röstmeddelande',
   'chat.notHere':
     'Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.',
+  'chats.stops': 'Svar skrivs fortfarande. Det här stoppar dem.',
   'chat.emptyLead':
     'Fråga på vilket språk som helst. För exakta svar – summor, datum, att städa en lista – kan jag köra ett litet program.',
   'chat.try1': 'Hur många dagar är det kvar till årets slut?',

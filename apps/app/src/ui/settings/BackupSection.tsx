@@ -30,6 +30,7 @@ import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
 import { saveHeldChats, setAsideForRestore } from '../../state/unsaved-chats.ts'
+import { askToEnd, saveWork, stopWork } from '../../state/work.ts'
 import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -148,6 +149,8 @@ export const BackupDialog = ({
     const includeFiles = (el.elements.namedItem('include-files') as HTMLInputElement).checked
     setBusy(true)
     try {
+      // What is being answered goes into the backup as far as it has come.
+      await saveWork()
       const made = await makeBackup(appBackupSource(), {
         includeFiles,
         appVersion: APP_VERSION,
@@ -482,6 +485,10 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
         })
       }
     }
+    // The restore writes over what the answers being written go into: they stop first, asked, and
+    // are saved, so that the restore merges what was written.
+    if (!askToEnd(undefined, t('chats.stops'))) return setView({ at: 'summary', busy: false })
+    await stopWork()
     if (field) field.value = ''
     // What this window could not save waits while the chats are written, and comes back after.
     const giveBack = chosen.chats ? setAsideForRestore() : undefined

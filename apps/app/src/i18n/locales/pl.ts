@@ -287,6 +287,7 @@ const pl: Catalog = {
   'chat.voiceMessage': 'Wiadomość głosowa',
   'chat.notHere':
     'Tej rozmowy nie ma na tym urządzeniu. Rozmowy są przechowywane w przeglądarce, w której powstały: link do rozmowy otwiera ją tylko tam.',
+  'chats.stops': 'Odpowiedzi wciąż powstają. To je zatrzyma.',
   'chat.emptyLead':
     'Pytaj w dowolnym języku. Do dokładnych odpowiedzi — sum, dat, porządkowania listy — mogę uruchomić mały program.',
   'chat.try1': 'Ile dni zostało do końca roku?',

@@ -312,7 +312,7 @@ describe('what is stored of it', () => {
 describe('a conversation under way', () => {
   test('counts as running: no update of the app loads the page under it', () => {
     const route = readFileSync(new URL('../src/ui/ChatRoute.tsx', import.meta.url), 'utf8')
-    assert.match(route, /onRunning\(agent\.isRunning \|\| talking\)/)
+    assert.match(route, /onRunning\(agent\.isRunning \|\| unseen \|\| talking\)/)
     assert.match(route, /onTalking=\{setTalking\}/)
   })
 })

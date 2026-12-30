@@ -279,6 +279,7 @@ const tr: Catalog = {
   'chat.voiceMessage': 'Sesli mesaj',
   'chat.notHere':
     'Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.',
+  'chats.stops': 'Yanıtlar hâlâ yazılıyor. Bu işlem onları durdurur.',
   'chat.emptyLead':
     'İstediğiniz dilde sorun. Toplamlar, tarihler ya da bir listeyi düzenlemek gibi kesin yanıtlar için küçük bir program çalıştırabilirim.',
   'chat.try1': 'Yılın bitmesine kaç gün kaldı?',
