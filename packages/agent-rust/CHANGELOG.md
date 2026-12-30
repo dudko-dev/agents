@@ -7,7 +7,9 @@
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
   and start no new work; the graph editor is told which nodes read it and which tools that change
   something they called since. That is an instruction, not a guarantee: a small model may still act
-  on the message in several nodes.
+  on the message in several nodes. With a call journal, what a node was told is on record
+  (`JournalModelEntry::told`, a new optional field): a resume tells it the same at the same round
+  and repeats no write.
 - Change to events: `step.tool-call` / `step.tool-result` carry `call_id` (`callId` on the wire),
   the id the tool was called with (`None` in the prompted tool mode). A host that compares or
   stores these events whole sees one more field. `ToolLoopObserver` gains `tool_call_id`, which

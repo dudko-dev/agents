@@ -118,6 +118,17 @@ pub struct JournalModelEntry {
     pub response: JournalResponse,
     /// What the call cost when it ran. A replay is not charged again.
     pub usage: Usage,
+    /// A graph's node (`orchestrator.steer_nodes`): the messages of the person it was told just
+    /// before this call, which are in its request. A resume tells it the same ones there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<Vec<JournalTold>>,
+}
+
+/// A message of the person a graph's node was told (`JournalModelEntry::told`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalTold {
+    pub id: String,
+    pub text: String,
 }
 
 /// The error a recorded tool call failed with, as the model read it.
@@ -807,6 +818,9 @@ struct State {
     /// A call of the current round is pending: the run parks at the end of the round.
     pending_round: bool,
     parked: bool,
+    /// The messages the node was told since its last recorded call: they go on record with the
+    /// next one.
+    told: Vec<JournalTold>,
     /// What the model is shown of a tool result, by tool-call id (`{type, value}`): the
     /// recorded one of a replayed call, or the one just recorded - so a tool's own
     /// `to_model_output` is not asked again (the Node core's `outputs`).
@@ -1323,6 +1337,58 @@ impl JournalScope {
         Ok(())
     }
 
+    /// The record of this scope's own next model call: the first one after the last, while the
+    /// record is still followed.
+    fn next_recorded(&self) -> Option<&JournalModelEntry> {
+        let last = {
+            let s = self.state.lock().unwrap();
+            if s.live {
+                return None;
+            }
+            s.last.as_ref().map(|l| format!("{}{}", l.base, l.n))
+        }?;
+        let own = |p: &str| {
+            p.strip_prefix(&self.prefix)
+                .is_some_and(|own| !own.contains('/') && own.matches('.').count() == 1)
+        };
+        self.session
+            .by_position
+            .iter()
+            .filter(|(p, _)| own(p) && compare_journal_positions(p, &last).is_gt())
+            .filter_map(|(p, v)| {
+                let newest = v.iter().rev().find_map(|e| match e {
+                    JournalEntry::Model(m) => Some(m),
+                    _ => None,
+                })?;
+                Some((p, newest))
+            })
+            .min_by(|(a, _), (b, _)| compare_journal_positions(a, b))
+            .map(|(_, m)| m)
+    }
+
+    /// The messages a graph's node is told before its next model call. While its record is
+    /// followed: the ones on record there, and no other - with another one, or without one of
+    /// them, the request is not the recorded one, and a write already made would be made again.
+    /// Past the record: `live`'s, which go on record with the call.
+    pub(crate) fn tell(&self, live: impl FnOnce() -> Vec<JournalTold>) -> Vec<JournalTold> {
+        if let Some(next) = self.next_recorded() {
+            return next.told.clone().unwrap_or_default();
+        }
+        let told = live();
+        self.state.lock().unwrap().told.extend(told.iter().cloned());
+        told
+    }
+
+    /// Whether a node of this scope was told anything on an earlier attempt: its prompts are then
+    /// worded as they were, whatever this attempt's `steer_nodes` says.
+    pub(crate) fn was_told(&self) -> bool {
+        self.session.by_position.iter().any(|(p, v)| {
+            p.starts_with(&self.prefix)
+                && v.iter()
+                    .any(|e| matches!(e, JournalEntry::Model(m) if m.told.is_some()))
+        })
+    }
+
     fn begin_model_call(
         &self,
         stage: &'static str,
@@ -1453,6 +1519,9 @@ impl JournalScope {
             call: call.to_string(),
             response: record_of(response),
             usage: response.usage,
+            told: (!at.inside)
+                .then(|| std::mem::take(&mut self.state.lock().unwrap().told))
+                .filter(|told| !told.is_empty()),
         };
         let id = entry.id.clone();
         s.append(JournalEntry::Model(entry)).await?;

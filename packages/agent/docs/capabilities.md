@@ -2190,8 +2190,8 @@ const agent = await createAgent({
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
   direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
   (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`false`;
-  `true`: a message sent to the run also reaches the nodes at work). A bad value throws at
-  `createAgent`.
+  `true`: a message sent to the run also reaches the nodes at work; only `true` turns it on,
+  anything else is off, with no error). A bad value of any other one throws at `createAgent`.
 
 ### Running the graph on your own workers
 

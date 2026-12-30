@@ -99,8 +99,8 @@ behind every decision.
   `guard:` test in `tests/tasks.test.ts` and a mutation check; `foreignName`
   (`tools/foreign-name.ts`) marks a tool whose name a third party wrote (WebMCP). The Dart port has
   the same names (`agent/tasks.dart`, `agent/task_progress.dart`): change both. The Node sibling and
-  the Rust port have neither the board nor `orchestrator.steerNodes` (a node at work reads the
-  person's message: `SpawnSeed.steer`, `RunControlPort.peek`) yet. Docs: `docs/capabilities.md`
+  the Rust port have no board yet; `orchestrator.steerNodes` (a node at work reads the person's
+  message: `SpawnSeed.steer`, `RunControlPort.peek`) all four cores have. Docs: `docs/capabilities.md`
   ("Background tasks"), `docs/security.md`, `docs/design.md`.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
   names): no planner call - `directPlan(goal)` is the plan, ONE step marked `direct`

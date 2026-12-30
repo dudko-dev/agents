@@ -520,7 +520,9 @@ work READ the run's queue (`NodeSteer`), they never drain it - the boundary and 
 without it; each node once per message, in the shared words (`PROMPTS__SHARED_UPDATES_RULE`, from
 the Dart port's strings) at every stage of the node; the editor is told who read it and, by name
 only, the tools that change something called with success after reading; a message a node read is
-not `undelivered`. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
+not `undelivered`; with a journal, what it was told is on record with its next model call
+(`JournalModelEntry::told`) and `JournalScope::tell` gives a resumed node that and no newer message
+while its record is followed, else the rebuilt request differs and a write is made twice. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
 is not valid refused at `create_pipeline`; never an agent or the host's runner; no control =
 the step fails; an answer checked against the form, taken once, only for the node and visit
 waiting; the run's cancel ends the wait; no timeout before the deadline; a restored record only

@@ -10,9 +10,9 @@ use dudko_agent::config::ReplanAfter;
 use dudko_agent::orchestrator::{NodePlanning, OrchestratorConfig};
 use dudko_agent::tools::approval::{ToolApprovalConfig, ToolApprovalMode};
 use dudko_agent::{
-    AgentConfig, AgentMode, EventEnvelope, MemoryRunStore, ProviderModelSpec, RunOptions,
-    RunPersistence, RunResult, ToolMode, create_agent, create_run_control, defer_result,
-    define_tool,
+    AgentConfig, AgentMode, DynamicSubagentsConfig, EventEnvelope, MemoryRunStore, Planning,
+    ProviderModelSpec, RunControl, RunOptions, RunPersistence, RunResult, SubagentToolOptions,
+    ToolMode, create_agent, create_run_control, create_subagent_tool, defer_result, define_tool,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -131,6 +131,8 @@ struct Rig {
     stop_after: Option<usize>,
     store: Option<Arc<MemoryRunStore>>,
     replan_after: ReplanAfter,
+    /// A host's subagent `crew`, whose model starts a helper of its own that mails.
+    crew: bool,
 }
 
 fn rig(message: &'static str, steer: Option<bool>, node: Node) -> Rig {
@@ -147,6 +149,7 @@ fn rig(message: &'static str, steer: Option<bool>, node: Node) -> Rig {
         stop_after: None,
         store: None,
         replan_after: ReplanAfter::Failure,
+        crew: false,
     }
 }
 
@@ -170,6 +173,19 @@ async fn steered(r: Rig) -> Steered {
         }
         if is_editor(seen) {
             return openai_json(&editor(seen).to_string());
+        }
+        // The crew's own run, and its helper's: neither is a node.
+        let text = said(seen);
+        if node_of(seen).is_none() && stage(seen) == "EXECUTOR" && results(seen) == 0 {
+            if text.contains("HELPER-TASK") && !text.contains("CREW-TASK") {
+                return mail("Bob");
+            }
+            if text.contains("CREW-TASK") {
+                return openai_tool_call(
+                    "spawn_subagent",
+                    json!({"task": "HELPER-TASK", "tools": ["mail"]}),
+                );
+            }
         }
         match stage(seen) {
             "PLANNER" => say(
@@ -249,6 +265,32 @@ async fn steered(r: Rig) -> Steered {
             },
         )
     });
+    if r.crew {
+        let mut crew = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", server.url))
+                .api_key("test"),
+        );
+        crew.tool_mode = ToolMode::Native;
+        crew.planning = Planning::Off;
+        crew.subagents = Some(DynamicSubagentsConfig::default());
+        crew.tools
+            .insert("mail".into(), config.tools["mail"].clone());
+        let options = SubagentToolOptions::in_process("crew", "A crew.", crew);
+        // A host's subagent is a worker of the graph, never a node's tool; a host's own tool that
+        // starts one is.
+        let inner = Arc::new(create_subagent_tool(options).unwrap());
+        config.tools.insert(
+            "crew".into(),
+            define_tool("A crew.", inner.input_schema.clone(), move |input, ctx| {
+                let inner = inner.clone();
+                async move { (inner.execute)(input, ctx).await }
+            })
+            .read_only(true),
+        );
+        // So that `spawn_subagent` is a tool of this agent too.
+        config.subagents = Some(DynamicSubagentsConfig::default());
+    }
     config.tools.insert(
         "later".into(),
         define_tool("Its answer comes later.", Value::Null, |_, _| async {
@@ -540,4 +582,282 @@ async fn a_message_a_node_read_is_on_record_when_the_run_parks() {
         .map(|u| u.text)
         .collect();
     assert_eq!(kept, ["make it blue"]);
+}
+
+/// The calls of a helper (a subagent of a subagent here) count as the node's, by their own names;
+/// `spawn_subagent` itself does not.
+#[test]
+fn guard_a_helpers_write_is_told_to_the_editor_and_starting_the_helper_is_not() {
+    // Four runs deep: more than a test thread's 2 MiB of stack in an unoptimised build.
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(a_helper_writes())
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn a_helper_writes() {
+    let mut r = rig(
+        "also mail Bob",
+        Some(true),
+        Arc::new(|id, seen| match (id, results(seen)) {
+            ("left" | "right", 0) => Some(look()),
+            ("left", 1) => Some(openai_tool_call("crew", json!({"task": "CREW-TASK"}))),
+            _ => None,
+        }),
+    );
+    r.graph["nodes"][1]["tools"] = json!(["look", "mail", "crew"]);
+    r.crew = true;
+    let r = steered(r).await;
+    assert_eq!(r.mails, [json!({"to": "Bob"})]);
+    let text = serde_json::to_string(&r.events).unwrap();
+    assert!(text.contains("spawn_subagent"), "the crew started a helper");
+    let editor = r.editor.expect("the editor was asked");
+    assert!(
+        editor.contains("called tools that change something - left: mail - so look"),
+        "{editor}"
+    );
+}
+
+#[tokio::test]
+async fn a_tool_a_node_called_twice_is_named_once() {
+    let r = steered(rig(
+        "also mail Bob",
+        Some(true),
+        Arc::new(|id, seen| match (id, results(seen)) {
+            ("left" | "right", 0) => Some(look()),
+            ("left", 1 | 2) => Some(mail("Bob")),
+            _ => None,
+        }),
+    ))
+    .await;
+    assert_eq!(r.mails.len(), 2);
+    let editor = r.editor.expect("the editor was asked");
+    assert!(
+        editor.contains("change something - left: mail - so look"),
+        "{editor}"
+    );
+}
+
+/// The graph editor weighs the message, not the node: its replanner is not asked because of it.
+#[tokio::test]
+async fn guard_a_message_does_not_ask_the_nodes_own_replanner() {
+    let mut r = rig(
+        "make it blue",
+        Some(true),
+        Arc::new(|_, seen| (results(seen) == 0).then(look)),
+    );
+    r.graph = one_node();
+    r.say_at = 1;
+    r.orchestrator.node_planning = Some(NodePlanning::On);
+    let r = steered(r).await;
+    let stages: BTreeSet<&str> = r.told.iter().map(stage).collect();
+    assert_eq!(
+        stages.into_iter().collect::<Vec<_>>(),
+        ["EXECUTOR", "SYNTHESIZER"]
+    );
+}
+
+/// The prompted tool loop words it for its reader.
+#[tokio::test]
+async fn the_prompted_tool_loop_keeps_the_shared_wording() {
+    use dudko_agent::llm::tool_loop::{NoObserver, ToolLoopOptions, run_tool_loop};
+    for shared in [true, false] {
+        let server = serve_with(|n, seen| {
+            say(
+                seen,
+                if n == 0 {
+                    r#"{"reply":"","actions":[{"tool":"look","args":{}}]}"#
+                } else {
+                    r#"{"reply":"ok","actions":[]}"#
+                },
+            )
+        })
+        .await;
+        let model = dudko_agent::providers::openai_compatible::OpenAICompatibleModel::new(
+            "test-model",
+            format!("{}/v1", server.url),
+        );
+        let mut tools = dudko_agent::tools::tool::ToolSet::new();
+        tools.insert(
+            "look".into(),
+            define_tool("Look.", Value::Null, |_, _| async { Ok(json!("ok")) }),
+        );
+        let updates = || vec!["make it blue".to_string()];
+        let mut options = ToolLoopOptions::new("p", &tools);
+        options.prompted = true;
+        options.take_updates = Some(&updates);
+        options.updates_shared = shared;
+        run_tool_loop(&model, options, &mut NoObserver)
+            .await
+            .unwrap();
+        let second = said(&server.requests()[1]);
+        assert!(second.contains("make it blue"));
+        assert_eq!(second.contains(SHARED), shared, "{second}");
+        assert_eq!(second.contains(ALONE), !shared, "{second}");
+    }
+}
+
+/// A node looks, is told "also mail Bob", mails, looks again and is stopped there; then the run
+/// is resumed. The mails of both attempts, the second attempt's events and its node's requests.
+async fn resumed(
+    steer: Option<bool>,
+    control: Option<RunControl>,
+) -> (Vec<Value>, Vec<Value>, Vec<String>) {
+    let server = serve_with(|_, seen| {
+        if system_of(seen).contains("You are the Orchestrator") {
+            return openai_json(&one_node().to_string());
+        }
+        if is_editor(seen) {
+            return openai_json(r#"{"mode": "keep", "reason": "fine"}"#);
+        }
+        match (stage(seen), results(seen)) {
+            ("EXECUTOR", 0 | 2) => look(),
+            ("EXECUTOR", 1) => mail("Bob"),
+            _ => say(seen, "Done."),
+        }
+    })
+    .await;
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let first = create_run_control();
+    let cancel = CancellationToken::new();
+    let looks = Arc::new(AtomicUsize::new(0));
+    let mails: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let config = |steer: Option<bool>| {
+        let mut config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", server.url))
+                .api_key("test"),
+        );
+        config.tool_mode = ToolMode::Native;
+        config.mode = AgentMode::Orchestrator;
+        config.orchestrator = Some(OrchestratorConfig {
+            steer_nodes: steer,
+            ..Default::default()
+        });
+        config.tool_approval = Some(ToolApprovalConfig {
+            mode: ToolApprovalMode::Autopilot,
+            ..Default::default()
+        });
+        config.persistence = Some(store.clone());
+        let (control, cancel, looks) = (first.clone(), cancel.clone(), looks.clone());
+        config.tools.insert(
+            "look".into(),
+            define_tool("Look.", Value::Null, move |_, _| {
+                let n = looks.fetch_add(1, Ordering::SeqCst) + 1;
+                let (control, cancel) = (control.clone(), cancel.clone());
+                async move {
+                    if n == 1 {
+                        assert!(control.send("also mail Bob"));
+                    }
+                    if n == 2 {
+                        cancel.cancel();
+                        std::future::pending::<()>().await;
+                    }
+                    Ok(json!("ok"))
+                }
+            })
+            .read_only(true),
+        );
+        let sent = mails.clone();
+        config.tools.insert(
+            "mail".into(),
+            define_tool("Mail.", Value::Null, move |input, _| {
+                sent.lock().unwrap().push(input);
+                async { Ok(json!("sent")) }
+            }),
+        );
+        config
+    };
+    let stopped = create_agent(config(Some(true)))
+        .await
+        .unwrap()
+        .run(
+            "Go",
+            RunOptions {
+                run_id: Some("r1".into()),
+                control: Some(first.clone()),
+                cancel: Some(cancel.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(stopped.stopped);
+    assert_eq!(mails.lock().unwrap().len(), 1);
+    let before = server.requests().len();
+    let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let log = events.clone();
+    let done = tokio::time::timeout(
+        Duration::from_secs(60),
+        create_agent(config(steer)).await.unwrap().run(
+            "",
+            RunOptions {
+                resume_from_run_id: Some("r1".into()),
+                control,
+                on_event: Some(Arc::new(move |e: &EventEnvelope| {
+                    log.lock().unwrap().push(serde_json::to_value(e).unwrap())
+                })),
+                ..Default::default()
+            },
+        ),
+    )
+    .await
+    .expect("the resume ends")
+    .unwrap();
+    assert!(!done.stopped);
+    let asked = server.requests()[before..]
+        .iter()
+        .filter(|s| node_of(s).is_some())
+        .map(said)
+        .collect();
+    let events = events.lock().unwrap().clone();
+    let mails = mails.lock().unwrap().clone();
+    (mails, events, asked)
+}
+
+/// What a node was told is on its record: the resume tells it the same at the same round, so a
+/// write it made after reading is answered from the record, not made again.
+#[tokio::test]
+async fn guard_a_resume_does_not_repeat_a_write_a_node_made_after_reading_a_message() {
+    // As it was, without a control, and with the setting off by now.
+    for (steer, control) in [
+        (Some(true), Some(create_run_control())),
+        (Some(true), None),
+        (None, None),
+    ] {
+        let (mails, events, asked) = resumed(steer, control).await;
+        assert_eq!(mails.len(), 1, "{steer:?}");
+        assert!(
+            !serde_json::to_string(&events)
+                .unwrap()
+                .contains("journal.diverged")
+        );
+        assert_eq!(nested(&events), ["plan:round:also mail Bob"]);
+        // The first live call of the node carries it, in the shared words, once.
+        assert_eq!(asked[0].matches("also mail Bob").count(), 1);
+        assert!(asked[0].contains(SHARED) && !asked[0].contains(ALONE));
+    }
+}
+
+/// A message sent to the resumed run waits until the node's record is over: earlier, the rebuilt
+/// round would not be the recorded one.
+#[tokio::test]
+async fn guard_a_new_message_does_not_reach_a_node_that_follows_its_record() {
+    let control = create_run_control();
+    assert!(control.send("and make it red"));
+    let (mails, events, asked) = resumed(Some(true), Some(control)).await;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(
+        nested(&events),
+        ["plan:round:also mail Bob", "plan:round:and make it red"]
+    );
+    assert_eq!(asked[0].matches("and make it red").count(), 1);
 }

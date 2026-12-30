@@ -16,7 +16,12 @@ import { isReadOnlyTool } from './approval.ts'
 import { stageCallOptions, withReasoningRoom } from './call-options.ts'
 import { runContext, type IRunContext } from './context.ts'
 import type { QueuedMessage, RunControlPort } from './control.ts'
-import type { IAgentInternalContext, IRunState, ISpawnScope } from './internal.ts'
+import {
+  inheritedContext,
+  type IAgentInternalContext,
+  type IRunState,
+  type ISpawnScope,
+} from './internal.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { resolveLimits } from './limits.ts'
 import { collectMcpInstructions, renderMcpInstructions } from './mcp-shared.ts'
@@ -559,20 +564,8 @@ export const runOrchestratedGraph = async (
       node.model && (TIERS as readonly string[]).includes(node.model)
         ? (node.model as ModelTier)
         : undefined
-    const {
-      learning: _learning,
-      sandbox: _sandbox,
-      subagents: _subagents,
-      findTools: _findTools,
-      mcpInstructions: _mcp,
-      onUsage: _onUsage,
-      run: _run,
-      takeRoundUpdates: _take,
-      lease: _lease,
-      tiers: _tiers,
-      ...shared
-    } = ctx
-    void [_learning, _sandbox, _subagents, _findTools, _mcp, _onUsage, _run, _take, _lease, _tiers]
+    const { tiers: _tiers, ...shared } = inheritedContext(ctx)
+    void _tiers
     const mcpInstructions =
       ctx.config.mcpInstructions === false
         ? ''

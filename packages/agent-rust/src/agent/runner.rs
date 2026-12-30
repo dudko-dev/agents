@@ -1839,6 +1839,10 @@ impl Agent {
                 core.tool_def_tokens
             }
             + estimate_tokens(&format!("{}\n", skills_index.as_deref().unwrap_or("")));
+        // A graph's node that is told the person's messages, or was on the attempt it resumes.
+        let told = port.is_none()
+            && seed.is_some()
+            && (steer.is_some() || journal.as_ref().is_some_and(|j| j.was_told()));
         let ctx = RunCtx {
             config: config.clone(),
             r: core.r.clone(),
@@ -1882,35 +1886,41 @@ impl Agent {
                     said.iter().map(|u| u.text.clone()).collect()
                 })
             },
-            updates_shared: port.is_none() && steer.is_some(),
+            updates_shared: told,
             take_round_updates: if port.is_some() {
                 let deliver = deliver.clone();
                 Some(Arc::new(move || {
                     deliver("round").into_iter().map(|m| m.text).collect()
                 }))
-            } else {
+            } else if told {
                 // A node of a graph at work is told what the person sent the run, at its own next
                 // round. It needs no weighing here: the graph editor of the run weighs it at the
                 // wave's boundary.
-                steer.map(|steer| {
-                    let (updates, emit) = (updates.clone(), emit.clone());
-                    Arc::new(move || {
-                        let mut said = vec![];
-                        for m in steer.take() {
-                            updates.lock().unwrap().push(UserUpdate {
-                                text: m.text.clone(),
-                                reconciled: true,
-                            });
-                            emit(AgentEvent::MessageDelivered {
-                                id: m.id,
-                                text: m.text.clone(),
-                                at: "round".to_string(),
-                            });
-                            said.push(m.text);
-                        }
-                        said
-                    }) as Arc<dyn Fn() -> Vec<String> + Send + Sync>
-                })
+                let (updates, emit, journal) = (updates.clone(), emit.clone(), journal.clone());
+                Some(Arc::new(move || {
+                    let live = || match &steer {
+                        Some(steer) => steer.take(),
+                        None => vec![],
+                    };
+                    let said = match &journal {
+                        Some(journal) => journal.tell(live),
+                        None => live(),
+                    };
+                    for m in &said {
+                        updates.lock().unwrap().push(UserUpdate {
+                            text: m.text.clone(),
+                            reconciled: true,
+                        });
+                        emit(AgentEvent::MessageDelivered {
+                            id: m.id.clone(),
+                            text: m.text.clone(),
+                            at: "round".to_string(),
+                        });
+                    }
+                    said.into_iter().map(|m| m.text).collect()
+                }))
+            } else {
+                None
             },
             attachments,
             attachment_kinds: attachment_kinds.clone(),

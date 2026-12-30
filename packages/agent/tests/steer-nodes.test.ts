@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { tool } from 'ai'
 import { z } from 'zod'
-import { createRunControl, type AgentEvent, type IAgentConfig } from '../src/index.ts'
+import {
+  createRunControl,
+  createSubagentTool,
+  type AgentEvent,
+  type IAgentConfig,
+} from '../src/index.ts'
+import { inheritedContext, type IAgentInternalContext } from '../src/internal.ts'
 import { renderUserMessages } from '../src/prompts.ts'
 import { collect, config, ofType, planJson, stageOf, until, withLlm } from './helpers/loop.ts'
 import { systemOf, userOf, type IChatRequest, type Script } from './helpers/openai-server.ts'
@@ -64,6 +70,8 @@ interface IRig {
   editor?: (req: IChatRequest) => unknown
   /** The call of `look` the message is sent in (both nodes of the wave are inside theirs by 2). */
   sayAt?: number
+  /** A host's tool `crew` that starts a subagent, whose model starts a helper of its own that mails. */
+  crew?: boolean
 }
 
 /** A run whose person speaks once `look` is called for the `sayAt`-th time. */
@@ -81,6 +89,12 @@ const steered = async (rig: IRig) => {
     if (stageOf(req) === 'replanner')
       return { text: JSON.stringify({ mode: 'continue', reason: 'ok' }) }
     const node = stageOf(req) === 'executor' ? nodeOf(req) : undefined
+    // The crew's own run, and its helper's: neither is a node.
+    if (stageOf(req) === 'executor' && !node && !results(req)) {
+      if (said(req).includes('CREW-TASK'))
+        return call('spawn_subagent', { task: 'HELPER-TASK', tools: ['mail'] })
+      if (said(req).includes('HELPER-TASK')) return call('mail', { to: 'Bob' })
+    }
     return (node ? rig.node(node, req) : undefined) ?? { text: 'Done.' }
   }
   await withLlm(script, async ({ llm, open }) => {
@@ -88,6 +102,27 @@ const steered = async (rig: IRig) => {
     let speak = (): void => {}
     const spoken = new Promise<void>((resolve) => {
       speak = resolve
+    })
+    const mail = tool({
+      description: 'Mail',
+      inputSchema: z.object({ to: z.string() }),
+      execute: async (args) => {
+        mails.push(args)
+        return 'sent'
+      },
+    })
+    // A host's subagent is a worker of the graph, never a node's tool; a host's own tool that
+    // starts one is.
+    const crew = createSubagentTool({
+      name: 'crew',
+      description: 'A crew',
+      isolation: 'in-process',
+      config: config(llm.baseURL, {
+        planning: false,
+        subagents: { dynamic: true },
+        toolApproval: { mode: 'autopilot' },
+        tools: { mail },
+      }),
     })
     const agent = await open(
       config(llm.baseURL, {
@@ -112,15 +147,22 @@ const steered = async (rig: IRig) => {
             }),
             { readOnly: true },
           ),
-          mail: tool({
-            description: 'Mail',
-            inputSchema: z.object({ to: z.string() }),
-            execute: async (args) => {
-              mails.push(args)
-              return 'sent'
-            },
-          }),
+          mail,
+          ...(rig.crew
+            ? {
+                crew: Object.assign(
+                  tool({
+                    description: 'A crew',
+                    inputSchema: z.object({ task: z.string() }),
+                    execute: async (args, o) => (await crew.execute?.(args, o)) as string,
+                  }),
+                  { readOnly: true },
+                ),
+              }
+            : {}),
         },
+        // So that `spawn_subagent` is a tool of this agent too.
+        ...(rig.crew ? { subagents: { dynamic: true } } : {}),
         ...rig.config,
       }),
     )
@@ -181,7 +223,9 @@ test('steer: a message reaches every node at work at its next round, and the gra
 })
 
 test('steer: off by default - a message waits for the wave boundary', async () => {
-  for (const orchestrator of [undefined, {}, { steerNodes: false }]) {
+  // Only `true` is on: a string of the environment (`AGENT_ORCHESTRATOR`) is not.
+  const strings = ['true', 'yes'].map((v) => ({ steerNodes: v as unknown as boolean }))
+  for (const orchestrator of [undefined, {}, { steerNodes: false }, ...strings]) {
     const r = await steered({
       message: 'make it blue',
       ...(orchestrator ? { orchestrator } : {}),
@@ -257,6 +301,64 @@ test('steer: a call that failed is not told as done', async () => {
   assert.ok(r.editor)
   assert.match(userOf(r.editor), /read this message already/)
   assert.doesNotMatch(userOf(r.editor), /After reading it/)
+})
+
+// The calls of a helper (a subagent of a subagent here) count as the node's, by their own names;
+// `spawn_subagent` itself does not.
+test('steer: a write of a helper is told to the editor, starting the helper is not', async () => {
+  const r = await steered({
+    message: 'also mail Bob',
+    orchestrator: { steerNodes: true },
+    crew: true,
+    graph: {
+      ...GRAPH,
+      nodes: GRAPH.nodes.map((n) => (n.id === 'left' ? { ...n, tools: ['look', 'crew'] } : n)),
+    },
+    node: (id, req) => {
+      if (id !== 'left' && id !== 'right') return undefined
+      if (!results(req)) return call('look')
+      return id === 'left' && results(req) === 1 ? call('crew', { task: 'CREW-TASK' }) : undefined
+    },
+  })
+  assert.deepEqual(r.mails, [{ to: 'Bob' }])
+  assert.match(JSON.stringify(r.events), /"type":"step.tool-result"[^}]*}?,"name":"spawn_subagent"/)
+  assert.ok(r.editor)
+  assert.match(userOf(r.editor), /called tools that change something - left: mail - so look/)
+})
+
+test('steer: a tool a node called twice is named once', async () => {
+  const r = await steered({
+    message: 'also mail Bob',
+    orchestrator: { steerNodes: true },
+    node: (id, req) => {
+      if (id !== 'left' && id !== 'right') return undefined
+      if (!results(req)) return call('look')
+      return id === 'left' && results(req) < 3
+        ? call('mail', { to: `Bob ${results(req)}` })
+        : undefined
+    },
+  })
+  assert.equal(r.mails.length, 2)
+  assert.ok(r.editor)
+  assert.match(userOf(r.editor), /called tools that change something - left: mail - so look/)
+})
+
+// The graph editor weighs the message, not the node.
+test('steer: a message does not ask the replanner of the node', async () => {
+  const r = await steered({
+    message: 'make it blue',
+    graph: { ...GRAPH, nodes: [GRAPH.nodes[0]], edges: [] },
+    orchestrator: { nodePlanning: true, steerNodes: true },
+    config: { replanAfter: 'failure' },
+    sayAt: 1,
+    node: (_id, req) => (results(req) ? undefined : call('look')),
+  })
+  assert.deepEqual([...new Set(r.told.map(stageOf))].sort(), ['executor', 'synthesizer'])
+})
+
+test('steer: a run inside a run inherits neither the messages nor their wording', () => {
+  const ctx = { updatesShared: true, takeRoundUpdates: () => ['x'], lease: {}, stepTimeoutMs: 1 }
+  assert.deepEqual(inheritedContext(ctx as unknown as IAgentInternalContext), { stepTimeoutMs: 1 })
 })
 
 test('steer: a node with steps of its own reads the message in the same words at each later stage', async () => {

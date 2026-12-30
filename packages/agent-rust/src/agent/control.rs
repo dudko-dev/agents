@@ -5,6 +5,7 @@
 //! short. `control.stop_subagent(id)` stops ONE running helper: its delegation fails with a
 //! message the parent model can route around, and the run carries on.
 
+use super::journal::JournalTold;
 use crate::events::AgentEvent;
 use crate::tools::wrap::Emit;
 use serde::Serialize;
@@ -98,11 +99,17 @@ impl NodeSteer {
     }
 
     /// The messages it was not told yet, left in the run's queue.
-    pub(crate) fn take(&self) -> Vec<QueuedMessage> {
+    pub(crate) fn take(&self) -> Vec<JournalTold> {
         let mut told = self.told.lock().unwrap();
         let fresh = self.control.peek_as(&self.node, &told);
         told.extend(fresh.iter().map(|m| m.id.clone()));
         fresh
+            .into_iter()
+            .map(|m| JournalTold {
+                id: m.id,
+                text: m.text,
+            })
+            .collect()
     }
 
     /// It called `tool`, which changed something.

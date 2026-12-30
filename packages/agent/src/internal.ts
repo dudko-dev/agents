@@ -176,3 +176,27 @@ export interface IAgentInternalContext {
   // A node of a graph: its `run.userUpdates` went to the other nodes at work and the editor too.
   updatesShared?: boolean
 }
+
+/**
+ * What a run inside a run (a helper, a node of a graph) takes over from its caller's context: all
+ * but what belongs to the caller alone. Its own notebook, sandbox, helpers and tool listing are
+ * decided where it is started, the lease is the run's, and nothing the person wrote to the caller
+ * is delivered to it - or worded for it - through the caller's fields.
+ */
+export const inheritedContext = (ctx: IAgentInternalContext) => {
+  const {
+    learning: _learning,
+    sandbox: _sandbox,
+    subagents: _subagents,
+    findTools: _findTools,
+    mcpInstructions: _mcp,
+    onUsage: _onUsage,
+    run: _run,
+    takeRoundUpdates: _take,
+    updatesShared: _shared,
+    lease: _lease,
+    ...shared
+  } = ctx
+  void [_learning, _sandbox, _subagents, _findTools, _mcp, _onUsage, _run, _take, _shared, _lease]
+  return shared
+}

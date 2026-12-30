@@ -1012,9 +1012,10 @@ guarantee**: a small model may still mail the person a message named from severa
 turning it on, put a tool that must not run twice behind an approval, or make it idempotent. With
 `Message` out of `revise_on`, or no edits left, nobody adds the new work, and the answer is written
 knowing the message. A message a node read is not in `RunResult.undelivered`: when the run is
-stopped before the boundary it is in no list, even if nobody acted on it. A resume with a journal
-does not read it to the node again either: that node's record no longer matches from there on, and
-it goes on live (`journal.diverged`).
+stopped before the boundary it is in no list, even if nobody acted on it. With a
+[call journal](#the-call-journal) what a node was told is part of its record: a resume tells it
+the same at the same round, so a write it made after reading is answered from the record, not made
+again. A message sent to the resumed run waits until the node's record is over.
 
 ### The call journal
 
