@@ -26,6 +26,10 @@ export interface VoiceViewApproval {
    * does, and the card has one button, `stop`, which answers `deny`.
    */
   auto?: { line: string; stop: string }
+  /** The background task that asks (`VoiceChatApproval.taskId`). */
+  taskId?: string
+  /** Its title, said on the card; `useVoiceChat` puts it there from its `tasks`. */
+  task?: string
 }
 
 /**

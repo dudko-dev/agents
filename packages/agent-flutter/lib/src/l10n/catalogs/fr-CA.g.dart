@@ -820,6 +820,68 @@ const Map<String, Object> catalogFrCA = {
   'voice.say': 'Dites « {allow} » ou « {deny} »',
   'voice.sayCode': 'Dites « oui » et le code de la question, ou « non »',
   'voice.buttonOnly': 'Seul le bouton peut l’autoriser. Dites « non » pour refuser.',
+  'voice.tasks': 'Tâches en arrière-plan',
+  'voice.taskQueued': 'En file d’attente',
+  'voice.taskWorking': 'En cours',
+  'voice.taskApproval': 'A besoin de votre accord',
+  'voice.taskAnswer': 'A besoin d’une réponse',
+  'voice.taskDone': 'Terminée',
+  'voice.taskTrouble': 'Terminée, mais avec des problèmes',
+  'voice.taskFailed': 'Échec',
+  'voice.taskStopped': 'Arrêtée',
+  'voice.taskStopping': 'Arrêt en cours…',
+  'voice.taskOf': 'Tâche : {title}',
+  'voice.tasksGoOn': 'La conversation est finie, les tâches continuent',
+  'voice.taskSteps': {
+    'one': '{done} sur {count} étape',
+    'many': '{done} sur {count} d’étapes',
+    'other': '{done} sur {count} étapes',
+  },
+  'voice.taskStepsDone': {
+    'one': '{count} étape faite',
+    'many': '{count} d’étapes faites',
+    'other': '{count} étapes faites',
+  },
+  'voice.tasksWorking': {
+    'one': '{count} en cours',
+    'many': '{count} en cours',
+    'other': '{count} en cours',
+  },
+  'voice.tasksNeedYou': {
+    'one': '{count} vous attend',
+    'many': '{count} vous attendent',
+    'other': '{count} vous attendent',
+  },
+  'voice.tasksQueued': {
+    'one': '{count} en attente',
+    'many': '{count} en attente',
+    'other': '{count} en attente',
+  },
+  'voice.tasksDone': {
+    'one': '{count} terminée',
+    'many': '{count} terminées',
+    'other': '{count} terminées',
+  },
+  'voice.tasksTrouble': {
+    'one': '{count} avec des problèmes',
+    'many': '{count} avec des problèmes',
+    'other': '{count} avec des problèmes',
+  },
+  'voice.tasksFailed': {
+    'one': '{count} en échec',
+    'many': '{count} en échec',
+    'other': '{count} en échec',
+  },
+  'voice.tasksStopped': {
+    'one': '{count} arrêtée',
+    'many': '{count} arrêtées',
+    'other': '{count} arrêtées',
+  },
+  'voice.tasksMore': {
+    'one': '{count} autre finie',
+    'many': '{count} autres finies',
+    'other': '{count} autres finies',
+  },
 };
 
 /// The plural categories of `fr-CA` (`Intl.PluralRules`).
