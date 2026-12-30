@@ -741,6 +741,7 @@ const tr: Catalog = {
   'bk.made': 'Oluşturulma: {date}.',
   'bk.part.chats': 'Sohbetler: {count}',
   'bk.part.settings': 'Ayarlar (sizinkiler değiştirilir)',
+  'bk.part.settingsOver': 'Ayarlar (yedektekiler sizinkilerin yerini alır)',
   'bk.part.models': 'Seçilen modeller: {count}',
   'bk.part.skills': 'Beceriler: {count}',
   'bk.part.mcp': 'MCP sunucuları: {count}',

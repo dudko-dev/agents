@@ -751,6 +751,7 @@ const sv: Catalog = {
   'bk.made': 'Gjord {date}.',
   'bk.part.chats': 'Chattar: {count}',
   'bk.part.settings': 'Inställningar (dina ersätts)',
+  'bk.part.settingsOver': 'Inställningar (de i säkerhetskopian ersätter dina)',
   'bk.part.models': 'Valda modeller: {count}',
   'bk.part.skills': 'Färdigheter: {count}',
   'bk.part.mcp': 'MCP-servrar: {count}',

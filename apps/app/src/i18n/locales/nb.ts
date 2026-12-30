@@ -748,6 +748,7 @@ const nb: Catalog = {
   'bk.made': 'Laget {date}.',
   'bk.part.chats': 'Chatter: {count}',
   'bk.part.settings': 'Innstillinger (dine erstattes)',
+  'bk.part.settingsOver': 'Innstillinger (de i sikkerhetskopien erstatter dine)',
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Ferdigheter: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',

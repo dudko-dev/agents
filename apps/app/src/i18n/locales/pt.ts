@@ -765,6 +765,7 @@ const pt: Catalog = {
   'bk.made': 'Feita em {date}.',
   'bk.part.chats': 'Conversas: {count}',
   'bk.part.settings': 'Definições (as suas são substituídas)',
+  'bk.part.settingsOver': 'Definições (as da cópia substituem as suas)',
   'bk.part.models': 'Modelos escolhidos: {count}',
   'bk.part.skills': 'Competências: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',

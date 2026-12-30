@@ -761,6 +761,7 @@ const ca: Catalog = {
   'bk.made': 'Feta el {date}.',
   'bk.part.chats': 'Xats: {count}',
   'bk.part.settings': 'Configuració (la teva se substitueix)',
+  'bk.part.settingsOver': 'Configuració (la que hi ha a la còpia substitueix la teva)',
   'bk.part.models': 'Models triats: {count}',
   'bk.part.skills': 'Habilitats: {count}',
   'bk.part.mcp': 'Servidors MCP: {count}',

@@ -1620,9 +1620,12 @@ A part that fails a check is left out whole and said so; the rest can still be r
 - **Memory** is added to what is here: a note kept already is not added twice, a lesson of a name
   kept here stays as it is here, and when the notes or the lessons are full the rest is left out
   and counted.
-- **Settings** and **model choices** are the backup's. The exception is the models' fine
-  settings: the backup's are laid over the ones here, a model's whole, so a model the backup does
-  not name keeps its own.
+- **Settings**: every setting the backup sets replaces the one here; a setting it does not set
+  stays as it is - one added after the backup was made, one left out of the file because nothing
+  was chosen, one the Flutter app does not have - so a restore resets nothing and loosens nothing
+  the file says nothing of. The models' fine settings are laid over the ones here, a model's
+  whole, so a model the backup does not name keeps its own.
+- **Model choices** are the backup's.
 
 **A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and the
 web; its format `agent.dudko.dev/flutter-demo-backup`, version 1)

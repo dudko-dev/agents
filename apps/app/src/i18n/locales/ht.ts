@@ -732,6 +732,7 @@ const ht: Catalog = {
   'bk.made': 'Fèt {date}.',
   'bk.part.chats': 'Chat: {count}',
   'bk.part.settings': 'Paramèt (pa ou yo ap ranplase)',
+  'bk.part.settingsOver': 'Paramèt (sa ki nan sovgad la ranplase pa ou yo)',
   'bk.part.models': 'Modèl chwazi: {count}',
   'bk.part.skills': 'Konpetans: {count}',
   'bk.part.mcp': 'Sèvè MCP: {count}',

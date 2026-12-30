@@ -773,6 +773,7 @@ const fr: Catalog = {
   'bk.made': 'Créée le {date}.',
   'bk.part.chats': 'Discussions : {count}',
   'bk.part.settings': 'Réglages (les vôtres sont remplacés)',
+  'bk.part.settingsOver': 'Réglages (ceux de la sauvegarde remplacent les vôtres)',
   'bk.part.models': 'Choix de modèles : {count}',
   'bk.part.skills': 'Compétences : {count}',
   'bk.part.mcp': 'Serveurs MCP : {count}',

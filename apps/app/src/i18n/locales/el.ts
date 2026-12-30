@@ -765,6 +765,7 @@ const el: Catalog = {
   'bk.made': 'Δημιουργήθηκε στις {date}.',
   'bk.part.chats': 'Συνομιλίες: {count}',
   'bk.part.settings': 'Ρυθμίσεις (οι δικές σας αντικαθίστανται)',
+  'bk.part.settingsOver': 'Ρυθμίσεις (όσες έχει το αντίγραφο αντικαθιστούν τις δικές σας)',
   'bk.part.models': 'Επιλεγμένα μοντέλα: {count}',
   'bk.part.skills': 'Δεξιότητες: {count}',
   'bk.part.mcp': 'Διακομιστές MCP: {count}',

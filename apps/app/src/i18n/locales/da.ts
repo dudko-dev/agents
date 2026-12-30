@@ -746,6 +746,7 @@ const da: Catalog = {
   'bk.made': 'Lavet {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Indstillinger (dine erstattes)',
+  'bk.part.settingsOver': 'Indstillinger (dem i sikkerhedskopien erstatter dine)',
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Færdigheder: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',
