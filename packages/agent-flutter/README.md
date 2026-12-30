@@ -611,6 +611,8 @@ final voice = VoiceSession(
       default:
     }
   },
+  // The words so far, of the person and of the agent: for the screen.
+  onPartial: (partial) => showLine(partial.id, partial.text, mine: partial.fromUser),
 );
 
 // Call it in the tap: the system asks for the microphone.

@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal;
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:dudko_agent_flutter/src/voice/session/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,6 +70,8 @@ class Harness {
     num maxDurationMs = voiceMaxDurationMs,
     num goodbyeMs = 10000,
     this.onEvent,
+    void Function(VoicePartial partial)? onPartial,
+    void Function() Function(void Function() run, num ms)? setTimer,
   }) {
     session = VoiceSession(
       transport: transport,
@@ -77,11 +80,12 @@ class Harness {
       maxDurationMs: maxDurationMs,
       goodbyeMs: goodbyeMs,
       now: clock.now,
-      setTimer: clock.setTimer,
+      setTimer: setTimer ?? clock.setTimer,
       onEvent: (event) {
         events.add(wireEvent(event));
         onEvent?.call(event);
       },
+      onPartial: onPartial,
     );
   }
   void Function(VoiceSessionEvent event)? onEvent;
@@ -518,5 +522,120 @@ void main() {
     await h.clock.advance(1000);
     expect(h.now.microphone, off);
     expect(h.now.reconnecting, isFalse);
+  });
+
+  test('partial words reach onPartial only while they are being said or written', () async {
+    final partials = <String>[];
+    final h = Harness(
+      onPartial: (p) => partials.add('${p.fromUser ? 'user' : 'agent'} ${p.id} ${p.text}'),
+    );
+    await h.session.start();
+    h.on
+      ..onPartialTranscript('u', 'nobody speaks')
+      ..onTurnText('t', 'no turn')
+      ..onUtteranceStart(id: 'u', source: owner, agoMs: 0)
+      ..onPartialTranscript('u', 'hel')
+      ..onTranscript('u', 'hello')
+      ..onPartialTranscript('u', 'too late')
+      ..onTurnStart('t')
+      ..onTurnText('t', 'Hi')
+      ..onTurnEnd(const VoiceTurn(id: 't', text: 'Hi', spoken: 'Hi', interrupted: false))
+      ..onTurnText('t', 'too late');
+    expect(partials, ['user u hel', 'agent t Hi']);
+    expect(h.types, ['started', 'user', 'agent'], reason: 'the events are as before');
+    h.on
+      ..onUtteranceStart(id: 'v', source: owner, agoMs: 0)
+      ..onTurnStart('w');
+    h.session.stop();
+    h.on
+      ..onPartialTranscript('v', 'after the end')
+      ..onTurnText('w', 'after the end');
+    expect(partials, hasLength(2));
+  });
+
+  test('an onPartial that throws does not reach the transport', () async {
+    final h = Harness(onPartial: (_) => throw StateError("the host's"));
+    await h.session.start();
+    final told = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = told);
+    h.on
+      ..onUtteranceStart(id: 'u', source: owner, agoMs: 0)
+      ..onPartialTranscript('u', 'hel')
+      ..onTranscript('u', 'hello')
+      ..onTurnStart('t')
+      ..onTurnText('t', 'Hi');
+    expect(h.types, ['started', 'user']);
+    h.session.stop();
+  });
+
+  // Dart's own: the clock a host gets by default is not the tests'.
+  test('guard: the default timer keeps its time, and one it cannot hold runs at once', () async {
+    final clock = Stopwatch()..start();
+    final from = voiceNow();
+    final cancelled = voiceTimer(() => fail('cancelled'), 20);
+    cancelled();
+    Future<int> after(num ms) {
+      final done = Completer<int>();
+      voiceTimer(() => done.complete(clock.elapsedMilliseconds), ms);
+      return done.future;
+    }
+
+    final (soon, never, late) = await (after(150), after(double.infinity), after(1e12)).wait;
+    expect(soon, inInclusiveRange(149, 1200));
+    expect(never, lessThan(soon));
+    expect(late, lessThan(soon));
+    expect(voiceNow() - from, closeTo(clock.elapsedMilliseconds, 50));
+  });
+
+  test('guard: a goodbye that would wait for ever ends the session', () async {
+    final h = Harness(silenceTimeoutMs: 1000, goodbyeMs: double.infinity, setTimer: voiceTimer);
+    h.onEvent = (event) {
+      if (event is VoiceClosing) event.say('Bye.');
+    };
+    await h.session.start();
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(h.calls, contains('say Bye.'));
+    expect(h.now.microphone, off);
+    expect(h.types.last, 'ended');
+  });
+
+  test('guard: a transport that throws while it closes leaves no open microphone', () async {
+    final h = Harness();
+    await h.session.start();
+    h.transport.onClose = () => throw StateError("the host's");
+    final told = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = told);
+    h.session.stop();
+    expect(h.now.microphone, off);
+    expect(h.types.last, 'ended');
+  });
+
+  test('a listener removed by the one before it is not called', () async {
+    final h = Harness();
+    var called = 0;
+    void second() => called++;
+    h.session
+      ..addListener(() => h.session.removeListener(second))
+      ..addListener(second);
+    await h.session.start();
+    expect(called, 0);
+    h.session.stop();
+  });
+
+  test('a goodbye is said from the event only; a call while it closes is not passed on', () async {
+    final h = Harness(silenceTimeoutMs: 1000);
+    late VoiceClosing closing;
+    h.onEvent = (event) {
+      if (event is VoiceClosing) (closing = event).say('Bye.');
+    };
+    await h.session.start();
+    await h.clock.advance(1000);
+    closing.say('Too late.');
+    h.on.onFunctionCall(id: 'f', name: 'x', arguments: null);
+    expect(h.calls, isNot(contains('say Too late.')));
+    expect(h.types, isNot(contains('function-call')));
+    h.session.stop();
   });
 }

@@ -77,6 +77,7 @@ class Harness {
         raw.add(event);
         events.add(wireEvent(event));
       },
+      onPartial: (p) => partials.add('${p.fromUser ? 'user' : 'agent'}: ${p.text}'),
     );
     session.addListener(() {
       final state = '${now.status.name}${now.reconnecting ? ' reconnecting' : ''}';
@@ -89,6 +90,7 @@ class Harness {
   late final GeminiLiveTransport transport;
   late final VoiceSession session;
   final raw = <VoiceSessionEvent>[];
+  final partials = <String>[];
   final events = <Json>[];
   final states = <String>[];
   var asked = 0;
@@ -208,6 +210,20 @@ void main() {
       await started;
       expect(t.live.sockets, hasLength(1));
       expect(t.now.microphone, VoiceMicrophone.on);
+    });
+
+    test('guard: stopped while the microphone is asked for: nothing is connected', () async {
+      final t = Harness();
+      final allowed = Completer<void>();
+      t.live.allowed = () => allowed.future;
+      final started = expectLater(t.session.start(), throwsA(anything));
+      await settled();
+      t.session.stop();
+      allowed.complete();
+      await started;
+      await settled();
+      expect((t.asked, t.live.sockets.length), (0, 0));
+      expect(t.now.microphone, VoiceMicrophone.off);
     });
 
     test('a refused microphone fails start and lets everything go', () async {
@@ -1943,5 +1959,46 @@ void main() {
     }
     expect('$seen', contains('[credential]'), reason: 'the words around it are kept');
     expect('$seen', isNot(matches(RegExp('AIza|secret|auth_tokens'))));
+  });
+
+  test('the words of both are shown as they come', () async {
+    final t = Harness();
+    await t.start();
+    t.socket.start(t.socket.audioMs);
+    await t.live.hear(400);
+    t.socket
+      ..words('Почему небо ')
+      ..words('голубое?')
+      ..end('');
+    await settled();
+    t.socket
+      ..speak('Из-за ', 200)
+      ..speak('света.', 200)
+      ..done();
+    await t.clock.advance(1000);
+    expect(t.partials, [
+      'user: Почему небо',
+      'user: Почему небо голубое?',
+      'agent: Из-за ',
+      'agent: Из-за света.',
+    ]);
+    t.session.stop();
+  });
+
+  test('words that came before the turn was the session\'s are shown with it', () async {
+    final t = Harness();
+    await t.start();
+    t.socket.start(t.socket.audioMs);
+    await t.live.hear(400);
+    // The answer begins before the last words of the question are here.
+    t.socket
+      ..words('Привет')
+      ..speak('Здравствуйте.', 200);
+    await settled();
+    expect(t.partials, ['user: Привет']);
+    t.socket.end('');
+    await t.clock.advance(1000);
+    expect(t.partials, ['user: Привет', 'agent: Здравствуйте.']);
+    t.session.stop();
   });
 }

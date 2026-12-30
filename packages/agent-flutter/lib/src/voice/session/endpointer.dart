@@ -7,7 +7,7 @@ import 'dart:math' as math;
 
 /// One frame of audio, as a voice activity detector heard it.
 class VoiceFrame {
-  const VoiceFrame({required this.speech, required this.ms, this.lagMs});
+  const VoiceFrame({required this.speech, required this.ms, this.lagMs, this.level});
   final bool speech;
 
   /// How long the frame is. Frames follow one another: none left out, none twice.
@@ -17,6 +17,9 @@ class VoiceFrame {
   /// batches, looks back or runs behind must say so: when an utterance began is counted from here,
   /// and a reply dated too late would count as an answer to a question it was said before.
   final num? lagMs;
+
+  /// How loud it was, 0 to 1: only for a level meter.
+  final num? level;
 }
 
 /// The seam of a voice activity detector (a model, an energy meter, a provider's own). No model is

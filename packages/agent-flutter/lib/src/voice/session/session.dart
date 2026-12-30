@@ -89,6 +89,16 @@ class VoiceSessionSnapshot {
       identical(error, o.error);
 }
 
+/// Words that are still being said or written ([VoiceSession.onPartial]).
+class VoicePartial {
+  const VoicePartial({required this.fromUser, required this.id, required this.text});
+
+  /// The person's; else the agent's.
+  final bool fromUser;
+  final String id;
+  final String text;
+}
+
 sealed class VoiceSessionEvent {
   const VoiceSessionEvent();
 }
@@ -210,6 +220,7 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
     this.maxDurationMs = voiceMaxDurationMs,
     this.goodbyeMs = 10000,
     this.onEvent,
+    this.onPartial,
     this.now = voiceNow,
     this.setTimer = voiceTimer,
   });
@@ -220,6 +231,10 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
   final num maxDurationMs;
   final num goodbyeMs;
   final void Function(VoiceSessionEvent event)? onEvent;
+
+  /// The words so far of who is speaking ([VoicePartial.fromUser]), where the transport has them,
+  /// or of the answer being written: for the screen.
+  final void Function(VoicePartial partial)? onPartial;
   final num Function() now;
   final VoiceSetTimer setTimer;
 
@@ -396,7 +411,8 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
 
   void _notify() {
     for (final listener in List.of(_listeners)) {
-      _safely(listener);
+      // One before it may have removed it.
+      if (_listeners.contains(listener)) _safely(listener);
     }
   }
 
@@ -494,6 +510,20 @@ class _Handlers implements VoiceTransportHandlers {
     r.recognizing.add(id);
     s._update();
   }
+
+  @override
+  void onPartialTranscript(String id, String text) {
+    if (!live || !r.talking.containsKey(id)) return;
+    _partial(VoicePartial(fromUser: true, id: id, text: text));
+  }
+
+  @override
+  void onTurnText(String id, String text) {
+    if (!live || !r.turns.contains(id)) return;
+    _partial(VoicePartial(fromUser: false, id: id, text: text));
+  }
+
+  void _partial(VoicePartial partial) => s._safely(() => s.onPartial?.call(partial));
 
   @override
   void onTranscript(String id, String text, {bool incomplete = false}) {

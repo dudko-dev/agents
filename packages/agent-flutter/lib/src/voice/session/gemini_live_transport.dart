@@ -685,11 +685,18 @@ class _Listening {
     return turn;
   }
 
+  /// The words of a turn the session knows of, as far as they have come.
+  void showWords(_Turn turn) {
+    if (!turn.told || turn.over || turn.words.isEmpty) return;
+    handlers.onTurnText(turn.id, turn.words.map((w) => w.text).join());
+  }
+
   /// From here on it is the session's.
   void tell(_Turn turn) {
     turn.told = true;
     turns.add(turn);
     handlers.onTurnStart(turn.id);
+    showWords(turn);
     if (turn.noCalls) refuseHeld(turn);
     for (final call in _take(turn.calls)) {
       if (!turn.over) callFunction(call);
@@ -1110,6 +1117,7 @@ class _Listening {
     final u = utterance;
     if (u == null) return;
     u.text += text;
+    handlers.onPartialTranscript(u.id, u.text.trim());
     // Its sound is long over.
     if (u.late) u.ended = true;
     if (u.ended) {
@@ -1319,7 +1327,7 @@ class _Listening {
     if (content?.object('outputTranscription')?.text('text') case final words?) {
       final turn = speech();
       turn.words.add((text: words, at: turn.clip.samples));
-      tellOwn(turn);
+      turn.told ? showWords(turn) : tellOwn(turn);
     }
     for (final part in content?.object('modelTurn')?.objects('parts') ?? const <LiveJson>[]) {
       final data = part.object('inlineData')?.text('data');

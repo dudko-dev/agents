@@ -102,6 +102,12 @@ abstract class VoiceTransportHandlers {
   /// They stopped; the words are being recognized.
   void onUtteranceEnd(String id);
 
+  /// Their words so far, where the transport has them before they end. Shown, never acted on.
+  void onPartialTranscript(String id, String text) {}
+
+  /// The text of a turn so far, as it is written.
+  void onTurnText(String id, String text) {}
+
   /// What they said; '' when nothing was (a noise, a failed recognition). [incomplete]: words may
   /// be missing, at either end - the recording began after the speech did, the recognition failed,
   /// the connection was lost, words were still to come. A transport must say so: "don't send it"
