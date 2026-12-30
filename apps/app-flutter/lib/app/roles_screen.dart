@@ -12,6 +12,7 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'model_lists.dart';
+import 'tuning.dart';
 import 'words.dart';
 import 'i18n.dart';
 
@@ -233,6 +234,8 @@ List<Widget> rolesScreen(
   required VoidCallback onContinue,
   List<Widget> inUse = const [],
   TuneModel? onTune,
+  Map<String, String> roleTuning = const {},
+  void Function(String role, String? level)? onThinking,
 }) {
   final look = DemoLook.read(context);
   final several = input.several;
@@ -311,6 +314,14 @@ List<Widget> rolesScreen(
                   onChanged: (v) => onChoice(tier, _choiceOf(v)),
                 ),
                 if (onTune != null) _tuneButton(tier, pick.provider, pick.model, onTune),
+                if (onThinking != null && thinkingRoles.contains(tier))
+                  _RoleThinking(
+                    tier: tier,
+                    provider: pick.provider,
+                    model: pick.model.id,
+                    level: roleTuning[tier],
+                    onChanged: (level) => onThinking(tier, level),
+                  ),
               ],
             ),
           );
@@ -336,6 +347,60 @@ List<Widget> rolesScreen(
       ),
     ),
   ];
+}
+
+/// A role's thinking level on the Smart and the Balanced card (the app's `RoleThinking`): over its
+/// model's fine setting, under the chat's chip. Every model a role takes here can think (the
+/// providers with a key, the gateway, the person's own servers), so it is never disabled. A level
+/// stored before that the model does not take is kept, and says what the run uses instead.
+class _RoleThinking extends StatelessWidget {
+  const _RoleThinking({
+    required this.tier,
+    required this.provider,
+    required this.model,
+    required this.level,
+    required this.onChanged,
+  });
+  final String tier;
+  final String provider;
+  final String model;
+  final String? level;
+
+  /// The level chosen, or null for Auto.
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    final above = levelsAbove(provider, model);
+    bool beyond(String l) => l == 'xhigh' || l == 'max';
+    // `tuneConfig`'s clamp: High on a model without the level.
+    String option(String l) => beyond(l) && !above.contains(l)
+        ? '${thinkingWords[l]} → ${thinkingWords['high']}'
+        : thinkingWords[l]!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Gapped(
+        gap: 6,
+        children: [
+          Text(tr('tune.thinking'), style: look.text(weight: FontWeight.w500)),
+          SelectBox<String>(
+            key: ValueKey('thinking-$tier'),
+            app: true,
+            semanticLabel: '${tierName(tier)} ${tr('tune.thinking')}',
+            value: level ?? '',
+            options: [
+              SelectOption('', tr('chat.auto')),
+              for (final l in thinkingLevels)
+                if (!beyond(l) || above.contains(l) || l == level) SelectOption(l, option(l)),
+            ],
+            onChanged: (v) => onChanged(v.isEmpty ? null : v),
+          ),
+          Text(tr('tiers.thinkingHint'), style: look.text(size: 14, color: look.muted)),
+        ],
+      ),
+    );
+  }
 }
 
 String whyText(String reason) => switch (reason) {

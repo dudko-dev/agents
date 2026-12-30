@@ -220,6 +220,8 @@ const nl: Catalog = {
   'tiers.single':
     'De chat gebruikt {model} voor alles. Deze drie gelden weer wanneer je in de chat ‘Automatisch’ kiest.',
   'tiers.cheapHint': 'Eenvoudige stappen, tegen de laagste prijs.',
+  'tiers.thinkingHint': 'De keuze in de chat gaat voor.',
+  'tiers.thinkingDevice': 'Op dit apparaat: bepaald door het model, niet hier.',
   'tiers.acrossHint':
     'Elke rol wordt gekozen uit al je aanbieders: het sterkste model voor ‘Slim’, de beste prijs-kwaliteit voor ‘Gebalanceerd’, het goedkoopste voor ‘Snel’. Elke aanroep gaat naar zijn eigen aanbieder, met diens eigen sleutel.',
   'tiers.fallback':

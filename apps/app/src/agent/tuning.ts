@@ -7,7 +7,7 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
 
 /**
- * Fine settings: what a person may tune that the app otherwise sets by itself. Two kinds, both
+ * Fine settings: what a person may tune that the app otherwise sets by itself. Three kinds, all
  * absent by default - and absent is Auto, exactly what the app did before they existed (a test
  * pins it: `tuneConfig` hands back the very config it was given).
  *
@@ -15,6 +15,8 @@ import type { RoleModel } from '../models/roles.ts'
  *   role it plays): its context window, its thinking, the output cap of one call and whether it
  *   takes tools natively or through instructions. Reached from the model itself: the picker's
  *   row, the role's card, a run error that names the window or the cap.
+ * - PER ROLE (`RoleTuning`): a thinking level for Smart or Balanced, whatever model runs it, on
+ *   the role's card. Over the model's own thinking; the chat's thinking chip is over both.
  * - FOR THE AGENT (`AgentPrefs`): auto-compaction and its threshold, which model summarises, the
  *   loop's limits, the token budget of an answer. In Settings → Models, "Advanced", collapsed.
  *
@@ -63,6 +65,12 @@ export interface ModelTuning {
 }
 
 export type ModelTunings = Record<string, ModelTuning>
+
+/** The roles that have a thinking level of their own. */
+export type ThinkingRole = 'smart' | 'medium'
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+/** `settings.roleTuning`: a level per role (no budget); a role that is not in it is Auto. */
+export type RoleTuning = Partial<Record<ThinkingRole, { thinking: ThinkingLevel }>>
 
 export interface AgentPrefs {
   /** `false`: no auto-compaction (the core's `compaction.auto`). */
@@ -143,6 +151,25 @@ export const parseModelTuning = (v: unknown): ModelTuning | undefined => {
   }
   return Object.keys(out).length ? out : undefined
 }
+
+/** The stored role levels, checked: anything else is Auto. */
+export const parseRoleTuning = (v: unknown): RoleTuning | undefined => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const out: RoleTuning = {}
+  for (const role of ['smart', 'medium'] as const) {
+    const level = (v as Record<string, { thinking?: unknown } | undefined>)[role]?.thinking
+    if (THINKING_LEVELS.includes(level as ThinkingLevel))
+      out[role] = { thinking: level as ThinkingLevel }
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** A role's level set (undefined or '': Auto), or none left. */
+export const withRoleThinking = (
+  tuning: RoleTuning | undefined,
+  role: ThinkingRole,
+  level: string | undefined,
+): RoleTuning | undefined => parseRoleTuning({ ...tuning, [role]: { thinking: level } })
 
 /** At most this many models tuned (a hand-edited backup cannot fill the storage). */
 export const MAX_TUNED = 200
@@ -323,12 +350,15 @@ export const tunedListings = <L extends readonly ProviderListing[]>(
   }) as unknown as L
 }
 
-/** Which role's model runs each stage (as `use-app-agent` gives them to the core). */
-export const STAGE_ROLE: Record<ThinkingStage, 'smart' | 'medium'> = {
+/**
+ * Which role's model runs each stage (as `use-app-agent` gives them to the core). The core runs the
+ * replanner on the planner's model.
+ */
+export const STAGE_ROLE: Record<ThinkingStage, ThinkingRole> = {
   planner: 'smart',
   synthesizer: 'smart',
   executor: 'medium',
-  replanner: 'medium',
+  replanner: 'smart',
 }
 export const STAGES = ['planner', 'executor', 'replanner', 'synthesizer'] as const
 
@@ -356,6 +386,8 @@ export const tuneConfig = (
   input: {
     picks: RolePicks | undefined
     tunings: ModelTunings | undefined
+    /** The roles' thinking levels: each over its model's own. */
+    roleTuning?: RoleTuning
     prefs: AgentPrefs | undefined
     /** The window every step fits (`runFacts(picks).window`). */
     window: number | undefined
@@ -363,8 +395,8 @@ export const tuneConfig = (
     summariser?: LanguageModel
     /**
      * The chat's thinking chip is on a level (`settings.thinking`, not 'auto'): it is the run's
-     * (`RunOptions.thinking`) for every role, so no model's own thinking is set here - the core
-     * keeps a stage's `stageThinking` entry over the run's level.
+     * (`RunOptions.thinking`) for every role, so no role's or model's own thinking is set here -
+     * the core keeps a stage's `stageThinking` entry over the run's level.
      */
     chatThinking?: boolean
     /**
@@ -374,13 +406,14 @@ export const tuneConfig = (
     levelsAbove?: (provider: ProviderId, id: string) => readonly string[]
   },
 ): { config: BrowserAgentConfig; notes: TuningNote[] } => {
-  const { picks, tunings, prefs, window } = input
+  const { picks, tunings, roleTuning, prefs, window } = input
   const notes: TuningNote[] = []
   const stageThinking: Partial<Record<ThinkingStage, ThinkingSetting>> = {}
   const perCall: Partial<Record<ThinkingStage, number>> = {}
-  if (picks && tunings)
+  if (picks && (tunings || roleTuning))
     for (const stage of STAGES) {
-      const { provider, model } = picks[STAGE_ROLE[stage]]
+      const role = STAGE_ROLE[stage]
+      const { provider, model } = picks[role]
       const t = tuningOf(tunings, provider, model.id)
       let cap = t.outputCap
       if (cap !== undefined) {
@@ -389,8 +422,9 @@ export const tuneConfig = (
         cap = used
         perCall[stage] = cap
       }
-      if (t.thinking !== undefined && canThink(provider) && !input.chatThinking) {
-        let choice = t.thinking
+      const thinking = roleTuning?.[role]?.thinking ?? t.thinking
+      if (thinking !== undefined && canThink(provider) && !input.chatThinking) {
+        let choice: ThinkingChoice = thinking
         if (
           (choice === 'xhigh' || choice === 'max') &&
           input.levelsAbove &&

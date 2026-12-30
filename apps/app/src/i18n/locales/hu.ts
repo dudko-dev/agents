@@ -219,6 +219,8 @@ const hu: Catalog = {
   'tiers.single':
     'A csevegés mindenre a(z) {model} modellt használja. Ez a három újra érvényes, ha a csevegésben az „Automatikus” lehetőséget választja.',
   'tiers.cheapHint': 'Egyszerű lépések a legalacsonyabb áron.',
+  'tiers.thinkingHint': 'A csevegésben választott szint az elsődleges.',
+  'tiers.thinkingDevice': 'Ezen az eszközön: a modell határozza meg, nem itt.',
   'tiers.acrossHint':
     'Minden szerepet az összes szolgáltatója közül választunk: a legerősebb modellt az „Okos”, a legjobb ár-érték arányút a „Kiegyensúlyozott”, a legolcsóbbat a „Gyors” szerephez. Minden hívás a saját szolgáltatójához megy, annak saját kulcsával.',
   'tiers.fallback':

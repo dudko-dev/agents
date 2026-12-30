@@ -2,6 +2,15 @@ import { useId, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { formatDateTime, formatTokens, type Translate } from '../i18n/format.ts'
 import { TIERS, type Tier } from '../models/families.ts'
+import { modelLevelsAbove } from '../agent/thinking-levels.ts'
+import {
+  THINKING_LEVELS,
+  canThink,
+  type RoleTuning,
+  type ThinkingLevel,
+  type ThinkingRole,
+} from '../agent/tuning.ts'
+import { thinkingWordOf } from '../i18n/agent-labels.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import {
   providerRoles,
@@ -124,6 +133,77 @@ const ListingLine = ({ provider, named }: { provider: ProviderId; named: boolean
   )
 }
 
+const LEVEL_TEXT = {
+  off: 'tune.optOff',
+  low: 'tune.optLow',
+  medium: 'tune.optMedium',
+  high: 'tune.optHigh',
+} as const
+
+/**
+ * A role's thinking level (`settings.roleTuning`), on the Smart and the Balanced card: over its
+ * model's fine setting, under the chat's chip. A level stored before that the role's model does not
+ * take is kept, and says what the run uses instead; a model that cannot think takes none.
+ */
+const RoleThinking = ({
+  role,
+  nameId,
+  provider,
+  model,
+  level,
+  onPick,
+}: {
+  role: ThinkingRole
+  /** The role's name on the card: with the control's own label, its name. */
+  nameId: string
+  provider: ProviderId
+  model: string
+  level: ThinkingLevel | undefined
+  onPick: (role: ThinkingRole, level: string) => void
+}) => {
+  const { t, labels } = useI18n()
+  const id = useId()
+  const can = canThink(provider)
+  const above = modelLevelsAbove(provider, model)
+  const beyond = (l: ThinkingLevel) => l === 'xhigh' || l === 'max'
+  const word = (l: ThinkingLevel) =>
+    l === 'xhigh' || l === 'max' ? thinkingWordOf(labels)(l) : t(LEVEL_TEXT[l])
+  const option = (l: ThinkingLevel) =>
+    // The run's clamp (`tuneConfig`): High on a model without the level.
+    can && (l === 'xhigh' || l === 'max') && !above.includes(l)
+      ? `${word(l)} → ${word('high')}`
+      : word(l)
+  return (
+    <div className="field tier__thinking">
+      <label className="field__label" id={`${id}-label`} htmlFor={id}>
+        {t('tune.thinking')}
+      </label>
+      <select
+        id={id}
+        className="select"
+        data-testid={`thinking-${role}`}
+        aria-labelledby={`${nameId} ${id}-label`}
+        aria-describedby={`${id}-hint`}
+        value={level ?? ''}
+        disabled={!can}
+        onChange={(e) => onPick(role, e.target.value)}
+      >
+        <option value="">{t('tune.optAuto')}</option>
+        {THINKING_LEVELS.filter((l) => !beyond(l) || above.some((a) => a === l) || l === level).map(
+          (l) => (
+            <option key={l} value={l}>
+              {option(l)}
+            </option>
+          ),
+        )}
+      </select>
+      <p id={`${id}-hint`} className="hint">
+        {t(can ? 'tiers.thinkingHint' : 'tiers.thinkingDevice')}
+      </p>
+    </div>
+  )
+}
+
 /**
  * Models: the three roles, the model each runs on and on which provider, why, and a choice for
  * each from every connected provider's list (Auto, then each provider's models in a group of its
@@ -144,6 +224,8 @@ export const TiersScreen = ({
   onTune,
   single,
   onChooseModels,
+  roleTuning,
+  onThinking,
 }: {
   /** The provider the screen was opened for (after its key was connected, or from its row). */
   provider: ProviderId
@@ -163,6 +245,9 @@ export const TiersScreen = ({
   single?: RoleModel
   /** One of the person's servers' choice of models in use. */
   onChooseModels: (provider: ProviderId) => void
+  /** The roles' thinking levels, and a pick ('': Auto). */
+  roleTuning: RoleTuning | undefined
+  onThinking: (role: ThinkingRole, level: string) => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -228,7 +313,7 @@ export const TiersScreen = ({
           return (
             <li key={tier} className="card tier" data-tier={tier} data-provider={pick.provider}>
               <div className="tier__head">
-                <label htmlFor={id} className="tier__name">
+                <label id={`${id}-name`} htmlFor={id} className="tier__name">
                   {t(TIER_TEXT[tier][0])}
                 </label>
                 <span className="tier__hint">{t(TIER_TEXT[tier][1])}</span>
@@ -250,7 +335,7 @@ export const TiersScreen = ({
               )}
               <select
                 id={id}
-                className="select"
+                className="select tier__pick"
                 value={value}
                 onChange={(e) => onChoice(tier, choiceOf(e.target.value))}
               >
@@ -282,6 +367,16 @@ export const TiersScreen = ({
                 >
                   {t('picker.open')}
                 </button>
+              )}
+              {tier !== 'cheap' && (
+                <RoleThinking
+                  role={tier}
+                  nameId={`${id}-name`}
+                  provider={pick.provider}
+                  model={pick.model.id}
+                  level={roleTuning?.[tier]?.thinking}
+                  onPick={onThinking}
+                />
               )}
             </li>
           )
@@ -440,7 +535,7 @@ export const ProviderModelsScreen = ({
               )}
               <select
                 id={id}
-                className="select"
+                className="select tier__pick"
                 value={providerValue(provider, select)}
                 onChange={(e) => onChoice(tier, choiceOf(e.target.value))}
               >

@@ -215,6 +215,8 @@ const ht: Catalog = {
   'tiers.single':
     'Chat la sèvi ak {model} pou tout bagay. Twa sa yo aplike ankò lè ou chwazi “Otomatik” nan chat la.',
   'tiers.cheapHint': 'Etap senp yo, pou pi ba pri a.',
+  'tiers.thinkingHint': 'Chwa ou fè nan chat la gen priyorite.',
+  'tiers.thinkingDevice': 'Sou aparèy sa a: se modèl la ki fikse li, pa isit la.',
   'tiers.acrossHint':
     'Chak wòl chwazi nan tout founisè ou yo: pi fò a pou "Entèlijan", pi bon valè a pou "Balanse", pi bon mache a pou "Rapid". Chak apèl ale kay pwòp founisè li, ak pwòp kle li.',
   'tiers.fallback':

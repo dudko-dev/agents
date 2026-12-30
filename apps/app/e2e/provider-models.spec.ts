@@ -30,7 +30,7 @@ const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: tru
 const close = (page: Page) => page.getByRole('button', { name: 'Back to the chat' })
 const composer = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const role = (page: Page, tier: string) => page.locator(`.tier[data-tier="${tier}"]`)
-const list = (page: Page, tier: string) => role(page, tier).getByRole('combobox')
+const list = (page: Page, tier: string) => role(page, tier).locator('.tier__pick')
 /** What a role's list shows as selected (its text: what a person sees in the closed list). */
 const shown = (page: Page, tier: string) => list(page, tier).locator('option:checked')
 const inUse = (page: Page) => page.locator('[data-roles]')

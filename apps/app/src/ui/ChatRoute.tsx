@@ -1,7 +1,12 @@
 import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { entryOf, type TuneFocus } from '../nav.ts'
-import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
+import {
+  thresholdRatioOf,
+  type AgentPrefs,
+  type ModelTunings,
+  type RoleTuning,
+} from '../agent/tuning.ts'
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
@@ -123,8 +128,15 @@ export default function ChatRoute(props: {
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
   thinking: ThinkingChoice | undefined
   onThinking: (level: ThinkingChoice) => void
-  /** The fine settings: each model's (`settings.modelTuning`) and the agent's (`agentPrefs`). */
-  tuning: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /**
+   * The fine settings: each model's (`settings.modelTuning`), the roles' thinking (`roleTuning`)
+   * and the agent's (`agentPrefs`).
+   */
+  tuning: {
+    models: ModelTunings | undefined
+    roles: RoleTuning | undefined
+    prefs: AgentPrefs | undefined
+  }
   /** One model's fine settings, a field focused (a run error, the picker's row). */
   onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
   onSettings: () => void

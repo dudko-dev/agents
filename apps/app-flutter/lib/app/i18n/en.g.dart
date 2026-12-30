@@ -575,6 +575,7 @@ const appWordsEn =
     'The chat is set to {model} for everything. These three apply again when you choose Auto in the chat.\u0001'
     'Smart\u0001'
     'Plans the work and writes the answer.\u0001'
+    'A level picked in the chat wins.\u0001'
     'List from {date}\u0001'
     '{tokens} tokens of context\u0001'
     'Thinking budget (tokens)\u0001'

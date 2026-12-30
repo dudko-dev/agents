@@ -218,6 +218,8 @@ const hr: Catalog = {
   'tiers.single':
     'Razgovor koristi {model} za sve. Ova tri ponovno vrijede kada u razgovoru odaberete „Automatski“.',
   'tiers.cheapHint': 'Jednostavni koraci po najnižoj cijeni.',
+  'tiers.thinkingHint': 'Odabir u samom razgovoru ima prednost.',
+  'tiers.thinkingDevice': 'Na ovom uređaju: određuje ga model, ne ovdje.',
   'tiers.acrossHint':
     'Svaka se uloga bira među svim vašim pružateljima: najjači model za „Pametni”, najisplativiji za „Uravnoteženi”, najjeftiniji za „Brzi”. Svaki poziv ide svojem pružatelju, s njegovim vlastitim ključem.',
   'tiers.fallback':

@@ -43,7 +43,13 @@ import type { Credential } from '../providers/types.ts'
 import { getSessions } from '../state/stores.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
 import { FittingStore, overheadTokens } from './fit-history.ts'
-import { helpersPerRunOf, tuneConfig, type AgentPrefs, type ModelTunings } from './tuning.ts'
+import {
+  helpersPerRunOf,
+  tuneConfig,
+  type AgentPrefs,
+  type ModelTunings,
+  type RoleTuning,
+} from './tuning.ts'
 import {
   dynamicSubagents,
   helperDescription,
@@ -249,7 +255,11 @@ export const useAppAgent = (options: {
    * tool way are in `picks` already) and the agent's compaction, summariser and limits. Absent or
    * empty: the config as it always was.
    */
-  tuning?: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  tuning?: {
+    models: ModelTunings | undefined
+    roles: RoleTuning | undefined
+    prefs: AgentPrefs | undefined
+  }
   /**
    * The chat's thinking level for the next run (`thinking-levels.ts`' `chatThinkingOf`: already
    * one the roles' models are offered). 'auto' / absent: nothing is sent - each model's fine
@@ -807,10 +817,11 @@ export const useAppAgent = (options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready, features.workspace, asks],
   )
-  // The chip on a level: the models' own fine thinking stays out of the config (`tuneConfig`).
+  // The chip on a level: the roles' and models' own thinking stay out of the config (`tuneConfig`).
   const chatThinking = (options.thinking ?? 'auto') !== 'auto'
   const tuneKey = JSON.stringify([
     options.tuning?.models ?? null,
+    options.tuning?.roles ?? null,
     options.tuning?.prefs ?? null,
     facts?.window ?? null,
     prompted,
@@ -1003,6 +1014,7 @@ export const useAppAgent = (options: {
       tuneConfig(base, {
         picks,
         tunings: options.tuning?.models,
+        roleTuning: options.tuning?.roles,
         prefs: options.tuning?.prefs,
         window: facts?.window,
         ...(ready?.summariser ? { summariser: ready.summariser } : {}),

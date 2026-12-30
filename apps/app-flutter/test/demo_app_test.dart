@@ -3359,6 +3359,84 @@ void main() {
     expect(h.config.stageThinking?['planner'], 'low');
   });
 
+  testWidgets('a role\'s thinking: its card and stages, under the chat\'s own level, kept', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    var app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    await tap(tester, find.byKey(const ValueKey('provider-anthropic')));
+    await connectKey(tester, 'test-anthropic', start: false);
+    expect(app.screens, ['tiers']);
+    // On the Smart and the Balanced cards only.
+    expect(find.byKey(const ValueKey('thinking-smart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('thinking-medium')), findsOneWidget);
+    expect(find.byKey(const ValueKey('thinking-cheap')), findsNothing);
+    expect(find.text('A level picked in the chat wins.'), findsNWidgets(2));
+    final card = tester.getRect(find.byKey(const ValueKey('tier-medium')));
+    await choose(tester, 'thinking-smart', 'High');
+    await choose(tester, 'thinking-medium', 'Extra high');
+    // Nothing moves as a level changes.
+    expect(tester.getRect(find.byKey(const ValueKey('tier-medium'))), card);
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    const roles = {
+      'planner': 'high',
+      'synthesizer': 'high',
+      'replanner': 'high',
+      'executor': 'xhigh',
+    };
+    expect(h.config.stageThinking, roles);
+    // The chat's own level wins over both: the agent asks for none of its own.
+    app.controller!.setThinking('low');
+    await settle(tester);
+    expect(h.config.stageThinking, isNull);
+    app.controller!.setThinking('off');
+    await settle(tester);
+    expect(h.config.stageThinking, isNull);
+    app.controller!.setThinking('auto');
+    await settle(tester);
+    expect(h.config.stageThinking, roles);
+    // Balanced on a model without Extra high: the level is kept, the run takes High.
+    await openConnect(tester, 'google');
+    await connectKey(tester, fakeKey, start: false);
+    final google = (await tester.runAsync(() => picksOf(h, 'google', fakeKey)))!;
+    // Google's Smart model: no Extra high there.
+    await choose(tester, 'tier-select-medium', google.smart.model.label);
+    expect(find.text('Extra high → High'), findsOneWidget);
+    expect(h.config.stageThinking!['executor'], 'high');
+    expect(app.settings.roleTuning, {'smart': 'high', 'medium': 'xhigh'});
+    // Kept across a restart; "Reset settings" takes it back to Auto.
+    app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    expect(h.config.stageThinking!['planner'], 'high');
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('reset')));
+    expect(app.settings.roleTuning, isEmpty);
+    expect(h.config.stageThinking, isNull);
+  });
+
+  for (final (lang, label) in const [('Русский', 'Размышления'), ('Deutsch', 'Denken')]) {
+    testWidgets('a role\'s thinking at 320 px, $lang: it fits, 44 px high, named', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = await harness(tester);
+      await pumpApp(tester, h, size: const Size(320, 640));
+      await openSettings(tester, 'app');
+      await choose(tester, 'select-lang', lang);
+      await openSettings(tester, 'models');
+      await tap(tester, find.byKey(const ValueKey('roles-open')));
+      for (final tier in ['smart', 'medium']) {
+        final control = find.byKey(ValueKey('thinking-$tier'));
+        await tester.ensureVisible(control);
+        await settle(tester);
+        final box = tester.getRect(control);
+        expect(box.height, greaterThanOrEqualTo(44));
+        expect(box.left, greaterThanOrEqualTo(0));
+        expect(box.right, lessThanOrEqualTo(320));
+      }
+      expect(find.bySemanticsLabel(RegExp(label)), findsWidgets);
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+    });
+  }
+
   testWidgets('two providers: Auto across, each call with its own key, a provider\'s models', (
     tester,
   ) async {

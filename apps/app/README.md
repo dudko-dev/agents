@@ -1207,10 +1207,11 @@ left the listing, or whose provider was disconnected, falls back to Auto.
 ### How hard it thinks
 
 The same menu starts with the thinking level, shown under the model on the chip. **Default**
-changes nothing: each model thinks as its fine settings say (below), or as its provider does by
-default. Any other level - **No thinking**, **Low**, **Medium**, **High**, and where the models
-take them **Extra high** and **Max** - is used by every role of every chat until you pick Default
-again; the models' own thinking settings wait meanwhile.
+changes nothing: each role thinks as its own level says (**A thinking level per role**, below),
+else as its model's fine settings say, or as its provider does by default. Any other level -
+**No thinking**, **Low**, **Medium**, **High**, and where the models take them **Extra high** and
+**Max** - is used by every role of every chat until you pick Default again; the roles' and the
+models' own thinking settings wait meanwhile.
 
 Only levels that mean something for the models in use are offered:
 
@@ -1223,6 +1224,19 @@ Only levels that mean something for the models in use are offered:
 A level you picked that the models you switch to do not offer is not sent: the run thinks as
 with Default, and the chip says so ("Default (Max not available for these models)"). Your choice
 is kept, and comes back when you return to models that take it.
+
+### A thinking level per role
+
+The Smart and the Balanced cards (Settings → Models → the "In use" card's Models) each have
+**Thinking**: **Auto** (nothing of its own), **Off**, **Low**, **Medium**, **High**, and **Extra
+high** / **Max** where the role's model takes them. A role's level is used for its stages only
+(Smart: the plan, its revisions and the answer; Balanced: the steps), over its model's fine
+setting, and waits while the model menu's level is not Default. Off on a model that cannot stop
+thinking asks for the least it can. The level stays with the role when its model changes; one the
+new model lacks runs as High, and the card shows it. A model on this device takes none: the
+control is off and says so. Kept as `settings.roleTuning`
+(`{ smart?: { thinking }, medium?: { thinking } }`), and carried by the backups of this app and of
+the Flutter app. The assistant cannot change it.
 
 ## Models of several providers
 
@@ -1424,14 +1438,14 @@ field focused).
 | Field | Auto | Bounds |
 | --- | --- | --- |
 | Context window (tokens) | what the provider lists ("from the provider"); for one of your servers that lists none, 4,096 ("assumed") - set the window it was started with; a model on this device: the window it is loaded with, not set here | 2,048 - 10,000,000; a cloud model is never given more than its listed window (a larger one is said and the listed one used) |
-| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High, Extra high and Max where the model takes them (as in the model menu; kept from a model that did, it is sent as High), or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Used while the model menu's thinking level is Default. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
+| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High, Extra high and Max where the model takes them (as in the model menu; kept from a model that did, it is sent as High), or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Used while the model menu's thinking level is Default and the role it plays has no level of its own. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
 | Output cap of one call | a share of the window (about 3,000 for an answer and 1,200 for a step at 128k), none while the model thinks | 256 - 1,000,000; above the run's window the window is used, and said |
 | Tool calls | what the provider (or your server's form) says: natively, or through instructions | - |
 
 The window and the tool way change what the roles and the chat's lists know of the model (a
 smaller window compacts sooner, and a chat moved to it is summarised to fit); thinking and the cap
-go to the stages the model runs (planner and answer: the Smart role's model; steps and revisions:
-the Balanced one's).
+go to the stages the model runs (plan, revisions and answer: the Smart role's model; steps: the
+Balanced one's).
 
 **The agent's** - Settings → Models → **Advanced** (collapsed):
 
@@ -1619,7 +1633,7 @@ whole. A Flutter backup of a newer version is refused in words.
 | Flutter app | Here |
 | --- | --- |
 | Chats | the same records; a chat with the agent on a server comes back as a plain chat |
-| Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
+| Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level and the roles' own levels, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
 | Model choice | its cloud provider is the chat's; "Your server" becomes one of your servers (named by its host), its address and key with the keys - only an address this app may call (https, or plain http on this computer); which of a server's models are in use comes with it |
 | Skills | your own; one named as a built-in skill here is left out |
 | MCP servers | the list, a tool's rule by the tool's own name; a server over the older HTTP+SSE transport is left out |

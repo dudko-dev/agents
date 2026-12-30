@@ -17,7 +17,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
-import '../app/tuning.dart' show parseTunings, tuningKey;
+import '../app/tuning.dart' show parseRoleTuning, parseTunings, storedRoleTuning, tuningKey;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
@@ -504,6 +504,9 @@ Part<Map<String, Object?>> webSettings(
   final byGoogle = chosenModel?.provider == 'google' && chosenModel?.id == decisionModelId;
   out['decision'] = byDevice || byGoogle;
   if (byDevice || byGoogle) out['decisionBy'] = byDevice ? 'device' : 'google';
+  // The roles' thinking levels: the same name and shape.
+  final levels = parseRoleTuning(s['roleTuning']);
+  if (levels.isNotEmpty) out['roleTuning'] = storedRoleTuning(levels);
   // The models' fine settings, under the providers as they are here.
   notes.tunings = {
     for (final e in parseTunings(s['modelTuning']).entries)

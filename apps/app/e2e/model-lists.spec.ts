@@ -41,7 +41,7 @@ test('only the models that can run the agent; "Show all models" adds the small o
   await page.getByLabel('Server address').fill(server.url)
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   // Settings → models per role: the 8B alone, and the switch.
-  const smart = page.locator('.tier[data-tier="smart"] select')
+  const smart = page.locator('.tier[data-tier="smart"] .tier__pick')
   await expect(smart.locator('option')).toHaveText(['Automatic', 'llama3.1:8b'])
   await expect(page.getByTestId('show-all-models')).toContainText(
     'Models that cannot run the agent are hidden: 1.',
