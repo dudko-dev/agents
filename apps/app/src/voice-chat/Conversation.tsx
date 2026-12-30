@@ -126,6 +126,8 @@ export const Conversation = memo(function Conversation({
 }: ConversationProps) {
   const { t, locale } = useI18n()
   const [view, setView] = useState<VoiceViewState>(IDLE)
+  /** A request was left to the screen (a skill, no clear answer): only the chat has its card. */
+  const [leftToChat, setLeftToChat] = useState(false)
   /** The sound goes to someone the person has not agreed to yet: asked first. */
   const [asking, setAsking] = useState<Begun & { warned: boolean; providers: ProviderId[] }>()
   /** A call for speech that failed, said in the app's words. */
@@ -193,6 +195,7 @@ export const Conversation = memo(function Conversation({
           }
         }
       }
+      setLeftToChat(!!call && request?.stage === 'asking' && !next.approval)
       if (next.error !== undefined && next.microphone === 'off') {
         const failure = failureOf(next.error, navigator.onLine)
         if (failure) next = { ...next, problem: failure === 'offline' ? 'network' : 'unknown' }
@@ -327,7 +330,7 @@ export const Conversation = memo(function Conversation({
       inSettings: true,
     },
     warnAutopilot: warn,
-    needsChat: questions > 0,
+    needsChat: questions > 0 || leftToChat,
     levels,
     disabled,
     labels: words,
