@@ -85,8 +85,8 @@ class Scripted extends LanguageModel {
 const answerText = 'It is done. Anything else?';
 
 /// The goal says what the step does: "write" calls `fs_write`, "mail" `mail__send`, "choose" asks
-/// the person; anything else only answers.
-Scripted scripted([String Function(String goal)? answer]) => Scripted((call) {
+/// the person; anything else only answers. [writes]: how many times "write" does.
+Scripted scripted([String Function(String goal)? answer, int writes = 1]) => Scripted((call) {
   final goal =
       RegExp(r'GOAL:\s*([^\n]*)', caseSensitive: false).firstMatch(call.user)?[1] ?? call.user;
   bool wants(String word) => RegExp('\\b$word\\b').hasMatch(goal);
@@ -101,7 +101,7 @@ Scripted scripted([String Function(String goal)? answer]) => Scripted((call) {
         }),
       );
     case 'executor':
-      if (call.results.isNotEmpty) return says('Step done.');
+      if (call.results.length >= (wants('write') ? writes : 1)) return says('Step done.');
       if (wants('write')) return uses('fs_write', {'text': 'notes.md'});
       if (wants('mail')) return uses('mail__send', {'text': 'to Bob'});
       if (wants('choose')) {

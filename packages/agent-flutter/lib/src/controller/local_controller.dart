@@ -197,16 +197,17 @@ class LocalAgentController extends AgentController {
   final _writing = <Future<void>, String>{};
   // The chats whose consent requests a view answers itself ([askAboutWrites]), with how many do.
   final _held = <String, int>{};
-  // Exchanges no run made, written one after another; which of [_writing] they are.
-  Future<void> _recording = Future.value();
+  // Exchanges no run made: the last one of each chat, which the next one waits for, and which of
+  // [_writing] they are.
+  final _recording = <String, Future<void>>{};
   final _records = <Future<void>>{};
   // What was said of a chat that is not held: shown when it is again, for its writer to save.
   final _unshown = <String, List<AgentAction>>{};
   late final HiddenFeed _feed = HiddenFeed(_now);
   // The zone value that leads a follow-up's `run` to its chat.
   final _followKey = Object();
-  // The same, without [BackgroundRuns]: that the run before asked about its writes.
-  final _asksKey = Object();
+  // The same, without [BackgroundRuns]: whose words they are, and whether the run before asked.
+  final _nextKey = Object();
   // What the person told a run that [loadChat] stopped and that never took it, by session: offered
   // in `undelivered` whenever that chat is in view, until they send or discard it.
   final _owed = <String, List<String>>{};
@@ -554,12 +555,21 @@ class LocalAgentController extends AgentController {
     follow?.taken = true;
     final lane = follow?.lane ?? _shown;
     if (follow != null && lane.pending == follow) lane.pending = null;
-    final after = Zone.current[_asksKey];
+    final next = Zone.current[_nextKey];
+    final after = next is _Next && !next.taken ? next : null;
+    if (after != null) {
+      after.taken = true;
+      final session = after.lane.sessionId;
+      if (disposed || _cleared[session] != after.cleared) return null;
+      if (after.lane != _shown) {
+        // The chat was left or loaded again on the way here: the words are offered there.
+        _owe(session, [goal]);
+        return null;
+      }
+    }
     // A view answers this chat's requests, or did when the run that this one follows was asked for.
     final asks =
-        _held.containsKey(lane.sessionId) ||
-        (follow?.asks ?? false) ||
-        (after is _AsksToo && after.takenIn(lane));
+        _held.containsKey(lane.sessionId) || (follow?.asks ?? false) || (after?.asks ?? false);
     Map<String, Object?>? pageCtx;
     // What the person is looking at is read when a run begins (a resume has its own goal). Words
     // of a chat not shown take none: the page in view is another chat's.
@@ -576,6 +586,7 @@ class LocalAgentController extends AgentController {
         _occupied(lane.sessionId) ||
         (_background && _refusalOf(lane.sessionId, current) != null)) {
       if (follow != null) _giveBack(follow);
+      if (after != null && !disposed) _owe(lane.sessionId, [goal]);
       return null;
     }
     // Named before it begins, so that a chat saved while it waits already says whose turn it is.
@@ -723,6 +734,8 @@ class LocalAgentController extends AgentController {
           _owe(lane.sessionId, left);
         } else if (left.isEmpty) {
           say(const UndeliveredAction([]));
+          // Words refused while this run went are still offered.
+          if (lane == _shown) _offerOwed();
         } else if (!run.abort.signal.aborted &&
             !stopped &&
             followUp &&
@@ -752,9 +765,8 @@ class LocalAgentController extends AgentController {
   void _followUp(_Lane lane, String text, _LaneRun? before) {
     final asks = before?.asks ?? false;
     if (!_background) {
-      unawaited(
-        asks ? runZoned(() => run(text), zoneValues: {_asksKey: _AsksToo(lane)}) : run(text),
-      );
+      final next = _Next(lane, _cleared[lane.sessionId], asks: asks);
+      unawaited(runZoned(() => run(text), zoneValues: {_nextKey: next}));
       return;
     }
     // Of a chat not shown: as the run before it was.
@@ -1018,7 +1030,7 @@ class LocalAgentController extends AgentController {
       for (final work in _writers(of))
         if (!_records.contains(work)) work,
     ];
-    final before = _recording;
+    final before = _recording[of];
     Future<void> write() async {
       await before;
       // After the run or compaction under way (and a follow-up run it starts).
@@ -1047,9 +1059,10 @@ class LocalAgentController extends AgentController {
         })
         .whenComplete(() {
           _records.remove(done);
+          if (_recording[of] == done) _recording.remove(of);
           _writing.remove(done);
         });
-    _recording = done;
+    _recording[of] = done;
     _records.add(done);
     _writing[done] = of;
     return true;
@@ -1349,16 +1362,19 @@ class _FollowUp {
   bool dropped = false;
 }
 
-/// The run before asked about its writes: so does the next one of [lane], and only that.
-class _AsksToo {
-  _AsksToo(this.lane);
+/// Words on their way to be the next message of [lane]'s chat, without [BackgroundRuns].
+class _Next {
+  _Next(this.lane, this.cleared, {required this.asks});
   final _Lane lane;
-  bool _taken = false;
 
-  bool takenIn(_Lane by) {
-    if (_taken || by != lane) return false;
-    return _taken = true;
-  }
+  /// How often its chat was cleared by then.
+  final int? cleared;
+
+  /// The run before asked about its writes: so does this one.
+  final bool asks;
+
+  /// Its `run` reached the controller.
+  bool taken = false;
 }
 
 /// A chat the controller holds.

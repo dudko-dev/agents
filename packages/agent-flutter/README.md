@@ -715,6 +715,9 @@ final voice = VoiceChat(
 await voice.start(); // in the tap
 ```
 
+If your controller overrides `run`, do your own asking before the conversation: a `run` that waits
+for something first is taken for one that was refused.
+
 It is a `ValueListenable` too: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0
 to 1, for a wave), `autopilot`, `approval` (the call, and whether it is `announcing`, `waiting` or
 `asking`), `closed` (why it ended), `overheard` (the last words not taken as said to the assistant,

@@ -95,6 +95,19 @@ void main() {
     expect(c.kit.ran, hasLength(2), reason: 'the agent heard of it once the run was over');
   });
 
+  test('guard: chosen after the first request, it lets no later write through', () async {
+    final c = await TestChat.open(mode: ToolApprovalMode.askWrites, model: scripted(null, 2));
+    c.chat.askAboutWrites();
+    unawaited(c.chat.run('write it'));
+    await until(() => c.pending.isNotEmpty, 'the first request');
+    c.chat.setApprovalMode('autopilot');
+    c.chat.approve(c.pending.first.id);
+    await until(() => c.kit.ran.length == 1, 'the first write');
+    await until(() => c.pending.isNotEmpty || !c.chat.value.isRunning, 'the second request');
+    expect(c.kit.ran, hasLength(1));
+    expect(c.pending, hasLength(1));
+  });
+
   test('a held run that is over keeps no choice from the agent', () async {
     final c = await TestChat.open(mode: ToolApprovalMode.askWrites);
     final release = c.chat.askAboutWrites()!;

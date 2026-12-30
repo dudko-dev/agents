@@ -6,6 +6,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/gated_controller.dart';
 import 'helpers/tagged_model.dart';
 
 Future<void> _until(bool Function() ok, String what) async {
@@ -36,7 +37,7 @@ class _Chats {
   final TaggedModel model;
   final HeldNotes note;
   final MemoryStore memory;
-  final LocalAgentController c;
+  final GatedController c;
 
   static Future<_Chats> open({
     ToolApprovalMode mode = ToolApprovalMode.autopilot,
@@ -46,7 +47,7 @@ class _Chats {
     final model = TaggedModel(streamed: streamed);
     final note = HeldNotes();
     final memory = MemoryStore();
-    final c = LocalAgentController(
+    final c = GatedController(
       AgentConfig(
         model: model,
         planning: false,
@@ -195,6 +196,20 @@ void main() {
     expect(shown().last, 'said to the first');
   });
 
+  test('an exchange does not wait for the run of another chat', () async {
+    final t = await _Chats.open();
+    t.show('b');
+    t.note.hold('b');
+    unawaited(t.c.run('[b] go'));
+    await _until(() => t.note.written.isNotEmpty, 'the tool');
+    t.c.record(user: 'to b');
+    t.c.record(user: 'to a', sessionId: 'a');
+    t.c.record(assistant: 'after it', sessionId: 'a');
+    await _breathe();
+    expect(await t.remembered('a'), ['user: to a', 'assistant: after it']);
+    expect(await t.remembered('b'), isNot(contains('user: to b')));
+  });
+
   test('guard: decide is charged to the chat that asked, hidden or not', () async {
     final t = await _Chats.open();
     t.note.hold('a');
@@ -220,8 +235,101 @@ void main() {
     expect(cost(t.c.value), greaterThan(before));
   });
 
+  group('a follow-up without background runs', () {
+    /// The run of `[a1]` is over, and `[a2] go on` waits at the gate.
+    Future<(_Chats, Completer<bool>)> waiting() async {
+      final t = await _Chats.open(streamed: true, backgroundRuns: null);
+      final release = t.c.askAboutWrites()!;
+      unawaited(t.c.run('[a1] go'));
+      await t.allow();
+      await _until(() => t.model.writing('a1'), 'the answer');
+      expect(t.c.send('[a2] go on'), isTrue);
+      final gate = t.c.gate = Completer<bool>();
+      t.model.end('a1');
+      await _until(() => t.c.asked.contains('[a2] go on'), 'the follow-up');
+      release();
+      t.c.gate = null;
+      return (t, gate);
+    }
+
+    test('another run took its place: its words are offered, not lost', () async {
+      final (t, gate) = await waiting();
+      unawaited(t.c.run('[a3] go'));
+      gate.complete(true);
+      await _until(() => t.model.writing('a3'), 'its answer');
+      t.model.end('a3');
+      await t.idle();
+      expect(t.c.value.undelivered, ['[a2] go on']);
+      t.c.sendUndelivered();
+      await _until(() => t.model.writing('a2'), 'the words sent');
+    });
+
+    test('what the host runs after it is a run of its own', () async {
+      final (t, gate) = await waiting();
+      t.c.afterRun = () {
+        t.show('b');
+        unawaited(t.c.run('[b] go'));
+      };
+      gate.complete(true);
+      await t.allow();
+      await _until(() => t.model.writing('a2'), 'its answer');
+      t.model.end('a2');
+      await _until(() => t.note.written.contains('b'), 'the next one, unasked');
+      expect(t.c.value.sessionId, 'b');
+    });
+  });
+
   for (final backgroundRuns in [const BackgroundRuns(), null]) {
     group('backgroundRuns: ${backgroundRuns != null}', () {
+      // A host's own `run` asks something first; meanwhile the conversation ends.
+      for (final (what, gone) in [
+        ('stays', false),
+        ('loaded again', false),
+        ('left', false),
+        ('left and back', false),
+        ('cleared', true),
+      ]) {
+        test(
+          'guard: the follow-up of a held run that waits for the host asks too: $what',
+          () async {
+            final t = await _Chats.open(streamed: true, backgroundRuns: backgroundRuns);
+            final release = t.c.askAboutWrites()!;
+            unawaited(t.c.run('[a1] go'));
+            await t.allow();
+            await _until(() => t.model.writing('a1'), 'the answer');
+            expect(t.c.send('[a2] go on'), isTrue);
+            final gate = t.c.gate = Completer<bool>();
+            t.model.end('a1');
+            await _until(() => t.c.asked.contains('[a2] go on'), 'the follow-up');
+            release();
+            if (what.startsWith('left')) t.show('b');
+            if (what == 'loaded again' || what == 'left and back') t.show('a');
+            if (gone) t.c.reset();
+            t.c.gate = null;
+            gate.complete(true);
+            await _breathe();
+            expect(t.note.written, ['a1'], reason: 'nothing written unasked');
+            if (what == 'left') {
+              expect(t.c.value.messages, isEmpty, reason: 'not the other chat’s words');
+              expect(t.c.value.undelivered, isEmpty);
+              t.show('a');
+            }
+            if (gone) {
+              expect(t.c.value.messages, isEmpty);
+              expect(t.c.value.undelivered, isEmpty);
+              expect(t.c.value.isRunning, isFalse);
+            } else {
+              // It asks, or its words are offered in their own chat.
+              await _until(
+                () => t.pending.isNotEmpty || t.c.value.undelivered.isNotEmpty,
+                'the words not to be lost',
+              );
+              if (t.pending.isEmpty) expect(t.c.value.undelivered, ['[a2] go on']);
+            }
+          },
+        );
+      }
+
       test('guard: a forgotten chat gets no exchange that waited for it', () async {
         final t = await _Chats.open(backgroundRuns: backgroundRuns);
         t.show('b');

@@ -494,6 +494,7 @@ sent once and by the person only, the name cleaned; a server's skill on the card
 functions carry the person's words, never the model's, and say only what happened; a recording
 never read with older sound, a clipped one never a yes; every end releasing the microphone, the
 timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
+`test/controller_voice_lanes_test.dart`,
 `test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
 `test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
 `test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`) and the session lock's
