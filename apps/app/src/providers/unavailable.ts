@@ -63,6 +63,24 @@ export const isModelGated = (provider: ProviderId, err: unknown): boolean => {
   return call !== undefined && Boolean(PROVIDERS[provider].isGated?.(call))
 }
 
+/** A code that says the model itself is not served any more. */
+const RETIRED_CODE = /^model_(?:not_found|deprecated|decommissioned|retired)$/
+
+/**
+ * Whether a speech or speech-to-text call was refused because of its MODEL - retired, unknown, or
+ * not this key's -, so that another listed model, or another voice, can take it: what
+ * `isUnavailable` and `isGone` say, and an answer that names the model as the cause (its code, or
+ * the `model` parameter). Never a wrong key, a rate limit or an overload; nothing is billed for
+ * such an answer.
+ */
+export const isVoiceModelRefused = (provider: ProviderId, err: unknown): boolean => {
+  if (isModelUnavailable(provider, err) || isModelGone(provider, err)) return true
+  const call = failedCallOf(err)
+  if (!call || ![400, 404, 410].includes(call.statusCode)) return false
+  const error = asObject(asObject(call.body)?.error)
+  return RETIRED_CODE.test(String(error?.code ?? '')) || error?.param === 'model'
+}
+
 /** The code word of a provider's error body (`error.status`, `.type` or `.code`): one word, never its message. */
 export const failureWord = (call: FailedCall): string | undefined => {
   const error = asObject(asObject(call.body)?.error)

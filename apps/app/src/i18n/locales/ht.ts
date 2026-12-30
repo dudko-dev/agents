@@ -437,8 +437,7 @@ const ht: Catalog = {
   'voice.sttModel': 'Modèl vwa an tèks',
   'voice.sttSends':
     'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
-  'voice.sttCostOpenai':
-    'OpenAI fè peye pa minit odyo: anviwon $0.003 (gpt-4o-mini-transcribe) rive $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI fè peye pa minit odyo: anviwon $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
   'voice.sttCostOpenrouter':
@@ -492,6 +491,8 @@ const ht: Catalog = {
   'voice.failed': 'Vwa an tèks pa mache: {reason}',
   'voice.ttsCostLocal': 'Gratis: se pwòp sèvè ou ki li l.',
   'voice.readFallback': 'Sèvè w la pa reponn, kidonk repons sa a li ak vwa aparèy sa a.',
+  'voice.readReplaced':
+    '{provider} pa gen vwa disponib kounye a, kidonk repons sa a li ak yon lòt vwa.',
   'voice.readFailed': 'Li awotvwa pa mache: {reason}',
   'voice.notTranscript':
     'Modèl la pa reponn ak yon transkripsyon sa ki te di: chwazi yon lòt modèl vwa an tèks nan Paramèt → Vwa.',

@@ -42,7 +42,9 @@ import {
   type McpElicitationHandler,
   type McpElicitationOptions,
   type McpElicitationSession,
+  type McpToolCallLeg,
 } from './elicitation.js'
+import { mcpCallTurnsOf, type McpTurnCaller } from './call-turns.js'
 import { createMcpListenSupervisor, type McpListenSupervisor } from './listen.js'
 import {
   createMcpSseReconnector,
@@ -437,10 +439,16 @@ interface ToolCallOptions {
     step?: unknown
     signal?: AbortSignal
     runId?: string
+    /** The session of the run the host started: told to the runs that wait for this call. */
+    sessionId?: string
     subagent?: { id: string; depth: number }
     elicitations?: { count: number }
     /** The run's clock: stopped while a question waits, so the step's limit does not run. */
     clock?: { pause: () => () => void }
+    /** Stops it, and the callers' clocks, while the call waits behind another run's. */
+    holdForTurn?: () => () => void
+    /** One object for a run the host started and everything under it. */
+    runKey?: object
   }
   subagentCall?: {
     id: string
@@ -448,6 +456,11 @@ interface ToolCallOptions {
     elicitations?: { count: number }
     /** Stops the clock of the run that delegated, for a call that reaches here without a run. */
     pause?: () => () => void
+    holdForTurn?: () => () => void
+    /** That run's events, session and key, for the same call: what a question and a wait use. */
+    emit?: (event: never) => void
+    sessionId?: string
+    runKey?: object
   }
 }
 
@@ -1402,7 +1415,9 @@ export const connectMcpHttp = async (
         const call = options
         const run = call?.agentRun
         const signal = call?.abortSignal ?? run?.signal
-        const emit = run?.emit as ((event: unknown) => void) | undefined
+        // A worker's host tool comes without a run: what it says goes to the delegating run.
+        const emit = (run?.emit ?? call?.subagentCall?.emit) as
+          ((event: unknown) => void) | undefined
         const step = run?.step
         // A call made by a helper says so: the agent marks its own
         // helpers' calls, a subagent tool the calls of its host tools.
@@ -1414,6 +1429,8 @@ export const connectMcpHttp = async (
         // the call belongs to (or of the run that delegated it, from a worker's host tool).
         // An app's call made outside a run has no clock, and nothing to pause.
         const pause = run?.clock?.pause ?? call?.subagentCall?.pause
+        // The same while the call waits behind ANOTHER run's call (one at a time).
+        const holdForTurn = run?.holdForTurn ?? call?.subagentCall?.holdForTurn
         const era = client.getProtocolEra() ?? 'legacy'
         const info: McpElicitationCallInfo = {
           tool: key,
@@ -1432,23 +1449,47 @@ export const connectMcpHttp = async (
           ...(counter ? { run: counter } : {}),
           ...(pause ? { pause } : {}),
         }
-        return await elicitation.call(
-          era,
-          info,
-          (leg) =>
-            client.request(
-              {
-                method: 'tools/call',
-                params: { name: toolName, arguments: args, ...leg.retry },
-              },
-              {
-                ...(leg.signal ? { signal: leg.signal } : {}),
-                ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
-                // Hand an `input_required` result back instead of failing
-                // on it: the session answers it.
-                ...(era === 'modern' ? { allowInputRequired: true } : {}),
-              },
-            ) as Promise<CallToolResult>,
+        const send = (leg: McpToolCallLeg) =>
+          client.request(
+            {
+              method: 'tools/call',
+              params: { name: toolName, arguments: args, ...leg.retry },
+            },
+            {
+              ...(leg.signal ? { signal: leg.signal } : {}),
+              ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
+              // Hand an `input_required` result back instead of failing
+              // on it: the session answers it.
+              ...(era === 'modern' ? { allowInputRequired: true } : {}),
+            },
+          ) as Promise<CallToolResult>
+        if (era === 'modern') return await elicitation.call(era, info, send)
+        // The 2025 revisions take one call at a time: a call behind another run's stops its
+        // clocks until its turn, and says on its run's events what it waits for (call-turns.ts).
+        const turn: McpTurnCaller = {
+          run: run?.runKey ?? call?.subagentCall?.runKey,
+          sessionId: run?.sessionId ?? call?.subagentCall?.sessionId,
+          holdForTurn,
+          waiting:
+            emit &&
+            ((id, holderSessionId) => {
+              emit({
+                type: 'mcp.call-waiting',
+                id,
+                server: name,
+                tool: key,
+                ...(holderSessionId === undefined ? {} : { holderSessionId }),
+                ...(step ? { step } : {}),
+                ...(helper ? { subagent: { id: helper.id, depth: helper.depth } } : {}),
+              })
+              return () => emit({ type: 'mcp.call-resumed', id, server: name, tool: key })
+            }),
+        }
+        return await mcpCallTurnsOf(elicitation).follow(turn, (taken) =>
+          elicitation.call(era, info, (leg) => {
+            taken()
+            return send(leg)
+          }),
         )
       }
       return await client.request(

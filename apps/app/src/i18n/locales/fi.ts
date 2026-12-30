@@ -445,8 +445,7 @@ const fi: Catalog = {
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSends':
     'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
-  'voice.sttCostOpenai':
-    'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.003 (gpt-4o-mini-transcribe) – $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
   'voice.sttCostOpenrouter':
@@ -504,6 +503,8 @@ const fi: Catalog = {
   'voice.ttsCostLocal': 'Ilmainen: oma palvelimesi lukee.',
   'voice.readFallback':
     'Palvelimesi ei vastannut, joten tämä vastaus luetaan tämän laitteen äänellä.',
+  'voice.readReplaced':
+    'Palvelulla {provider} ei ole nyt ääntä käytettävissä, joten tämä vastaus luetaan toisella äänellä.',
   'voice.readFailed': 'Ääneen lukeminen ei toiminut: {reason}',
   'voice.notTranscript':
     'Malli ei vastannut litteroinnilla siitä, mitä sanottiin: valitse toinen puhe tekstiksi -malli kohdassa Asetukset → Ääni.',

@@ -335,6 +335,85 @@ void main() {
       expect('${result.trace.first.toolCalls.first.output}', contains('child answer'));
     });
 
+    test(
+      '... and so does a subagent of that subagent, with none of its own memory between',
+      () async {
+        final o = Origin();
+        final scope = o.scope();
+        final grand = GateModel(answer: 'grand answer');
+        final inner = createSubagentTool(
+          SubagentToolOptions(
+            name: 'inner',
+            description: 'Deeper',
+            config: AgentConfig(
+              model: grand,
+              memory: SharedMemory(o.data, scope),
+              sessionId: 's1',
+              planning: false,
+              synthesize: false,
+              logLevel: 'silent',
+            ),
+          ),
+        );
+        final helper = createSubagentTool(
+          SubagentToolOptions(
+            name: 'helper',
+            description: 'A helper',
+            config: AgentConfig(
+              model: _ToolThenAnswer('inner', {'task': 'deeper'}, () {}),
+              planning: false,
+              synthesize: false,
+              tools: {'inner': inner},
+              logLevel: 'silent',
+            ),
+          ),
+        );
+        final parent = _ToolThenAnswer('helper', {'task': 'do it'}, () {});
+        final agent = await o.agent(scope, parent, tools: {'helper': helper});
+        await agent
+            .run('delegate')
+            .timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => fail('deadlock: the grandchild waited for the run above it'),
+            );
+        expect(grand.calls, hasLength(1));
+      },
+    );
+
+    // What a subagent's run holds of its parent's is that run's alone: the host's own handler
+    // of the parent's events is called inside the child's run, and starts no child of it.
+    test('what the host starts from a subagent event is no child: it meets the lock', () async {
+      final o = Origin();
+      final scope = o.scope();
+      final childConfig = AgentConfig(
+        model: GateModel(answer: 'child answer'),
+        planning: false,
+        synthesize: false,
+        logLevel: 'silent',
+      );
+      final helper = createSubagentTool(
+        SubagentToolOptions(name: 'helper', description: 'A helper', config: childConfig),
+      );
+      final parent = _ToolThenAnswer('helper', {'task': 'do it'}, () {});
+      final agent = await o.agent(scope, parent, tools: {'helper': helper}, sessionLock: 'fail');
+      Future<Object?>? second;
+      Future<Object?>? compaction;
+      Future<Object?> outcome(Future<Object?> f) =>
+          f.then<Object?>((_) => 'went through', onError: (Object e) => e);
+      await agent.run(
+        'delegate',
+        RunOptions(
+          onEvent: (e) {
+            if (e is! SubagentEventEvent || second != null) return;
+            second = outcome(agent.run('two'));
+            compaction = outcome(agent.compact(wait: false));
+          },
+        ),
+      );
+      expect(await second, isA<SessionBusyError>(), reason: 'a run of the host');
+      expect(await compaction, isA<SessionBusyError>(), reason: 'a compaction');
+    });
+
     test('a platform without a lock manager runs unlocked, with one warning per agent', () async {
       final logs = <String>[];
       final origin = MemorySyncOrigin();

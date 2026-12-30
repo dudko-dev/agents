@@ -17,7 +17,7 @@ import '../abort.dart';
 import '../json.dart' show asJson;
 import '../tools/schema.dart';
 import '../tools/tool.dart';
-import '../tools/wrap.dart' show ToolRunContext, toolRunContextOf;
+import '../tools/wrap.dart' show ToolRunContext, subagentCallOf, toolRunContextOf;
 import '../events.dart' show JsonAgentEvent;
 import 'elicitation.dart';
 import 'apps.dart';
@@ -719,9 +719,18 @@ Future<ConnectedMcp> connectMcpHttp(
       if (session != null) {
         // The server may ask the user something during this call; the session answers it and
         // keeps the caps (see elicitation.dart).
-        final counter = run?.elicitations;
         final step = run?.step;
-        final emit = run?.emit;
+        // A worker subagent's host tool comes without a run: the mark says whose call it is.
+        final marked = options == null ? null : subagentCallOf(options);
+        final emit = run?.emit ?? marked?.emit;
+        // A call a helper or a subagent makes says so: one of them may ask the user only where
+        // the connection lets it (`elicitation.subagents`).
+        final helper =
+            run?.subagent ??
+            run?.delegated ??
+            (marked == null ? null : (id: marked.id, depth: marked.depth));
+        // One count per run the host started.
+        final counter = marked?.elicitations ?? run?.elicitations;
         return await session.call(
           transport.era,
           McpElicitationCallInfo(
@@ -738,9 +747,36 @@ Future<ConnectedMcp> connectMcpHttp(
                     ),
                   ),
             runId: run?.runId,
-            subagent: run?.subagent,
+            subagent: helper,
             run: counter == null ? null : (get: () => counter.count, add: () => counter.count++),
-            pause: run?.clock?.pause,
+            pause: run?.clock?.pause ?? marked?.pause,
+            runKey: run?.runKey ?? marked?.runKey,
+            sessionId: run?.sessionId ?? marked?.sessionId,
+            holdForTurn: run?.holdForTurn ?? marked?.holdForTurn,
+            // A call that waits behind another run's says so on its own run's events.
+            onWait: emit == null
+                ? null
+                : (id, holderSessionId) {
+                    emit(
+                      JsonAgentEvent({
+                        'type': 'mcp.call-waiting',
+                        'id': id,
+                        'server': server,
+                        'tool': key,
+                        'holderSessionId': ?holderSessionId,
+                        'step': ?step?.toJson(),
+                        if (helper != null) 'subagent': {'id': helper.id, 'depth': helper.depth},
+                      }),
+                    );
+                    return () => emit(
+                      JsonAgentEvent({
+                        'type': 'mcp.call-resumed',
+                        'id': id,
+                        'server': server,
+                        'tool': key,
+                      }),
+                    );
+                  },
           ),
           (leg) => transport.request(
             'tools/call',

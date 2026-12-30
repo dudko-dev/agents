@@ -453,8 +453,7 @@ const be: Catalog = {
   'voice.sttModel': 'Мадэль маўлення ў тэкст',
   'voice.sttSends':
     'Запіс ідзе ў {provider} з вашым ключом, толькі калі вы карыстаецеся мікрафонам. На прыладзе ён не захоўваецца, калі вы не адпраўляеце яго як галасавое паведамленне.',
-  'voice.sttCostOpenai':
-    'OpenAI бярэ плату за хвіліну аўдыя: каля $0.003 (gpt-4o-mini-transcribe) — $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI бярэ плату за хвіліну аўдыя: каля $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google лічыць аўдыя як уваходныя токены мадэлі (каля 25 у секунду); у бясплатнага ключа ёсць дзённы ліміт.',
   'voice.sttCostOpenrouter':
@@ -512,6 +511,8 @@ const be: Catalog = {
   'voice.failed': 'Маўленне ў тэкст не спрацавала: {reason}',
   'voice.ttsCostLocal': 'Бясплатна: чытае ваш уласны сервер.',
   'voice.readFallback': 'Ваш сервер не адказаў, таму гэты адказ чытае голас гэтай прылады.',
+  'voice.readReplaced':
+    'У {provider} зараз няма даступнага голасу, таму гэты адказ чытае іншы голас.',
   'voice.readFailed': 'Чытанне ўслых не спрацавала: {reason}',
   'voice.notTranscript':
     'Мадэль адказала не расшыфроўкай сказанага: выберыце іншую мадэль маўлення ў тэкст у раздзеле Налады → Голас.',

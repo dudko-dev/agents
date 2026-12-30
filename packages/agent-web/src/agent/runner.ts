@@ -96,6 +96,8 @@ import {
 } from '../tools/search.js'
 import type { AgentToolSet } from '../tools/types.js'
 import { createCallCounter, schemaHintOf, wrapToolsForRun } from '../tools/wrap.js'
+import { createRunApprovals, type RunApproval } from '../tools/run-approval.js'
+import { callerOf } from '../tools/run-caller.js'
 import { createWaitClock } from '../wait-clock.js'
 import {
   askUserRouteOf,
@@ -315,6 +317,17 @@ export interface RunOptions {
    * default): the config decides. Applies on resume too (it is not part of the checkpoint).
    */
   thinking?: ThinkingSetting
+  /**
+   * This run's consent mode, its own: in place of the agent's, and without changing the agent's.
+   * A STRICTER `setToolApprovalMode` chosen while the run waits or goes applies to it too; a
+   * looser one only when it names this run, or is made with no `options` at all while this is
+   * the one run there is. Without it, the run begins with the agent's mode (`toolApprovalMode`)
+   * as it was when the run was asked for, under the same rule; a host that answers several chats
+   * passes its chat's mode on every run. Its helpers are gated as it is; a subagent the host
+   * defined keeps its own config (the host tools given to it go through this run's gate). Applies
+   * on resume too (it is not part of the checkpoint).
+   */
+  toolApprovalMode?: ToolApprovalMode
 }
 
 export interface RunResult {
@@ -392,9 +405,37 @@ export interface Agent {
   run(goal: string, opts?: RunOptions): Promise<RunResult>
   /** Summarise the stored transcript (needs `memory`); returns the before/after size. */
   compact(opts?: CompactOptions): Promise<CompactResult>
-  /** Switch the consent policy — e.g. the "autopilot" toggle. Applies to the next tool call. */
-  setToolApprovalMode(mode: ToolApprovalMode): void
+  /**
+   * Switch the consent policy — e.g. the "autopilot" toggle. It applies to the next tool call of
+   * the runs that are going:
+   *
+   * - the run `options.runId` names (none, when it names no run that is going or waiting) takes
+   *   it as it is; without `options`, the one run there is, when there is just one;
+   * - every other run takes only what is STRICTER (more is asked or refused) than both the
+   *   agent's mode was and the named run's was. A looser or repeated mode changes nothing for
+   *   them: with several runs, choosing 'autopilot' in one chat never runs another's next call
+   *   unseen.
+   *
+   * The agent's own mode is what a run with no `toolApprovalMode` of its own begins with, a
+   * resumed one too, and what `approveAppToolCall` asks by when told neither a run nor a mode.
+   * Only a choice made with no `options` sets it. One made with `options` - a `runId`, or `{}`
+   * or `{ runId: undefined }` from a chat with no run - only ever tightens it: a looser one
+   * reaches no further than the run it names. A stricter one stays in it when that chat goes
+   * back to a looser one the same way: a choice with no `options`, or a mode per run, undoes it.
+   *
+   * A host that answers several chats at once passes `{ runId }` of the chat the mode was chosen
+   * in, also when that is undefined (the chat has no run), and passes each chat's mode on its
+   * runs (`RunOptions.toolApprovalMode`) and its app's calls.
+   */
+  setToolApprovalMode(mode: ToolApprovalMode, options?: { runId?: string | undefined }): void
+  /** The agent's own mode, as it judges a write. */
   readonly toolApprovalMode: ToolApprovalMode
+  /**
+   * The mode a write of that run is judged by now (`readOnly`: a read - they can differ once both
+   * `ask-all` and `read-only` were chosen). Undefined: no run of the agent's, going or waiting,
+   * has this id.
+   */
+  toolApprovalModeOf(runId: string, readOnly?: boolean): ToolApprovalMode | undefined
   /** The tool catalogue (host + MCP tools after filtering). */
   listTools(): ToolCatalogEntry[]
   /**
@@ -528,6 +569,17 @@ export interface AppToolCallOptions {
    * the grant across new agents. Absent: a set of this agent's.
    */
   remembered?: Set<string>
+  /**
+   * The run of the chat the app is shown in: while it goes or waits, the call is judged by that
+   * run's consent mode.
+   */
+  runId?: string | undefined
+  /**
+   * The mode of that chat, for when `runId` names no run. With neither, the call is judged by the
+   * agent's own mode: what was last chosen without `options`, tightened by whatever stricter was
+   * chosen since - never loosened by a choice made for one chat.
+   */
+  mode?: ToolApprovalMode | undefined
 }
 
 /**
@@ -792,7 +844,6 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       synthesizer: synthesizerModel,
       ...(tierModels ? { tiers: tierModels } : {}),
     },
-    approval: () => approval,
     skills: () => skills,
     mcpSkillSources: () => mcpSkillSources,
     createAgent,
@@ -821,7 +872,6 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
                 synthesizer: synthesizerModel,
                 ...(tierModels ? { tiers: tierModels } : {}),
               },
-              approval: () => approval,
               skills: () => skills,
               mcpSkillSources: () => mcpSkillSources,
               sandboxNotes: () => sandboxNotes,
@@ -987,6 +1037,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   }
   // A helper the model started shares the caller's consent state itself: one gate for the tree.
   const approval = seed?.approval ?? createApprovalState(config.toolApproval)
+  // Each run judges its calls in a mode of its own (a helper: in its caller's, `approval`).
+  const runApprovals = createRunApprovals(approval)
+  const assertApprovalMode = (mode: ToolApprovalMode): void => {
+    if (!TOOL_APPROVAL_MODES.includes(mode)) {
+      throw new Error(`unknown tool approval mode "${mode}" (${TOOL_APPROVAL_MODES.join(' | ')})`)
+    }
+  }
   // "Always allow" an MCP App was given (`approveAppToolCall`): apart from the model's.
   const appRemembered = new Set<string>()
   // MCP Apps asking the model (`sampleForApp`): the caps, and each app's rate (server + resource).
@@ -1090,6 +1147,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     given: RunOptions,
     track: RunTrack,
     port: RunControlPort | undefined,
+    consent: RunApproval | undefined,
   ): Promise<RunResult> => {
     let hold: SessionHold | undefined
     try {
@@ -1143,6 +1201,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       })
     }
     const opts: RunOptions = relay ? { ...given, signal: relay.signal } : given
+    // From here the run is one of those going: what a mode chosen now does to it is its own.
+    consent?.start(runId, opts.signal)
+    const runApproval = consent?.state ?? approval
+    // A run another one started (a helper, a subagent's) tells its tools the session of the run
+    // the HOST started, not its own.
+    const caller = seed?.caller ?? callerOf(given)
+    const toolSessionId = caller?.sessionId ?? sessionId
+    const runKey = caller?.runKey ?? {}
+    // One count of the questions MCP servers ask the user per run the HOST started: a helper's
+    // and a subagent's calls count on it too.
+    const elicitations = seed?.elicitations ?? caller?.elicitations ?? { count: 0 }
     // What the run's subagents run under: its callers' locks and its own.
     const sessionLocks: readonly string[] = hold
       ? [...sessionLocksOf(given), hold.name]
@@ -1277,6 +1346,16 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // The run's clock: its step limit and the time limits of its subagents are deadlines of it,
     // and it stops while a tool call of the run (or of a subagent below it) waits for a person.
     const clock = createWaitClock()
+    // A call waiting behind ANOTHER run's (`ToolRunContext.holdForTurn`) stops this run's clock
+    // and the clock of every run above it: those are waiting for this call.
+    const holdForTurn = (): (() => void) => {
+      const own = clock.pause()
+      const above = caller?.holdForTurn?.()
+      return () => {
+        own()
+        above?.()
+      }
+    }
     // How an MCP skill's text gets in: the agent's consent, the session's grants (a helper shares
     // its caller's approval state, and so the grants), this run's record, and the question - the
     // same gate as a tool call's, the run's clock stopped while a person decides.
@@ -1352,6 +1431,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             countCall,
             stepWrites: () => stepWrites,
             ...(opts.thinking !== undefined ? { thinking: opts.thinking } : {}),
+            approval: runApproval,
+            caller: { sessionId: toolSessionId, holdForTurn, runKey, elicitations },
           })
         : undefined
     const builtins: ToolSet = {}
@@ -1402,7 +1483,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const tools = wrapToolsForRun(
       { ...baseTools, ...builtins },
       {
-        approval,
+        approval: runApproval,
         builtins: builtinTools,
         emit,
         step: () => currentStep,
@@ -1414,10 +1495,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         control: port ?? seed?.control,
         ...(spawnRun ? { spawn: spawnRun } : {}),
         ...(seed ? { subagent: seed.subagent } : {}),
-        // One count of the questions asked of the user per run the HOST started: a helper
-        // counts on its caller's.
-        elicitations: seed?.elicitations ?? { count: 0 },
+        elicitations,
         runId,
+        sessionId: toolSessionId,
+        holdForTurn,
+        runKey,
         fetched,
         stepWrites: () => stepWrites,
         clock,
@@ -1947,7 +2029,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           untrustedSince,
           approve: (input) =>
             gateToolCall(
-              approval,
+              runApproval,
               { toolName: 'orchestrator.edit', input, readOnly: false },
               {
                 requested: (req) =>
@@ -1972,7 +2054,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           run: {
             ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
             runId,
-            elicitations: seed?.elicitations ?? { count: 0 },
+            elicitations,
             mcpSkills: mcpSkillsActing,
             ...(askChannel ? { askUser: askChannel } : {}),
             addUsage: (u: IUsage, phase?: UsagePhase) => bumpUsage(u, phase ?? 'subagent'),
@@ -2535,14 +2617,20 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
   const run = async (goal: string, opts: RunOptions = {}): Promise<RunResult> => {
     refuseServerOnlyRunOptions(opts)
+    if (opts.toolApprovalMode !== undefined) assertApprovalMode(opts.toolApprovalMode)
     // Before anything is spent: a hand-made object in place of createRunControl() is refused.
     const port = portOf(opts.control)
     const track: RunTrack = {}
+    // Its consent mode, from now: a mode chosen while it waits for its session counts. A helper
+    // has its caller's.
+    const consent = seed
+      ? undefined
+      : runApprovals.open(opts.toolApprovalMode, opts.runId ?? opts.resumeFromRunId, opts.signal)
     let stopped = false
     try {
       let result: RunResult
       try {
-        result = await runCore(goal, opts, track, port)
+        result = await runCore(goal, opts, track, port, consent)
       } catch (err) {
         // Unreachable by design (runCore reports its own failures), but a run with a checkpoint
         // must still be closed out, not left looking as if it is executing.
@@ -2557,6 +2645,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       stopped = result.stopped
       return result
     } finally {
+      consent?.end()
       // Its last write is done: the other tabs hear it is over, and the session is free - before
       // run() resolves, so the next run of the session finds it free.
       await track.end?.(stopped)
@@ -2617,16 +2706,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   return {
     run,
     compact,
-    setToolApprovalMode: (mode: ToolApprovalMode) => {
-      if (!TOOL_APPROVAL_MODES.includes(mode)) {
-        throw new Error(`unknown tool approval mode "${mode}" (${TOOL_APPROVAL_MODES.join(' | ')})`)
-      }
-      approval.mode = mode
+    setToolApprovalMode: (mode: ToolApprovalMode, options?: { runId?: string | undefined }) => {
+      assertApprovalMode(mode)
+      runApprovals.choose(mode, options)
       log.info(`tool approval mode → ${mode}`)
     },
     get toolApprovalMode() {
       return approval.mode
     },
+    toolApprovalModeOf: (runId: string, readOnly = false) => runApprovals.modeOf(runId, readOnly),
     listTools: () => catalog.map((e) => ({ ...e })),
     toolStrategy: strategy,
     get usage() {
@@ -2653,6 +2741,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const grants = options?.remembered instanceof Set ? options.remembered : appRemembered
       const readOnly = call.readOnly === true
       const key = appGrantKey(call)
+      if (options?.mode !== undefined) assertApprovalMode(options.mode)
+      // The mode of the run the app is shown beside, else the one named, else the agent's own.
+      const mode =
+        (options?.runId === undefined ? undefined : runApprovals.modeOf(options.runId, readOnly)) ??
+        options?.mode ??
+        runApprovals.ownMode(readOnly)
       // The agent's policy as it is ('autopilot' asks nothing, for an app too: the person's
       // choice), in the gate's one order (`decideToolPermission`): a rule - 'deny' refuses,
       // 'ask' asks every time -, then a refusal of the mode ('read-only' for a write), and only
@@ -2661,7 +2755,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const remembered = new Set<string>(grants.has(key) ? [call.tool] : [])
       await gateToolCall(
         {
-          mode: approval.mode,
+          mode,
           config: approval.config,
           timeoutMs: approval.timeoutMs,
           remembered,

@@ -193,7 +193,7 @@ Future<void> runAgentApp({
     // The microphone for a voice message and dictation through a provider: `record` on
     // every platform (Linux through PulseAudio's parecord).
     capture: pluginAudioCapture,
-    // Read aloud: the device's voices (the browser's speechSynthesis, flutter_tts, or
+    // Read aloud: the device's voices (the browser's speechSynthesis, dudko_agent_flutter_tts, or
     // speech-dispatcher's spd-say on Linux when it is installed) and a provider's voice
     // played through audioplayers.
     speechEngine: platformSpeechEngine(),

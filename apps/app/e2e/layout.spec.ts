@@ -59,25 +59,6 @@ const send = async (page: Page, text: string) => {
 /** A control is on the screen and nothing lies over its middle. */
 const reachable = async (target: Locator) => {
   await target.scrollIntoViewIfNeeded()
-  if (process.env.DEBUG_LAYOUT)
-    console.log(
-      await target.evaluate((el) => {
-        const r = (e: Element) => {
-          const b = e.getBoundingClientRect()
-          return `${e.className}: x${Math.round(b.left)}-${Math.round(b.right)} y${Math.round(b.top)}-${Math.round(b.bottom)}`
-        }
-        const b = el.getBoundingClientRect()
-        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
-        return [
-          innerWidth + 'x' + innerHeight,
-          r(el),
-          hit ? r(hit) : 'none',
-          r(document.querySelector('.awr-chat__body')!),
-          r(el.closest('.awr-question, .awr-approval')!),
-          document.querySelector('.awr-chat')!.className,
-        ].join(' | ')
-      }),
-    )
   return target.evaluate((el) => {
     const b = el.getBoundingClientRect()
     const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)

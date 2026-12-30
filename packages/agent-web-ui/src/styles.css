@@ -394,6 +394,8 @@
 .awr-chat--narrow
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
+  > .awr-find__swap
+  > .awr-find__list-view
   > .awr-panel__empty {
   padding: 8px 16px;
   font-size: 13px;
@@ -403,6 +405,8 @@
 .awr-chat--narrow
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
+  > .awr-find__swap
+  > .awr-find__list-view
   > :is(.awr-history__list, .awr-filelist) {
   flex: none;
   padding: 0 6px 12px;
@@ -410,7 +414,7 @@
 .awr-chat--narrow
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
-  :is(.awr-history__item, .awr-filelist__item) {
+  :is(.awr-history__item, .awr-filelist__item, .awr-find__item) {
   gap: 8px;
 }
 .awr-chat--narrow
@@ -449,7 +453,7 @@
 .awr-chat--narrow
   > :is(.awr-chat__sidebar, .awr-chat__files)
   :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
-  :is(.awr-history__item, .awr-filelist__item)
+  :is(.awr-history__item, .awr-filelist__item, .awr-find__item)
   .awr-iconbtn {
   width: 44px;
   height: 44px;
@@ -2387,6 +2391,271 @@
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* ── Search in the side panels ────────────────────────────────────────────── */
+.awr-find__field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 34px;
+  margin: 2px 10px 8px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--awr-bg) 55%, transparent);
+  color: var(--awr-muted);
+}
+.awr-find__field:focus-within {
+  border-color: var(--awr-focus, var(--awr-accent));
+  box-shadow: 0 0 0 1px var(--awr-focus, var(--awr-accent));
+  color: var(--awr-fg);
+}
+.awr-find__icon {
+  flex: none;
+}
+.awr-find__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  outline: none;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 13px;
+  appearance: none;
+}
+.awr-find__input::placeholder {
+  color: var(--awr-muted);
+}
+/* The field's own × clears it. */
+.awr-find__input::-webkit-search-cancel-button {
+  display: none;
+}
+/* The × keeps its place while unseen: the text never shifts when it shows. */
+.awr-find__clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0;
+  background: transparent;
+  color: var(--awr-muted);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+}
+.awr-find__field.has-value .awr-find__clear {
+  opacity: 1;
+  visibility: visible;
+}
+.awr-find__clear:hover {
+  color: var(--awr-fg);
+}
+.awr-find__clear:focus-visible {
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
+  outline-offset: -2px;
+}
+.awr-chat--narrow .awr-find__field {
+  height: 46px;
+  margin: 2px 12px 8px;
+}
+.awr-chat--narrow .awr-find__clear {
+  width: 44px;
+  height: 44px;
+}
+.awr-chat--narrow .awr-find__input {
+  font-size: 16px;
+}
+@media (pointer: coarse) {
+  .awr-find__field {
+    height: 46px;
+  }
+  .awr-find__clear {
+    width: 44px;
+    height: 44px;
+  }
+  /* 16px keeps iOS from zooming into the field on focus. */
+  .awr-find__input {
+    font-size: 16px;
+  }
+}
+/* Read out, not seen. */
+.awr-find__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The list and the results take each other's place: both in one cell while they cross-fade. */
+.awr-find__swap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.awr-find__swap > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.awr-find__swap > [hidden] {
+  display: none;
+}
+/* Positioned: the rows' places are read from it, a row that left is drawn in it while it fades. */
+.awr-find__found {
+  position: relative;
+  padding-bottom: 8px;
+}
+.awr-find__section {
+  padding: 8px 14px 4px;
+  font-size: 11px;
+  color: var(--awr-muted);
+}
+.awr-find__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.awr-find__item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+.awr-find__item:hover,
+.awr-find__item.is-active {
+  background: var(--awr-bg);
+}
+.awr-find__hit,
+.awr-find__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  border: 0;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.awr-find__hit {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+}
+.awr-find__hit:disabled {
+  cursor: default;
+}
+.awr-find__open {
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.awr-find__open > svg {
+  flex: none;
+}
+.awr-chat--narrow .awr-find__open,
+.awr-chat--narrow .awr-find__hit {
+  min-height: 44px;
+}
+.awr-find__title,
+.awr-find__snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.awr-find__title {
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+}
+/* A file's name, one line as in the tree (`CutName`) - or whole where there is a match to mark. */
+.awr-find__title.awr-find__title--file {
+  display: flex;
+  font-weight: 600;
+}
+.awr-find__title--file > .awr-filelist__path.awr-filelist__name {
+  flex: 1 1 auto;
+}
+.awr-find__snippet {
+  -webkit-line-clamp: 3;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--awr-muted);
+}
+.awr-find__meta {
+  font-size: 11px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+/* The name and the folder beside it - under it where they do not fit on one line. */
+.awr-find__place {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.awr-find__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.awr-find__place > .awr-filelist__path.awr-filelist__name {
+  flex: 1 1 8em;
+}
+.awr-find__folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+/* Found after the list was drawn (a file written meanwhile): under all of it, moving nothing. */
+.awr-find__rows.awr-find__rows--late {
+  margin: 8px 6px 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--awr-border);
+}
+@media (pointer: coarse) {
+  .awr-find__open,
+  .awr-find__hit {
+    min-height: 40px;
+  }
+}
+.awr-find__mark {
+  border-radius: 3px;
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--awr-accent) 38%, transparent);
+  /* Not the muted colour of the line it is in: on the mark that would be hard to read. */
+  color: var(--awr-fg);
+}
+@media (forced-colors: active) {
+  .awr-find__mark {
+    background: Mark;
+    color: MarkText;
+  }
+}
+.awr-find__status {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--awr-muted);
 }
 
 /* ── Touch screens and phones ─────────────────────────────────────────────── */
@@ -5727,6 +5996,8 @@ details:is(
   .awr-menu__item,
   .awr-history__item,
   .awr-filelist__item,
+  .awr-find__item,
+  .awr-find__field,
   .awr-frame__menuitem
 ) {
   transition:
@@ -5734,6 +6005,49 @@ details:is(
     border-color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
     color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
     box-shadow var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+
+/* The search: its × fades, the list and the results cross-fade. (The rows' own moves are made by
+ * script - `transform` and `opacity` with these same tokens.) */
+.awr-find__clear {
+  transition:
+    opacity var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
+    visibility var(--awr-motion-duration-fast, 150ms),
+    color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-find__swap > .is-entering {
+  animation: awr-fade-in var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+/* The same curve both ways: what leaves is nearly gone as what comes is nearly there - the two
+ * never add up to more than one, so their words hardly lie over each other. */
+.awr-find__swap > .is-closing {
+  pointer-events: none;
+  animation: awr-fade-out var(--awr-motion-duration-fast, 150ms)
+    var(--awr-motion-ease-out, ease-out) forwards;
+}
+/* A message a search found: marked, then the mark goes. */
+@keyframes awr-found {
+  0%,
+  55% {
+    background-color: color-mix(in srgb, var(--awr-accent) 22%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--awr-accent) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+[data-awr-message].is-found {
+  border-radius: var(--awr-radius-bubble);
+  animation: awr-found calc(var(--awr-motion-duration-slow, 320ms) * 7)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+/* Where nothing moves (every duration 0) the mark stands still until it is taken off. */
+[data-awr-message].is-found.is-still {
+  animation: none;
+  background-color: color-mix(in srgb, var(--awr-accent) 22%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--awr-accent) 22%, transparent);
 }
 
 /* ── The Orchestrator mode: the graph button under an answer ─────────────────── */

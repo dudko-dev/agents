@@ -9,6 +9,7 @@ import {
 } from '@dudko.dev/agent-web'
 import type { useCredentials } from '@dudko.dev/agent-web-react'
 import { MODELS } from './models'
+import { listedOpenaiSpeechModel } from './openai-speech'
 import { SEARCH_CREDENTIAL } from './settings'
 import { workspace } from './workspace'
 
@@ -85,14 +86,12 @@ export const readableFetch =
 export type MediaProvider = 'google' | 'openai'
 
 /**
- * The media models per provider. Google: speech was heard working from a page with a real key
- * (a WAV came back); its image models answer a free-tier key with a quota error (they need a
- * paid one). OpenAI's ids are the SDK's current ones; whether its media endpoints answer a
- * browser page directly has not been checked here.
+ * The media models per provider. Google's image models answer a free-tier key with a quota error
+ * (they need a paid one).
  */
 export const MEDIA_MODELS: Record<
   MediaProvider,
-  { label: string; credentialRef: string; image: string; speech: string; transcription: string }
+  { label: string; credentialRef: string; image: string; speech?: string; transcription: string }
 > = {
   google: {
     label: 'Google',
@@ -105,8 +104,8 @@ export const MEDIA_MODELS: Record<
     label: 'OpenAI',
     credentialRef: 'openai',
     image: 'gpt-image-1',
-    speech: 'gpt-4o-mini-tts',
-    transcription: 'gpt-4o-mini-transcribe',
+    // The speech model is the one the key's list has (`openai-speech.ts`).
+    transcription: 'gpt-transcribe',
   },
 }
 
@@ -115,6 +114,8 @@ export interface DemoMedia {
   config?: IMediaConfig
   /** Whose models are in use. */
   provider?: MediaProvider
+  /** The speech model in use; none: the provider has none, and there is no `generate_speech`. */
+  speech?: string
   /** Changes when the models do: a dependency of the agents. */
   key: string
 }
@@ -129,16 +130,20 @@ export const mediaProviderFor = (
   return order.find((p) => saved?.has(MEDIA_MODELS[p].credentialRef))
 }
 
-const buildMedia = async (provider: MediaProvider, apiKey: string): Promise<IMediaConfig> => {
+const buildMedia = async (
+  provider: MediaProvider,
+  apiKey: string,
+): Promise<{ config: IMediaConfig; speech?: string }> => {
   const ids = MEDIA_MODELS[provider]
   const fetch = readableFetch(`${ids.label} media`)
+  const speech = ids.speech ?? (await listedOpenaiSpeechModel(apiKey, fetch))
   const models =
     provider === 'google'
       ? await import('@ai-sdk/google').then(({ createGoogleGenerativeAI }) => {
           const google = createGoogleGenerativeAI({ apiKey, fetch })
           return {
             imageModel: google.image(ids.image),
-            speechModel: google.speech(ids.speech),
+            ...(speech ? { speechModel: google.speech(speech) } : {}),
             transcriptionModel: google.transcription(ids.transcription),
           }
         })
@@ -146,12 +151,12 @@ const buildMedia = async (provider: MediaProvider, apiKey: string): Promise<IMed
           const openai = createOpenAI({ apiKey, fetch })
           return {
             imageModel: openai.image(ids.image),
-            speechModel: openai.speech(ids.speech),
+            ...(speech ? { speechModel: openai.speech(speech) } : {}),
             transcriptionModel: openai.transcription(ids.transcription),
           }
         })
   // Generated files go to the demo's workspace (/media), never to the language model.
-  return { ...models, files: workspace }
+  return { config: { ...models, files: workspace }, speech }
 }
 
 /**
@@ -165,7 +170,9 @@ export const useDemoMedia = (
   saved: ReadonlySet<string> | undefined,
 ): DemoMedia => {
   const provider = enabled ? mediaProviderFor(preferred, saved) : undefined
-  const [built, setBuilt] = useState<{ config: IMediaConfig; key: string } | undefined>(undefined)
+  const [built, setBuilt] = useState<
+    { config: IMediaConfig; speech?: string; key: string } | undefined
+  >(undefined)
   useEffect(() => {
     if (!provider) {
       setBuilt(undefined)
@@ -175,9 +182,9 @@ export const useDemoMedia = (
     credentials.store
       .getApiKey(MEDIA_MODELS[provider].credentialRef)
       .then(async (apiKey) => {
-        const config = apiKey ? await buildMedia(provider, apiKey) : undefined
+        const media = apiKey ? await buildMedia(provider, apiKey) : undefined
         if (active) {
-          setBuilt(config ? { config, key: `${provider}#${credentials.version}` } : undefined)
+          setBuilt(media ? { ...media, key: `${provider}#${credentials.version}` } : undefined)
         }
       })
       .catch(() => {
@@ -188,7 +195,10 @@ export const useDemoMedia = (
     }
   }, [provider, credentials.store, credentials.version])
   return useMemo(
-    () => (built && provider ? { config: built.config, provider, key: built.key } : { key: '' }),
+    () =>
+      built && provider
+        ? { config: built.config, speech: built.speech, provider, key: built.key }
+        : { key: '' },
     [built, provider],
   )
 }

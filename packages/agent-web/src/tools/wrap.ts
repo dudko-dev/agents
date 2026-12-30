@@ -4,6 +4,7 @@ import type { RunControlPort } from '../agent/control.js'
 import type { AgentEvent, UsagePhase } from '../events.js'
 import { ToolBudgetError } from '../limits.js'
 import {
+  approvalModeOf,
   approvalSummaryOf,
   consentEveryTimeOf,
   decideToolPermission,
@@ -57,6 +58,12 @@ export interface ToolRunContext {
   control?: RunControlPort
   /** The run's id (for provenance). */
   runId?: string
+  /**
+   * The session (chat) the call belongs to: the one of the run the host started, for a helper's
+   * and a subagent's tools too. With several runs at once this is how a tool knows whose "the
+   * current chat" is.
+   */
+  sessionId?: string
   /** Pages web_fetch read in this run (origin + path), kept as provenance for any lesson the run writes. */
   fetched?: string[]
   /** Internal - what the built-in `spawn_subagent` tool reads of the run (`subagents.dynamic`). */
@@ -78,6 +85,14 @@ export interface ToolRunContext {
    * something on the run's behalf (the consent gate, an MCP question) pauses it for the wait.
    */
   clock?: IWaitClock
+  /**
+   * Internal - stop the run's clock, and its callers', while a call of the run waits behind
+   * ANOTHER run's call on a connection that takes one at a time (an MCP server's, with
+   * elicitation on). The wait is not the run's to shorten: the other may be asking a person.
+   */
+  holdForTurn?: () => () => void
+  /** Internal - which of the runs the host started the call belongs to (`RunCaller.runKey`). */
+  runKey?: object
   /**
    * Internal - the skills of MCP servers the run acts on, its callers' included: a call of a
    * tool that runs code is asked while there is one (`decideToolPermission`). A helper the model
@@ -163,6 +178,11 @@ export interface WrapToolsOptions {
   /** The run's control, handed to tools through their run context. */
   control?: RunControlPort
   runId?: string
+  /** The session its calls belong to (`ToolRunContext.sessionId`). */
+  sessionId?: string
+  /** See `ToolRunContext.holdForTurn`. */
+  holdForTurn?: () => () => void
+  runKey?: object
   /** Shared with every call of the run, so a lesson can name what the run read. */
   fetched?: string[]
   /**
@@ -235,7 +255,7 @@ const consented =
     const permission = decideToolPermission({
       toolName: name,
       readOnly,
-      mode: o.approval.mode,
+      mode: approvalModeOf(o.approval, readOnly),
       rules: o.approval.config.rules,
       remembered: o.approval.remembered,
       everyTime: true,
@@ -418,11 +438,14 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               gate(toolName, toolInput, ro, undefined, undefined, undefined, summarize),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
+            ...(o.sessionId !== undefined ? { sessionId: o.sessionId } : {}),
             ...(o.fetched ? { fetched: o.fetched } : {}),
             ...(o.spawn ? { spawn: o.spawn } : {}),
             ...(o.subagent ? { subagent: o.subagent } : {}),
             ...(o.elicitations ? { elicitations: o.elicitations } : {}),
             ...(o.clock ? { clock: o.clock } : {}),
+            ...(o.holdForTurn ? { holdForTurn: o.holdForTurn } : {}),
+            ...(o.runKey ? { runKey: o.runKey } : {}),
             ...(o.mcpSkills ? { mcpSkills: o.mcpSkills } : {}),
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
@@ -447,7 +470,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         const permission = decideToolPermission({
           toolName: name,
           readOnly,
-          mode: o.approval.mode,
+          mode: approvalModeOf(o.approval, readOnly),
           rules: o.approval.config.rules,
           remembered: o.approval.remembered,
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),

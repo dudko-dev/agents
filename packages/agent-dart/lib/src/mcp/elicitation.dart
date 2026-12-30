@@ -861,6 +861,10 @@ class McpElicitationCallInfo {
     this.subagent,
     this.run,
     this.pause,
+    this.runKey,
+    this.sessionId,
+    this.holdForTurn,
+    this.onWait,
   });
 
   /// The tool's name as the model called it.
@@ -876,7 +880,25 @@ class McpElicitationCallInfo {
   /// The run's counter; absent outside a run (the call counts alone).
   final ({int Function() get, void Function() add})? run;
   final void Function() Function()? pause;
+
+  /// Which run the host started this call belongs to (its helpers' and subagents' calls
+  /// included); null for a call of no run (an app's).
+  final Object? runKey;
+
+  /// That run's session, told to the runs that wait for it.
+  final String? sessionId;
+
+  /// [pause] for the time the call waits for its turn behind a call of ANOTHER run: that wait is
+  /// as long as the other call, and as a question it may be asking a person.
+  final void Function() Function()? holdForTurn;
+
+  /// A wait behind another run's call began ([id] names this wait; [holderSessionId] is that
+  /// run's session, none for a call of no run). Returns what says it is over.
+  final void Function() Function(String id, String? holderSessionId)? onWait;
 }
+
+/// Waits said so far: each one's id, unlike every other on any connection.
+int _waits = 0;
 
 Future<void> _sleep(int ms, AbortSignal? signal) =>
     raceAbort(Future<void>.delayed(Duration(milliseconds: ms)), signal);
@@ -893,14 +915,48 @@ class McpElicitationSession {
   McpElicitationCall? _current;
   Future<void> _tail = Future.value();
 
+  /// Whose call has the turn. Null: free. A call of no run has a key of its own.
+  ({Object key, String? sessionId})? _holder;
+
+  /// The calls waiting for their turn, told when it changes hands.
+  final Set<void Function()> _waiting = {};
+
   Map<String, Object?> get capability => mcpElicitationCapability(deps.options);
 
-  Future<void Function()> _acquire(AbortSignal? signal) async {
+  Future<void Function()> _acquire(McpElicitationCallInfo info) async {
     final before = _tail;
     final release = Completer<void>();
     _tail = release.future;
+    // While another run's call has the turn, the waiting one's step limit does not run, and it
+    // says what it waits for. Behind a call of its own run it runs as ever. A call of no run (an
+    // app's) is nobody else's: to every other it is another run's.
+    final key = info.runKey ?? Object();
+    void Function()? resume;
+    ({Object key, void Function()? over})? behind;
+    void end() {
+      behind?.over?.call();
+      behind = null;
+      resume?.call();
+      resume = null;
+    }
+
+    void follow() {
+      final holder = _holder;
+      if (holder == null || identical(holder.key, key)) {
+        end();
+        return;
+      }
+      resume ??= info.holdForTurn?.call();
+      if (identical(behind?.key, holder.key)) return;
+      behind?.over?.call();
+      _waits += 1;
+      behind = (key: holder.key, over: info.onWait?.call('mcp-wait-$_waits', holder.sessionId));
+    }
+
+    _waiting.add(follow);
+    follow();
     try {
-      await raceAbort(before, signal);
+      await raceAbort(before, info.signal);
     } catch (_) {
       unawaited(
         before.then((_) {
@@ -908,8 +964,16 @@ class McpElicitationSession {
         }),
       );
       rethrow;
+    } finally {
+      _waiting.remove(follow);
+      end();
+    }
+    _holder = (key: key, sessionId: info.sessionId);
+    for (final other in List.of(_waiting)) {
+      other();
     }
     return () {
+      _holder = null;
       if (!release.isCompleted) release.complete();
     };
   }
@@ -955,7 +1019,7 @@ class McpElicitationSession {
     McpElicitationCallInfo info,
     Future<Map<String, Object?>> Function(McpToolCallLeg leg) send,
   ) async {
-    final release = await _acquire(info.signal);
+    final release = await _acquire(info);
     final controller = AbortController();
     final removeOuter = info.signal?.addListener(() => controller.abort(_abortReason(info.signal)));
     var left = mcpToolCallTimeoutMs;

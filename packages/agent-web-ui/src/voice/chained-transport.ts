@@ -1,0 +1,500 @@
+import type { VoiceSource } from './approvals.js'
+import {
+  createEndpointer,
+  lagOf,
+  type EndpointerOptions,
+  type VoiceActivityDetector,
+  type VoiceFrame,
+} from './endpointer.js'
+import type { TranscribeAudio } from './recognizer.js'
+import { MicError, startRecording, type RecordedAudio, type Recording } from './record.js'
+import { createSentenceSegmenter } from './sentences.js'
+import { languageOfText, speakableText } from './speak.js'
+import {
+  BARGE_IN_MS,
+  createSpeechQueue,
+  type EnqueueOptions,
+  type SpeechItem,
+  type SpeechQueueOptions,
+} from './speech-queue.js'
+import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
+
+/** One microphone (or a call's sound) the transport listens to. */
+export interface VoiceInput {
+  /**
+   * Whose voice comes through it. Only the owner stops the agent and answers a request for
+   * approval. `'owner'` when it is the only input; with several, each must say.
+   */
+  source?: VoiceSource
+  detector: VoiceActivityDetector
+  /**
+   * Start recording it (default: the device's microphone, asked for once). It is recorded while
+   * the session listens; only an utterance's recording goes to `transcribe`, with a few seconds
+   * of quiet before it at most, the rest is thrown away. Called every two seconds, and two run
+   * side by side for a moment: hand out clones of ONE stream, and let that stream go in the
+   * detector's `stop`.
+   */
+  record?: () => Promise<Recording>
+}
+
+export interface ChainedTransportOptions extends Pick<
+  SpeechQueueOptions,
+  'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs'
+> {
+  inputs: VoiceInput | readonly VoiceInput[]
+  /** The speech-to-text call. */
+  transcribe: TranscribeAudio
+  /**
+   * The answer to an utterance, as it is written. Yield nothing to stay silent (somebody else in
+   * a call was speaking). `signal` is aborted when the answer is stopped.
+   */
+  respond: (
+    text: string,
+    context: { source: VoiceSource; signal: AbortSignal },
+  ) => AsyncIterable<string>
+  /** The person's language (BCP-47): a hint for recognition, and the voice for texts in its script. */
+  lang?: string
+  /** When an utterance ends. */
+  endpointer?: EndpointerOptions
+  /** A monotonic clock in ms (default `performance.now`; tests). */
+  now?: () => number
+}
+
+/** In quiet a new recording is started this often: how much of it an utterance can bring along. */
+const RENEW_MS = 2000
+/**
+ * A recording has the beginning of an utterance only when it ran this long before the utterance was
+ * noticed; with less, words may be missing. A detector may be 300 ms late without saying so
+ * (`lagMs`), and a recorder captures a moment after it says that it runs.
+ */
+const ONSET_MS = 300 + 50
+
+interface Take {
+  recording: Promise<Recording>
+  /** When it was asked for: it holds nothing older. */
+  asked: number
+  /** When it ran. */
+  from?: number
+}
+
+/** The device's microphone as `record`: one stream, a clone of it for every recording. */
+const microphone = () => {
+  let stream: Promise<MediaStream> | undefined
+  const open = async () => {
+    const media = globalThis.navigator?.mediaDevices
+    if (!media?.getUserMedia) throw new MicError('unsupported')
+    return media.getUserMedia({ audio: { echoCancellation: true } })
+  }
+  return {
+    record: () => startRecording({ getUserMedia: async () => (await (stream ??= open())).clone() }),
+    close: () =>
+      void stream?.then(
+        (s) => s.getTracks().forEach((t) => t.stop()),
+        () => {},
+      ),
+  }
+}
+
+interface Turn {
+  id: string
+  text: string
+  items: SpeechItem[]
+  controller: AbortController
+  over: boolean
+}
+
+/**
+ * The transport made of separate calls: the recording of an utterance -> `transcribe` ->
+ * `respond` -> its sentences -> `synthesize` (or a browser voice, `speak`). Works with any
+ * provider of each; the answer starts after its first sentence, not after its last.
+ */
+export const createChainedTransport = (options: ChainedTransportOptions): VoiceTransport => {
+  const inputs = [options.inputs].flat() as VoiceInput[]
+  // Nobody is taken for the owner by an omission.
+  if (inputs.length > 1 && inputs.some((i) => i.source !== 'owner' && i.source !== 'other'))
+    throw new TypeError('createChainedTransport: with several inputs each needs its source')
+  const now = options.now ?? (() => performance.now())
+  const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
+  let session: ReturnType<typeof listen> | undefined
+
+  const listen = (handlers: VoiceTransportHandlers, echoGuardMs: number) => {
+    const closing = new AbortController()
+    const lang = options.lang ?? ''
+    /** Utterances under way, of anybody. */
+    const talking = new Set<string>()
+    let ids = 0
+    let held = false
+    let turn: Turn | undefined
+    /** Utterances of others waiting for their answer. */
+    const waiting: { text: string; source: VoiceSource }[] = []
+    const closed = () => closing.signal.aborted
+
+    const queue = createSpeechQueue({
+      ...options,
+      canStart: ({ urgent }) => !closed() && talking.size === 0 && (urgent || !held),
+      onSpeaking: (speaking) => {
+        handlers.onAgentSpeech(speaking)
+        // What the microphones hear of it must not be in the recording of a later utterance.
+        if (!speaking) for (const channel of channels) channel.forget(now() + echoGuardMs)
+      },
+      onBargeIn: () => {
+        for (const channel of channels) channel.bargedIn()
+        stopTurn()
+        handlers.onBargeIn()
+      },
+      onFailed: (item, err) => {
+        if (turn?.items.includes(item)) stopTurn(err)
+        else handlers.onError(err, { fatal: false })
+      },
+    })
+
+    const optionsOf = (text: string): EnqueueOptions => ({
+      speech: speakableText(text),
+      lang: languageOfText(text, [options.lang]),
+    })
+
+    // ── answers ──
+
+    const endTurn = (t: Turn, interrupted: boolean, error?: unknown) => {
+      if (t.over) return
+      t.over = true
+      if (turn === t) turn = undefined
+      t.controller.abort()
+      queue.remove(...t.items)
+      let spoken = ''
+      for (const item of t.items) {
+        spoken += item.heard
+        if (item.status !== 'spoken') break
+      }
+      handlers.onTurnEnd({
+        id: t.id,
+        text: t.text,
+        spoken,
+        interrupted,
+        ...(error === undefined ? {} : { error }),
+      })
+    }
+    const stopTurn = (error?: unknown) => {
+      if (!turn) return
+      endTurn(turn, true, error)
+      nextTurn()
+    }
+    const nextTurn = () => {
+      if (turn || closed()) return
+      const utterance = waiting.shift()
+      if (utterance) void runTurn(utterance)
+    }
+
+    const runTurn = async (utterance: { text: string; source: VoiceSource }) => {
+      const t: Turn = {
+        id: `turn-${++ids}`,
+        text: '',
+        items: [],
+        controller: new AbortController(),
+        over: false,
+      }
+      turn = t
+      handlers.onTurnStart(t.id)
+      const segmenter = createSentenceSegmenter()
+      const say = (sentences: string[]) => {
+        for (const s of sentences) if (!t.over) t.items.push(queue.enqueue(s, optionsOf(s)))
+      }
+      const { signal } = t.controller
+      const stopped = new Promise<undefined>((resolve) =>
+        signal.addEventListener('abort', () => resolve(undefined), { once: true }),
+      )
+      try {
+        const answer = options
+          .respond(utterance.text, { source: utterance.source, signal })
+          [Symbol.asyncIterator]()
+        for (;;) {
+          const pending = answer.next()
+          pending.catch(() => {})
+          const chunk = await Promise.race([pending, stopped])
+          if (t.over || !chunk) {
+            // An answer that does not hear its signal is told, not waited for.
+            void answer.return?.().catch(() => {})
+            return
+          }
+          if (chunk.done) break
+          t.text += chunk.value
+          say(segmenter.push(chunk.value))
+        }
+        say(segmenter.flush())
+      } catch (err) {
+        endTurn(t, true, err)
+        return nextTurn()
+      }
+      await Promise.race([Promise.all(t.items.map((i) => i.done)), stopped])
+      endTurn(t, false)
+      nextTurn()
+    }
+
+    // ── listening ──
+
+    const channelOf = (input: VoiceInput) => {
+      // The only input may leave it out: then it is the owner's.
+      const source: VoiceSource = (input.source ?? 'owner') === 'owner' ? 'owner' : 'other'
+      const mic = input.record ? undefined : microphone()
+      const record = input.record ?? mic!.record
+      const endpointer = createEndpointer(options.endpointer)
+      /** What runs now, the oldest first: in quiet two for a moment, so that none begins too late. */
+      let takes: Take[] = []
+      /** The recordings of utterances that ended, until they have stopped: `close` lets them go. */
+      const stopping = new Set<Take>()
+      let opened = false
+      /** When the speech heard now began, as far as is known. */
+      let began = 0
+      /** Sound before this must not be read with an utterance that began after it. */
+      let clean = -Infinity
+      let utterance:
+        | { id: string; at: number; take?: Take; over: boolean; turn?: Turn; bargedIn: boolean }
+        | undefined
+      /** Recognition in order: the second utterance never answers before the first. */
+      let reading: Promise<void> = Promise.resolve()
+
+      const drop = (dropped: readonly (Take | undefined)[]) => {
+        takes = takes.filter((t) => !dropped.includes(t))
+        for (const take of dropped)
+          void take?.recording.then(
+            (r) => r.cancel(),
+            () => {},
+          )
+      }
+      const start = () => {
+        const take: Take = { recording: record(), asked: now() }
+        takes.push(take)
+        take.recording.then(
+          () => {
+            take.from = now()
+          },
+          (err) => {
+            // While it opens, `open` rejects with it.
+            if (opened && !closed()) handlers.onError(err, { fatal: true })
+          },
+        )
+      }
+
+      /** In quiet: keep a recording that has whatever begins `at` or later, and little before. */
+      const roll = (at: number) => {
+        const last = takes.at(-1)
+        const time = now()
+        if (!last || time - last.asked >= RENEW_MS || (time >= clean && last.asked < clean)) start()
+        const enough = [...takes]
+          .reverse()
+          .find((t) => t.from !== undefined && t.from <= at - ONSET_MS)
+        if (enough) drop(takes.slice(0, takes.indexOf(enough)))
+      }
+
+      /** The recording for an utterance that began at `at`. */
+      const takeFor = (at: number): Take | undefined => {
+        // One that began after `clean` gets a recording with nothing older - or none.
+        // (A millisecond more: the session reads its clock a moment after this one.)
+        const allowed = at + 1 >= clean ? takes.filter((t) => t.asked >= clean) : takes
+        return (
+          [...allowed].reverse().find((t) => t.from !== undefined && t.from <= at - ONSET_MS) ??
+          allowed[0]
+        )
+      }
+
+      const read = async (
+        id: string,
+        audio: Promise<RecordedAudio> | undefined,
+        clipped: boolean,
+      ) => {
+        let text = ''
+        let incomplete = clipped || !audio
+        try {
+          const recorded = await audio
+          if (recorded && !closed() && recorded.blob.size > 0)
+            text = (await options.transcribe(recorded, { lang, signal: closing.signal })).trim()
+        } catch (err) {
+          if (!closed()) handlers.onError(err, { fatal: false })
+          text = ''
+          incomplete = true
+        }
+        if (!closed()) handlers.onTranscript(id, text, { incomplete })
+      }
+
+      const begin = (agoMs: number) => {
+        const at = Math.min(began, now() - agoMs)
+        const take = takeFor(at)
+        drop(takes.filter((t) => t !== take))
+        utterance = {
+          id: `utterance-${++ids}`,
+          at,
+          take,
+          // Others in a call are not the agent's echo: they are always heard.
+          over: source === 'owner' && queue.interruptible,
+          turn,
+          bargedIn: false,
+        }
+        talking.add(utterance.id)
+        handlers.onUtteranceStart({ id: utterance.id, source, agoMs: now() - at })
+      }
+
+      const finish = (durationMs: number) => {
+        const { id, at, take, over, turn: under, bargedIn } = utterance!
+        // Said under the agent's voice and too short to stop it - its echo, an "uh-huh": not a
+        // question, also when the sentence it was said under has ended since. Not so when it did
+        // stop the agent, went on for long, or the answer is over.
+        const goesOn = under ? turn === under : queue.pending
+        const ignored =
+          over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
+        // The recording began after the words did, or too close to tell.
+        const clipped = take?.from === undefined || take.from > at - ONSET_MS
+        utterance = undefined
+        talking.delete(id)
+        start()
+        // Stopped now, not when its turn to be recognized comes: it must not hear the next one.
+        const audio =
+          ignored || !take
+            ? undefined
+            : take.recording.then((r) => {
+                if (!closed()) return r.stop()
+                r.cancel()
+                throw new MicError('failed', 'cancelled')
+              })
+        if (audio) {
+          takes = takes.filter((t) => t !== take)
+          stopping.add(take!)
+          const stopped = () => void stopping.delete(take!)
+          audio.then(stopped, stopped)
+        } else drop([take])
+        handlers.onUtteranceEnd(id)
+        if (ignored) handlers.onTranscript(id, '')
+        else reading = reading.then(() => read(id, audio, clipped))
+        queue.kick()
+      }
+
+      const push = (frame: VoiceFrame) => {
+        if (closed()) return
+        if (source === 'owner') queue.hear(frame)
+        // When the frame was heard, not when it came.
+        const end = now() - lagOf(frame)
+        if (endpointer.state === 'quiet') began = end - (frame.ms > 0 ? frame.ms : 0)
+        const event = endpointer.push(frame)
+        if (event?.type === 'start') begin(event.agoMs)
+        else if (event?.type === 'end') finish(event.durationMs)
+        else {
+          // Too short to be an utterance; it must not be read with the next one.
+          if (event?.type === 'discard') clean = Math.max(clean, end)
+          if (endpointer.state === 'quiet') roll(end)
+        }
+      }
+
+      return {
+        /** Nothing heard before `until` may be read with an utterance that begins after it. */
+        forget(until: number) {
+          clean = Math.max(clean, until)
+        },
+        bargedIn() {
+          if (utterance) utterance.bargedIn = true
+        },
+        async open() {
+          start()
+          await Promise.all([
+            takes[0].recording,
+            input.detector.start(push, (err) => {
+              if (!closed()) handlers.onError(err, { fatal: true })
+            }),
+          ])
+          opened = true
+        },
+        close() {
+          input.detector.stop()
+          drop([...takes, ...stopping])
+          mic?.close()
+        },
+      }
+    }
+    const channels = inputs.map(channelOf)
+
+    const spokenOf = (items: SpeechItem[]): SpokenText => ({
+      completed: items.length > 0 && items.every((i) => i.status === 'spoken'),
+      spoken: items.map((i) => i.heard).join(''),
+    })
+
+    return {
+      async open() {
+        // At once, while the tap still counts.
+        queue.unlock()
+        await Promise.all(channels.map((c) => c.open()))
+      },
+      close() {
+        if (closed()) return
+        closing.abort()
+        if (turn) endTurn(turn, true)
+        queue.dispose()
+        for (const channel of channels) channel.close()
+      },
+      respond(utterance: { text: string; source: VoiceSource }) {
+        if (closed()) return
+        if (utterance.source === 'owner') {
+          if (turn) endTurn(turn, true)
+          waiting.unshift(utterance)
+        } else waiting.push(utterance)
+        nextTurn()
+      },
+      async say(text: string) {
+        const segmenter = createSentenceSegmenter()
+        const items = [...segmenter.push(text), ...segmenter.flush()].map((s) =>
+          queue.enqueue(s, optionsOf(s)),
+        )
+        await Promise.all(items.map((i) => i.done))
+        return spokenOf(items)
+      },
+      async ask(text: string, { signal, onStart }: { signal: AbortSignal; onStart: () => void }) {
+        // The text as it is, not `speakableText`: a question must not lose a word of its action.
+        const item = queue.enqueue(text, {
+          lang: languageOfText(text, [options.lang]),
+          urgent: true,
+          interruptible: false,
+          onStart,
+        })
+        const stop = () => queue.remove(item)
+        if (signal.aborted) stop()
+        else signal.addEventListener('abort', stop, { once: true })
+        await item.done
+        signal.removeEventListener('abort', stop)
+        return spokenOf([item])
+      },
+      hold(on: boolean) {
+        held = on
+        queue.kick()
+      },
+      interrupt() {
+        waiting.length = 0
+        stopTurn()
+        queue.interrupt()
+      },
+    }
+  }
+
+  const running = () => {
+    if (!session) throw new Error('The voice transport is not open')
+    return session
+  }
+  return {
+    async open(handlers, { echoGuardMs }) {
+      if (session) throw new Error('The voice transport is already open')
+      const mine = (session = listen(handlers, echoGuardMs))
+      try {
+        await mine.open()
+      } catch (err) {
+        mine.close()
+        if (session === mine) session = undefined
+        throw err
+      }
+    },
+    close() {
+      session?.close()
+      session = undefined
+    },
+    respond: (utterance) => running().respond(utterance),
+    say: (text) => running().say(text),
+    ask: (text, context) => running().ask(text, context),
+    hold: (on) => session?.hold(on),
+    interrupt: () => session?.interrupt(),
+  }
+}

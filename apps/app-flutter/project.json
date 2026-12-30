@@ -7,6 +7,7 @@
   "implicitDependencies": [
     "agent-flutter",
     "agent-flutter-llamadart",
+    "agent-flutter-tts",
     "agent-dart",
     "agent-store-dart",
     "agent-store-sqlite-dart",

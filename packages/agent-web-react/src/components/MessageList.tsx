@@ -926,12 +926,19 @@ export const MessageList = ({
           const node = (
             <div
               key={m.id}
+              data-awr-message={m.id}
               className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}${m.interrupted ? ' awr-msg--interrupted' : ''}${entering.has(m.id) ? ' awr-msg--enter' : ''}`}
             >
               {column}
             </div>
           )
-          return renderMessage ? <div key={m.id}>{renderMessage(m, node)}</div> : node
+          return renderMessage ? (
+            <div key={m.id} data-awr-message={m.id}>
+              {renderMessage(m, node)}
+            </div>
+          ) : (
+            node
+          )
         })}
       </div>
     </TranscriptContext>
