@@ -47,43 +47,92 @@ const plain = (value: unknown): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** What is left out is said to be: an ellipsis is not heard, and a yes would cover it. */
-const clip = (text: string, max: number): string =>
-  text.length <= max ? text : `${Array.from(text).slice(0, max).join('')} and more, on the screen`
-
-const argumentsOf = (input: unknown): string => {
-  if (input === undefined || input === null) return ''
-  if (typeof input !== 'object' || Array.isArray(input)) return plain(input)
-  return Object.entries(input)
-    .map(([key, value]) => `${plain(key)} ${clip(plain(value), VALUE_CHARS)}`)
-    .join(', ')
+/** What a call is said with: a host gives its own to say one in the person's language. */
+export interface VoiceCallPhrases {
+  skill: (name: string, server: string) => string
+  /** A change of a setting; `from` and `to` where they are known. */
+  setting: (label: string, from: string | undefined, to: string | undefined) => string
+  action: (label: string) => string
+  /** The address a change is made at. */
+  address: (url: string) => string
+  /** A tool; `server` for a tool of one. What it is given follows after a colon. */
+  tool: (tool: string, server: string | undefined) => string
+  /** Said where a long value is cut: what is left out is on the screen. */
+  more: string
+  on: string
+  off: string
+  /**
+   * Tools the host says whole, by name: `args` are the call's text arguments, cleaned and cut as
+   * they are said. `undefined`: said as any tool.
+   */
+  tools?: Readonly<Record<string, (args: Readonly<Record<string, string>>) => string | undefined>>
 }
 
-const settingOf = (side: { value: string | number | boolean; text?: string }): string =>
-  side.text ?? (typeof side.value === 'boolean' ? (side.value ? 'on' : 'off') : String(side.value))
+const ENGLISH: VoiceCallPhrases = {
+  skill: (name, server) => `read the skill "${name}" of the server ${server}`,
+  setting: (label, from, to) =>
+    `change the setting "${label}"${from ? ` from ${from}` : ''}${to ? ` to ${to}` : ''}`,
+  action: (label) => `do "${label}"`,
+  address: (url) => `at ${url}`,
+  tool: (tool, server) => `use ${tool}${server ? ` of ${server}` : ''}`,
+  more: 'and more, on the screen',
+  on: 'on',
+  off: 'off',
+}
 
-const describe = (call: ApprovalView): string => {
-  if (call.skill)
-    return `read the skill "${plain(call.skill.name)}" of the server ${plain(call.skill.server)}`
-  const { change } = call
-  if (change) {
-    const label = plain(change.label)
-    const note = change.note ? `. ${plain(change.note)}` : ''
-    if (change.kind === 'setting') {
-      const from = change.from ? ` from ${plain(settingOf(change.from))}` : ''
-      const to = change.to ? ` to ${plain(settingOf(change.to))}` : ''
-      return `change the setting "${label}"${from}${to}${note}`
-    }
-    const lines = (change.lines ?? []).map((l) => `, ${plain(l.label)} ${plain(l.value)}`).join('')
-    const url = change.url ? `, at ${plain(change.url)}` : ''
-    return `do "${label}"${lines}${url}${note}`
+/**
+ * What a call would do, in words that are said aloud: one line per value, without the characters
+ * that hide or reorder text, and a long one cut and said to be.
+ */
+export const describeVoiceCall = (phrases: VoiceCallPhrases = ENGLISH) => {
+  /** What is left out is said to be: an ellipsis is not heard, and a yes would cover it. */
+  const clip = (text: string, max: number): string =>
+    text.length <= max ? text : `${Array.from(text).slice(0, max).join('')} ${phrases.more}`
+
+  const argumentsOf = (input: unknown): string => {
+    if (input === undefined || input === null) return ''
+    if (typeof input !== 'object' || Array.isArray(input)) return plain(input)
+    return Object.entries(input)
+      .map(([key, value]) => `${plain(key)} ${clip(plain(value), VALUE_CHARS)}`)
+      .join(', ')
   }
-  // "server__tool" is the tool "tool" of the server "server".
-  const at = call.name.indexOf('__')
-  const tool = (at > 0 ? call.name.slice(at + 2) : call.name).replace(/_+/g, ' ')
-  const server = at > 0 ? ` of ${call.name.slice(0, at)}` : ''
-  const what = plain(call.summary ?? '') || argumentsOf(call.input)
-  return `use ${plain(tool + server)}${what ? `: ${clip(what, CALL_CHARS)}` : ''}`
+
+  const settingOf = (side?: { value: string | number | boolean; text?: string }) =>
+    side &&
+    plain(
+      side.text ??
+        (typeof side.value === 'boolean' ? phrases[side.value ? 'on' : 'off'] : side.value),
+    )
+
+  return (call: ApprovalView): string => {
+    if (call.skill) return phrases.skill(plain(call.skill.name), plain(call.skill.server))
+    const { change } = call
+    if (change) {
+      const label = plain(change.label)
+      const note = change.note ? `. ${plain(change.note)}` : ''
+      if (change.kind === 'setting')
+        return `${phrases.setting(label, settingOf(change.from), settingOf(change.to))}${note}`
+      const lines = (change.lines ?? [])
+        .map((l) => `, ${plain(l.label)} ${plain(l.value)}`)
+        .join('')
+      const url = change.url ? `, ${phrases.address(plain(change.url))}` : ''
+      return `${phrases.action(label)}${lines}${url}${note}`
+    }
+    const own = phrases.tools && Object.hasOwn(phrases.tools, call.name) && phrases.tools[call.name]
+    if (own && call.input && typeof call.input === 'object' && !Array.isArray(call.input)) {
+      const args: Record<string, string> = {}
+      for (const [key, value] of Object.entries(call.input))
+        if (typeof value === 'string') args[key] = clip(plain(value), CALL_CHARS)
+      const said = own(args)
+      if (said) return said
+    }
+    // "server__tool" is the tool "tool" of the server "server".
+    const at = call.name.indexOf('__')
+    const tool = (at > 0 ? call.name.slice(at + 2) : call.name).replace(/_+/g, ' ')
+    const server = at > 0 ? plain(call.name.slice(0, at)) : undefined
+    const what = plain(call.summary ?? '') || argumentsOf(call.input)
+    return `${phrases.tool(plain(tool), server)}${what ? `: ${clip(what, CALL_CHARS)}` : ''}`
+  }
 }
 
 export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
@@ -100,7 +149,7 @@ export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
   question: (question, options) =>
     options.length ? `${question} The options are: ${options.join(', ')}.` : question,
   chooseOption: (options) => `Please choose one of: ${options.join(', ')}.`,
-  describe,
+  describe: describeVoiceCall(),
   stopPhrases: [
     'stop',
     'stop it',

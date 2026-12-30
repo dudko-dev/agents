@@ -23,6 +23,7 @@ const CHAT = 'chat-mgx3k2a1-0a1b2c3d4e5f'
 const UUID = '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098'
 for (const [path, canonical, csp] of [
   [`/app/chat/${CHAT}`, 'https://agent.dudko.dev/app/', "worker-src 'self'"],
+  ['/app/voice', 'https://agent.dudko.dev/app/', 'wss://generativelanguage.googleapis.com'],
   [`/studio/pipeline/${UUID}`, 'https://agent.dudko.dev/studio/', 'frame-ancestors'],
   [`/studio/pipeline/${UUID}/v/2`, 'https://agent.dudko.dev/studio/', 'frame-ancestors'],
   [`/studio/import/${UUID}`, 'https://agent.dudko.dev/studio/', 'frame-ancestors'],
@@ -39,6 +40,7 @@ for (const [path, canonical, csp] of [
 for (const path of [
   '/foo',
   '/app/foo',
+  '/app/voice/',
   `/app/chat/${CHAT}/`,
   `/app/chat/${CHAT}/x`,
   '/studio/foo',

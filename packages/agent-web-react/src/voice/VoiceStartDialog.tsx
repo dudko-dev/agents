@@ -36,7 +36,18 @@ const notesOf = (limits: VoiceLimits | undefined, L: AgentLabels): string => {
   return [ends, settings, L.voice.headphones].filter(Boolean).join(' ')
 }
 
-/** Before a conversation: how to talk and what it costs, its limits, and the autopilot warning. */
+/** Whether there is more to read under what shows: said on the parent (`data-more`), and the
+ * text is then reached by keyboard too. */
+const markMore = (text: HTMLElement | null) => {
+  if (!text) return
+  const more = text.scrollHeight - text.clientHeight - text.scrollTop > 1
+  text.parentElement?.toggleAttribute('data-more', more)
+  if (text.scrollHeight > text.clientHeight + 1) text.tabIndex = 0
+  else text.removeAttribute('tabindex')
+}
+
+/** Before a conversation: how to talk and what it costs, its limits, and the autopilot warning.
+ * The words scroll where they do not fit; the buttons stay in view. */
 export const VoiceStartDialog = ({
   open,
   onStart,
@@ -62,6 +73,16 @@ export const VoiceStartDialog = ({
     if (!dialog) return
     if (open && !dialog.open) dialog.showModal?.()
     else if (!open && dialog.open) dialog.close()
+  }, [open])
+  // After every render (the words may have changed), and as the window changes.
+  const textRef = useRef<HTMLDivElement>(null)
+  useIsoLayoutEffect(() => markMore(textRef.current))
+  useIsoLayoutEffect(() => {
+    const text = textRef.current
+    if (!text || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => markMore(text))
+    watch.observe(text)
+    return () => watch.disconnect()
   }, [open])
   // Unmounted while open: closed first, so the focus goes back.
   useIsoLayoutEffect(() => {
@@ -93,51 +114,59 @@ export const VoiceStartDialog = ({
     >
       {open && (
         <div className="awr-voicedialog__in">
-          <h2 className="awr-voicedialog__title" id={`${id}-title`}>
-            {L.voice.title}
-          </h2>
-          <p className="awr-voicedialog__lead" id={`${id}-lead`}>
-            {L.voice.lead}
-          </p>
-          {ways.length > 0 && (
-            <fieldset className="awr-voicedialog__ways">
-              <legend className="awr-voicesr">{L.voice.ways}</legend>
-              {ways.map((w) => (
-                <label
-                  key={w.id}
-                  className={cx(
-                    'awr-voiceway',
-                    ways.length > 1 && 'is-choice',
-                    w.id === chosen && 'is-on',
-                  )}
-                >
-                  {ways.length > 1 && (
-                    <input
-                      type="radio"
-                      name={`${id}-way`}
-                      checked={w.id === chosen}
-                      onChange={() => {
-                        setPicked(w.id)
-                        onWayChange?.(w.id)
-                      }}
-                    />
-                  )}
-                  <span className="awr-voiceway__head">
-                    <span className="awr-voiceway__title">{w.title}</span>
-                    {w.price && <span className="awr-voiceway__price">{w.price}</span>}
-                  </span>
-                  {w.note && <span className="awr-voiceway__note">{w.note}</span>}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <p className="awr-voicedialog__notes">{notesOf(limits, L)}</p>
-          {warnAutopilot && (
-            <div className="awr-voicedialog__warn">
-              <strong>{L.voice.autopilotWarning}</strong>
-              <p>{L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}</p>
-            </div>
-          )}
+          <div
+            ref={textRef}
+            className="awr-voicedialog__text"
+            onScroll={(e) => markMore(e.currentTarget)}
+          >
+            <h2 className="awr-voicedialog__title" id={`${id}-title`}>
+              {L.voice.title}
+            </h2>
+            <p className="awr-voicedialog__lead" id={`${id}-lead`}>
+              {L.voice.lead}
+            </p>
+            {ways.length > 0 && (
+              <fieldset className="awr-voicedialog__ways">
+                <legend className="awr-voicesr">{L.voice.ways}</legend>
+                {ways.map((w) => (
+                  <label
+                    key={w.id}
+                    className={cx(
+                      'awr-voiceway',
+                      ways.length > 1 && 'is-choice',
+                      w.id === chosen && 'is-on',
+                    )}
+                  >
+                    {ways.length > 1 && (
+                      <input
+                        type="radio"
+                        name={`${id}-way`}
+                        checked={w.id === chosen}
+                        onChange={() => {
+                          setPicked(w.id)
+                          onWayChange?.(w.id)
+                        }}
+                      />
+                    )}
+                    <span className="awr-voiceway__head">
+                      <span className="awr-voiceway__title">{w.title}</span>
+                      {w.price && <span className="awr-voiceway__price">{w.price}</span>}
+                    </span>
+                    {w.note && <span className="awr-voiceway__note">{w.note}</span>}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <p className="awr-voicedialog__notes">{notesOf(limits, L)}</p>
+            {warnAutopilot && (
+              <div className="awr-voicedialog__warn">
+                <strong>{L.voice.autopilotWarning}</strong>
+                <p>
+                  {L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}
+                </p>
+              </div>
+            )}
+          </div>
           <div className="awr-voicedialog__actions">
             <button type="button" className="awr-btn" onClick={onCancel}>
               {L.voice.cancel}

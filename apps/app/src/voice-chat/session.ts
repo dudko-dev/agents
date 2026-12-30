@@ -1,0 +1,108 @@
+// What one conversation by voice is made of: the chat it drives and how it hears and speaks.
+// The keys stay where they are kept: read at each call, never put in an event or a message.
+import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
+import {
+  createBrowserVoiceDetector,
+  type VoiceChatController,
+  type VoiceChatTransport,
+} from '@dudko.dev/agent-web-ui/voice-session'
+import { deviceSpeakerOf } from '../agent/speaker.ts'
+import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
+import type { Locale } from '../i18n/detect.ts'
+import type { Translate } from '../i18n/format.ts'
+import { modelsStore, voiceModelsOf } from '../models/store.ts'
+import { PROVIDERS } from '../providers/registry.ts'
+import { getCredential } from '../state/vault.ts'
+import { speechLang, type ChainRoute, type VoiceWay } from './logic.ts'
+// The audio worklets as files of the app's own origin: the page's policy runs no `blob:` script
+// (tests/voice-chat.test.ts holds them to the library's).
+import captureUrl from './worklets/capture.js?url&no-inline'
+import detectorUrl from './worklets/detector.js?url&no-inline'
+
+/** The shown chat as the conversation drives it; a run goes the way a typed message's does. */
+export const chatOf = (
+  controller: AgentController,
+  run: AgentController['run'],
+): VoiceChatController => ({
+  getSnapshot: () => controller.getSnapshot(),
+  subscribe: (listener) => controller.subscribe(listener),
+  run,
+  stop: () => controller.stop(),
+  send: (text, options) => controller.send(text, options),
+  sendRemote: (text) => controller.sendRemote(text),
+  stopRemote: () => controller.stopRemote(),
+  approve: (id, options) => controller.approve(id, options),
+  deny: (id, reason) => controller.deny(id, reason),
+  answerQuestion: (id, answer) => controller.answerQuestion(id, answer),
+  record: (exchange, sessionId) => controller.record(exchange, sessionId),
+  showSpoken: (messageId, spoken, sessionId) => controller.showSpoken(messageId, spoken, sessionId),
+  askAboutWrites: () => controller.askAboutWrites(),
+  decide: (question, how) => controller.decide(question, how),
+  get agent() {
+    return controller.agent
+  },
+  get disposed() {
+    return controller.disposed
+  },
+})
+
+export const transportOf = ({
+  way,
+  chain,
+  locale,
+  t,
+  onProblem,
+}: {
+  way: VoiceWay
+  chain: ChainRoute
+  locale: Locale
+  t: Translate
+  /** A call for speech failed, in the app's words; `undefined`: one worked again. */
+  onProblem: (words: string | undefined) => void
+}): VoiceChatTransport => {
+  const lang = speechLang(locale, navigator.languages, way)
+  if (way === 'gemini-live')
+    return {
+      kind: 'gemini-live',
+      lang,
+      workletUrl: captureUrl,
+      credentials: async () => {
+        const apiKey = (await getCredential('google'))?.apiKey
+        if (!apiKey) throw new Error(t('talk.errorKey', { provider: PROVIDERS.google.label }))
+        return { apiKey }
+      },
+    }
+  const { stt, tts } = chain
+  if (!stt || !tts) throw new Error(t('talk.errorStart'))
+  const models = voiceModelsOf(
+    (provider, ids) => void modelsStore.refused(provider, ids).catch(() => {}),
+  )
+  const deps = { credential: getCredential, t, models }
+  /** The same call, telling what failed in the app's words. */
+  const told =
+    <A, B extends { signal: AbortSignal }, R>(call: (a: A, b: B) => Promise<R>) =>
+    async (a: A, b: B): Promise<R> => {
+      try {
+        const result = await call(a, b)
+        onProblem(undefined)
+        return result
+      } catch (err) {
+        if (!b.signal.aborted && err instanceof Error) onProblem(err.message)
+        throw err
+      }
+    }
+  const detector = createBrowserVoiceDetector({ workletUrl: detectorUrl })
+  return {
+    kind: 'chain',
+    lang,
+    inputs: { detector, record: detector.record },
+    transcribe: told(
+      'device' in stt ? transcribeOnDeviceWith(stt.device, locale, t) : transcribeWith(stt, deps),
+    ),
+    // A provider's audio plays through the queue, on an element the tap unlocks.
+    ...(tts.engine === 'provider'
+      ? { synthesize: told(synthesizeWith(tts.choice, deps)) }
+      : { speak: deviceSpeakerOf(tts, { t, locale, onOtherLanguage: () => {} }) }),
+  }
+}

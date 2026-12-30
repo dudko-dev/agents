@@ -29,6 +29,7 @@ import { deviceChoiceOf, deviceChoicePatch } from './models/device-choice.ts'
 import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { useVoice } from './state/use-voice.ts'
+import type { TalkSettings } from './ui/settings/ConversationBlock.tsx'
 import { usePublishRegistry } from './capabilities/use-publish.ts'
 import { semanticFromRegistry } from './capabilities/route.ts'
 import { useCapabilities } from './capabilities/store.ts'
@@ -57,7 +58,7 @@ import {
 } from './agent/tuning.ts'
 import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen, type TuneFocus } from './nav.ts'
-import { keepChat } from './routes.ts'
+import { keepChat, parseAppPath } from './routes.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import { serverKindName, serverName, type ModelUse } from './providers/servers.ts'
 import {
@@ -338,12 +339,26 @@ export const App = ({
 
   // Where to start, once the vault is read: the chat if a provider is connected.
   const [started, setStarted] = useState(false)
+  // Opened on `/app/voice` (only a host with paths has it): the conversation is offered, or with
+  // it switched off, its setting.
+  const [offerTalk, setOfferTalk] = useState(
+    () =>
+      host.features.paths &&
+      parseAppPath(window.location.pathname, import.meta.env.BASE_URL).kind === 'voice',
+  )
+  const talkOffered = useCallback(() => setOfferTalk(false), [])
+  const talkOn = Boolean(host.voiceConversation) && settings.voiceChat
   useEffect(() => {
     if (!connections.loaded || started) return
     setStarted(true)
     start()
     if (openMcp) open({ name: 'settings' })
-  }, [connections.loaded, started, start, open, openMcp])
+    else if (offerTalk && !talkOn) {
+      setOfferTalk(false)
+      setSettingsTab('voice')
+      open({ name: 'settings' })
+    }
+  }, [connections.loaded, started, start, open, openMcp, offerTalk, talkOn])
 
   const operatorRecord = operator ? all.entries[connected.indexOf(operator)]?.record : undefined
   // The person's choice per role; before settings version 4, ids of the chat provider's own.
@@ -793,6 +808,51 @@ export const App = ({
   // The chat's voice is the REGISTRY's (`route.ts`): its transcription and speech backends, each
   // only while ready; a chosen one that is not ready is `pending` - the chat offers its download.
   const routedVoice = useRoutedVoice(voice.switches)
+  // A conversation by voice (Settings: Voice) needs speech to text and read aloud of its own,
+  // whatever the chat's microphone and Listen switches say: routed as if both were on.
+  const talkSwitches = useMemo(
+    () => ({
+      ...voice.switches,
+      dictation: false,
+      browserDictation: false,
+      voiceMessages: true,
+      readAloud: true,
+    }),
+    [voice.switches],
+  )
+  const talkRoute = useRoutedVoice(talkSwitches).voice
+  const googleKey = connected.includes('google')
+  const talk = useMemo<TalkSettings | undefined>(
+    () =>
+      host.voiceConversation && {
+        on: settings.voiceChat,
+        way: settings.voiceChatWay,
+        name: settings.voiceChatName,
+        silenceMinutes: settings.voiceChatSilenceMinutes,
+        maxMinutes: settings.voiceChatMaxMinutes,
+        strict: settings.voiceChatStrict,
+        autopilot: settings.voiceChatAutopilot,
+        autopilotSeen: settings.voiceChatAutopilotSeen,
+        consent: settings.voiceChatConsent,
+        googleKey,
+        chain: { stt: talkRoute.voiceMessages, tts: talkRoute.readAloud },
+        onChange: update,
+      },
+    [
+      settings.voiceChat,
+      settings.voiceChatWay,
+      settings.voiceChatName,
+      settings.voiceChatSilenceMinutes,
+      settings.voiceChatMaxMinutes,
+      settings.voiceChatStrict,
+      settings.voiceChatAutopilot,
+      settings.voiceChatAutopilotSeen,
+      settings.voiceChatConsent,
+      googleKey,
+      talkRoute,
+      update,
+    ],
+  )
   // THE capability registry (`capabilities/`): what can run now, for every capability - Settings,
   // the agent's per-run instruction and its tools read it from the store, never a list of their own.
   // A model's fine settings as the registry reads them: the window the run uses (a cloud model's
@@ -1158,6 +1218,9 @@ export const App = ({
         onRunning={setRunning}
         covered={!inChat}
         install={install}
+        {...(talk ? { talk } : {})}
+        offerTalk={offerTalk}
+        onTalkOffered={talkOffered}
         self={self}
         banner={inChat ? banner : null}
       />
@@ -1373,6 +1436,7 @@ export const App = ({
             onAppearance={(appearance) => update({ appearance })}
             search={searchSettings}
             voice={voice.settings}
+            {...(talk ? { talk } : {})}
             install={install}
             answering={answeringProviders}
             onUse={useForChat}

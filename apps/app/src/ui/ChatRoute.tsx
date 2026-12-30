@@ -12,6 +12,7 @@ import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { DecisionChoice } from '../agent/decision.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
+import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import type { Pending } from '../capabilities/route.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
@@ -137,6 +138,11 @@ export default function ChatRoute(props: {
    */
   covered: boolean
   install: ReturnType<typeof useInstall>
+  /** A conversation by voice (Settings: Voice), where the host offers it. */
+  talk?: TalkSettings
+  /** The app was opened on `/app/voice`: the conversation is offered, once. */
+  offerTalk: boolean
+  onTalkOffered: () => void
   /** The assistant changing the app (`agent/self-settings.ts`): what it may call, and the switch. */
   self: SelfSettings
   /** What the page shows above the chat (offline, an update ready). */
@@ -251,7 +257,9 @@ export default function ChatRoute(props: {
     shownMode.current = now
     if (save) onApprovalMode(save)
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
-  useEffect(() => onRunning(agent.isRunning), [agent.isRunning, onRunning])
+  // A conversation by voice is work going on, as a run is: no update loads the page under it.
+  const [talking, setTalking] = useState(false)
+  useEffect(() => onRunning(agent.isRunning || talking), [agent.isRunning, talking, onRunning])
   useEffect(() => () => onRunning(false), [onRunning])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
@@ -273,8 +281,9 @@ export default function ChatRoute(props: {
   const [startAt] = useState<AppRoute>(() => address.read())
   const chats0 = useChatHistory(agent, {
     store: savedChats(),
-    // Only the app's own address opens the latest chat; one that names a chat opens that one.
-    resumeLatest: startAt.kind === 'home',
+    // Only the app's own address (and the voice one) opens the latest chat; one that names a chat
+    // opens that one.
+    resumeLatest: startAt.kind === 'home' || startAt.kind === 'voice',
     enabled: !isFrozen() || keeping,
     labels: titleLabels,
     // Saved while it is answered, whichever store the chats are in.
@@ -379,7 +388,7 @@ export default function ChatRoute(props: {
         })
         return
       }
-      if (at.kind === 'home') {
+      if (at.kind === 'home' || at.kind === 'voice') {
         if (uncovering.current) return
         // The app's own address is a new chat: shown unless one is shown already.
         if (c.chats.some((x) => x.id === c.currentId)) {
@@ -406,10 +415,13 @@ export default function ChatRoute(props: {
     const asked = intent.current
     intent.current = undefined
     if (now.kind !== 'unknown' && nowId === shownId) return
+    // `/app/voice` stays until something is done here: a reload of it offers the conversation
+    // again, also once the latest chat is opened under it.
+    if (now.kind === 'voice' && !asked && !talking && !agent.isRunning) return
     const how = asked && asked.to === (shownId ?? 'new') ? asked.how : 'replace'
     address.write(shownId, how)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownId, chats0.loading, opening, covered])
+  }, [shownId, chats0.loading, opening, covered, talking, agent.isRunning])
   // What the chat screen gets: the hook's chats, with the person's own moves noted for the
   // address, and "restoring" while the chat the address named is read.
   const chats = useMemo(
@@ -506,6 +518,11 @@ export default function ChatRoute(props: {
         </p>
       )}
       <ChatScreen
+        {...(props.talk ? { talk: props.talk } : {})}
+        covered={covered}
+        offerTalk={props.offerTalk}
+        onTalkOffered={props.onTalkOffered}
+        onTalking={setTalking}
         voice={props.voice}
         voicePending={props.voicePending}
         onVoiceSettings={props.onVoiceSettings}

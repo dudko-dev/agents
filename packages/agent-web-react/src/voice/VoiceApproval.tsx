@@ -37,17 +37,21 @@ export const VoiceApproval = ({ approval, onAnswer, labels, className }: VoiceAp
           {approval.question}
         </p>
       )}
-      <p className="awr-voiceask__say">{withQuoted(voiceApprovalSayText(approval, L))}</p>
+      <p className="awr-voiceask__say">
+        {approval.auto ? approval.auto.line : withQuoted(voiceApprovalSayText(approval, L))}
+      </p>
       <div className="awr-voiceask__actions">
-        <button
-          type="button"
-          className="awr-btn awr-btn--primary"
-          onClick={() => onAnswer(approval.id, 'allow')}
-        >
-          {L.voice.allow}
-        </button>
+        {!approval.auto && (
+          <button
+            type="button"
+            className="awr-btn awr-btn--primary"
+            onClick={() => onAnswer(approval.id, 'allow')}
+          >
+            {L.voice.allow}
+          </button>
+        )}
         <button type="button" className="awr-btn" onClick={() => onAnswer(approval.id, 'deny')}>
-          {L.deny}
+          {approval.auto?.stop ?? L.deny}
         </button>
       </div>
     </div>

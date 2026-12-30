@@ -1,6 +1,9 @@
 # Unreleased
 
 ### :tada: Enhancements
+- The voice screen keeps all of it in view in a low or small chat (a phone on its side, large text): the circle shrinks, then the hint goes, and a long request scrolls in its card with its buttons in view. The start dialog keeps its buttons in view, its words scrolling over them with a sign that there is more
+- `describeVoiceCall(phrases)` (`./voice-session`): what a conversation by voice says of a call, in your language (`words.describe`), with tools you say whole
+- `VoiceViewApproval.auto` (`./voice-session`): a request that runs by itself after a wait is drawn with your line in place of what to say, and one button that stops it
 - **What a conversation by voice is drawn from** (`./voice-session`): `VoiceViewState`, `voiceViewStateOf`, `voicePhaseOf`, `voiceProblemOf` and the texts of each state; the `voice` group of the labels in all 33 languages (`microphone` translated too) and the styles of the voice screen, bar, dialog and header indicator. The assistant's name (`assistantName`, `voiceAssistantName`) and words it heard and did not take as said to it (`overheard`) are part of the state
 - The controller's `stopChat(sessionId)` stops the run of one chat, shown or not; the snapshot's `backgroundRuns` says whether a chat left goes on answering. The labels of a chat with a new answer, of deleting a chat that is being answered and of "Stop all" (`chatNewAnswer`, `deleteAnsweringChat`, `stopAll`) in all 33 languages
 - **A chat goes on answering after another one is opened:** the controller's `backgroundRuns` (`true` or `{ maxRuns }`, off by default). The snapshot's `chats` marks the other chats, `stopAll` stops every one, `runRefusal` and `run`'s `onRefused` say why a run over a limit is refused (3 chats at once, one of them on the device's model), and `followHiddenChats` hands the hidden ones to `ChatSaver` (`RunRefusal`, `ChatActivity`, `HiddenChatFollower`)

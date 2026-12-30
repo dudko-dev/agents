@@ -1851,6 +1851,23 @@ button.inuse__head {
   flex-wrap: wrap;
   column-gap: 20px;
 }
+/* A way of talking (Settings → Voice): its name, price and where the sound goes, one under
+   another. */
+.talk__ways {
+  flex-direction: column;
+}
+.talk__ways .choice__option {
+  align-items: flex-start;
+  padding: 6px 0;
+}
+.talk__way {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.talk__price {
+  font-size: 0.875em;
+}
 /* The sites `web_fetch` reads (Settings → Tools): a row each, then the field that adds one. */
 .sites {
   list-style: none;

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import type { ApprovalView } from '../dist/index.js'
 import {
   DEFAULT_VOICE_CHAT_WORDS as words,
+  describeVoiceCall,
   hasVoicePhrase,
   isVoicePhrase,
   VOICE_UNDOABLE_TOOLS,
@@ -128,6 +129,43 @@ test('what is said of a call', () => {
     describe(call({ skill: { server: 'docs', name: 'docs/pdf' } as ApprovalView['skill'] })),
     'read the skill "docs/pdf" of the server docs',
   )
+})
+
+test('a host’s phrases: the same cleaning and cutting, and tools it says whole', () => {
+  const say = describeVoiceCall({
+    skill: (name, server) => `навык ${name} (${server})`,
+    setting: (label, from, to) => `настройка ${label}: ${from} → ${to}`,
+    action: (label) => `действие ${label}`,
+    address: (url) => `на ${url}`,
+    tool: (tool, server) => `инструмент ${tool}${server ? ` из ${server}` : ''}`,
+    more: 'и ещё на экране',
+    on: 'вкл',
+    off: 'выкл',
+    tools: { fs_write: ({ path }) => path && `записать файл ${path}` },
+  })
+  assert.equal(say(call({ input: { to: 'bob' } })), 'инструмент send из mail: to bob')
+  assert.equal(
+    say(call({ name: 'fs_write', input: { path: '/a\u202e.md', content: 'x' } })),
+    'записать файл /a .md',
+  )
+  // Cut, and said to be; a tool it has no words for, and one that gives none, are said as any.
+  assert.match(
+    say(call({ name: 'fs_write', input: { path: 'p'.repeat(400) } })),
+    /p и ещё на экране$/,
+  )
+  assert.equal(
+    say(call({ name: 'fs_write', input: { content: 'x' } })),
+    'инструмент fs write: content x',
+  )
+  assert.equal(say(call({ name: 'constructor', input: {} })), 'инструмент constructor')
+  const change = {
+    kind: 'setting' as const,
+    id: 'x',
+    label: 'Поиск',
+    from: { value: false },
+    to: { value: true },
+  }
+  assert.equal(say(call({ change })), 'настройка Поиск: выкл → вкл')
 })
 
 test('the announcement, the question with its code, the model’s question', () => {

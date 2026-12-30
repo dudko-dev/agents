@@ -36,6 +36,7 @@ import {
 } from '../state/settings.ts'
 import { appearanceChip } from './appearance.ts'
 import type { VoiceSettings } from '../state/use-voice.ts'
+import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
@@ -825,6 +826,7 @@ export const SettingsScreen = ({
   onAppearance,
   search,
   voice,
+  talk,
   skillsOff,
   onSkillsOff,
   approvalMode,
@@ -886,6 +888,8 @@ export const SettingsScreen = ({
   }
   /** Voice: dictation, voice messages, read aloud. */
   voice: VoiceSettings
+  /** The conversation by voice, where the host offers it. */
+  talk?: TalkSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /**
@@ -1070,7 +1074,7 @@ export const SettingsScreen = ({
         )}
         {tab === 'voice' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <VoiceSection connected={connected} voice={voice} />
+            <VoiceSection connected={connected} voice={voice} talk={talk} />
           </Suspense>
         )}
         {tab === 'tools' && (

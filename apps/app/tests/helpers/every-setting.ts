@@ -94,4 +94,13 @@ export const EVERY_SETTING: Required<AppSettings> = {
     maxTotalTokens: 500000,
   } satisfies Required<AgentPrefs>,
   thinking: 'low',
+  voiceChat: true,
+  voiceChatWay: 'chain',
+  voiceChatName: 'Ada',
+  voiceChatSilenceMinutes: 5,
+  voiceChatMaxMinutes: 10,
+  voiceChatStrict: true,
+  voiceChatAutopilot: false,
+  voiceChatAutopilotSeen: true,
+  voiceChatConsent: ['google', 'local:srv00001'],
 }
