@@ -1517,6 +1517,29 @@ answers. A search's results are not cut to these sites. With a small context win
 tokens or fewer) the tool is left out. In the Chrome extension a site set to Deny is refused too.
 The assistant cannot turn it on or change the list.
 
+**Sites with keys** - for a service that asks for a token or an API key. On a site of the list
+tap **Add a key**, or use **Add a site with a key** (the site then appears in the list by itself).
+You give a Bearer token or headers of your own, for up to 20 sites with up to 20 headers each.
+The site's row shows the names of its headers and, when writing is on, "Can change data". A stored
+value is never shown again: an empty field keeps it, a new one replaces it. Removing such a site
+asks first and deletes its key; the only allowed site stays on the list, without the key.
+
+- Only headers are sent, with each request to that exact host over `https`: not to a subdomain or
+  another port, and a redirect is not followed.
+- The assistant does not see a value. It is told which sites it has access to, and a value of 8
+  characters or more that an answer repeats is hidden before the assistant reads it.
+- Only you set a site up: no tool, chat or settings change by asking does it.
+- The assistant only reads until you switch on **Allow changing data** for the site. Then POST,
+  PUT, PATCH and DELETE follow the approvals: "Ask" and "Ask always" ask first, with a card that
+  shows the address, what will be sent and the names of the headers; "Read only" refuses; "Auto"
+  sends without asking.
+- The browser's limit: the page makes the request itself, so the service has to accept requests
+  from a browser (CORS). When one does not answer, the chat says so. In the Chrome extension a site
+  you have allowed the extension on works too.
+
+The values are in the encrypted vault, with the model keys. With reading sites off, or with a
+small context window, nothing is sent.
+
 **Questions to you** is `ask_user`: the assistant can check with you, with buttons, when it is
 missing something. Off, it goes on with the most reasonable reading.
 
@@ -1584,9 +1607,11 @@ the start screen, or in Settings → App and data) and pick the file.
 | Memory | the assistant's notes and its lessons, as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Your servers | their list - each one's id and name - is in the settings; their addresses and forms with the keys (below) |
-| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, and the MCP header values |
+| Sites with keys | their list is in the settings - the site, the header names, whether changes are allowed; the values with the keys (below) |
+| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, the MCP header values and the values of the sites' headers |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
+The Flutter app restores such a backup without the sites' keys: it has no sites with keys.
 
 - **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
   you enter the keys again.
@@ -1609,7 +1634,9 @@ A part that fails a check is left out whole and said so; the rest can still be r
 
 - **Keys** need the backup's passphrase. A wrong one is refused and nothing at all is written.
   The keys go into this copy's encrypted vault exactly as a key typed into the key form does. A
-  provider already connected here keeps its own key.
+  provider already connected here keeps its own key, and so does a site with a key. A site's
+  values go only to a site that is here with the same headers: restore the settings with them. A
+  site restored without its values says "Key missing".
 - **Chats** are merged by id: of two copies of one chat, the one updated later stays. The model
   remembers a restored chat as its transcript (what you can read).
 - **Files** never replace yours: a name that is taken gets a free one beside it
