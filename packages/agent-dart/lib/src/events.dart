@@ -530,7 +530,8 @@ class MessageDeliveredEvent extends AgentEvent {
   final String id;
   final String text;
 
-  /// 'round' | 'step' | 'final'
+  /// 'round' | 'step' | 'final'. In a graph 'step' is the end of a wave, once the graph editor's
+  /// decision about the message is on record.
   final String at;
 
   /// 'another-tab': another instance of the app sent it (the session relay), not this host.

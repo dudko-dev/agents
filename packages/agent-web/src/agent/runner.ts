@@ -115,7 +115,13 @@ import {
 } from '../tools/ask-user.js'
 import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
 
-import { portOf, type QueuedMessage, type RunControl, type RunControlPort } from './control.js'
+import {
+  createRunControl,
+  portOf,
+  type QueuedMessage,
+  type RunControl,
+  type RunControlPort,
+} from './control.js'
 import {
   CUT_STEP_NOTE,
   executeStep,
@@ -399,6 +405,8 @@ export interface CompactResult {
 interface RunTrack {
   /** Set once the run has a checkpoint: writes `onRunComplete`. */
   complete?: (result: RunResult | undefined) => Promise<void>
+  /** What the run reads its messages from: the host's control, or its own (a resume's). */
+  port?: RunControlPort
   /** Set when the run ended on an error rather than a result. */
   error?: string
   /** Set while the run holds its session's lock: tells the other tabs it is over, then frees it. */
@@ -1164,7 +1172,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     goal: string,
     given: RunOptions,
     track: RunTrack,
-    port: RunControlPort | undefined,
+    hostPort: RunControlPort | undefined,
     consent: RunApproval | undefined,
   ): Promise<RunResult> => {
     let hold: SessionHold | undefined
@@ -1198,6 +1206,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // Validated BEFORE anything is emitted or spent: a bad id throws to the caller.
     const ownRunId = await resolveRunId(config.persistence, given.runId, given.resumeFromRunId)
     const resumed = await resolveResume(config.persistence, given.resumeFromRunId)
+    // Messages the checkpoint of a graph still had queued (the last of its `userUpdates`): back in
+    // the queue - of a control of the run's own when the host gave none.
+    const saved = resumed?.userUpdates ?? []
+    const queuedThen = resumed?.orchestrator?.queued?.slice(0, saved.length) ?? []
+    const waiting = queuedThen.map((m, i) => ({
+      text: saved[saved.length - queuedThen.length + i].text,
+      ...(m.origin === 'another-tab' ? { origin: m.origin } : {}),
+      ...(m.context ? { context: m.context } : {}),
+    }))
+    const port = hostPort ?? (waiting.length ? portOf(createRunControl()) : undefined)
+    track.port = port
     // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
     const sessionId = resumed?.sessionId ?? given.sessionId ?? cfg.sessionId
     const runId = resumed?.runId ?? ownRunId ?? newRunId()
@@ -1364,10 +1383,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       ...new Set([...[...activeSkillNames].filter(isMcpSkillName), ...(seed?.mcpSkills?.() ?? [])]),
     ]
     const discovered: string[] = [...(resumed?.discovered ?? [])]
-    // What the user said mid-run (`control.send`), and whether the replanner has weighed it.
-    const userUpdates: { text: string; reconciled: boolean }[] = (resumed?.userUpdates ?? []).map(
-      (u) => ({ ...u }),
-    )
+    // What the user said mid-run (`control.send`), and whether it was weighed: by the replanner, or a
+    // graph's editor.
+    const userUpdates: { text: string; reconciled: boolean }[] = saved
+      .slice(0, saved.length - waiting.length)
+      .map((u) => ({ ...u }))
     let currentStep: IPlanStep | undefined
     // Escalations made so far in the run (`escalation.maxPerRun`), and the writes of the step in
     // flight while it may be escalated (the tool wrapper reads them: see `tiers.ts`).
@@ -1546,13 +1566,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ...(pictureDesk ? { pictures: pictureDesk } : {}),
       },
     )
-    // Take what the user sent since the last boundary and hand it to the model: recorded (a
-    // resume keeps it, and so does the session transcript), announced, returned as texts.
-    const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
-      if (!port) return []
-      const taken = port.drain()
-      for (const m of taken) {
-        userUpdates.push({ text: m.text, reconciled: false })
+    // A message of the user goes into the run's record (a resume keeps it); returns what says so.
+    const record = (
+      m: QueuedMessage,
+      at: 'round' | 'step' | 'final',
+      reconciled: boolean,
+    ): (() => void) => {
+      userUpdates.push({ text: m.text, reconciled })
+      // A context sent with the message replaces the run's: only the latest one is shown.
+      const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+      if (sent) pageContext = sent
+      return () => {
         emit({
           type: 'message.delivered',
           id: m.id,
@@ -1561,10 +1585,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ...(m.origin ? { origin: m.origin } : {}),
         })
         log.info(`message from the user (delivered at ${at}):`, m.text)
-        // A context sent with the message replaces the run's: only the latest one is shown.
-        const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
         if (sent) {
-          pageContext = sent
           emit({
             type: 'page.context',
             keys: pageContextKeys(sent),
@@ -1577,6 +1598,21 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           content: withPageContextNote(neutralizeActionRecords(m.text), sent),
         })
       }
+    }
+    // One still queued, as a checkpoint keeps it beside its text (its context cleaned, as the run's).
+    const queuedRecord = (m: QueuedMessage): Omit<QueuedMessage, 'id' | 'text'> => {
+      const context = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+      return {
+        ...(m.origin ? { origin: m.origin } : {}),
+        ...(context ? { context: Object.fromEntries(context.entries) } : {}),
+      }
+    }
+    // Take what the user sent since the last boundary and hand it to the model: recorded (a
+    // resume keeps it, and so does the session transcript), announced, returned as texts.
+    const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
+      if (!port) return []
+      const taken = port.drain()
+      for (const m of taken) record(m, at, false)()
       return taken
     }
     // A node of a graph at work is told what the person sent the run, at its own next round. It
@@ -1626,7 +1662,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       })
     }
     // From here a `send` is announced as it comes (and anything sent earlier, now).
-    port?.attach(emit)
+    port?.attach(emit, waiting)
     let images = [...(opts.images ?? []), ...(opts.files ?? [])]
     // Audio the user attached is transcribed once, here, and travels as text from now on (a
     // resumed run's saved goal already carries it); the other attachments go on as before.
@@ -1832,6 +1868,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       orchestrator = resumed?.orchestrator
         ? (JSON.parse(JSON.stringify(resumed.orchestrator)) as OrchestratorSnapshot)
         : undefined
+      // Back in the queue already: a checkpoint says what is queued as it is written.
+      if (orchestrator) delete orchestrator.queued
       const resources = () =>
         orchestratorResources({
           tools: withoutMainRunTools(baseTools),
@@ -1993,7 +2031,18 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       let inFlight: IPlanStep | undefined
 
       // ── persistence: checkpoints at iteration boundaries, closed out in one place
-      const buildSnapshot = (status: RunStatus, extra: Partial<RunSnapshot> = {}): RunSnapshot => ({
+      // What the person said that waits for the graph editor or the answer: a crash must not lose it.
+      // Not with `steerNodes`, where nodes may have acted on it already, and not once the run is
+      // over: it goes back to the host then (`undelivered`).
+      const queuedNow = (status: RunStatus): readonly QueuedMessage[] =>
+        orchestrator && status === 'executing' && config.orchestrator?.steerNodes !== true
+          ? (port?.peek() ?? [])
+          : []
+      const buildSnapshot = (
+        status: RunStatus,
+        extra: Partial<RunSnapshot> = {},
+        queued = queuedNow(status),
+      ): RunSnapshot => ({
         runId,
         startedAt,
         status,
@@ -2004,7 +2053,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         remaining: inFlight ? [inFlight, ...remaining] : [...remaining],
         trace: [...result.trace],
         ...(orchestrator
-          ? { orchestrator: JSON.parse(JSON.stringify(orchestrator)) as OrchestratorSnapshot }
+          ? {
+              orchestrator: {
+                ...(JSON.parse(JSON.stringify(orchestrator)) as OrchestratorSnapshot),
+                ...(queued.length ? { queued: queued.map(queuedRecord) } : {}),
+              },
+            }
           : {}),
         done: [...done],
         findings: [...findings],
@@ -2016,7 +2070,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         skills: [...activeSkillNames],
         discovered: [...discovered],
         attachments: images.length,
-        ...(userUpdates.length ? { userUpdates: userUpdates.map((u) => ({ ...u })) } : {}),
+        ...(userUpdates.length || queued.length
+          ? {
+              userUpdates: [
+                ...userUpdates.map((u) => ({ ...u })),
+                ...queued.map((m) => ({ text: m.text, reconciled: false })),
+              ],
+            }
+          : {}),
         ...(pageContext ? { pageContext } : {}),
         ...(escalationCount ? { escalations: escalationCount } : {}),
         ...(spawnRun && !seed && spawnRun.root.spawned
@@ -2068,19 +2129,35 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         remaining = []
         const graphResources = resources()
         const running: ISpawnReservation[] = []
-        // Edits while it runs (orchestrator.reviseOn): the person's messages are taken at each
-        // pause between waves; a risky edit passes the run's consent gate as `orchestrator.edit`.
+        // Edits while it runs (orchestrator.reviseOn): the editor weighs the person's messages at
+        // each pause between waves - decided first, then delivered; a risky edit passes the run's
+        // consent gate as `orchestrator.edit`.
         const untrusted = new Set([
           ...graphResources.tools.filter((t) => t.untrusted).map((t) => t.name),
           ...graphResources.workers.filter((w) => w.kind === 'remote').map((w) => w.name),
         ])
         const untrustedSince = new Set<string>()
+        // A stop does not wait for the snapshot's write (the store may hang, or be what stopped the
+        // run): the decision is made, and the closing snapshot has it, so the messages are said to
+        // be delivered at once.
+        const onDecision = async (weighed: readonly QueuedMessage[]): Promise<void> => {
+          const unsaid = (port?.drain(weighed) ?? []).map((m) => record(m, 'step', true))
+          const say = (): void => {
+            for (const one of unsaid.splice(0)) one()
+          }
+          if (isAborted()) say()
+          opts.signal?.addEventListener('abort', say, { once: true })
+          if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
+          opts.signal?.removeEventListener('abort', say)
+          say()
+        }
         const revise = createGraphReviser(ctx, {
           snapshot: graph,
-          takeMessages: () => deliver('step'),
-          onRevision: async () => {
-            if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
-          },
+          waitingMessages: () => port?.peek() ?? [],
+          ...(config.orchestrator?.steerNodes === true
+            ? { takeMessages: () => deliver('step') }
+            : {}),
+          onDecision,
           request: text,
           resources: graphResources,
           settings: orchestratorSettings,
@@ -2695,13 +2772,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       } catch (err) {
         // Unreachable by design (runCore reports its own failures), but a run with a checkpoint
         // must still be closed out, not left looking as if it is executing.
-        port?.detach()
+        ;(track.port ?? port)?.detach()
         track.error = err instanceof Error ? err.message : String(err)
         await track.complete?.(undefined)
         throw err
       }
       // The run is over: what it never showed the model goes back to the host.
-      if (port) result.undelivered = port.detach()
+      const read = track.port ?? port
+      if (read) result.undelivered = read.detach()
       await track.complete?.(result)
       stopped = result.stopped
       return result
