@@ -234,6 +234,13 @@ impl RunSnapshot {
 
 /// `config.persistence`: the store of a host. Every hook but `load_run` has a default that
 /// does nothing; `on_run_resume` falls back to `on_step_complete`.
+///
+/// A run writes its snapshots one after another, each one whole. **A store must keep the last one
+/// it was handed**: a stopped run does not wait for a checkpoint still being written - it gives
+/// the write a second, then drops its future and writes the closing record. So a store whose
+/// write goes on once its future is dropped (`spawn_blocking`, a spawned task, a request already
+/// sent) must see to it that this older snapshot never replaces the newer one: number the writes
+/// as they come, or make them one at a time.
 #[async_trait]
 pub trait RunPersistence: Send + Sync {
     /// The plan is in hand and the loop is about to start. Not called again on resume.

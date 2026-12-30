@@ -101,6 +101,21 @@ void main() {
           fits('settings ${tab.id}');
         }
 
+        // The sites that may be read: no part of a name broken beside its button.
+        await openSettings(tester, 'tools');
+        for (final site in ['en.wikipedia.org', 'api.github.com']) {
+          final name = tester.renderObject<RenderParagraph>(
+            find.descendant(of: _key('site-$site'), matching: find.byType(RichText)).first,
+          );
+          final shown = name.text.toPlainText(includeSemanticsLabels: false);
+          for (final part in RegExp(r'[^.\u200b]+').allMatches(shown)) {
+            final lines = name.getBoxesForSelection(
+              TextSelection(baseOffset: part.start, extentOffset: part.end),
+            );
+            expect(lines.map((box) => box.top).toSet(), hasLength(1), reason: '$site: ${part[0]}');
+          }
+        }
+
         // The models in use: no name broken inside a word beside its provider.
         await openSettings(tester, 'models');
         for (final tier in ['smart', 'medium', 'cheap']) {

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   MAX_SITE_RULES,
   PAGE_GATE_RULES,
+  deniedSites,
   pageConsent,
   pageGateName,
   parseSiteRules,
@@ -89,4 +90,15 @@ test('guard: pageConsent - deny refuses all; reads follow the rule; actions ask 
 test('the gate asks every page call by an explicit rule (no "Always allow")', () => {
   assert.equal(pageGateName('page_click', 'example.com'), 'page_click@example.com')
   assert.deepEqual(PAGE_GATE_RULES, { '*@*': 'ask' })
+})
+
+test('deniedSites: the sites set to Deny, sorted - what web_fetch is kept from', () => {
+  const rules = parseSiteRules({
+    'b.example': 'deny',
+    'a.example': 'deny',
+    'c.example': 'ask',
+    'd.example': 'allow',
+  })
+  assert.deepEqual(deniedSites(rules), ['a.example', 'b.example'])
+  assert.deepEqual(deniedSites({}), [])
 })

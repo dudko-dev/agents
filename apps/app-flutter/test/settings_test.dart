@@ -92,6 +92,15 @@ void main() {
     expect(wrong.egressAllow, defaultSettings['egressAllow']);
   });
 
+  test('a list of sites that names none is the default one, never "any"; only empty is', () {
+    for (final text in ['...', '[]', ', ;', ' . ,\n[.] ']) {
+      expect(DemoSettings({'egressAllow': text}).egressAllow, defaultEgressAllow, reason: text);
+    }
+    for (final text in ['', '   ']) {
+      expect(DemoSettings({'egressAllow': text}).egressAllow, text);
+    }
+  });
+
   test('the decision model needs a Google key and a Google model in use', () {
     expect(_config(const {}, keys: const {}).decisionModel, isNull, reason: 'no key');
     final s = DemoSettings();

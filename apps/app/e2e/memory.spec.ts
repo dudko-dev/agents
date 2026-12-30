@@ -252,7 +252,7 @@ test('a note about a project and a lesson: both are cards in the answer, both in
   await expect(row.locator('.prow__name')).toHaveText(LESSON.name)
   await expect(row.locator('.lesson__when')).toHaveText(LESSON.description)
   await expect(row).toContainText('Written down by the assistant')
-  await expect(page.getByTestId('lessons-count')).toHaveText('Lessons: 1 of 50')
+  await expect(page.getByTestId('lessons-count')).toHaveText('Lessons: 1 of 150')
   await row.getByRole('button', { name: `View: ${LESSON.name}` }).click()
   await expect(row.locator('.skill-view__text')).toHaveText(LESSON.instructions)
   // Nothing of a profile to fill in: no "about you" / "about me" in the section.
@@ -333,11 +333,11 @@ test('Settings → Memory: add, newest first, edit, delete, refusals in words, a
   await openMemory(page)
   await expect(page.getByRole('switch', { name: 'Remember between chats' })).toBeChecked()
   await expect(page.getByText('No notes yet.')).toBeVisible()
-  await expect(page.getByTestId('memory-count')).toHaveText('Notes: 0 of 100')
+  await expect(page.getByTestId('memory-count')).toHaveText('Notes: 0 of 300')
   await addFact(page, 'Prefers metric units')
   await addFact(page, 'Works on a garden planner')
   await expect(facts(page)).toHaveText(['Works on a garden planner', 'Prefers metric units'])
-  await expect(page.getByTestId('memory-count')).toHaveText('Notes: 2 of 100')
+  await expect(page.getByTestId('memory-count')).toHaveText('Notes: 2 of 300')
   await expect(page.locator('[data-fact]').first()).toContainText('Told by you')
   // Never a secret, a card number, or the same fact twice - said, nothing kept.
   await addFact(page, 'password: correct-horse-battery')

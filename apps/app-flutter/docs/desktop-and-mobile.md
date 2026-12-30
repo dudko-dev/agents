@@ -46,7 +46,7 @@ screen (see [Backup](#backup-and-moving-between-devices)).
 - **Plans and steps.** Each step shows the tools it called and what came back. Write to the
   assistant while it works, or stop it.
 - **Asks first.** By default it reads on its own and asks before it changes anything. Settings →
-  App and data → Tool consent changes that.
+  Tools → Approvals changes that.
 - **Files.** Attach documents, tables, PDFs and pictures; what the assistant writes is in the files
   panel, to open, save or delete. On a computer, drop files on the chat or paste them.
 - **Exact answers.** It runs small JavaScript programs and SQL over your tables, on the device.

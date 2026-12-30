@@ -641,6 +641,9 @@ async fn visit(shared: &Shared, plan: &PipelinePlan, started: Started) {
     }
     let output = match answer {
         Ok(output) => output,
+        // It waits for an answer from outside: no visit of the record. The rest of its wave ends,
+        // and the reviser parks the run at the boundary.
+        Err(crate::error::Error::RunParked) if shared.revising => return,
         Err(err) => {
             shared.fail(state, &node_id, number, err.to_string());
             return;

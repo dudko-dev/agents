@@ -1197,7 +1197,8 @@ type AgentEventBody =
   | { type: 'page.context'; keys: string[]; at: 'run' | 'message'; dropped?: number }
   // The message reached the model. 'round' = between tool-calling rounds inside a step, so
   // the rest of that step can act on it (the replanner weighs it at the end of the step);
-  // 'step' = at a step boundary, where it forces the replanner to look at the plan;
+  // 'step' = at a step boundary, where it forces the replanner to look at the plan (in a graph: at
+  // the end of a wave, once the graph editor's decision about it is on record);
   // 'final' = just before the answer is written.
   | { type: 'message.delivered'; id: string; text: string; at: 'round' | 'step' | 'final' }
   // A request of the web_fetch tool, or of web_search to its search API: allowed or refused by the
@@ -1462,7 +1463,8 @@ export interface IRunSnapshot {
   toolCallCount?: number
   // What the user said while the run was going (RunControl.send), in order, and whether the
   // replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
-  // correction the user had already made.
+  // correction the user had already made. The last ones may still be waiting for the graph editor
+  // (Orchestrator mode): `orchestrator.queued`.
   userUpdates?: { text: string; reconciled: boolean }[]
   // The page context in force (cleaned and capped: the latest one the run was given), so that a
   // resume prompts as the run did. Absent without one.
@@ -1496,6 +1498,11 @@ export interface IRunSnapshot {
 // to the caller (a missing snapshot is a configuration / programmer error), and
 // so does the resume write (onRunResume, or onStepComplete without it): a resume
 // whose attempt is not on record is refused before it runs.
+//
+// A store must keep the LAST snapshot it was handed: a stopped Orchestrator-mode run does not wait
+// for a checkpoint still being written, so its onRunComplete can come while onStepComplete is
+// pending. The older snapshot must not replace the newer one: number the writes as they come, or
+// make them one at a time.
 export interface IPersistence {
   onRunStart?: (snapshot: IRunSnapshot) => void | Promise<void>
   onStepComplete?: (snapshot: IRunSnapshot) => void | Promise<void>
@@ -1615,6 +1622,10 @@ export interface IOrchestratorSnapshot {
   revisions?: IGraphRevisionRecord[]
   // The last wave boundary the run passed: up to it a resume replays, never asking the editor.
   wave?: number
+  // The person's messages the run had not taken yet: one entry for each of the LAST `userUpdates`,
+  // whose texts they are. A resume puts them back in the queue, for the graph editor or the answer.
+  // Only in a checkpoint of a run that is going: a run that ended gave them back as `undelivered`.
+  queued?: { context?: PageContext }[]
 }
 
 // An applied edit as the engine was handed it.

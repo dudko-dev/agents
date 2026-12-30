@@ -551,17 +551,32 @@ const cs: Catalog = {
   'set.subagentsLead':
     'Asistent může spouštět pomocníky pro části úkolu. Běží na stejných modelech, čerpají rozpočet tohoto chatu a před změnami se ptají stejně jako asistent.',
   'set.tools': 'Nástroje',
-  'set.toolsLead':
-    'Co může asistent používat v tomto prohlížeči. Vše je zdarma a běží tady. Když něco vypnete, asistent to vůbec nedostane.',
+  'set.toolsLead': 'Co asistent umí sám. Co vypnete, to nedostane.',
   'set.runJs': 'Spouštění JavaScriptu',
-  'set.runJsLead':
-    'Malé programy v izolovaném prostředí pro přesné výsledky: počty, data, sčítání, zpracování dat. Program nemá přístup k síti.',
+  'set.runJsLead': 'Přesné výpočty, data a rozbor údajů. Bez přístupu k síti.',
   'set.runSql': 'Tabulky SQL',
-  'set.runSqlLead':
-    'Databáze v paměti pro data v řádcích a sloupcích: součty, seskupování, pořadí. Její tabulky vydrží jeden úkol.',
+  'set.runSqlLead': 'Databáze v paměti pro součty, seskupování a pořadí. Trvá jeden úkol.',
   'set.workspace': 'Soubory',
   'set.workspaceLead':
-    'Co připojíte, se uchová v tomto prohlížeči, asistent může číst vaše soubory a ukládat nové a panel Soubory je zobrazuje. Vypnuto: příloha se se zprávou odešle, ale neuchová se, a asistent nemůže soubory číst ani ukládat. Vypnutí nic nemaže: soubory zůstanou a po zapnutí jsou zpět.',
+    'Asistent čte vaše soubory a ukládá nové. Zůstávají v tomto zařízení. Vypnutím se nic nesmaže.',
+  'set.webFetch': 'Čtení webů',
+  'set.webFetchLead': 'Asistent otevírá stránky a čte je.',
+  'set.hosts': 'Adresa webu',
+  'set.hostsNote':
+    '{wildcard} zahrnuje subdomény. Z prohlížeče lze číst jen weby, které to povolují.',
+  'set.hostsSecret': 'Vypadá to jako heslo nebo klíč.',
+  'set.onlyAllowed': 'Jen povolené',
+  'set.anySite': 'Jakékoli',
+  'set.anySiteWarn':
+    'Asistent pak může číst jakýkoli veřejný web a na stránce může být text napsaný tak, aby ho řídil.',
+  'set.hostBad': 'Zadejte adresu webu, například en.wikipedia.org.',
+  'set.hostDuplicate': '{host} už v seznamu je.',
+  'set.hostsFull': 'Seznam je plný. Než přidáte další web, některý odeberte.',
+  'set.hostLast': 'Poslední web v seznamu zůstává. Nechcete-li číst žádné weby, vypněte čtení.',
+  'set.ask': 'Otázky na vás',
+  'set.askLead': 'Asistent se může doptat, když mu něco chybí.',
+  'set.approvals': 'Schvalování',
+  'set.approvalsLead': 'Kdy se ptát před akcí. Totéž se přepíná v chatu.',
   'set.data': 'Vaše data',
   'set.dataText':
     'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovatelům, jejichž modely odpovídají v chatu, každému s jeho vlastním klíčem.',
@@ -632,7 +647,7 @@ const cs: Catalog = {
   'bk.fl.server': 'Adresa vašeho serveru se vrátí jen spolu s klíči.',
   'bk.fl.gateway': 'Adresa brány se vrátí jen spolu s klíči.',
   'bk.fl.settings':
-    'Vlastní přepínače aplikace ve Flutteru, povolené webové hostitele a ručně zadané modely.',
+    'Vlastní přepínače aplikace ve Flutteru, její kontextové okno a kola na krok, hlas onoho zařízení a ručně zadané modely.',
   'bk.fl.keysLeft': 'Klíče bez poskytovatele zde, vynechány: {count}',
   'bk.unread': 'Vynecháno, protože obnovení to nemůže převzít: {count}',
   'bk.leftOut': 'V souboru není, protože obnovení by to nepřijalo ({count}): {names}',

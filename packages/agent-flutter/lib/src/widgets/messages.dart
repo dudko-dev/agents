@@ -130,6 +130,22 @@ class ReadAloudOptions {
   final String Function(ChatMessageView message)? textOf;
 }
 
+/// Where a transcript is being read: at its end, or above it - then by the message at the top of
+/// the view, which holds when what stands around it changes.
+@immutable
+class TranscriptPlace {
+  /// At the end, following what arrives.
+  const TranscriptPlace.end() : following = true, pixels = 0, message = null, offset = 0;
+
+  /// Above the end: at [pixels], which is [offset] into the message [message].
+  const TranscriptPlace.reading({required this.pixels, this.message, this.offset = 0})
+    : following = false;
+  final bool following;
+  final double pixels;
+  final String? message;
+  final double offset;
+}
+
 /// The transcript.
 class MessageList extends StatefulWidget {
   const MessageList({
@@ -155,8 +171,16 @@ class MessageList extends StatefulWidget {
     this.contentBuilder,
     this.readAloud,
     this.reveal,
+    this.place,
+    this.onPlace,
   });
   final AgentUiState state;
+
+  /// Where to show the transcript when it is first drawn (null: at its end).
+  final TranscriptPlace? place;
+
+  /// Told where it is being read, as that changes: what a host keeps to show it there again.
+  final ValueChanged<TranscriptPlace>? onPlace;
 
   /// A message to bring into view (a search result opened).
   final MessageReveal? reveal;
@@ -212,7 +236,10 @@ class MessageList extends StatefulWidget {
 }
 
 class _MessageListState extends State<MessageList> with SingleTickerProviderStateMixin {
-  final _scroll = FollowScrollController();
+  late final _scroll = FollowScrollController(
+    initialScrollOffset: widget.place?.following == false ? widget.place!.pixels : 0,
+  );
+  var _telling = false;
   ReadAloudController? _reader;
 
   // A message asked to be shown: every message is laid out while it is scrolled to.
@@ -300,10 +327,57 @@ class _MessageListState extends State<MessageList> with SingleTickerProviderStat
     _follow(widget.readAloud);
     final s = widget.state;
     _scroll.live = _arriving(s);
-    // A conversation read back onto the screen: shown at its end, and its parts that keep
-    // arriving after the first drawing (pictures) are followed until the person touches it.
-    if (s.messages.isNotEmpty && !_scroll.live) _scroll.opened();
+    final place = widget.place;
+    if (place != null && !place.following) {
+      // Shown where it was being read.
+      _scroll.release();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restore(place));
+    } else if (s.messages.isNotEmpty && !_scroll.live) {
+      // A conversation read back onto the screen: shown at its end, and its parts that keep
+      // arriving after the first drawing (pictures) are followed until the person touches it.
+      _scroll.opened();
+    }
+    _scroll.addListener(_tellPlace);
     _maybeReveal();
+  }
+
+  /// The message [place] is in, put where it was: what stands above it may have changed.
+  void _restore(TranscriptPlace place) {
+    if (!mounted || !_scroll.hasClients) return;
+    final box = _frames[place.message]?.findRenderObject();
+    if (box is! RenderBox || !box.attached) return;
+    final position = _scroll.position;
+    final at = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    final target = (at + place.offset).clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((target - position.pixels).abs() > 0.5) position.jumpTo(target);
+  }
+
+  // After the frame: a place is read off what is laid out.
+  void _tellPlace() {
+    if (widget.onPlace == null || _telling) return;
+    _telling = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _telling = false;
+      final tell = widget.onPlace;
+      if (!mounted || tell == null || !_scroll.hasClients) return;
+      if (_scroll.following) return tell(const TranscriptPlace.end());
+      final pixels = _scroll.position.pixels;
+      String? message;
+      var offset = 0.0;
+      for (final m in widget.state.messages) {
+        final box = _frames[m.id]?.findRenderObject();
+        if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+        final at = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+        // The last message that begins above the view's top, else the first one drawn.
+        if (message == null || at <= pixels) {
+          message = m.id;
+          offset = pixels - at;
+        }
+        if (at > pixels) break;
+      }
+      tell(TranscriptPlace.reading(pixels: pixels, message: message, offset: offset));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override

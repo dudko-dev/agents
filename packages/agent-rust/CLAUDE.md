@@ -195,7 +195,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   revisions, wave) is the snapshot's `orchestrator` part: each live visit and each applied edit
   reaches the runner as a `GraphNote` it checkpoints before the graph goes on; a resume answers
   the recorded visits from it and the reviser replays the recorded edits up to its `wave`. The graph editor takes the run's messages at each wave's end
-  (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
+  (`GraphReviser::messages`: the `message` trigger) - decided first, then delivered
+  (`GraphNote::Decision`; `tests/orchestrator_messages.rs`). A node
   is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
 - `src/run_lease.rs` — `config.run_lease` (the Node core's `run-lease.ts`): the checks at
@@ -511,33 +512,41 @@ Steering a running graph (`pipeline/agents.rs`, `orchestrator/mod.rs`, `tests/pi
 `guard_*`): a pipeline's `send` reaches only the visits at work, and only the node named; a visit
 leaves the control when it ends (nothing taken after the run); the node's agent runs under its
 visit's control; `before_node` is asked before every visit and its note goes under that visit's
-request only; its error fails the node and the run's cancel ends its wait (two layers: the engine's race
-against the run's cancel, and the visit's own select on its token, which the engine's stop
+request only; its error fails the node and the run's cancel ends its wait (two layers: the engine's
+race against the run's cancel, and the visit's own select on its token, which the engine's stop
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
-run takes the messages at each wave's end, asks the editor on them and tells it what the person
-wrote. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`, `guard_*`): off by default; the nodes at
-work READ the run's queue (`NodeSteer`), they never drain it - the boundary and its editor are as
-without it; each node once per message, in the shared words (`PROMPTS__SHARED_UPDATES_RULE`, from
-the Dart port's strings) at every stage of the node; the editor is told who read it and, by name
-only, the tools that change something called with success after reading; a message a node read is
-not `undelivered`; with a journal, what it was told is on record with its next model call
-(`JournalModelEntry::told`) and `JournalScope::tell` gives a resumed node that and no newer message
-while its record is followed, else the rebuilt request differs and a write is made twice; a message
-read from the record goes on record again when the call is made live (other settings), for the next
-resume. The gateway counts only what the RUN took as delivered: a message a node read runs again as a
-turn after a restart or a failed turn - pinned in `tests/gateway.rs`, a design decision still open. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
-is not valid refused at `create_pipeline`; never an agent or the host's runner; no control =
-the step fails; an answer checked against the form, taken once, only for the node and visit
-waiting; the run's cancel ends the wait; no timeout before the deadline; a restored record only
-for its visit, its deadline kept, its answer checked like a live one. The document format
-(`tests/pipeline_format.rs`, `guard_*`): a secret value refused wherever a string is (a settings key too -
-its path then names it, as in the TypeScript), a secret-named key with a value refused, the
-value never in a message, the scan linear, at most
-500 issues, the counts, depth and size bounds; a resolver kind not given resolves nothing.
-`node_resolver`'s registries (`tests/pipeline_agent.rs`): a node's skills and MCP servers
-only by a name the host registered; another model drops the base's tiers; `configure` has the
-last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
-to one needs its mutation check again.
+run asks the editor on the messages at each wave's end and tells it what the person wrote; they stay
+queued until its decision is on record (`tests/orchestrator_messages.rs`, `guard_*`: only what it
+was shown leaves the queue; state, snapshot, event, in that order; a stop leaves the write behind, says
+the event and gives the write a second before the closing record - a late older record never
+replaces it: `gateway::store::WriteTurn`; no abort check missing after its call or the approval), a checkpoint keeps the rest
+(`orchestrator.queued`, put back by `RunControl::attach`; the gateway keeps its own queue:
+`store::OwnQueue`), and a node that parks (`Error::RunParked`) is no visit: the reviser parks the
+run at the boundary before the editor is asked. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`,
+`guard_*`): off by default; the nodes at work READ the run's queue (`NodeSteer`), they never drain
+it - the boundary takes the messages before the editor is asked; each node once per message, in the
+shared words (`PROMPTS__SHARED_UPDATES_RULE`, from the Dart port's strings) at every stage of the
+node; the editor is told who read it and, by name only, the tools that change something called with
+success after reading; a message a node read is not `undelivered`; with a journal, what it was told
+is on record with its next model call (`JournalModelEntry::told`) and `JournalScope::tell` gives a
+resumed node that and no newer message while its record is followed, else the rebuilt request
+differs and a write is made twice; a message read from the record goes on record again when the call
+is made live (other settings), for the next resume. The gateway counts only what the
+RUN's snapshot has as taken, never the event (`RunningRec::settle`; of a graph that goes on only
+the `reconciled` ones - decided about, or left to the answer of a graph that is over; a message is at every moment in
+the session's queue or on a snapshot: `tests/steered_support`, killed and closed, both stores): a message a node read runs again as a turn after a restart or a failed turn - pinned in
+`tests/gateway.rs`, a design decision still open. A human step (`tests/pipeline_human.rs`,
+`guard_*`): a spec that is not valid refused at `create_pipeline`; never an agent or the host's
+runner; no control = the step fails; an answer checked against the form, taken once, only for the
+node and visit waiting; the run's cancel ends the wait; no timeout before the deadline; a restored
+record only for its visit, its deadline kept, its answer checked like a live one. The document
+format (`tests/pipeline_format.rs`, `guard_*`): a secret value refused wherever a string is (a
+settings key too - its path then names it, as in the TypeScript), a secret-named key with a value
+refused, the value never in a message, the scan linear, at most 500 issues, the counts, depth and
+size bounds; a resolver kind not given resolves nothing. `node_resolver`'s registries
+(`tests/pipeline_agent.rs`): a node's skills and MCP servers only by a name the host registered;
+another model drops the base's tiers; `configure` has the last word; an Orchestrator graph names
+only the run's skills (`tests/orchestrator.rs`). A change to one needs its mutation check again.
 
 The host's `output_sanitizer` (`tests/parking.rs`, `tests/mcp.rs`, `guard_*`): a parked call's
 answer (and an `ask_user` answer's words) goes through it before it is recorded and shown; an MCP

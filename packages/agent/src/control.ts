@@ -82,16 +82,22 @@ export interface QueuedMessage {
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
 export interface RunControlPort {
-  /** The run starts reading: from now on `send` announces itself. */
-  attach(emit: (event: AgentEvent) => void): void
+  /**
+   * The run starts reading: from now on `send` announces itself. `restored`: the messages the
+   * checkpoint of a resumed run still had queued, put before the ones sent since.
+   */
+  attach(emit: (event: AgentEvent) => void, restored?: readonly Omit<QueuedMessage, 'id'>[]): void
   /**
    * The run is over: whatever is still queued is returned, for the host to send as a
    * follow-up. It stays readable through `pending()` until the control serves another run.
    */
   detach(): string[]
-  /** Take every queued message, oldest first. */
-  drain(): QueuedMessage[]
-  /** The messages still queued, left in the queue: what a node at work is told (`ISpawnScope.steer`). */
+  /** Take every queued message, oldest first; with `only`, those of them that are still queued. */
+  drain(only?: readonly Pick<QueuedMessage, 'text'>[]): QueuedMessage[]
+  /**
+   * The messages still queued, left in the queue: what a node at work is told (`ISpawnScope.steer`),
+   * and what the graph editor is asked about (they leave the queue once its decision is on record).
+   */
   peek(): readonly QueuedMessage[]
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
@@ -144,13 +150,14 @@ export const createRunControl = (): RunControl => {
   }
 
   ports.set(control, {
-    attach(next) {
+    attach(next, restored = []) {
       // A control that already served a run starts clean: what that run never delivered went
       // back to the host, and must not be announced again for this one.
       if (ended) {
         queue = []
         children.clear()
       }
+      queue = [...restored.map((m) => ({ ...m, id: `msg-${(seq += 1)}` })), ...queue]
       emit = next
       ended = false
       // Said before the run started reading: announce them now, in order.
@@ -164,9 +171,9 @@ export const createRunControl = (): RunControl => {
       queue = queue.filter((m) => !m.told?.length)
       return queue.map((m) => m.text)
     },
-    drain() {
-      const out = queue
-      queue = []
+    drain(only) {
+      const out = only ? queue.filter((m) => only.includes(m)) : queue
+      queue = only ? queue.filter((m) => !only.includes(m)) : []
       return out
     },
     peek: () => [...queue],

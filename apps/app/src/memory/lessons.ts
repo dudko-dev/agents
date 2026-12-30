@@ -18,12 +18,13 @@ import { cleanFact } from './facts.ts'
  */
 
 /**
- * The caps: at most 50 lessons of at most 6,000 characters (the core's defaults, given to it as
- * `maxSkills` / `maxSkillChars` so the app counts the same), "when it applies" one line of at
- * most 300; at most 5 sources it named and 10 pages it read, as the core keeps them.
+ * The caps: at most 150 lessons (the core's default is 50) of at most 6,000 characters (the
+ * core's default), both given to it as `maxSkills` / `maxSkillChars` so the app counts the same;
+ * "when it applies" one line of at most 300; at most 5 sources it named and 10 pages it read, as
+ * the core keeps them.
  */
 export const LESSON_LIMITS = {
-  maxLessons: 50,
+  maxLessons: 150,
   maxChars: 6_000,
   minChars: 20,
   maxDescription: 300,

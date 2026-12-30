@@ -17,13 +17,17 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
+import '../app/tuning.dart' show parseTunings, tuningKey;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
+import '../settings/agent_config.dart' show decisionModelId;
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
+import '../speech/stt_catalog.dart' show deviceSpeechModels;
+import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'format.dart';
 import 'keys.dart';
 
@@ -41,6 +45,10 @@ const webMaxServers = 12;
 
 /// The web app's cap on one server's tool permissions (`MCP_LIMITS.maxToolPermissions`).
 const webMaxToolPermissions = 1024;
+
+/// The web app's model of pictures on the device when its settings name none
+/// (`DEVICE_IMAGE_MODEL`).
+const _webDeviceImageModel = 'janus-pro-1b';
 
 /// What of a web backup does not come back here, counted by kind, and what the mapping needs
 /// later (the role choices, the servers' names, the MCP servers by their id).
@@ -65,6 +73,9 @@ class WebNotes {
 
   /// The role choices (`model_listings`'s `_roles` record), or null: none in the backup.
   Map<String, Object?>? roles;
+
+  /// The models' fine settings (`modelTuning`), by `provider|id` under this app's providers.
+  Map<String, Object?> tunings = const {};
 
   /// The person's names of their servers, by id (the settings' list).
   final Map<String, String> serverTitles = {};
@@ -272,7 +283,10 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
         'runSql',
         'selfSettings',
         'workspace',
+        'egress',
+        'askUser',
       ].every((k) => opt(k, (v) => v is bool)) &&
+      opt('egressAllow', (v) => str(v, egressAllowMax)) &&
       opt('thinking', (v) => str(v, 16));
 }
 
@@ -381,10 +395,11 @@ Part<Map<String, Object?>> webSettings(
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
-    'runJs', 'runSql', 'workspace', 'selfSettings',
+    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }
+  if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (flag('subagents') case final v?) out['helpers'] = v;
   if (flag('memory') case final v?) out['learning'] = v;
   if (text('pictures') case final v?) out['pictures'] = v;
@@ -418,43 +433,78 @@ Part<Map<String, Object?>> webSettings(
     out['dictationEngine'] = v == 'browser' ? 'platform' : v;
   }
   if (text('sttEngine') case final v?) out['sttEngine'] = v;
-  if (text('deviceSttModel') case final v?) out['deviceSttModel'] = v;
+  // A model on the device this app does not run stays as it is here (the note on the settings).
+  if (text('deviceSttModel') case final v? when deviceSpeechModels.any((m) => m.id == v)) {
+    out['deviceSttModel'] = v;
+  }
   if (text('deviceImageModel') case final v?) out['deviceImageModel'] = v;
+  // Pictures from the model on the device: here the choice is the provider's.
+  if (s['imageEngine'] == 'device') {
+    out['imageProvider'] = 'device';
+    out['deviceImageModel'] ??= _webDeviceImageModel;
+    out.remove('imageModel');
+  }
+  final readsWith = text('readModel');
+  final knownReader = deviceTtsModels.any((m) => m.id == readsWith);
   if (text('readAloudEngine') case final v?) {
     if (v == 'clone') {
       out['readAloudEngine'] = 'device';
       notes.note('voices');
     } else {
-      out['readAloudEngine'] = v;
+      // Read with a model of its own this app does not have: the device's voices.
+      out['readAloudEngine'] = v == 'model' && readsWith != null && !knownReader ? 'device' : v;
     }
   }
   if (s['ownVoices'] is List && (s['ownVoices'] as List).isNotEmpty ||
       s['deviceVoices'] is List && (s['deviceVoices'] as List).isNotEmpty) {
     if (notes.leftOut['voices'] == null) notes.note('voices');
   }
-  if (text('readModel') case final v?) out['readModel'] = v;
-  if (text('readModelVoice') case final v?) out['readModelVoice'] = v;
+  if (knownReader) {
+    out['readModel'] = readsWith;
+    if (text('readModelVoice') case final v?) out['readModelVoice'] = v;
+  }
 
-  // Search by meaning: on only where its provider is one this app embeds with.
-  if (flag('semanticSearch') == true) {
-    final provider = s['semanticEngine'] == 'device'
-        ? 'device'
-        : _roleModel(s['embeddingModel'])?.provider ?? role('embeddings');
-    if (provider != null && (provider == 'device' || embeddingProviderIds.contains(provider))) {
-      out['semanticSearch'] = true;
-      out['semanticProvider'] = provider;
-      final m = _roleModel(s['embeddingModel']);
-      if (provider != 'device' && m != null && m.provider == provider) out['semanticModel'] = m.id;
-    } else {
-      notes.note('semantic');
-    }
+  // Search by meaning: its provider and model where this app embeds with it, on or off.
+  final embedder = s['semanticEngine'] == 'device'
+      ? 'device'
+      : _roleModel(s['embeddingModel'])?.provider ?? role('embeddings');
+  final embeds =
+      embedder != null && (embedder == 'device' || embeddingProviderIds.contains(embedder));
+  if (embeds) {
+    out['semanticProvider'] = embedder;
+    final m = _roleModel(s['embeddingModel']);
+    if (m != null && m.provider == embedder) out['semanticModel'] = m.id;
   }
-  // The fine settings of a run (`agentPrefs`) this app has.
+  if (flag('semanticSearch') case final on?) {
+    out['semanticSearch'] = on && embeds;
+    if (on && !embeds) notes.note('semantic');
+  }
+  // The fine settings of a run (`agentPrefs`) this app has, within this app's bounds.
   if (s['agentPrefs'] case final Map<Object?, Object?> prefs) {
-    for (final k in const ['maxIterations', 'maxToolCalls', 'maxTotalTokens']) {
-      if (prefs[k] is int) out[k] = prefs[k];
+    void limit(String k, int min, int max) {
+      if (prefs[k] case final int n when n > 0) out[k] = n.clamp(min, max);
     }
+
+    limit('maxIterations', 1, 20);
+    limit('maxToolCalls', 1, 10000);
+    limit('maxTotalTokens', 1, 100000000);
+    if (prefs['compaction'] == false) out['autoCompact'] = false;
   }
+  // Decisions: off in the web app until chosen (on here by default, so off is said). This app
+  // asks Google's decision model or the classifier on the device.
+  final decision = s['decisionRole'] is Map ? s['decisionRole'] as Map : null;
+  final chosenModel = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
+  final byDevice = decision?['engine'] == 'device';
+  final byGoogle = chosenModel?.provider == 'google' && chosenModel?.id == decisionModelId;
+  out['decision'] = byDevice || byGoogle;
+  if (byDevice || byGoogle) out['decisionBy'] = byDevice ? 'device' : 'google';
+  // The models' fine settings, under the providers as they are here.
+  notes.tunings = {
+    for (final e in parseTunings(s['modelTuning']).entries)
+      if (e.key.indexOf('|') case final at when at > 0)
+        if (_providerHere(e.key.substring(0, at)) case final provider?)
+          tuningKey(provider, e.key.substring(at + 1)): e.value.toJson(),
+  };
   // The look: one of the web's four is one of this app's four.
   final look = Appearance.values.where((a) => a.name == (text('appearance') ?? 'standard'));
   if (look.isNotEmpty) out.addAll(look.first.patch);

@@ -196,7 +196,7 @@ class ImagesSection extends StatelessWidget {
                           spacing: 20,
                           children: [
                             for (final choice in pictureChoices)
-                              _PictureOption(
+                              RadioOption(
                                 key: ValueKey('image-pictures-$choice'),
                                 label: _pictureLabel[choice]!,
                                 selected: pictures == choice,
@@ -219,49 +219,6 @@ class ImagesSection extends StatelessWidget {
               ],
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// `.choice__option`: a radio and its words, 44 high.
-class _PictureOption extends StatelessWidget {
-  const _PictureOption({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onSelect,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    return ControlSemantics(
-      radio: true,
-      checked: selected,
-      button: true,
-      label: label,
-      onTap: onSelect,
-      child: GestureDetector(
-        onTap: onSelect,
-        behavior: HitTestBehavior.opaque,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppRadio(on: selected),
-                const SizedBox(width: 10),
-                Flexible(child: Text(label, style: look.text())),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

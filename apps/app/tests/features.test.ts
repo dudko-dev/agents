@@ -27,7 +27,7 @@ import { pdfAttachment } from '../src/tools/docs/pdf.ts'
 import { MAKE_VOICE_TOOL } from '../src/voice-clone/tool.ts'
 
 /**
- * Settings → App and data → Tools: `run_js`, SQL and the files, each a switch (`agent/features.ts`).
+ * Settings → Tools: `run_js`, SQL and the files, each a switch (`agent/features.ts`).
  * Off means ABSENT - the tool, its built-in skill, its consent rule and its words in the
  * instruction - and on again restores everything; the workspace off deletes no file.
  */
@@ -328,7 +328,7 @@ describe('the chat with files off: no panel, nothing kept, nothing deleted', () 
     assert.match(setter, /update\(patch\)/)
     assert.doesNotMatch(setter, /delete|clear|wipe|drop/i)
   })
-  test('Settings → App and data → Tools: three switches with their test ids', () => {
+  test('Settings → Tools: three switches with their test ids', () => {
     const settings = read('../src/ui/Settings.tsx')
     for (const id of ['tools-setting', 'runjs-setting', 'runsql-setting', 'workspace-setting'])
       assert.ok(settings.includes(id), id)

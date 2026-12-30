@@ -25,8 +25,8 @@ use super::rules::{
 use super::store::{StoredRow, StoredSession};
 use super::visitor::answer_not_allowed;
 use crate::agent::{
-    Agent, ParkedItem, ParkedRun, RunControl, RunOptions, RunPersistence, RunResult, RunStatus,
-    create_run_control,
+    Agent, ParkedItem, ParkedRun, RunControl, RunOptions, RunPersistence, RunResult, RunSnapshot,
+    RunStatus, create_run_control,
 };
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope};
@@ -465,7 +465,9 @@ struct RunningRec {
     /// Steered messages from before a park: already the run's.
     #[serde(default)]
     steered_before: Vec<Message>,
-    /// Steered messages offered to this run, in order, and the ids it took.
+    /// Steered messages offered to this run, in order, and the ids it took - as its events say:
+    /// a message is out of the session's hands only once a snapshot of the run has it, so what
+    /// a run that goes on (or failed) really has is read from there ([`RunningRec::settle`]).
     #[serde(default)]
     steering: Vec<Message>,
     #[serde(default)]
@@ -1555,16 +1557,36 @@ impl Session {
                     None => break outcome,
                 }
             };
+            if matches!(outcome, Outcome::Failed(_)) {
+                session.settle_failed(turn).await;
+            }
             session.finish_turn(turn, outcome);
             session.pump();
         });
+    }
+
+    /// A turn that failed keeps the messages its run's record has: any other is the next turn.
+    async fn settle_failed(&self, turn: u32) {
+        let run_id = {
+            let s = self.state.lock().unwrap();
+            match s.running.as_ref().filter(|r| r.turn == turn) {
+                Some(r) => r.run_id.clone(),
+                None => return,
+            }
+        };
+        let record = self.env.runs.load_run(&run_id).await.ok().flatten();
+        let taken = record.as_ref().map(messages_of).unwrap_or_default();
+        let mut s = self.state.lock().unwrap();
+        if let Some(r) = s.running.as_mut().filter(|r| r.turn == turn) {
+            r.settle(taken);
+        }
     }
 
     /// The next attempt of a turn whose run failed: its run resumed from its snapshot, or -
     /// with nothing of it to resume - a fresh run under the turn's next run id, its attempts
     /// after the earlier run's in the turn's order. `None`: the turn is not running any more.
     async fn next_attempt(&self, turn: u32, run_id: &str) -> Option<(Start, Option<Plan>)> {
-        let plan = self.plan_as(run_id, false, false, true).await;
+        let (plan, taken) = self.plan_as(run_id, false, false, true).await;
         let input = {
             let s = self.state.lock().unwrap();
             s.running.as_ref().filter(|r| r.turn == turn)?.input.clone()
@@ -1577,6 +1599,7 @@ impl Session {
         if let Some(live) = r.live.as_mut() {
             live.failed = None;
         }
+        r.settle(taken);
         match &plan {
             Plan::Fresh => {
                 r.run_no += 1;
@@ -1738,10 +1761,13 @@ impl Session {
         let attempt = running.attempt_base + envelope.attempt;
         running.attempt = attempt;
         let own_id = event["id"].as_str().map(str::to_string);
+        let queued = (event["type"] == "message.queued")
+            .then(|| running.queued_id(event["text"].as_str().unwrap_or_default()))
+            .flatten();
         if let Some(live) = running.live.as_mut() {
             match (event["type"].as_str(), own_id) {
                 (Some("message.queued"), Some(id)) => {
-                    if let Some(message_id) = live.awaiting_queued.pop_front() {
+                    if let Some(message_id) = queued {
                         event["messageId"] = json!(message_id);
                         live.by_control.insert(id, message_id);
                     }
@@ -3076,8 +3102,8 @@ impl Session {
             }
             if let Some(rec) = running {
                 let stopping = session.state.lock().unwrap().stopping;
-                let plan = session
-                    .plan(&rec.run_id, stopping, rec.answers.is_some())
+                let (plan, taken) = session
+                    .plan_as(&rec.run_id, stopping, rec.answers.is_some(), false)
                     .await;
                 if matches!(plan, Plan::Fresh) {
                     session
@@ -3100,8 +3126,9 @@ impl Session {
                         Plan::Resume => r.resume = true,
                         Plan::Done(_) => {}
                     }
-                    // Steered messages that were offered and not taken go back to the queue:
+                    // Steered messages the run's record does not have go back to the queue:
                     // the run that was offered them is gone.
+                    r.settle(taken);
                     let delivered = r.delivered.clone();
                     let mut left: Vec<Message> = vec![];
                     r.steering.retain(|m| {
@@ -3176,25 +3203,28 @@ impl Session {
     /// unless the turn had its answers; a stopped one is stopped when the person stopped it (a
     /// shutdown is not a stop: it is resumed); anything else is resumed.
     async fn plan(&self, run_id: &str, stop_asked: bool, has_answers: bool) -> Plan {
-        self.plan_as(run_id, stop_asked, has_answers, false).await
+        self.plan_as(run_id, stop_asked, has_answers, false).await.0
     }
 
     /// [`Session::plan`]; with `retry` (another attempt of a turn whose run failed) a failed
-    /// run on record is resumed like an interrupted one, as the swarm's `planTurn` does.
+    /// run on record is resumed like an interrupted one, as the swarm's `planTurn` does. And
+    /// the messages of the person the run goes on with ([`RunningRec::settle`]): none when it
+    /// starts afresh.
     async fn plan_as(
         &self,
         run_id: &str,
         stop_asked: bool,
         has_answers: bool,
         retry: bool,
-    ) -> Plan {
+    ) -> (Plan, Vec<String>) {
         self.claim_run(run_id);
         let snapshot = match self.env.runs.load_run(run_id).await {
             Ok(Some(s)) => s,
-            Ok(None) => return Plan::Fresh,
-            Err(e) => return Plan::Done(Outcome::Failed(e.to_string())),
+            Ok(None) => return (Plan::Fresh, vec![]),
+            Err(e) => return (Plan::Done(Outcome::Failed(e.to_string())), vec![]),
         };
-        match snapshot.status {
+        let taken = messages_of(&snapshot);
+        let plan = match snapshot.status {
             RunStatus::Complete => Plan::Done(Outcome::Completed {
                 text: snapshot.text.unwrap_or_default(),
                 usage: snapshot.usage,
@@ -3211,6 +3241,17 @@ impl Session {
             },
             _ if snapshot.remaining.is_empty() && snapshot.orchestrator.is_none() => Plan::Fresh,
             _ => Plan::Resume,
+        };
+        match plan {
+            Plan::Fresh => (plan, vec![]),
+            // A graph that goes on past a wave does not ask its editor about it again: what the
+            // wave took and nobody decided about (`steer_nodes`) is not the run's.
+            Plan::Resume if snapshot.orchestrator.is_some() => {
+                let updates = snapshot.user_updates.into_iter().flatten();
+                let decided = updates.filter(|u| u.reconciled).map(|u| u.text);
+                (plan, decided.collect())
+            }
+            plan => (plan, taken),
         }
     }
 
@@ -3358,10 +3399,47 @@ trait CloneRecOpt {
     fn clone_rec_opt(&self) -> Option<RunningRec>;
 }
 
+impl RunningRec {
+    /// Which steered message the run's `message.queued` names: by its text, since two sent at
+    /// once may reach the control the other way round.
+    fn queued_id(&mut self, text: &str) -> Option<String> {
+        let (live, steering) = (self.live.as_mut()?, &self.steering);
+        let same = |id: &String| {
+            let sent = steering.iter().find(|m| m.id == *id);
+            sent.is_some_and(|m| m.text.trim() == text)
+        };
+        let at = live.awaiting_queued.iter().position(same)?;
+        live.awaiting_queued.remove(at)
+    }
+
+    /// `on_record`: the messages the run's snapshot has. Those are the run's; any other it was
+    /// offered - one it was told in a model call no snapshot followed - is the session's again.
+    /// Told by their texts: a snapshot has no ids.
+    fn settle(&mut self, mut on_record: Vec<String>) {
+        let mut has = |m: &Message| {
+            let at = on_record.iter().position(|text| text == m.text.trim());
+            at.map(|at| on_record.remove(at)).is_some()
+        };
+        let before = std::mem::take(&mut self.steered_before);
+        let (before, lost): (Vec<_>, Vec<_>) = before.into_iter().partition(&mut has);
+        self.steered_before = before;
+        self.steering.splice(0..0, lost);
+        let taken = self.steering.iter().filter(|m| has(m));
+        self.delivered = taken.map(|m| m.id.clone()).collect();
+    }
+}
+
 impl CloneRecOpt for Option<RunningRec> {
     fn clone_rec_opt(&self) -> Option<RunningRec> {
         self.as_ref().map(RunningRec::clone_rec)
     }
+}
+
+/// The messages of the person a run's snapshot has taken. (Those that wait in a graph's queue are
+/// the session's, never on it: `store::OwnQueue`.)
+fn messages_of(snapshot: &RunSnapshot) -> Vec<String> {
+    let updates = snapshot.user_updates.iter().flatten();
+    updates.map(|u| u.text.clone()).collect()
 }
 
 /// What a pipeline call came to.
@@ -3651,6 +3729,67 @@ async fn visit_run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two messages sent at once may reach the run the other way round, one text may be sent
+    /// twice, and what a run took before it parked is lost with a run that starts afresh.
+    #[test]
+    fn guard_a_message_is_the_runs_only_when_its_record_has_it() {
+        let message = |id: &str, text: &str| Message {
+            id: id.into(),
+            text: text.into(),
+            at: 0,
+            thinking: None,
+            context: None,
+        };
+        let settled = |on_record: &[&str]| {
+            let mut r: RunningRec = serde_json::from_value(json!({
+                "turn": 1, "messageIds": [], "startedAt": 0, "input": "x", "runId": "r", "runNo": 1,
+                "delivered": ["a", "b"],
+            }))
+            .unwrap();
+            r.steered_before = vec![message("p", "parked")];
+            r.steering = vec![
+                message("a", "one "),
+                message("b", "two"),
+                message("c", "two"),
+            ];
+            r.settle(on_record.iter().map(|t| t.to_string()).collect());
+            let ids = |all: &[Message]| all.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
+            (ids(&r.steered_before), ids(&r.steering), r.delivered)
+        };
+        let of = |a: &[&str], b: &[&str], c: &[&str]| {
+            let own = |x: &[&str]| x.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+            (own(a), own(b), own(c))
+        };
+        let all = ["a", "b", "c"];
+        assert_eq!(settled(&["parked", "two"]), of(&["p"], &all, &["b"]));
+        assert_eq!(
+            settled(&["parked", "two", "two", "one"]),
+            of(&["p"], &all, &all)
+        );
+        assert_eq!(settled(&[]), of(&[], &["p", "a", "b", "c"], &[]));
+    }
+
+    #[test]
+    fn guard_a_queued_message_is_known_by_its_text_whatever_the_order() {
+        let mut r: RunningRec = serde_json::from_value(json!({
+            "turn": 1, "messageIds": [], "startedAt": 0, "input": "x", "runId": "r", "runNo": 1,
+            "steering": [{"id": "a", "text": " one", "at": 0}, {"id": "b", "text": "two", "at": 0}],
+        }))
+        .unwrap();
+        r.live = Some(Live {
+            cancel: CancellationToken::new(),
+            control: create_run_control(),
+            awaiting_queued: ["a".to_string(), "b".to_string()].into(),
+            by_control: HashMap::new(),
+            failed: None,
+        });
+        assert_eq!(r.queued_id("three"), None);
+        assert_eq!(r.queued_id("two").as_deref(), Some("b"));
+        assert_eq!(r.queued_id("one").as_deref(), Some("a"));
+        assert_eq!(r.queued_id("one"), None);
+    }
+
     use crate::agent::{MemoryRunStore, ParkedItem, ParkedRun};
     use futures::FutureExt;
 

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../decisions/nli.dart' show deviceDecisionThreshold;
+import '../memory/facts.dart' show maxLessons;
 import '../servers/gateway.dart' show gatewayMark;
 import '../servers/server_calls.dart' show serverMarkOf;
 import 'demo_settings.dart';
@@ -167,7 +168,7 @@ AgentConfig configOf({
     // Questions with buttons: the chat's controller answers them (its queue, the chat's card).
     askUser: s.askUser ? true : null,
     // The notebook, kept on the device: its lessons, each written with consent.
-    learning: s.learning ? LearningConfig(store: notebook) : null,
+    learning: s.learning ? LearningConfig(store: notebook, maxSkills: maxLessons) : null,
     skills: skills.isEmpty ? null : skills,
     decisionModel: deviceDecides
         ? deviceDecisionModel

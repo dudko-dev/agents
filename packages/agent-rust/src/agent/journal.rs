@@ -1054,6 +1054,9 @@ pub(crate) fn check_no_journal(
     Ok(())
 }
 
+/// The segment of an Orchestrator-mode run's graph.
+pub(crate) const GRAPH_SEGMENT: &str = "g";
+
 impl JournalScope {
     /// The root scope of a run with a journal: `entries` are what a resume loaded, `parked`
     /// the items a `waiting` snapshot names, and `answers` are checked against what is pending -
@@ -1176,6 +1179,22 @@ impl JournalScope {
             scope: self.clone(),
             call: CallRef::new(position, String::new(), replay),
         }
+    }
+
+    /// The tool call that runs a graph node's visit on a subagent worker: no model asked for it,
+    /// so it is journaled under the visit's own place, the same on every attempt.
+    pub(crate) fn visit_tool_call(self: &Arc<Self>, tool_call_id: &str, node: &str, visit: u32) {
+        let JournalCall { call, .. } = self.visit_call(node, visit);
+        let replay = call.replay || self.session.by_position.contains_key(&call.position);
+        self.state.lock().unwrap().calls.insert(
+            tool_call_id.to_string(),
+            CallRef::new(call.position.clone(), String::new(), replay),
+        );
+    }
+
+    /// Something of this run waits for an answer from outside: the run parks at the round's end.
+    pub(crate) fn round_pending(&self) -> bool {
+        self.state.lock().unwrap().pending_round
     }
 
     /// A scope inside a tool call of another run.
@@ -1401,7 +1420,7 @@ impl JournalScope {
             return Err(self.park());
         }
         let hash = request_hash(options);
-        let (base, n, look_up) = {
+        let (base, mut n, look_up) = {
             let mut s = self.state.lock().unwrap();
             let (base, look_up) = match inside {
                 // A call made inside a tool call is looked up when that call's reply was
@@ -1415,27 +1434,49 @@ impl JournalScope {
             let n = s.counts.get(&base).copied().unwrap_or(0);
             (base, n, look_up)
         };
-        let position = format!("{base}{n}");
+        let mut position = format!("{base}{n}");
         let mut hit = None;
         if look_up {
-            let here: Vec<&JournalModelEntry> = self
-                .session
-                .by_position
-                .get(&position)
-                .map(|v| {
-                    v.iter()
-                        .filter_map(|e| match e {
-                            JournalEntry::Model(m) => Some(m),
-                            _ => None,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            hit = here
-                .iter()
-                .rev()
-                .find(|e| e.stage == stage && e.hash == hash)
-                .map(|e| (*e).clone());
+            let models_at = |position: &str| -> Vec<&JournalModelEntry> {
+                self.session
+                    .by_position
+                    .get(position)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|e| match e {
+                        JournalEntry::Model(m) => Some(m),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            let hit_of = |at: &[&JournalModelEntry]| {
+                at.iter()
+                    .rev()
+                    .find(|e| e.stage == stage && e.hash == hash)
+                    .map(|e| (*e).clone())
+            };
+            let here = models_at(&position);
+            hit = hit_of(&here);
+            // The graph's own calls (its editor, its routes): the ones of the visits and the
+            // boundaries a resume answers from the snapshot are not made again, so this one may
+            // be further on.
+            let graph = inside.is_none()
+                && self.parent.is_none()
+                && self.state.lock().unwrap().segment == GRAPH_SEGMENT;
+            if hit.is_none() && graph {
+                for at in n + 1.. {
+                    let further = format!("{base}{at}");
+                    let there = models_at(&further);
+                    if there.is_empty() {
+                        break;
+                    }
+                    hit = hit_of(&there);
+                    if hit.is_some() {
+                        (n, position) = (at, further);
+                        break;
+                    }
+                }
+            }
             if hit.is_none() {
                 if inside.is_none() {
                     self.state.lock().unwrap().live = true;

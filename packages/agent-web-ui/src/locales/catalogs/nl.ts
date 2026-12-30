@@ -257,6 +257,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Het model op dit apparaat antwoordt in een andere chat. Wacht tot het klaar is of stop het.',
+  chatNewAnswer: 'nieuw antwoord',
+  deleteAnsweringChat: 'In deze chat wordt nog geantwoord. Verwijderen stopt het antwoord.',
   fromAnotherTab: 'vanuit een ander tabblad',
   failed: 'mislukt',
   toolUnfinished: 'niet voltooid',

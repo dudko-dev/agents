@@ -20,6 +20,9 @@ const start = async (page: Page) => {
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await expect(composer(page)).toBeVisible()
 }
+/** Tabs of Settings these tests walk through. */
+const TABS = ['Providers', 'Models', 'Images', 'Tools', 'Skills', 'MCP servers', 'App and data']
+
 const openSettings = async (page: Page, tab?: string) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(title(page)).toHaveText('Settings')
@@ -187,7 +190,7 @@ test('Esc closes Settings to the chat from every tab; a choice list keeps its ow
   page,
 }) => {
   await start(page)
-  for (const tab of ['Providers', 'Models', 'Images', 'Skills', 'MCP servers', 'App and data']) {
+  for (const tab of TABS) {
     await openSettings(page, tab)
     await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
     await page.keyboard.press('Escape')
@@ -234,7 +237,7 @@ test('the header stays and the tabs scroll away with the screen: a desktop windo
 
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 640 })
-    for (const tab of ['Providers', 'Models', 'Images', 'Skills', 'MCP servers', 'App and data']) {
+    for (const tab of TABS) {
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.getByRole('tab', { name: tab }).click()
       await toBottom(page)
