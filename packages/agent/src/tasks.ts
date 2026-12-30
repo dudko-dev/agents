@@ -101,7 +101,7 @@ export interface TaskInfo {
   progress: TaskProgress
   /** What it waits for a person with, oldest first. */
   pending: TaskPending[]
-  /** The limit that ended it early (`limits`, `maxToolCalls`). */
+  /** The limit that ended it early: the run's own (`limits`, `maxToolCalls`) or the board's. */
   budgetExceeded?: { kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' }
   /**
    * Messages `send` accepted that the run never read: it was already writing its answer, or ended

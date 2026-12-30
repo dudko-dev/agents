@@ -1214,6 +1214,30 @@ test('board: a stopped task has nothing in flight any more', async () => {
     const b = board.start('b', { title: 'b' })
     const done = await board.wait(b.id)
     assert.equal(done?.budgetExceeded?.tokens, 45, 'b alone reached it')
+    assert.equal(done?.usage.totalTokens, 60, 'with both rounds of its step, and its answer')
+  })
+})
+
+test('board: a step the host ended has nothing in flight any more, its task goes on', async () => {
+  const { held, inRound, route, tools } = heldStep()
+  await withAgent(route, { tools }, async (agent) => {
+    const board = createTaskBoard({ agent, limits: { maxTotalTokens: 70 } })
+    let abortStep = (): void => {}
+    const a = board.start('[[A]] go', {
+      title: 'a',
+      planning: false,
+      onStepStart: ({ abort }) => {
+        abortStep = abort
+      },
+    }).id
+    await inRound.promise
+    // 45 are charged to b; the 30 a had in flight would take the board past 70.
+    const b = await board.wait(board.start('b', { title: 'b', planning: false }).id)
+    assert.equal(b?.usage.totalTokens, 45)
+    assert.equal(b?.budgetExceeded, undefined)
+    abortStep()
+    held.resolve()
+    assert.equal((await board.wait(a))?.budgetExceeded, undefined)
   })
 })
 
