@@ -1,7 +1,7 @@
 // A conversation by voice in the shown chat (apps/app's voice-chat/Conversation.tsx): the
 // package's `VoiceChat` and screen, joined to the app's ways, its consent and its settings.
 //
-// The rules it holds, each with a test (test/voice_conversation_test.dart):
+// The rules it holds, each with a test (test/voice_chat_test.dart):
 // - nothing is opened but by the person's own tap (the screen's `onStart` and Retry);
 // - the sound goes to a provider only after the person agreed to it, asked before the first sound
 //   and kept in the settings; a "no" starts nothing;
