@@ -449,7 +449,7 @@ class _SiteAddressState extends State<_SiteAddress> {
                   child: SingleChildScrollView(
                     controller: _scroll,
                     primary: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: text,
                   ),
                 ),
