@@ -637,7 +637,7 @@ await voice.start();
   give the person's, or a short-lived token from your server (`GeminiLiveCredential.token`).
 - **Approvals by voice.** `requestApproval` asks aloud and completes with a decision; give
   `approvals: VoiceApprovalOptions(read: ...)`, your call to a model that reads the reply. A "yes"
-  counts only from the owner's voice, begun after the whole question was said. Silence, an unclear
+  counts only from an input marked `VoiceSource.owner`, begun after the whole question was said. Silence, an unclear
   reply and a question not said to its end are a "no". `strict` asks for a two-digit code as well,
   or takes only the button (`answerApproval`). What a spoken approval cannot prevent is in
   [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
