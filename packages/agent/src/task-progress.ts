@@ -26,7 +26,8 @@ import { WEB_SEARCH_TOOL } from './web-search-shared.ts'
  *    server's label, which the host wrote; a tool whose name a third party wrote (`foreignName`),
  *    and a name the model made up, are not named;
  *  - never a tool's arguments or result, a subagent's task, role or answer, the text of a question
- *    or of a request, an error, a reason, a thought, a node's id.
+ *    or of a request, an error, a reason, a thought, a node's id. The id of a call or a request is
+ *    kept only when it is a plain id: a remote subagent's events are whatever it sent.
  *
  * Every name is one short, cleaned line. `tests/tasks.test.ts` has a test per guard ("guard: ...").
  *
@@ -76,7 +77,10 @@ export type TaskState =
 export interface TaskPending {
   /** `'approval'`: a consent request; `'question'`: `ask_user`, or an MCP server's question. */
   kind: 'approval' | 'question'
-  /** The `id` of the request's event. */
+  /**
+   * The `id` of the request's event when it is a plain id, else a number of the board's
+   * (`request-1`): the events of a remote subagent are untrusted. In the order of `requests(id)`.
+   */
   id: string
   /** The tool the approval is for, where it may be named (the rules of `lastTool`). */
   tool?: string
@@ -100,7 +104,9 @@ export interface TaskAction {
 
 /** Tool calls kept for one task, the newest; `progress.toolCalls` counts every answered one. */
 export const TASK_MAX_ACTIONS = 200
-const CALL_ID = /^[A-Za-z0-9_.:-]{1,128}$/
+/** A call's or a request's id that can carry no sentence. */
+const PLAIN_ID = /^[A-Za-z0-9_.:-]{1,128}$/
+const isPlainId = (id: unknown): id is string => typeof id === 'string' && PLAIN_ID.test(id)
 
 /** The longest title of a step, and name of a tool. */
 export const TASK_STEP_TITLE_CHARS = 80
@@ -193,6 +199,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
+  let oddIds = 0
   const actions: { key: string; action: TaskAction }[] = []
   let toolCalls = 0
   let lastTool: string | undefined
@@ -209,7 +216,12 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
 
   const ask = (path: string, kind: TaskPending['kind'], id: string, request: AgentEvent): true => {
     const tool = request.type === 'tool.approval-requested' ? labelOf(request.name) : undefined
-    asked.set(`${path}/${kind}:${id}`, { kind, id, ...(tool ? { tool } : {}), request })
+    asked.set(`${path}/${kind}:${id}`, {
+      kind,
+      id: isPlainId(id) ? id : `request-${(oddIds += 1)}`,
+      ...(tool ? { tool } : {}),
+      request,
+    })
     return true
   }
 
@@ -222,7 +234,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       key: keyOf(path, name, callId),
       action: {
         ...(tool ? { tool } : {}),
-        ...(callId && CALL_ID.test(callId) ? { callId } : {}),
+        ...(isPlainId(callId) ? { callId } : {}),
         at: Date.now(),
       },
     })

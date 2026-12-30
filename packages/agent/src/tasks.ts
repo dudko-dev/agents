@@ -101,7 +101,11 @@ export interface TaskOutcome {
    */
   result?: IAgentRunResult
   error?: string
-  /** The record of what a run that threw had done, `[done: ...]` (`actionRecordOf`). */
+  /**
+   * The record of what a run that threw had done, `[done: ...]` (`actionRecordOf`). It has the run's
+   * OWN calls: absent when only subagents, or the nodes of a graph, called a tool. `actions(id)` has
+   * them all: its absence never means that nothing was done.
+   */
   actionRecord?: string
   /** The messages sent to it that it never read: send them on to another task, or say so. */
   undelivered?: string[]
@@ -139,8 +143,8 @@ export interface TaskBoard {
   send(id: string, text: string, options?: RunControlSendOptions): boolean
   /**
    * Stop that task, its subagents with it; `false` when there is none going or waiting with this
-   * id. It is `stopped` once its run has wound down (`wait`): usage, `actions` and `outcome` (the
-   * record of what was done, `actionRecord`) are kept. Nothing it did is undone.
+   * id. It is `stopped` once its run has wound down (`wait`) - or `done`, when the run had its answer
+   * already. Usage, `outcome` and `actions` (what was done) are kept. Nothing it did is undone.
    */
   stop(id: string): boolean
   /** Stop every task that goes or waits. */

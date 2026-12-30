@@ -1353,7 +1353,8 @@ live in the process's memory: a restart ends them.
 
 **A budget for all tasks together** (`limits` of the browser sibling's board) is not supported here
 yet: `createTaskBoard` refuses the option instead of ignoring it. The agent's own `limits` cap each
-task as they cap any run.
+task as they cap any run. In Orchestrator mode a limit stops the nodes, not the run itself: such a task
+has failed steps and no `budgetExceeded`.
 
 **Failed steps** are not counted as done: `progress.failed` has the steps that ended blocked or in an
 error (a graph's nodes whose last visit failed). A task in which some steps failed is `done` with the
@@ -1370,8 +1371,10 @@ many), the summary says so, and the texts are in `outcome(id).undelivered`.
 
 **Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once; the
 task is `stopped` when `wait(id)` answers. A stopped run throws, so there is no `result`: `outcome(id)`
-holds the `error` and the [record of what was done](#what-a-turn-did-the-action-record)
-(`actionRecord`), `usage` stays, and nothing is undone. `actions(id)` lists the task's tool calls and
+holds the `error` and the [record of the run's own calls](#what-a-turn-did-the-action-record)
+(`actionRecord`), `usage` stays, and nothing is undone. **To say what was done, read `actions(id)`,
+not `actionRecord`:** the record is absent when only subagents or, in Orchestrator mode, the graph's
+nodes called a tool, and that does not mean that nothing was done. `actions(id)` lists the task's tool calls and
 its subagents' in order: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
 (`TASK_MAX_ACTIONS`). `ok: false` is a call that failed or was refused; **no `ok`** is a call that never
 answered - after a stop it may have taken effect all the same, so say "not known", not "not done".
@@ -1391,7 +1394,12 @@ server returned would be giving that model orders, so none of it is in them:
   counted, not named; neither is the single step of a run without a planner (it is the goal);
 - names of tools and subagents in the agent's own catalogue, and of this package's own tools. An MCP
   tool shows as its **server's label** (your word, not the server's); a name the model made up and a
-  helper the model started are counted, not named. A call's id is kept only when it is a plain id.
+  helper the model started are counted, not named. The id of a call or of a request is kept only when
+  it is a plain id (a request's is a number of the board's otherwise).
+
+A [remote subagent](#remote-subagents-isolation-remote)'s events are untrusted: they cannot put words
+here, but one that says it waits for an approval does show as waiting until its call ends. Whether
+somebody can answer it is up to your `dispatch`.
 
 A first plan's titles are still the planner's words, and the planner reads the goal, the conversation
 and the servers' tool descriptions: hand the summary to a model as data. The answer, errors and the
