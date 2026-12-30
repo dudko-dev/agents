@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Turning and resizing keep what is there.** Across the narrow width the chat stays one tree: the
+  draft, the attachments, the place in the transcript, the panels' search, open folders and file
+  preview stay. The graph's sheet follows the chat's box.
+- **Low and narrow chats.** In a low chat (about 420 px or less, as a phone on its side with the
+  keyboard up) the header is slimmer and the composer's toolbar joins the input's row where it
+  fits. Messages waiting scroll in the room left, so the field and Send or Stop stay. The thinking
+  level gives way before the model's name. Dialogs, deep folders and menus beside a notch fit.
+  On touch, the approval buttons and the composer's chips are 44 px. A `composerBuilder` that
+  stacks more around the composer gives it the room left (`Flexible`).
+  `McpServersPanel(scrolls: false)` sits in a host's own scroll view.
+- **Right-to-left messages.** Each message is laid out in the direction of its own first letter;
+  code reads left to right.
 - **The agent sets up its own app** (`createHostSettings` of the Dart core,
   `package:dudko_agent/host_settings.dart`; needs the core release that has it). A call that would
   change the app is asked on a card of its own (`ChangeConsentCard`: the host's words, what it is

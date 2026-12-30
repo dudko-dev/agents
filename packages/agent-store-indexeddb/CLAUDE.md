@@ -1,6 +1,6 @@
 # @dudko.dev/agent-store-indexeddb - instructions for Claude
 
-Private to the monorepo (never on npm, not in `release-plan.mjs`). It is the IndexedDB backend of
+Published on npm (`release-plan.mjs` lists it). It is the IndexedDB backend of
 the storage contract (`../agent-protocol/storage`) in TypeScript, the sibling of
 `../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two have the
 SAME layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema version 1,
@@ -11,6 +11,20 @@ backup. Never write a test or a feature that opens the other package's database.
 The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
 `scenarios/*.json`, `fixtures/**` and `reference/memory.ts` as the semantics in code. A rule is
 changed THERE first, with its scenario; this package follows.
+
+## The published package
+
+- `build` is tsup (`tsup.config.ts`, ESM + CJS + types, its tsconfig `tsconfig.build.json`): the
+  entries `.`, `./move`, `./vfs`, `./conformance`. The repository's apps and tests use the build or
+  the sources as before.
+- The contract's schema is INSIDE the build (`args-schema.gen.ts`): the package depends on `idb`
+  and nothing else at run time; `@dudko.dev/agent-web` is an optional peer (only `./vfs` imports
+  it). `tests/packed.test.ts` packs it and holds that, and that nothing in the tarball refers to a
+  private package or a path outside the package (`.github/scripts/packed-package.mjs`).
+- `README.md` is for someone outside the repository (install, an example that runs, the API, the
+  limits); what only a maintainer needs - the move's design, the tests - is `MAINTAINERS.md`. Both
+  change with the code. The site's page is generated from the README.
+- The version is in `package.json` and `src/version.ts`; a release is its own pull request.
 
 ## Layout
 
@@ -31,7 +45,8 @@ changed THERE first, with its scenario; this package follows.
   `ops-*.ts` - the operations by port, `store.ts` - `IndexedDbStorage` (the BroadcastChannel,
   `exists`, `deleteDatabase`), `locks.ts` - Web Locks, `detached.ts`.
 - `src/encoding.ts` - the ONE encoding of what JSON has no word for, shared by the move and the
-  app's stores on the ports (`plain` / `unplain` / `materialize` / `encodeStored`; see the README).
+  app's stores on the ports (`plain` / `unplain` / `materialize` / `encodeStored`; see
+  `MAINTAINERS.md`).
   Every reader of a JSON column reads through `unplain`, every writer of a value through
   `encodeStored`; no second encoding, and no change of the format once a release has written it
   without a migration of what it wrote. `tests/encoding.test.ts` holds the round trip over generated
@@ -39,7 +54,7 @@ changed THERE first, with its scenario; this package follows.
 - `src/conformance.ts` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
   production store REFUSES them; never move them into it.
 - `src/move/` (the `./move` subpath) - the one-time move of the previous release's nine IndexedDB
-  databases and two `localStorage` keys into the store (see the README). `engine.ts` (`moveFromIdb`:
+  databases and two `localStorage` keys into the store (see `MAINTAINERS.md`). `engine.ts` (`moveFromIdb`:
   the Web Lock, resume, the reconcile, `@complete`), `plan.ts` (the steps, `OLD_DATABASES`,
   `NEVER_READ`), `source.ts` (the old side: read only, opened at the bumped versions), `add.ts`
   (`addFromIdb`: what was written after the move, only additive), `handlers*.ts`

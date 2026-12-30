@@ -1,5 +1,6 @@
 import { asSchema, jsonSchema, tool, type Tool, type ToolSet } from 'ai'
 import { withoutMainRunTools } from '../tools/consent-mark.js'
+import { markForeignName } from '../tools/foreign-name.js'
 import type { AgentTool, AgentToolSet } from '../tools/types.js'
 
 /**
@@ -325,6 +326,7 @@ export const connectWebMcp = async (
           readResult(await context.executeTool!(rt, input, { signal: opts?.abortSignal })),
       }) as AgentTool
       if (rt.annotations?.readOnlyHint) t.readOnly = true
+      markForeignName(t)
       const key = toProviderName(rt.name, tools)
       if (key) tools[key] = t
     }

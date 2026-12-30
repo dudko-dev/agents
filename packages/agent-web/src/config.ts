@@ -356,7 +356,17 @@ export interface BrowserAgentConfig {
    */
   mode?: AgentMode
   /** The Orchestrator mode's caps and settings (all optional; see `IOrchestratorConfig`). */
-  orchestrator?: IOrchestratorConfig
+  orchestrator?: IOrchestratorConfig & {
+    /**
+     * A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
+     * next tool-calling round (default false). The graph editor weighs it at the wave's boundary
+     * either way (`reviseOn`). OFF because several models then read one message: each is told to
+     * change only its own task and leave new work to the editor, but a small model may still do what
+     * it asks, so "send it to Ivan too" can be sent more than once. Turn it on where the nodes' tools
+     * are safe to run twice, or are asked.
+     */
+    steerNodes?: boolean
+  }
   /** Master switch for the replan phase (default true). */
   replan?: boolean
   /** What triggers the replanner when it is on (default 'failure'). */

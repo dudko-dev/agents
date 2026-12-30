@@ -123,6 +123,7 @@ Future<StepOutcome> executeStep(
       done: done,
       mode: ctx.executorMode,
       updates: ctx.userUpdates?.call(),
+      updatesShared: ctx.updatesShared,
       searchMode: searchMode && ctx.tools.containsKey(findToolsName),
       subagents: ctx.subagents ? spawnExecutorNote : null,
       sandbox: ctx.sandbox?.executor,
@@ -137,6 +138,14 @@ Future<StepOutcome> executeStep(
       ? '${parts.prompt}\n\n${renderEarlierAttempts(attempt.earlier!)}'
       : parts.prompt;
   final inFlight = <({String name, Object? input})>[];
+  // Said just before the call or the result it is about, and good for that one only.
+  String? nextCallId;
+  String? takeCallId() {
+    final id = nextCallId;
+    nextCallId = null;
+    return id;
+  }
+
   final deadline = deadlineSignal(ctx.clock, ctx.signal, ctx.config.chatTimeoutMs);
   final compaction = ctx.config.compaction;
   // media.viewGenerated: the pictures generate_image makes in this step are shown to its model
@@ -178,6 +187,7 @@ Future<StepOutcome> executeStep(
           maxSteps: ctx.config.maxStepsPerTask,
           shouldStop: ctx.overBudget,
           takeUpdates: ctx.takeRoundUpdates,
+          updatesShared: ctx.updatesShared,
           pictures: pictures != null && pictures.desk.open ? pictures.desk : null,
           temperature: ctx.config.temperature,
           abortSignal: deadline.signal,
@@ -203,9 +213,10 @@ Future<StepOutcome> executeStep(
             },
             onTextDelta: (d) => ctx.emit(StepTextDeltaEvent(step, d)),
             onReasoningDelta: (d) => ctx.emit(StepReasoningDeltaEvent(step, d)),
+            onToolCallId: (id) => nextCallId = id.isEmpty ? null : id,
             onToolCall: (name, input) {
               ctx.log.info('tool call: $name', input);
-              ctx.emit(StepToolCallEvent(step, name, input));
+              ctx.emit(StepToolCallEvent(step, name, input, callId: takeCallId()));
               if (attempt!.calls != null) inFlight.add((name: name, input: input));
             },
             onToolResult: (name, output, ok) {
@@ -213,7 +224,7 @@ Future<StepOutcome> executeStep(
                 'tool result: $name ${ok ? 'ok' : 'FAILED'}',
                 toolResultForLog(name, output),
               );
-              ctx.emit(StepToolResultEvent(step, name, output, ok));
+              ctx.emit(StepToolResultEvent(step, name, output, ok, callId: takeCallId()));
               final calls = attempt!.calls;
               if (calls != null) {
                 final at = inFlight.indexWhere((c) => c.name == name);

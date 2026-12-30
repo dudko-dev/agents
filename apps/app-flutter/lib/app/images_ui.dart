@@ -257,7 +257,7 @@ class _PictureOption extends StatelessWidget {
               children: [
                 AppRadio(on: selected),
                 const SizedBox(width: 10),
-                Text(label, style: look.text()),
+                Flexible(child: Text(label, style: look.text())),
               ],
             ),
           ),

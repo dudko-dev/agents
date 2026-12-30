@@ -1,5 +1,6 @@
 import { copyPageContext, type PageContext } from '../page-context-shared.js'
 import type { AgentEvent } from '../events.js'
+import type { SharedRunBudget } from '../limits.js'
 
 /**
  * Steering a run that is already going.
@@ -50,7 +51,7 @@ export interface RunControl {
   send(text: string, options?: RunControlSendOptions): boolean
   /**
    * Messages sent and not yet delivered. Once the run is over: the ones it never got to show
-   * the model (the same list as `RunResult.undelivered`, which a run that threw cannot return).
+   * a model, a graph's node included (the same list as `RunResult.undelivered`, which a run that threw cannot return).
    */
   pending(): string[]
   /** The subagents running under this run right now (a snapshot; `subagent.*` events are the stream). */
@@ -75,6 +76,10 @@ export interface QueuedMessage {
   context?: PageContext
   /** Set when another tab of the site sent it (the session relay), not this tab's host. */
   origin?: 'another-tab'
+  /** The nodes of the graph that read it while it waits here for the wave's boundary (`steerOf`). */
+  told?: string[]
+  /** Tools that change something, called with success by such a node after it read this. */
+  acted?: Record<string, string[]>
 }
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
@@ -88,6 +93,10 @@ export interface RunControlPort {
   detach(): string[]
   /** Take every queued message, oldest first. */
   drain(): QueuedMessage[]
+  /** The messages still queued, left in the queue: what a node at work is told (`seed.steer`). */
+  peek(): readonly QueuedMessage[]
+  /** The budget the run shares with others (a task board's), checked with its own limits. */
+  budget?: SharedRunBudget
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
   /** `send`, for a message another tab sent (the session relay): marked as such on its events. */
@@ -167,6 +176,8 @@ export const createRunControl = (): RunControl => {
       emit = undefined
       ended = true
       children.clear()
+      // One that a node read is not undelivered, though the run ended before its wave did.
+      queue = queue.filter((m) => !m.told?.length)
       return queue.map((m) => m.text)
     },
     drain() {
@@ -174,6 +185,7 @@ export const createRunControl = (): RunControl => {
       queue = []
       return out
     },
+    peek: () => [...queue],
     sendFrom: (text, origin) => queueMessage(text, origin),
     registerSubagent(info, stop) {
       children.set(info.id, { info, stop })

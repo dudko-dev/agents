@@ -91,6 +91,17 @@ behind every decision.
   state and prompt plumbing the stages share; not public). Every event of a run is numbered in
   ONE place (`emit` in `runCore`: `seq` from 1 per attempt, `attempt` +1 per resume) - the Node
   sibling's names and rules (`tests/event-order.test.ts` in both packages).
+- `src/agent/tasks.ts` + `task-progress.ts` — `createTaskBoard`: runs of an agent as background
+  tasks (a queue, one shared budget, steer / stop by id, finished results kept). A task is a plain
+  `run` with the board's `RunControl`; the budget is on its port (`RunControlPort.budget`, asked by
+  `breach` in `runner.ts` of the run, its helpers and nodes). `task-progress.ts` is a security
+  boundary: what a dispatcher model reads of a task. A new event or field read there needs a
+  `guard:` test in `tests/tasks.test.ts` and a mutation check; `foreignName`
+  (`tools/foreign-name.ts`) marks a tool whose name a third party wrote (WebMCP). The Dart port has
+  the same names (`agent/tasks.dart`, `agent/task_progress.dart`): change both. The Node sibling and
+  the Rust port have neither the board nor `orchestrator.steerNodes` (a node at work reads the
+  person's message: `SpawnSeed.steer`, `RunControlPort.peek`) yet. Docs: `docs/capabilities.md`
+  ("Background tasks"), `docs/security.md`, `docs/design.md`.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
   names): no planner call - `directPlan(goal)` is the plan, ONE step marked `direct`
   (`IPlanStep.direct`, set by the runner only, kept in the checkpoint; its description is the

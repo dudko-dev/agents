@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page); the model's chip keeps its name; file names deep in folders stay readable; messages read in their own direction (the chat of `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+
 # 1.13.0 / 2026-12-27
 
 ### :tada: Enhancements

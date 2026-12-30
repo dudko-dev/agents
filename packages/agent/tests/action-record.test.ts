@@ -286,6 +286,14 @@ test('a hostile path is cleaned: one line, no bracket, no control or invisible c
   assert.ok(cleanActionText('x'.repeat(500)).length <= 60)
   assert.equal(cleanActionText('a\n\tb  c'), 'a b c')
   assert.equal(cleanActionText('​‮'), '?')
+  // Nothing a reader cannot see: every Default_Ignorable_Code_Point, tags and the variation
+  // selectors outside the BMP among them.
+  for (let c = 0; c <= 0x10ffff; c += 1) {
+    const char = String.fromCodePoint(c)
+    if (/\p{Default_Ignorable_Code_Point}/u.test(char))
+      assert.equal(cleanActionText(`a${char}b`), 'ab', c.toString(16))
+  }
+  assert.equal(cleanActionText('😀 é 漢字 한글'), '😀 é 漢字 한글')
   // A pair of surrogates is never cut in half.
   assert.ok(!/[\ud800-\udbff]…|…[\udc00-\udfff]/.test(cleanActionText('😀'.repeat(80))))
 })

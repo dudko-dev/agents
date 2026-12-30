@@ -539,6 +539,10 @@ class _GraphSheetState extends State<GraphSheet> {
   late GraphFocus? _shown = widget.focus;
   int? _picked;
   bool _summaryOpen = false;
+  // Kept while the sheet goes between its narrow and wide frames: the canvas's view and the open
+  // node's scroll survive a turned screen.
+  final _panel = GlobalKey();
+  final _visits = GlobalKey();
   // The strip of versions: the one shown is scrolled into view, at once on the first look.
   final _strip = ScrollController();
   final _chips = <int, GlobalKey>{};
@@ -765,6 +769,7 @@ class _GraphSheetState extends State<GraphSheet> {
         final Widget side;
         if (visitsPanel != null) {
           final panel = SingleChildScrollView(
+            key: _visits,
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
             child: visitsPanel,
           );
@@ -855,22 +860,16 @@ class _GraphSheetState extends State<GraphSheet> {
             ),
           );
         }
-        final body = narrow
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: drawn),
-                  side,
-                ],
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: drawn),
-                  side,
-                ],
-              );
+        final body = Flex(
+          direction: narrow ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: drawn),
+            side,
+          ],
+        );
         final panel = Material(
+          key: _panel,
           color: t.bg,
           // The chat's text style over Material's: text without a style of its own reads right in
           // every scheme.
@@ -979,21 +978,52 @@ Future<void> showGraphSheet(
 
 /// Places the sheet over [within]'s box (the chat), with the safe-area padding that still falls
 /// inside that box: a chat already below the status bar adds none.
-class _GraphArea extends StatelessWidget {
+class _GraphArea extends StatefulWidget {
   const _GraphArea({required this.within, required this.child});
 
   final BuildContext? within;
   final Widget child;
 
   @override
+  State<_GraphArea> createState() => _GraphAreaState();
+}
+
+class _GraphAreaState extends State<_GraphArea> {
+  Rect? _box;
+
+  @override
+  void initState() {
+    super.initState();
+    // Before the first frame the chat is as it was laid out: no jump as the sheet opens.
+    _box = _read();
+    _watch();
+  }
+
+  // While a screen turns or a window is resized, this builds before the chat has its new size:
+  // the box is read again after each frame drawn (no frame is asked for by looking).
+  void _watch() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final next = _read();
+      if (next != _box) setState(() => _box = next);
+      _watch();
+    });
+  }
+
+  Rect? _read() {
+    final at = widget.within;
+    final box = at != null && at.mounted ? at.findRenderObject() : null;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final at = within;
-    final box = at != null && at.mounted ? at.findRenderObject() : null;
-    if (box is! RenderBox || !box.attached || !box.hasSize) return child;
+    final child = widget.child;
     final screen = Offset.zero & mq.size;
-    final rect = (box.localToGlobal(Offset.zero) & box.size).intersect(screen);
-    if (rect.isEmpty) return child;
+    final rect = _box?.intersect(screen);
+    if (rect == null || rect.isEmpty) return child;
     EdgeInsets inside(EdgeInsets p) => EdgeInsets.fromLTRB(
       math.max(0, p.left - rect.left),
       math.max(0, p.top - rect.top),

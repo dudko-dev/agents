@@ -282,7 +282,7 @@ const answered = (id: string, text: string, answer: 'taken' | 'refused' | 'unkno
 test('tabs: the composer says a text waits for the other tab to pick it up - not "Not delivered", not the next step', () => {
   const waiting = act(fold(run, true), sentTo('to-other-tab-1', 'Can you?'))
   const html = chat({ ...waiting, remote: { running: true, runId: 'r1' } })
-  assert.match(html, /class="awr-queued__text" title="Can you\?">Can you\?</)
+  assert.match(html, /class="awr-queued__text" dir="auto" title="Can you\?">Can you\?</)
   assert.match(html, /class="awr-queued__state">waiting for the other tab to pick it up</)
   assert.doesNotMatch(html, /Not delivered|Send now/)
   assert.doesNotMatch(html, /waiting for the agent’s next step/)

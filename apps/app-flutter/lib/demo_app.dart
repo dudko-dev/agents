@@ -4050,25 +4050,39 @@ class DemoAppState extends State<DemoApp> {
         gap: 8,
         children: [
           for (final t in tiers)
-            Row(
+            LayoutBuilder(
               key: ValueKey('pick-$t'),
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: _tierWidth(context),
-                  child: Text(tierName(t), style: look.text(size: 14, color: look.muted)),
-                ),
-                Expanded(
-                  child: Text(
-                    input.picks[t].model.label,
-                    style: look.text(weight: FontWeight.w600),
-                  ),
-                ),
-                if (several) ...[
-                  const SizedBox(width: 8),
-                  AppBadge(_nameOf(input.picks[t].provider)),
-                ],
-              ],
+              builder: (context, box) {
+                final tier = Text(tierName(t), style: look.text(size: 14, color: look.muted));
+                final model = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(input.picks[t].model.label, style: look.text(weight: FontWeight.w600)),
+                    if (several) ...[
+                      const SizedBox(height: 2),
+                      AppBadge(_nameOf(input.picks[t].provider)),
+                    ],
+                  ],
+                );
+                final width = _tierWidth(context);
+                // No room for a model's name beside the role (large text on a phone): under it.
+                if (box.maxWidth - width < MediaQuery.textScalerOf(context).scale(120)) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [tier, model],
+                  );
+                }
+                // The role on the line of its model's name.
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    SizedBox(width: width, child: tier),
+                    Expanded(child: model),
+                  ],
+                );
+              },
             ),
           for (final f in input.fallbacks)
             AppNote(
@@ -4236,6 +4250,8 @@ class DemoAppState extends State<DemoApp> {
       builtIn: _selfCard(),
       prefill: _mcpPrefill,
       onPrefillUsed: () => _mcpPrefill = null,
+      // The whole Settings screen scrolls, not a list under fixed tabs and switches.
+      scrolls: false,
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [
@@ -4258,7 +4274,6 @@ class DemoAppState extends State<DemoApp> {
   Widget _settingsScreen(BuildContext context) {
     final c = _controller;
     final remote = c is RemoteAgentController;
-    final fill = _tab == 'mcp' && !remote && _settings.mcp;
     return AppScreen(
       key: const ValueKey('settings-screen'),
       // The app's Settings page is its wide column (`Page wide`: 44rem).
@@ -4276,7 +4291,6 @@ class DemoAppState extends State<DemoApp> {
           onSelect: (id) => setState(() => _tab = id),
         ),
       ],
-      fill: fill ? _mcpPanel(context) : null,
       children: [
         ValueListenableBuilder<AgentSnapshot?>(
           valueListenable: c ?? ValueNotifier<AgentSnapshot?>(null),
@@ -4286,6 +4300,7 @@ class DemoAppState extends State<DemoApp> {
             children: _tabBody(context, snapshot, remote),
           ),
         ),
+        if (_tab == 'mcp' && !remote && _settings.mcp) _mcpPanel(context),
       ],
     );
   }
@@ -4768,7 +4783,9 @@ class DemoAppState extends State<DemoApp> {
             children: [
               LayoutBuilder(
                 builder: (context, box) {
-                  final columns = (box.maxWidth / 146).floor().clamp(1, 4);
+                  // A card wide enough for its name at the person's text size.
+                  final card = 146 * MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final columns = (box.maxWidth / card).floor().clamp(1, 4);
                   final w = (box.maxWidth - 10 * (columns - 1)) / columns;
                   return Wrap(
                     spacing: 10,
@@ -5090,7 +5107,7 @@ class DemoAppState extends State<DemoApp> {
                       provider: provider,
                       onDismiss: () => setState(() => _readReplaced = null),
                     ),
-                  fallback,
+                  Flexible(child: fallback),
                 ],
               ),
         speech: recognizer == null || route == null

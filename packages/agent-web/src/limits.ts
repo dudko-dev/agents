@@ -39,6 +39,19 @@ export interface LimitBreach {
   kind: LimitKind
   tokens: number
   cap: number
+  /** Set when it is the budget the tasks of a board share (`createTaskBoard`), not the run's own. */
+  scope?: 'tasks'
+}
+
+/**
+ * A budget several runs share, asked by each of them wherever it checks its own limits. `run` tells
+ * the runs apart (an object per run); `extra` is what the run has spent inside the model call it is
+ * in, not charged to anybody yet.
+ */
+export interface SharedRunBudget {
+  breach(run: object, extra?: IUsage): LimitBreach | undefined
+  /** What `run` had in flight is charged now (its `usage` event follows), or the run is over. */
+  settle(run: object): void
 }
 
 const over = (value: number | undefined, cap: number | undefined): boolean =>

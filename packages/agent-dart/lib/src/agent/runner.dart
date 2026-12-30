@@ -67,6 +67,7 @@ import 'persistence.dart';
 import 'planner.dart';
 import 'replanner.dart';
 import 'synthesizer.dart';
+import 'tasks.dart' show TaskAgent;
 import 'triage.dart';
 
 const _directDescriptionChars = 160;
@@ -321,7 +322,7 @@ ToolSet _filterTools(ToolSet all, List<String>? available, List<String>? exclude
       e.key: e.value,
 };
 
-class Agent implements HelperAgent {
+class Agent implements HelperAgent, TaskAgent {
   Agent._({
     required this.config,
     required ResolvedConfig cfg,
@@ -794,6 +795,7 @@ class Agent implements HelperAgent {
   /// The effective tool selection ('auto' resolved).
   String get toolStrategy => strategy;
 
+  @override
   List<ToolCatalogEntry> listTools() => [
     for (final e in baseTools.entries)
       ToolCatalogEntry(name: e.key, description: e.value.description, readOnly: e.value.readOnly),
@@ -908,6 +910,7 @@ class Agent implements HelperAgent {
   }
 
   /// Run one goal to its answer.
+  @override
   Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
     // Taken first: what another run's handler starts while this one waits is not its child.
     final caller = seed?.caller ?? takeCaller();
@@ -961,6 +964,7 @@ class Agent implements HelperAgent {
       return result;
     } finally {
       consent?.end();
+      track.settle?.call();
       // Its last write is done: the other instances hear it is over, and the session is free -
       // before run() completes, so the next run of the session finds it free.
       await track.end?.call(stopped);
@@ -1178,7 +1182,12 @@ class Agent implements HelperAgent {
 
     Future<String?> state() async => config.describeState?.call();
     bool isAborted() => opts.signal?.aborted == true;
+    // The budget this run shares with others (a task board's): a helper's is its caller's.
+    final sharedBudget = (port ?? this.seed?.control)?.budget;
+    if (sharedBudget != null) track.settle = () => sharedBudget.settle(track);
     void bumpUsage(Usage u, UsagePhase phase) {
+      // What the step had in flight is charged from here on, not counted twice.
+      if (phase == 'execute') track.settle?.call();
       usage = usage + u;
       _charge(sessionId, u);
       result.usage = usage;
@@ -1410,7 +1419,7 @@ class Agent implements HelperAgent {
       ),
     );
 
-    List<String> deliver(String at) {
+    List<QueuedMessage> deliver(String at) {
       if (port == null) return const [];
       final taken = port.drain();
       for (final m in taken) {
@@ -1432,7 +1441,20 @@ class Agent implements HelperAgent {
           ),
         );
       }
-      return [for (final m in taken) m.text];
+      return taken;
+    }
+
+    // A node of a graph at work is told what the person sent the run, at its own next round. It
+    // needs no weighing here: the graph editor of the run weighs it at the wave's boundary.
+    final steer = port == null ? seed?.steer : null;
+    List<String> steered() {
+      final fresh = steer?.call() ?? const [];
+      for (final m in fresh) {
+        reconciled.add(userUpdates.length);
+        userUpdates.add((text: m.text, reconciled: true));
+        emit(MessageDeliveredEvent(m.id, m.text, 'round', origin: m.origin));
+      }
+      return [for (final m in fresh) m.text];
     }
 
     LimitBreach? breach([Usage? extra]) {
@@ -1441,7 +1463,7 @@ class Agent implements HelperAgent {
       if (counter.exhausted) {
         return LimitBreach(kind: 'tool-calls', tokens: counter.calls, cap: cfg.maxToolCalls);
       }
-      return null;
+      return sharedBudget?.breach(track, extra);
     }
 
     emit(
@@ -1592,7 +1614,12 @@ class Agent implements HelperAgent {
       overBudget: (extra) => breach(extra) != null,
       setCurrentStep: (s) => currentStep = s,
       userUpdates: () => [for (final u in userUpdates) u.text],
-      takeRoundUpdates: port != null ? () => deliver('round') : null,
+      takeRoundUpdates: port != null
+          ? () => [for (final m in deliver('round')) m.text]
+          : steer != null
+          ? steered
+          : null,
+      updatesShared: steer != null,
       pageContext: () => renderPageContext(pageContext),
       pictures: pictureDesk == null
           ? null
@@ -1986,6 +2013,7 @@ class Agent implements HelperAgent {
           elicitations: elicitations,
           mcpSkills: mcpSkillsActing,
           askUser: askChannel,
+          steer: config.orchestrator?.steerNodes ?? false,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
         );
         try {
@@ -2567,6 +2595,9 @@ class _RunTrack {
 
   /// Say the run is over to the other instances and give the lock back.
   Future<void> Function(bool stopped)? end;
+
+  /// Set while the run shares a budget (`RunControl.budget`): nothing of it is in flight now.
+  void Function()? settle;
 }
 
 /// [opts] with another signal (the relay's: the host's and another instance's stop).

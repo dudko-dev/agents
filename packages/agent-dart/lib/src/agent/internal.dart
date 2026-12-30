@@ -80,6 +80,7 @@ class AgentContext {
     this.overBudget,
     this.setCurrentStep,
     this.userUpdates,
+    this.updatesShared = false,
     this.takeRoundUpdates,
     this.pageContext,
     this.pictures,
@@ -134,6 +135,9 @@ class AgentContext {
   final bool Function(Usage extra)? overBudget;
   final void Function(PlanStep? step)? setCurrentStep;
   final List<String> Function()? userUpdates;
+
+  /// A node of a graph: its [userUpdates] went to the other nodes at work and the editor too.
+  final bool updatesShared;
   final List<String> Function()? takeRoundUpdates;
 
   /// The run's page context as the user prompt shows it ('' without one): read at each stage
@@ -203,6 +207,7 @@ class AgentContext {
     overBudget: overBudget,
     setCurrentStep: setCurrentStep,
     userUpdates: userUpdates,
+    updatesShared: updatesShared,
     takeRoundUpdates: takeRoundUpdates,
     mcpInstructions: mcpInstructions,
     skills: skills,

@@ -2,6 +2,11 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## Unreleased
+
+- **The site's whole name is shown** in the bar above the message box.
+- **The chat fits a short panel**: the message box, its Send button and the header stay in view.
+
 ## 1.7.2 / 2026-12-29
 
 - **Replace the key** of a connected provider in Settings, without removing it first: the saved key

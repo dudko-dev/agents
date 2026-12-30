@@ -5,9 +5,16 @@
 - **A voice session, `./voice-session`:** the logic of a hands-free conversation, with no UI. `createVoiceSession` (listening, thinking, speaking, background work, a silence and a duration limit, the microphone's state at every moment), `createChainedTransport` (your speech-to-text, answer and text-to-speech), `VoiceTransport` for another one, and the parts: `createEndpointer`, `createSentenceSegmenter`, `createSpeechQueue`. The person can speak over the agent, and the session says which part of the answer was said
 - **Approvals by voice** (`requestApproval`, `createVoiceApprovals`): a spoken "yes" counts only when it began after the question ended, came from the owner's microphone, was recorded whole and is in time; `strict` asks for a code or a button too
 - `ChatSaver`: the one writer of saved chats, for the chat on screen and any other. It keeps a merge base per chat, writes drafts while an answer comes, holds what could not be saved and tries it again, never writes a chat again after `forget`, and writes nothing after `freeze`. `read(view)` says that what a view shows is what the store holds (a chat the host read again is not saved twice over). `saveUnsavedChats`, `forgetUnsavedChats` and `watchUnsavedChats` are exported here now. What is asked of one store is written to it, also when another is used (`use`) before its turn comes. A write a store has not answered after 4 s is said as failed, held, and the chat's next write goes; if the old one lands over a newer one, the newer one is written again. The saver keeps no message of a deleted chat alive. In a store without drafts, a chat left while it is answered is written with its question
+- **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
+- **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)
+- A file deep in the folders keeps its name readable
+- On a phone with a notch the graph window stays inside the safe area
+- The model's chip never lies over the chip beside it
+- Each message and paragraph reads in its own text's direction (Arabic and Hebrew beside English)
+- On a touch screen the icon buttons take 44 px
 
 # 1.15.1 / 2026-12-29
 

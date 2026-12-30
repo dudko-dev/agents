@@ -461,8 +461,10 @@
 /* The header and the footer keep their height: only the transcript between them gives way.
    (As flex items they would shrink a little with every line the transcript grows - the header
    down to its min-height - and move everything under them.) */
-.awr-chat__header,
-.awr-chat__footer {
+/* The header never gives way. The transcript keeps a window (120 px where the chat is high enough)
+   and the footer takes what it needs of the rest: in a low chat its long parts scroll ("A low
+   chat"). Both follow the chat's own height, not the window's. */
+.awr-chat__header {
   flex: none;
 }
 .awr-chat__header {
@@ -538,8 +540,9 @@
 }
 
 .awr-chat__body {
-  flex: 1 1 auto;
-  min-height: 0;
+  /* Gives way first - down to its window, then the footer does (the factor is that far apart). */
+  flex: 1 100000 auto;
+  min-height: min(120px, max(0px, 100% - 200px));
   overflow-y: auto;
   /* A fling that reaches the end of the transcript stops there: it is not handed on to the
      page, which on a phone would scroll or bounce the whole window. */
@@ -579,6 +582,8 @@
   border-radius: var(--awr-radius-bubble);
   white-space: pre-wrap;
   word-break: break-word;
+  /* Each paragraph in its own text's direction (Arabic and Hebrew beside English). */
+  unicode-bidi: plaintext;
 }
 .awr-msg--user .awr-msg__bubble {
   background: var(--awr-user-bg);
@@ -875,6 +880,8 @@
   font-size: 13px;
 }
 .awr-chat__footer {
+  flex: 0 1 auto;
+  min-height: 0;
   padding: calc(8px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1))
     calc(12px * var(--awr-density, 1));
   display: flex;
@@ -1705,6 +1712,8 @@
 .awr-popwrap--model > .awr-tchip {
   max-width: 100%;
   min-width: 0;
+  /* Never over the chip beside it, however little room there is. */
+  overflow-x: clip;
 }
 .awr-tchip__label {
   overflow: hidden;
@@ -2094,6 +2103,13 @@
   align-items: center;
   gap: 6px;
 }
+/* A tight row (a deep folder, a narrow panel) puts the size under the name: the name keeps room
+   to be read, and nothing runs into the row's buttons. */
+.awr-filelist__open {
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow: hidden;
+}
 /* Every file's icon at one size, however long the name beside it. */
 .awr-filelist__open > svg {
   flex: none;
@@ -2107,12 +2123,12 @@
    above an item that is only opening would be a jump of its own. */
 .awr-filelist__preview {
   margin-top: -2px;
-  padding-inline-start: calc(var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+  padding-inline-start: min(calc(var(--awr-depth, 0) * var(--awr-tree-indent, 20px)), 22%);
 }
 /* The tree: a folder's header, and what is in it one step in. A row's highlight keeps the whole
    width; only what it holds is indented. */
 .awr-filelist__item > .awr-filelist__open {
-  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+  padding-inline-start: calc(8px + min(var(--awr-depth, 0) * var(--awr-tree-indent, 20px), 22%));
 }
 .awr-filelist__folder {
   display: flex;
@@ -2126,7 +2142,8 @@
   width: 100%;
   min-height: 34px;
   padding: 4px 8px;
-  padding-inline-start: calc(8px + var(--awr-depth, 0) * var(--awr-tree-indent, 20px));
+  /* A step per level, up to a share of the panel: a deep folder's names stay readable. */
+  padding-inline-start: calc(8px + min(var(--awr-depth, 0) * var(--awr-tree-indent, 20px), 22%));
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -2185,7 +2202,7 @@
    one, which stays as the row's text. */
 .awr-filelist__path.awr-filelist__name {
   position: relative;
-  flex: 1 1 0;
+  flex: 1 1 8ch;
   min-width: 0;
   font-family: inherit;
   font-size: 13px;
@@ -5174,6 +5191,10 @@ button.awr-frame__state:focus-visible {
 :where(.awr-md) :where(p, ul, ol, pre, blockquote, .awr-md__table) {
   margin: 0 0 0.75em;
 }
+/* Each paragraph in its own text's direction, within the answer's (`dir="auto"` on the root). */
+:where(.awr-md) :where(p, li, h3, h4, h5, h6, th, td) {
+  unicode-bidi: plaintext;
+}
 :where(.awr-md) :where(h3, h4, h5, h6) {
   margin: 1em 0 0.5em;
   font-size: 1em;
@@ -6152,6 +6173,231 @@ button.awr-graphvisits__row:hover {
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+/* ── A low chat ───────────────────────────────────────────────────────────────
+ * The header and Send stay on the screen whatever waits in the message box (attachments, a long
+ * draft, messages sent while a run goes, notices): the box gives way and its long parts scroll.
+ * Plain flex, so it follows the chat's own height - a small box on a tall page included. */
+.awr-composer2 {
+  min-height: 0;
+}
+.awr-composer2 > .awr-queued,
+.awr-composer2 > .awr-notices,
+.awr-composer2 > .awr-files,
+.awr-composer2 > .awr-pagectx {
+  flex: 0 1 auto;
+  min-height: 30px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.awr-composer2 > .awr-queued,
+.awr-composer2 > .awr-notices {
+  max-height: min(120px, 25dvh);
+}
+.awr-composer2 > .awr-queued > *,
+.awr-composer2 > .awr-notices > * {
+  flex: none;
+}
+.awr-composer2 > .awr-files {
+  align-content: flex-start;
+  max-height: min(160px, 30dvh);
+  min-height: 40px;
+  /* Room for a chip's focus ring inside the scrolling box. */
+  margin-block: -2px;
+  padding-block: 2px;
+}
+.awr-composer2 > .awr-composer2__inputrow {
+  flex: 0 1 auto;
+  min-height: 2.6em;
+  align-items: stretch;
+}
+.awr-composer2 > .awr-composer2__inputrow > .awr-micbox {
+  align-self: flex-start;
+}
+.awr-composer2__input {
+  max-height: min(200px, 40dvh);
+}
+.awr-composer2 > .awr-toolbar {
+  flex: none;
+}
+/* The box's own text size on a touch screen, so that the row's floor is the field's. */
+@media (pointer: coarse) {
+  .awr-composer2__inputrow {
+    font-size: 16px;
+  }
+}
+
+/* Under 430 px of the chat's height (`awr-chat--short`: a phone on its side, a keyboard up): a
+   compact header and box, one line of attachments, and a card that asks the person is no taller
+   than the transcript - its text scrolls, its buttons stay. */
+/* Not on a phone held upright: there the header would shrink each time the keyboard opens. */
+@media (min-width: 500px) {
+  .awr-chat--short .awr-chat__header {
+    min-height: 36px;
+    padding-block: 2px;
+  }
+}
+.awr-chat--short .awr-chat__body {
+  --awr-chat-pad-top: 6px;
+  padding-block: 6px;
+  gap: 6px;
+}
+.awr-chat--short .awr-chat__footer {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  gap: 4px;
+}
+.awr-chat--short .awr-composer2 {
+  padding-block: 4px 2px;
+  gap: 2px;
+}
+.awr-chat--short .awr-composer2 > .awr-composer2__inputrow {
+  min-height: 1.9em;
+}
+.awr-chat--short .awr-composer2__input {
+  min-height: 1.9em;
+  padding-block: 2px;
+}
+.awr-chat--short .awr-composer2 > .awr-files {
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  min-height: 34px;
+}
+.awr-chat--short .awr-composer2 > .awr-files > * {
+  flex: none;
+}
+.awr-chat--short .awr-composer2 > .awr-files .awr-file {
+  max-width: 180px;
+}
+.awr-chat--short .awr-composer2 > .awr-files .awr-file__thumb {
+  width: 22px;
+  height: 22px;
+}
+.awr-chat--short .awr-chat__body > :is(.awr-approvals, .awr-questions, .awr-elicits) {
+  flex: none;
+  /* Never under the height of the buttons, however low the transcript is. */
+  max-height: max(100%, 60px);
+}
+.awr-chat--short .awr-chat__body > * > :is(.awr-approval, .awr-question, .awr-elicit) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 8px 0;
+  gap: 6px;
+}
+.awr-chat--short :is(.awr-approval, .awr-question, .awr-elicit) > * {
+  flex: none;
+}
+.awr-chat--short :is(.awr-approval__actions, .awr-question__actions, .awr-elicit__actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 4px 6px;
+  /* The card's own fill, so that what scrolls under does not show through. */
+  background: inherit;
+}
+.awr-chat--short .awr-elicit__form {
+  gap: 6px;
+  background: inherit;
+}
+/* A single choice is answered by its option: nothing stands over the options. */
+.awr-chat--short .awr-question:not(.awr-question--multiple) .awr-question__actions {
+  position: static;
+}
+/* Under 240 px (a keyboard up on a phone on its side): only what a message needs. */
+.awr-chat--tiny .awr-chat__header {
+  min-height: 32px;
+  padding-block: 0;
+}
+.awr-chat--tiny .awr-context {
+  display: none;
+}
+.awr-chat--tiny .awr-chat__body {
+  /* A line of the transcript stays. */
+  min-height: 24px;
+  --awr-chat-pad-top: 2px;
+  padding-block: 2px;
+}
+.awr-chat--tiny .awr-chat__footer {
+  padding-block: 2px;
+}
+.awr-chat--tiny .awr-composer2 {
+  padding-block: 2px;
+}
+.awr-chat--tiny .awr-composer2 > :is(.awr-queued, .awr-notices) {
+  /* What waits gives way first, down to nothing: Send stays on the screen. */
+  min-height: 0;
+  margin-block: 0;
+}
+.awr-chat--tiny .awr-composer2 > .awr-files {
+  min-height: 24px;
+}
+.awr-chat--tiny .awr-composer2 > .awr-files .awr-file {
+  padding-block: 0;
+}
+.awr-chat--tiny .awr-composer2 > .awr-files .awr-file__thumb {
+  width: 18px;
+  height: 18px;
+}
+.awr-chat--tiny .awr-composer2 > .awr-composer2__inputrow {
+  min-height: 1.6em;
+}
+/* Two lines of the draft: more scrolls. */
+.awr-chat--tiny .awr-composer2__input {
+  min-height: 1.6em;
+  max-height: 3.4em;
+}
+/* In so little room nothing stands over a question's options, Send of several included. */
+.awr-chat--tiny .awr-question .awr-question__actions {
+  position: static;
+}
+.awr-chat--tiny .awr-composer2 .awr-micbox .awr-iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.awr-chat--tiny .awr-composer2 .awr-toolbar .awr-iconbtn,
+.awr-chat--tiny .awr-composer2 .awr-toolbar .awr-sendbtn {
+  width: 32px;
+  height: 32px;
+}
+.awr-chat--tiny .awr-composer2 .awr-toolbar .awr-tchip {
+  height: 28px;
+}
+
+/* ── Fingers ──────────────────────────────────────────────────────────────────
+   Where a finger points, a control takes 44 px even when it is drawn smaller: the rest is
+   unseen, around it. (`:where`: a button placed `absolute` stays so.) */
+@media (pointer: coarse) {
+  /* Neighbours' 44 px side by side, not over each other. */
+  .awr-toolbar {
+    gap: 4px;
+  }
+  .awr-toolbar .awr-tchip--btn {
+    justify-content: center;
+    min-width: 40px;
+  }
+  /* Not the model's chip: it gives way to its neighbours, never over them. */
+  .awr-toolbar .awr-popwrap--model > .awr-tchip--btn {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  /* The tightest bar: closer together, so the model's chip keeps its name. */
+  .awr-toolbar.awr-toolbar--tight {
+    gap: 2px;
+  }
+  .awr-toolbar--tight .awr-popwrap--model > .awr-tchip--btn {
+    padding-inline: 4px;
+  }
+  :where(.awr-iconbtn, .awr-sendbtn, .awr-tchip--btn, .awr-readaloud__btn) {
+    position: relative;
+  }
+  :is(.awr-iconbtn, .awr-sendbtn, .awr-tchip--btn, .awr-readaloud__btn)::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
 }
 
 /* ── Skins ────────────────────────────────────────────────────────────────────

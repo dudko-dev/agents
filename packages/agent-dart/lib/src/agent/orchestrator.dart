@@ -478,6 +478,7 @@ class OrchestratorNodeRun {
     this.elicitations,
     this.mcpSkills,
     this.askUser,
+    this.steer = false,
     required this.addUsage,
   });
   final SpawnRun scope;
@@ -489,7 +490,60 @@ class OrchestratorNodeRun {
   /// too, so a tool of its that runs code is always asked.
   final List<String> Function()? mcpSkills;
   final AskUserChannel? askUser;
+
+  /// `orchestrator.steerNodes`: the person's messages reach the nodes at work.
+  final bool steer;
   final void Function(Usage usage, [UsagePhase? phase]) addUsage;
+}
+
+/// What the person has sent and this node was not told yet, each message once.
+/// ([take]); and a note on the messages it read of each tool it then called that changed something
+/// ([acted]), for the graph editor.
+class _Steer {
+  _Steer(this._control, this._nodeId);
+  final RunControl _control;
+  final String _nodeId;
+  final _told = <String, QueuedMessage>{};
+
+  List<QueuedMessage> take() {
+    final fresh = [
+      for (final m in _control.peek())
+        if (!_told.containsKey(m.id)) m,
+    ];
+    for (final m in fresh) {
+      _told[m.id] = m..told.add(_nodeId);
+    }
+    return fresh;
+  }
+
+  void acted(String tool) {
+    for (final m in _told.values) {
+      (m.acted[_nodeId] ??= {}).add(tool);
+    }
+  }
+}
+
+// The editor must know who read it already: the nodes were told to leave new work to it.
+// The names of the tools they called since, never the arguments: a node may have done the work anyway.
+String _personWrote(QueuedMessage m) {
+  if (m.told.isEmpty) return 'the person wrote: ${m.text}';
+  final acted = [for (final e in m.acted.entries) '${e.key}: ${e.value.join(', ')}'];
+  final since = acted.isEmpty
+      ? ''
+      : '. After reading it they called tools that change something - ${acted.join('; ')} - so look at what they did first: work of this message that is done already is not added again';
+  return 'the person wrote: ${m.text}\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once$since)';
+}
+
+/// The tool a call of the node, or of a helper it started, came back from with success.
+String? _succeeded(AgentEvent event) {
+  if (event is SubagentEventEvent) return _succeeded(event.event);
+  if (event is StepToolResultEvent) return event.ok ? event.name : null;
+  if (event is! JsonAgentEvent) return null;
+  Map<Object?, Object?> e = event.json;
+  while (e['type'] == 'subagent.event' && e['event'] is Map) {
+    e = e['event']! as Map;
+  }
+  return e['type'] == 'step.tool-result' && e['ok'] == true ? '${e['name']}' : null;
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -542,6 +596,7 @@ Future<NodeAnswer> runAgentNode(
     withheld: const [saveSkillTool, forgetSkillTool],
   );
   final tools = <String, AgentTool>{for (final n in names) n: parentTools[n]!};
+  final steer = run.steer && run.control != null ? _Steer(run.control!, nodeId) : null;
   // ── its budgets: a share of what is left of the run's ──────────────────
   final budget = shareSubagentBudget(
     SpawnParentBudget(
@@ -615,6 +670,7 @@ Future<NodeAnswer> runAgentNode(
       mcpSkills: run.mcpSkills,
       mcpSkillSources: deps.mcpSkillSources?.call(),
       askUser: run.askUser,
+      steer: steer?.take,
     ),
   );
   final reservation = SpawnReservation(
@@ -671,6 +727,9 @@ Future<NodeAnswer> runAgentNode(
             spent = spent + event.usage;
             run.addUsage(event.usage);
           }
+          final called = steer == null ? null : _succeeded(event);
+          final tool = parentTools[called];
+          if (tool != null && called != spawnSubagentTool && !tool.readOnly) steer!.acted(called!);
           emit(SubagentEventEvent(id: id, name: nodeId, event: adoptSubagentEvent(event, id)));
         },
       ),
@@ -960,7 +1019,7 @@ bool isTierWorker(Object? worker) => worker == null || _tierNames.contains(worke
 PipelineReviser createGraphReviser(
   AgentContext ctx, {
   required Map<String, Object?> snapshot,
-  required List<String> Function() takeMessages,
+  required List<QueuedMessage> Function() takeMessages,
   required Future<void> Function() onRevision,
   required String request,
   required OrchestratorResources resources,
@@ -1073,7 +1132,7 @@ PipelineReviser createGraphReviser(
     if (on.contains('message') && messages.isNotEmpty) {
       trigger ??= 'message';
       for (final m in messages) {
-        events.add('the person wrote: $m');
+        events.add(_personWrote(m));
       }
     }
     if (trigger == null && on.contains('wave')) {
