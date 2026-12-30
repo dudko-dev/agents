@@ -545,8 +545,34 @@ const voice = useVoiceChat({
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
 | `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
-| `renderTasks` | `(place) => node`, your list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
+| `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
 | `disabled`, `labels` | The entry off; your words |
+
+### Background tasks
+
+```tsx
+useVoiceChat({ ..., tasks: snapshot.tasks, onStopTask: (id) => voice.stopTask(id) })
+```
+
+A row for each task: its title on one line (a cut one opens with a tap or Enter), its state in
+words, the steps done, and Stop, which acts at once and says "Stopping" until the task is over.
+What waits for the person comes first, then what works, what is queued, and the ended ones, newest
+first: after three they fold into "N more finished", but never one that failed or had problems. A
+finished task with `trouble` is "Done with problems".
+
+- Beside a wide chat and on the voice screen it is the full list; above the bar of a narrow chat
+  one line ("2 working, 1 needs you") that opens it. With no tasks there is nothing.
+- A request that the conversation asks about has one card, the voice view's, which names its task
+  (by `approval.taskId`, else by the request's id). One that waits without being asked about aloud
+  has a card in its row on the voice screen; beside the transcript it is the chat's own card.
+- After the conversation the list stays, says that the tasks go on, and Stop works. When all are
+  over a button puts it away.
+- A screen reader is told a change of state, not each step.
+
+`<VoiceTasks tasks onStop>` is the same list for a `renderTasks` or a layout of your own:
+`compact` (the one line), `ended`, `onAnswer` (draw a request's card in its row), `asking` (the
+request shown elsewhere), `onDismiss`, `stopping`, `announce`.
 
 The assistant is named by the state and before the words it says (`state.assistantName`, else the
 `voice.assistantName` label), so the person knows what to call it.
@@ -563,7 +589,7 @@ What it keeps:
 
 A custom `header` slot keeps the button and the indicator on a row of their own. A layout of your
 own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
-`VoiceApproval`, `VoiceTimer`, `VoiceAutopilot`.
+`VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`.
 
 ## Talking to the agent while it works
 

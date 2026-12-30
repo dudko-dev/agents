@@ -6882,6 +6882,282 @@ button.awr-voicebar__mic {
   }
 }
 
+/* Which background task asks: one line, the whole of it in the list and the tooltip. */
+.awr-voiceask__task {
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The background tasks: a row for each. */
+.awr-voicetasklist {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--awr-fg);
+  text-align: start;
+  container: awr-voicetasklist / inline-size;
+}
+.awr-voicetasklist:focus {
+  outline: none;
+}
+.awr-voicetasklist:focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: -2px;
+}
+.awr-voicetasklist__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.awr-voicetasklist__copy {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-voicetasklist__title {
+  font-weight: 600;
+}
+.awr-voicetasklist__sum,
+.awr-voicetasklist__note {
+  font-size: 0.93em;
+}
+.awr-voicetasklist__title + .awr-voicetasklist__sum,
+.awr-voicetasklist__note {
+  color: var(--awr-muted);
+}
+.awr-voicetasklist__note {
+  margin: 0;
+}
+.awr-voicetasklist__close {
+  flex: none;
+}
+/* The line that opens the list, as high as the bar's buttons. */
+.awr-voicetasklist__line {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 14px;
+  background: var(--awr-composer-bg);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-voicetasklist__chevron {
+  flex: none;
+  color: var(--awr-muted);
+}
+.awr-voicetasklist__line[aria-expanded='true'] .awr-voicetasklist__chevron {
+  transform: rotate(180deg);
+}
+.awr-voicetasklist__body,
+.awr-voicetasklist__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.awr-voicetask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 12px;
+  background: var(--awr-bg);
+}
+.awr-voicetask:is(.is-approval, .is-answer) {
+  border-color: color-mix(in srgb, var(--awr-warn) 55%, var(--awr-border));
+}
+.awr-voicetask__icon {
+  flex: none;
+  color: var(--awr-muted);
+}
+.is-working > .awr-voicetask__icon {
+  color: var(--awr-accent);
+}
+:is(.is-approval, .is-answer, .is-trouble) > .awr-voicetask__icon {
+  color: var(--awr-warn);
+}
+.is-done > .awr-voicetask__icon {
+  color: var(--awr-ok);
+}
+.is-failed > .awr-voicetask__icon {
+  color: var(--awr-danger);
+}
+.awr-voicetask__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.awr-voicetask__title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.awr-voicetask__title.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A title that is cut: a tap shows the whole of it. */
+.awr-voicetask__whole {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-voicetask__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  max-width: 100%;
+  font-size: 0.93em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.awr-voicetask:is(.is-queued, .is-done, .is-stopped, .is-stopping) .awr-voicetask__state,
+.awr-voicetask__steps {
+  color: var(--awr-muted);
+}
+.awr-voicetask__stop {
+  min-height: 32px;
+  font-size: 0.93em;
+}
+.awr-voicetask__stop svg {
+  display: none;
+}
+/* A narrow list keeps its width for the titles: the sign alone, as on the bar. */
+@container awr-voicetasklist (max-width: 23em) {
+  .awr-voicetask__stop {
+    min-width: 36px;
+    padding-inline: 0;
+  }
+  .awr-voicetask__stop svg {
+    display: block;
+    margin: auto;
+  }
+  .awr-voicetask__stop span {
+    display: none;
+  }
+}
+.awr-voicetask__stop[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.awr-voicetask > .awr-voiceask {
+  grid-column: 1 / -1;
+}
+.awr-voicetasklist__more {
+  align-self: flex-start;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--awr-radius-control);
+  background: none;
+  color: var(--awr-muted);
+  font: inherit;
+  font-size: 0.93em;
+  text-align: start;
+  cursor: pointer;
+}
+:is(.awr-voicetasklist__line, .awr-voicetasklist__more, .awr-voicetask__whole):focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .awr-voicetasklist__more:hover {
+    color: var(--awr-fg);
+  }
+}
+@media (pointer: coarse) {
+  .awr-voicetask__stop,
+  .awr-voicetasklist__more,
+  .awr-voicetasklist__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* On the voice screen the room is for the rows. */
+.awr-voicescreen__tasks .awr-voicetasklist__title {
+  display: none;
+}
+.awr-voicescreen__tasks .awr-voicetasklist {
+  gap: 6px;
+}
+@container awr-voicescreen (max-width: 559.9px) or (min-height: 430.1px) {
+  /* A smaller circle at the top and shorter words: all under them is the list's, the same room
+     whatever it holds. */
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__stage:has(.awr-voicetasklist) {
+    --awr-voice-copy: 9.6em;
+    grid-template-rows: 0 auto auto minmax(7.8em, 1fr);
+    flex: 1 0 auto;
+    min-height: 0;
+    container-type: normal;
+  }
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__stage:has(.awr-voicetasklist)
+    .awr-voicescreen__orb {
+    --awr-voice-orb: clamp(64px, 17cqh, 140px);
+  }
+  /* The room is what the row leaves, never what the rows of the list would take. */
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__tasks:has(> .awr-voicetasklist) {
+    contain: size;
+  }
+  /* After a failure the tasks go on, and the screen scrolls: they stay in view. */
+  .awr-voicescreen.is-error .awr-voicescreen__tasks:has(> .awr-voicetasklist) {
+    display: flex;
+    flex: none;
+    overflow: visible;
+  }
+}
+/* Opened above a narrow chat's bar: room for a few rows, the line stays on top. */
+.awr-voicetasks:has(.awr-voicetasklist__body) {
+  max-height: min(24em, 46dvh);
+}
+.awr-voicetasks .awr-voicetasklist__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: 14px;
+  background: var(--awr-bg);
+}
+
 /* Before a conversation. */
 .awr-voicedialog {
   box-sizing: border-box;
@@ -7109,6 +7385,11 @@ button.awr-voicebar__mic {
   :is(.awr-voiceorb__core, .awr-voicewave__bars) {
   opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
 }
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  .awr-voicetasklist
+  .awr-spin {
+  animation: none;
+}
 :where(.awr-chat, .awr-theme)[data-awr-motion='none']
   :is(.awr-voicescreen, .awr-voicebar, .awr-voiceask, .awr-voicedialog) {
   animation: none;
@@ -7121,6 +7402,9 @@ button.awr-voicebar__mic {
   }
   :is(.awr-voiceorb__core, .awr-voicewave__bars) {
     opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
+  }
+  .awr-voicetasklist .awr-spin {
+    animation: none;
   }
 }
 

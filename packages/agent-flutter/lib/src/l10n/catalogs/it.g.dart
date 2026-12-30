@@ -815,6 +815,68 @@ const Map<String, Object> catalogIt = {
   'voice.say': 'Dite «{allow}» o «{deny}»',
   'voice.sayCode': 'Dite «sì» e il codice della domanda, oppure «no»',
   'voice.buttonOnly': 'Solo il pulsante può consentirlo. Dite «no» per rifiutare.',
+  'voice.tasks': 'Attività in background',
+  'voice.taskQueued': 'In coda',
+  'voice.taskWorking': 'In corso',
+  'voice.taskApproval': 'Serve la sua autorizzazione',
+  'voice.taskAnswer': 'Serve una risposta',
+  'voice.taskDone': 'Completata',
+  'voice.taskTrouble': 'Completata, ma con problemi',
+  'voice.taskFailed': 'Non riuscita',
+  'voice.taskStopped': 'Interrotta',
+  'voice.taskStopping': 'Interruzione…',
+  'voice.taskOf': 'Attività: {title}',
+  'voice.tasksGoOn': 'La conversazione è finita, le attività continuano',
+  'voice.taskSteps': {
+    'one': '{done} di {count} passaggio',
+    'many': '{done} di {count} di passaggi',
+    'other': '{done} di {count} passaggi',
+  },
+  'voice.taskStepsDone': {
+    'one': '{count} passaggio fatto',
+    'many': '{count} di passaggi fatti',
+    'other': '{count} passaggi fatti',
+  },
+  'voice.tasksWorking': {
+    'one': '{count} in corso',
+    'many': '{count} in corso',
+    'other': '{count} in corso',
+  },
+  'voice.tasksNeedYou': {
+    'one': '{count} in attesa di lei',
+    'many': '{count} in attesa di lei',
+    'other': '{count} in attesa di lei',
+  },
+  'voice.tasksQueued': {
+    'one': '{count} in coda',
+    'many': '{count} in coda',
+    'other': '{count} in coda',
+  },
+  'voice.tasksDone': {
+    'one': '{count} completata',
+    'many': '{count} completate',
+    'other': '{count} completate',
+  },
+  'voice.tasksTrouble': {
+    'one': '{count} con problemi',
+    'many': '{count} con problemi',
+    'other': '{count} con problemi',
+  },
+  'voice.tasksFailed': {
+    'one': '{count} non riuscita',
+    'many': '{count} non riuscite',
+    'other': '{count} non riuscite',
+  },
+  'voice.tasksStopped': {
+    'one': '{count} interrotta',
+    'many': '{count} interrotte',
+    'other': '{count} interrotte',
+  },
+  'voice.tasksMore': {
+    'one': 'Un’altra terminata ({count})',
+    'many': 'Altre {count} terminate',
+    'other': 'Altre {count} terminate',
+  },
 };
 
 /// The plural categories of `it` (`Intl.PluralRules`).

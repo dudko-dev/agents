@@ -785,6 +785,64 @@ const Map<String, Object> catalogSrLatn = {
   'voice.say': 'Recite „{allow}“ ili „{deny}“',
   'voice.sayCode': 'Recite „da“ i kôd iz pitanja ili „ne“',
   'voice.buttonOnly': 'Dozvoliti može samo dugme. Recite „ne“ da odbijete.',
+  'voice.tasks': 'Zadaci u pozadini',
+  'voice.taskQueued': 'Na čekanju',
+  'voice.taskWorking': 'U toku',
+  'voice.taskApproval': 'Čeka odobrenje',
+  'voice.taskAnswer': 'Čeka odgovor',
+  'voice.taskDone': 'Gotovo',
+  'voice.taskTrouble': 'Gotovo, ali uz probleme',
+  'voice.taskFailed': 'Nije uspelo',
+  'voice.taskStopped': 'Zaustavljeno',
+  'voice.taskStopping': 'Zaustavljam…',
+  'voice.taskOf': 'Zadatak: {title}',
+  'voice.tasksGoOn': 'Razgovor je završen, zadaci se nastavljaju',
+  'voice.taskSteps': {
+    'one': '{done} od {count} koraka',
+    'few': '{done} od {count} koraka',
+    'other': '{done} od {count} koraka',
+  },
+  'voice.taskStepsDone': {
+    'one': '{count} korak gotov',
+    'few': '{count} koraka gotova',
+    'other': '{count} koraka gotovo',
+  },
+  'voice.tasksWorking': {
+    'one': '{count} u toku',
+    'few': '{count} u toku',
+    'other': '{count} u toku',
+  },
+  'voice.tasksNeedYou': {
+    'one': '{count} čeka vas',
+    'few': '{count} čekaju vas',
+    'other': '{count} čeka vas',
+  },
+  'voice.tasksQueued': {
+    'one': '{count} na čekanju',
+    'few': '{count} na čekanju',
+    'other': '{count} na čekanju',
+  },
+  'voice.tasksDone': {'one': '{count} gotovo', 'few': '{count} gotovo', 'other': '{count} gotovo'},
+  'voice.tasksTrouble': {
+    'one': '{count} sa problemima',
+    'few': '{count} sa problemima',
+    'other': '{count} sa problemima',
+  },
+  'voice.tasksFailed': {
+    'one': '{count} neuspelo',
+    'few': '{count} neuspelo',
+    'other': '{count} neuspelo',
+  },
+  'voice.tasksStopped': {
+    'one': '{count} zaustavljeno',
+    'few': '{count} zaustavljeno',
+    'other': '{count} zaustavljeno',
+  },
+  'voice.tasksMore': {
+    'one': 'Još {count} završen',
+    'few': 'Još {count} završena',
+    'other': 'Još {count} završenih',
+  },
 };
 
 /// The plural categories of `sr-Latn` (`Intl.PluralRules`).

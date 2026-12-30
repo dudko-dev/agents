@@ -807,6 +807,64 @@ const Map<String, Object> catalogRo = {
   'voice.say': 'Spuneți „{allow}” sau „{deny}”',
   'voice.sayCode': 'Spuneți „da” și codul din întrebare, sau „nu”',
   'voice.buttonOnly': 'Doar butonul poate permite. Spuneți „nu” pentru a refuza.',
+  'voice.tasks': 'Sarcini în fundal',
+  'voice.taskQueued': 'În așteptare',
+  'voice.taskWorking': 'În lucru',
+  'voice.taskApproval': 'Are nevoie de aprobare',
+  'voice.taskAnswer': 'Are nevoie de un răspuns',
+  'voice.taskDone': 'Gata',
+  'voice.taskTrouble': 'Gata, dar cu probleme',
+  'voice.taskFailed': 'Nu a reușit',
+  'voice.taskStopped': 'Oprită',
+  'voice.taskStopping': 'Se oprește…',
+  'voice.taskOf': 'Sarcină: {title}',
+  'voice.tasksGoOn': 'Conversația s-a încheiat, sarcinile continuă',
+  'voice.taskSteps': {
+    'one': '{done} din {count} pas',
+    'few': '{done} din {count} pași',
+    'other': '{done} din {count} de pași',
+  },
+  'voice.taskStepsDone': {
+    'one': '{count} pas făcut',
+    'few': '{count} pași făcuți',
+    'other': '{count} de pași făcuți',
+  },
+  'voice.tasksWorking': {
+    'one': '{count} în lucru',
+    'few': '{count} în lucru',
+    'other': '{count} în lucru',
+  },
+  'voice.tasksNeedYou': {
+    'one': '{count} vă așteaptă',
+    'few': '{count} vă așteaptă',
+    'other': '{count} vă așteaptă',
+  },
+  'voice.tasksQueued': {
+    'one': '{count} în așteptare',
+    'few': '{count} în așteptare',
+    'other': '{count} în așteptare',
+  },
+  'voice.tasksDone': {'one': '{count} gata', 'few': '{count} gata', 'other': '{count} gata'},
+  'voice.tasksTrouble': {
+    'one': '{count} cu probleme',
+    'few': '{count} cu probleme',
+    'other': '{count} cu probleme',
+  },
+  'voice.tasksFailed': {
+    'one': '{count} nereușită',
+    'few': '{count} nereușite',
+    'other': '{count} nereușite',
+  },
+  'voice.tasksStopped': {
+    'one': '{count} oprită',
+    'few': '{count} oprite',
+    'other': '{count} oprite',
+  },
+  'voice.tasksMore': {
+    'one': 'Încă {count} încheiată',
+    'few': 'Încă {count} încheiate',
+    'other': 'Încă {count} încheiate',
+  },
 };
 
 /// The plural categories of `ro` (`Intl.PluralRules`).

@@ -286,6 +286,7 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
+- `src/voice/tasks-view.ts` — the task list's logic for a screen (order, fold, words, news); pure.
 - `src/voice/tasks.ts` (`createVoiceTasks`) — the background tasks of `createVoiceChat` over the core's
   board and dispatcher; `task-talk.ts` the chain's small agent that calls them; `own-words.ts` whose
   words a task gets; `task-words.ts` what is said. The core is reached only through
