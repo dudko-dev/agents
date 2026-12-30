@@ -705,9 +705,14 @@ export const AgentComposer = ({
         : L.notSentUnavailable
 
   // ── speech-to-text ──────────────────────────────────────────────────────────
+  // Kept while `speech` is off: the dictation under way is then stopped by the recognizer it
+  // started with, and its words still arrive.
+  const speechRef = useRef(speech)
+  if (speech !== false) speechRef.current = speech
+  const spoken = typeof speechRef.current === 'object' ? speechRef.current : undefined
   const stt = useSpeechToText({
-    lang: typeof speech === 'object' ? speech.lang : undefined,
-    createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
+    lang: spoken?.lang,
+    createRecognizer: spoken?.createRecognizer,
     onFinal: (heard) => {
       const t = textRef.current
       // The words go into the box when they fit there; else all of them as an attachment.
