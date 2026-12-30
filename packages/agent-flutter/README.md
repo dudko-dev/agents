@@ -783,6 +783,13 @@ message still streaming when the first merge happened may be stored twice (its h
 whole one): a copy, never a loss. A save with no base - after the app reopened, or a view built
 elsewhere - reads the stored chat first and merges, so a chat this window never read is never
 replaced. A rename is one write; the next save merges as usual.
+A save that fails is reported to `FlutterError`, kept while the chat widget lives and tried
+again: once after 5 s, after another save succeeds, and with the chat's next change. A save the
+history has not answered after 4 s has failed in the same way, and the chat's next write goes; if
+the old one still lands over a newer one, the newer one is saved again. A chat deleted
+from the list is not written again by the run it had, nor by a save still on its way. A chat that
+could not be saved is listed (also a new one), and opening it shows it as it was left and tries
+again. What could not be saved goes with the widget, and stays with the `history` it was for.
 A turn followed from another window (`remote`) is never saved from here. A listing
 (`ChatHistory.list`, the sidebar) reads headers only - `ChatRecord.loaded` is false, there is no
 message count - and `get` reads one chat's messages.

@@ -646,12 +646,14 @@ mod tests {
             step: step.clone(),
             name: name.into(),
             input,
+            call_id: None,
         };
         let result = |name: &str, ok: bool| AgentEvent::StepToolResult {
             step: step.clone(),
             name: name.into(),
             output: json!("x"),
             ok,
+            call_id: None,
         };
         r.observe(&call("a", json!({})));
         r.observe(&call("spawn_subagent", json!({"task": "T", "role": "R"})));

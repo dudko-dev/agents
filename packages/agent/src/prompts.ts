@@ -403,11 +403,21 @@ export const composeExecutorSystem = (
 
 const quoted = (text: string): string => text.trim().replace(/\n/g, '\n  ')
 
+// What a node of a graph is told with the user's messages: every node at work and the graph editor
+// get the same ones, so new work they ask for would be done once by each. The browser sibling's words.
+const SHARED_UPDATES_RULE = `This is a copy: the PLANNER has it and gives out the work it asks for, once, to a step of its own. You use it only for HOW you do what you were already asked: stop, narrow it, correct it, take a new fact. Anything more is NEW WORK, not yours, also when it is about your own result - sending it to someone, one more recipient, a copy, another place. If you do it too, it happens twice. Start no new work and take no new outward action (send, write, delete, buy, book) because of it, though you have the tool.`
+
 // What the user said while the run was going, for a stage prompt. `fresh` = how many of the
 // last ones the stage is meeting for the first time. Empty - and so absent from the prompt -
 // unless the user actually sent something, so a run without a control sends exactly the
-// prompts it always did.
-const renderUserUpdates = (updates: string[] | undefined, fresh = 0, advice = ''): string => {
+// prompts it always did. `shared`: the messages went to every node at work and to the graph editor
+// too, and this is one of the nodes.
+const renderUserUpdates = (
+  updates: string[] | undefined,
+  fresh = 0,
+  advice = '',
+  shared = false,
+): string => {
   if (!updates || updates.length === 0) {
     return ''
   }
@@ -416,6 +426,9 @@ const renderUserUpdates = (updates: string[] | undefined, fresh = 0, advice = ''
     (u, i) =>
       `${i + 1}. ${quoted(u)}${i >= firstNew ? '   [NEW - not yet reflected in the plan]' : ''}`,
   )
+  if (shared) {
+    return `THE USER WROTE TO THE PLANNER while the agent was working (oldest first):\n${lines.join('\n')}\n${SHARED_UPDATES_RULE}`
+  }
   const head = `Messages from the user, sent while the agent was working (oldest first; they speak for the user and win over the original request where they conflict):\n${lines.join('\n')}`
   return advice ? `${head}\n${advice}` : head
 }
@@ -429,13 +442,15 @@ const REPLANNER_UPDATES_ADVICE = `Weigh the [NEW] messages against the remaining
 const SYNTHESIZER_UPDATES_ADVICE = `Answer with these in mind: they changed what was asked. Say plainly if one of them could not be honoured in time.`
 
 // The message a model gets in the MIDDLE of a step, after a round of tool calls: what the
-// user just said. Not a stage prompt - the executor appends it as a user turn.
-export const renderUserMessages = (texts: string[]): string =>
-  `NEW MESSAGE FROM THE USER, sent while you were working:\n${texts
-    .map((t) => `- ${quoted(t)}`)
-    .join(
-      '\n',
-    )}\nIt speaks for the user and wins over the request and the plan where they conflict. Take it into account from here on, then carry on with this step - or finish the step now if the message makes the rest of it pointless.`
+// user just said. Not a stage prompt - the executor appends it as a user turn. `shared`: the model is
+// a node of a graph (`SHARED_UPDATES_RULE`).
+export const renderUserMessages = (texts: string[], shared = false): string => {
+  const list = texts.map((t) => `- ${quoted(t)}`).join('\n')
+  if (shared) {
+    return `THE USER WROTE TO THE PLANNER while you were working:\n${list}\n${SHARED_UPDATES_RULE} Now carry on with your own task - or finish it if the message makes the rest of it pointless.`
+  }
+  return `NEW MESSAGE FROM THE USER, sent while you were working:\n${list}\nIt speaks for the user and wins over the request and the plan where they conflict. Take it into account from here on, then carry on with this step - or finish the step now if the message makes the rest of it pointless.`
+}
 
 export const buildExecutorUserPrompt = (
   input: string,
@@ -449,12 +464,14 @@ export const buildExecutorUserPrompt = (
   // step that is not escalated sends the prompt it always did.
   earlier?: IEarlierAttempt[],
   pageContext?: CleanPageContext,
+  // The messages went to every node at work and to the graph editor: this is one of the nodes.
+  updatesShared = false,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `Original user request:\n${input}`,
     pageContextSection(pageContext),
-    updates?.length ? `\n${renderUserUpdates(updates)}` : '',
+    updates?.length ? `\n${renderUserUpdates(updates, 0, '', updatesShared)}` : '',
     '',
     `Overall plan:\n${renderPlan(plan)}`,
     '',
@@ -482,12 +499,14 @@ export const buildDirectStepPrompt = (
   updates?: string[],
   earlier?: IEarlierAttempt[],
   pageContext?: CleanPageContext,
+  // The messages went to every node at work and to the graph editor: this is one of the nodes.
+  updatesShared = false,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `Original user request:\n${input}`,
     pageContextSection(pageContext),
-    updates?.length ? `\n${renderUserUpdates(updates)}` : '',
+    updates?.length ? `\n${renderUserUpdates(updates, 0, '', updatesShared)}` : '',
     trace.length ? `\nTrace so far:\n${renderTrace(trace, view)}` : '',
     earlier?.length ? `\n${renderEarlierAttempts(earlier)}` : '',
     '',
@@ -534,12 +553,15 @@ export const buildReplannerUserPrompt = (
   pageContext?: CleanPageContext,
   // The person answered a question (ask_user) in the step just done.
   answered = false,
+  updatesShared = false,
 ): string =>
   [
     // On the request's own line: this list is not filtered, so an empty entry would add a line to
     // the golden (off) requests.
     `Original user request:\n${input}${pageContextSection(pageContext)}`,
-    updates?.length ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE)}` : '',
+    updates?.length
+      ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE, updatesShared)}`
+      : '',
     // Only after a step the person answered a question in: the other requests are as they were.
     ...(answered ? [`\n${REPLANNER_ANSWER_ADVICE}`] : []),
     '',
@@ -579,12 +601,15 @@ export const buildSynthesizerUserPrompt = (
   pageContext?: CleanPageContext,
   /** What the run changed, when the answer must not claim more (`actionEffectsNote`). */
   effects?: string,
+  updatesShared = false,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `User request:\n${input}`,
     pageContextSection(pageContext),
-    updates?.length ? `\n${renderUserUpdates(updates, 0, SYNTHESIZER_UPDATES_ADVICE)}` : '',
+    updates?.length
+      ? `\n${renderUserUpdates(updates, 0, SYNTHESIZER_UPDATES_ADVICE, updatesShared)}`
+      : '',
     '',
     `Plan that was executed:\n${renderPlan(plan)}`,
     '',
