@@ -303,6 +303,7 @@ export const wrapTool = (
               return asked.answer
             }
             let byPerson = false
+            const shown = asked?.shown
             const asRun = await before(
               input,
               options,
@@ -319,7 +320,9 @@ export const wrapTool = (
               // Told to a tool with a preflight only: it may hold the person to their yes.
               output = await inner(
                 input,
-                byPerson ? ({ ...asRun, approvedByPerson: true } as typeof asRun) : asRun,
+                byPerson && shown !== undefined
+                  ? ({ ...asRun, approvedByPerson: shown } as typeof asRun)
+                  : asRun,
               )
             } catch (err) {
               settle(undefined, options?.abortSignal?.aborted)

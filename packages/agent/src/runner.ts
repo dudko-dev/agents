@@ -1005,6 +1005,10 @@ const runAgentLoopInner = async (
   }
   // Earlier turns are in front of the model: their answers are not the person's words.
   if (history?.length && state.turn) state.turn.earlier = true
+  // So is a lesson the agent wrote to itself: every prompt lists it.
+  if (state.turn && ctx.skills?.some((s) => s.origin?.kind === 'learned')) {
+    state.turn.earlier = true
+  }
   if (!resumed && history?.length && compaction.auto) {
     const r = await compactTurns(history, true)
     if (r.compacted) {

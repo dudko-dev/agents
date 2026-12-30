@@ -129,7 +129,10 @@ behind every decision.
   (`toolGrant`: only ever tightens; `toolGrantApproved`, a person's yes to that list, answers only what the
   mode alone would ask - `tools/approval.ts`). A new way text reaches a run must mark the turn `foreign`, one
   that brings earlier turns of the chat `earlier`. A change is made from the record as it is at the moment of
-  writing (inside `store.update`). A `guard:` test
+  writing (inside `store.update`). A yes is bound to the card
+    (`prepare`'s `shown`, given back as `ScheduleCaller.approved`); a learned skill marks the turn
+    `earlier` (`agent/runner.ts`: activation and the run's start); a record about tasks never moves to a page without
+    them; a single firing that was cut off waits for the person (`missed`). A `guard:` test
   and a mutation check per guard: `packages/agent/tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
   (real runs, both packages). Dart and Rust have no schedules yet.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's

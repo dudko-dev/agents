@@ -147,8 +147,8 @@ export interface PersonTurn {
   foreign: boolean
   /** The model has earlier turns of the chat in front of it. */
   earlier?: boolean
-  /** The person read the card of the call being made and said yes. */
-  approved?: boolean
+  /** The person read the card of the call being made and said yes: that card's `shown`. */
+  approved?: string
 }
 
 /**
@@ -159,7 +159,7 @@ export interface PersonTurn {
 export type Preflight = (
   input: unknown,
   turn: PersonTurn,
-) => Promise<{ answer: unknown } | { ask: boolean; summary?: string }>
+) => Promise<{ answer: unknown } | { ask: boolean; summary?: string; shown?: string }>
 export const withPreflight = <T extends object>(tool: T, preflight: Preflight): T => {
   ;(tool as { preflight?: Preflight }).preflight = preflight
   return tool
@@ -839,7 +839,8 @@ export const createApprovalController = (
           Promise.resolve().then(() =>
             (onRequest as NonNullable<typeof onRequest>)(request, { signal: asked.signal }),
           ),
-          timeoutMs,
+          // A run with a grant waits for its person, whatever it asks.
+          grantOf(store?.state) ? 0 : timeoutMs,
           signal,
         )
       } catch (err) {

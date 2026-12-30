@@ -558,8 +558,9 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         // Before the consent gate and the budget: a call that is not made costs neither.
         const earlier = replayedWrite(writes, name, input)
         if (earlier) return replayOutput(earlier.output)
-        // The consent gate's word that a person said yes to this call, never the model's.
-        let byPerson = false
+        // The consent gate's word that a person said yes to this call, never the model's: the
+        // card they said it to.
+        let approvedCard: string | undefined
         const call = (): unknown => {
           if (!builtin) o.countCall()
           // Whatever it returns, or fails with, is not the person's words.
@@ -600,7 +601,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
-            turn: byPerson ? { ...turnNow(), approved: true } : turnNow(),
+            turn: approvedCard === undefined ? turnNow() : { ...turnNow(), approved: approvedCard },
           }
           return execute.call(t, input, {
             ...(options as object),
@@ -629,7 +630,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           }
           return preflight(input, turnNow()).then((asked) => {
             if ('answer' in asked) return asked.answer
-            const { ask, summary } = asked
+            const { ask, summary, shown } = asked
             return gate(
               name,
               input,
@@ -641,7 +642,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               ask ? {} : undefined,
               undefined,
               () => {
-                byPerson = true
+                approvedCard = shown
               },
             ).then(run)
           })
