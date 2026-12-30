@@ -21,8 +21,9 @@ const GREEK: Record<string, string> = {
   ...{ χ: 'h', ψ: 'ps', ω: 'o' },
 }
 
-/** A word by its sound: Latin letters, those that are confused written the same way. */
-export const soundOf = (word: string): string => {
+/** A word by its sound: Latin letters, those that are confused written the same way. `short`: a
+ *  doubled letter stays. */
+export const soundOf = (word: string, short = false): string => {
   const plain = [...word.normalize('NFKC').toLowerCase()]
     .map((letter) => CYRILLIC[letter] ?? letter)
     .join('')
@@ -41,7 +42,7 @@ export const soundOf = (word: string): string => {
     .replace(/w/g, 'v')
     .replace(/z/g, 's')
     .replace(/y|ee/g, 'i')
-    .replace(/(.)\1+/g, '$1')
+    .replace(/(.)\1+/g, short ? '$&' : '$1')
 }
 
 /** Letters to change, add, drop or swap; more than `max` is not counted out. */
@@ -67,8 +68,9 @@ const distance = (a: string, b: string, max: number): number => {
 /** The shorter a name, the more of the language is one letter off: "nova" and "now". */
 const soundsLike = (said: string, name: string): boolean => {
   if (name.length < 4) return said === name
-  // Only another vowel in the same place.
+  // Only another vowel, and not at the end: "новый" is not "Nova".
   if (name.length === 4) {
+    if (said.at(-1) !== name.at(-1)) return false
     const consonants = (s: string): string => s.replace(/[aeiou]/g, '.')
     return consonants(said) === consonants(name) && distance(said, name, 1) <= 1
   }
@@ -81,13 +83,26 @@ const wordsOf = (text: string): string[] =>
 /** Written without spaces between words. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u
 
+/** Too short for anything but an exact match. */
+export const isShort = (name: string): boolean =>
+  !UNSPACED.test(name) && wordsOf(name).join('').length < 4
+
 /** Whether one of `names` (the bot's, and other spellings of it) is in `text`. */
 export const namesIt = (text: string, names: readonly string[]): boolean => {
-  const heard = wordsOf(text).map(soundOf)
+  const heard = wordsOf(text).map((word) => soundOf(word))
   return names.some((name) => {
     if (UNSPACED.test(name)) return text.normalize('NFKC').includes(name.normalize('NFKC'))
     const count = wordsOf(name).length
-    const sound = wordsOf(name).map(soundOf).join('')
+    // "all" is not "Al", "mix" is not "Max".
+    if (isShort(name)) {
+      const exact = soundOf(wordsOf(name).join(''), true)
+      if (!exact) return false
+      const words = wordsOf(text).map((word) => soundOf(word, true))
+      return words.some((_, at) => words.slice(at, at + count).join('') === exact)
+    }
+    const sound = wordsOf(name)
+      .map((word) => soundOf(word))
+      .join('')
     if (!sound) return false
     return heard.some((_, at) => {
       // As many words as it has, fewer run together, or - a longer one - one heard as two: "add a"

@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net'
-import { soundOf } from './address.ts'
+import { isShort } from './address.ts'
 import type { CallSeams } from './call.ts'
 import { createCalls } from './calls.ts'
 import type { Config } from './config.ts'
@@ -28,7 +28,7 @@ export const startMeetServer = async ({
   ...seams
 }: MeetServerOptions): Promise<MeetServer> => {
   for (const line of await describeTools(config, seams)) log(line)
-  if (soundOf(config.name).length < 4) {
+  if (isShort(config.name)) {
     log(`the name "${config.name}" is short: it is answered to only when it is heard exactly`)
   }
   const calls = createCalls({ config, log, ...seams })

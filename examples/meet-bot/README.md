@@ -66,7 +66,8 @@ tokens and transcripts pass through it.
 it needs user namespaces, which Docker's default seccomp profile refuses: hence `seccomp=unconfined`
 above. On Ubuntu 24.04 the host may refuse them too (`kernel.apparmor_restrict_unprivileged_userns`).
 If you cannot allow them, `-e CHROMIUM_NO_SANDBOX=1` turns the sandbox off, and the container is then the
-only wall around the browser.
+only wall around the browser. The server opens the browser once when it starts, and stops with this
+reason if it cannot.
 
 ## A call
 
@@ -89,7 +90,8 @@ In the call it says that it is an AI, that it listens, and that the sound goes t
   own words. Everything else is background. The server decides this on the transcript, not the model. A
   rare, clear name of two or three syllables works best. If your language's speech recognition writes
   it differently, add that spelling to `alsoHeardAs`.
-- **It works on tasks** in the background and says how each one went. Anyone who speaks to it can start,
+- **It works on tasks** in the background and says how each one went. If somebody speaks over that, it says
+  it again, up to four times. Anyone who speaks to it can start,
   change or stop a task.
 - **It leaves** when it is told to on the page, after `silenceMinutes` without a word while no task
   runs, or after `maxMinutes`.
@@ -120,12 +122,12 @@ A rule names a tool as `server__tool`, or several with `*`.
 | Tool | What happens |
 | --- | --- |
 | Marked read-only by its server | Runs |
-| Any other | The bot says what it is about to do and waits `pauseSeconds`. Any words but a plain "yes" cancel it |
+| Any other | The bot says what it is about to do, with every detail (a long one is only begun), and waits `pauseSeconds`. Any words but a plain "yes" cancel it. So does anything that keeps the call from hearing the bot, as when a host mutes it |
 | Rule `allow` | Runs at once, without a pause: for what can be undone |
 | Rule `deny` | Refused |
 | Rule `ask` | Refused too: nobody in a call can be asked |
 
-The server logs at its start which tool falls where.
+The server logs at its start which tool falls where, and which server gave no tools.
 
 > **Everybody in the call who speaks to the bot can use everything you connect**, and hears what it
 > reads. Words in the call, or a text it reads, may try to talk it into using a tool. Give it accounts
@@ -153,7 +155,7 @@ The server logs at its start which tool falls where.
 | `pauseSeconds` | 4 | Between announcing an action and doing it |
 | `transcript` | `false` | Keep the words of a call for its sender |
 | `keepEndedMinutes` | 60 | How long an ended call can still be looked at |
-| `words` | | Its fixed sentences, in place of the built-in English and Russian ([`src/words.ts`](src/words.ts)) |
+| `words` | | Its fixed sentences, in place of the built-in English and Russian ([`src/words.ts`](src/words.ts)). Each keeps the `{...}` of the built-in one |
 
 Keys are never in the file: `keyEnv` names an environment variable, and `${NAME}` inside `mcpServers` is
 replaced by one. The process also reads `MEET_BOT_CONFIG` (the file's path), `PORT`, `HOST`,
@@ -208,11 +210,14 @@ Meet's own page is much heavier than the stand-in, so expect more and measure yo
 5. Talk to each other for a minute without its name: it should stay silent. Then ask it something by
    name, and go on without the name.
 6. Connect one MCP server with a harmless tool that changes something. Ask for it: the bot should
-   announce it and wait. Say "stop" once, and let it run once.
+   announce it and wait. Say "stop" once, let it run once, and mute the bot
+   once as the host: then it must not act. Try an action with a number and an address in it too. The voice
+   may read those otherwise than they are written, and then the bot cancels the action.
 7. Two calls at once, with two people's tokens: each bot should answer only in its own call, and neither
    person should see the other's call. Remove one bot; the other should go on.
 8. Turn a request down, and let another one time out: the page should say why.
-9. Leave from the page: the bot should disappear from the list of participants.
+9. Speak over the bot while it tells how a task went: it should say it again.
+10. Leave from the page: the bot should disappear from the list of participants.
 
 ## What is not there
 

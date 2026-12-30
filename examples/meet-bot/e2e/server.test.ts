@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import test, { after, type TestContext } from 'node:test'
 import type { Page } from 'playwright'
 import { startLocalMcpServer } from '@dudko.dev/test-servers'
@@ -26,12 +28,16 @@ const LINKS = {
 }
 const TONES: Record<string, number> = { 'aaa-aaaa-aaa': 900, 'bbb-bbbb-bbb': 1300 }
 
+/** A task told to "think" waits for this. */
+let thought = Promise.withResolvers<void>()
+
 /** The task's model: calls the tool the task names ("use mail__send"), then tells the result. */
 const model = await startLocalOpenAI((request) => {
   const system = systemOf(request)
   if (system.includes('You are the Triage'))
     return { text: '{"route":"direct","reason":"one thing"}' }
   if (system.includes('You are the Synthesizer')) return { text: 'That is what the tool said.' }
+  if (/\bthink\b/.test(userOf(request))) return { text: 'Thought.', after: thought.promise }
   const results = toolResults(request)
   if (results.length) return { text: `The tool said: ${results.at(-1)}` }
   const helper = /helper (\w+)/.exec(userOf(request))?.[1]
@@ -53,7 +59,7 @@ after(async () => {
   await mcp.close()
 })
 
-const setup = async (t: TestContext, change: object = {}) => {
+const setup = async (t: TestContext, change: object = {}, spokenOver = 0) => {
   const tokens = {
     anna: newToken(),
     bob: newToken(),
@@ -86,7 +92,7 @@ const setup = async (t: TestContext, change: object = {}) => {
     },
     { KEY: 'not-a-key' },
   )
-  const voice = fakeVoice()
+  const voice = fakeVoice({ spokenOver })
   const log: string[] = []
   const pages = new Map<string, Page>()
   const server = await startMeetServer({
@@ -201,7 +207,7 @@ test('guard: nothing without a token, and a receiver only hands links on for its
 })
 
 test('guard: only the link of a meeting, and only what the API knows', async (t) => {
-  const { api } = await setup(t)
+  const { api, server, tokens } = await setup(t)
   for (const body of [
     { link: 'https://evil.example/aaa-aaaa-aaa' },
     { link: `${LINKS.a}@evil.example` },
@@ -209,7 +215,7 @@ test('guard: only the link of a meeting, and only what the API knows', async (t)
     { link: LINKS.a, name: 'Nova\u202e' },
     { link: LINKS.a, tools: ['mail__erase'] },
     { link: LINKS.a, toolApproval: { rules: {} } },
-    { link: LINKS.a, sender: { name: 'x'.repeat(20_000) } },
+    { link: LINKS.a, sender: { name: 'x'.repeat(100) } },
     'x',
   ])
     assert.equal(
@@ -217,6 +223,18 @@ test('guard: only the link of a meeting, and only what the API knows', async (t)
       400,
       JSON.stringify(body).slice(0, 80),
     )
+  const long = await fetch(`http://127.0.0.1:${server.port}/calls`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${tokens.anna}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ link: LINKS.a }) + ' '.repeat(20_000),
+  })
+  assert.equal(long.status, 413)
+  const form = await fetch(`http://127.0.0.1:${server.port}/calls`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${tokens.anna}`, 'content-type': 'text/plain' },
+    body: JSON.stringify({ link: LINKS.a }),
+  })
+  assert.equal(form.status, 415)
   assert.deepEqual((await api('anna', 'GET', '/calls')).body, { calls: [] })
 })
 
@@ -244,8 +262,9 @@ test('a task: started when asked, its tool announced, its result said', async (t
     (s) => s.length > 1,
     'the announcement',
   )
-  assert.match(talk.said[1]!, /^I am about to do this: mail send text : to Bob\. Say stop/)
+  assert.match(talk.said[1]!, /^I am about to do this: mail send, text: to Bob\. Say stop/)
   assert.equal(called('send'), sent, 'not before the pause')
+  await talk.hears('Go ahead.')
   await until(() => view('anna', id), over, 'the task')
   assert.equal(called('send'), sent + 1)
   await until(
@@ -254,6 +273,128 @@ test('a task: started when asked, its tool announced, its result said', async (t
     'the outcome',
   )
   assert.match(talk.said[2]!, /^Finished: Use mail send\. The tool said:.*send:ok/)
+})
+
+test('guard: what was spoken over is said again, a failure too', async (t) => {
+  const { join, view } = await setup(t, {}, 2)
+  const { id, talk } = await join('anna', LINKS.a)
+  await until(
+    () => talk.said,
+    (s) => s.length === 3,
+    'the greeting, again and in short',
+  )
+  assert.equal(talk.said[1], talk.said[0])
+  assert.equal(talk.said[2], 'I am Nova, an AI assistant, and I listen to this call.')
+  await talk.hears('Nova, wire it')
+  talk.spokenOver = 3
+  await talk.calls('task_start', start('mail__wire'))
+  await until(() => view('anna', id), over, 'the task')
+  await until(
+    () => talk.said,
+    (s) => s.length === 7,
+    'the outcome, again and in short',
+  )
+  for (const text of talk.said.slice(3)) assert.match(text, /not everything worked/)
+  assert.match(talk.said[6]!, /Use mail wire\. There is more, ask me for it\.$/)
+  assert.equal(talk.spokenOver, 0)
+})
+
+test('guard: nothing is done while the call and the bot do not hear each other', async (t) => {
+  const { join, view } = await setup(t)
+  const { id, page, talk } = await join('anna', LINKS.a)
+  const sent = called('send')
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
+  let tasks = 0
+  const attempt = async () => {
+    await talk.hears('Nova, send it')
+    await talk.calls('task_start', start('mail__send'))
+    tasks += 1
+  }
+  const ended = () =>
+    until(
+      () => view('anna', id),
+      (v) => v.tasks.length === tasks && over(v),
+      'the task',
+    )
+  const announced = () => talk.said.filter((s) => s.startsWith('I am about to')).length
+
+  // Before it is announced.
+  for (const [off, on] of [
+    [() => talk.reconnecting(true), () => talk.reconnecting(false)],
+    [() => act(page, 'mute'), () => act(page, 'unmute')],
+    [() => act(page, 'away'), () => act(page, 'back')],
+  ] as const) {
+    await off()
+    await settle()
+    await attempt()
+    await ended()
+    await on()
+    await settle()
+    assert.deepEqual([called('send'), announced()], [sent, 0], String(off))
+  }
+  // In the pause, and over before it ends.
+  let before = 0
+  for (const [off, on] of [
+    [() => talk.reconnecting(true), () => talk.reconnecting(false)],
+    [() => act(page, 'away'), () => act(page, 'back')],
+  ] as const) {
+    await attempt()
+    await until(announced, (n) => n > before, 'the announcement')
+    before = announced()
+    await off()
+    await settle()
+    await on()
+    await ended()
+    assert.equal(called('send'), sent, String(off))
+  }
+  await attempt()
+  await ended()
+  assert.equal(called('send'), sent + 1, 'and again when they do')
+})
+
+test('guard: silence does not end a call while a task runs; then it does, and says why', async (t) => {
+  thought = Promise.withResolvers<void>()
+  t.after(() => thought.resolve())
+  const { join, view, reaches } = await setup(t, { silenceMinutes: 0.1 })
+  const { id, talk } = await join('anna', LINKS.a)
+  await talk.hears('Nova, think')
+  await talk.calls('task_start', { title: 'Think', instructions: 'think' })
+  await new Promise((resolve) => setTimeout(resolve, 8000))
+  assert.equal((await view('anna', id)).state, 'in-call')
+  thought.resolve()
+  assert.equal((await reaches('anna', id, 'ended')).reason, 'silence')
+  assert.match(talk.said.at(-1)!, /quiet for a while/)
+})
+
+test('the longest time for a call: said as it is', async (t) => {
+  const { join, view, reaches } = await setup(t, { maxMinutes: 0.1 })
+  const { id, talk } = await join('anna', LINKS.a)
+  assert.equal((await reaches('anna', id, 'ended')).reason, 'max-duration')
+  assert.match(talk.said.at(-1)!, /My time in this call is over/)
+  assert.equal((await view('anna', id)).transcript?.at(-1)?.text, talk.said.at(-1))
+})
+
+test('guard: tools that do not answer do not keep the bot in the call', async (t) => {
+  // Refuses at the start of the server, which goes on without it, and hangs from then on.
+  let hang = false
+  const dead = createServer((_req, res) => void (hang || res.writeHead(500).end()))
+  await new Promise<void>((resolve) => dead.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    dead.closeAllConnections()
+    dead.close()
+  })
+  const url = `http://127.0.0.1:${(dead.address() as AddressInfo).port}/mcp`
+  const { api, reaches, pages, log } = await setup(t, { mcpServers: { dead: { url } } })
+  assert.ok(log.some((line) => line.startsWith('NO TOOLS from: dead')))
+  hang = true
+  const { id } = (await api('anna', 'POST', '/calls', { link: LINKS.a })).body
+  await reaches('anna', id, 'waiting')
+  await act(pages.get(id)!, 'admit')
+  await reaches('anna', id, 'in-call')
+  const asked = Date.now()
+  await api('anna', 'POST', `/calls/${id}/leave`)
+  await reaches('anna', id, 'ended')
+  assert.ok(pages.get(id)!.isClosed() && Date.now() - asked < 8000)
 })
 
 test('a tool that reads, and one with a rule "allow", are not announced', async (t) => {
@@ -490,6 +631,8 @@ test('the page: a link sent, the call shown, its words as text only, left', asyn
     assert.equal(await page.locator('img').count(), 0)
     await page.getByRole('button', { name: 'Leave' }).click()
     await reaches('anna', id, 'ended')
+    await page.getByLabel('Your token').fill(tokens.bob)
+    assert.equal(await page.locator('article').count(), 0, 'nothing of the last person stays')
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

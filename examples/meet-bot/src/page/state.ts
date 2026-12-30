@@ -33,6 +33,8 @@ export interface PageView {
 /** Buttons that send the request (or, where a meeting is open to all, join at once). */
 export const JOIN_BUTTONS = /^(ask to join|join now|join anyway)$/i
 export const LEAVE_BUTTON = /^leave call$/i
+/** Shown while the bot's own microphone is off, whoever turned it off. */
+export const MUTED_BUTTON = /^turn on microphone/i
 
 const SAYS: [PageState, RegExp][] = [
   ['ended', /you('ve| have) been removed|you left the (meeting|call)|(call|meeting) has ended/i],
@@ -45,6 +47,10 @@ const SAYS: [PageState, RegExp][] = [
     /asking to (be let in|join)|when someone lets you in|wait until a meeting host|waiting for the host/i,
   ],
 ]
+
+/** In the call, and heard in it. */
+export const isHeard = (view: PageView): boolean =>
+  pageStateOf(view) === 'in-call' && !view.buttons.some((name) => MUTED_BUTTON.test(name.trim()))
 
 export const pageStateOf = (view: PageView): PageState => {
   let host = ''

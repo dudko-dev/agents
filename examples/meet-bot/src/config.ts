@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import type { IMcpServerConfig, ProviderType, ToolPermission } from '@dudko.dev/agent'
 import type { KnownCaller } from './people.ts'
-import type { Words } from './words.ts'
+import { WORDS, type Words } from './words.ts'
 
 /**
  * The config file (JSON). A secret is never in it: a key is named by its environment variable
@@ -38,7 +38,7 @@ const file = z.strictObject({
   maxCalls: z.int().min(1).max(20).default(2),
   /** How long it waits to be admitted. */
   waitMinutes: z.number().min(0.1).max(60).default(5),
-  maxMinutes: z.number().min(1).max(600).default(120),
+  maxMinutes: z.number().min(0.1).max(600).default(120),
   silenceMinutes: z.number().min(0.1).max(120).default(10),
   /** After its own words, how long others may go on without its name. */
   exchangeSeconds: z.number().min(0).max(60).default(8),
@@ -78,7 +78,24 @@ const file = z.strictObject({
       rules: z.record(z.string().min(1), z.enum(['allow', 'ask', 'deny'])).default({}),
     })
     .default({ mode: 'autopilot', rules: {} }),
-  words: z.record(z.string(), z.string()).default({}),
+  words: z
+    .strictObject(
+      Object.fromEntries(
+        Object.entries(WORDS.en).map(([key, own]) => [
+          key,
+          // What the built-in sentence tells - the action, the name - its replacement tells too.
+          z
+            .string()
+            .refine(
+              (text) =>
+                text.trim() && (own.match(/\{\w+\}/g) ?? []).every((p: string) => text.includes(p)),
+              `a sentence with ${own.match(/\{\w+\}/g)?.join(' and ') ?? 'words in it'}`,
+            )
+            .optional(),
+        ]),
+      ),
+    )
+    .default({}),
 })
 
 export interface Config extends Omit<

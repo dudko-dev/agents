@@ -38,8 +38,10 @@ version bumps, no CHANGELOG.
 
 Each has a `guard:` test and is mutation-checked; keep it so: the link (`meet-url.ts`), tokens
 (`people.ts`), ownership and the limit (`calls.ts`), body size and strict fields (`http.ts`), addressing
-(`address.ts`, `voice/addressed.ts`, `mayAct` in `call.ts`), the pause (`pause.ts`), what only a person may
-approve (`tasks.ts`), the browser's environment without keys (`page/meet.ts`), texts as text (`ui.ts`), and
+(`address.ts`, `voice/addressed.ts`, `mayAct` in `call.ts`), the pause (`pause.ts`: also refused while the
+voice reconnects, the page is not in the call or the bot is muted), the announcement (`actionWords`: nothing
+left out unsaid), saying again what was spoken over (`tell` in `call.ts`), leaving before the tools are closed, what only a person may
+approve (`tasks.ts`), the browser's environment without keys and its sandbox (`launchOptions` in `page/meet.ts`), texts as text (`ui.ts`), and
 two calls at once that share nothing (`e2e/server.test.ts`).
 
 ## Tests

@@ -6,7 +6,8 @@ import { isAssent } from './words.ts'
  * conversation on autopilot (`packages/agent-web-ui/src/voice/chat.ts`, "announce"): what is about
  * to happen is said aloud, whole, and happens after a wait in which nobody objected. Any words but a
  * plain go-ahead cancel it: an objection cannot be recognised in every language, so it is assumed.
- * Whatever keeps the call from hearing it, or the bot from hearing the call, cancels it too.
+ * Whatever keeps the call from hearing it, or the bot from hearing the call, cancels it too - when it
+ * begins in the pause, and when it was there before.
  */
 export interface Pause {
   /** Say `text`, wait: true when the action may go on. One at a time, in the order they came. */
@@ -14,8 +15,8 @@ export interface Pause {
   /** Somebody began to speak; every start is followed by one `heard`. */
   began(id: string): void
   heard(id: string, text: string, incomplete: boolean): void
-  /** The call cannot be heard now. */
-  deaf(): void
+  /** While on, the call cannot be heard: nothing goes on. */
+  deaf(on: boolean): void
   /** The call is over: nothing goes on. */
   close(): void
 }
@@ -23,6 +24,8 @@ export interface Pause {
 export interface PauseOptions {
   say: (text: string) => Promise<SpokenText>
   waitMs: number
+  /** Whether the call hears the bot now: asked before and after it speaks, and before the action. */
+  present: () => Promise<boolean>
   /** Speech is noticed a moment after it begins. */
   noticeMs?: number
   /** The longest wait for the words of somebody who is speaking when the pause ends. */
@@ -32,15 +35,17 @@ export interface PauseOptions {
 export const createPause = ({
   say,
   waitMs,
+  present,
   noticeMs = 500,
   wordsMs = 15_000,
 }: PauseOptions): Pause => {
   let closed = false
+  let deaf = false
   let last: Promise<unknown> = Promise.resolve()
   let current: { open: Set<string>; cancel: () => void; settled: () => void } | undefined
 
   const run = async (text: string, signal?: AbortSignal): Promise<boolean> => {
-    if (closed || signal?.aborted) return false
+    if (closed || deaf || signal?.aborted) return false
     let cancelled = false
     let wake = (): void => {}
     const now = {
@@ -64,13 +69,16 @@ export const createPause = ({
         }
       })
     try {
+      if (!(await present()) || cancelled) return false
       const said = await say(text)
-      if (!said.completed || cancelled) return false
+      if (!said.completed || cancelled || !(await present())) return false
       await wait(waitMs + noticeMs, () => cancelled)
       if (!cancelled && now.open.size > 0) {
         await wait(wordsMs, () => cancelled || now.open.size === 0)
       }
-      return !cancelled && now.open.size === 0
+      // What came while it looked counts too.
+      const heard = await present()
+      return heard && !cancelled && now.open.size === 0
     } catch {
       return false
     } finally {
@@ -93,8 +101,9 @@ export const createPause = ({
       if (incomplete || (text.trim() && !isAssent(text))) current.cancel()
       else current.settled()
     },
-    deaf() {
-      current?.cancel()
+    deaf(on) {
+      deaf = on
+      if (on) current?.cancel()
     },
     close() {
       closed = true

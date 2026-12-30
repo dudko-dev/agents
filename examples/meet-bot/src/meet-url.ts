@@ -1,5 +1,5 @@
 /**
- * The address of a meeting, the one thing that decides where the bot's signed-in browser goes. A
+ * The address of a meeting, the one thing that decides where the bot's browser goes. A
  * SECURITY BOUNDARY: the link comes from outside (a request to the gateway, later an e-mail), so it
  * is matched whole, never parsed and repaired, and the browser is given an address built here from
  * the meeting's code alone.

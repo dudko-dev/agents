@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loudness, tone } from '../src/page/sound.ts'
-import { pageStateOf } from '../src/page/state.ts'
+import { isHeard, pageStateOf } from '../src/page/state.ts'
 
 const url = 'https://meet.google.com/abc-defg-hij?hl=en'
 const view = (text: string, buttons: string[] = []) => ({ url, text, buttons })
@@ -42,6 +42,12 @@ test('guard: another site is never "in the call"', () => {
 test('guard: words written in the call do not end it', () => {
   const text = 'You have been removed. Someone denied your request. Asking to join'
   assert.equal(pageStateOf(view(text, ['Leave call'])), 'in-call')
+})
+
+test('guard: a bot that is muted, or not in the call, is not heard', () => {
+  assert.ok(isHeard(view('', ['Turn off microphone (ctrl + d)', 'Leave call'])))
+  assert.ok(!isHeard(view('', ['Turn on microphone (ctrl + d)', 'Leave call'])))
+  assert.ok(!isHeard(view('Asking to be let in', ['Turn off microphone'])))
 })
 
 test('loudness: silence and a tone', () => {

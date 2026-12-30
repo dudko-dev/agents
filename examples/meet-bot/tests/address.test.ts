@@ -19,6 +19,8 @@ test('a name is heard as speech recognition writes it, in several languages', ()
     ['Agatha', 'Agata, kannst du', 'Агата, поищи', 'agathe', 'Ágata, por favor', 'Αγάθα, βρες'],
     ['Max Power', 'maxpower start', 'Max Pauer, hilf', 'Макс Пауер, привет', 'max power?'],
     ['小助手', '小助手，明天有什么会？'],
+    ['Anna', 'Ana, start', 'Анна?'],
+    ['Max', 'Макс, привет'],
     ['Ada', 'ADA, stop', 'Ада, привет'],
   ] as const) {
     if (name === 'Jarvis') {
@@ -34,9 +36,22 @@ test('a name is heard as speech recognition writes it, in several languages', ()
 test('guard: talk without the name is not addressed', () => {
   for (const [name, ...others] of [
     ['Jarvis', 'the service is down', 'Travis will do it', 'сервис не работает', '', '...'],
-    ['Nova', 'no, a new one', 'we do not know over there', 'новая версия готова', 'move it now'],
+    [
+      'Nova',
+      'no, a new one',
+      'we do not know over there',
+      'новая версия готова',
+      'move it now',
+      'новый план',
+      'новы',
+      'это ново',
+    ],
     ['Agatha', 'a gateway', 'again and again', 'агентство ответило'],
     ['Max Power', 'the maximum power', 'Max, are you there?'],
+    ['Al', 'all of us'],
+    ['Max', 'mix it', 'the maximum'],
+    ['Vera', 'very good', 'вере скажи'],
+    ['Anna', 'on a day', 'there is an a in it'],
     ['Ada', 'add a line', 'надо', 'a day later', 'data'],
   ] as const)
     for (const text of others) assert.ok(!namesIt(text, [name]), `${name}: ${text}`)

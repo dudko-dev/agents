@@ -17,7 +17,7 @@ import { instructionsFor, liveParameters, type Sender } from './prompt.ts'
 import { openTasks, type AgentSeams, type CallTasks } from './tasks.ts'
 import { onlyWhenAddressed } from './voice/addressed.ts'
 import { createCallAudio } from './voice/audio.ts'
-import { fill, speakable, wordsFor } from './words.ts'
+import { actionWords, fill, speakable, wordsFor } from './words.ts'
 
 /**
  * One call, from its link to its end: its own browser, voice, tasks and transcript. Whatever goes
@@ -115,6 +115,8 @@ const WAITING_HINT =
   'Asked to join. Somebody in the call has to admit it. If they see no request: the host should look at the second list of requests in the people panel, which is turned down by default.'
 
 const MAX_LINES = 5000
+/** What was spoken over is said again, so often in all. */
+const TRIES = 4
 
 export const geminiLive = ({
   audio,
@@ -143,6 +145,8 @@ export const startCall = (options: CallOptions): Call => {
   let meet: MeetPage | undefined
   let tasks: CallTasks | undefined
   let session: VoiceSession | undefined
+  /** Set by the talk: what the page showed last. */
+  let onPage = (_seen: PageState): void => {}
   const transcript: TranscriptLine[] = []
   const stop = Promise.withResolvers<void>()
 
@@ -207,27 +211,62 @@ export const startCall = (options: CallOptions): Call => {
     })
     // Its greeting is no question to anyone.
     let greeting = true
-    const say = (text: string) => (session as VoiceSession).say(text)
-    const waits = createPause({ say, waitMs: config.pauseSeconds * 1000 })
+    const note = (who: TranscriptLine['who'], text: string): void => {
+      if (!config.transcript || !text) return
+      transcript.push({ at: Date.now(), who, text })
+      if (transcript.length > MAX_LINES) transcript.shift()
+    }
+    const say = async (text: string) => {
+      const said = await (session as VoiceSession).say(text)
+      note('bot', said.spoken)
+      return said
+    }
+    /**
+     * Say what has to be known. Whoever speaks over the bot ends everything it was about to say, a
+     * failure too: so it is said again, in the end in its shortest form.
+     */
+    let telling: Promise<unknown> = Promise.resolve()
+    const tell = (text: string, short = text): Promise<unknown> =>
+      (telling = telling.then(async () => {
+        for (let left = TRIES; left > 0 && !reason; left -= 1) {
+          if ((await say(left > TRIES / 2 ? text : short)).completed) return
+        }
+      }))
+    const waits = createPause({
+      say,
+      waitMs: config.pauseSeconds * 1000,
+      present: async () => {
+        const late = new Promise<false>((resolve) => setTimeout(resolve, 3000, false).unref())
+        return (await orEnd(Promise.race([page.heard(), late]).catch(() => false))) ?? false
+      },
+    })
+    let away = false
+    let reconnecting = false
+    onPage = (seen) => {
+      away = seen !== 'in-call'
+      waits.deaf(away || reconnecting)
+    }
 
+    const opening = openTasks(
+      config,
+      name,
+      async (tool, input, signal) => {
+        const action = actionWords(tool, input, words)
+        const go = await waits.ask(fill(words.announce, { action }), signal)
+        if (!go) void tell(words.cancelled)
+        return go
+      },
+      options,
+    )
     try {
-      tasks = await openTasks(
-        config,
-        async (tool, input, signal) => {
-          const what = speakable(
-            `${tool.replace(/_+/g, ' ')} ${JSON.stringify(input ?? {}).replace(/["{}[\]\\]+/g, ' ')}`,
-            300,
-          )
-          const go = await waits.ask(fill(words.announce, { action: what.text }), signal)
-          if (!go && !reason) void say(words.cancelled)
-          return go
-        },
-        options,
-      )
+      tasks = await orEnd(opening)
     } catch {
       finish('tools-failed')
     }
-    if (reason) return
+    if (reason) {
+      void opening.then((late) => late?.close()).catch(() => {})
+      return
+    }
 
     const calls = new Map<string, AbortController>()
     const functions = (tasks?.dispatcher.tools ?? []).map(({ name, description, parameters }) => ({
@@ -241,12 +280,6 @@ export const startCall = (options: CallOptions): Call => {
       functions,
       config,
     })
-    const note = (who: TranscriptLine['who'], text: string): void => {
-      if (!config.transcript || !text) return
-      transcript.push({ at: Date.now(), who, text })
-      if (transcript.length > MAX_LINES) transcript.shift()
-    }
-
     const gated = onlyWhenAddressed(transport, address, { now, opens: () => !greeting })
     session = createVoiceSession({
       transport: {
@@ -264,7 +297,8 @@ export const startCall = (options: CallOptions): Call => {
                 handlers.onTranscript(utterance, text, more)
               },
               onReconnecting(on) {
-                if (on) waits.deaf()
+                reconnecting = on
+                waits.deaf(away || reconnecting)
                 handlers.onReconnecting(on)
               },
             },
@@ -276,8 +310,11 @@ export const startCall = (options: CallOptions): Call => {
       onEvent(event) {
         if (event.type === 'user') note('call', event.text)
         else if (event.type === 'agent') note('bot', event.spoken)
-        else if (event.type === 'closing') event.say(words.goodbye)
-        else if (event.type === 'function-call-cancelled') calls.get(event.id)?.abort()
+        else if (event.type === 'closing') {
+          const text = event.reason === 'silence' ? words.goodbye : words.timeUp
+          event.say(text)
+          note('bot', text)
+        } else if (event.type === 'function-call-cancelled') calls.get(event.id)?.abort()
         else if (event.type === 'function-call') {
           const { id: callId, name: fn, arguments: args } = event
           const answer = (output: unknown) => session?.sendFunctionResult(callId, output)
@@ -310,19 +347,22 @@ export const startCall = (options: CallOptions): Call => {
       )
     })
     tasks?.dispatcher.subscribe((event) => {
-      const text = report(event)
-      if (text) void say(text).then(({ spoken }) => note('bot', spoken))
+      const said = report(event)
+      if (said) void tell(...said)
     })
     await orEnd(speech.start())
     if (reason) return
-    const hello = await orEnd(say(fill(words.hello, { name })))
-    if (hello) note('bot', hello.spoken)
+    await orEnd(tell(fill(words.hello, { name }), fill(words.helloAgain, { name })))
     greeting = false
+  }
 
+  /** Until the page is no longer in the call. */
+  const watch = async (page: MeetPage): Promise<void> => {
     let odd = 0
     while (!reason) {
       const seen = await look(page)
       if (seen === undefined) return
+      onPage(seen)
       odd = seen === 'in-call' ? 0 : odd + 1
       // Meet shows other things for a moment (a reconnection); twice is not a moment.
       if (seen === 'ended' || odd > 10) finish('removed')
@@ -330,15 +370,26 @@ export const startCall = (options: CallOptions): Call => {
     }
   }
 
-  /** The outcome in words of the server's own: a failure is never told as a success. */
-  const report = (event: TaskDispatcherEvent): string | undefined => {
-    const title = speakable(event.task.title, 120).text
-    if (event.reason === 'failed') return fill(words.failed, { title })
-    if (event.reason === 'stopped') return event.asked ? undefined : fill(words.stopped, { title })
-    if (event.reason !== 'finished') return undefined
-    const { text, cut } = speakable(tasks?.board.outcome(event.id)?.result?.text ?? '', 600)
-    const result = cut ? `${text} ${words.more}` : text
-    return fill(event.task.trouble || !text ? words.partly : words.done, { title, result })
+  /** The outcome in words of the server's own, and in short: a failure is never told as a success. */
+  const report = ({
+    reason: why,
+    asked,
+    id: task,
+    task: about,
+  }: TaskDispatcherEvent): [string, string?] | undefined => {
+    const title = speakable(about.title, 120).text
+    if (why === 'failed') return [fill(words.failed, { title })]
+    if (why === 'stopped') return asked ? undefined : [fill(words.stopped, { title })]
+    if (why !== 'finished') return undefined
+    const { text, cut } = speakable(tasks?.board.outcome(task)?.result?.text ?? '', 600)
+    const { changing, reads, other } = about.calls
+    // The board does not count what was cancelled in the pause, or refused by a rule, as trouble.
+    const refused = [changing, reads, other].some((calls) => calls.refused)
+    const how = about.trouble || refused || !text ? words.partly : words.done
+    return [
+      fill(how, { title, result: cut ? `${text} ${words.more}` : text }),
+      fill(how, { title, result: words.more }),
+    ]
   }
 
   const run = async (): Promise<void> => {
@@ -352,7 +403,7 @@ export const startCall = (options: CallOptions): Call => {
     meet.onGone(() => finish('crashed'))
     if (!(await join(meet))) return
     enter('in-call')
-    await talk(meet, sound)
+    await Promise.all([talk(meet, sound), watch(meet)])
   }
 
   const done = (async () => {
@@ -364,11 +415,13 @@ export const startCall = (options: CallOptions): Call => {
     }
     finish('left')
     session?.dispose()
-    await tasks?.close().catch(() => {})
+    // Out of the call first: a server of tools that does not answer must not keep it there.
+    const closed = tasks?.close().catch(() => {})
     if ((state as CallState) === 'in-call') await meet?.leave().catch(() => {})
     await meet?.close().catch(() => {})
     enter('ended')
     log(`call ${id}: ${reason}`)
+    await closed
   })()
 
   const summary = (): CallSummary => ({ id, owner, name, state, since, ...(reason && { reason }) })

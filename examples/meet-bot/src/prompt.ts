@@ -31,7 +31,7 @@ export const instructionsFor = ({
       ? [
           tasks.dispatcher.prompt,
           `${tasks.tools.length ? `The tasks' tools: ${tasks.tools.map((t) => t.name).join(', ')}.` : 'The tasks have no tools: they can only think and write.'}`,
-          `There are no approvals in this call. Before an action that cannot be undone the server itself says aloud what is about to happen and waits a few seconds; an objection cancels that action, and the task is told so. When a task ends, the server says how it went: do not repeat it.`,
+          `There are no approvals in this call. Before an action that cannot be undone the server itself says aloud what is about to happen and waits a few seconds; an objection cancels that action, and the task is told so. When a task ends, the server says how it went, as soon as nobody speaks: do not repeat it. Asked about a task, look it up.`,
         ].join('\n')
       : `You have no tools here: you cannot look anything up, send or change anything. Say so when you are asked to.`,
   ]

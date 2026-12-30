@@ -1,7 +1,20 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright'
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type LaunchOptions,
+  type Page,
+} from 'playwright'
 import type { Meeting } from '../meet-url.ts'
 import { HEARD_BINDING, installPageAudio, pageAudioSettings, SPEAK_FUNCTION } from './audio.ts'
-import { JOIN_BUTTONS, LEAVE_BUTTON, pageStateOf, type PageState } from './state.ts'
+import {
+  isHeard,
+  JOIN_BUTTONS,
+  LEAVE_BUTTON,
+  pageStateOf,
+  type PageState,
+  type PageView,
+} from './state.ts'
 
 /**
  * One meeting in a browser of its own: a guest without an account, a fresh context, gone when the
@@ -11,6 +24,8 @@ import { JOIN_BUTTONS, LEAVE_BUTTON, pageStateOf, type PageState } from './state
 export interface MeetPage {
   /** What the page shows now. */
   state(): Promise<PageState>
+  /** Whether it is in the call now with its microphone on. */
+  heard(): Promise<boolean>
   /** Give the name and ask to join; false when the page offers no way to ask. */
   ask(name: string): Promise<boolean>
   /** Say this (mono 16-bit PCM of `SPOKEN_RATE`); undefined ends what is being said. */
@@ -53,24 +68,34 @@ export const browserEnv = (env: Record<string, string | undefined>): Record<stri
   )
 }
 
+export const launchOptions = (
+  env: Record<string, string | undefined>,
+  { headless = true, sandbox = env.CHROMIUM_NO_SANDBOX !== '1' }: Partial<MeetPageOptions> = {},
+): LaunchOptions => ({
+  headless,
+  args: ARGS,
+  chromiumSandbox: sandbox,
+  env: browserEnv(env),
+  // A Chromium of the system's (`CHROMIUM_PATH`), else the one Playwright installed.
+  executablePath: env.CHROMIUM_PATH || undefined,
+})
+
+/** Whether a browser starts here at all: known before the first call, with what to do about it. */
+export const checkBrowser = async (): Promise<void> => {
+  try {
+    await (await chromium.launch(launchOptions(process.env))).close()
+  } catch (err) {
+    throw new Error(
+      `Chromium does not start here. In a container, or on Ubuntu, its sandbox is the usual reason: README, "Chromium's sandbox".\n${(err as Error).message.split('\n')[0]}`,
+    )
+  }
+}
+
 export const openMeetPage = async (
   meeting: Meeting,
-  {
-    label,
-    onHeard,
-    headless = true,
-    sandbox = process.env.CHROMIUM_NO_SANDBOX !== '1',
-    prepare,
-  }: MeetPageOptions,
+  { label, onHeard, prepare, ...options }: MeetPageOptions,
 ): Promise<MeetPage> => {
-  const browser: Browser = await chromium.launch({
-    headless,
-    args: ARGS,
-    chromiumSandbox: sandbox,
-    env: browserEnv(process.env),
-    // A Chromium of the system's (`CHROMIUM_PATH`), else the one Playwright installed.
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-  })
+  const browser: Browser = await chromium.launch(launchOptions(process.env, options))
   try {
     // English, for the words of `state.ts`.
     const context = await browser.newContext({ locale: 'en-US' })
@@ -95,17 +120,20 @@ export const openMeetPage = async (
     page.on('close', lost)
     browser.on('disconnected', lost)
 
+    const view = async (): Promise<PageView> => ({
+      ...(await page.evaluate(() => ({
+        text: document.body?.innerText.slice(0, 100_000) ?? '',
+        buttons: [...document.querySelectorAll('button, [role="button"]')]
+          .filter((b) => (b as HTMLElement).offsetParent !== null)
+          .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''),
+      }))),
+      url: page.url(),
+    })
+
     return {
       page,
-      async state() {
-        const view = await page.evaluate(() => ({
-          text: document.body?.innerText.slice(0, 100_000) ?? '',
-          buttons: [...document.querySelectorAll('button, [role="button"]')]
-            .filter((b) => (b as HTMLElement).offsetParent !== null)
-            .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''),
-        }))
-        return pageStateOf({ ...view, url: page.url() })
-      },
+      state: async () => pageStateOf(await view()),
+      heard: async () => isHeard(await view()),
       async ask(name) {
         if (await nameField.isVisible()) await nameField.fill(name)
         const button = page.getByRole('button', { name: JOIN_BUTTONS }).first()

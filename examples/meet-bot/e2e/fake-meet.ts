@@ -59,6 +59,10 @@ window.level = (hz) => {
 window.fake = {
   admit: join,
   deny: () => show([['p', 'Someone in the call denied your request to join']]),
+  mute: () => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Turn on microphone'); b.textContent = 'mic'; b.id = 'mic'; document.body.append(b) },
+  unmute: () => document.getElementById('mic').remove(),
+  away: () => { document.querySelector('button').hidden = true },
+  back: () => { document.querySelector('button').hidden = false },
   remove: () => show([['p', 'You’ve been removed from the meeting']]),
   say: (text) => { const p = document.createElement('p'); p.textContent = text; document.body.append(p) },
 }
@@ -111,7 +115,11 @@ type FakeWindow = {
   askedAs: string
   microphones: string[]
 }
-export const act = (page: Page, what: 'admit' | 'deny' | 'remove' | 'say', text?: string) =>
+export const act = (
+  page: Page,
+  what: 'admit' | 'deny' | 'remove' | 'say' | 'mute' | 'unmute' | 'away' | 'back',
+  text?: string,
+) =>
   page.evaluate(
     ([name, arg]) => void (window as unknown as FakeWindow).fake[name as string]?.(arg),
     [what, text] as const,

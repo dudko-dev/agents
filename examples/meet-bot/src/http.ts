@@ -35,13 +35,23 @@ const STATUS: Record<Refusal, number> = {
   stopping: 503,
 }
 
+class Unreadable extends Error {
+  readonly status: 413 | 415
+  constructor(status: 413 | 415, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 const bodyOf = async (req: IncomingMessage): Promise<unknown> => {
-  if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) return undefined
+  if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
+    throw new Unreadable(415, 'The body has to be JSON, with its content type.')
+  }
   const parts: Buffer[] = []
   let size = 0
   for await (const part of req) {
     size += (part as Buffer).length
-    if (size > MAX_BODY) return undefined
+    if (size > MAX_BODY) throw new Unreadable(413, 'The body is too large.')
     parts.push(part as Buffer)
   }
   try {
@@ -113,6 +123,11 @@ export const createHttp = ({ calls, authenticate, log }: HttpOptions): Server =>
   return createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (req, res) => {
     handle(req, res).catch((err: unknown) => {
       if (res.headersSent) return void res.destroy()
+      if (err instanceof Unreadable) {
+        // The rest of it is not read.
+        res.writeHead(err.status, { 'content-type': 'application/json', connection: 'close' })
+        return void res.end(JSON.stringify({ error: 'invalid', message: err.message }))
+      }
       const refused = err instanceof Refused
       if (!refused) log(`request failed: ${(err as Error)?.name ?? 'error'}`)
       res

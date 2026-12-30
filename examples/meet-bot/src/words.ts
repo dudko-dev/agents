@@ -2,9 +2,17 @@
 export interface Words {
   /** `{name}` */
   hello: string
+  /** `{name}`: when the whole one was spoken over again and again. */
+  helloAgain: string
   goodbye: string
+  /** At the longest time for a call. */
+  timeUp: string
   /** `{action}`: said before what cannot be undone; the pause follows. */
   announce: string
+  /** `{start}`: a long value of an action is not read to its end. */
+  long: string
+  /** After an action with more details than are read out. */
+  others: string
   cancelled: string
   /** `{title}`, `{result}` */
   done: string
@@ -15,12 +23,16 @@ export interface Words {
   more: string
 }
 
-const WORDS: Record<string, Words> = {
+export const WORDS: Record<'en' | 'ru', Words> = {
   en: {
     hello:
       'Hello, I am {name}, an AI assistant. I listen to this call, and its sound goes to an AI provider. Say my name to ask me something.',
+    helloAgain: 'I am {name}, an AI assistant, and I listen to this call.',
     goodbye: 'It has been quiet for a while, so I am leaving. Goodbye.',
+    timeUp: 'My time in this call is over, so I am leaving. Goodbye.',
     announce: 'I am about to do this: {action}. Say stop to cancel.',
+    long: '{start} and so on',
+    others: 'and more that I do not read out',
     cancelled: 'Cancelled. I have not done it.',
     done: 'Finished: {title}. {result}',
     partly: 'This has ended, but not everything worked: {title}. {result}',
@@ -31,8 +43,12 @@ const WORDS: Record<string, Words> = {
   ru: {
     hello:
       'Здравствуйте, я {name}, ИИ-ассистент. Я слушаю этот звонок, звук уходит провайдеру ИИ. Чтобы спросить меня, назовите моё имя.',
+    helloAgain: 'Я {name}, ИИ-ассистент, и я слушаю этот звонок.',
     goodbye: 'Уже какое-то время тихо, поэтому я отключаюсь. До свидания.',
+    timeUp: 'Моё время в этом звонке вышло, я отключаюсь. До свидания.',
     announce: 'Сейчас я сделаю вот что: {action}. Скажите «стоп», чтобы отменить.',
+    long: '{start} и так далее',
+    others: 'и другое, чего я не зачитываю',
     cancelled: 'Отменено. Я этого не сделал.',
     done: 'Готово: {title}. {result}',
     partly: 'Закончено, но получилось не всё: {title}. {result}',
@@ -43,7 +59,7 @@ const WORDS: Record<string, Words> = {
 }
 
 export const wordsFor = (lang: string, own: Partial<Words> = {}): Words => ({
-  ...(WORDS[lang.split('-')[0]!.toLowerCase()] ?? (WORDS.en as Words)),
+  ...((WORDS as Record<string, Words>)[lang.split('-')[0]!.toLowerCase()] ?? WORDS.en),
   ...own,
 })
 
@@ -65,6 +81,46 @@ export const speakable = (text: string, max: number): { text: string; cut: boole
   const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '))
   const at = end > max / 2 ? end + 1 : Math.max(head.lastIndexOf(' '), max / 2)
   return { text: head.slice(0, at).trim(), cut: true }
+}
+
+const MAX_VALUE = 80
+const MAX_DETAILS = 12
+
+/**
+ * An action as it is announced: the tool, then every detail by its name - an address, code and all.
+ * This is the only thing between a tricked model and the action, so nothing is left out unsaid: a
+ * long value is begun, those beyond the twelfth are mentioned, and the short ones - who, where, how
+ * much - come first.
+ */
+export const actionWords = (tool: string, input: unknown, words: Words): string => {
+  const plain = (value: string): string =>
+    value
+      .replace(/https?:\/\//gi, '')
+      .replace(/[\p{Cc}\p{Cf}\s"{}[\]\\`]+/gu, ' ')
+      .trim()
+  const details: { text: string; long: boolean }[] = []
+  const collect = (value: unknown, path: string): void => {
+    if (typeof value === 'object' && value !== null) {
+      for (const [key, part] of Object.entries(value)) {
+        collect(part, Array.isArray(value) ? path : `${path} ${key}`)
+      }
+      return
+    }
+    const text = plain(String(value))
+    const long = text.length > MAX_VALUE
+    const said = long
+      ? fill(words.long, { start: text.slice(0, MAX_VALUE).toWellFormed().trim() })
+      : text
+    const name = plain(path.replace(/_+/g, ' ')).slice(0, MAX_VALUE)
+    details.push({ text: name ? `${name}: ${said}` : said, long })
+  }
+  collect(input ?? {}, '')
+  const sorted = [...details.filter((d) => !d.long), ...details.filter((d) => d.long)]
+  return [
+    plain(tool.replace(/_+/g, ' ')),
+    ...sorted.slice(0, MAX_DETAILS).map((d) => d.text),
+    ...(sorted.length > MAX_DETAILS ? [words.others] : []),
+  ].join(', ')
 }
 
 /** Nothing but a go-ahead: anything else said in the pause cancels, whatever the language. */

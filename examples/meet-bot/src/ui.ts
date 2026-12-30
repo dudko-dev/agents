@@ -43,9 +43,11 @@ const button = (text, work) => {
   return node
 }
 const show = async () => {
-  if (!$('token').value.trim()) return
+  const token = $('token').value
+  if (!token.trim()) return $('calls').replaceChildren()
   const { calls } = await api('GET', '/calls')
   const views = await Promise.all(calls.map((c) => api('GET', '/calls/' + c.id)))
+  if ($('token').value !== token) return
   $('calls').replaceChildren(...views.reverse().map((call) => {
     const card = el('article', '')
     card.append(el('h2', call.name + ': ' + call.state))
@@ -68,6 +70,8 @@ $('send').onclick = () => act(async () => {
   await api('POST', '/calls', { link: $('link').value.trim() })
   $('link').value = ''
 })
+// Another person's calls do not stay on the page.
+$('token').oninput = () => $('calls').replaceChildren()
 $('token').onchange = () => act(async () => {})
 setInterval(() => show().catch(() => {}), 3000)
 `

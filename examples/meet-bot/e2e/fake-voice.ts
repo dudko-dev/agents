@@ -8,7 +8,7 @@ import { tone } from '../src/page/sound.ts'
  * recognised in it, and says texts as a tone of its own. Like every transport it acts only on what
  * was released.
  */
-export const fakeVoice = () => {
+export const fakeVoice = ({ spokenOver = 0 } = {}) => {
   const talks: FakeTalk[] = []
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   const createTransport = (context: VoiceContext): VoiceTransport => {
@@ -23,6 +23,9 @@ export const fakeVoice = () => {
       released: [] as string[],
       results: new Map<string, unknown>(),
       closed: false,
+      /** So many of the next texts are spoken over, and not said. */
+      spokenOver,
+      reconnecting: (on: boolean) => handlers.onReconnecting(on),
       /** Somebody in the call says this. */
       async hears(text: string, ms = 20) {
         const id = `u${(ids += 1)}`
@@ -50,6 +53,10 @@ export const fakeVoice = () => {
       handlers.onAgentSpeech(true)
       await pause(20)
       handlers.onAgentSpeech(false)
+      if (talk.spokenOver > 0) {
+        talk.spokenOver -= 1
+        return { completed: false, spoken: '' }
+      }
       return { completed: true, spoken: text }
     }
     return {
@@ -85,6 +92,8 @@ export interface FakeTalk {
   released: string[]
   results: Map<string, unknown>
   closed: boolean
+  spokenOver: number
+  reconnecting(on: boolean): void
   hears(text: string, ms?: number): Promise<void>
   calls(name: string, args?: object): Promise<Record<string, any>>
   sound(hz: number, ms: number): void

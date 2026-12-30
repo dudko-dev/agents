@@ -36,7 +36,9 @@ WORKDIR /app
 COPY --from=build /out /app
 # The browser of the Playwright that is installed, and the system packages it needs.
 RUN node node_modules/playwright/cli.js install --with-deps --only-shell chromium \
+  && apt-get install -y --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/*
 USER 1000:1000
 EXPOSE 8080
-ENTRYPOINT ["node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "/app/src/main.ts"]
+# Every browser leaves orphans behind: as PID 1 tini collects them, Node does not.
+ENTRYPOINT ["tini", "--", "node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "/app/src/main.ts"]

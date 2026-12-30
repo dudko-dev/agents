@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { parseConfig } from '../src/config.ts'
 import { hashOf } from '../src/people.ts'
-import { browserEnv } from '../src/page/meet.ts'
+import { launchOptions } from '../src/page/meet.ts'
 import { instructionsFor, liveParameters } from '../src/prompt.ts'
 
 const h = (n: number): string => hashOf(String(n))
@@ -75,10 +75,27 @@ test('the example config is a config', () => {
 })
 
 test('guard: the browser is not given the server’s keys', () => {
-  assert.deepEqual(
-    browserEnv({ PATH: '/bin', HOME: '/h', GEMINI_API_KEY: 'k', NOTES_TOKEN: 't', LC_ALL: 'C' }),
-    { PATH: '/bin', HOME: '/h', LC_ALL: 'C' },
-  )
+  const given = { PATH: '/bin', HOME: '/h', GEMINI_API_KEY: 'k', NOTES_TOKEN: 't', LC_ALL: 'C' }
+  assert.deepEqual(launchOptions(given).env, { PATH: '/bin', HOME: '/h', LC_ALL: 'C' })
+})
+
+test('guard: the browser’s own sandbox is on unless it is turned off in so many words', () => {
+  assert.equal(launchOptions({}).chromiumSandbox, true)
+  assert.equal(launchOptions({ CHROMIUM_NO_SANDBOX: '0' }).chromiumSandbox, true)
+  assert.equal(launchOptions({ CHROMIUM_NO_SANDBOX: '1' }).chromiumSandbox, false)
+})
+
+test('guard: sentences of its own keep what the built-in ones tell', () => {
+  const words = (own: object) => () => parseConfig({ ...least, words: own }, env)
+  assert.equal(words({ announce: 'Ich mache: {action}' })().words.announce, 'Ich mache: {action}')
+  for (const own of [
+    { announce: 'Soon.' },
+    { hello: 'Hi, ask me.' },
+    { failed: ' ' },
+    { more: ' ' },
+    { announcement: '{action}' },
+  ])
+    assert.throws(words(own), /config is wrong/, JSON.stringify(own))
 })
 
 test('the prompt: the sender is quoted information, and no tools are said to be none', () => {

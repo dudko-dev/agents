@@ -109,6 +109,11 @@ export const describeTools = async (config: Config, seams: AgentSeams): Promise<
       ...line('refused (a rule "deny")', 'deny'),
       ...line('refused, since nobody can be asked in a call (a rule "ask")', 'ask'),
     ]
+    // The core goes on without a server it cannot reach.
+    const missing = Object.keys(config.servers).filter(
+      (server) => !agent.listTools().some((t) => t.name.startsWith(`${server}__`)),
+    )
+    if (missing.length) lines.push(`NO TOOLS from: ${missing.join(', ')} (is it reachable?)`)
     return lines.length ? lines : ['tools in calls: none']
   } finally {
     await agent.close()
@@ -117,6 +122,7 @@ export const describeTools = async (config: Config, seams: AgentSeams): Promise<
 
 export const openTasks = async (
   config: Config,
+  name: string,
   announce: Announce,
   seams: AgentSeams,
 ): Promise<CallTasks | undefined> => {
@@ -133,7 +139,7 @@ export const openTasks = async (
   const board = createTaskBoard({ agent, maxConcurrent: config.agent.maxTasksAtOnce })
   return {
     board,
-    dispatcher: createTaskDispatcher({ board, tools: () => agent.listTools() }),
+    dispatcher: createTaskDispatcher({ board, tools: () => agent.listTools(), agentName: name }),
     tools: agent.listTools(),
     async close() {
       board.stopAll()

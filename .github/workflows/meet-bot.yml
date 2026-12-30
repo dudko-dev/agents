@@ -63,11 +63,13 @@ jobs:
           TOKEN_HASH=$(printf x | sha256sum | cut -d' ' -f1)
           mkdir config
           echo '{"name":"Nova","lang":"en-US","people":[{"id":"ci","tokenSha256":"'"$TOKEN_HASH"'"}],"voice":{"provider":"gemini-live","keyEnv":"NO_KEY"}}' > config/meet-bot.json
-          docker run -d --name bot --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-            -v "$PWD/config:/config:ro" -e NO_KEY=none -p 8080:8080 meet-bot:ci
+          docker run -d --name bot --read-only --tmpfs /tmp --shm-size 1g --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/config:/config:ro" -e NO_KEY=none -e CHROMIUM_NO_SANDBOX=1 -p 8080:8080 meet-bot:ci
           for _ in $(seq 20); do curl -fs localhost:8080/healthz && break; sleep 1; done
           docker logs bot
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/calls)" = 401
+          # The browser it opened at its start left no dead processes behind.
+          test -z "$(docker exec bot sh -c 'cat /proc/[0-9]*/stat 2>/dev/null' | grep ') Z ')"
           docker stop bot
           test "$(docker inspect -f '{{.State.ExitCode}}' bot)" = 0
       - name: Smoke - the browser opens in it, with Chromium's sandbox and without

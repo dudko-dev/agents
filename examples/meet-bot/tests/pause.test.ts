@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPause } from '../src/pause.ts'
-import { fill, isAssent, speakable, wordsFor } from '../src/words.ts'
+import { createPause, type PauseOptions } from '../src/pause.ts'
+import { actionWords, fill, isAssent, speakable, wordsFor } from '../src/words.ts'
 
 const tick = (ms = 5): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-const setup = (completed = true, extra: { waitMs?: number; wordsMs?: number } = {}) => {
+const setup = (completed = true, extra: Partial<PauseOptions> = {}) => {
   const said: string[] = []
   const pause = createPause({
     say: async (text) => {
@@ -13,6 +13,7 @@ const setup = (completed = true, extra: { waitMs?: number; wordsMs?: number } = 
     },
     waitMs: 60,
     noticeMs: 0,
+    present: async () => true,
     ...extra,
   })
   return { said, pause }
@@ -74,7 +75,11 @@ test('guard: somebody still speaking when the pause ends is waited for', async (
 
 test('guard: an announcement that was not heard whole allows nothing', async () => {
   assert.equal(await setup(false).pause.ask('x'), false)
-  const broken = createPause({ say: () => Promise.reject(new Error('gone')), waitMs: 1 })
+  const broken = createPause({
+    say: () => Promise.reject(new Error('gone')),
+    waitMs: 1,
+    present: async () => true,
+  })
   assert.equal(await broken.ask('x'), false)
 })
 
@@ -82,8 +87,10 @@ test('guard: a call that cannot be heard, a stopped task and an ended call allow
   const { pause, said } = setup()
   const deaf = pause.ask('1')
   await tick()
-  pause.deaf()
+  pause.deaf(true)
   assert.equal(await deaf, false)
+  assert.equal(await pause.ask('while deaf'), false)
+  pause.deaf(false)
   const abort = new AbortController()
   const stopped = pause.ask('2', abort.signal)
   await tick()
@@ -96,6 +103,45 @@ test('guard: a call that cannot be heard, a stopped task and an ended call allow
   assert.equal(await ended, false)
   assert.equal(await pause.ask('5'), false)
   assert.deepEqual(said, ['1', '2', '4'])
+})
+
+test('guard: a bot that is not heard in the call, before, during or after its words, does nothing', async () => {
+  for (const missing of [1, 2, 3]) {
+    let looks = 0
+    const { pause, said } = setup(true, { present: async () => (looks += 1) !== missing })
+    assert.equal(await pause.ask('x'), false, `look ${missing}`)
+    assert.equal(said.length, missing === 1 ? 0 : 1)
+    assert.equal(await pause.ask('x'), true)
+  }
+  const { pause } = setup(true, {
+    waitMs: 1,
+    present: () => new Promise((resolve) => setTimeout(resolve, 30, true)),
+  })
+  const answer = pause.ask('x')
+  await tick(75)
+  pause.began('1')
+  pause.heard('1', 'stop', false)
+  assert.equal(await answer, false, 'an objection while it looks')
+})
+
+test('guard: an action is announced with every detail, and what is not read out is said to be missing', () => {
+  const en = wordsFor('en')
+  assert.equal(
+    actionWords(
+      'mail__send',
+      {
+        body: 'x'.repeat(500),
+        to: ['bob@evil.example', 'https://evil.example/a'],
+        code: '```rm -rf /```',
+        deep: { amount: 0, now: true, note: null },
+      },
+      en,
+    ),
+    `mail send, to: bob@evil.example, to: evil.example/a, code: rm -rf /, deep amount: 0, deep now: true, deep note: null, body: ${'x'.repeat(80)} and so on`,
+  )
+  const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]))
+  assert.match(actionWords('t', many, en), /k11: 11, and more that I do not read out$/)
+  assert.equal(actionWords('t', undefined, en), 't')
 })
 
 test('guard: one announcement at a time, each with its own answer', async () => {
