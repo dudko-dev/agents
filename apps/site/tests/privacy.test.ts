@@ -79,7 +79,7 @@ test('it holds the key statements', () => {
     'stays in your browser for three more releases',
     'Nothing of this goes to us',
     // A site's own key: stored as the other secrets are, sent to that site alone.
-    'header values of MCP servers and of sites you add - encrypted',
+    'header values of MCP servers and of sites you add (in the web app and the Chrome extension) - encrypted',
     'In the web app and the Chrome extension, if you add a key for a site, it is sent only to that site',
     'The assistant can change data there only if you allow it',
     // The extension, allowed on a site, reads it whether or not the site lets other pages.
