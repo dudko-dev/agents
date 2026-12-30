@@ -23,6 +23,7 @@ implements the same features with the same field and event names.
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
 - [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
+- [A dispatcher: a fast model that manages the tasks](#a-dispatcher-a-fast-model-that-manages-the-tasks)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2589,9 +2590,16 @@ soft: calls already sent may take it past the number.
 further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
 task is `stopped` when `wait(id)` answers. Its `usage` stays, `outcome(id)` holds the steps that were
 done (`result.trace`), and nothing is undone. `actions(id)` lists the task's tool calls and its
-subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
-(`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). `ok: false` is a call that failed
-or was refused; **no `ok`** is a call that never answered - after a stop it may have taken effect all
+subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok?, failure? }`, at most
+200 (`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). Beyond that the oldest that
+succeeded go first, then the oldest that answered, those without an answer last; `progress.dropped`
+(`{ succeeded, failed, unanswered }`) counts them. `ok: false` is a call that failed or was refused.
+Its `failure` says when that does not simply stand: `'refused'` (the person said no), `'not-run'`
+(wrong arguments, or no such tool: nothing was called), `'no-answer'` (a question to the person that
+got none), `'recovered'` (the same call, with the same arguments, succeeded on a later try) or
+`'retried'` (a later call of the tool succeeded with other arguments, or arguments that are not known:
+a corrected try, or another person or item). A step planned again changes none of it.
+**No `ok`** is a call that never answered - after a stop it may have taken effect all
 the same, so say "not known", not "not done". `callId` is the id the tool was called with
 (`toolCallId`; none in the prompted tool mode). Arguments and results are not in the list.
 
@@ -2599,7 +2607,8 @@ the same, so say "not known", not "not done". `callId` is the id the tool was ca
 (a dispatcher that talks to the person), so they are built from the run's own events under fixed
 rules, and nothing a tool, a page or a server returned is in them:
 
-- numbers counted by the core: steps done, failed, planned and running, messages not delivered, subagents at work, tool calls;
+- numbers counted by the core: steps done, failed, planned and running, messages not delivered, questions
+  that got no answer (`progress.unansweredQuestions`), subagents at work, tool calls;
 - step titles of the run's **first** plan or graph only, written before any tool was called: one
   cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
   counted, not named; neither is the single step of a run without a planner (it is the goal);
@@ -2613,6 +2622,130 @@ The answer, errors and the text of requests are in `outcome(id)` and `requests(i
 as data. `renderTaskSummary` is the English template; for another language, build the sentence from
 `state`, `progress` and `pending`. See
 [security.md](security.md#background-tasks-what-a-dispatcher-may-read).
+
+## A dispatcher: a fast model that manages the tasks
+
+A realtime voice, or a small chat model, answers at once but should not do the long work itself.
+`createTaskDispatcher` gives such a model the tools to run a [board](#background-tasks-a-board-of-runs)
+for the person: start a task, ask how it goes, correct it, stop it, read its answer. It calls no
+model and knows no transport.
+
+```ts
+import { createTaskBoard, createTaskDispatcher } from '@dudko.dev/agent-web'
+
+const board = createTaskBoard({ agent })
+const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+
+dispatcher.prompt // add it to the model's system prompt
+dispatcher.tools // [{ name, description, parameters }], parameters as a JSON Schema
+await dispatcher.execute('task_status', {}) // the result for the model, never a throw
+```
+
+| Tool | Arguments | What the model gets |
+| --- | --- | --- |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
+| `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
+| `task_stop` | `id`, or `all: true` | how each task ended - stopped, or before that by itself or with a failure - and what it had already done. Still winding down after `stopWaitMs`: it says so |
+| `task_result` | `id` | the answer as text, `truncated` when it was cut, and the task as in `task_status` |
+
+**"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
+the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
+those of tools not marked read-only, `calls.reads` the others, `calls.other` calls that have no name
+in the catalogue; each has `succeeded`, `failed` and `unanswered`. What still stands when the task is
+over is in `trouble` (`failed`: the run itself did; `failed-steps`, `failed-calls`, `failed-lookups`, `unanswered-calls`,
+`undelivered`, `budget`), and the summary of a finished task then begins with "Not everything worked.":
+
+```
+| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 failed
+(mail), 1 succeeded (mail).
+```
+
+Agents correct themselves, and that is no trouble. It is counted and said, in softer words:
+
+- a call that failed and succeeded on a later try: `recovered`, "1 call failed on the way (mail)". For
+  a tool that may change something it must be the same call: the same tool with the same arguments (the
+  order of keys aside). For a read-only tool any later success of it is enough. Calls made at the same
+  time do not make up for each other;
+- a call the person refused: `refused`, "The person refused 1 call (mail)". What a rule, a mode or a
+  time limit refused is a failure;
+- a call that never ran, because the arguments were wrong or there is no such tool: `calls.notRun`;
+- one failed lookup of several. When all of them failed it is `failed-lookups`.
+
+A change that failed stays in `failed` and in `trouble` when only a call with **other** arguments
+succeeded later: a failed mail to Bob and a good one to Ann. A corrected address looks the same, so the
+answer says both, and `retried` counts such failures: "After 1 failed call (mail) a later one with
+other details worked, so it is not certain that what failed was made good." A slightly reworded retry
+raises this mild alarm too. A new plan, or a later visit of a graph's node, takes away `failed-steps`,
+never `failed-calls`: that other work went well does not say that the call was made up for. The
+arguments are compared by a fingerprint inside the board; neither is kept with the action or shown.
+
+A question to the person (`ask_user`) counts as a call only when they answered it; the summary says
+"1 question to the person got no answer." otherwise.
+
+An MCP server counts as read-only only when every tool of it is. `calls.uncounted` are earlier calls
+that succeeded and that the board no longer lists; failed and unanswered ones it drops are in
+`calls.other`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the tasks |
+| `tools` | required | the catalogue of the agent the tasks run on: `() => agent.listTools()` |
+| `agentName` | none | what the person calls the agent, said in the prompt: the model is to act only when it is addressed |
+| `runOptions` | none | a function that answers with the options of every task it starts (`toolApprovalMode`, `mode`, ...). The model sets none of them |
+| `maxTitleChars` | 120 | a longer title is cut |
+| `maxInstructionsChars`, `maxMessageChars` | 8000, 2000 | longer ones are refused (`too-long`), never cut: the lost end could be "but do not send it" |
+| `maxResultChars` | 2000 | the longest answer given to the model |
+| `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
+| `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+
+**News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
+`needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
+`task` is what `task_status` gives, so the event may be handed to the model. `asked: true` means that
+`task_stop` ended it and its answer says so. A `task_start` that was refused is no event. What was so before you subscribed is not told.
+
+**Approvals stay yours.** No tool approves a call or answers a question: the model can only say that
+the app is asking. Show the request where you always do (`toolApproval.onRequest`,
+`askUser.onQuestion`).
+
+With a chat model of the AI SDK:
+
+```ts
+import { jsonSchema, tool } from 'ai'
+
+const tools = Object.fromEntries(
+  dispatcher.tools.map(({ name, description, parameters }) => [
+    name,
+    tool({
+      description,
+      inputSchema: jsonSchema(parameters),
+      execute: (args, { abortSignal }) => dispatcher.execute(name, args, { signal: abortSignal }),
+    }),
+  ]),
+)
+```
+
+With the realtime voice of `@dudko.dev/agent-web-ui/voice-session`, whose functions take Google's
+spelling of a schema:
+
+```ts
+const functions = dispatcher.tools.map((t) => ({
+  ...t,
+  parameters: JSON.parse(JSON.stringify(t.parameters), (key, value) =>
+    key === 'type' ? value.toUpperCase() : value,
+  ),
+}))
+// createGeminiLiveTransport({ ..., functions, instructions: `${yours}\n\n${dispatcher.prompt}` })
+// and in createVoiceSession's onEvent:
+if (event.type === 'function-call') {
+  const { id, name } = event
+  void dispatcher
+    .execute(name, event.arguments)
+    .then((result) => session.sendFunctionResult(id, result))
+}
+```
+
+See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
 
 ## Several tabs
 

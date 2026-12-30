@@ -749,6 +749,17 @@ packages and the Rust crate, private apps and private examples (with their share
   swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline); `test:e2e` runs
   `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing here deploys; the
   owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
+- `examples/meet-bot` — `meet-bot` (private, NEVER published; not in `release-plan.mjs`, and must
+  stay out of it): a self-hosted server that joins Google Meet calls by their links as a guest -
+  an automated Chromium per call (Playwright), the call's sound taken and given INSIDE the page
+  (WebRTC tracks and `getUserMedia`; no audio driver), Gemini Live in Node
+  (`agent-web-ui/voice-session`), the Node core's task board and dispatcher for tasks on autopilot,
+  an HTTP API with hashed tokens; several calls at once, isolated. Unofficial, and Google's terms may
+  forbid it: its README opens with that, the site neither publishes nor advertises it. Security
+  boundaries, each with a `guard:` test and a mutation check: the link, who may see and end a call,
+  what counts as said to the bot, the announced pause. `test:e2e` (a stand-in for Meet, a scripted
+  voice and model) and its image run in `meet-bot.yml`; nothing here joins a real call or deploys. Its
+  own `CLAUDE.md` has the rules.
 - `examples/support-cloudflare` — `support-cloudflare` (private, NEVER published; not in
   `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
   Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`
@@ -790,9 +801,9 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
 `@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `@dudko.dev/agent-store-indexeddb`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `agent-flutter-tts`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
-`swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
+`swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`, `meet-bot`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines` and `meet-bot` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -935,7 +946,8 @@ owner by hand, and its Trusted Publisher set -; a package whose
   `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted
   model, on changes to it, the ui package's format, swarm-cloudflare, swarm-shared or
   `packages/agent` - local only, no Cloudflare secret, it never deploys);
-  `support-cloudflare.yml` (the support chat's Playwright tests against `wrangler dev`, with a
+  `meet-bot.yml` (the Meet server's end-to-end tests against a stand-in for Meet, and its image built
+  without a push - no real call, no key, no secret); `support-cloudflare.yml` (the support chat's Playwright tests against `wrangler dev`, with a
   scripted model - local only, no Cloudflare secret, it never deploys; a pull request of `.md`
   files only skips them); `swarm-image.yml`
   (publishes the swarm image for linux/amd64 + arm64 to `ghcr.io/dudko-dev/agent-swarm`, and to

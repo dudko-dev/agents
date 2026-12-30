@@ -1185,6 +1185,14 @@ jobs:
       contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'pipelines')
     uses: ./.github/workflows/pipelines.yml
 
+  meet-bot:
+    name: Meet server
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'meet-bot')
+    uses: ./.github/workflows/meet-bot.yml
+
   support-cloudflare:
     name: Support chat on Cloudflare
     needs: [changes, gate-js, gate-dart, gate-rust]
@@ -1246,7 +1254,7 @@ jobs:
   # group have ended.
   stop-examples:
     name: Stop the run (examples)
-    needs: [swarm, swarm-aws, swarm-gcp, swarm-cloudflare, pipelines, support-cloudflare]
+    needs: [swarm, swarm-aws, swarm-gcp, swarm-cloudflare, pipelines, meet-bot, support-cloudflare]
     if: >-
       !cancelled() && contains(needs.*.result, 'failure') &&
       (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
@@ -1334,6 +1342,7 @@ jobs:
       - swarm-gcp
       - swarm-cloudflare
       - pipelines
+      - meet-bot
       - support-cloudflare
       - dart-quickjs
       - dart-sqlite

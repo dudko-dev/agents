@@ -88,6 +88,17 @@ const example = (name, { also = [], own = [] } = {}) => {
   ]
   return { light: mine, full: [...mine, ...also, 'packages/agent/**', ...SHARED], dispatch: true }
 }
+const meetBotLight = [
+  'examples/meet-bot/**',
+  'packages/agent-web-ui/src/voice/**',
+  'packages/agent-web-ui/src/voice-session.ts',
+  '.github/workflows/meet-bot.yml',
+]
+const meetBot = {
+  light: meetBotLight,
+  full: [...meetBotLight, 'packages/agent/**', ...SHARED],
+  dispatch: true,
+}
 // The same paths at both levels.
 const both = (name, ...paths) => {
   const mine = [...paths, `.github/workflows/${name}.yml`]
@@ -114,6 +125,7 @@ export const CALLED = {
       'packages/agent-web-ui/tests/fixtures/**',
     ],
   }),
+  'meet-bot': meetBot,
   'support-cloudflare': example('support-cloudflare', {
     own: ['examples/swarm-cloudflare/**'],
     also: [
