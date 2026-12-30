@@ -2471,10 +2471,18 @@ write); the message waits for the next boundary and is then shown to the model:
   results, before the "continue this step" contract; native mode adds it as a user turn
   after the tool results, which is the order Anthropic, OpenAI and Gemini all accept.
 - In the Orchestrator mode a message waits for the end of the wave, where the graph editor weighs it
-  (`reviseOn`). With `orchestrator.steerNodes: true` (**off** by default) it also reaches the
+  (`reviseOn`). It is **decided first, then delivered**: `message.delivered` comes once the editor's
+  decision (keep, edit, finish, or an edit that was refused) is on record and the checkpoint with it is
+  written. Until then the message is still pending: a run stopped while the editor thinks, or while its
+  edit waits for approval, returns it in `undelivered`, and a run resumed from the checkpoint asks the
+  editor again at that wave when you send it again. An editor whose call fails has decided nothing: it
+  is asked about the message at the end of the next wave. With `'message'` out of `reviseOn`, or no
+  edits left, the message waits for the answer (`at: 'final'`); when no answer is written
+  (`synthesize: false`), it is in `undelivered`.
+- With `orchestrator.steerNodes: true` (**off** by default) a message also reaches the
   **nodes at work**, each at its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
-  a correction does not wait for a wave to end. The wave's boundary is unchanged: the run's own
-  `message.delivered` comes there, and the graph editor weighs the message (`reviseOn`). A node past
+  a correction does not wait for a wave to end. The run's own `message.delivered` then comes
+  as the wave ends, before the graph editor weighs the message (`reviseOn`). A node past
   its last tool round, or a subagent worker, does not see it. Because several nodes read one message,
   they are told to apply only what changes their own task and to start no new work for it; the graph
   editor is told which nodes read it, which tools that change something each of them called since,
@@ -4135,7 +4143,7 @@ neither.
 | `subagent.start` / `subagent.event` / `subagent.complete` / `subagent.error` | `id, name` + `task, parentId, depth, profile?, dynamic?, role?, tools?` / `event` / `text, usage` / `error, stopped?, usage?` — a static subagent or a helper the model started; see [the subagent tree](#the-subagent-tree-from-the-events). The envelope's `seq` is the parent run's; the `event` inside keeps the child's `seq` / `attempt` |
 | `page.context` | `keys, at: 'run' \| 'message', dropped?` — a [page context](#page-context-what-the-user-is-looking-at) reached the run (with it, or with a message when delivered); the keys only, never the values |
 | `message.queued` | `id, text, origin?: 'another-tab'` — a `RunControl.send()` is waiting for a boundary (`origin`: [sent from another tab](#several-tabs)) |
-| `message.delivered` | `id, text, at: 'round' \| 'step' \| 'final', origin?: 'another-tab'` — the model has seen it |
+| `message.delivered` | `id, text, at: 'round' \| 'step' \| 'final', origin?: 'another-tab'` — the model has seen it; in a graph's run `step` means the graph editor's decision about it is on record |
 
 **Pipelines** ([pipelines](#pipelines-a-graph-of-agents))
 

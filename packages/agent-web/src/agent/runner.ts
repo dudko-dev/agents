@@ -1531,13 +1531,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ...(pictureDesk ? { pictures: pictureDesk } : {}),
       },
     )
-    // Take what the user sent since the last boundary and hand it to the model: recorded (a
-    // resume keeps it, and so does the session transcript), announced, returned as texts.
-    const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
-      if (!port) return []
-      const taken = port.drain()
-      for (const m of taken) {
-        userUpdates.push({ text: m.text, reconciled: false })
+    // A message of the user goes into the run's record (a resume keeps it); returns what says so.
+    const record = (
+      m: QueuedMessage,
+      at: 'round' | 'step' | 'final',
+      reconciled: boolean,
+    ): (() => void) => {
+      userUpdates.push({ text: m.text, reconciled })
+      // A context sent with the message replaces the run's: only the latest one is shown.
+      const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+      if (sent) pageContext = sent
+      return () => {
         emit({
           type: 'message.delivered',
           id: m.id,
@@ -1546,10 +1550,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ...(m.origin ? { origin: m.origin } : {}),
         })
         log.info(`message from the user (delivered at ${at}):`, m.text)
-        // A context sent with the message replaces the run's: only the latest one is shown.
-        const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
         if (sent) {
-          pageContext = sent
           emit({
             type: 'page.context',
             keys: pageContextKeys(sent),
@@ -1562,6 +1563,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           content: withPageContextNote(neutralizeActionRecords(m.text), sent),
         })
       }
+    }
+    // Take what the user sent since the last boundary and hand it to the model: recorded (a
+    // resume keeps it, and so does the session transcript), announced, returned as texts.
+    const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
+      if (!port) return []
+      const taken = port.drain()
+      for (const m of taken) record(m, at, false)()
       return taken
     }
     // A node of a graph at work is told what the person sent the run, at its own next round. It
@@ -2053,19 +2061,29 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         remaining = []
         const graphResources = resources()
         const running: ISpawnReservation[] = []
-        // Edits while it runs (orchestrator.reviseOn): the person's messages are taken at each
-        // pause between waves; a risky edit passes the run's consent gate as `orchestrator.edit`.
+        // Edits while it runs (orchestrator.reviseOn): the editor weighs the person's messages at
+        // each pause between waves - decided first, then delivered; a risky edit passes the run's
+        // consent gate as `orchestrator.edit`.
         const untrusted = new Set([
           ...graphResources.tools.filter((t) => t.untrusted).map((t) => t.name),
           ...graphResources.workers.filter((w) => w.kind === 'remote').map((w) => w.name),
         ])
         const untrustedSince = new Set<string>()
+        // The write of the editor's last decision: a stop during it waits for it, so that a message
+        // on record there is said to be delivered before the run ends.
+        let deciding: Promise<void> | undefined
+        const onDecision = async (weighed: readonly QueuedMessage[]): Promise<void> => {
+          const said = (port?.drain(weighed) ?? []).map((m) => record(m, 'step', true))
+          if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
+          for (const say of said) say()
+        }
         const revise = createGraphReviser(ctx, {
           snapshot: graph,
-          takeMessages: () => deliver('step'),
-          onRevision: async () => {
-            if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
-          },
+          waitingMessages: () => port?.peek() ?? [],
+          ...(config.orchestrator?.steerNodes === true
+            ? { takeMessages: () => deliver('step') }
+            : {}),
+          onDecision: (weighed) => (deciding = onDecision(weighed)),
           request: text,
           resources: graphResources,
           settings: orchestratorSettings,
@@ -2149,6 +2167,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             untrustedSince,
           })
         } catch (err) {
+          await deciding
           if (isAborted()) return stop()
           throw err
         }

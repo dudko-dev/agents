@@ -1419,17 +1419,17 @@ class Agent implements HelperAgent, TaskAgent {
       ),
     );
 
-    List<QueuedMessage> deliver(String at) {
-      if (port == null) return const [];
-      final taken = port.drain();
-      for (final m in taken) {
-        userUpdates.add((text: m.text, reconciled: false));
+    // A message of the user goes into the run's record (a resume keeps it); returns what says so.
+    void Function() record(QueuedMessage m, String at, {bool weighed = false}) {
+      if (weighed) reconciled.add(userUpdates.length);
+      userUpdates.add((text: m.text, reconciled: weighed));
+      // A context sent with the message replaces the run's: only the latest one is shown.
+      final sent = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
+      if (sent != null) pageContext = sent;
+      return () {
         emit(MessageDeliveredEvent(m.id, m.text, at, origin: m.origin));
         log.info('message from the user (delivered at $at):', m.text);
-        // A context sent with the message replaces the run's: only the latest one is shown.
-        final sent = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
         if (sent != null) {
-          pageContext = sent;
           emit(PageContextEvent(keys: pageContextKeys(sent), at: 'message', dropped: sent.dropped));
         }
         unawaited(
@@ -1440,6 +1440,14 @@ class Agent implements HelperAgent, TaskAgent {
             ),
           ),
         );
+      };
+    }
+
+    List<QueuedMessage> deliver(String at) {
+      if (port == null) return const [];
+      final taken = port.drain();
+      for (final m in taken) {
+        record(m, at)();
       }
       return taken;
     }
@@ -1942,8 +1950,9 @@ class Agent implements HelperAgent, TaskAgent {
         final visits = (graph['visits'] as List).cast<Map<String, Object?>>();
         final graphResources = resources();
         final running = <SpawnReservation>[];
-        // Edits while it runs (orchestrator.reviseOn): the person's messages are taken at each
-        // pause between waves; a risky edit passes the run's consent gate as `orchestrator.edit`.
+        // Edits while it runs (orchestrator.reviseOn): the editor weighs the person's messages at
+        // each pause between waves - decided first, then delivered; a risky edit passes the run's
+        // consent gate as `orchestrator.edit`.
         final untrusted = {
           for (final t in graphResources.tools)
             if (t.untrusted) t.name,
@@ -1951,19 +1960,29 @@ class Agent implements HelperAgent, TaskAgent {
             if (w.kind == 'remote') w.name,
         };
         final untrustedSince = <String>{};
+        final steerNodes = config.orchestrator?.steerNodes ?? false;
+        // The write of the editor's last decision: a stop during it waits for it, so that a message
+        // on record there is said to be delivered before the run ends.
+        Future<void>? deciding;
+        Future<void> onDecision(List<QueuedMessage> weighed) async {
+          final said = [
+            for (final m in port?.drain(weighed) ?? const <QueuedMessage>[])
+              record(m, 'step', weighed: true),
+          ];
+          if (persistence != null) {
+            await persist(persistence.onStepComplete, 'onStepComplete', buildSnapshot('executing'));
+          }
+          for (final say in said) {
+            say();
+          }
+        }
+
         final revise = createGraphReviser(
           ctx,
           snapshot: graph,
-          takeMessages: () => deliver('step'),
-          onRevision: () async {
-            if (persistence != null) {
-              await persist(
-                persistence.onStepComplete,
-                'onStepComplete',
-                buildSnapshot('executing'),
-              );
-            }
-          },
+          waitingMessages: () => port?.peek() ?? const [],
+          takeMessages: steerNodes ? () => deliver('step') : null,
+          onDecision: (weighed) => deciding = onDecision(weighed),
           request: text,
           resources: graphResources,
           settings: orchestratorSettings,
@@ -2013,7 +2032,7 @@ class Agent implements HelperAgent, TaskAgent {
           elicitations: elicitations,
           mcpSkills: mcpSkillsActing,
           askUser: askChannel,
-          steer: config.orchestrator?.steerNodes ?? false,
+          steer: steerNodes,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
         );
         try {
@@ -2065,6 +2084,7 @@ class Agent implements HelperAgent, TaskAgent {
             untrustedSince: untrustedSince,
           );
         } catch (err) {
+          await deciding;
           if (isAborted()) return await stop();
           rethrow;
         }

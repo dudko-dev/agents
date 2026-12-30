@@ -277,10 +277,19 @@ was already being written) comes back as `undelivered`, to be sent as the next
 run — nothing the user typed is dropped silently. `stopSubagent(id)` ends one of
 several parallel subagents without ending the run.
 
+In the Orchestrator mode the graph editor weighs a message at the wave's boundary, and the message
+is decided first, then delivered: it stays in the queue, and the boundary is not marked as passed,
+until the editor's decision is in the snapshot's state; the snapshot is written; then
+`message.delivered` is said. Taken before the editor's call, as it once was, a message was lost by a
+stop during that call: said to be delivered, in no `undelivered`, and its boundary never asked about
+again on resume. An editor that failed marks the boundary as passed (the nodes after it ran on that
+graph) but leaves the message for the next one. A stop during the snapshot's write waits for it:
+that decision stands.
+
 In the Orchestrator mode the wave's boundary may be minutes away, so with `orchestrator.steerNodes`
 (off by default, see below) a node at work also reads the message, at its own next round. It **peeks**: the run's queue is left as it is, each node remembers
-what it was told, and the boundary drains the queue as before - the graph editor's `'message'`
-trigger, the run's `message.delivered` do not change; only a message no
+what it was told, and the boundary drains the queue before it asks the editor (what the nodes read is recorded either
+way); only a message no
 node read is `undelivered`. The node gets the text only
 (not a new page context), and it does not make the node's replanner look again: the editor weighs
 the message for the whole graph.

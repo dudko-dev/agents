@@ -91,9 +91,12 @@ export interface RunControlPort {
    * follow-up. It stays readable through `pending()` until the control serves another run.
    */
   detach(): string[]
-  /** Take every queued message, oldest first. */
-  drain(): QueuedMessage[]
-  /** The messages still queued, left in the queue: what a node at work is told (`seed.steer`). */
+  /** Take every queued message, oldest first; with `only`, those of them that are still queued. */
+  drain(only?: readonly QueuedMessage[]): QueuedMessage[]
+  /**
+   * The messages still queued, left in the queue: what a node at work is told (`seed.steer`), and
+   * what the graph editor is asked about (they leave the queue once its decision is on record).
+   */
   peek(): readonly QueuedMessage[]
   /** The budget the run shares with others (a task board's), checked with its own limits. */
   budget?: SharedRunBudget
@@ -180,9 +183,9 @@ export const createRunControl = (): RunControl => {
       queue = queue.filter((m) => !m.told?.length)
       return queue.map((m) => m.text)
     },
-    drain() {
-      const out = queue
-      queue = []
+    drain(only) {
+      const out = only ? queue.filter((m) => only.includes(m)) : queue
+      queue = only ? queue.filter((m) => !only.includes(m)) : []
       return out
     },
     peek: () => [...queue],

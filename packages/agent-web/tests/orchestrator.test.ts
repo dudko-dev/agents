@@ -7,10 +7,13 @@ import test from 'node:test'
 import { z } from 'zod'
 import {
   createAgent,
+  createRunControl,
+  createTaskBoard,
   defineTool,
   markReadOnly,
   type AgentEvent,
   type BrowserAgentConfig,
+  type RunControl,
   type RunSnapshot,
 } from '../dist/index.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
@@ -505,4 +508,324 @@ test('orchestrator: a graph that fails says which node, why, and what never ran'
     synth,
     /Never run, so nothing they make was made: "Builds the HTML table" \(assemble\)/,
   )
+})
+
+// ── the person's messages and the editor: decide, then deliver ───────────
+
+const SAID = 'make it blue'
+const editorsTold = (infos: CallInfo[], text = SAID): number =>
+  infos.filter((i) => callOf(i) === 'editor' && i.user.includes(`the person wrote: ${text}`)).length
+
+/**
+ * BUILD with a message sent as `during` works. `editor` answers the editor's calls (1, 2, ...); a
+ * run that resumes is given what the stopped one left undelivered, as a host does.
+ */
+const talk = async (
+  o: {
+    during?: string
+    editor?: (call: number, control: RunControl, stop: () => void) => unknown
+    from?: RunSnapshot
+    say?: string[]
+    onWrite?: (s: RunSnapshot, events: AgentEvent[], stop: () => void) => Promise<void> | void
+    onEvent?: (e: AgentEvent, stop: () => void) => void
+  } = {},
+  extra: Partial<BrowserAgentConfig> = {},
+) => {
+  const control = createRunControl()
+  const abort = new AbortController()
+  const stop = () => abort.abort()
+  for (const text of o.say ?? []) control.send(text)
+  let asked = 0
+  let sent = false
+  const scripted = scriptedModel((info) => {
+    const call = callOf(info)
+    if (call === 'orchestrator') return { text: JSON.stringify(BUILD) }
+    if (call === 'editor') {
+      asked += 1
+      const answer = o.editor?.(asked, control, stop) ?? { mode: 'keep', reason: 'fine' }
+      return { text: JSON.stringify(answer) }
+    }
+    if (call === `node:${o.during}` && !sent) {
+      sent = true
+      control.send(SAID)
+    }
+    if (call.startsWith('node:')) return { text: `${call.slice(5)} done.` }
+    return { text: 'The synthesized answer.' }
+  })
+  const events: AgentEvent[] = []
+  const snapshots: RunSnapshot[] = []
+  const write = async (s: RunSnapshot): Promise<void> => {
+    snapshots.push(structuredClone(s))
+    await o.onWrite?.(s, events, stop)
+  }
+  const agent = await createAgent({
+    model: scripted.model,
+    toolMode: 'native',
+    tools: tools(),
+    mode: 'orchestrator',
+    persistence: {
+      onStepComplete: write,
+      onRunComplete: (s) => void snapshots.push(structuredClone(s)),
+      loadRun: async () => structuredClone(o.from) as RunSnapshot,
+    },
+    ...extra,
+  })
+  const result = await agent.run(o.from ? '' : 'Build it.', {
+    control,
+    signal: abort.signal,
+    onEvent: (e) => {
+      events.push(e)
+      o.onEvent?.(e, stop)
+    },
+    ...(o.from ? { resumeFromRunId: o.from.runId } : {}),
+  })
+  // What a stopped run left behind (a model that does not hear the signal) has had its time.
+  await new Promise((r) => setTimeout(r, 20))
+  return {
+    infos: scripted.calls,
+    calls: scripted.calls.map(callOf),
+    events,
+    snapshots,
+    result,
+    delivered: ofType(events, 'message.delivered').map((e) => `${e.at}:${e.text}`),
+  }
+}
+
+test('messages: a stop during the editor call leaves the message undelivered; the resume asks the editor', async () => {
+  const first = await talk({ during: 'build', editor: (_n, _c, stop) => stop() })
+  assert.equal(first.result.stopped, true)
+  assert.equal(editorsTold(first.infos), 1)
+  assert.deepEqual(first.delivered, [])
+  assert.deepEqual(first.result.undelivered, [SAID])
+  const at = first.snapshots.at(-1) as RunSnapshot
+  assert.equal(at.status, 'cancelled')
+  assert.equal(at.userUpdates, undefined)
+  assert.equal(at.orchestrator?.wave, undefined, 'the boundary was not passed')
+  const again = await talk({ from: at, say: first.result.undelivered })
+  assert.equal(editorsTold(again.infos), 1)
+  assert.deepEqual(again.calls, ['editor', 'node:ship', 'synthesizer'])
+  assert.deepEqual(again.delivered, [`step:${SAID}`])
+  assert.deepEqual(again.result.undelivered, [])
+  // Stopped as the editor's answer is charged: it is in hand, and not acted on.
+  const late = await talk({
+    during: 'build',
+    onEvent: (e, stop) => {
+      if (e.type === 'usage' && e.phase === 'replan') stop()
+    },
+  })
+  assert.equal(late.result.stopped, true)
+  assert.deepEqual(late.delivered, [])
+  assert.deepEqual(late.result.undelivered, [SAID])
+})
+
+test('messages: an edit that needs the consent - stopped there: undelivered; a no: decided', async () => {
+  const ask = async (approved: boolean, stopAt?: string) =>
+    talk(
+      {
+        during: 'build',
+        editor: (n) => (n === 1 ? fixer(['save']) : undefined),
+        onEvent: (e, stop) => {
+          if (e.type === stopAt) stop()
+        },
+      },
+      {
+        tools: { ...tools(), save: tools().write_file },
+        toolApproval: {
+          mode: 'ask-writes',
+          onRequest: async () => ({ approved }),
+        },
+      },
+    )
+  const no = await ask(false)
+  assert.equal(editorsTold(no.infos), 1)
+  assert.deepEqual(no.delivered, [`step:${SAID}`])
+  for (const stopAt of ['tool.approval-requested', 'tool.approval-resolved']) {
+    const r = await ask(true, stopAt)
+    assert.equal(r.result.stopped, true)
+    assert.deepEqual(r.result.undelivered, [SAID], stopAt)
+    assert.deepEqual(r.delivered, [], stopAt)
+    assert.equal(ofType(r.events, 'orchestrator.edit').length, 1, 'nothing applied after the stop')
+  }
+})
+
+test('messages: a message sent while a node waits for the person reaches the editor after the answer', async () => {
+  const control = createRunControl()
+  const scripted = scriptedModel((info) => {
+    const call = callOf(info)
+    if (call === 'orchestrator') {
+      const nodes = BUILD.nodes.map((n) => ({ ...n, tools: ['write_file'] }))
+      return { text: JSON.stringify({ ...BUILD, nodes }) }
+    }
+    if (call === 'editor') return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+    if (call === 'node:build' && !info.toolResults)
+      return { toolCalls: [{ name: 'write_file', args: {} }] }
+    return { text: 'Done.' }
+  })
+  const agent = await createAgent({
+    model: scripted.model,
+    toolMode: 'native',
+    tools: tools(),
+    mode: 'orchestrator',
+    toolApproval: {
+      mode: 'ask-writes',
+      onRequest: async () => {
+        control.send(SAID)
+        await new Promise((r) => setTimeout(r, 5))
+        return { approved: true }
+      },
+    },
+  })
+  const result = await agent.run('Build it.', { control })
+  assert.equal(editorsTold(scripted.calls), 1)
+  assert.deepEqual(result.undelivered, [])
+})
+
+const down = (): never => {
+  throw new Error('the editor is down')
+}
+
+test('messages: an editor that fails decided nothing - the next boundary asks again', async () => {
+  const r = await talk({ during: 'build', editor: (n) => (n === 1 ? down() : undefined) })
+  assert.equal(ofType(r.events, 'error').filter((e) => e.phase === 'replan').length, 1)
+  assert.equal(editorsTold(r.infos), 2)
+  assert.deepEqual(r.calls.slice(-4), ['editor', 'node:ship', 'editor', 'synthesizer'])
+  assert.deepEqual(r.delivered, [`step:${SAID}`])
+  // The graph went on past the first boundary: a resume replays it and asks at the second only.
+  const at = r.snapshots.find((s) => s.orchestrator?.visits.length === 2) as RunSnapshot
+  assert.equal(at.userUpdates, undefined)
+  const again = await talk({ from: at, say: [SAID] })
+  assert.deepEqual(again.calls, ['editor', 'synthesizer'])
+  assert.ok(again.infos[0].user.includes('ship done.'))
+})
+
+test('messages: an editor that fails at the last wave - the answer knows the message, or it is undelivered', async () => {
+  const told = await talk({ during: 'ship', editor: down })
+  assert.equal(editorsTold(told.infos), 1)
+  assert.deepEqual(told.delivered, [`final:${SAID}`])
+  const answer = told.infos.find((i) => callOf(i) === 'synthesizer')
+  assert.ok(answer?.user.includes(SAID))
+  const alone = await talk({ during: 'ship', editor: down }, { synthesize: false })
+  assert.deepEqual(alone.delivered, [])
+  assert.deepEqual(alone.result.undelivered, [SAID])
+})
+
+test('messages: nobody to ask (reviseOn, maxEdits) - kept for the answer, else undelivered', async () => {
+  for (const orchestrator of [{ reviseOn: ['failure' as const] }, { maxEdits: 0 }]) {
+    const told = await talk({ during: 'build' }, { orchestrator })
+    assert.equal(told.calls.includes('editor'), false)
+    assert.deepEqual(told.delivered, [`final:${SAID}`])
+    const alone = await talk({ during: 'build' }, { orchestrator, synthesize: false })
+    assert.deepEqual(alone.delivered, [])
+    assert.deepEqual(alone.result.undelivered, [SAID])
+    assert.equal(alone.snapshots.at(-1)?.orchestrator?.wave, 2, 'the boundaries were passed')
+  }
+  // Asked for another reason, without the message: it is not weighed.
+  const other = await talk({ during: 'build' }, { orchestrator: { reviseOn: ['wave'] } })
+  assert.equal(editorsTold(other.infos), 0)
+  assert.equal(other.calls.filter((c) => c === 'editor').length, 2)
+  assert.deepEqual(other.delivered, [`final:${SAID}`])
+})
+
+test('messages: delivered only once the decision is on record and the snapshot is written', async () => {
+  for (const [answer, revisions] of [
+    [{ mode: 'keep', reason: 'fine' }, 0],
+    [{ mode: 'finish', reason: 'enough' }, 1],
+    [{ mode: 'edit', reason: 'nothing in it', ops: [] }, 0],
+    [fixer(), 1],
+  ] as const) {
+    // What each write held, and how many messages were said to be delivered by its end.
+    const writes: unknown[] = []
+    const r = await talk({
+      during: 'build',
+      editor: () => answer,
+      onWrite: async (s, events) => {
+        if (!s.userUpdates) return
+        await new Promise((r) => setTimeout(r, 5))
+        writes.push({
+          visits: s.orchestrator?.visits.length,
+          wave: s.orchestrator?.wave,
+          revisions: s.orchestrator?.revisions?.length,
+          userUpdates: s.userUpdates,
+          delivered: ofType(events, 'message.delivered').length,
+        })
+      },
+    })
+    assert.deepEqual(writes[0], {
+      visits: 1,
+      wave: 1,
+      revisions,
+      userUpdates: [{ text: SAID, reconciled: true }],
+      delivered: 0,
+    })
+    assert.deepEqual(r.delivered, [`step:${SAID}`], answer.reason)
+    assert.deepEqual(r.result.undelivered, [])
+  }
+})
+
+test('messages: a stop during that write - the decision stands, the message is delivered before the end', async () => {
+  const r = await talk({
+    during: 'build',
+    onWrite: async (s, _events, stop) => {
+      if (!s.userUpdates?.length) return
+      stop()
+      await new Promise((r) => setTimeout(r, 20))
+    },
+  })
+  assert.equal(r.result.stopped, true)
+  assert.deepEqual(r.result.undelivered, [])
+  const types = r.events.map((e) => e.type)
+  assert.ok(types.includes('message.delivered'))
+  assert.ok(types.indexOf('message.delivered') < types.indexOf('stopped'))
+  assert.equal(r.snapshots.at(-1)?.orchestrator?.wave, 1)
+})
+
+test('messages: a decided wave is not asked again on resume', async () => {
+  const first = await talk({ during: 'build' })
+  assert.equal(editorsTold(first.infos), 1)
+  const at = first.snapshots.find((s) => s.userUpdates?.length) as RunSnapshot
+  assert.equal(at.orchestrator?.visits.length, 1)
+  const again = await talk({ from: at })
+  assert.deepEqual(again.calls, ['node:ship', 'synthesizer'])
+  assert.deepEqual(again.delivered, [])
+  assert.ok(again.infos.at(-1)?.user.includes(SAID), 'the answer still knows it')
+})
+
+test('messages: one sent while the editor thinks waits for the next boundary', async () => {
+  const r = await talk({
+    during: 'build',
+    editor: (n, control) => {
+      if (n === 1) control.send('and round')
+    },
+  })
+  assert.equal(editorsTold(r.infos), 1)
+  assert.equal(editorsTold(r.infos, 'and round'), 1)
+  assert.deepEqual(r.delivered, [`step:${SAID}`, 'step:and round'])
+})
+
+test('messages: a task stopped before the editor decides shows the message as undelivered', async () => {
+  let stop = (): void => {}
+  let say = (): boolean => false
+  const scripted = scriptedModel((info) => {
+    const call = callOf(info)
+    if (call === 'orchestrator') return { text: JSON.stringify(BUILD) }
+    if (call === 'node:build') assert.equal(say(), true)
+    if (call === 'editor') stop()
+    return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+  })
+  const agent = await createAgent({
+    model: scripted.model,
+    toolMode: 'native',
+    tools: tools(),
+    mode: 'orchestrator',
+  })
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Build it.', { title: 'Build' })
+  say = () => board.send(id, SAID)
+  stop = () => void board.stop(id)
+  const done = await board.wait(id)
+  assert.equal(done?.state, 'stopped')
+  assert.equal(editorsTold(scripted.calls), 1)
+  assert.equal(done?.undelivered, 1)
+  assert.deepEqual(board.outcome(id)?.undelivered, [SAID])
+  assert.equal(board.send(id, 'too late'), false)
 })

@@ -567,6 +567,360 @@ void main() {
         ],
       );
     });
+
+    // The person's messages and the editor (the port of agent-web's `messages:` tests): decide,
+    // then deliver.
+    group('messages', () {
+      const said = 'make it blue';
+      const keep = {'mode': 'keep', 'reason': 'fine'};
+      int editorsTold(Run r, [String text = said]) => [
+        for (final q in r.requests)
+          if (callOf(q) == 'editor' && _users(q).contains('the person wrote: $text')) q,
+      ].length;
+      List<String> delivered(Run r) => [
+        for (final e in r.ofType('message.delivered')) '${e['at']}:${e['text']}',
+      ];
+      int visitsOf(RunSnapshot s) => (s.orchestrator!['visits']! as List).length;
+
+      /// The build graph with a message sent as [during] works. [editor] answers the editor's calls
+      /// (1, 2, ...; a `status` fails the call); a run that resumes is given what the stopped one
+      /// left undelivered, as a host does.
+      Future<Run> talk({
+        String? during,
+        ScriptedReply? Function(int call, RunControl control, void Function() stop)? editor,
+        RunSnapshot? from,
+        List<String> say = const [],
+        Future<void> Function(
+          RunSnapshot s,
+          List<Map<String, Object?>> events,
+          void Function() stop,
+        )?
+        onWrite,
+        void Function(Map<String, Object?> e, void Function() stop)? onEvent,
+        ToolSet? toolSet,
+        ToolApprovalConfig? toolApproval,
+        OrchestratorConfig? orchestrator,
+        Object? synthesize,
+      }) async {
+        final control = createRunControl();
+        final abort = AbortController();
+        void stop() => abort.abort();
+        say.forEach(control.send);
+        var asked = 0;
+        var sent = false;
+        final server = await startLocalOpenAI((req) {
+          final call = callOf(req);
+          if (call == 'orchestrator') return ScriptedReply(text: jsonEncode(build));
+          if (call == 'editor') {
+            asked += 1;
+            return editor?.call(asked, control, stop) ?? ScriptedReply(text: jsonEncode(keep));
+          }
+          if (during != null && call == 'node:$during' && !sent) {
+            sent = true;
+            control.send(said);
+          }
+          if (call.startsWith('node:')) return ScriptedReply(text: '${call.substring(5)} done.');
+          return const ScriptedReply(text: 'The synthesized answer.');
+        });
+        servers.add(server);
+        final events = <Map<String, Object?>>[];
+        final snapshots = <RunSnapshot>[];
+        RunSnapshot copy(RunSnapshot x) => RunSnapshot.fromJson(jsonDecode(jsonEncode(x.toJson())));
+        final agent = await createAgent(
+          config(
+            server,
+            synthesize: synthesize,
+            toolSet: toolSet,
+            toolApproval: toolApproval,
+            orchestrator: orchestrator,
+            persistence: RunPersistence(
+              onStepComplete: (x) async {
+                snapshots.add(copy(x));
+                await onWrite?.call(x, events, stop);
+              },
+              onRunComplete: (x) => snapshots.add(copy(x)),
+              loadRun: (_) => from == null ? null : copy(from),
+            ),
+          ),
+        );
+        final result = await agent.run(
+          from != null ? '' : 'Build it.',
+          RunOptions(
+            control: control,
+            signal: abort.signal,
+            resumeFromRunId: from?.runId,
+            onEvent: (e) {
+              final json = e.toJson();
+              events.add(json);
+              onEvent?.call(json, stop);
+            },
+          ),
+        );
+        // What a stopped run left behind (a model that does not hear the signal) has had its time.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return Run(
+          [for (final r in server.requests) callOf(r)],
+          server.requests,
+          events,
+          result,
+          snapshots,
+        );
+      }
+
+      test('a stop during the editor call leaves the message undelivered; the resume asks the '
+          'editor', () async {
+        final first = await talk(
+          during: 'build',
+          editor: (_, _, stop) {
+            stop();
+            return null;
+          },
+        );
+        expect(first.result.stopped, isTrue);
+        expect(editorsTold(first), 1);
+        expect(delivered(first), isEmpty);
+        expect(first.result.undelivered, [said]);
+        final at = first.snapshots.last;
+        expect(at.status, 'cancelled');
+        expect(at.userUpdates, isNull);
+        expect(at.orchestrator!['wave'], isNull, reason: 'the boundary was not passed');
+        final again = await talk(from: at, say: first.result.undelivered!);
+        expect(editorsTold(again), 1);
+        expect(again.calls, ['editor', 'node:ship', 'synthesizer']);
+        expect(delivered(again), ['step:$said']);
+        expect(again.result.undelivered, isEmpty);
+        // Stopped as the editor's answer is charged: it is in hand, and not acted on.
+        final late = await talk(
+          during: 'build',
+          onEvent: (e, stop) {
+            if (e['type'] == 'usage' && e['phase'] == 'replan') stop();
+          },
+        );
+        expect(late.result.stopped, isTrue);
+        expect(delivered(late), isEmpty);
+        expect(late.result.undelivered, [said]);
+      });
+
+      test('an edit that needs the consent - stopped there: undelivered; a no: decided', () async {
+        Future<Run> ask(bool approved, [String? stopAt]) => talk(
+          during: 'build',
+          editor: (n, _, _) =>
+              n == 1 ? ScriptedReply(text: jsonEncode(fixer(['write_file']))) : null,
+          onEvent: (e, stop) {
+            if (e['type'] == stopAt) stop();
+          },
+          toolApproval: ToolApprovalConfig(
+            mode: ToolApprovalMode.askWrites,
+            onRequest: (req, ctx) async =>
+                approved ? const ToolApprovalDecision.allow() : const ToolApprovalDecision.deny(),
+          ),
+        );
+        final no = await ask(false);
+        expect(editorsTold(no), 1);
+        expect(delivered(no), ['step:$said']);
+        for (final stopAt in ['tool.approval-requested', 'tool.approval-resolved']) {
+          final r = await ask(true, stopAt);
+          expect(r.result.stopped, isTrue);
+          expect(r.result.undelivered, [said], reason: stopAt);
+          expect(delivered(r), isEmpty, reason: stopAt);
+          expect(r.ofType('orchestrator.edit').length, 1, reason: 'nothing applied after the stop');
+        }
+      });
+
+      test('a message sent while a node waits for the person reaches the editor after the '
+          'answer', () async {
+        final control = createRunControl();
+        final server = await startLocalOpenAI((req) {
+          final call = callOf(req);
+          if (call == 'orchestrator') {
+            return ScriptedReply(
+              text: jsonEncode({
+                ...build,
+                'nodes': [
+                  for (final n in build['nodes']! as List)
+                    {
+                      ...n as Map,
+                      'tools': ['write_file'],
+                    },
+                ],
+              }),
+            );
+          }
+          if (call == 'editor') return ScriptedReply(text: jsonEncode(keep));
+          return call == 'node:build' && toolResults(req).isEmpty
+              ? const ScriptedReply(toolCalls: [(name: 'write_file', args: <String, Object?>{})])
+              : const ScriptedReply(text: 'Done.');
+        });
+        servers.add(server);
+        final agent = await createAgent(
+          config(
+            server,
+            toolApproval: ToolApprovalConfig(
+              mode: ToolApprovalMode.askWrites,
+              onRequest: (req, ctx) async {
+                control.send(said);
+                await Future<void>.delayed(const Duration(milliseconds: 5));
+                return const ToolApprovalDecision.allow();
+              },
+            ),
+          ),
+        );
+        final result = await agent.run('Build it.', RunOptions(control: control));
+        expect(editorsTold(Run([], server.requests, [], result, [])), 1);
+        expect(result.undelivered, isEmpty);
+      });
+
+      const down = ScriptedReply(status: 400);
+
+      test('an editor that fails decided nothing - the next boundary asks again', () async {
+        final r = await talk(during: 'build', editor: (n, _, _) => n == 1 ? down : null);
+        expect(r.ofType('error').where((e) => e['phase'] == 'replan').length, 1);
+        expect(editorsTold(r), 2);
+        expect(r.calls.sublist(r.calls.length - 4), [
+          'editor',
+          'node:ship',
+          'editor',
+          'synthesizer',
+        ]);
+        expect(delivered(r), ['step:$said']);
+        // The graph went on past the first boundary: a resume replays it and asks at the second.
+        final at = r.snapshots.firstWhere((s) => visitsOf(s) == 2);
+        expect(at.userUpdates, isNull);
+        final again = await talk(from: at, say: [said]);
+        expect(again.calls, ['editor', 'synthesizer']);
+        expect(_users(again.requests.first), contains('ship done.'));
+      });
+
+      test('an editor that fails at the last wave - the answer knows the message, or it is '
+          'undelivered', () async {
+        final told = await talk(during: 'ship', editor: (_, _, _) => down);
+        expect(delivered(told), ['final:$said']);
+        expect(_users(told.requests.firstWhere((q) => callOf(q) == 'synthesizer')), contains(said));
+        final alone = await talk(during: 'ship', editor: (_, _, _) => down, synthesize: false);
+        expect(delivered(alone), isEmpty);
+        expect(alone.result.undelivered, [said]);
+      });
+
+      test('nobody to ask (reviseOn, maxEdits) - kept for the answer, else undelivered', () async {
+        for (final o in const [
+          OrchestratorConfig(reviseOn: ['failure']),
+          OrchestratorConfig(maxEdits: 0),
+        ]) {
+          final told = await talk(during: 'build', orchestrator: o);
+          expect(told.calls, isNot(contains('editor')));
+          expect(delivered(told), ['final:$said']);
+          final alone = await talk(during: 'build', orchestrator: o, synthesize: false);
+          expect(delivered(alone), isEmpty);
+          expect(alone.result.undelivered, [said]);
+          expect(alone.snapshots.last.orchestrator!['wave'], 2);
+        }
+        // Asked for another reason, without the message: it is not weighed.
+        final other = await talk(
+          during: 'build',
+          orchestrator: const OrchestratorConfig(reviseOn: ['wave']),
+        );
+        expect(editorsTold(other), 0);
+        expect(other.calls.where((c) => c == 'editor').length, 2);
+        expect(delivered(other), ['final:$said']);
+      });
+
+      test('delivered only once the decision is on record and the snapshot is written', () async {
+        for (final (answer, revisions) in [
+          (keep, 0),
+          ({'mode': 'finish', 'reason': 'enough'}, 1),
+          ({'mode': 'edit', 'reason': 'nothing in it', 'ops': <Object?>[]}, 0),
+          (fixer(), 1),
+        ]) {
+          final order = <String>[];
+          final r = await talk(
+            during: 'build',
+            editor: (_, _, _) => ScriptedReply(text: jsonEncode(answer)),
+            onWrite: (s, events, _) async {
+              if (s.userUpdates == null) return;
+              await Future<void>.delayed(const Duration(milliseconds: 5));
+              final told = events.where((e) => e['type'] == 'message.delivered').length;
+              final graph = s.orchestrator!;
+              order.add(
+                'write ${visitsOf(s)} wave ${graph['wave']}, '
+                '${(graph['revisions']! as List).length} revisions, '
+                '${s.userUpdates!.single}: $told',
+              );
+            },
+          );
+          expect(
+            order.first,
+            'write 1 wave 1, $revisions revisions, (reconciled: true, text: $said): 0',
+          );
+          expect(delivered(r), ['step:$said'], reason: '${answer['reason']}');
+          expect(r.result.undelivered, isEmpty);
+        }
+      });
+
+      test('a stop during that write - the decision stands, the message is delivered before the '
+          'end', () async {
+        final r = await talk(
+          during: 'build',
+          onWrite: (s, _, stop) async {
+            if (s.userUpdates == null) return;
+            stop();
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          },
+        );
+        expect(r.result.stopped, isTrue);
+        expect(r.result.undelivered, isEmpty);
+        final types = [for (final e in r.events) e['type']];
+        expect(types, contains('message.delivered'));
+        expect(types.indexOf('message.delivered'), lessThan(types.indexOf('stopped')));
+        expect(r.snapshots.last.orchestrator!['wave'], 1);
+      });
+
+      test('a decided wave is not asked again on resume', () async {
+        final first = await talk(during: 'build');
+        expect(editorsTold(first), 1);
+        final at = first.snapshots.firstWhere((s) => s.userUpdates != null);
+        expect(visitsOf(at), 1);
+        final again = await talk(from: at);
+        expect(again.calls, ['node:ship', 'synthesizer']);
+        expect(delivered(again), isEmpty);
+        expect(_users(again.requests.last), contains(said), reason: 'the answer still knows it');
+      });
+
+      test('one sent while the editor thinks waits for the next boundary', () async {
+        final r = await talk(
+          during: 'build',
+          editor: (n, control, _) {
+            if (n == 1) control.send('and round');
+            return null;
+          },
+        );
+        expect(editorsTold(r), 1);
+        expect(editorsTold(r, 'and round'), 1);
+        expect(delivered(r), ['step:$said', 'step:and round']);
+      });
+
+      test('a task stopped before the editor decides shows the message as undelivered', () async {
+        late void Function() stop;
+        late bool Function() say;
+        final server = await startLocalOpenAI((req) {
+          final call = callOf(req);
+          if (call == 'orchestrator') return ScriptedReply(text: jsonEncode(build));
+          if (call == 'node:build') expect(say(), isTrue);
+          if (call == 'editor') stop();
+          return ScriptedReply(text: jsonEncode(keep));
+        });
+        servers.add(server);
+        final agent = await createAgent(config(server));
+        final board = createTaskBoard(agent: () => agent);
+        final id = board.start('Build it.', title: 'Build').id;
+        say = () => board.send(id, said);
+        stop = () => board.stop(id);
+        final done = await board.wait(id);
+        expect(done!.state, TaskState.stopped);
+        expect(done.undelivered, 1);
+        expect(board.outcome(id)!.undelivered, [said]);
+        expect(board.send(id, 'too late'), isFalse);
+      });
+    });
   });
 
   group('a critic loop', () {
