@@ -101,6 +101,7 @@ const streamOnce = async (
       ctx.run?.pageContext,
       // What the run changed, from its own calls: an answer never claims what no call did.
       actionEffectsNote(trace.flatMap((s) => s.toolCalls)),
+      ctx.updatesShared,
     ),
     abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
   })

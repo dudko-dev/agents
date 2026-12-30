@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- A message can reach the graph's nodes at work: `OrchestratorConfig.steer_nodes: Some(true)` (off
+  by default) lets the running nodes of the Orchestrator mode read `RunControl::send` at their next
+  tool-calling round, not only at the end of the wave. A node is told to change only its own task
+  and start no new work; the graph editor is told which nodes read it and which tools that change
+  something they called since. That is an instruction, not a guarantee: a small model may still act
+  on the message in several nodes.
+- Change to events: `step.tool-call` / `step.tool-result` carry `call_id` (`callId` on the wire),
+  the id the tool was called with (`None` in the prompted tool mode). A host that compares or
+  stores these events whole sees one more field. `ToolLoopObserver` gains `tool_call_id`, which
+  does nothing by default.
+- For code that builds or matches these public types field by field: `OrchestratorConfig` gains
+  `steer_nodes`, `AgentEvent::StepToolCall` and `AgentEvent::StepToolResult` gain `call_id`,
+  `ExecutorPromptContext`, `ReplannerPromptContext`, `SynthesizerPromptContext` and
+  `llm::tool_loop::ToolLoopOptions` gain `updates_shared`, `prompts::render_user_messages` takes a
+  second argument (`shared`), and `QueuedMessage` can no longer be built outside the crate.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
 

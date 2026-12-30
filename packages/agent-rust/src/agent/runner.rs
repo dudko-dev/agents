@@ -15,6 +15,7 @@ use super::stages::{
     StepAttempt, create_plan, decide_replan, decide_replan_with_decision_model, execute_step,
     should_replan, synthesize_answer, triage,
 };
+use crate::agent::QueuedMessage;
 use crate::attachments::{
     AttachmentKind, RunFile, accepts, attached_mark, attachment_kind, attachment_parts,
     has_attached_mark, unsupported_attachment,
@@ -942,7 +943,9 @@ struct Run<'a> {
     /// What the user said while the run was going, and whether the replanner weighed each.
     updates: Arc<Mutex<Vec<UserUpdate>>>,
     /// Takes the queued messages at a boundary (`round` | `step` | `final`).
-    deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>,
+    deliver: Arc<dyn Fn(&str) -> Vec<QueuedMessage> + Send + Sync>,
+    /// The control the host gave the run.
+    port: Option<crate::agent::RunControl>,
     /// The run's call journal, when its store keeps one.
     journal: Option<Arc<JournalScope>>,
     /// With a journal: the run as it stood when the step in flight began. A run that stops or
@@ -1661,6 +1664,7 @@ impl Agent {
         }
         // The run's control: the host's, or - for a helper - the one of the run that started it.
         let port = options.control.clone();
+        let steer = seed.as_ref().and_then(|s| s.steer.clone());
         let control = port
             .clone()
             .or_else(|| seed.as_ref().and_then(|s| s.control.clone()));
@@ -1768,7 +1772,7 @@ impl Agent {
                 .and_then(|r| r.user_updates.clone())
                 .unwrap_or_default(),
         ));
-        let deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync> = {
+        let deliver: Arc<dyn Fn(&str) -> Vec<QueuedMessage> + Send + Sync> = {
             let (port, updates, emit) = (port.clone(), updates.clone(), emit.clone());
             let (memory, session) = (memory.clone(), session.clone());
             let (page_context, page_config) =
@@ -1813,7 +1817,7 @@ impl Agent {
                         });
                     }
                 }
-                taken.into_iter().map(|m| m.text).collect()
+                taken
             })
         };
         let skills_state = shared.skills.clone();
@@ -1878,10 +1882,36 @@ impl Agent {
                     said.iter().map(|u| u.text.clone()).collect()
                 })
             },
-            take_round_updates: port.as_ref().map(|_| {
+            updates_shared: port.is_none() && steer.is_some(),
+            take_round_updates: if port.is_some() {
                 let deliver = deliver.clone();
-                Arc::new(move || deliver("round")) as Arc<dyn Fn() -> Vec<String> + Send + Sync>
-            }),
+                Some(Arc::new(move || {
+                    deliver("round").into_iter().map(|m| m.text).collect()
+                }))
+            } else {
+                // A node of a graph at work is told what the person sent the run, at its own next
+                // round. It needs no weighing here: the graph editor of the run weighs it at the
+                // wave's boundary.
+                steer.map(|steer| {
+                    let (updates, emit) = (updates.clone(), emit.clone());
+                    Arc::new(move || {
+                        let mut said = vec![];
+                        for m in steer.take() {
+                            updates.lock().unwrap().push(UserUpdate {
+                                text: m.text.clone(),
+                                reconciled: true,
+                            });
+                            emit(AgentEvent::MessageDelivered {
+                                id: m.id,
+                                text: m.text.clone(),
+                                at: "round".to_string(),
+                            });
+                            said.push(m.text);
+                        }
+                        said
+                    }) as Arc<dyn Fn() -> Vec<String> + Send + Sync>
+                })
+            },
             attachments,
             attachment_kinds: attachment_kinds.clone(),
             attachments_note: None,
@@ -1935,6 +1965,7 @@ impl Agent {
             goal: goal.to_string(),
             updates,
             deliver,
+            port: port.clone(),
             journal: journal.clone(),
             boundary: None,
             attached_mark: attached_mark(&files),
@@ -2597,6 +2628,13 @@ impl Run<'_> {
                 elicitations: shared.elicitations.clone(),
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
+                steer: self.port.clone().filter(|_| {
+                    core.config
+                        .orchestrator
+                        .as_ref()
+                        .and_then(|o| o.steer_nodes)
+                        == Some(true)
+                }),
                 run_tools: self.ctx.tools.clone(),
                 route: crate::pipeline::agents::RouteParts {
                     config: self.ctx.config.clone(),

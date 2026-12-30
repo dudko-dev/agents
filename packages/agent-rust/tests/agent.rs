@@ -166,6 +166,102 @@ async fn a_run_streams_numbered_events_with_the_wire_names() {
     assert_eq!(raw["trace"][0]["toolCalls"][0]["ok"], json!(true));
 }
 
+/// `callId`: the id the tool is called with, the same in the call and its result - what tells two
+/// calls of one tool in one round apart.
+#[tokio::test]
+async fn a_call_and_its_result_carry_the_id_the_model_gave_the_call() {
+    let round = |ids: &[(&str, i64)]| {
+        let calls: Vec<Value> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, (id, n))| {
+                json!({"index": i, "id": id, "type": "function",
+                    "function": {"name": "work", "arguments": json!({"n": n}).to_string()}})
+            })
+            .collect();
+        Reply::openai_sse(&[
+            json!({"choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": calls}}]}),
+            json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}),
+        ])
+    };
+    let (server, mut config) = scripted(move |seen| {
+        if tool_results(seen) == 0 {
+            round(&[("call-a", 1), ("call-b", 2), ("call-c", 3)])
+        } else {
+            say(seen, "done")
+        }
+    })
+    .await;
+    config.tools.insert(
+        "work".into(),
+        define_tool(
+            "Work.",
+            json!({"type": "object", "properties": {"n": {"type": "integer"}}}),
+            |input, _ctx| async move {
+                if input["n"] == 2 {
+                    return Err(dudko_agent::Error::msg("no"));
+                }
+                Ok(json!(format!("did {}", input["n"])))
+            },
+        ),
+    );
+    let (_, events) = run(config, None).await;
+    let of = |kind: &str| -> Vec<&Value> { events.iter().filter(|e| e["type"] == kind).collect() };
+    let calls: Vec<_> = of("step.tool-call")
+        .iter()
+        .map(|e| (e["callId"].clone(), e["input"]["n"].clone()))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            (json!("call-a"), json!(1)),
+            (json!("call-b"), json!(2)),
+            (json!("call-c"), json!(3))
+        ]
+    );
+    let answers = of("step.tool-result");
+    assert_eq!(answers.len(), 3);
+    for (id, ok, output) in [
+        ("call-a", true, Some("did 1")),
+        ("call-b", false, None),
+        ("call-c", true, Some("did 3")),
+    ] {
+        let mine: Vec<_> = answers.iter().filter(|e| e["callId"] == id).collect();
+        assert_eq!(mine.len(), 1, "{id}");
+        assert_eq!(mine[0]["ok"], json!(ok), "{id}");
+        if let Some(output) = output {
+            assert_eq!(mine[0]["output"], output, "{id}");
+        }
+    }
+    drop(server);
+}
+
+/// The prompted tool mode: a call has no id there, and none is made up.
+#[tokio::test]
+async fn a_prompted_call_carries_no_id() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let (_server, mut config) = scripted(|seen| {
+        if seen.body["messages"].to_string().contains("written") {
+            say(seen, r#"{"reply": "done", "actions": []}"#)
+        } else {
+            say(
+                seen,
+                r#"{"reply": "", "actions": [{"tool": "note", "args": {"text": "hi"}}]}"#,
+            )
+        }
+    })
+    .await;
+    config.tool_mode = ToolMode::Prompted;
+    config.tools.insert("note".into(), counting_tool(&calls));
+    let (_, events) = run(config, None).await;
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    for kind in ["step.tool-call", "step.tool-result"] {
+        let told: Vec<_> = events.iter().filter(|e| e["type"] == kind).collect();
+        assert_eq!(told.len(), 1, "{kind}");
+        assert!(told[0].get("callId").is_none(), "{kind}");
+    }
+}
+
 #[tokio::test]
 async fn a_cancelled_run_ends_stopped() {
     let (_server, config) = scripted(|_| Reply::hang()).await;

@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::agent::context::{RunCtx, stage_call, usage_of_error, with_reasoning_room};
 use crate::agent::stages::finish;
+use crate::agent::{NodeSteer, QueuedMessage};
 use crate::config::{AgentConfig, Planning, Synthesize};
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope, SubagentRef};
@@ -507,6 +508,8 @@ pub(crate) struct NodeRun {
     /// The run's own thinking (`RunOptions::thinking`): its nodes think as it does.
     pub thinking: Option<ThinkingConfig>,
     pub running: Mutex<Vec<Arc<SpawnReservation>>>,
+    /// `orchestrator.steer_nodes`: the run's control, whose messages reach its nodes at work.
+    pub steer: Option<crate::agent::RunControl>,
     /// The run's tools as the run wrapped them: a node on a subagent worker is that tool's call,
     /// through the run's consent gate and its call budget (`runSubagentNode`).
     pub run_tools: ToolSet,
@@ -518,6 +521,33 @@ pub(crate) struct NodeRun {
     pub run_dir: Option<crate::config::RunDir>,
     /// The run's journal: each visit journals its calls under a place of its own in it.
     pub journal: Option<Arc<crate::agent::journal::JournalScope>>,
+}
+
+/// A message of the person, as the graph editor reads it. The editor must know who read it already:
+/// the nodes were told to leave new work to it. The names of the tools they called since, never the
+/// arguments: a node may have done the work anyway.
+fn person_wrote(m: &QueuedMessage) -> String {
+    let head = format!("the person wrote: {}", m.text);
+    if m.told.is_empty() {
+        return head;
+    }
+    let acted: Vec<String> = m
+        .acted
+        .iter()
+        .map(|(node, tools)| format!("{node}: {}", tools.join(", ")))
+        .collect();
+    let since = if acted.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ". After reading it they called tools that change something - {} - so look at what they did first: work of this message that is done already is not added again",
+            acted.join("; ")
+        )
+    };
+    format!(
+        "{head}\n  (the nodes at work read this message already: {} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once{since})",
+        m.told.join(", ")
+    )
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -669,6 +699,10 @@ async fn run_agent_node(
         (_, tiers) => config.executor_tiers = tiers.map(|t| t.as_config()),
     }
     config.run_dir = run.run_dir.clone();
+    let steer = run
+        .steer
+        .as_ref()
+        .map(|control| Arc::new(NodeSteer::new(control.clone(), &node_id)));
     config.seed = Some(SpawnSeed {
         approval: deps.approval.clone(),
         subagent: SubagentRef {
@@ -683,6 +717,7 @@ async fn run_agent_node(
         mcp_skills: run.mcp_skills.clone(),
         elicitations: run.elicitations.clone(),
         control: None,
+        steer: steer.clone(),
         // The run's skills, read now (the lessons and the MCP servers' ones among them), in place
         // of the config's: what the node's brief names is there to load.
         skills: deps.book.clone(),
@@ -717,6 +752,7 @@ async fn run_agent_node(
                 id.clone(),
                 node_id.clone(),
             );
+            let (steer, tools) = (steer, deps.tools.clone());
             Arc::new(move |e: &EventEnvelope| {
                 if let AgentEvent::Error { phase, error, .. } = &e.event
                     && phase == "run"
@@ -727,6 +763,19 @@ async fn run_agent_node(
                     // Charged to the run as it happens: its limits see a long-running node.
                     res.spent.lock().unwrap().add(usage);
                     add(usage, "subagent");
+                }
+                if let Some(steer) = &steer {
+                    // Its own call, or one of a helper it started.
+                    let mut inner = &e.event;
+                    while let AgentEvent::SubagentEvent { event, .. } = inner {
+                        inner = &event.event;
+                    }
+                    if let AgentEvent::StepToolResult { name, ok: true, .. } = inner
+                        && name != SPAWN_SUBAGENT_TOOL
+                        && tools.get(name).is_some_and(|t| !t.read_only)
+                    {
+                        steer.acted(name);
+                    }
                 }
                 emit(AgentEvent::SubagentEvent {
                     id: sub_id.clone(),
@@ -1234,7 +1283,7 @@ pub(crate) struct GraphReviser {
     pub untrusted_since: Arc<Mutex<Vec<String>>>,
     /// The messages the host sent the run (`RunControl::send`), delivered at each wave's
     /// boundary (`at: step`).
-    pub take_messages: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
+    pub take_messages: Option<Arc<dyn Fn() -> Vec<QueuedMessage> + Send + Sync>>,
 }
 
 impl GraphReviser {
@@ -1492,7 +1541,7 @@ impl PipelineReviser for GraphReviser {
         if on.contains(&GraphEditTrigger::Message) && !wrote.is_empty() {
             trigger.get_or_insert(GraphEditTrigger::Message);
             for m in &wrote {
-                events.push(format!("the person wrote: {m}"));
+                events.push(person_wrote(m));
             }
         }
         if trigger.is_none() && on.contains(&GraphEditTrigger::Wave) {

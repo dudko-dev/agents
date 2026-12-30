@@ -315,7 +315,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   child process with proxy variables set), `web_search.rs` (the search tool against a loopback
   imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
   tiers of a helper and a graph node), `pipeline_control.rs` (`PipelineControl`, `before_node`,
-  a message into an orchestrated run), `orchestrator_resume.rs` (a graph's resume, a subagent
+  a message into an orchestrated run), `steer_nodes.rs` (`orchestrator.steer_nodes`: a message read
+  by the nodes at work), `orchestrator_resume.rs` (a graph's resume, a subagent
   worker), `scale_out.rs` (the run lease, the shared limits, compaction in the journal), `page_context.rs` (the page context's guards and whole runs), `tool_picture.rs` (a picture a tool returns: the hook, the cap, the journal). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
@@ -514,7 +515,12 @@ request only; its error fails the node and the run's cancel ends its wait (two l
 against the run's cancel, and the visit's own select on its token, which the engine's stop
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
 run takes the messages at each wave's end, asks the editor on them and tells it what the person
-wrote. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
+wrote. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`, `guard_*`): off by default; the nodes at
+work READ the run's queue (`NodeSteer`), they never drain it - the boundary and its editor are as
+without it; each node once per message, in the shared words (`PROMPTS__SHARED_UPDATES_RULE`, from
+the Dart port's strings) at every stage of the node; the editor is told who read it and, by name
+only, the tools that change something called with success after reading; a message a node read is
+not `undelivered`. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
 is not valid refused at `create_pipeline`; never an agent or the host's runner; no control =
 the step fails; an answer checked against the form, taken once, only for the node and visit
 waiting; the run's cancel ends the wait; no timeout before the deadline; a restored record only

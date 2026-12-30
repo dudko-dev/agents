@@ -8,6 +8,7 @@ mod persistence;
 mod runner;
 pub(crate) mod stages;
 
+pub(crate) use control::NodeSteer;
 pub use control::{QueuedMessage, RunControl, SubagentInfo, create_run_control};
 pub use journal::{
     JOURNAL_ANSWER_CHARS, JOURNAL_ANSWER_DEPTH, JOURNAL_ERROR_CHARS, JOURNAL_NOTE_CHARS,

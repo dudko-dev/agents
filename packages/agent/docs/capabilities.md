@@ -1275,6 +1275,25 @@ message waits for the next boundary and is then shown to the model:
 - An aborted or failed run **throws**, so it cannot return `undelivered`: read
   `control.pending()` - it keeps reporting what the run never delivered until the control serves
   another run (which then starts clean).
+- In the [Orchestrator mode](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) a message waits
+  for the end of the wave, where the graph editor weighs it (`reviseOn`). With
+  `orchestrator.steerNodes: true` (**off** by default) it also reaches the **nodes at work**, each at
+  its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside
+  `subagent.event`), so a correction does not wait for a wave to end. The wave's boundary is
+  unchanged: the run's own `message.delivered` comes there, and the graph editor weighs the message.
+  A node past its last tool round, or a subagent worker, does not see it. Because several nodes read
+  one message, they are told to apply only what changes their own task and to start no new work for
+  it; the graph editor is told which nodes read it, which tools that change something each of them
+  called since, and that new work is its to add, once. **"At most once" across nodes is an
+  instruction to the models, not a guarantee**: tried with a small real model in the browser agent,
+  about half of the nodes that held a mail tool mailed their own result to the person a message
+  named. That is why it is off. Before turning it on, put a tool that must not run twice behind an
+  approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody adds
+  the new work, and the answer is written knowing the message. A message a node read is neither in
+  `undelivered` nor in `control.pending()` once the run is over: when the run is stopped before the
+  boundary it is in no list, even if nobody acted on it. A graph a host runs
+  [on its own workers](#running-the-graph-on-your-own-workers) is not steered this way: its host
+  hands the editor the messages (`proposeGraphEdit`'s `messages`).
 - Use one control per run. A hand-made object in its place is refused: only the ones
   `createRunControl()` makes are read.
 
@@ -2170,7 +2189,8 @@ const agent = await createAgent({
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
   direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
-  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`false`;
+  `true`: a message sent to the run also reaches the nodes at work). A bad value throws at
   `createAgent`.
 
 ### Running the graph on your own workers

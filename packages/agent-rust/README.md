@@ -111,6 +111,8 @@ println!("{}", result.final_text);
 `run` streams typed events - `run.start`, `plan.created`, `step.start`, `step.tool-call`,
 `step.tool-result`, `replan.decision`, `final.text-delta`, `final`, `usage`, `error`, ... - each a
 variant of `AgentEvent` inside an `EventEnvelope` that numbers it (`seq` from 1, `attempt`).
+`step.tool-call` and `step.tool-result` carry `call_id` (`callId` on the wire), the id the tool was
+called with, the same in both; `None` in the prompted tool mode, where a call has none.
 `RunOptions.cancel` takes a `tokio_util` `CancellationToken`: cancel it and the run ends with
 `stopped` (`RunResult.stopped`). A tool that fails does not end a run: the model reads the
 failure, the step is reported as blocked and the replanner decides what is next.
@@ -423,7 +425,7 @@ failure, the step is reported as blocked and the replanner decides what is next.
   checked like a live one. Without a control the step fails, saying so.
 - **The Orchestrator mode** (`mode: AgentMode::Orchestrator | Auto`, `orchestrator`:
   `max_nodes`, `max_total_nodes`, `max_edits`, `max_node_visits`, `max_runs`, `max_concurrent`,
-  `node_budget_share`, `default_tools`, `node_planning`, `revise_on`): the planner lays the
+  `node_budget_share`, `default_tools`, `node_planning`, `revise_on`, `steer_nodes`): the planner lays the
   request out as a graph (`orchestrator.graph`, or `orchestrator.fallback` and the plain loop),
   the engine runs it with each node a helper (`subagent.*` events, a share of the run's budgets,
   a subset of its tools, its consent state, the run's skills as they are when it starts - the
@@ -431,7 +433,9 @@ failure, the step is reported as blocked and the replanner decides what is next.
   consent, and its code asked while the run acts on an MCP skill), a reviewer's last pass goes on, the graph is edited
   between waves (`orchestrator.edit`) after a failure, a review that sent the work back or a
   message the host sent the run (`RunControl::send`: delivered at the wave's end, `at: step`,
-  and given to the graph editor as "the person wrote: ..."); an edit that widens what the run
+  and given to the graph editor as "the person wrote: ..."; with `steer_nodes: Some(true)`, off by
+  default, read by the nodes at work too - see [Persistence and
+  RunControl](#persistence-and-runcontrol)); an edit that widens what the run
   may do asks the person first; and a failed graph is told to the synthesizer. `RunOptions.mode`
   picks the mode for one run and `RunOptions.thinking` its thinking level (all seven levels;
   nodes and spawned helpers inherit it).
@@ -994,6 +998,23 @@ must be a positive integer. A resume's attempt is recorded (`on_run_resume`, by 
 `on_step_complete`) BEFORE its first event; when the store cannot record it the resume is
 refused and nothing runs. Any other failure of a store is a warning (`on_warning`) and the run
 carries on. A helper and a graph's node write no record of their own.
+
+**A message and the graph's nodes at work.** In the Orchestrator mode a message waits for the end
+of the wave, where the graph editor weighs it (`revise_on`). With
+`OrchestratorConfig.steer_nodes: Some(true)` (**off** by default) it also reaches the nodes at
+work, each at its own next tool-calling round (their `message.delivered`, `at: "round"`, comes
+inside `subagent.event`). The wave's boundary is unchanged. A node past its last tool round, or a
+subagent worker, does not see it. Because several nodes read one message, they are told to apply
+only what changes their own task and to start no new work for it; the graph editor is told which
+nodes read it, which tools that change something each of them called since (names only), and that
+new work is its to add, once. **"At most once" across nodes is an instruction to the models, not a
+guarantee**: a small model may still mail the person a message named from several nodes. Before
+turning it on, put a tool that must not run twice behind an approval, or make it idempotent. With
+`Message` out of `revise_on`, or no edits left, nobody adds the new work, and the answer is written
+knowing the message. A message a node read is not in `RunResult.undelivered`: when the run is
+stopped before the boundary it is in no list, even if nobody acted on it. A resume with a journal
+does not read it to the node again either: that node's record no longer matches from there on, and
+it goes on live (`journal.diverged`).
 
 ### The call journal
 

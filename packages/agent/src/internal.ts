@@ -2,7 +2,7 @@ import type { CleanPageContext } from './page-context-shared.ts'
 import type { LanguageModel, ToolSet } from 'ai'
 import type { IApprovalController } from './approval.ts'
 import type { IAskUserChannel } from './ask-user.ts'
-import type { RunControlPort } from './control.ts'
+import type { QueuedMessage, RunControlPort } from './control.ts'
 import type { ISpawnReservation } from './subagent-dynamic-shared.ts'
 import type { McpSkillConsent, McpSkillRunConsent } from './mcp-skills.ts'
 import type { IMedia } from './media.ts'
@@ -45,6 +45,10 @@ export interface ISpawnScope {
   toolCalls?: number
   // The control of the run the host started: helpers at any depth register there.
   control?: RunControlPort
+  // A node of a graph (the Orchestrator mode): what the person sent the run since this node last
+  // asked, for the node's next tool-calling round. The run's own queue is not touched - the graph
+  // editor takes the messages at the wave's boundary as ever.
+  steer?: () => QueuedMessage[]
 }
 
 // Mutable state of ONE run, shared between the runner, the stages and the
@@ -169,4 +173,6 @@ export interface IAgentInternalContext {
   // tool-calling rounds): records it, announces it, returns the texts. Set only when the
   // run has a control.
   takeRoundUpdates?: () => string[]
+  // A node of a graph: its `run.userUpdates` went to the other nodes at work and the editor too.
+  updatesShared?: boolean
 }

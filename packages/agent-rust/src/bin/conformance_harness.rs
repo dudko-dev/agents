@@ -213,6 +213,7 @@ async fn run_agent(
                         .collect::<Result<_, _>>()?,
                 ),
             },
+            steer_nodes: o.get("steerNodes").and_then(Value::as_bool),
         });
     }
     config.tool_mode = ToolMode::Native;
