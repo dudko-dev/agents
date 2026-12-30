@@ -24,6 +24,7 @@ import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../storage/records.dart' show Records;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
+import 'sites.dart' show chatSitesMax, isChatSite;
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
 /// default, `none` turns thinking off.
@@ -245,6 +246,9 @@ class DemoSettings {
   /// The allowed hosts; none = any public https host.
   List<String> get egressHosts => egressHostsOf(egressAllow);
 
+  /// The hosts of [egressAllow] that "Always" in a chat added: Settings → Tools says so by each.
+  List<String> get egressFromChat => List<String>.from(_v<List<Object?>>('egressFromChat'));
+
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
 
@@ -344,6 +348,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'semanticOff': '',
   'egress': true,
   'egressAllow': defaultEgressAllow,
+  'egressFromChat': const <Object?>[],
   'helpers': true,
   'askUser': true,
   'decision': true,
@@ -479,6 +484,7 @@ bool _valid(String key, Object? value) => switch (key) {
     value is List && value.length <= 50 && value.every((n) => n is String && _toolName.hasMatch(n)),
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => isEgressAllow(value),
+  'egressFromChat' => value is List && value.length <= chatSitesMax && value.every(isChatSite),
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,

@@ -238,6 +238,7 @@ const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen'
 const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> = {
   egress: 'boolean',
   egressAllow: 'hosts',
+  egressFromChat: 'strings',
   askUser: 'boolean',
   autoCompact: 'boolean',
   deviceImageModel: 'string',
@@ -529,6 +530,7 @@ export const flutterSettings = (
   }
   // Empty is a choice too: any public host.
   if (typeof s.egressAllow === 'string') out.egressAllow = s.egressAllow
+  if (Array.isArray(s.egressFromChat)) out.egressFromChat = s.egressFromChat
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')

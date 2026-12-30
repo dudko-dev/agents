@@ -160,7 +160,7 @@ State - all read-only, all reactive:
 
 | Field              | Type                                          | What it is                                                                                                                                                                                                                                                           |
 | ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state`            | `Readonly<ShallowRef<AgentControllerSnapshot>>` | Everything: the `AgentUiState` (plan, steps and tool calls, `messages`, `totalUsage`, `subagents`, `questions`, `writtenFiles`, `undelivered`, `queued`, `error`, …) plus `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`. |
+| `state`            | `Readonly<ShallowRef<AgentControllerSnapshot>>` | Everything: the `AgentUiState` (plan, steps and tool calls, `messages`, `totalUsage`, `subagents`, `questions`, `writtenFiles`, `undelivered`, `queued`, `error`, …) plus `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `chats`, `backgroundRuns`. |
 | `status`           | `ComputedRef<'idle' \| 'initializing' \| 'ready' \| 'running' \| 'error'>` | Where the agent is.                                                                                                                                                                                                                       |
 | `isReady`          | `ComputedRef<boolean>`                        | Built, and nothing runs.                                                                                                                                                                                                                                             |
 | `isRunning`        | `ComputedRef<boolean>`                        | A run of this tab - or of this conversation in another tab - goes on.                                                                                                                                                                                               |
@@ -183,7 +183,10 @@ Methods - plain functions, the same for the component's life (destructure them f
 | Method                                                      | What it does                                                                                                                                       |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `run(goal, { label?, images?, files?, attachments? })`      | Run a goal; resolves with the core's `RunResult`, or `undefined` when it could not start.                                                          |
-| `stop()`                                                    | Abort this tab's run.                                                                                                                              |
+| `stop()`                                                    | Abort the run of the chat on screen.                                                                                                               |
+| `stopChat(sessionId)` / `stopAll()`                         | With `backgroundRuns`: abort one chat's run, shown or not / every chat's.                                                                          |
+| `runRefusal(of?)`                                           | With `backgroundRuns`: why a limit would refuse a run now (`too-many-chats`, `device-busy`), else `undefined`. Ask before you clear your box.      |
+| `followHiddenChats(follower)`                               | With `backgroundRuns`: hand the chats answered unseen to whoever saves them (the ui package's `ChatSaver`); returns the way to leave.              |
 | `send(text)`                                                | Say something to the running agent (it reads it at the next boundary); `false` when nothing runs.                                                  |
 | `approve(id, { remember? })` / `deny(id, reason?)`          | Answer a consent request; `remember` allows the tool for the rest of the agent's life.                                                             |
 | `answerQuestion(id, answer)`                                | `{ choice: [label] }`, `{ other: text }` (with `allowOther`) or `{ declined: true }`; `false` when no such question waits.                          |
@@ -197,7 +200,13 @@ Methods - plain functions, the same for the component's life (destructure them f
 | `sendRemote(text)` / `stopRemote()`                         | Reach this conversation's run in another tab.                                                                                                      |
 | `approveAppToolCall(call, signal?)`, `sampleForApp(…)`      | For a host of MCP Apps: an app's tool call through the agent's consent, an app's completion through the agent's model.                             |
 
-Each is documented in full on the controller's types (`AgentControllerActions`, re-exported here).
+Each is documented in full on the controller's types (`AgentControllerMethods`, re-exported here).
+
+With the option `backgroundRuns` (`true` or `{ maxRuns }`; off by default) a chat goes on answering
+after `loadChat` shows another: `state.chats` says what goes on in the others (`'working'`,
+`'waiting'`, `'unseen'`, `'failed'`), and at most `maxRuns` (default 3) are answered at once - see
+the ui package's
+[Several chats at once](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#several-chats-at-once).
 
 ### Lifecycle
 

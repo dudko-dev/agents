@@ -152,6 +152,7 @@ final Map<String, void Function(_Here here)> _carried = {
   'workspace': (h) => expect(h.set['workspace'], false),
   'egress': (h) => expect(h.set['egress'], false),
   'egressAllow': (h) => expect(h.set['egressAllow'], 'example.com, *.example.org'),
+  'egressFromChat': (h) => expect(h.set['egressFromChat'], ['example.com']),
   'askUser': (h) => expect(h.set['askUser'], false),
   'selfSettings': (h) => expect(h.set['selfSettings'], false),
   'selfSettingsOff': (h) => expect(h.set['selfSettingsOff'], ['set_setting']),
@@ -187,6 +188,15 @@ const Map<String, String> _notCarried = {
   'cloneModel': 'the model that clones them',
   'deviceEmbeddingModel': 'this app embeds on the device with one model',
   'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
+  'voiceChat': 'this app has no conversation by voice',
+  'voiceChatWay': 'how one is held',
+  'voiceChatName': 'what its assistant is called',
+  'voiceChatSilenceMinutes': 'when one ends for silence',
+  'voiceChatMaxMinutes': 'how long one may be',
+  'voiceChatStrict': 'how a spoken yes is taken',
+  'voiceChatAutopilot': 'what runs without questions in one',
+  'voiceChatAutopilotSeen': 'its warning was seen there',
+  'voiceChatConsent': 'who was agreed to get its sound',
 };
 
 /// The fields of the web app's `agentPrefs`.

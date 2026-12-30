@@ -6,23 +6,29 @@ import {
   createAgentController,
   createInitialAgentSnapshot,
   type AgentController,
-  type AgentControllerActions,
+  type AgentControllerMethods,
   type AgentControllerOptions,
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
+import { createHiddenRelay } from './hidden-chats.js'
 
 export type {
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ApproveOptions,
+  ChatActivity,
+  HiddenChatFollower,
   RunGoalOptions,
+  RunRefusal,
 } from '@dudko.dev/agent-web-ui/controller'
+export type { ChatView } from '@dudko.dev/agent-web-ui'
 
 /**
  * The controller's options (`@dudko.dev/agent-web-ui/controller`'s `AgentControllerOptions`:
  * `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`, `maxEvents`, `appToolGrants`, `approvals`,
- * `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels`), plus `deps`. Each is read
- * where it is used, so a new value takes effect without a rebuild (`autoStart` rebuilds): a new
+ * `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels`, `backgroundRuns`), plus
+ * `deps`. Each is read where it is used, so a new value takes effect without a rebuild (`autoStart` rebuilds): a new
  * `thinkingLevels` is offered on the live chat (the controller's `setThinkingLevels`; the agent,
  * the session and the composer's draft stay).
  */
@@ -42,16 +48,28 @@ export interface UseAgentOptions extends AgentControllerOptions {
   deps?: DependencyList
 }
 
+/** The controller's methods as the hook hands them out, and `getSnapshot`. */
+export interface UseAgentMethods extends AgentControllerMethods {
+  /** The controller's snapshot as it is now, also before the render that shows it. */
+  getSnapshot: () => AgentControllerSnapshot
+}
+
 /**
  * What `useAgent` returns: the controller's snapshot (the `AgentUiState`, `isRunning`, `isReady`,
  * `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
- * `thinkingLevels`), its methods (each stable
+ * `thinkingLevels`, `chats`, `backgroundRuns`), its methods (each stable
  * for the component's life) and the built `agent`. Documented field by field on
- * `AgentControllerSnapshot` / `AgentControllerActions`.
+ * `AgentControllerSnapshot` / `AgentControllerActions` / `AgentController`. A follower of
+ * `followHiddenChats` is also told of the chats that ended while nobody followed.
  */
-export interface UseAgentReturn extends AgentControllerSnapshot, AgentControllerActions {
+export interface UseAgentReturn extends AgentControllerSnapshot, UseAgentMethods {
   /** The built agent, once ready. */
   agent: Agent | undefined
+  /**
+   * The controller itself (`@dudko.dev/agent-web-ui/controller`), once the component has mounted:
+   * for what drives the same chat beside the component, e.g. `createVoiceChat`.
+   */
+  agentController?: AgentController
 }
 
 /**
@@ -115,7 +133,7 @@ export const useAgent = (
     [controller, ...(options.deps ?? [])],
   )
 
-  return { ...snapshot, ...actions, agent: controller?.agent }
+  return { ...snapshot, ...actions, agent: controller?.agent, agentController: controller }
 }
 
 /**
@@ -132,7 +150,7 @@ export const useControllerStore = (
 ): {
   controller: AgentController | undefined
   snapshot: AgentControllerSnapshot
-  actions: AgentControllerActions
+  actions: UseAgentMethods
 } => {
   const makeRef = useRef(make)
   makeRef.current = make
@@ -142,13 +160,23 @@ export const useControllerStore = (
   // Calls made before there is one - a child's mount effects run before this component's -, in
   // order: they reach it as soon as it is made, as they reached the hook's state before.
   const early = useRef<((made: AgentController) => void)[]>([])
+  const [relay] = useState(createHiddenRelay)
+  // The last of a controller that is gone: what is asked after (a save still waiting its turn at
+  // unmount) sees the chat as it was, not an empty one.
+  const gone = useRef<AgentControllerSnapshot | undefined>(undefined)
   useEffect(() => {
     const made = makeRef.current()
     current.current = made
+    // Followed from the start: nothing said of a chat answered unseen is missed.
+    const unfollow = made.followHiddenChats(relay.source)
     for (const call of early.current.splice(0)) call(made)
     setController(made)
     return () => {
+      gone.current = made.getSnapshot()
+      // (`dispose` tells the last of each chat first.)
       made.dispose()
+      unfollow()
+      relay.clear()
       if (current.current === made) current.current = undefined
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -164,7 +192,7 @@ export const useControllerStore = (
   // The methods keep their identity for the component's life, whichever controller is current.
   // Before there is one, what changes the view or the agent to come waits for it (`later`); what
   // needs a run or an agent answers as the hook did with none (`false`, `undefined`, a throw).
-  const [actions] = useState((): AgentControllerActions => {
+  const [actions] = useState((): UseAgentMethods => {
     const c = () => current.current
     const later = (call: (made: AgentController) => void): void => {
       const made = c()
@@ -174,6 +202,12 @@ export const useControllerStore = (
     return {
       run: async (goal, runOptions) => c()?.run(goal, runOptions),
       stop: () => c()?.stop(),
+      stopAll: () => c()?.stopAll(),
+      stopChat: (sessionId) => c()?.stopChat(sessionId),
+      // Before there is a controller nothing runs: no limit refuses.
+      runRefusal: (of) => c()?.runRefusal(of),
+      followHiddenChats: (follower) => relay.follow(follower),
+      getSnapshot: () => c()?.getSnapshot() ?? gone.current ?? initial,
       stopRemote: () => c()?.stopRemote(),
       send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
       previewPageContext: () => c()?.previewPageContext(),
@@ -189,7 +223,10 @@ export const useControllerStore = (
       // Before there is a controller: asked of it once it is made.
       forgetSession: (sessionId, forgetting) =>
         new Promise((resolve, reject) =>
-          later((made) => made.forgetSession(sessionId, forgetting).then(resolve, reject)),
+          later((made) => {
+            made.forgetSession(sessionId, forgetting).then(resolve, reject)
+            relay.forget(sessionId)
+          }),
         ),
       reload: () => later((made) => made.reload()),
       approve: (id, opts) => c()?.approve(id, opts),

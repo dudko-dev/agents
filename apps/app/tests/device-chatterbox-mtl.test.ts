@@ -388,9 +388,10 @@ describe('Chatterbox Multilingual: the catalogue, the choice, the worker, the pa
     })
     await synth('Guten Tag.', { signal: new AbortController().signal } as never)
     assert.deepEqual(langs, ['de'])
-    const chat = src('ui/ChatScreen.tsx')
-    assert.match(chat, /\(lang\) => cloneSpeaksIn\(reading\.model, lang\)/)
-    assert.match(chat, /speakBoundMs\(text\.length\),\s+language,/)
+    assert.match(src('ui/ChatScreen.tsx'), /deviceSpeakerOf\(reading, \{/)
+    const speakers = src('agent/speaker.ts')
+    assert.match(speakers, /\(lang\) => cloneSpeaksIn\(reading\.model, lang\)/)
+    assert.match(speakers, /speakBoundMs\(text\.length\),\s+language,/)
   })
 
   test('Settings: its consent and lead name no single language', () => {

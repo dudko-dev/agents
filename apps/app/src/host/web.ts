@@ -35,6 +35,7 @@ export const host: AppHost = {
         type: 'module',
       }),
   },
+  voiceConversation: { load: () => import('../voice-chat/index.ts') },
   deviceChat: {
     load: () => import('../device-chat/index.ts'),
     Setup: () => import('../ui/OnDeviceSetup.tsx'),

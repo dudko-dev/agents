@@ -17,9 +17,15 @@ export const webRun = ({
   hosts,
   deny,
   searching,
+  onAllowHost,
 }: {
-  /** The hosts `web_fetch` may read; empty: any public host. Undefined: no `web_fetch`. */
+  /**
+   * The hosts `web_fetch` reads without asking, another public https site asked about in the chat;
+   * empty: any public host, each request asked as a write is. Undefined: no `web_fetch`.
+   */
   hosts: readonly string[] | undefined
+  /** "Always" on a site the chat asked about: the host, for the app to keep. */
+  onAllowHost?: ((host: string) => void) | undefined
   /** Hosts no request of the run's goes to (the Chrome extension's sites set to Deny). */
   deny?: readonly string[] | undefined
   /** `searchConfig`'s result; undefined: web search is off. */
@@ -31,7 +37,15 @@ export const webRun = ({
     return { config: { search, ...(credentials ? { credentials } : {}) }, tools: {} }
   }
   const denied = deny?.length ? { deny: [...deny] } : {}
-  const config = { egress: { allow: [...hosts], ...denied } }
+  // `ask` means nothing to the core under an empty list ("Any").
+  const config = {
+    egress: {
+      allow: [...hosts],
+      ask: true,
+      ...(onAllowHost ? { onAllowHost } : {}),
+      ...denied,
+    },
+  }
   if (!searching) return { config, tools: {} }
   // The core keeps of a search's results only what the run's `egress` may fetch: under a short
   // list of hosts to READ, a search would find next to nothing. The two are separate switches, so

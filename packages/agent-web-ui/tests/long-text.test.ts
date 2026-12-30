@@ -322,7 +322,13 @@ test('never over another file: a name taken in the workspace or by this message 
     dataUrl: 'data:image/png;base64,AA==',
     bytes: 1,
   }
-  assert.deepEqual(await saveAttachments(vfs, [one, two, picture]), { saved: true })
+  const made: string[] = []
+  assert.deepEqual(await saveAttachments(vfs, [one, two, picture], made), { saved: true })
+  assert.deepEqual(made, [
+    '/attachments/notes-2.md',
+    '/attachments/notes-3.md',
+    '/attachments/notes-4.md',
+  ])
   assert.equal(files.get('/attachments/notes.md'), 'old', 'the earlier file is untouched')
   assert.equal(one.path, '/attachments/notes-2.md')
   assert.equal(two.path, '/attachments/notes-3.md')
@@ -374,7 +380,10 @@ test('a workspace that names attachments itself (saveAttachment): asked once, it
     dataUrl: 'data:image/png;base64,iVBORw0=',
     bytes: 5,
   }
-  assert.deepEqual(await saveAttachments(vfs, [same, other, picture]), { saved: true })
+  const made: string[] = []
+  assert.deepEqual(await saveAttachments(vfs, [same, other, picture], made), { saved: true })
+  // (What was there before is not told as made: a message taken back deletes only these.)
+  assert.deepEqual(made, ['/attachments/plan-2.md', '/attachments/me.png'])
   // Asked for the plain name every time: the host names it, the library does not number it.
   assert.deepEqual(asked, [
     '/attachments/plan.md utf8 text/plain',

@@ -880,8 +880,12 @@ export type SavedAttachments = { saved: true } | { saved: false; failed: string[
 export const saveAttachments = async (
   files: AttachmentFiles,
   items: ComposerAttachment[],
+  /**
+   * Filled with the files this call made - never one that was there before -, for a message that
+   * does not go after all to delete.
+   */
+  created: string[] = [],
 ): Promise<SavedAttachments> => {
-  const created: string[] = []
   const paths = new Map<ComposerAttachment, string>()
   const mine = new Set<string>()
   const taken = async (path: string) => mine.has(path) || (await files.read(path)) !== undefined

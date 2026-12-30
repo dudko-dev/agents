@@ -27,6 +27,7 @@ const everySetting = <String, Object?>{
   'semanticOff': 'device||',
   'egress': false,
   'egressAllow': 'example.com, *.example.org',
+  'egressFromChat': ['example.com'],
   'helpers': false,
   'askUser': false,
   'decision': false,

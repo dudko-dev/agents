@@ -575,6 +575,12 @@ export default defineConfig({
         find: /^@dudko\.dev\/agent-web-react\/pipeline$/,
         replacement: at('../../packages/agent-web-react/dist/pipeline.js'),
       },
+      // The `./voice` entry (the screen of a conversation by voice, loaded when that is switched
+      // on): its own file.
+      {
+        find: /^@dudko\.dev\/agent-web-react\/voice$/,
+        replacement: at('../../packages/agent-web-react/dist/voice.js'),
+      },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
         find: '@dudko.dev/agent-web-react/mcp',

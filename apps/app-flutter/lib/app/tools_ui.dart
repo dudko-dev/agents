@@ -109,10 +109,12 @@ class SitesBefore {
   String hosts = '';
 }
 
-/// Reading the web as the settings hold it: the switch, the sites' text, and their changes.
+/// Reading the web as the settings hold it: the switch, the sites' text, which of them "Always"
+/// in a chat added, and their changes.
 typedef WebReading = ({
   bool on,
   String hosts,
+  List<String> fromChat,
   SitesBefore before,
   ValueChanged<bool> onSwitch,
   ValueChanged<String> onHosts,
@@ -257,6 +259,7 @@ class _ToolRow extends StatelessWidget {
 
 /// Reading sites: the switch, the choice between the listed sites and any, and the list. An
 /// empty text of sites means ANY site: only "Any" writes it, so the last site is not removed.
+/// Under the list: a site off it is asked about in the chat; one "Always" there added is marked.
 class _ReadingSitesCard extends StatefulWidget {
   const _ReadingSitesCard(this.web);
   final WebReading web;
@@ -327,11 +330,23 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
               spacing: 12,
               runSpacing: 4,
               children: [
-                Text(
-                  site.replaceAll('.', '.\u200b'),
-                  semanticsLabel: site,
-                  textDirection: TextDirection.ltr,
-                  style: bodyText(look),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      site.replaceAll('.', '.\u200b'),
+                      semanticsLabel: site,
+                      textDirection: TextDirection.ltr,
+                      style: bodyText(look),
+                    ),
+                    if (widget.web.fromChat.contains(site.toLowerCase()))
+                      Text(
+                        tr('set.siteFromChat'),
+                        key: ValueKey('site-from-chat-$site'),
+                        style: bodyText(look, size: 13, color: look.muted),
+                      ),
+                  ],
                 ),
                 AppButton(
                   key: ValueKey('site-remove-$site'),
@@ -370,6 +385,8 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
           const SizedBox(height: 6),
           Note(_words(said), key: const ValueKey('site-refused'), tone: NoteTone.warn),
         ],
+        const SizedBox(height: 6),
+        Note(tr('set.hostsAsk'), key: const ValueKey('site-ask-note')),
         const SizedBox(height: 6),
         Builder(
           builder: (context) => Note(

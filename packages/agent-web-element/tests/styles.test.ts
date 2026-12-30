@@ -225,8 +225,9 @@ test('shadow: motion modes are the host’s - attributes, then the states (the p
     /@media \(prefers-reduced-motion: reduce\) \{\s*:host\(:not\(\[motion='none'\], \[data-awr-motion='none'\], :state\(motion-none\)\)\) \{[^}]*--awr-motion-rise: 0px/,
   )
   assert.ok(css.lastIndexOf('prefers-reduced-motion') > css.indexOf(':host(:state(motion-auto))'))
-  // Nothing of the modes is left on a part of the chat.
-  assert.doesNotMatch(css, /\.awr-theme\)\[data-awr-motion=/)
+  // No mode's own rule (its tokens) is left on a part of the chat; what a mode says of a part
+  // inside (`…[data-awr-motion='none'] .part`) stays: the chat drawn has the attribute.
+  assert.doesNotMatch(css, /\.awr-theme\)\[data-awr-motion='[a-z]+'\]\s*\{/)
 })
 
 test('guard: parsing a sheet is linear - comment and motion-rule scans never backtrack', () => {

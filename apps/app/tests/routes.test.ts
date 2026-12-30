@@ -39,6 +39,13 @@ describe('paths', () => {
     assert.deepEqual(parseAppPath(chatPath(ID)), { kind: 'chat', id: ID })
   })
 
+  test('the address of the conversation by voice, and only it', () => {
+    assert.deepEqual(parseAppPath('/app/voice'), { kind: 'voice' })
+    for (const path of ['/app/voice/', '/app/voice/x', '/app/voices', '/app/Voice', '/voice'])
+      assert.deepEqual(parseAppPath(path), { kind: 'unknown' }, path)
+    assert.deepEqual(parseAppPath('/x/voice', '/x/'), { kind: 'voice' })
+  })
+
   test("a new chat's id as the chats' store makes it is a path - a lower-case UUID", () => {
     for (let i = 0; i < 200; i++) {
       const id = newChatId()

@@ -140,6 +140,7 @@ const CARRIED: Record<string, Check> = {
   semanticModel: is('embeddingModel', { provider: 'google', id: 'embedding-fake-1' }),
   egress: is('egress', false),
   egressAllow: is('egressAllow', 'example.com, *.example.org'),
+  egressFromChat: is('egressFromChat', ['example.com']),
   askUser: is('askUser', false),
   helpers: is('subagents', false),
   // Off there: nothing to choose here (the two below say what is chosen when on).

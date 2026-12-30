@@ -533,6 +533,78 @@ const fr: Catalog = {
   'voice.pendingSetup':
     '{model}, choisi dans Réglages → Voix, ne peut pas fonctionner sur cet appareil : choisissez-y un autre modèle.',
   'voice.pendingAction': 'Réglages de la voix',
+  'talk.title': 'Conversation',
+  'talk.lead':
+    'Parlez les mains libres : l’assistant écoute, répond à voix haute et écoute de nouveau. Ce qui est dit reste dans la discussion sous forme de texte. Le son n’est pas conservé.',
+  'talk.on': 'Conversation vocale',
+  'talk.way': 'Comment parler',
+  'talk.wayLive': 'Diffusion Google AI',
+  'talk.wayChain': 'Reconnaissance et lecture à voix haute',
+  'talk.price': 'Environ {price} par minute',
+  'talk.priceUnder': 'Moins de {price} par minute',
+  'talk.soundLive':
+    'Le son est diffusé vers Google AI avec votre clé, et Google répond à voix haute.',
+  'talk.soundSent': 'Le son est envoyé à {provider} avec votre clé pour être transcrit.',
+  'talk.soundServer': 'Le son est envoyé à votre serveur, {provider}, pour être transcrit.',
+  'talk.soundGateway': 'Le son passe par votre Cloudflare AI Gateway pour être transcrit.',
+  'talk.soundHere':
+    'La parole est reconnue sur cet appareil, et son audio n’est envoyé nulle part.',
+  'talk.readBy': '{provider} lit les réponses à voix haute et reçoit leur texte.',
+  'talk.readBrowser': 'Les voix de votre navigateur lisent les réponses.',
+  'talk.readHere': 'Un modèle vocal présent sur cet appareil lit les réponses.',
+  'talk.none':
+    'Pour parler ici, connectez Google AI ou un fournisseur qui reconnaît la parole, ou téléchargez un modèle vocal.',
+  'talk.name': 'Nom de l’assistant',
+  'talk.nameHint': 'Vous pouvez l’appeler ainsi. Vide : pas de nom.',
+  'talk.silence': 'Terminer après un silence de',
+  'talk.max': 'Durée maximale d’une conversation',
+  'talk.minutes': '{count} min',
+  'talk.strict': 'Un « oui » parlé demande aussi un nombre',
+  'talk.strictHint':
+    'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
+  'talk.autopilot': 'Pilote automatique en conversation',
+  'talk.autopilotHint':
+    'Les actions s’exécutent sans questions ; les irréversibles sont annoncées avant. Un avertissement s’affiche une fois.',
+  'talk.consentTitle': 'Envoyer le son à {provider} ?',
+  'talk.consentKept':
+    'Le son n’est pas conservé. Ce qui est dit devient des messages ordinaires de la discussion.',
+  'talk.consentAllow': 'Autoriser et démarrer',
+  'talk.autoTitle': 'En pilote automatique',
+  'talk.autoSoon':
+    'L’action s’exécute après l’annonce si vous ne parlez pas. Dites « {stop} » pour annuler.',
+  'talk.autoIn':
+    'L’action s’exécute dans {seconds} s si vous ne parlez pas. Dites « {stop} » pour annuler.',
+  'talk.stop': 'Arrêter',
+  'talk.errorKey': 'La clé {provider} est absente ou refusée. Vérifiez-la dans « Fournisseurs ».',
+  'talk.errorOffline': 'Vous êtes hors ligne. Une conversation a besoin d’une connexion.',
+  'talk.errorStart': 'La conversation n’a pas pu démarrer.',
+  'talk.sayWrite': 'écrire le fichier {path}',
+  'talk.sayDelete': 'supprimer le fichier {path}',
+  'talk.saySkill': 'lire la compétence {name} du serveur {server}',
+  'talk.saySetting': 'changer le réglage {label} de {from} à {to}',
+  'talk.saySettingTo': 'changer le réglage {label} pour {to}',
+  'talk.sayAction': 'faire {label}',
+  'talk.sayAddress': 'à l’adresse {url}',
+  'talk.sayTool': 'utiliser l’outil {tool}',
+  'talk.sayServerTool': 'utiliser l’outil {tool} de {server}',
+  'talk.sayMore': 'et la suite, à l’écran',
+  'talk.sayOn': 'activé',
+  'talk.sayOff': 'désactivé',
+  'talk.saySilence': 'C’est silencieux depuis un moment, alors j’arrête d’écouter.',
+  'talk.sayTime': 'La limite de temps est atteinte, alors j’arrête d’écouter.',
+  'talk.sayStopped': 'Arrêté.',
+  'talk.sayAutopilotOff':
+    'Le pilote automatique est désactivé. Chaque demande d’autorisation vous attend.',
+  'talk.sayNotReady': 'Je ne suis pas encore prêt.',
+  'talk.sayFailed': 'Cela n’a pas marché.',
+  'talk.sayAnnounce': 'Je vais {action}. Parlez si je dois d’abord demander.',
+  'talk.sayMayI': 'Puis-je {action} ?',
+  'talk.sayMayICode': 'Puis-je {action} ? Pour autoriser, dites « oui » et {code}.',
+  'talk.sayOnScreen': 'Répondez à l’écran, s’il vous plaît.',
+  'talk.sayQuestion': '{question} Les choix sont : {options}.',
+  'talk.sayChoose': 'Choisissez l’une de ces réponses : {options}.',
+  'talk.stopPhrases': 'stop, arrête, annule, annuler',
+  'talk.askPhrases': 'demande-moi, désactive le pilote automatique',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':
@@ -585,6 +657,13 @@ const fr: Catalog = {
   'set.hostsFull': 'La liste est pleine. Retirez un site pour en ajouter un autre.',
   'set.hostLast':
     'Le dernier site reste dans la liste. Pour ne lire aucun site, désactivez la lecture.',
+  'set.hostsAsk':
+    'S’il faut un site absent de la liste, l’assistant le demandera dans la discussion.',
+  'set.siteFromChat': 'ajouté depuis la discussion',
+  'set.siteListFull':
+    'La liste des sites est pleine : {host} n’a pas été enregistré. L’assistant peut le lire pour le moment et le redemandera plus tard.',
+  'set.siteNotSaved':
+    'Impossible d’ajouter {host} à la liste des sites. L’assistant peut le lire pour le moment et le redemandera plus tard.',
   'set.ask': 'Questions pour vous',
   'set.askLead': 'L’assistant peut vous demander une précision quand il lui manque quelque chose.',
   'set.approvals': 'Confirmations',

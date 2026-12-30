@@ -407,7 +407,293 @@ class _SearchesOnce extends LanguageModel {
   }
 }
 
+/// Reads [url] with web_fetch in each run's first request, then says so - once [held] is done.
+class _Reads extends LanguageModel {
+  _Reads(this.url);
+  final String url;
+  Completer<void>? held;
+  var _calls = 0;
+
+  /// The system prompt of each run's first request.
+  final systems = <String>[];
+
+  @override
+  String get provider => 'google.generative-ai';
+
+  @override
+  String get modelId => 'reads';
+
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    if (options.messages.last.role != 'tool') {
+      systems.add(options.system ?? '');
+      yield ToolCallStreamPart(
+        toolCallId: 'read-${_calls++}',
+        toolName: 'web_fetch',
+        inputText: jsonEncode({'url': url}),
+      );
+      yield const FinishPart(finishReason: 'tool-calls', usage: Usage.empty);
+      return;
+    }
+    await held?.future;
+    yield const TextDeltaPart('I have read it.');
+    yield const FinishPart(finishReason: 'stop', usage: Usage.empty);
+  }
+}
+
+/// The app's config with [model] answering in one step, and a transport of the test's own in place
+/// of the network ([read] gets each address requested). The policy is the app's otherwise.
+AgentConfig Function(AgentConfig) _reading(_Reads model, List<String> read) => (c) {
+  final e = c.egress as EgressPolicy?;
+  return c.copyWith(
+    model: model,
+    planner: model,
+    synthesizer: model,
+    planning: false,
+    synthesize: false,
+    clear: const {'executorTiers'},
+    egress: e == null
+        ? null
+        : EgressPolicy(
+            allow: e.allow,
+            ask: e.ask,
+            onAllowHost: e.onAllowHost,
+            fetch: (request) async {
+              read.add('${request.url}');
+              return EgressResponse(
+                status: 200,
+                headers: const {'content-type': 'text/plain'},
+                url: '${request.url}',
+                body: Stream.value(utf8.encode('The page.')),
+              );
+            },
+          ),
+  );
+};
+
+/// Frames until [done], the consent before the first message to a recipient answered on the way.
+Future<void> _until(WidgetTester tester, bool Function() done, String what) async {
+  for (var i = 0; i < 300 && !done(); i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final consent = find.byKey(const ValueKey('consent-continue'));
+    if (consent.evaluate().isNotEmpty) {
+      await tester.ensureVisible(consent);
+      await tester.pump();
+      await tester.tap(consent);
+      await tester.pump();
+    }
+  }
+  expect(done(), isTrue, reason: what);
+}
+
+/// A button of the site card: `approve-` (Once), `always-` or `deny-`.
+Finder _siteButton(String which) => find.descendant(
+  of: find.byType(SiteConsentCard),
+  matching: find.byWidgetPredicate(
+    (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(which),
+  ),
+);
+
+Future<void> _answer(WidgetTester tester, String which) async {
+  // The card rises in, and the chat scrolls to its end: still before the tap.
+  await settle(tester);
+  await tester.ensureVisible(_siteButton(which));
+  await settle(tester);
+  await tester.tap(_siteButton(which));
+  await tester.pump();
+}
+
 void main() {
+  group('a site off the list is asked about in the chat', () {
+    const page = 'https://example.com/page';
+    const listed = 'en.wikipedia.org, api.github.com';
+    List<String> allow(AgentConfig c) => (c.egress! as EgressPolicy).allow!;
+
+    Future<void> send(WidgetTester tester, String text) async {
+      unawaited(chatOf(tester).controller.run(text));
+      await tester.pump();
+    }
+
+    Future<void> asked(WidgetTester tester) => _until(
+      tester,
+      () => find.byType(SiteConsentCard).evaluate().isNotEmpty,
+      'no question about the site',
+    );
+    Future<void> over(WidgetTester tester) =>
+        _until(tester, () => !chatOf(tester).controller.value.isRunning, 'the run goes on');
+
+    testWidgets('"Always": stored and marked; the run that asked is not rebuilt under; the next '
+        'one, also after a reload, reads with no question', (tester) async {
+      final h = await harness(tester);
+      final model = _Reads(page);
+      final read = <String>[];
+      final app = await pumpApp(tester, h, alter: _reading(model, read));
+      model.held = Completer<void>();
+      await send(tester, 'Read the page');
+      await asked(tester);
+      // The model was told it may try: the same words whatever the list holds.
+      expect(model.systems.single, contains(siteAskLine));
+      final built = h.built.length;
+      await _answer(tester, 'always-');
+      await _until(tester, () => read.isNotEmpty, 'the page was not read');
+      await settle(tester);
+      // GUARD: stored at once, but the agent is not made again while the run goes.
+      expect(app.settings.egressAllow, '$listed, example.com');
+      expect(app.settings.egressFromChat, ['example.com']);
+      expect(chatOf(tester).controller.value.isRunning, isTrue);
+      expect(h.built.length, built);
+      model.held!.complete();
+      await over(tester);
+      await settle(tester);
+      expect(chatOf(tester).controller.value.messages.last.content, 'I have read it.');
+      // After it, the next agent has the site on its list.
+      expect(h.built.length, built + 1);
+      expect(allow(h.config), ['en.wikipedia.org', 'api.github.com', 'example.com']);
+      await openSettings(tester, 'tools');
+      expect(find.byKey(const ValueKey('site-example.com')), findsOneWidget);
+      expect(find.byKey(const ValueKey('site-from-chat-example.com')), findsOneWidget);
+      expect(find.byKey(const ValueKey('site-from-chat-api.github.com')), findsNothing);
+      expect(find.text('added from chat'), findsOneWidget);
+      expect(
+        find.text('For a site that is not on the list, the assistant asks in the chat.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+      await send(tester, 'Read it again');
+      await over(tester);
+      expect(read, [page, page]);
+      expect(find.byType(SiteConsentCard), findsNothing);
+
+      // The app opened again.
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      final again = await pumpApp(tester, h, alter: _reading(model, read));
+      expect(again.settings.egressFromChat, ['example.com']);
+      await send(tester, 'And once more');
+      await over(tester);
+      expect(read, [page, page, page]);
+      expect(find.byType(SiteConsentCard), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(minutes: 3));
+    });
+
+    testWidgets('"Once" reads and keeps nothing; "No" reads nothing; autopilot asks too', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      final model = _Reads(page);
+      final read = <String>[];
+      final app = await pumpApp(tester, h, alter: _reading(model, read));
+      chatOf(tester).controller.setApprovalMode('autopilot');
+      await settle(tester);
+      expect(app.settings.approvalMode, 'autopilot');
+      await send(tester, 'Read the page');
+      await asked(tester);
+      await _answer(tester, 'approve-');
+      await over(tester);
+      expect(read, [page]);
+      await send(tester, 'Read it again');
+      await asked(tester);
+      await _answer(tester, 'deny-');
+      await over(tester);
+      expect(read, [page]);
+      expect(app.settings.egressAllow, listed);
+      expect(app.settings.egressFromChat, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(minutes: 3));
+    });
+
+    testWidgets('"Any": no question about a site; a request is asked as a change is', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      final model = _Reads(page);
+      final read = <String>[];
+      await pumpApp(tester, h, alter: _reading(model, read));
+      await openSettings(tester, 'tools');
+      await tap(tester, find.byKey(const ValueKey('sites-any')));
+      expect(find.byKey(const ValueKey('site-ask-note')), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+      await send(tester, 'Read the page');
+      await _until(
+        tester,
+        () => chatOf(tester).controller.value.pendingApprovals.isNotEmpty,
+        'not asked',
+      );
+      expect(find.byType(SiteConsentCard), findsNothing);
+      expect(model.systems.single, isNot(contains(siteAskLine)));
+      chatOf(tester).controller.deny(chatOf(tester).controller.value.pendingApprovals.single.id);
+      await over(tester);
+      expect(read, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(minutes: 3));
+    });
+
+    testWidgets('a site "Always" saved and the person takes off while the run goes is asked '
+        'about again', (tester) async {
+      final h = await harness(tester);
+      final model = _Reads(page);
+      final read = <String>[];
+      final app = await pumpApp(tester, h, alter: _reading(model, read));
+      model.held = Completer<void>();
+      await send(tester, 'Read the page');
+      await asked(tester);
+      await _answer(tester, 'always-');
+      await _until(tester, () => read.isNotEmpty, 'the page was not read');
+      await openSettings(tester, 'tools');
+      await tap(tester, find.byKey(const ValueKey('site-remove-example.com')));
+      expect(app.settings.egressAllow, listed);
+      expect(app.settings.egressFromChat, isEmpty);
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+      model.held!.complete();
+      model.held = null;
+      await over(tester);
+      await settle(tester);
+      await send(tester, 'Read it again');
+      // GUARD: the agent that was told to read it is gone, though the list is as it built with.
+      await asked(tester);
+      await _answer(tester, 'deny-');
+      await over(tester);
+      expect(read, [page]);
+      await tester.pump(const Duration(minutes: 3));
+    });
+
+    testWidgets('a full list: the site is read, and the person is told it was not saved', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      final model = _Reads(page);
+      final read = <String>[];
+      final app = await pumpApp(tester, h, alter: _reading(model, read));
+      await openSettings(tester, 'tools');
+      await type(tester, 'input-site', '${'a' * 450}.example');
+      await tap(tester, find.byKey(const ValueKey('site-add')));
+      final full = app.settings.egressAllow;
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+      await send(tester, 'Read the page');
+      await asked(tester);
+      await _answer(tester, 'always-');
+      await over(tester);
+      await settle(tester);
+      expect(read, [page]);
+      expect(app.settings.egressAllow, full);
+      expect(app.settings.egressFromChat, isEmpty);
+      expect(
+        find.text(
+          'The list of sites is full, so example.com was not saved. The assistant can read it '
+          'for now and asks again later.',
+        ),
+        findsOneWidget,
+      );
+      // The agent going still has it: no question in the next run.
+      await send(tester, 'Read it again');
+      await over(tester);
+      expect(read, [page, page]);
+      await tester.pump(const Duration(minutes: 3));
+    });
+  });
+
   testWidgets('opens on the start screen while nothing is connected', (tester) async {
     final h = await harness(tester, googleKey: false);
     final app = await pumpApp(tester, h);
@@ -1391,7 +1677,7 @@ void main() {
     final pictures = imagesInstruction(choice: 'ask', image: nanoBanana, runJs: true);
     expect(
       h.config.systemPrompt,
-      startsWith('$computeAllInstruction\n$pictures\n\n$localSearchLine\n\n'),
+      startsWith('$computeAllInstruction\n$pictures\n\n$localSearchLine\n\n$siteAskLine\n\n'),
     );
     expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
     expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
@@ -1400,7 +1686,10 @@ void main() {
     expect(h.config.learning, isNull);
     // Off: no notes in the instruction (only the compute lines and the search's), no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, '$computeAllInstruction\n$pictures\n\n$localSearchLine');
+    expect(
+      h.config.systemPrompt,
+      '$computeAllInstruction\n$pictures\n\n$localSearchLine\n\n$siteAskLine',
+    );
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
