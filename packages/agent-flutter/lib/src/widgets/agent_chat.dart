@@ -815,6 +815,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   int _opened = 0;
   // How many times a chat that has to be read first was asked for: only the last one is shown.
   int _asked = 0;
+  // The last chat [_openRead] was asked for.
+  String? _reading;
   // The chat being shown by [_open].
   String? _opening;
   // The list was read at least once (the binding decides nothing before).
@@ -980,6 +982,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final store = widget.history;
     if (store == null) return;
     final mine = ++_asked;
+    _reading = header.id;
     final from = widget.controller.value;
     final ChatRecord? full;
     try {
@@ -1336,11 +1339,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   }
 
   Future<void> _delete(ChatRecord rec) async {
-    final open = rec.id == widget.controller.value.sessionId;
     _binding?.intend(ChatChangeCause.delete, rec.id);
+    // (One being read is not shown after.)
+    if (_reading == rec.id) _asked++;
     await _saver.forget(rec.id);
-    // The open chat deleted: a new one in its place (as the web chat does).
-    if (open && mounted) _startNew();
+    // The open chat deleted: a new one in its place (as the web chat does), unless the person
+    // went to another one meanwhile.
+    if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
   }
 
   @override

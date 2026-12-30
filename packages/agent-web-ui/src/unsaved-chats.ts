@@ -265,6 +265,11 @@ export class UnsavedChats {
     return mine
   }
 
+  /** A write of this chat is under way, or waits for its turn. */
+  hasTurn(id: string): boolean {
+    return this.turns.has(id)
+  }
+
   /** Resolves when the writes under way (of one chat, or of all) are over, or after `ms`. */
   waited(id: string | undefined, ms: number): Promise<void> {
     const turns = id === undefined ? [...this.turns.values()] : [this.turns.get(id)]

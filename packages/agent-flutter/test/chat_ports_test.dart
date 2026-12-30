@@ -42,6 +42,15 @@ class _Gated extends PortChatStore {
   _Gated(super.backend);
   Completer<void>? gate;
 
+  /// A delete waits for this.
+  Completer<void>? erasing;
+
+  @override
+  Future<void> delete(String id) async {
+    await erasing?.future;
+    await super.delete(id);
+  }
+
   @override
   Future<ChatRecord?> get(String id) async {
     final record = await super.get(id);
@@ -260,6 +269,45 @@ void main() {
     second.complete();
     await settle(tester);
     expect(c.session, b);
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: a chat deleted while it is read is not shown', (tester) async {
+    await storeWith(tester);
+    final store = _Gated(backend);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    final reading = store.gate = Completer<void>();
+    await tester.tap(find.text('older topic'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Delete the chat: older topic'));
+    await settle(tester);
+    reading.complete();
+    await settle(tester);
+    expect(c.session, b);
+    expect(c.calls, isNot(contains('load:$a')));
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: the open chat deleted slowly does not take the person off another one', (
+    tester,
+  ) async {
+    await storeWith(tester);
+    final store = _Gated(backend);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    expect(c.session, b);
+    final deleting = store.erasing = Completer<void>();
+    await tester.tap(find.byTooltip('Delete the chat: newer topic'));
+    await settle(tester);
+    await tester.tap(find.text('older topic'));
+    await settle(tester);
+    expect(c.session, a);
+    deleting.complete();
+    await settle(tester);
+    expect(c.session, a);
     c.dispose();
   });
 

@@ -1132,7 +1132,7 @@ export class ChatSaver {
       await kept.waited(id, WAIT_MS)
       const reading = readChat(store, id)
       const record = await answerWithin(reading, WAIT_MS)
-      if (into !== this.into || passedOver()) return false
+      if (into !== this.into || passedOver() || !kept.stands(id, asked)) return false
       if (record === UNANSWERED) {
         late = reading
         return false
@@ -1196,8 +1196,14 @@ export class ChatSaver {
   async forget(id: string): Promise<void> {
     const { into } = this
     const { store, kept } = into
-    // A write of this chat under way ends first; one that never ends is not waited for.
-    await kept.waited(id, WAIT_MS)
+    // The writes of this chat under way end first, one asked meanwhile too; one that never ends is
+    // not waited for.
+    let waits = true
+    const over = async () => {
+      while (waits && kept.hasTurn(id)) await kept.waited(id, WAIT_MS)
+    }
+    await within(over(), WAIT_MS)
+    waits = false
     // While it is under way no write of this chat starts; once deleted, none asked before is made.
     const done = kept.deleting(id, WAIT_MS)
     try {

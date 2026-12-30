@@ -1715,6 +1715,60 @@ test('of chats asked for one after another the last one is shown', async (t) => 
   }
 })
 
+test('a chat deleted while one save of it is under way and another waits stays deleted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const calls: [string, () => void][] = []
+  const save = store.save.bind(store)
+  const remove = store.delete.bind(store)
+  store.save = (...args) =>
+    new Promise((resolve) => calls.push(['save', () => resolve(save(...args))]))
+  store.delete = (id) => new Promise((resolve) => calls.push(['delete', () => resolve(remove(id))]))
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const one = [user('1', 'one', 'r1'), answer('2', 'done', 'r1')]
+  at.show(view('x', one))
+  await breathe()
+  const deleted = at.saver.forget('x')
+  await breathe()
+  // More is said in it, and it is left, before the store answers the first save.
+  at.set(running('x', ...one))
+  void at.saver.leave()
+  at.show(view('y', []))
+  await breathe()
+  const asked = () => calls.map(([what]) => what)
+  calls[0]![1]()
+  await breathe()
+  assert.deepEqual(asked(), ['save', 'save'], 'the delete waits for the second one too')
+  calls[1]![1]()
+  await breathe()
+  assert.deepEqual(asked(), ['save', 'save', 'delete'])
+  calls[2]![1]()
+  await deleted
+  assert.equal(store.chats.has('x'), false)
+})
+
+test('a chat deleted while it is read is not shown', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  store.chats.set('old', record('old', user('o', 'long ago')))
+  const loaded: string[] = []
+  const at = started(
+    t,
+    screenOf(store, view('x', []), { load: (chat) => void loaded.push(chat.sessionId) }),
+  )
+  at.saver.update()
+  let answer!: () => void
+  const old = store.chats.get('old')
+  store.get = () => new Promise((resolve) => (answer = () => resolve(old)))
+  const opening = at.saver.open('old')
+  await breathe()
+  await at.saver.forget('old')
+  answer()
+  assert.equal(await opening, false)
+  assert.deepEqual(loaded, [])
+})
+
 test('a chat asked for and passed over is not read', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new OwnStore()
