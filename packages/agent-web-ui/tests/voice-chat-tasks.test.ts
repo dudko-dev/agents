@@ -355,6 +355,25 @@ test('guard: a task with a failed call is told of as that first, and its “sent
   end(c, h)
 })
 
+test('guard: trouble is what the dispatcher says of a task, also of one that was over before', async () => {
+  const c = await taskChat()
+  const board = core.createTaskBoard({ agent: () => c.chat.agent! })
+  const over = async (goal: string) => {
+    await board.wait(board.start(goal, { title: goal, toolApprovalMode: 'autopilot' }).id)
+  }
+  await over('write contracts')
+  await over('write notes')
+  const h = await liveTasks(c, { tasks: { board } })
+  await h.until(() => h.task('write contracts')!.trouble, 'its trouble')
+  assert.equal(h.task('write contracts')!.state, 'done')
+  assert.equal(h.task('write notes')!.trouble, false)
+  const dispatcher = core.createTaskDispatcher({ board, tools: () => c.chat.agent!.listTools() })
+  const { tasks } = await dispatcher.execute('task_status', {})
+  for (const { id, trouble } of tasks!)
+    assert.equal(h.voice.getSnapshot().tasks.find((t) => t.id === id)!.trouble, !!trouble)
+  end(c, h)
+})
+
 test('guard: an empty answer of the live model is silence, and keeps nothing', async () => {
   const c = await taskChat()
   const h = await liveTasks(c)

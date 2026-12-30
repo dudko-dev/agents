@@ -357,9 +357,23 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     }
   }
 
+  /**
+   * Whether something in it still stands is the dispatcher's to say, and may change after the end: a
+   * call of a stopped task answers late.
+   */
+  const judge = async ({ id, state }: TaskInfo) => {
+    if (!isOver(state)) return
+    const { task } = await dispatcher.execute('task_status', { id })
+    if (!task || !!task.trouble === troubled.has(id)) return
+    if (task.trouble) troubled.add(id)
+    else troubled.delete(id)
+    refresh()
+  }
+
   const hear = (info: TaskInfo) => {
     if (starting && !origins.has(info.id)) origins.set(info.id, starting)
     hold(info)
+    void judge(info)
     refresh()
     // The dispatcher is told of this change after us.
     if (!live) queueMicrotask(letGoIfOver)
@@ -417,7 +431,10 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     holds.clear()
   }
   // The host's board may have tasks already.
-  for (const info of board.list()) hold(info)
+  for (const info of board.list()) {
+    hold(info)
+    void judge(info)
+  }
   refresh()
 
   // ── the exchange ──

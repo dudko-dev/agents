@@ -71,7 +71,9 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
           : 'finished'
         : state === 'failed'
           ? 'failed'
-          : 'stopped'
+          : trouble
+            ? 'stopped, and not everything in it worked or is known'
+            : 'stopped'
     const own =
       state === 'failed'
         ? ''
