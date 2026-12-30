@@ -1141,5 +1141,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     sampleForApp: notAvailable('An app’s sampling'),
     compact: async () => undefined,
     loadChat,
+    // The server's policy decides what asks, and its memory hears of nothing said here.
+    askAboutWrites: () => () => {},
+    record: () => false,
+    showSpoken: () => {},
   }
 }
