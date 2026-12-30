@@ -629,6 +629,8 @@ const sv: Catalog = {
   'set.hosts': 'Webbplatsens adress',
   'set.hostsNote':
     '{wildcard} omfattar underdomäner. I en webbläsare kan bara webbplatser som tillåter det läsas.',
+  'set.hostsNoteAccess':
+    '{wildcard} omfattar underdomäner. Bara webbplatser som tillåter det, eller där du har tillåtit tillägget, kan läsas.',
   'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
   'set.onlyAllowed': 'Bara tillåtna',
   'set.anySite': 'Alla',

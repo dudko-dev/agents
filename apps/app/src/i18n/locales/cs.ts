@@ -632,6 +632,8 @@ const cs: Catalog = {
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
     '{wildcard} zahrnuje subdomény. Z prohlížeče lze číst jen weby, které to povolují.',
+  'set.hostsNoteAccess':
+    '{wildcard} zahrnuje subdomény. Číst lze jen weby, které to povolují nebo na kterých jste povolili rozšíření.',
   'set.hostsSecret': 'Vypadá to jako heslo nebo klíč.',
   'set.onlyAllowed': 'Jen povolené',
   'set.anySite': 'Jakékoli',

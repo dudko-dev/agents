@@ -619,6 +619,8 @@ const tr: Catalog = {
   'set.hosts': 'Site adresi',
   'set.hostsNote':
     '{wildcard} alt alan adlarını kapsar. Tarayıcıda yalnızca buna izin veren siteler okunabilir.',
+  'set.hostsNoteAccess':
+    '{wildcard} alt alan adlarını kapsar. Yalnızca buna izin veren veya uzantıya izin verdiğiniz siteler okunabilir.',
   'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
   'set.onlyAllowed': 'Yalnızca izin verilenler',
   'set.anySite': 'Herhangi biri',

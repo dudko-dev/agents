@@ -634,6 +634,8 @@ const sk: Catalog = {
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
     '{wildcard} zahŕňa subdomény. Z prehliadača možno čítať len weby, ktoré to povoľujú.',
+  'set.hostsNoteAccess':
+    '{wildcard} zahŕňa subdomény. Čítať možno len weby, ktoré to povoľujú alebo na ktorých ste povolili rozšírenie.',
   'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
   'set.onlyAllowed': 'Len povolené',
   'set.anySite': 'Akékoľvek',

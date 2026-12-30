@@ -634,6 +634,8 @@ const hr: Catalog = {
   'set.hosts': 'Adresa web-mjesta',
   'set.hostsNote':
     '{wildcard} obuhvaća poddomene. Iz preglednika se mogu čitati samo mjesta koja to dopuštaju.',
+  'set.hostsNoteAccess':
+    '{wildcard} obuhvaća poddomene. Mogu se čitati samo mjesta koja to dopuštaju ili na kojima ste dopustili proširenje.',
   'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
   'set.onlyAllowed': 'Samo dopuštena',
   'set.anySite': 'Bilo koja',

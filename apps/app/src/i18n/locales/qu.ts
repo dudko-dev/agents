@@ -637,6 +637,8 @@ const qu: Catalog = {
   'set.hosts': 'Sitio tiyasqan',
   'set.hostsNote':
     '{wildcard} subdominiokunatapas hap’in. Navegadormantaqa chayta saqiq sitiokunallatam ñawinchay atikun.',
+  'set.hostsNoteAccess':
+    '{wildcard} subdominiokunatapas hap’in. Chayta saqiq sitiokunallatam, utaq extensionta saqisqaykitam ñawinchay atikun.',
   'set.hostsSecret': 'Kayqa contraseña utaq llave hinam.',
   'set.onlyAllowed': 'Saqisqallakuna',
   'set.anySite': 'Mayqinpas',

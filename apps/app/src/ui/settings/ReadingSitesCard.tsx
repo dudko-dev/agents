@@ -1,3 +1,4 @@
+import { host as appHost } from '#app-host'
 import { Fragment, useId, useState, type FormEvent, type RefObject } from 'react'
 import {
   addSite,
@@ -277,7 +278,9 @@ export const ReadingSitesCard = ({
                     {t('mem.add')}
                   </button>
                   <p id={`${id}-note`} className="hint sites__note">
-                    {t('set.hostsNote', { wildcard: '*.host' })}
+                    {t(appHost.siteAccess ? 'set.hostsNoteAccess' : 'set.hostsNote', {
+                      wildcard: '*.host',
+                    })}
                   </p>
                   {addKeyed}
                 </div>

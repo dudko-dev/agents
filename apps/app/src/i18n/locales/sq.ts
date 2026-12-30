@@ -624,6 +624,8 @@ const sq: Catalog = {
   'set.hosts': 'Adresa e sajtit',
   'set.hostsNote':
     '{wildcard} përfshin nëndomenet. Nga një shfletues mund të lexohen vetëm sajtet që e lejojnë.',
+  'set.hostsNoteAccess':
+    '{wildcard} përfshin nëndomenet. Mund të lexohen vetëm sajtet që e lejojnë ose ku e keni lejuar zgjerimin.',
   'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
   'set.onlyAllowed': 'Vetëm të lejuarat',
   'set.anySite': 'Çdo sajt',

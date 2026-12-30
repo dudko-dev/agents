@@ -641,6 +641,8 @@ const pl: Catalog = {
   'set.hosts': 'Adres witryny',
   'set.hostsNote':
     '{wildcard} obejmuje subdomeny. Z przeglądarki można czytać tylko witryny, które na to pozwalają.',
+  'set.hostsNoteAccess':
+    '{wildcard} obejmuje subdomeny. Można czytać tylko witryny, które na to pozwalają albo na których rozszerzenie ma Twoje pozwolenie.',
   'set.hostsSecret': 'To wygląda na hasło lub klucz.',
   'set.onlyAllowed': 'Tylko dozwolone',
   'set.anySite': 'Dowolne',

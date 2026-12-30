@@ -641,6 +641,8 @@ const es: Catalog = {
   'set.hosts': 'Dirección del sitio',
   'set.hostsNote':
     '{wildcard} incluye los subdominios. Desde un navegador solo se pueden leer los sitios que lo permiten.',
+  'set.hostsNoteAccess':
+    '{wildcard} incluye los subdominios. Solo se pueden leer los sitios que lo permiten o en los que has permitido la extensión.',
   'set.hostsSecret': 'Esto parece una contraseña o una clave.',
   'set.onlyAllowed': 'Solo los permitidos',
   'set.anySite': 'Cualquiera',

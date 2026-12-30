@@ -642,6 +642,8 @@ const ro: Catalog = {
   'set.hosts': 'Adresa site-ului',
   'set.hostsNote':
     '{wildcard} include subdomeniile. Dintr-un browser pot fi citite doar site-urile care permit asta.',
+  'set.hostsNoteAccess':
+    '{wildcard} include subdomeniile. Pot fi citite doar site-urile care permit asta sau pe care ați permis extensia.',
   'set.hostsSecret': 'Pare o parolă sau o cheie.',
   'set.onlyAllowed': 'Doar cele permise',
   'set.anySite': 'Oricare',

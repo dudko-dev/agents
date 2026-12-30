@@ -612,6 +612,8 @@ const ht: Catalog = {
   'set.hosts': 'Adrès sit la',
   'set.hostsNote':
     '{wildcard} kouvri soudomèn yo. Nan yon navigatè, se sèlman sit ki pèmèt sa a ou ka li.',
+  'set.hostsNoteAccess':
+    '{wildcard} kouvri soudomèn yo. Se sèlman sit ki pèmèt sa a, oswa kote ou bay ekstansyon an pèmisyon, ou ka li.',
   'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
   'set.onlyAllowed': 'Sèlman sa ki otorize',
   'set.anySite': 'Nenpòt',

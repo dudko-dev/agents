@@ -623,6 +623,8 @@ const da: Catalog = {
   'set.hosts': 'Webstedets adresse',
   'set.hostsNote':
     '{wildcard} dækker underdomæner. I en browser kan der kun læses fra websteder, der tillader det.',
+  'set.hostsNoteAccess':
+    '{wildcard} dækker underdomæner. Der kan kun læses fra websteder, der tillader det, eller hvor du har tilladt udvidelsen.',
   'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
   'set.onlyAllowed': 'Kun tilladte',
   'set.anySite': 'Alle',
