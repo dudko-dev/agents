@@ -20,6 +20,9 @@ const anyObject = {
 
 /** The first line of what a run was asked. */
 export const goalLine = (info: CallInfo) => /GOAL:\s*([^\n]*)/i.exec(info.user)?.[1] ?? info.user
+/** The part of it that is this task's, as the model noted it; else all of the first line. */
+export const partLine = (info: CallInfo) =>
+  /as the voice assistant noted it[^\n]*\n\| ([^\n]*)/.exec(info.user)?.[1] ?? goalLine(info)
 /** The question whether words were for the assistant. */
 export const isJudge = (info: CallInfo) => info.system.startsWith('You answer one closed question')
 /** A call of the chain's fast model, not of a task. */
@@ -54,7 +57,7 @@ export const taskChat = async (
   const { model, calls } = scriptedModel((info): Reply => {
     if (isJudge(info)) return { text: judge(judgedWords(info.user)) }
     if (isTalk(info)) return talk(info)
-    const goal = goalLine(info)
+    const goal = partLine(info)
     switch (stageOf(info)) {
       case 'planner':
         if (/\bfail\b/.test(goal)) throw new Error('the model broke')

@@ -1299,7 +1299,8 @@ export const createAgentController = (
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
         ...(running.thinking ? { thinking: running.thinking } : {}),
         // Its chat's mode among several; a run a view answers never begins on 'autopilot'.
-        ...((background() || asks) && running.perRunMode
+        // With tasks beside the chat the agent's own mode only ever gets stricter (`tellAgent`).
+        ...((background() || asks || taskSignals.size > 0) && running.perRunMode
           ? { toolApprovalMode: gateOf(running) }
           : {}),
         onEvent: (event) => {
@@ -1670,7 +1671,9 @@ export const createAgentController = (
       {
         remembered: options.appToolGrants ?? pageAppToolGrants,
         // Judged by the mode of the chat the app is shown in.
-        ...(background() ? { runId: shown.run?.info.runId, mode: shown.run?.mode ?? mode } : {}),
+        ...(background() || taskSignals.size > 0
+          ? { runId: shown.run?.info.runId, mode: shown.run?.mode ?? mode }
+          : {}),
       },
     )
   }

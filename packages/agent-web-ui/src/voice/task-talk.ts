@@ -16,7 +16,7 @@ const MESSAGE_CHARS = 1500
 const WORDLESS = /^(Executed \d+ tool call\(s\)\.|Step produced no output\.)/
 
 export interface TaskTalk {
-  /** What to say to `text`; '' when the model said nothing. */
+  /** What to say to `text`; '' when the model said nothing. Rejects when the model failed. */
   reply: (text: string, signal: AbortSignal) => Promise<string>
 }
 
@@ -91,7 +91,15 @@ export const createTaskTalk = (deps: {
   return {
     async reply(text, signal) {
       const agent = await agentOf()
-      const { final, trace } = await agent.run(text, { signal })
+      let error = ''
+      const { final, trace } = await agent.run([text, tasks.now()].filter(Boolean).join('\n\n'), {
+        signal,
+        onEvent: (event) => {
+          if (event.type === 'error') error = event.error
+        },
+      })
+      // The core's answer is then the error as the provider wrote it: nothing to say aloud.
+      if (error && trace.at(-1)?.blocked !== false) throw new Error(error)
       // The core has a sentence of its own for a run without words ("the changes have been applied").
       return trace.some(({ summary }) => summary.trim() && !WORDLESS.test(summary)) ? final : ''
     },

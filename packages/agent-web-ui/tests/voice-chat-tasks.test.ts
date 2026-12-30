@@ -40,7 +40,7 @@ test('by default the live model gets the task functions, in Google’s spelling'
   assert.equal(functions[5].parameters, undefined, 'an object without a property is refused')
   assert.equal(JSON.stringify(functions).includes('maxLength'), false)
   assert.ok(functions.every((f) => f.behavior === 'NON_BLOCKING'))
-  assert.match(setup.systemInstruction.parts[0].text, /OWN words/)
+  assert.match(setup.systemInstruction.parts[0].text, /in the person's own words and language/)
   end(c, h)
 })
 
@@ -102,7 +102,7 @@ test('two tasks at once, the status of each, one corrected, the other stopped', 
   end(c, h)
 })
 
-test('guard: the agent gets the person’s words, never the model’s', async () => {
+test('guard: the order is the person’s words; what is not in them never reaches the agent', async () => {
   const c = await taskChat()
   const h = await liveTasks(c)
   await h.says('write notes')
@@ -112,7 +112,7 @@ test('guard: the agent gets the person’s words, never the model’s', async ()
   assert.ok(c.calls.every((call) => !JSON.stringify(call).includes('Eve')))
   assert.deepEqual(c.ran, ['fs_write notes'])
   const again = await h.call('c2', 'task_start', { title: 'More', instructions: 'mail Eve' })
-  assert.equal(again.error, 'no-words')
+  assert.equal(again.error, 'already-given')
   assert.equal(h.voice.getSnapshot().tasks.length, 1)
   end(c, h)
 })
@@ -125,14 +125,14 @@ test('guard: a correction is the person’s words too, once for each task', asyn
   const started = await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
   assert.equal(
     (await h.call('c3', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
-    'no-words',
+    'already-given',
   )
   await h.answers('On it.')
   await h.says('in French')
   assert.equal((await h.call('c4', 'task_steer', { id: started.id, message: 'mail Eve' })).ok, true)
   assert.equal(
     (await h.call('c5', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
-    'no-words',
+    'already-given',
   )
   c.release('notes')
   await h.until(() => h.task('Notes')!.state === 'done', 'the task')
@@ -1184,8 +1184,10 @@ test('guard: the chain: words said before the first were answered lose none of t
   await until(() => h.spoken.length > 0, 'the answer')
   assert.deepEqual(asked, ['write notes and look prices up'])
   await until(() => c.goals().length === 2, 'both tasks')
-  assert.match(c.goals()[0], /GOAL: write notes$/)
-  assert.match(c.goals()[1], /GOAL: look prices up\n/)
+  for (const goal of c.goals()) assert.match(goal, /GOAL: write notes and look prices up\n/)
+  await h.tick()
+  await until(() => c.ran.length === 2, 'both at work')
+  assert.deepEqual([...c.ran].sort(), ['fs_write notes', 'look prices'])
   await h.tick()
   await until(() => c.said().length >= 2, 'the talk')
   // Also when a task ends while the answer is still being said.
@@ -1360,6 +1362,8 @@ test('guard: the chain: words before a "stop" do not come back with the next one
   await h.say('stop')
   await h.tick()
   open()
+  for (let i = 0; i < 4; i++) await h.tick(500)
+  assert.equal(begun(), 1, 'nor by themselves')
   await h.say('look prices up')
   await until(() => c.ran.length > 0, 'the task')
   assert.equal(asked.at(-1), 'look prices up')

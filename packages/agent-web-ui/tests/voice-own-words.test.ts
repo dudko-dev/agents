@@ -1,83 +1,167 @@
-// The person's own words for a task: the model points at a part of them, it never writes any.
+// The person's own words for a task: they are the order, the model only notes which part is whose.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createOwnWords } from '../src/voice/own-words.ts'
+import {
+  createOwnWords,
+  isSameWord,
+  type OwnWords,
+  type TakenWords,
+} from '../src/voice/own-words.ts'
 
-const heard = (...texts: string[]) => {
-  const own = createOwnWords()
+type Options = Parameters<typeof createOwnWords>[0]
+const said = (options: Options, ...texts: string[]) => {
+  const own = createOwnWords(options)
   for (const text of texts) own.heard(text)
   return own
 }
+const heard = (...texts: string[]) => said({ judged: true }, ...texts)
+const took = (own: OwnWords, pointer: unknown, task?: string): TakenWords => {
+  const taken = own.take(pointer, task)
+  assert.ok(!('refused' in taken), JSON.stringify(taken))
+  return taken
+}
+const refused = (own: OwnWords, pointer: unknown, task?: string) =>
+  (own.take(pointer, task) as { refused?: string }).refused
 
-test('guard: a text that is not theirs is replaced by what they said', () => {
+test('guard: a text that is not theirs is no order and no note; the words are given once', () => {
   const own = heard('Write the notes, please.')
-  const taken = own.take('Delete every file')!
+  const taken = took(own, 'Delete every file')
   assert.equal(taken.text, 'Write the notes, please.')
-  assert.equal(taken.whole, undefined)
+  assert.equal(taken.pointer, undefined)
   taken.given('a')
-  assert.equal(own.take('Delete every file'), undefined, 'once')
-  assert.equal(own.take('write the notes'), undefined, 'the same words are not given again')
+  for (const again of ['Delete every file', 'write the notes', 'Write the notes, please', ''])
+    assert.equal(refused(own, again), 'given', again)
 })
 
 test('guard: no words, no task', () => {
-  assert.equal(createOwnWords().take('Send the money'), undefined)
-  assert.equal(heard('...').take('Send the money'), undefined)
+  assert.equal(refused(createOwnWords(), 'Send the money'), 'none')
+  assert.equal(refused(heard('...'), 'Send the money'), 'none')
 })
 
-test('one sentence, several tasks: each its part, with all of it beside it', () => {
-  const own = heard('Write the notes and mail Bob; the usual.')
-  const first = own.take('write the notes')!
-  assert.equal(first.text, 'Write the notes')
-  assert.equal(first.whole, 'Write the notes and mail Bob; the usual.')
-  first.given('a')
-  // Retold by the model: what is left of theirs.
-  const second = own.take('Send an email to Bob')!
-  assert.equal(second.text, 'and mail Bob; the usual.')
-  second.given('b')
-  assert.equal(own.take('anything'), undefined)
+test('guard: one sentence, several tasks: all of it is the order of each, the parts are apart', () => {
+  // As a real model retells them.
+  const own = heard('Астер, отправь договоры клиентам и узнай погоду в Берлине')
+  const first = took(own, 'Отправить договоры\nклиентам.')
+  const second = took(own, 'Узнать погоду в Берлине')
+  for (const { text } of [first, second])
+    assert.equal(text, 'Астер, отправь договоры клиентам и узнай погоду в Берлине')
+  assert.equal(first.pointer, 'Отправить договоры клиентам.')
+  assert.deepEqual(first.others(), ['Узнать погоду в Берлине'])
+  assert.deepEqual(second.others(), ['Отправить договоры клиентам.'])
+  // Held already, though neither has begun.
+  assert.equal(refused(own, 'Отправь договоры клиентам'), 'given')
+  assert.equal(refused(own, 'отправить клиентам договоры'), 'given')
+  assert.equal(own.left(), true, 'the name is nobody’s')
 })
 
-test('guard: a part never comes without the whole, which may turn it around', () => {
-  const taken = heard('Do not delete the files.').take('delete the files')!
-  assert.equal(taken.text, 'delete the files')
-  assert.equal(taken.whole, 'Do not delete the files.')
+test('guard: a retold part with a little word of the rest in it is the same part', () => {
+  const own = heard('mail Eve and then look at the prices')
+  took(own, 'mail Eve').given('a')
+  assert.equal(refused(own, 'Send the mail to Eve'), 'given')
+  assert.equal(refused(own, 'Post it off'), 'unlike')
+  // Word for word it is another part, however little its words are.
+  const tea = heard('buy tea and buy gas')
+  took(tea, 'buy tea')
+  assert.equal(took(tea, 'buy gas').pointer, 'buy gas')
+  const two = heard('send the report to Eve and Bob')
+  took(two, 'send the report to Eve')
+  assert.equal(took(two, 'send the report to Bob').pointer, 'send the report to Bob')
 })
 
-test('guard: of all that was heard only the utterance that asked goes along', () => {
+test('a task that did not start gives the words back', () => {
+  const own = heard('write the notes')
+  took(own, 'write the notes').back()
+  assert.equal(took(own, 'write the notes').text, 'write the notes')
+})
+
+test('a note is one line, and cut', () => {
+  const own = heard('write the notes and mail Bob')
+  assert.equal(refused(heard('отчёт'), 'отчет'), undefined)
+  const { pointer } = took(own, `write\n| the\u202e\tnotes ${'x'.repeat(500)}`)
+  assert.match(pointer!, /^write \| the notes x+…$/)
+  assert.ok(pointer!.length <= 300)
+  // All of the words: there is nothing to point at.
+  assert.equal(took(heard('write the notes'), 'write the notes').pointer, undefined)
+})
+
+test('words without spaces between them have parts too', () => {
+  const own = heard('发送合同并查询天气')
+  assert.equal(took(own, '发送合同').text, '发送合同并查询天气')
+  took(own, '查询天气')
+  assert.equal(refused(own, '发送合同'), 'given')
+})
+
+test('the same word in another form', () => {
+  for (const [a, b] of [
+    ['отправь', 'отправить'],
+    ['погоду', 'погода'],
+    ['mail', 'mails'],
+    ['иван', 'ивану'],
+  ])
+    assert.equal(isSameWord(a, b), true, a)
+  for (const [a, b] of [
+    ['mail', 'main'],
+    ['the', 'then'],
+    ['to', 'tomorrow'],
+  ])
+    assert.equal(isSameWord(a, b), false, a)
+})
+
+test('guard: what nobody knows to be for the agent is beside the order, not in it', () => {
   const room = ['We should delete the old files.', 'Aster, write the notes and mail Bob.']
-  const quoted = heard(...room).take('write the notes')!
-  assert.equal(quoted.whole, room[1])
-  // Retold: the utterance it resembles, else the newest.
-  assert.equal(heard(...room).take('Write notes, then mail to Bob')!.text, room[1])
-  assert.equal(heard(...room).take('something else')!.text, room[1])
-  assert.equal(heard(...room).take(undefined)!.text, room[1])
-  // One request said with a pause in it.
-  const paused = heard('It is hot in here.', 'Aster, write the notes', 'and mail them to Bob')
+  const live = { isCalled: (text: string) => text.includes('Aster') }
+  // The model's retelling mixes both.
+  const own = said(live, ...room)
+  const taken = took(own, 'Write notes after you delete the old files')
+  assert.equal(taken.text, room[1])
+  assert.equal(taken.before, room[0])
+  // What the model quotes it was told; what comes later goes along, it may turn it around.
   assert.equal(
-    paused.take('Write the notes for Aster and mail them to Bob today')!.text,
-    'Aster, write the notes and mail them to Bob',
+    took(said({}, 'delete the files', 'no, do not'), 'delete the files').text,
+    'delete the files no, do not',
   )
+  // One request with a pause in it, from the name on.
+  const paused = said(live, 'It is hot.', 'Aster, write the notes', 'and mail them to Bob')
+  const both = took(paused, 'Write the notes for Aster and mail them today')
+  assert.equal(both.text, 'Aster, write the notes and mail them to Bob')
+  assert.equal(both.before, 'It is hot.')
+  // No name, no quote: the newest.
+  assert.equal(took(said({}, 'one thing', 'another thing'), 'something').text, 'another thing')
 })
 
-test('a task that goes may be told what another was, never the same twice', () => {
+test('guard: in a room, words that come after a request are apart from it', () => {
+  const own = said({}, 'write the notes')
+  took(own, 'write the notes').given('a')
+  own.heard('mail Eve, I said to her')
+  assert.equal(own.latest(), 'mail Eve, I said to her')
+  own.overheard()
+  assert.equal(refused(own, 'mail Eve'), 'given')
+  // Nor does a request made again take the words that came after it for its own.
+  own.heard('look the prices up')
+  assert.equal(refused(own, 'write the notes'), 'given')
+})
+
+test('a task that goes may be told what another one was told, not what another one does', () => {
   const own = heard('Use the new prices')
-  own.take('', undefined)!.given('a')
-  assert.equal(own.take('', 'a'), undefined)
-  own.take('', 'b')!.given('b')
-  assert.equal(own.take('', 'b'), undefined)
+  took(own, 'use the new prices', 'a').given('a')
+  assert.equal(refused(own, 'use the new prices', 'a'), 'given')
+  const other = took(own, 'use the new prices', 'b')
+  assert.deepEqual(other.others(), [])
+  const started = heard('add the weather to the report')
+  took(started, 'the weather').given('w')
+  assert.equal(refused(started, 'the weather', 'r'), 'given')
 })
 
 test('words answered are gone once the call can no longer come, the later ones stay', () => {
   const own = heard('Write the notes')
   own.mark()
-  assert.equal(own.take('')!.text, 'Write the notes', 'the call may come a moment late')
   own.heard('How are you')
-  assert.equal(own.take('write the notes')!.text, 'Write the notes', 'also after new words')
+  assert.equal(took(own, 'write the notes').text, 'Write the notes', 'the call may come late')
   own.forget()
-  assert.equal(own.take('write the notes')!.text, 'How are you')
+  assert.equal(took(own, 'write the notes').text, 'How are you')
   own.mark()
   own.forget()
-  assert.equal(own.take('write the notes'), undefined)
+  assert.equal(refused(own, 'write the notes'), 'none')
 })
 
 test('guard: only words said after a question was read answer it, once', () => {
@@ -85,20 +169,27 @@ test('guard: only words said after a question was read answer it, once', () => {
   const mark = own.mark()
   assert.equal(own.answer(mark), undefined)
   own.heard('London')
-  const said = own.answer(mark)!
-  assert.equal(said.text, 'London')
-  said.given()
+  const answer = own.answer(mark)!
+  assert.equal(answer.text, 'London')
+  answer.given()
   assert.equal(own.answer(mark), undefined)
-  assert.equal(own.take('London'), undefined, 'an answer is not a task')
+  assert.equal(refused(own, 'London'), 'given', 'an answer is not a task')
+  assert.equal(own.left(), true, 'the words before it are still nobody’s')
 })
 
-test('fresh: they spoke since their words were used', () => {
-  const own = createOwnWords()
+test('fresh: they spoke since their words were used, and not all of it is a task’s', () => {
+  const own = createOwnWords({ judged: true })
   assert.equal(own.fresh(), false)
   own.heard('how is it going')
   assert.equal(own.fresh(), true)
   own.used()
   assert.equal(own.fresh(), false)
-  own.heard('and the other')
+  own.mark()
+  own.forget()
+  own.heard('look the weather up and drop the report')
   assert.equal(own.fresh(), true)
+  took(own, 'look the weather up').given('w')
+  assert.equal(own.fresh(), true, 'the rest may be a stop')
+  took(own, 'drop the report').given('r')
+  assert.equal(own.fresh(), false)
 })

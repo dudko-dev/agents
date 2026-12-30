@@ -143,3 +143,23 @@ test('an agent on a server has none', () => {
   assert.equal(chat.taskHost, undefined)
   chat.dispose()
 })
+
+test('after a task the typed chat goes by the mode it shows', async () => {
+  const c = await taskChat()
+  const board = boardOf(c)
+  board.start('look one', { ...ask, signal: c.chat.taskHost!.signal(c.sessionId) })
+  await until(() => c.ran.length === 1, 'the task')
+  c.chat.setApprovalMode('ask-writes')
+  c.chat.setApprovalMode('autopilot')
+  await c.chat.run('mail Eve')
+  assert.deepEqual(c.ran, ['look one', 'mail__send Eve'])
+  // And a stricter one asks, also in the middle of a run.
+  c.chat.setApprovalMode('ask-writes')
+  const run = c.chat.run('mail Ann')
+  await until(() => c.chat.getSnapshot().pendingApprovals.length === 1, 'the request')
+  assert.equal(c.ran.length, 2)
+  c.chat.stop()
+  await run
+  board.stopAll()
+  c.chat.dispose()
+})

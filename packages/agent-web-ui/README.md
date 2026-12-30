@@ -660,7 +660,8 @@ It has been tried in Chromium; Safari, iOS and Firefox are untested.
 const voice = createVoiceSession({
   transport,
   approvals: {
-    // Your call to a model: what does the reply mean? Answer 'allow', 'deny' or 'unclear'.
+    // Your call to a model: what does the reply mean? Answer 'allow', 'deny', 'unclear', or 'none'
+    // for words said to somebody else. Over a chat controller: read: createApprovalReader(chat).
     read: async ({ question, reply }, { signal }) => classify(question, reply, signal),
   },
 })
@@ -692,7 +693,9 @@ accepted only when all of this holds:
 A "no" of the owner is accepted at any time, over the question too. Silence is a "no". An unclear
 reply has the question asked again, up to `maxAsks` times, and then it is a "no". So is a question
 that could not be said to its end, and the end of the session. If `read` throws or answers anything
-but the three words, the reply is unclear.
+but these words, the reply is unclear. After `none` the question goes on waiting, to its
+`timeoutMs`: the microphone hears everybody near it, and the model that reads has to be told so
+(`createApprovalReader` does, with the question of `approvalReplyQuestion`).
 
 `requestApproval` always resolves, with `decision` (`allow`, `deny`), `reason` (`spoken`, `button`,
 `timeout`, `unclear`, `not-spoken`, `cancelled`, `closed`) and the `reply`. While a request is asked
@@ -766,9 +769,13 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
   `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
   speech still pauses an announced action, and being spoken to approves nothing.
   - Chain: before each utterance one short question goes to a small model (`controller.decide`,
-    counted in the chat's usage), except while the assistant waits for an answer. No clear yes
-    within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
-    overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
+    counted in the chat's usage), with the last lines not said to the assistant beside it. When it
+    says neither yes nor no in 5 s (`VOICE_ADDRESSED_MS`), or fails, the words count as said to the
+    assistant if its name is in them, or if the talk with it was within a minute and nobody has
+    spoken to somebody else since; other words are overheard. With background tasks a question
+    that was read out does not change that: only an option's own words answer it unasked, words
+    judged as its answer reach the question alone, and without a judgement only the name counts.
+    With one run at a time whatever is said to a question is its answer. An agent on a server, or a core without `agent.decide`, gives no answer: use
     `listenFor: 'everything'` there.
   - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
     `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
@@ -840,20 +847,28 @@ voice.getSnapshot().tasks
   `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
   own, or the answer to a question read out.
 - **"Stop"** stops the one thing that goes at once. Of several the model asks or picks which.
-- **What a task is asked** are the person's own words. The model that talks picks which part of
-  them is for which task; a text the person did not say is replaced by the utterance it resembles,
-  or the newest, and nothing new said starts nothing. A task given a part also gets the whole
-  utterance, and the exchange it belongs to (up to a minute of silence) as data. The task's title
-  is the model's: for the screen and the voice only.
+- **What a task is asked** are the person's own words: all they said at once is the order. When
+  that is several requests, each task also gets a note, written by the model that talks, of which
+  part is its own, and the notes of the tasks started with it as "done by others". The notes are
+  marked as data, and what a note adds to the words is not to be done. One part starts one task;
+  nothing new said starts nothing. With Gemini Live, where the model judges what is said to it,
+  the order begins at the utterance the model quotes, or the one with the assistant's name, else
+  the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
+  silence). The task's title is the model's: for the screen and the voice only.
+- **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", and `interrupt()`,
+  take them back.
 - **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
   the autopilot above decide. Requests of several tasks are read out one at a time, each with its
   task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes
   that cannot be undone are announced one after another, each with a wait of its own; when somebody
-  speaks in one, what the other tasks already wanted to do is asked too. A looser `approvalMode`
+  speaks in one, what the other tasks already wanted to do is asked too. While words of the person
+  are still with a model, a change is asked about and not announced: they may forbid it. A looser `approvalMode`
   chosen for the chat does not loosen a task.
 - **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
   screen. A question of an MCP server is answered on the screen only.
-- **Stopping** needs words of the person said since the last thing done. The same function stops a
+- **Stopping** needs words of the person that no task has and no answer has used up, in any
+  wording. The words that named what was stopped do not start it again. The same function stops a
   run the person started by typing.
 - **What is told of a task that is over** begins with its state and with what did not work; its own
   answer comes last, as its own words. With trouble the answer is not said aloud: a task may write
