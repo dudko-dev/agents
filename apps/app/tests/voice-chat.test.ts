@@ -251,6 +251,17 @@ describe('the words said and listened for', () => {
     assert.ok(words.autopilotOffPhrases.includes('autopilot off'))
   })
 
+  test('each language’s words come with its catalog, a translator’s own language picks them', async () => {
+    const all = await Promise.all(
+      LOCALES.map(async (locale) => {
+        const t = createTranslator(locale, await loadCatalog(locale), en)
+        return voiceWordsOf(t).stillThinking
+      }),
+    )
+    const same = all.filter((words) => words === voiceWordsOf(t).stillThinking)
+    assert.equal(same.length, 1, 'only English speaks English')
+  })
+
   test('a write is said with its path; the stop word of the card is the first phrase', () => {
     const words = voiceWordsOf(t)
     assert.match(

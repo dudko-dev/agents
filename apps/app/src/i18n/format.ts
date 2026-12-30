@@ -17,6 +17,11 @@ export const pluralForm = (entry: Entry, count: number, rules: Intl.PluralRules)
   return entry[category] ?? entry.other
 }
 
+const LOCALES = new WeakMap<Translate, string>()
+
+/** The language a translator made here translates into; English for any other. */
+export const localeOf = (t: Translate): string => LOCALES.get(t) ?? 'en'
+
 /**
  * A translator over a catalog. Plural entries are chosen by `params.count` through
  * `Intl.PluralRules`, numbers are formatted with `Intl.NumberFormat`, and a key a catalog
@@ -29,7 +34,7 @@ export const createTranslator = (
 ): Translate => {
   const rules = new Intl.PluralRules(locale)
   const numbers = new Intl.NumberFormat(locale)
-  return (key, params) => {
+  const translate: Translate = (key, params) => {
     const entry: Entry = catalog[key] ?? fallback[key]
     const text = pluralForm(entry, Number(params?.count ?? 0), rules)
     if (!params) return text
@@ -39,6 +44,8 @@ export const createTranslator = (
       return typeof value === 'number' ? numbers.format(value) : value
     })
   }
+  LOCALES.set(translate, locale)
+  return translate
 }
 
 /** A token count the way a person reads it: 12 345 → "12K" (or the locale's own short form). */

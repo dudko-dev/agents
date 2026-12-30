@@ -376,13 +376,22 @@ catalogs hold no `awr.*` key any more (its `tests/i18n.test.ts` fails on one).
   `Intl.NumberFormat` of `tag`; `formatTokens`, `formatBytes`). A number format is made at the call,
   never cached at import (the golden test replaces `Intl.NumberFormat`). A key the catalog lacks
   throws, naming it. `emptyState` is not here: the host's own words.
-- `<tag>.ts` — the entries: `catalog` and `labels`. `index.ts` — `AGENT_LABEL_LOCALES`,
+- `<tag>.ts` — the entries: `catalog` and `labels`. `index.ts` — `AGENT_LABEL_LOCALES` (`tags.ts`),
   `agentLabelLocaleOf` (exact tag, language-script, language, English; `no` → `nb`),
   `loadAgentLabels` (one LITERAL `import('./<tag>.js')` each, so a bundler splits them; the tsup
   plugin `localeFiles` keeps them imports of the language's own file, `./<tag>.cjs` in CommonJS -
   never the 33 catalogs inlined into the loader), `labelsFromCatalog`, the types.
 - Machine-made, not reviewed by a native speaker: `ht`, `qu`, `gn` (as the app's `LOCALE_META`) -
   said in their files and in the README; keep it so until one is reviewed.
+
+- `voice.ts`, `voice/<tag>.ts`, `voice/build.ts` — the words of a voice conversation
+  (`VoiceChatWords`), moved here from the app: separate files, so the labels stay as they are for a
+  page that never talks and for the Flutter generator. One flat catalog per language (English's
+  keys, `{placeholders}`, lists with commas), the variants made from their base as the labels are.
+  The FIRST take-back phrase is the one `gaveUp` quotes, the first stop phrase the one the app
+  shows. A stop or take-back phrase must be a command when it is said ALONE: `voice-words.test.ts`
+  holds the lists apart and against each language's everyday words (`COMMON`: "yes", "enough", the
+  words left out on purpose). `tags.ts` is the list of languages both loaders share.
 
 Tests (`tests/locales.test.ts`): every language against the GOLDEN record
 (`tests/golden/<tag>.json`: what the app's `agentLabelsOf` gave on main at 616d64c, before the
@@ -400,7 +409,7 @@ golden files to make a test pass: a deliberate change of wording changes the rec
 pull request, said in it.
 
 To add a language: `catalogs/<tag>.ts` (every key of `en`, the language's plural categories), the
-entry `<tag>.ts` (copy one), the tag in `index.ts` (`AGENT_LABEL_LOCALES` and `LOADERS`), the
+entry `<tag>.ts` (copy one), the tag in `tags.ts` (`AGENT_LABEL_LOCALES`) and in the `LOADERS` of `index.ts` and `voice.ts`, `voice/<tag>.ts` and its `COMMON` words in `tests/voice-words.test.ts`, the
 README's list; a golden file for it is the reviewed output (`withNumberMarkers(() =>
 flattenLabels(labels))`), committed with the language. A new LABEL key: into `catalogs/en.ts` and
 every catalog, its use in `build.ts`, its samples in `label-samples.ts` if it is a function, and

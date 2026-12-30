@@ -1,12 +1,15 @@
 import { copyFileSync, readdirSync } from 'node:fs'
 import { defineConfig, type Options } from 'tsup'
 
-// The chat's labels in each language (`./locales/<tag>`): one entry per language, so a host that
-// loads Russian downloads Russian only; `./locales` is the small loader (`loadAgentLabels`).
+// The chat's labels in each language (`./locales/<tag>`) and the words of a voice conversation
+// (`./locales/voice/<tag>`): one entry per language, so a host that loads Russian downloads Russian
+// only; `./locales` and `./locales/voice` are the small loaders.
 const LOCALE_ENTRIES = Object.fromEntries(
-  readdirSync('src/locales')
-    .filter((f) => /^[a-z]{2,3}(-[A-Za-z0-9]+)?\.ts$/.test(f) && f !== 'index.ts')
-    .map((f) => [`locales/${f.slice(0, -3)}`, `src/locales/${f}`]),
+  ['locales', 'locales/voice'].flatMap((dir) =>
+    readdirSync(`src/${dir}`)
+      .filter((f) => /^[a-z]{2,3}(-[A-Za-z0-9]+)?\.ts$/.test(f))
+      .map((f) => [`${dir}/${f.slice(0, -3)}`, `src/${dir}/${f}`]),
+  ),
 )
 
 // The loader's `import('./<tag>.js')` stays an import of that language's own file, in both
@@ -15,8 +18,8 @@ const localeFiles: NonNullable<Options['esbuildPlugins']>[number] = {
   name: 'locale-files',
   setup(build) {
     const cjs = build.initialOptions.format === 'cjs'
-    build.onResolve({ filter: /^\.\/[a-z]{2,3}(-[A-Za-z0-9]+)?\.js$/ }, (args) =>
-      /[\\/]src[\\/]locales[\\/]index\.ts$/.test(args.importer)
+    build.onResolve({ filter: /^\.\/(voice\/)?[a-z]{2,3}(-[A-Za-z0-9]+)?\.js$/ }, (args) =>
+      /[\\/]src[\\/]locales[\\/](index|voice)\.ts$/.test(args.importer)
         ? { path: cjs ? args.path.replace(/\.js$/, '.cjs') : args.path, external: true }
         : undefined,
     )
@@ -57,6 +60,7 @@ export default defineConfig({
     zip: 'src/zip.ts',
     // The chat's labels in each language (see LOCALE_ENTRIES).
     'locales/index': 'src/locales/index.ts',
+    'locales/voice': 'src/locales/voice.ts',
     ...LOCALE_ENTRIES,
   },
   format: ['esm', 'cjs'],
