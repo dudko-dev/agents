@@ -2015,12 +2015,13 @@ the person opens another one:
 - **A limit refuses a run; nothing is queued.** At most `maxRuns` chats are answered at once
   (default 3; one that waits for you counts), and only one of them by a model on this device. The
   message and its attachments stay in the box, and a notice says why and which chats are
-  answering, each a button that opens it. `/compact`, the context meter's "Compact" and "Send now"
-  are refused the same way; an MCP App's sampling on the device's model is refused as rate-limited.
+  answering, each a button that opens it. "Send now" is refused the same way. Compacting is not a
+  run: `/compact` and the context meter's "Compact" are refused only while another chat is answered
+  by the model on this device; an MCP App's sampling on that model is then refused as rate-limited.
 - **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
   clock of its run. Dictated words go to the chat the dictation was started in, and a file still
-  being read lands in the chat it was added to. Read aloud stops and the graph window closes when
-  another chat is shown.
+  being read lands in the chat it was added to. Read aloud stops, the graph window closes and a
+  voice recording ends when another chat is shown; the recording is kept in its own chat.
 - **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
   stops every one.
 - **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted.
@@ -2031,7 +2032,7 @@ What the host can hide, replace or ask its own way:
 | `<AgentChat>` prop | |
 | --- | --- |
 | `showChatActivity` | the marks in the list and on its button (default true) |
-| `renderChatActivity(activity, chat)` | your own shape in a mark's reserved place |
+| `renderChatActivity(activity, chat)` | your own shape in a mark's reserved place (18 px; what is larger is cut) |
 | `confirmDeleteAnswering(chat)` | your own question before a chat being answered is deleted; `false` keeps it (default `window.confirm` with `labels.deleteAnsweringChat`) |
 | `showCardChat` | the chat's name over the cards (default true) |
 | `showStopAll` | "Stop all" (default true) |

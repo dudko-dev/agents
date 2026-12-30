@@ -762,10 +762,15 @@ export const AgentComposer = ({
         dictatedIn.current = left
         stt.stop()
       }
+      // And a recording ends here: it goes to the chat it was begun in.
+      if (recorder.state !== 'idle')
+        void recorder.stop().then((audio) => (audio ? addRecording(audio) : undefined))
     },
   })
   // The chat of a dictation that a switch stopped.
   const dictatedIn = useRef<string | undefined>(undefined)
+  // The chat a voice recording was begun in.
+  const recordedIn = useRef<string | undefined>(undefined)
   /** Change the box of the chat `of` (`undefined`: the one box). */
   const changeBox = (
     of: string | undefined,
@@ -1195,6 +1200,7 @@ export const AgentComposer = ({
   // refusal: the host turned voice messages on for an agent that transcribes them).
   const addRecording = (audio: RecordedAudio) => whileReading(() => readRecording(audio))
   const readRecording = async (audio: RecordedAudio) => {
+    const origin = recordedIn.current
     if (audio.blob.size === 0) return
     const name = voiceMessageName(new Date(), audioExtensionOf(audio.mediaType))
     // The same bounds as any file sent as it is: its own size, then the message's total.
@@ -1213,13 +1219,14 @@ export const AgentComposer = ({
       durationMs: audio.durationMs,
       note: L.audioDuration(formatClock(audio.durationMs)),
     }
-    if (messageOverLimit(pendingRef.current, a, bounds) === 'bytes') {
+    const held = origin === undefined ? pendingRef.current : drafts.of(origin).items
+    if (messageOverLimit(held, a, bounds) === 'bytes') {
       setAttachError(
         L.messageTooLarge(L.voiceMessage, Math.round(bounds.maxTotalBytes / 1024 / 1024)),
       )
       return
     }
-    setPending((cur) => [...cur, a])
+    changeBox(origin, (box) => ({ ...box, items: [...box.items, a] }))
   }
   const finishRecording = async () => {
     const audio = await recorder.stop()
@@ -2233,6 +2240,7 @@ export const AgentComposer = ({
                 aria-pressed={recordingOn}
                 onClick={() => {
                   setVoiceNote(undefined)
+                  recordedIn.current = drafts.chat()
                   void recorder.start()
                 }}
                 disabled={disabled || recordingOn || stt.listening}

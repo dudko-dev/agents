@@ -2114,6 +2114,8 @@
   place-items: center;
   width: 18px;
   height: 18px;
+  /* The place is all a shape gets: a host's own, if larger, never covers the row's buttons. */
+  overflow: hidden;
   color: var(--awr-muted);
   opacity: 0;
   transition:
