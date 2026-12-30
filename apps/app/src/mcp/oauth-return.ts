@@ -1,3 +1,4 @@
+import { holdReload } from '../state/reload-safety.ts'
 import { storageKey } from '../storage.ts'
 
 /**
@@ -121,6 +122,16 @@ export const hostedOAuthReturn = (
 
 let taken: OAuthReturn | undefined
 let looked = false
+let release: (() => void) | undefined
+
+/**
+ * How long a captured answer keeps the page from being loaded again, where nothing says that the
+ * sign-in is finished: the code is single-use and only in memory until it is exchanged.
+ */
+export const SIGN_IN_HOLD_MS = 60_000
+
+/** The answer captured on this load was used up: nothing of it is left to lose. */
+export const signInFinished = (): void => release?.()
 
 /**
  * Called first thing on a page load (`main.tsx`), synchronously: when the address carries an
@@ -138,6 +149,8 @@ export const captureOAuthReturn = (): boolean => {
     localStorage.removeItem(storageKey('mcp-oauth-pending'))
     if (!serverId) return false
     taken = { serverId, callback }
+    const until = Date.now() + SIGN_IN_HOLD_MS
+    release = holdReload(() => Date.now() < until)
     window.history.replaceState(window.history.state, '', withoutOAuthParams(window.location.href))
     return true
   } catch {

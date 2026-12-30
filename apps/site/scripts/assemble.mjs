@@ -154,6 +154,10 @@ if (/["']?(?:enableWimp|preferWebParagraph)["']?\s*:/.test(flutterBootstrap)) {
 if (!/"useLocalCanvasKit"\s*:\s*true/.test(flutterBootstrap)) {
   throw new Error('the Flutter app must be built with --no-web-resources-cdn')
 }
+// A window left open learns of a newer build by the name in the page (scripts/flutter-app.mjs).
+if (!/<meta name="app-build" content="[0-9a-f]{16}">/.test(flutterPage)) {
+  throw new Error('the Flutter app’s page does not name its build (scripts/flutter-app.mjs)')
+}
 // Its manifest (an installed copy): scoped to /app-flutter/ and nothing wider.
 const flutterManifest = JSON.parse(readFileSync(resolve(flutterTarget, 'manifest.json'), 'utf8'))
 for (const key of ['id', 'scope', 'start_url']) {
