@@ -703,6 +703,9 @@ const Map<String, Object> catalogQu = {
   'filesZipTooLargeApp':
       'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
   'voice.title': 'Kunkawan rimanakuy',
+  'voice.assistantName': 'Yanapaq',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Mana apachisqa: {words}',
   'voice.lead':
       'Yanapaqqa uyarin, qaparispa kutichin, hinaspa yapamanta uyarin. Nisqakunaqa chatpi qillqa hinam qhipan; uyariyqa mana waqaychasqachu.',
   'voice.ways': 'Imayna rimay',

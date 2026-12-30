@@ -691,6 +691,9 @@ const Map<String, Object> catalogBg = {
   'filesZipTooLargeApp':
       'Файловете са общо над {mb} MB: това е твърде много за един архив. Изтеглете ги един по един.',
   'voice.title': 'Гласов разговор',
+  'voice.assistantName': 'Асистент',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Не е изпратено: {words}',
   'voice.lead':
       'Асистентът слуша, отговаря на глас и отново слуша. Репликите остават в чата като текст, звукът не се запазва.',
   'voice.ways': 'Как да разговаряте',

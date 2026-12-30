@@ -669,6 +669,9 @@ const Map<String, Object> catalogHt = {
   'filesZipTooLargeApp':
       'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv. Telechaje yo youn pa youn.',
   'voice.title': 'Konvèsasyon ak vwa',
+  'voice.assistantName': 'Asistan',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Pa voye: {words}',
   'voice.lead':
       'Asistan an koute, li reponn fò epi li koute ankò. Sa ki di rete nan chat la kòm tèks; yo pa kenbe son an.',
   'voice.ways': 'Ki jan pou pale',

@@ -728,6 +728,9 @@ const Map<String, Object> catalogRo = {
   'filesZipTooLargeApp':
       'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă. Descarcă-le pe rând.',
   'voice.title': 'Conversație vocală',
+  'voice.assistantName': 'Asistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Netrimis: {words}',
   'voice.lead':
       'Asistentul ascultă, răspunde cu voce tare și ascultă din nou. Ce se spune rămâne în chat ca text; sunetul nu se păstrează.',
   'voice.ways': 'Modul de a vorbi',

@@ -706,6 +706,9 @@ const Map<String, Object> catalogSrLatn = {
   'filesZipTooLargeApp':
       'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu. Preuzmite ih jednu po jednu.',
   'voice.title': 'Glasovni razgovor',
+  'voice.assistantName': 'Asistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Nije poslato: {words}',
   'voice.lead':
       'Asistent sluša, odgovara naglas i ponovo sluša. Replike ostaju u ćaskanju kao tekst, zvuk se ne čuva.',
   'voice.ways': 'Kako razgovarati',

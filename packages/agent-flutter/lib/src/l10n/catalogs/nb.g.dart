@@ -673,6 +673,9 @@ const Map<String, Object> catalogNb = {
   'filesZipTooLargeApp':
       'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv. Last dem ned én om gangen.',
   'voice.title': 'Talesamtale',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Ikke sendt: {words}',
   'voice.lead':
       'Assistenten lytter, svarer høyt og lytter igjen. Det som blir sagt, blir liggende i chatten som tekst; lyden lagres ikke.',
   'voice.ways': 'Måte å snakke på',

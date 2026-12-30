@@ -533,6 +533,9 @@ const Map<String, Object> catalogEn = {
   'decision.timeout': 'timed out',
   'decision.needsModel': 'the choice needs the model',
   'voice.title': 'Voice conversation',
+  'voice.assistantName': 'Assistant',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Not sent: {words}',
   'voice.lead':
       'The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.',
   'voice.ways': 'How to talk',

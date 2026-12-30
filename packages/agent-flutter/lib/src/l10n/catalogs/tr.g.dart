@@ -676,6 +676,9 @@ const Map<String, Object> catalogTr = {
   'filesZipTooLargeApp':
       'Dosyalar toplamda {mb} MB’tan büyük: tek bir arşiv için fazla. Dosyaları tek tek indirin.',
   'voice.title': 'Sesli görüşme',
+  'voice.assistantName': 'Asistan',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Gönderilmedi: {words}',
   'voice.lead':
       'Asistan dinler, sesli yanıt verir ve yeniden dinler. Söylenenler sohbette metin olarak kalır; ses kaydedilmez.',
   'voice.ways': 'Konuşma şekli',

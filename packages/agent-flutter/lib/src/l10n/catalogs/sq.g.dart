@@ -688,6 +688,9 @@ const Map<String, Object> catalogSq = {
   'filesZipTooLargeApp':
       'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm. Shkarkojini një nga një.',
   'voice.title': 'Bisedë me zë',
+  'voice.assistantName': 'Asistenti',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Nuk u dërgua: {words}',
   'voice.lead':
       'Asistenti dëgjon, përgjigjet me zë dhe dëgjon sërish. Ajo që thuhet mbetet në bisedë si tekst; zëri nuk ruhet.',
   'voice.ways': 'Mënyra e të folurit',

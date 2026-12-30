@@ -740,6 +740,9 @@ const Map<String, Object> catalogFrCA = {
   'filesZipTooLargeApp':
       'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive. Téléchargez-les un par un.',
   'voice.title': 'Conversation vocale',
+  'voice.assistantName': 'Assistant',
+  'voice.speakerLine': '{name} :',
+  'voice.notSent': 'Non envoyé : {words}',
   'voice.lead':
       'L’assistant écoute, répond à voix haute puis écoute de nouveau. Ce qui est dit reste dans la discussion sous forme de texte; le son n’est pas conservé.',
   'voice.ways': 'Manière de parler',

@@ -706,6 +706,9 @@ const Map<String, Object> catalogDe = {
   'filesZipTooLargeApp':
       'Die Dateien sind zusammen größer als {mb} MB: zu viel für ein Archiv. Laden Sie sie einzeln herunter.',
   'voice.title': 'Sprachgespräch',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Nicht gesendet: {words}',
   'voice.lead':
       'Der Assistent hört zu, antwortet laut und hört wieder zu. Das Gesagte bleibt als Text im Chat; der Ton wird nicht gespeichert.',
   'voice.ways': 'Art des Gesprächs',

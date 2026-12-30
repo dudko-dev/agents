@@ -734,6 +734,9 @@ const Map<String, Object> catalogCa = {
   'filesZipTooLargeApp':
       'Els fitxers ocupen més de {mb} MB en total: és massa per a un sol arxiu. Baixa’ls d’un en un.',
   'voice.title': 'Conversa de veu',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'No s’ha enviat: {words}',
   'voice.lead':
       'L’assistent escolta, respon en veu alta i torna a escoltar. El que es diu queda al xat com a text; el so no es desa.',
   'voice.ways': 'Com parlar',

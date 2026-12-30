@@ -761,6 +761,9 @@ const Map<String, Object> catalogPl = {
   'filesZipTooLargeApp':
       'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum. Pobierz je pojedynczo.',
   'voice.title': 'Rozmowa głosowa',
+  'voice.assistantName': 'Asystent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Nie wysłano: {words}',
   'voice.lead':
       'Asystent słucha, odpowiada na głos i znów słucha. Wypowiedzi zostają na czacie jako tekst, dźwięk nie jest zapisywany.',
   'voice.ways': 'Jak rozmawiać',

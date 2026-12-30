@@ -683,6 +683,9 @@ const Map<String, Object> catalogSv = {
   'filesZipTooLargeApp':
       'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv. Ladda ned dem en i taget.',
   'voice.title': 'Röstsamtal',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Inte skickat: {words}',
   'voice.lead':
       'Assistenten lyssnar, svarar högt och lyssnar igen. Det som sägs finns kvar i chatten som text; ljudet sparas inte.',
   'voice.ways': 'Hur du vill prata',

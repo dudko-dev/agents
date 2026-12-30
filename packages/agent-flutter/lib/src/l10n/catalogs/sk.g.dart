@@ -753,6 +753,9 @@ const Map<String, Object> catalogSk = {
   'filesZipTooLargeApp':
       'Súbory majú spolu viac ako {mb} MB: to je na jeden archív priveľa. Stiahnite ich jednotlivo.',
   'voice.title': 'Hlasový rozhovor',
+  'voice.assistantName': 'Asistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Neodoslané: {words}',
   'voice.lead':
       'Asistent počúva, odpovedá nahlas a znova počúva. Čo zaznie, zostane v chate ako text; zvuk sa neukladá.',
   'voice.ways': 'Ako hovoriť',
