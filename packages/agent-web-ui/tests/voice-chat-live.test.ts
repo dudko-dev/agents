@@ -13,7 +13,12 @@ import { ANSWER, chatOf, turn, until } from './helpers/voice-chat.ts'
 type Chat = Awaited<ReturnType<typeof chatOf>>
 type Over = Omit<Partial<VoiceChatOptions>, 'chat' | 'transport'>
 
-const liveChat = async (c: Chat, over: Over = {}, instructions?: string) => {
+const liveChat = async (
+  c: Chat,
+  over: Over = {},
+  instructions?: string,
+  thinkingLevel?: 'minimal' | 'low',
+) => {
   const clock = fakeClock()
   const live = fakeLive(clock)
   const voice = createVoiceChat({
@@ -25,6 +30,7 @@ const liveChat = async (c: Chat, over: Over = {}, instructions?: string) => {
       WebSocket: live.WebSocket,
       createAudio: live.createAudio,
       ...(instructions ? { instructions } : {}),
+      ...(thinkingLevel ? { thinkingLevel } : {}),
     },
     now: clock.now,
     setTimer: clock.setTimer,
@@ -74,7 +80,7 @@ const liveChat = async (c: Chat, over: Over = {}, instructions?: string) => {
   }
 }
 
-test('the model is told to report only what happened, and gets four functions', async () => {
+test('the model is told to report only what happened, and what it may call', async () => {
   const c = await chatOf()
   const h = await liveChat(c, {}, 'Call me Sam.')
   const { setup } = h.socket()
@@ -83,7 +89,11 @@ test('the model is told to report only what happened, and gets four functions', 
   assert.ok(text.endsWith('Call me Sam.'))
   assert.deepEqual(
     setup.tools[0].functionDeclarations.map((f: any) => [f.name, f.behavior, !!f.parameters]),
-    ['request', 'status', 'stop', 'autopilot_off'].map((name) => [name, 'NON_BLOCKING', false]),
+    ['request', 'status', 'stop', 'autopilot_off', 'not_for_me'].map((name) => [
+      name,
+      'NON_BLOCKING',
+      false,
+    ]),
   )
   h.voice.dispose()
   c.chat.dispose()
@@ -420,6 +430,167 @@ test('lanes: a request refused because another chat is answered keeps what was s
   assert.equal(h.result('c1')!.state, 'failed')
   assert.deepEqual(c.said(), ['user: mail Bob'])
   c.kit.release()
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+// ── one of those talking, not an executor of what it hears ──
+
+/** What the model was answered, as it went over the wire. */
+const responses = (h: Awaited<ReturnType<typeof liveChat>>) =>
+  h.socket().messages.flatMap((m) => m.toolResponse?.functionResponses ?? []) as any[]
+
+const setupOf = (h: Awaited<ReturnType<typeof liveChat>>) => {
+  const { setup } = h.socket()
+  return {
+    text: setup.systemInstruction.parts[0].text as string,
+    functions: setup.tools[0].functionDeclarations as any[],
+  }
+}
+
+test('addressed: the model is told it takes part in a talk, and by which name', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c, { assistantName: 'Nova' })
+  const { text, functions } = setupOf(h)
+  assert.match(text, /You are the voice of an app's assistant\. Your name is "Nova"/)
+  assert.match(text, /Act and speak only when you are spoken to/)
+  assert.match(text, /needs no name/)
+  assert.match(text, /call not_for_me and say nothing/)
+  assert.match(functions.find((f) => f.name === 'request').description, /call not_for_me/)
+  assert.match(functions.find((f) => f.name === 'not_for_me').description, /say nothing/)
+  assert.equal(h.voice.getSnapshot().assistantName, 'Nova')
+  h.voice.dispose()
+
+  const plain = await liveChat(c)
+  assert.match(setupOf(plain).text, /You are the voice of an app's assistant\. You do not/)
+  assert.equal(setupOf(plain).text.includes('Your name is'), false)
+  assert.equal('assistantName' in plain.voice.getSnapshot(), false)
+  plain.voice.dispose()
+
+  const all = await liveChat(c, { listenFor: 'everything' })
+  assert.equal(setupOf(all).text.includes('not_for_me'), false)
+  assert.equal(
+    setupOf(all).functions.some((f) => f.name === 'not_for_me'),
+    false,
+  )
+  assert.equal(setupOf(all).text.includes('spoken to'), false)
+  all.voice.dispose()
+  c.chat.dispose()
+})
+
+test('addressed: another name is the next connection’s', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c, { assistantName: 'Nova' })
+  h.voice.setAssistantName('Вега')
+  assert.equal(h.voice.getSnapshot().assistantName, 'Вега')
+  h.voice.stop()
+  await h.voice.start()
+  const { setup } = h.live.sockets.at(-1)!
+  assert.match(setup.systemInstruction.parts[0].text, /Your name is "Вега"/)
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('not_for_me is answered silently: nothing runs, nothing is said or kept', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('what time is it')
+  await h.answer('Noon.')
+  await h.ask('and now the news, write it down')
+  // Against its instructions it says something too: no answer to keep.
+  h.socket().speak('Okay.', 300)
+  h.socket().call('n1', 'not_for_me')
+  h.socket().done()
+  await h.flush(400)
+  await h.flush(2000)
+  assert.deepEqual(
+    responses(h).map((r) => [r.id, r.name, r.scheduling]),
+    [['n1', 'not_for_me', 'SILENT']],
+  )
+  assert.equal(h.voice.getSnapshot().overheard?.text, 'and now the news, write it down')
+  await until(() => c.said().length === 2, 'the exchange before')
+  assert.deepEqual(c.said(), ['user: what time is it', 'assistant: Noon.'])
+  h.voice.stop()
+  await h.flush()
+  assert.equal(h.voice.getSnapshot().overheard, undefined)
+  assert.equal(c.said().length, 2)
+  assert.equal((await c.remembered()).join('\n').includes('the news'), false)
+  assert.deepEqual(c.kit.ran, [])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('not_for_me of a model that thinks gets no answer: Google takes no scheduling from it', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c, {}, undefined, 'low')
+  await h.ask('the news at nine')
+  await h.call('n1', 'not_for_me')
+  assert.deepEqual(responses(h), [])
+  assert.equal(h.voice.getSnapshot().overheard?.text, 'the news at nine')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('words the model did nothing with are not sent with later ones, nor kept', async () => {
+  for (const listenFor of ['addressed', 'everything'] as const) {
+    const c = await chatOf()
+    const h = await liveChat(c, { listenFor })
+    await h.ask('blah blah')
+    await h.flush(9000)
+    await h.ask('write the notes')
+    await h.call('c1', 'request')
+    await until(() => h.result('c1') !== undefined, 'the result')
+    assert.equal(
+      c.said()[0],
+      listenFor === 'addressed' ? 'user: write the notes' : 'user: blah blah write the notes',
+    )
+    await h.ask('mumble')
+    h.voice.stop()
+    await h.flush()
+    assert.equal(c.said().includes('user: mumble'), listenFor === 'everything', listenFor)
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
+test('a bare “stop” is taken at once, before the model calls anything', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  c.kit.hold()
+  await h.ask('write the notes')
+  await h.call('c1', 'request')
+  await until(() => c.kit.ran.length === 1, 'the tool')
+  await h.ask('stop')
+  await h.flush()
+  await until(() => !c.chat.getSnapshot().isRunning, 'stopped')
+  assert.ok(c.said().includes('user: stop'))
+  // What the model then asks for is told what came of it.
+  await h.call('c2', 'stop')
+  await until(() => h.result('c2') !== undefined, 'the outcome')
+  assert.equal(h.result('c2')!.state, 'stopped')
+  c.kit.release()
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('what was overheard goes to the agent on the person’s press, and its answer is said', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('write the notes')
+  await h.call('n1', 'not_for_me')
+  const { id } = h.voice.getSnapshot().overheard!
+  assert.equal(h.voice.sendOverheard('another'), false)
+  assert.equal(h.voice.sendOverheard(id), true)
+  assert.equal(h.voice.getSnapshot().overheard, undefined)
+  assert.equal(h.voice.sendOverheard(id), false, 'once')
+  await until(() => !c.chat.getSnapshot().isRunning, 'the run')
+  await h.flush()
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  assert.deepEqual(c.said(), ['user: write the notes', `assistant: ${ANSWER}`])
+  // Said by a reader of its own, word for word.
+  await until(() => h.live.sockets.length === 2, 'the reader')
+  await h.flush()
+  assert.match(JSON.stringify(h.live.sockets[1].messages), /It is done\. Anything else\?/)
   h.voice.dispose()
   c.chat.dispose()
 })
