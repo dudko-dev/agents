@@ -118,14 +118,21 @@ one chosen later reaches it too) and the page it was asked about.
   way (`MessagePendingRefusal`: a follow-up a host's gate holds): `run` then resolves null.
 - `value.chats` names the chats that are not shown: `working`, `waiting` (an approval or a question
   waits there), `unseen` (a new answer, until the app is closed) or `failed`.
-- `stop()` stops the chat shown, `stopAll()` every chat, `stopSession(id)` one;
-  `forgetSession(id)` also drops the agent's memory of it.
+- `stop()` stops the chat shown, `stopAll()` every chat, `stopHiddenChats()` every chat but the
+  one shown, `stopSession(id)` one; `forgetSession(id)` also drops the agent's memory of it.
 - `AgentChat` opens any chat in its list, marks the ones above, keeps each chat's draft,
-  attachments, place and run time, saves the hidden ones, asks before it deletes a chat that is
+  attachments, place and run time (without a `history` there is no list, and one box keeps its
+  text across a new chat), saves the hidden ones, asks before it deletes a chat that is
   answering, and says in the composer why a message cannot go. Leaving a chat stops reading
   aloud, dictation and a recording; the words heard and the recording stay with that chat.
 - The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
   controller, in memory only, and saved when one is mounted with a history again.
+- From outside the widget (`AgentChatActions`, given to `AgentChat.actions`): `save()` writes
+  what is not saved yet, of every chat, before an app quits; `freeze()` stops all writes while a
+  host restores or erases the stored chats, and returns what takes that back; `hiddenDrafts`
+  says that something typed or attached waits in a chat that is not shown.
+- A host's own command that sends a message is `SlashCommand(startsRun: true)`: it is refused
+  as a message is, and its text stays in the box.
 - A host with a composer or a list of its own has the same parts: `AgentComposer(chat:, drafts:,
   runStartedAt:, lastRunMs:, refusalOf:)` with a `ComposerDrafts`, `ChatHistoryList(marks:)`,
   `MessageList(place:, onPlace:)`, and `followHiddenChats` to save hidden chats.

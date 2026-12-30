@@ -521,11 +521,12 @@ class AgentComposerState extends State<AgentComposer> {
   // to that one's draft.
   String? get _chat => widget.drafts == null ? null : widget.chat;
 
-  bool _shows(String? chat) => chat == _chat;
+  // Without drafts there is one box, and everything is its.
+  bool _shows(String? chat) => widget.drafts == null || chat == _chat;
 
   _ChatDraft? _draftOf(String? chat) => chat == null ? null : widget.drafts?._of(chat);
 
-  bool get _adding => _addingIn.contains(_chat);
+  bool get _adding => widget.drafts == null ? _addingIn.isNotEmpty : _addingIn.contains(_chat);
 
   /// What is in the box, put away as [chat]'s.
   void _keep(ComposerDrafts? drafts, String chat) {
@@ -775,7 +776,9 @@ class AgentComposerState extends State<AgentComposer> {
     }
     _syncDropAndPaste();
     final before = oldWidget.drafts == null ? null : oldWidget.chat;
-    if (before != null && before != _chat) {
+    if (widget.drafts == null) {
+      // One box from here on: what is in it stays.
+    } else if (before != null && before != _chat) {
       _turn(oldWidget.drafts, before);
     } else if (before == null && _chat != null) {
       // (One box until now: what is in it stays as this chat's.)
@@ -1468,7 +1471,7 @@ class AgentComposerState extends State<AgentComposer> {
     if (!mounted) return;
     if (files.isEmpty) {
       // (Another chat by now: its box is not the one pasted into.)
-      if (_chat != chat) return;
+      if (!_shows(chat)) return;
       final at = _focus.context;
       if (at != null) {
         Actions.maybeInvoke(at, const PasteTextIntent(SelectionChangedCause.keyboard));

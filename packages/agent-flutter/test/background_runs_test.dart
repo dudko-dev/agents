@@ -1251,6 +1251,28 @@ void main() {
       expect(followed.told, hasLength(count), reason: 'told nothing after it unsubscribed');
     });
 
+    test('stopHiddenChats tells at once what a chat had, and the one shown goes on', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()));
+      final a = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      final b = _ask(c, 'b');
+      await _until(() => model.writing('b'), 'the answer of b');
+      final followed = _Follower(c);
+      model.push('a', 'so far');
+      await _breathe();
+      expect(followed.views['a']!.messages.last.content, isNot(contains('so far')), reason: 'held');
+      c.stopHiddenChats();
+      // Before it returns: a host may let its history go right after.
+      expect(followed.views['a']!.messages.last.content, contains('so far'));
+      await a;
+      expect(followed.views['a']!.isRunning, isFalse);
+      expect(model.writing('b'), isTrue);
+      expect(c.value.isRunning, isTrue);
+      model.end('b');
+      await b;
+    });
+
     test('a follower that joins late does not make another hear an old view', () async {
       final model = TaggedModel(streamed: true);
       final c = await _chats(_config(model, HeldNotes()));
