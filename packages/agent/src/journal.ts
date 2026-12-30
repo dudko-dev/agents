@@ -1589,6 +1589,8 @@ export interface IJournalQuestion {
   recorded?: ToolApprovalAnswer
   // In `answers`.
   given?: ToolApprovalAnswer
+  // The card the question was put with (`card` of the question), on an earlier attempt.
+  card?: string
   // Parked on an earlier attempt and not answered: parks again, nobody is asked.
   pending: boolean
   record: (answer: { approved: boolean; reason?: string; remember?: boolean }) => Promise<void>
@@ -1605,6 +1607,8 @@ export const journalQuestion = (what: {
   toolName: string
   input: unknown
   skill?: unknown
+  // Not part of what the question is known by: it differs between attempts.
+  card?: string
 }): IJournalQuestion | { refusal: string } => {
   const scope = runContext.getStore()?.journal
   if (!scope) {
@@ -1637,8 +1641,11 @@ export const journalQuestion = (what: {
     parent: ref.parent,
     hash,
   }
+  // The card it was first put with: an answer that comes later is to that one.
+  const card = last ? last.card : what.card
   return {
     id,
+    ...(last?.card !== undefined ? { card: last.card } : {}),
     ...(last?.kind === 'answer' ? { recorded: last.answer } : {}),
     ...(given !== undefined ? { given } : {}),
     pending: last?.kind === 'pending' || s.pendingIds.has(id),
@@ -1652,6 +1659,7 @@ export const journalQuestion = (what: {
         kind: 'answer',
         at: Date.now(),
         itemId: id,
+        ...(card !== undefined ? { card } : {}),
         answer: {
           approved: answer.approved,
           ...(typeof answer.reason === 'string' ? { reason: answer.reason } : {}),
@@ -1675,6 +1683,7 @@ export const journalQuestion = (what: {
         kind: 'pending',
         at: Date.now(),
         item,
+        ...(card !== undefined ? { card } : {}),
       })
       holdItem(scope, item, position)
     },

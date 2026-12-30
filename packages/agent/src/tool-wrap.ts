@@ -119,8 +119,8 @@ export const wrapTool = (
   const before = async (
     input: unknown,
     options: ToolExecutionOptions<unknown>,
-    asked?: { ask: boolean; summary?: string },
-    approvedByPerson?: () => void,
+    asked?: { ask: boolean; summary?: string; shown?: string },
+    approvedByPerson?: (earlier?: { card: string | undefined }) => void,
   ) => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
@@ -133,6 +133,7 @@ export const wrapTool = (
         ...(asked?.summary ? { summarize: () => asked.summary } : summarize ? { summarize } : {}),
         ...(asked?.ask ? { everyTime: true } : {}),
         ...(approvedByPerson ? { approvedByPerson } : {}),
+        ...(asked?.shown !== undefined ? { card: asked.shown } : {}),
       })
     } catch (err) {
       release()
@@ -267,14 +268,18 @@ export const wrapTool = (
               return asked.answer
             }
             let byPerson = false
-            const shown = asked?.shown
+            let shown = asked?.shown
             await before(
               input,
               options,
               asked,
               preflight
-                ? () => {
+                ? (earlier) => {
                     byPerson = true
+                    // A yes given to an earlier card holds for that one only.
+                    if (earlier) {
+                      shown = earlier.card
+                    }
                   }
                 : undefined,
             )

@@ -272,8 +272,13 @@ const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission
 }
 
 export interface IApprovalGateOptions {
-  /** Called when a person was asked about this call and said yes. */
-  approvedByPerson?: () => void
+  /**
+   * Called when a person was asked about this call and said yes. `earlier`: the answer is to a
+   * question put on an earlier attempt, with the card that one had (none: it had none).
+   */
+  approvedByPerson?: (earlier?: { card: string | undefined }) => void
+  // What the tool's preflight showed on this call's card: kept with a question that parks.
+  card?: string
   readOnly: boolean
   builtIn?: boolean
   // The tool runs code (isCodeExecutionTool): asked while the run acts on an MCP server's skill.
@@ -495,7 +500,12 @@ export const createApprovalController = (
     // record already - answered, or parked on - from an earlier attempt.
     const { q, refusal } =
       decision.permission === 'ask'
-        ? questionOf({ kind: 'tool', toolName: name, input })
+        ? questionOf({
+            kind: 'tool',
+            toolName: name,
+            input,
+            ...(opts.card !== undefined ? { card: opts.card } : {}),
+          })
         : { q: undefined, refusal: '' }
     const id = q?.id ?? randomUUID()
     const deny = (reason: string, automatic: boolean): never => {
@@ -655,7 +665,8 @@ export const createApprovalController = (
     if (!d.approved) {
       throw new ToolDeniedError(d.reason)
     }
-    opts.approvedByPerson?.()
+    // From the journal or the resume's answers: to the card of then, not to what is shown now.
+    opts.approvedByPerson?.(known !== undefined ? { card: q?.card } : undefined)
   }
 
   const mcpSkillGrants = createMcpSkillGrants()
