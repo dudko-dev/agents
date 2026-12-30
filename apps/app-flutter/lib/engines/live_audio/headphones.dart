@@ -1,4 +1,4 @@
-// Android: whether headphones of any kind are there. `record` lists microphones only, and most
+// What MainActivity.kt tells. Android: whether headphones of any kind are there. `record` lists microphones only, and most
 // headphones have none.
 
 import 'package:flutter/services.dart';
@@ -13,5 +13,16 @@ Future<bool> headphonesConnected() async {
     return true;
   } on MissingPluginException {
     return true;
+  }
+}
+
+/// Android's API level (31 is Android 12); null when it cannot be told.
+Future<int?> androidApiLevel() async {
+  try {
+    return await headphonesChannel.invokeMethod<int>('apiLevel');
+  } on PlatformException {
+    return null;
+  } on MissingPluginException {
+    return null;
   }
 }

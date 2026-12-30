@@ -26,7 +26,10 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show pcmToWav;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:record/record.dart';
+
+import 'live_audio/headphones.dart';
 
 /// 16 kHz mono: what speech-to-text models take, at a third of a CD's rate.
 const recordSampleRate = 16000;
@@ -61,11 +64,21 @@ class _PluginRecorder implements PcmRecorder {
 /// `createRecordingRecognizer(capture:)`): one per recording.
 AudioCaptureLike pluginAudioCapture() => PluginAudioCapture(_PluginRecorder());
 
+/// Whether a voice message is recorded by the microphone of a connected Bluetooth headset: not
+/// before Android 12. There it takes MODIFY_AUDIO_SETTINGS, which the app has for a voice
+/// conversation only (live_audio/microphone_record.dart), and puts the headset into a call.
+Future<bool> recordsFromHeadset({TargetPlatform? platform}) async =>
+    kIsWeb ||
+    (platform ?? defaultTargetPlatform) != TargetPlatform.android ||
+    (await androidApiLevel() ?? 31) >= 31;
+
 /// One recording through [PcmRecorder]: the permission asked in [start], the PCM kept in memory
 /// until [stop] hands it back as WAV, the recorder released whichever way it ends.
 class PluginAudioCapture implements AudioCaptureLike {
-  PluginAudioCapture(this._recorder);
+  PluginAudioCapture(this._recorder, {Future<bool> Function()? headsetMicrophone})
+    : _headset = headsetMicrophone ?? recordsFromHeadset;
   final PcmRecorder _recorder;
+  final Future<bool> Function() _headset;
   final _chunks = BytesBuilder(copy: false);
   StreamSubscription<Uint8List>? _sub;
   Completer<void>? _drained;
@@ -83,16 +96,15 @@ class PluginAudioCapture implements AudioCaptureLike {
     if (!await _recorder.isEncoderSupported(AudioEncoder.pcm16bits)) {
       throw MicError('unsupported');
     }
+    final headset = await _headset();
     final Stream<Uint8List> stream;
     try {
       stream = await _recorder.startStream(
-        const RecordConfig(
+        RecordConfig(
           encoder: AudioEncoder.pcm16bits,
           sampleRate: recordSampleRate,
           numChannels: 1,
-          // A Bluetooth headset is not put into a call for a voice message. The permission for it
-          // is a voice conversation's (live_audio/microphone_record.dart).
-          androidConfig: AndroidRecordConfig(manageBluetooth: false),
+          androidConfig: AndroidRecordConfig(manageBluetooth: headset),
         ),
       );
     } catch (err) {

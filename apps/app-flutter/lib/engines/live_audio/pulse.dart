@@ -1,7 +1,7 @@
 // Linux: `parecord` and `pacat`, the programs of PulseAudio (PipeWire has them too; the voice
 // message needs the same package). Both streams ask for the filter "echo-cancel": PulseAudio's
-// module-filter-apply, on by default, then puts its WebRTC canceller between them. PipeWire does not
-// know the property, so there nothing cancels the echo.
+// module-filter-heuristics and module-filter-apply, on by default, then put its WebRTC canceller
+// between them. PipeWire does not know the property, so there nothing cancels the echo.
 //
 // The microphone is not `record`'s here: that plugin cannot pass the property on.
 
@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MicError;
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'device_audio.dart';
 import 'pcm_player.dart';
@@ -24,10 +25,19 @@ typedef RunProgram = Future<String?> Function(String executable, List<String> ar
 Future<Process> _start(String executable, List<String> arguments) =>
     Process.start(executable, arguments);
 
-Future<String?> _run(String executable, List<String> arguments) async {
+/// Killed when it takes longer than two seconds.
+@visibleForTesting
+Future<String?> runProgram(String executable, List<String> arguments) async {
   try {
-    final result = await Process.run(executable, arguments).timeout(const Duration(seconds: 2));
-    return result.exitCode == 0 ? '${result.stdout}' : null;
+    final process = await Process.start(executable, arguments);
+    unawaited(process.stderr.drain<void>().catchError((Object _) {}));
+    final late = Timer(const Duration(seconds: 2), () => process.kill(ProcessSignal.sigkill));
+    try {
+      final out = await process.stdout.transform(systemEncoding.decoder).join();
+      return await process.exitCode == 0 ? out : null;
+    } finally {
+      late.cancel();
+    }
   } catch (_) {
     return null;
   }
@@ -45,7 +55,7 @@ List<String> pulseArguments({required int rate, required int latencyMs}) => [
 ];
 
 class PulseMicrophone implements LiveMicrophone {
-  PulseMicrophone({this.launch = _start, this.run = _run});
+  PulseMicrophone({this.launch = _start, this.run = runProgram});
   final StartProgram launch;
   final RunProgram run;
 
@@ -61,7 +71,10 @@ class PulseMicrophone implements LiveMicrophone {
   @override
   Future<Stream<Uint8List>> start() async {
     final modules = await run('pactl', ['list', 'short', 'modules']);
-    cancelsEcho = modules?.contains('module-filter-apply') ?? false;
+    cancelsEcho = [
+      'module-filter-heuristics',
+      'module-filter-apply',
+    ].every((name) => modules?.contains(name) ?? false);
     if (_closed) throw StateError('The microphone was closed');
     final Process process;
     try {
@@ -98,6 +111,9 @@ class PulsePlayer implements PcmPlayer {
   Process? _process;
   final _waiting = <Int16List>[];
   Object? _failed;
+
+  /// How much was heard when the program ended by itself: it stays that, and the session ends.
+  double? _stoppedAt;
   int _turn = 0;
   bool _given = false;
   bool _closed = false;
@@ -128,6 +144,7 @@ class PulsePlayer implements PcmPlayer {
         process.exitCode.then((code) {
           if (_process != process) return;
           _process = null;
+          _stoppedAt = _clock.playedMs();
           _failed = StateError('The loudspeaker was lost (pacat ended with $code)');
         }),
       );
@@ -156,7 +173,7 @@ class PulsePlayer implements PcmPlayer {
   void revive() {}
 
   @override
-  double playedMs() => _clock.playedMs();
+  double playedMs() => _stoppedAt ?? _clock.playedMs();
 
   @override
   void silence() {
@@ -167,6 +184,7 @@ class PulsePlayer implements PcmPlayer {
 
   void _stop() {
     _given = false;
+    _stoppedAt = null;
     _clock.reset();
     _waiting.clear();
     final process = _process;

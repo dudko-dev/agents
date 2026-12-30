@@ -1233,6 +1233,16 @@ unchanged, and `record_darwin` ships its own privacy manifest with no required-r
 app's `PrivacyInfo.xcprivacy` gains nothing: the app writes no file of it). Store builds
 (`STORE=true`) record the same way: the audio goes to a provider only after its consent.
 
+What the platforms need for it (already in this app):
+
+- Android, `AndroidManifest.xml`: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`
+  and, in `<queries>`, `<intent><action android:name="android.speech.RecognitionService"/></intent>`.
+- iOS and macOS, `Info.plist`: `NSMicrophoneUsageDescription` and
+  `NSSpeechRecognitionUsageDescription` (without them the system ends the app at the first tap).
+  iOS's also has `NSLocalNetworkUsageDescription` (an MCP or agent server on the local network)
+  and `NSPhotoLibraryUsageDescription` (the picker of pictures).
+- macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
+
 ### The sound of a voice conversation
 
 `lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
@@ -1249,7 +1259,7 @@ only, so what the agent says goes to each system's own player for raw samples:
 | Android    | `record_android`, the source and mode of a call | the system (`AcousticEchoCanceler`)                | AAudio by `dart:ffi`; Android 8.0 or newer        |
 | iOS, macOS | `record_darwin`                                 | Apple's voice processing                           | Audio Queue Services by `dart:ffi`                |
 | Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
-| Linux      | `parecord`                                      | PulseAudio (`module-filter-apply`); PipeWire: none | `pacat` (`pulseaudio-utils`, as for the recorder) |
+| Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
 
 - **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
   the microphone would hear the agent and stop it: there what is heard while the agent sounds is
@@ -1261,21 +1271,12 @@ only, so what the agent says goes to each system's own player for raw samples:
 - Android: the sound stays in headphones that are there when the conversation starts, and comes from
   the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
   conversation on: until then it stays on the loudspeaker.
-  `MODIFY_AUDIO_SETTINGS` is for that and for the mode of a call; it is
-  granted with the app.
+  `MODIFY_AUDIO_SETTINGS` (`AndroidManifest.xml`) is for that and for the mode of a call; it is
+  granted with the app. A voice message is recorded by a Bluetooth headset from Android 12 on; before
+  it that would take this permission, and the recorder does not use it.
 - iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
   for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
 - A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
-
-What the platforms need for it (already in this app):
-
-- Android, `AndroidManifest.xml`: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`
-  and, in `<queries>`, `<intent><action android:name="android.speech.RecognitionService"/></intent>`.
-- iOS and macOS, `Info.plist`: `NSMicrophoneUsageDescription` and
-  `NSSpeechRecognitionUsageDescription` (without them the system ends the app at the first tap).
-  iOS's also has `NSLocalNetworkUsageDescription` (an MCP or agent server on the local network)
-  and `NSPhotoLibraryUsageDescription` (the picker of pictures).
-- macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
 
 ## Voice
 

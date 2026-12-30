@@ -198,6 +198,20 @@ void main() {
       expect(rig.player.log, ['open', 'close']);
     });
 
+    test('guard: closed by who hears it: the rest of the same sound is not handed on', () async {
+      final rig = Rig();
+      var pieces = 0;
+      await rig.audio.open(
+        onAudio: (_) {
+          pieces++;
+          rig.audio.close();
+        },
+        onLost: rig.lost.add,
+      );
+      rig.hear(List.filled(1920, 1));
+      expect(pieces, 1);
+    });
+
     test('guard: lost once, when its stream ends or fails', () async {
       for (final end in [
         (Rig r) => unawaited(r.microphone.sound.close()),
@@ -380,6 +394,29 @@ void main() {
       expect(recorder.config!.androidConfig.speakerphone, isFalse);
     });
 
+    test('guard: closed while headphones are looked for: it is never started', () async {
+      final recorder = FakeRecorder();
+      final looking = Completer<bool>();
+      final microphone = RecordMicrophone(
+        platform: TargetPlatform.android,
+        recorder: () => recorder,
+        headphones: () => looking.future,
+      );
+      await microphone.prepare();
+      final starting = microphone.start();
+      microphone.close();
+      looking.complete(false);
+      await expectLater(starting, throwsStateError);
+      expect(recorder.config, isNull);
+    });
+
+    test('iOS: the loudspeaker, not the earpiece', () {
+      expect(
+        liveRecordConfig(speakerphone: false).iosConfig.categoryOptions,
+        contains(IosAudioCategoryOption.defaultToSpeaker),
+      );
+    });
+
     test('guard: Windows cancels no echo, and says so', () {
       expect(
         RecordMicrophone(platform: TargetPlatform.windows, recorder: FakeRecorder.new).cancelsEcho,
@@ -422,9 +459,11 @@ void main() {
   });
 
   group('PulseAudio', () {
-    test('both streams ask for the canceller; it is there with module-filter-apply only', () async {
+    test('both streams ask for the canceller; it is there with both modules only', () async {
       for (final (modules, cancels) in [
-        ('7\tmodule-filter-apply\t\t\n', true),
+        ('6\tmodule-filter-heuristics\t\t\n7\tmodule-filter-apply\t\t\n', true),
+        ('7\tmodule-filter-apply\t\t\n', false),
+        ('6\tmodule-filter-heuristics\t\t\n', false),
         ('1\tlibpipewire-module-rt\t\t\n', false),
         ('2\tmodule-null-sink\t\t\n', false),
         (null, false),
@@ -502,6 +541,71 @@ void main() {
       launching.complete(process);
       await opening;
       expect(process.signals, [ProcessSignal.sigkill]);
+    });
+
+    test('guard: closed while pactl runs: parecord is not started', () async {
+      final asking = Completer<String?>();
+      final microphone = PulseMicrophone(
+        launch: (_, _) => fail('started'),
+        run: (_, _) => asking.future,
+      );
+      final starting = microphone.start();
+      microphone.close();
+      asking.complete(null);
+      await expectLater(starting, throwsStateError);
+    });
+
+    test('guard: a program that hangs is killed after two seconds', () async {
+      final clock = Stopwatch()..start();
+      expect(await runProgram('sleep', ['30']), isNull);
+      expect(clock.elapsedMilliseconds, inInclusiveRange(1500, 10000));
+      expect(await runProgram('echo', ['yes']), 'yes\n');
+      expect(await runProgram('false', const []), isNull);
+      expect(await runProgram('no-such-program-here', const []), isNull);
+    }, skip: Platform.isLinux ? false : 'Linux only');
+
+    test('guard: cut twice before pacat is there: one stays, without the old sound', () async {
+      final launched = <Completer<Process>>[];
+      final player = PulsePlayer(start: (_, _) => (launched..add(Completer())).last.future);
+      final opening = player.open();
+      launched.single.complete(FakeProcess('pacat', const []));
+      await opening;
+      player
+        ..play(Int16List.fromList([1]))
+        ..silence()
+        ..play(Int16List.fromList([2]))
+        ..silence()
+        ..play(Int16List.fromList([3]));
+      final (late, kept) = (FakeProcess('pacat', const []), FakeProcess('pacat', const []));
+      launched[2].complete(kept);
+      await settled();
+      launched[1].complete(late);
+      await settled();
+      expect(late.signals, [ProcessSignal.sigkill]);
+      expect(late.written, isEmpty);
+      expect(kept.signals, isEmpty);
+      expect(kept.written, [3, 0]);
+      player.close();
+    });
+
+    test('guard: pacat that ends in the middle of an answer: no more counts as heard', () async {
+      final process = FakeProcess('pacat', const []);
+      var first = true;
+      var now = 0.0;
+      final player = PulsePlayer(
+        start: (e, a) async => first ? process : FakeProcess(e, a),
+        now: () => now,
+      );
+      await player.open();
+      player.play(Int16List(24000 * 10));
+      now = 1080;
+      process.end(1);
+      await settled();
+      now = 9000;
+      expect(player.playedMs(), 1000);
+      first = false;
+      player.silence();
+      expect(player.playedMs(), 0);
     });
 
     test('pacat that ends by itself: the next piece fails', () async {
