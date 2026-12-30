@@ -8,9 +8,7 @@
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
-- **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
-
-### :bug: Fixes
+- The placeholder of the search in the side panels ends with an ellipsis in a narrow panel instead of being cut
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
 - **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)
 - A file deep in the folders keeps its name readable
