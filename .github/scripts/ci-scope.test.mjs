@@ -111,6 +111,38 @@ test('the level: an ordinary pull request is light', () => {
     assert.equal(levelOf({ event }), 'full', event)
 })
 
+test('the level: a draft has the gate only, whatever its branch or labels', () => {
+  for (const run of [{}, { headRef: 'batch/a' }, { labels: ['full-ci'] }])
+    assert.equal(levelOf({ event: 'pull_request', draft: true, ...run }), 'draft')
+  // Only a pull request can be a draft.
+  for (const event of ['merge_group', 'push', 'workflow_dispatch'])
+    assert.equal(levelOf({ event, draft: true }), 'full', event)
+  for (const files of [
+    ['packages/agent-rust/src/lib.rs'],
+    ['apps/app-flutter/lib/main.dart', 'apps/app/src/main.tsx'],
+    ['README.md'],
+    ['.github/workflows/ci.yml'],
+    ['.github/workflows/flutter-platforms.yml', 'pnpm-lock.yaml'],
+  ]) {
+    const ready = planOf({ event: 'pull_request', headRef: 'fix/a', files })
+    const draft = planOf({ event: 'pull_request', headRef: 'fix/a', files, draft: true })
+    const gates = ready.jobs.filter((id) => GATES.includes(id))
+    assert.deepEqual(draft, { ...ready, level: 'draft', jobs: gates, flutter: [] }, files.join())
+    assert.ok(gates.length > 0 && gates.length < ready.jobs.length, files.join())
+  }
+})
+
+test('guard: a draft gets no "CI result" and no CodeQL; ready for review, it gets both', () => {
+  const ci = workflow('ci.yml')
+  assert.match(ci, /^ {4}types: \[.*\bready_for_review\b.*\]$/m)
+  assert.match(ci, /^ {10}DRAFT: \$\{\{ github\.event\.pull_request\.draft == true \}\}$/m)
+  const result = ci.slice(ci.indexOf('\n  result:\n'))
+  assert.match(result, /if: >-\n +always\(\) && github\.event\.pull_request\.draft != true &&\n/)
+  const codeql = workflow('codeql.yml')
+  assert.match(codeql, /^ {4}types: \[.*\bready_for_review\b.*\]$/m)
+  assert.match(codeql, /^ {2}scope:\n.*\n {4}if: github\.event\.pull_request\.draft != true\n/m)
+})
+
 const light = (...files) => planOf({ event: 'pull_request', headRef: 'fix/a', files })
 const batch = (...files) => planOf({ event: 'pull_request', headRef: 'batch/a', files })
 const full = (...files) => planOf({ event: 'merge_group', files })
@@ -152,7 +184,10 @@ test('light: the gate, and the suites of what was touched', () => {
   // web suite; at the full level every platform it has native code for.
   const plugin = 'packages/agent-flutter-tts/windows/dudko_tts_plugin.cpp'
   assert.deepEqual(light(plugin).flutter, ['app'])
-  assert.deepEqual(sorted(light(plugin).jobs), sorted(['gate-js', 'gate-dart', 'flutter', 'checks-site']))
+  assert.deepEqual(
+    sorted(light(plugin).jobs),
+    sorted(['gate-js', 'gate-dart', 'flutter', 'checks-site']),
+  )
   assert.ok(batch(plugin).jobs.includes('flutter-platforms'))
   assert.ok(!batch(plugin).jobs.includes('e2e'))
 })
@@ -338,8 +373,14 @@ test('the command line, as the workflow calls it', () => {
   assert.equal(
     plan,
     'level=light\njobs=["gate-js","gate-rust","rust"]\nchecks=affected\ngates=affected\n' +
-      'node=["22","26"]\nflutter=[]\n',
+      'node=["22","26"]\nflutter=[]\nmacos=false\n',
   )
+  const draft = execFileSync(process.execPath, [SCRIPT, 'plan'], {
+    input: 'packages/agent-rust/src/lib.rs\n',
+    env: { EVENT: 'pull_request', HEAD_REF: 'fix/a', LABELS: '["full-ci"]', DRAFT: 'true' },
+    encoding: 'utf8',
+  })
+  assert.match(draft, /^level=draft\njobs=\["gate-js","gate-rust"\]\n/)
   // `toJSON` of the labels of an event that is no pull request.
   const push = execFileSync(process.execPath, [SCRIPT, 'plan'], {
     input: '',
@@ -413,7 +454,7 @@ test('guard: ci.yml has the jobs of the plan, each held to it, and "CI result" n
     sorted(needs.match(/[\w-]+(?=\n)/g)),
     sorted(Object.keys(jobs).filter((id) => id !== 'result' && !stops.includes(id))),
   )
-  assert.match(jobs.result, /^ {4}if: >-\n {6}always\(\) &&\n/m)
+  assert.match(jobs.result, /^ {4}if: >-\n {6}always\(\) && /m)
   // The name a branch rule requires. Plain text: a cancelled job shows an expression as written.
   assert.match(jobs.result, /^ {4}name: CI result$/m)
   for (const id of planned) assert.ok(jobs[id].includes(inPlan(id)), id)
@@ -484,6 +525,48 @@ test('guard: the called workflows run for a pull request only when ci.yml calls 
     if (/os: macos|macos-latest/.test(text) && /^ {6}matrix:/m.test(text))
       assert.doesNotMatch(text, /^ {6}fail-fast: (?!false)/m, name)
   }
+})
+
+test("iOS and macOS: for what is Apple's own; the rest meets them at night", () => {
+  const macos = (...files) => planOf({ event: 'pull_request', headRef: 'batch/a', files }).macos
+  for (const file of [
+    'apps/app-flutter/ios/Runner/AppDelegate.swift',
+    'apps/app-flutter/macos/Runner/AppDelegate.swift',
+    'packages/agent-flutter-tts/darwin/dudko_agent_flutter_tts/Package.swift',
+    'apps/app-flutter/pubspec.lock',
+    'packages/agent-flutter/pubspec.yaml',
+    'apps/app-flutter/flutter-sdk.json',
+    'packages/agent-dart-sqlite/hook/build.dart',
+    'packages/agent-dart-quickjs/third_party/quickjs-ng/quickjs.c',
+    'apps/app-flutter/tool/ort_apple.sh',
+    'apps/app-flutter/integration_test/macos_menu_test.dart',
+    '.github/workflows/flutter-platforms.yml',
+  ])
+    assert.equal(macos('apps/app-flutter/lib/main.dart', file), true, file)
+  assert.equal(macos('apps/app-flutter/lib/main.dart'), false)
+  assert.equal(macos('apps/app-flutter/lib/app/mac_menu.dart', 'README.md'), false)
+  assert.equal(macos(), true, 'nothing known about the change')
+})
+
+test('guard: iOS and macOS builds are one switch away from every run, and never lost', () => {
+  const text = workflow('flutter-platforms.yml')
+  const { build, apple } = jobsOf(text)
+  assert.doesNotMatch(build, /macos-latest/)
+  assert.deepEqual(apple.match(/platform: \w+/g), ['platform: ios', 'platform: macos'])
+  assert.ok(
+    apple.includes(
+      "    if: >-\n      vars.MACOS_CHECKS == 'always' || inputs.macos ||\n" +
+        `      contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)\n`,
+    ),
+  )
+  // The same steps for all of them, written once.
+  assert.ok(build.includes('    steps: &steps\n') && apple.includes('    steps: *steps\n'))
+  assert.match(text, /^ {2}schedule:\n {4}- cron: '\d+ \d+ \* \* \*'$/m)
+  assert.ok(
+    jobsOf(workflow('ci.yml'))['flutter-platforms'].includes(
+      "    with:\n      macos: ${{ needs.changes.outputs.macos == 'true' }}\n",
+    ),
+  )
 })
 
 test('guard: a superseded run of a pull request is cancelled in every workflow', () => {
