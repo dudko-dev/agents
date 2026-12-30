@@ -146,6 +146,7 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
     body: FormData | undefined,
     signal: AbortSignal,
   ): Promise<Record<string, unknown>> => {
+    signal.throwIfAborted()
     try {
       const { fetch } = deps
       const response = await fetch(`https://${host}${path}`, {

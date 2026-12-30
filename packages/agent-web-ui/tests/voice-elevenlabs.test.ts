@@ -431,6 +431,26 @@ test('a recognition that failed before its end leaves no timer', async () => {
   assert.equal(t.clock.pending(), 0)
 })
 
+test('guard: a credential that comes after the cancel uploads nothing', async () => {
+  let give!: (credential: { apiKey: string }) => void
+  let requests = 0
+  const t = setup({
+    credentials: () => new Promise((resolve) => (give = resolve)),
+    fetch: async () => {
+      requests++
+      return new Response('{}')
+    },
+  })
+  const controller = new AbortController()
+  const { signal } = controller
+  const cancelled = assert.rejects(t.speech.transcribe(recorded('a'), { lang: '', signal }), /mine/)
+  controller.abort(new Error('mine'))
+  await cancelled
+  give({ apiKey: t.labs.apiKey })
+  await settled()
+  assert.equal(requests, 0)
+})
+
 test('an upload that is given up is ended, not only forgotten', async () => {
   const signals: AbortSignal[] = []
   const t = setup({
