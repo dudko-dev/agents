@@ -21,15 +21,16 @@
   `ExecutorPromptContext`, `ReplannerPromptContext`, `SynthesizerPromptContext` and
   `llm::tool_loop::ToolLoopOptions` gain `updates_shared`, `prompts::render_user_messages` takes a
   second argument (`shared`), and `QueuedMessage` can no longer be built outside the crate.
-- A message sent to a graph's run is no longer lost with the graph editor's call. In the Orchestrator
-  mode it was marked delivered, and the wave over, before the editor was asked: a stop during that
-  call or its approval, a call that failed, or a node of the wave that parked the run lost it. Now
-  the message stays queued until the editor decided; the decision and the snapshot come first, then
-  `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks again at the
-  next wave (after two failures in a row a message alone does not make the editor asked), and a
-  checkpoint of the running graph keeps the messages still waiting (`orchestrator.queued`), so that a
-  run resumed after a crash queues them again. With `Message` out of `revise_on`, or no edits left, its `at`
-  is `final`, not `step`. `steer_nodes: Some(true)` takes messages as before.
+- A message sent to a graph's run is no longer lost with the graph editor's call. In the
+  Orchestrator mode it was marked delivered, and the wave over, before the editor was asked: a stop
+  during that call or its approval, a call that failed, or a node of the wave that parked the run
+  lost it. Now the message stays queued until the editor decided; the decision and the snapshot come
+  first, then `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks
+  again at the next wave (after two failures in a row a message alone does not make the editor
+  asked), and a checkpoint of the running graph keeps the messages still waiting
+  (`orchestrator.queued`), so that a run resumed after a crash queues them again. With `Message` out
+  of `revise_on`, or no edits left, its `at` is `final`, not `step`. `steer_nodes: Some(true)` takes
+  messages as before.
 - A graph's node that parks the run (a deferred result, a question or an approval answered from
   outside) is no longer recorded as a finished visit with an empty answer: after the resume its model
   goes on with the answer. A host's in-process subagent as a node's worker can park too.
