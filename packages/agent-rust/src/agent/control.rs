@@ -5,6 +5,7 @@
 //! short. `control.stop_subagent(id)` stops ONE running helper: its delegation fails with a
 //! message the parent model can route around, and the run carries on.
 
+use super::journal::JournalTold;
 use crate::events::AgentEvent;
 use crate::tools::wrap::Emit;
 use serde::Serialize;
@@ -17,6 +18,12 @@ pub struct QueuedMessage {
     pub text: String,
     /// The page context sent with it, as given (the run cleans it against its config).
     pub context: Option<crate::page_context::PageContext>,
+    /// The nodes of the graph that read it while it waits here for the wave's boundary
+    /// ([`NodeSteer`]).
+    pub(crate) told: Vec<String>,
+    /// Tools that change something, called with success by such a node after it read this: the
+    /// node and their names.
+    pub(crate) acted: Vec<(String, Vec<String>)>,
 }
 
 /// One running subagent, as the host sees it.
@@ -72,6 +79,59 @@ pub fn create_run_control() -> RunControl {
     RunControl::default()
 }
 
+/// What the person has sent and one visit of a node was not told yet, each message once; and a
+/// note on the messages it read of each tool it then called that changed something, for the graph
+/// editor (`steerOf`).
+pub(crate) struct NodeSteer {
+    control: RunControl,
+    node: String,
+    /// The ids of the messages it was told.
+    told: Mutex<Vec<String>>,
+}
+
+impl NodeSteer {
+    pub(crate) fn new(control: RunControl, node: &str) -> Self {
+        NodeSteer {
+            control,
+            node: node.to_string(),
+            told: Mutex::default(),
+        }
+    }
+
+    /// The messages it was not told yet, left in the run's queue.
+    pub(crate) fn take(&self) -> Vec<JournalTold> {
+        let mut told = self.told.lock().unwrap();
+        let fresh = self.control.peek_as(&self.node, &told);
+        told.extend(fresh.iter().map(|m| m.id.clone()));
+        fresh
+            .into_iter()
+            .map(|m| JournalTold {
+                id: m.id,
+                text: m.text,
+            })
+            .collect()
+    }
+
+    /// It called `tool`, which changed something.
+    pub(crate) fn acted(&self, tool: &str) {
+        let told = self.told.lock().unwrap();
+        let mut s = self.control.0.lock().unwrap();
+        for m in s.queue.iter_mut().filter(|m| told.contains(&m.id)) {
+            let at = match m.acted.iter().position(|(n, _)| *n == self.node) {
+                Some(at) => at,
+                None => {
+                    m.acted.push((self.node.clone(), vec![]));
+                    m.acted.len() - 1
+                }
+            };
+            let by = &mut m.acted[at].1;
+            if !by.iter().any(|t| t == tool) {
+                by.push(tool.to_string());
+            }
+        }
+    }
+}
+
 /// Takes a helper off its control's list when dropped.
 pub(crate) struct Registered(RunControl, String);
 
@@ -112,6 +172,8 @@ impl RunControl {
                 id: format!("msg-{}", s.seq),
                 text: clean.to_string(),
                 context,
+                told: vec![],
+                acted: vec![],
             };
             s.queue.push(message.clone());
             (s.emit.clone(), message)
@@ -126,7 +188,8 @@ impl RunControl {
         true
     }
 
-    /// Messages sent and not yet delivered.
+    /// Messages sent and not yet delivered. Once the run is over: the ones it never got to show
+    /// a model, a graph's node included (the same list as `RunResult::undelivered`).
     pub fn pending(&self) -> Vec<String> {
         let s = self.0.lock().unwrap();
         s.queue.iter().map(|m| m.text.clone()).collect()
@@ -181,9 +244,11 @@ impl RunControl {
         }
     }
 
-    /// The run is over: whatever is still queued is returned.
+    /// The run is over: whatever is still queued is returned. One that a node read is not
+    /// undelivered, though the run ended before its wave did.
     pub(crate) fn detach(&self) -> Vec<String> {
         let mut s = self.0.lock().unwrap();
+        s.queue.retain(|m| m.told.is_empty());
         s.emit = None;
         s.ended = true;
         s.children.clear();
@@ -193,6 +258,19 @@ impl RunControl {
     /// Take every queued message, oldest first.
     pub(crate) fn drain(&self) -> Vec<QueuedMessage> {
         std::mem::take(&mut self.0.lock().unwrap().queue)
+    }
+
+    /// The messages still queued, left in the queue: what a node at work is told.
+    fn peek_as(&self, node: &str, seen: &[String]) -> Vec<QueuedMessage> {
+        let mut s = self.0.lock().unwrap();
+        let mut fresh = vec![];
+        for m in s.queue.iter_mut().filter(|m| !seen.contains(&m.id)) {
+            if !m.told.iter().any(|n| n == node) {
+                m.told.push(node.to_string());
+            }
+            fresh.push(m.clone());
+        }
+        fresh
     }
 
     /// A subagent started under this run; dropping what is returned unregisters it.

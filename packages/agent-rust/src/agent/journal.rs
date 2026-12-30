@@ -118,6 +118,17 @@ pub struct JournalModelEntry {
     pub response: JournalResponse,
     /// What the call cost when it ran. A replay is not charged again.
     pub usage: Usage,
+    /// A graph's node (`orchestrator.steer_nodes`): the messages of the person it was told just
+    /// before this call, which are in its request. A resume tells it the same ones there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<Vec<JournalTold>>,
+}
+
+/// A message of the person a graph's node was told (`JournalModelEntry::told`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalTold {
+    pub id: String,
+    pub text: String,
 }
 
 /// The error a recorded tool call failed with, as the model read it.
@@ -807,6 +818,9 @@ struct State {
     /// A call of the current round is pending: the run parks at the end of the round.
     pending_round: bool,
     parked: bool,
+    /// The messages the node was told since its last recorded call: they go on record with the
+    /// next one.
+    told: Vec<JournalTold>,
     /// What the model is shown of a tool result, by tool-call id (`{type, value}`): the
     /// recorded one of a replayed call, or the one just recorded - so a tool's own
     /// `to_model_output` is not asked again (the Node core's `outputs`).
@@ -1323,6 +1337,59 @@ impl JournalScope {
         Ok(())
     }
 
+    /// The record of this scope's own next model call: the first one after the last, while the
+    /// record is still followed.
+    fn next_recorded(&self) -> Option<&JournalModelEntry> {
+        let last = {
+            let s = self.state.lock().unwrap();
+            if s.live {
+                return None;
+            }
+            s.last.as_ref().map(|l| format!("{}{}", l.base, l.n))
+        }?;
+        let own = |p: &str| {
+            p.strip_prefix(&self.prefix)
+                .is_some_and(|own| !own.contains('/') && own.matches('.').count() == 1)
+        };
+        self.session
+            .by_position
+            .iter()
+            .filter(|(p, _)| own(p) && compare_journal_positions(p, &last).is_gt())
+            .filter_map(|(p, v)| {
+                let newest = v.iter().rev().find_map(|e| match e {
+                    JournalEntry::Model(m) => Some(m),
+                    _ => None,
+                })?;
+                Some((p, newest))
+            })
+            .min_by(|(a, _), (b, _)| compare_journal_positions(a, b))
+            .map(|(_, m)| m)
+    }
+
+    /// The messages a graph's node is told before its next model call. While its record is
+    /// followed: the ones on record there, and no other - with another one, or without one of
+    /// them, the request is not the recorded one, and a write already made would be made again.
+    /// Past the record: `live`'s. Either way they go on record with the call when it is made: its
+    /// request may differ from the recorded one for another reason (other settings).
+    pub(crate) fn tell(&self, live: impl FnOnce() -> Vec<JournalTold>) -> Vec<JournalTold> {
+        let told = match self.next_recorded() {
+            Some(next) => next.told.clone().unwrap_or_default(),
+            None => live(),
+        };
+        self.state.lock().unwrap().told.extend(told.iter().cloned());
+        told
+    }
+
+    /// Whether a node of this scope was told anything on an earlier attempt: its prompts are then
+    /// worded as they were, whatever this attempt's `steer_nodes` says.
+    pub(crate) fn was_told(&self) -> bool {
+        self.session.by_position.iter().any(|(p, v)| {
+            p.starts_with(&self.prefix)
+                && v.iter()
+                    .any(|e| matches!(e, JournalEntry::Model(m) if m.told.is_some()))
+        })
+    }
+
     fn begin_model_call(
         &self,
         stage: &'static str,
@@ -1424,6 +1491,10 @@ impl JournalScope {
 
     fn replayed(&self, at: &ModelCallAt, entry: &JournalModelEntry) {
         self.session.st.lock().unwrap().replayed.add(&entry.usage);
+        if !at.inside {
+            // On record already, with this very call.
+            self.state.lock().unwrap().told.clear();
+        }
         let ids: Vec<String> = entry
             .response
             .content
@@ -1453,6 +1524,9 @@ impl JournalScope {
             call: call.to_string(),
             response: record_of(response),
             usage: response.usage,
+            told: (!at.inside)
+                .then(|| std::mem::take(&mut self.state.lock().unwrap().told))
+                .filter(|told| !told.is_empty()),
         };
         let id = entry.id.clone();
         s.append(JournalEntry::Model(entry)).await?;
@@ -2049,6 +2123,131 @@ mod tests {
             while stream.next().await.is_some() {}
             assert_eq!(replay.scope.after_replay(), Some(then), "{text}");
         }
+    }
+
+    // ── what a graph's node was told ────────────────────────────────────────────────────────
+
+    fn ask(text: &str) -> CallOptions {
+        CallOptions {
+            messages: vec![ModelMessage::user(text)],
+            ..Default::default()
+        }
+    }
+
+    fn say(text: &str) -> Vec<JournalTold> {
+        vec![JournalTold {
+            id: format!("id-{text}"),
+            text: text.to_string(),
+        }]
+    }
+
+    fn kept(journal: &Arc<Journal>) -> Vec<JournalEntry> {
+        understood(journal.kept.entries("run")).0
+    }
+
+    fn told_of(entry: &JournalEntry) -> Option<Vec<JournalTold>> {
+        match entry {
+            JournalEntry::Model(m) => m.told.clone(),
+            _ => panic!("not a model call"),
+        }
+    }
+
+    /// A run of the journal, with everything on record or as if nothing was.
+    fn attempt(journal: &Arc<Journal>, n: u32, resumed: bool) -> JournaledModel {
+        JournaledModel {
+            scope: Arc::new(JournalScope::new(
+                journal.clone(),
+                "run",
+                n,
+                if resumed { kept(journal) } else { vec![] },
+                CancellationToken::new(),
+            )),
+            ..journaled(journal)
+        }
+    }
+
+    /// The same run's model as a tool of the first reply calls it.
+    fn in_a_tool(model: &JournaledModel, replay: bool) -> JournaledModel {
+        JournaledModel {
+            inner: model.inner.clone(),
+            stage: "executor",
+            scope: model.scope.clone(),
+            inside: Some(CallRef::new("0.0.t0".into(), String::new(), replay)),
+        }
+    }
+
+    #[tokio::test]
+    async fn guard_what_was_told_is_read_at_the_nodes_own_next_call_only() {
+        let journal = Arc::new(Journal::default());
+        let live = attempt(&journal, 1, false);
+        live.do_generate(ask("a")).await.unwrap();
+        in_a_tool(&live, false).do_generate(ask("t")).await.unwrap();
+        // A run inside the tool.
+        let nested = |model: &JournaledModel| JournaledModel {
+            scope: Arc::new(JournalScope::nested(
+                &JournalCall {
+                    scope: model.scope.clone(),
+                    call: CallRef::new("0.0.t0".into(), String::new(), true),
+                },
+                CancellationToken::new(),
+            )),
+            ..journaled(&journal)
+        };
+        nested(&live).do_generate(ask("c")).await.unwrap();
+        assert_eq!(live.scope.tell(|| say("x")), say("x"));
+        live.do_generate(ask("b")).await.unwrap();
+
+        let again = attempt(&journal, 2, true);
+        again.do_generate(ask("a")).await.unwrap();
+        assert_eq!(again.scope.tell(Vec::new), say("x"));
+        // The run inside the tool is past its own record: what follows is another run's.
+        let inner = nested(&again);
+        inner.do_generate(ask("c")).await.unwrap();
+        assert_eq!(inner.scope.tell(|| say("y")), say("y"));
+    }
+
+    #[tokio::test]
+    async fn guard_what_was_told_last_at_a_place_is_what_is_told_again() {
+        let journal = Arc::new(Journal::default());
+        for (n, first, told) in [(1, "a", "x"), (2, "other", "y")] {
+            let live = attempt(&journal, n, false);
+            live.do_generate(ask(first)).await.unwrap();
+            live.scope.tell(|| say(told));
+            live.do_generate(ask("b")).await.unwrap();
+        }
+        let again = attempt(&journal, 3, true);
+        again.do_generate(ask("other")).await.unwrap();
+        assert_eq!(again.scope.tell(Vec::new), say("y"));
+    }
+
+    #[tokio::test]
+    async fn guard_what_was_told_goes_on_record_with_the_nodes_own_call() {
+        let journal = Arc::new(Journal::default());
+        let live = attempt(&journal, 1, false);
+        live.do_generate(ask("a")).await.unwrap();
+        live.scope.tell(|| say("x"));
+        in_a_tool(&live, false).do_generate(ask("t")).await.unwrap();
+        live.do_generate(ask("b")).await.unwrap();
+        let told: Vec<_> = kept(&journal).iter().map(told_of).collect();
+        assert_eq!(told, [None, None, Some(say("x"))]);
+
+        // Read from the record, then asked in another request: on record again, with that one.
+        let again = attempt(&journal, 2, true);
+        again.do_generate(ask("a")).await.unwrap();
+        again.scope.tell(Vec::new);
+        in_a_tool(&again, true).do_generate(ask("t")).await.unwrap();
+        assert_eq!(kept(&journal).len(), 3, "a replayed call inside the tool");
+        again.do_generate(ask("b, changed")).await.unwrap();
+        assert_eq!(told_of(&kept(&journal)[3]), Some(say("x")));
+
+        // Answered from the record: not told again with the first call past it.
+        let more = attempt(&journal, 3, true);
+        more.do_generate(ask("a")).await.unwrap();
+        more.scope.tell(Vec::new);
+        more.do_generate(ask("b")).await.unwrap();
+        more.do_generate(ask("c")).await.unwrap();
+        assert_eq!(kept(&journal).len(), 5);
+        assert_eq!(told_of(&kept(&journal)[4]), None);
     }
 
     #[tokio::test]

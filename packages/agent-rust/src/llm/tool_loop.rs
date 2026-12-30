@@ -27,6 +27,9 @@ use tokio_util::sync::CancellationToken;
 pub trait ToolLoopObserver: Send {
     fn text_delta(&mut self, _delta: &str) {}
     fn reasoning_delta(&mut self, _delta: &str) {}
+    /// The id of the call that `tool_call` or `tool_result` tells next: the model's own, the same
+    /// for a call and its result. Not said in the prompted tool mode, where a call has none.
+    fn tool_call_id(&mut self, _call_id: &str) {}
     fn tool_call(&mut self, _name: &str, _input: &Value) {}
     fn tool_result(&mut self, _name: &str, _output: &Value, _ok: bool) {}
     /// A call of a round has ended, with the input as it is shown. Unlike `tool_result`, which
@@ -70,6 +73,9 @@ pub struct ToolLoopOptions<'a> {
     pub should_stop: Option<&'a (dyn Fn(&Usage) -> bool + Send + Sync)>,
     /// Messages the user sent since the last round.
     pub take_updates: Option<&'a (dyn Fn() -> Vec<String> + Send + Sync)>,
+    /// Those messages went to other nodes of a graph and its editor too (`orchestrator.steer_nodes`):
+    /// the model is told so.
+    pub updates_shared: bool,
     /// Cap on what the model reads of one tool result, in characters (0 = none).
     pub max_tool_output_chars: usize,
     /// Files sent with the first message (a run's attachments).
@@ -117,6 +123,7 @@ impl<'a> ToolLoopOptions<'a> {
             timeout_ms: None,
             should_stop: None,
             take_updates: None,
+            updates_shared: false,
             max_tool_output_chars: 0,
             attachments: vec![],
             clear_tool_results: None,
@@ -263,7 +270,10 @@ async fn run_native(
         if round > 1
             && let Some(said) = o.take_updates.map(|f| f()).filter(|s| !s.is_empty())
         {
-            messages.push(ModelMessage::user(render_user_messages(&said)));
+            messages.push(ModelMessage::user(render_user_messages(
+                &said,
+                o.updates_shared,
+            )));
         }
         let active = active_of(&o);
         let offered: Vec<ToolSpec> = o
@@ -365,6 +375,7 @@ async fn run_native(
                 }
             };
             let shown = shown_input(&o, &c.tool_name, &input).await;
+            observer.tool_call_id(&c.tool_call_id);
             observer.tool_call(&c.tool_name, &shown);
             parsed.push(Parsed {
                 call: c,
@@ -425,6 +436,7 @@ async fn run_native(
                     (message, false, shown)
                 }
             };
+            observer.tool_call_id(&p.call.tool_call_id);
             observer.tool_result(&p.call.tool_name, &output, ok);
             out.tool_calls.push(ToolCall {
                 name: p.call.tool_name.clone(),
@@ -537,7 +549,12 @@ fn show_pictures(
     sent
 }
 
-fn tool_results_prompt(results: &[ToolCall], new_tools: &str, said: &[String]) -> String {
+fn tool_results_prompt(
+    results: &[ToolCall],
+    new_tools: &str,
+    said: &[String],
+    shared: bool,
+) -> String {
     let lines: Vec<String> = results
         .iter()
         .map(|r| {
@@ -557,7 +574,7 @@ fn tool_results_prompt(results: &[ToolCall], new_tools: &str, said: &[String]) -
         ));
     }
     if !said.is_empty() {
-        out.push_str(&format!("\n{}\n", render_user_messages(said)));
+        out.push_str(&format!("\n{}\n", render_user_messages(said, shared)));
     }
     out.push_str(
         "\nContinue THIS step using the results above. Reply with a single JSON object, nothing else:\n\
@@ -669,7 +686,10 @@ async fn run_prompted(
             content: vec![ContentPart::Text(result.text)],
         });
         messages.push(ModelMessage::user(tool_results_prompt(
-            &results, &new_tools, &said,
+            &results,
+            &new_tools,
+            &said,
+            o.updates_shared,
         )));
     }
     if !out.text.is_empty() {

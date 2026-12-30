@@ -33,6 +33,7 @@ permissions:
 # apt's sources, and `playwright install --with-deps` failed with "Unable to locate package
 # fonts-…" (exit 100) before any test ran. Move to a newer image on purpose, once Playwright's
 # dependencies install there.
+# .github/actions/playwright installs a browser: its system packages come from a cache.
 # Every apt step first drops the runner's packages.microsoft.com source: nothing here installs
 # from it, and when it answers 403 ("no longer signed") `apt-get update` failed the job before
 # any test ran.
@@ -273,7 +274,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       # Builds the libraries and the demo first, then runs the flows only a real browser covers.
       # A third of the suite per job (Playwright's --shard): what test:e2e builds first, then the
       # shard. The suite itself stays serial (workers: 1): its tests share a port and a browser profile.
@@ -312,7 +315,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-element exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-element'
       # <dd-agent-chat> on plain HTML pages served by the test itself (an import map, the
       # element's browser build, the core's): no demo, no bundler, no React on the page.
       - run: pnpm nx run @dudko.dev/agent-web-element:test:e2e
@@ -355,7 +360,9 @@ jobs:
       # The full Chromium build: an extension loads only in the new headless mode (the headless
       # shell cannot), `channel: 'chromium'` in e2e/extension.ts.
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter chrome exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: 'chrome'
       # The storage move's tests (e2e/move.spec.ts) write their profile with the release people
       # have, published without the switch (chrome-v1.5.0), and move it with this tree's build.
       - name: Build the released extension
@@ -406,7 +413,9 @@ jobs:
       - name: Install ripgrep and xvfb
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y ripgrep xvfb
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter dudko-agent exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: 'dudko-agent'
       # The unit tests again with ripgrep present (the Checks job may skip the ones that need it).
       - run: pnpm nx run-many -t build test -p vscode --skip-nx-cache
       # The webview page in Chromium: the chat, the bridge, the host's side on a scripted model.
@@ -451,7 +460,9 @@ jobs:
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter site exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: 'site'
       # The site's support chat on the built site under its own headers (nx builds the site
       # first): the button, the lazy load, the phone sheet; the support Worker and Turnstile are
       # routes in the test - nothing leaves the runner. And the site's own pages: the header, the
@@ -492,7 +503,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter studio exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: 'studio'
       # Pipeline Studio, built, under the site's CSP for /studio/*, against examples/pipelines
       # under `wrangler dev` with a scripted model (local only: no account, nothing deployed).
       - run: pnpm nx run studio:test:e2e
@@ -529,7 +542,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-angular exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-angular'
       # injectAgent in a tiny Angular app the test serves itself (JIT, zone-less, the built dist).
       - run: pnpm nx run @dudko.dev/agent-web-angular:test:e2e
       - name: Upload traces on failure
@@ -565,7 +580,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-svelte exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-svelte'
       # A Svelte 5 and a Svelte 4 component, compiled at test time, on a page served by the test.
       - run: pnpm nx run @dudko.dev/agent-web-svelte:test:e2e
       - name: Upload traces on failure
@@ -605,7 +622,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       # The app (/app/) over its built dist, as it is deployed (with the storage switch): every
       # provider answered by a scripted route, the service worker, installability and the
       # languages. Same Playwright, same Chromium.
@@ -647,7 +666,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       # Without the switch (`APP_STORAGE_SWITCH=off`; a host's build is checked by its own tests):
       # nothing of it is in the build, and the app's suite has one test about such a build.
       - run: pnpm nx run app:build
@@ -720,7 +741,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install the browser
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps ${{ matrix.browser }}
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-store-indexeddb'
+          browser: ${{ matrix.browser }}
       - run: pnpm nx run @dudko.dev/agent-store-indexeddb:build:pages
       - name: The store's move
         run: pnpm --filter @dudko.dev/agent-store-indexeddb run test:e2e move
@@ -782,7 +806,9 @@ jobs:
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       # The same suite against the built site served with apps/site/public/_headers: the app as
       # deployed, under its Content-Security-Policy; any violation fails the test that caused it.
       - run: pnpm nx build site
@@ -906,7 +932,9 @@ jobs:
           sdk: 3.14.3
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test dart:test-wasm -p agent-store-indexeddb-dart --parallel=1
       # At the light level a failed job stops the run; a full run shows every failure.
       - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
@@ -941,7 +969,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-store-indexeddb'
       - run: pnpm --filter @dudko.dev/agent-store-indexeddb run schema:check
       - run: pnpm nx run @dudko.dev/agent-store-indexeddb:test:e2e
       # At the light level a failed job stops the run; a full run shows every failure.
@@ -1052,7 +1082,7 @@ jobs:
     permissions:
       contents: read
       actions: write # the last step only
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
@@ -1089,7 +1119,9 @@ jobs:
       # jobs have it): a tab of the previous release open and writing, tabs of this one moving it.
       - name: Install Chromium
         if: matrix.part != 'app'
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: '@dudko.dev/agent-web-react'
       - if: matrix.part != 'app'
         run: pnpm nx run agent-flutter:flutter:test-tabs
       - if: matrix.part != 'package'

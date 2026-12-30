@@ -599,8 +599,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     } else {
       if (!s.isReady) return yield answered(text, words.notReady)
       void chat.run(text).catch(() => {})
-      // Refused at once: the chat shows why.
-      if (!chat.getSnapshot().isRunning) return yield fixed(words.failed)
+      // Refused at once (too many chats answer at once, say): what was said stays in the chat.
+      if (!chat.getSnapshot().isRunning) return yield answered(text, words.failed)
     }
     yield* follow(t, signal)
   }
@@ -693,7 +693,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const message = chat.getSnapshot().messages.find((m) => m.id === id)
       if (message?.pending) continue
       t.cuts.delete(id)
-      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd())
+      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd(), t.sessionId)
     }
   }
 
@@ -854,11 +854,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         }
         const before = s.messages.length
         void chat.run(said).catch(() => {})
-        if (!chat.getSnapshot().isRunning)
+        if (!chat.getSnapshot().isRunning) {
+          chat.record({ user: said }, t.sessionId)
           return reply({
             state: 'failed',
             error: chat.getSnapshot().error ?? 'The task could not be started.',
           })
+        }
         if (await runOver(t, signal)) reply(outcomeOf(before))
         return
       }

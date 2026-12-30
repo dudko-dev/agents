@@ -100,6 +100,8 @@ pub(crate) struct RunCtx {
     pub reasoning: Arc<Mutex<HashSet<Stage>>>,
     /// What the user said while the run was going (`RunControl::send`), oldest first.
     pub user_updates: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
+    /// A node of a graph: its `user_updates` went to the other nodes at work and the editor too.
+    pub updates_shared: bool,
     /// Takes the messages queued since the last round of a step's tool loop (delivered `round`).
     pub take_round_updates: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
     /// This run's attachments, checked and ready for a model's message.

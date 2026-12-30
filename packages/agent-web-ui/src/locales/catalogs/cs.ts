@@ -267,6 +267,15 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Karta, ve které asistent na tomto chatu pracoval, se zavřela dřív, než skončil.',
   sessionBusyTab: 'Čeká se, až druhá karta tento chat dokončí…',
   sessionBusyRun: 'Čeká se, až skončí druhá odpověď v tomto chatu…',
+  tooManyChatsAnswering: {
+    one: 'Asistent odpovídá v {count} chatu. Počkejte, až skončí, nebo ho zastavte.',
+    few: 'Asistent odpovídá ve {count} chatech. Počkejte, až v některém skončí, nebo některý zastavte.',
+    many: 'Asistent odpovídá v {count} chatu. Počkejte, až v některém skončí, nebo některý zastavte.',
+    other:
+      'Asistent odpovídá v {count} chatech. Počkejte, až v některém skončí, nebo některý zastavte.',
+  },
+  deviceModelBusy:
+    'Model v tomto zařízení odpovídá v jiném chatu. Počkejte, až skončí, nebo ho zastavte.',
   fromAnotherTab: 'z jiné karty',
   failed: 'selhalo',
   toolUnfinished: 'nedokončeno',

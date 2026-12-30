@@ -325,6 +325,8 @@ const pendingQuestionsOf = (
       allowOther: q.allowOther,
     }))
 
+const NO_CHATS: AgentControllerSnapshot['chats'] = Object.freeze({})
+
 const snapshotOf = (
   state: AgentUiState,
   sessionId: string,
@@ -348,6 +350,8 @@ const snapshotOf = (
     thinkingLevels: thinking.levels,
     sessionId,
     restoring,
+    // Leaving a chat only closes its stream (the server goes on): nothing is followed here.
+    chats: NO_CHATS,
   })
 
 /** One action of the turn in view, kept so the turn can be folded again without an old copy. */
@@ -1104,7 +1108,11 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       return disposed
     },
     run,
+    // The server says what it refuses; one chat at a time is followed here.
+    runRefusal: () => undefined,
+    followHiddenChats: () => () => {},
     stop,
+    stopAll: stop,
     stopRemote: () => {},
     send,
     previewPageContext: () => pageContexts.preview(),

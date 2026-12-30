@@ -1,7 +1,11 @@
 # dudko_agent_flutter_tts
 
-Read a text aloud with the device's own voices: the Flutter plugin of the app "AI Agent by
-dudko.dev". It links no speech engine and ships no voice.
+Read a text aloud with the device's own voices. A Flutter plugin with a small API: it links no
+speech engine and ships no voice. The app "AI Agent by dudko.dev" reads its answers with it.
+
+```bash
+flutter pub add dudko_agent_flutter_tts
+```
 
 | Platform   | What reads                                                |
 | ---------- | --------------------------------------------------------- |
