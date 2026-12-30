@@ -57,7 +57,7 @@ export interface OwnWords {
   take: (pointer: unknown, task?: string) => TakenWords | RefusedWords
   /** All of the latest words, once, if they came after that `mark`: an answer to a question. */
   answer: (mark: number) => { text: string; given: () => void } | undefined
-  /** What the latest words are, or ''. */
+  /** What the latest words are, or '': an answer to a question is none ("stop" may be an option). */
   latest: () => string
   /** The latest words asked for something that is not a stop. */
   used: () => void
@@ -83,6 +83,8 @@ interface Said {
   starts: number[]
   closed: boolean
   used: boolean
+  /** They answered a question. */
+  answer?: boolean
   /** The model was told once to use the words that were said. */
   told?: boolean
   claims: Claim[]
@@ -319,12 +321,16 @@ export const createOwnWords = (
       return {
         text: s.text,
         given: () => {
+          s.answer = true
           const words = new Set(wordsOf(s.text).keys())
           s.claims.push({ words, task: '', start: true, pointer: '' })
         },
       }
     },
-    latest: () => last()?.text ?? '',
+    latest() {
+      const s = last()
+      return s && !s.answer ? s.text : ''
+    },
     used() {
       const s = last()
       if (s) s.used = true

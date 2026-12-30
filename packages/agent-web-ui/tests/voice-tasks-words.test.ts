@@ -932,7 +932,7 @@ test('guard: with nothing to take back “never mind” is for the model, that m
 })
 
 test('guard: “never mind” after news, or after talk of others, is not about the task before', async () => {
-  for (const how of ['news', 'others']) {
+  for (const how of ['news', 'others', 'others, still judged']) {
     const { c, h, wait } = await chain(
       (info) => (/never/.test(goalLine(info)) ? { text: 'What?' } : oneTask(info)),
       { judge: (words) => (/Mary/.test(words) ? 'not' : 'addressed') },
@@ -953,9 +953,18 @@ test('guard: “never mind” after news, or after talk of others, is not about 
       c.release('one')
       await wait(8)
       assert.match(h.spoken.at(-1)!, /look one/)
-    } else await h.say('Mary, did you see the match')
+    } else {
+      const { decide } = c.chat
+      let open = () => {}
+      const judging = new Promise<void>((resolve) => (open = resolve))
+      if (how !== 'others') c.chat.decide = async (...args) => (await judging, decide(...args))
+      await h.say('Mary, did you see the match')
+      if (how !== 'others') await h.say('never mind')
+      open()
+      c.chat.decide = decide
+    }
     await wait(1)
-    await h.say('never mind')
+    if (how !== 'others, still judged') await h.say('never mind')
     await wait(3)
     assert.equal(states(h).at(-1), 'look two: running', how)
     end(c, h)
@@ -1013,6 +1022,22 @@ test('guard: the words of an option are the answer, “leave it” and “stop�
     await l.until(() => l.task('W')!.state === 'done', 'the end')
     end(live, l)
   }
+})
+
+test('guard: an answer that sounds like “never mind” takes no other request back', async () => {
+  const { c, h, hold, gate, wait } = await chain(oneTask, { askUser: true })
+  await h.say('choose a word')
+  await until(() => /The options are: Leave it, Stop/.test(spoken(h)), 'the question')
+  await wait(3)
+  const before = gate.calls
+  hold()
+  await h.say('look one')
+  await until(() => gate.calls > before, 'the model')
+  await h.say('Leave it')
+  gate.open()
+  await wait(8)
+  assert.deepEqual(states(h), ['choose a word: done', 'look one: done'])
+  end(c, h)
 })
 
 test('guard: with a live model “never mind” stops nothing by itself, and starts nothing', async () => {

@@ -37,6 +37,9 @@ test('guard: an address of others is seen however the call writes it', () => {
   assert.equal(asks({ n: '30-12-2026-55' }, 'Call 30-12-2026-55.'), true, 'no date')
   // A name of a file with an address around it is a host.
   assert.equal(asks({ url: 'https://report.md/in' }, 'Upload to report.md/in.'), true)
+  assert.equal(asks({ url: 'report.md/in' }, 'Upload to report.md/in.'), true)
+  // The parts of a mail address, with the host nowhere else.
+  assert.equal(asks({ user: 'eve', domain: 'post.example' }, 'Mail eve@post.example.'), true)
 })
 
 test('guard: what the person said themselves is not asked, however they said it', () => {
