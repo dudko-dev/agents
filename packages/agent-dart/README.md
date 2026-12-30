@@ -224,6 +224,13 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   fails, it plans. Event `triage.decided`. `agent.chooseMode(input:, history:, sessionId:,
   signal:)` asks the same question alone, for a host that runs the stages itself (`ModeChoice`:
   `mode`, `planning`, `reason`, `by`, `usage`, `events`).
+- **One closed question, outside a run**: `agent.decide(ClosedQuestion(question:, options:, context:),
+  signal:, timeoutMs:, sessionId:, onEvent:)` answers one of the options' ids, or null when there is
+  no clear answer; it never throws. For a host that has to judge something before it acts (were
+  these words meant for the assistant?). The decision model first, else the light tier or the
+  planner's model. `context` is data: say what is quoted in it, never put it into `question`.
+  Nothing is read from or written to memory; the cost is in `usage` / `sessionUsage` (event `usage`,
+  phase `app`).
 - **Tool search** (`toolSelectionStrategy: 'search'`, or `'auto'` above `toolSearchThreshold` (40)
   tools or a quarter of the window): the executor starts with `find_tools` (keyword search over the
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the

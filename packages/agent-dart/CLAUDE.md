@@ -95,7 +95,8 @@ Dart port differs").
   `subagentIsolateWorker` on the VM, a refusal on the web).
 - `lib/src/decision.dart` (the judge: threshold, options, timeout), `decision_logprobs.dart`,
   `decision_provider.dart` (the spec, the three Decisions APIs over HTTP, the guarded post - a
-  security boundary), `agent/triage.dart` (`planning: 'auto'`), `tools/search.dart` (`find_tools`).
+  security boundary), `agent/triage.dart` (`planning: 'auto'`),
+  `agent/decide.dart` (`Agent.decide`: a port of `agent/decide.ts`, `test/decide_test.dart`), `tools/search.dart` (`find_tools`).
 - `lib/src/pipeline/` — `engine` (the definition, `validatePipeline`, the non-backtracking
   `matches` matcher, the wave scheduler `runPipelineGraph`; deterministic, no clock or timers -
   the TypeScript engine's rules), `pipeline` (`createPipeline`, the route call, `checkNode`,
