@@ -690,7 +690,7 @@ const voice = createVoiceSession({
 | --- | --- | --- |
 | `credentials` | - | gives `{ apiKey }` or `{ token }`. Called for every connection: the first and each reconnection |
 | `lang` | - | the language of the conversation (`ru-RU`): what the transcription listens for |
-| `model` | `gpt-realtime-2.1` | the Realtime model |
+| `model` | built in | the Realtime model, `gpt-realtime-2.1` when you name none |
 | `voice` | `marin` | one of OpenAI's voices |
 | `instructions` | - | the system instruction. Name the language the model should speak |
 | `functions` | none | what the model may ask you to run (below). `parameters` is a JSON Schema |
