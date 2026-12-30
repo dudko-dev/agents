@@ -1,5 +1,6 @@
 import type { AgentEvent } from '../events.js'
 import { cleanActionText } from '../memory/action-record.js'
+import { isDeniedOutput } from '../tiers.js'
 
 /**
  * How a background task is going, read from its run's own events and from nothing else.
@@ -48,6 +49,13 @@ export interface TaskProgress {
   toolCalls: number
   /** The last tool called that may be named: its name, or its MCP server's label. */
   lastTool?: string
+  /** Questions to the person that ran out of time without an answer. Absent when there are none. */
+  timedOutQuestions?: number
+  /**
+   * Calls `TaskBoard.actions` no longer lists (more than `TASK_MAX_ACTIONS`), by how they ended.
+   * `failed` holds every one that did not succeed. Absent when all are listed.
+   */
+  dropped?: { succeeded: number; failed: number; unanswered: number }
 }
 
 export type TaskState =
@@ -83,9 +91,22 @@ export interface TaskAction {
    * have taken effect all the same.
    */
   ok?: boolean
+  /**
+   * With `ok: false`, when it is not simply a failure that stands:
+   *
+   *  - `'refused'`: the person said no (a rule, a mode or a time limit that refused is a failure);
+   *  - `'not-run'`: the tool was never called - the arguments were wrong, or there is no such tool;
+   *  - `'recovered'`: a later call of the same tool succeeded, or the failed step (node) it was made
+   *    in was planned (visited) again and that went well. It does not say that the later work was
+   *    the same: a mail to Ann after a failed one to Bob looks no different.
+   */
+  failure?: 'refused' | 'not-run' | 'recovered'
 }
 
-/** Tool calls kept for one task, the newest; `progress.toolCalls` counts every answered one. */
+/**
+ * Tool calls kept for one task. Beyond it the oldest that succeeded go first, then the oldest that
+ * answered, and only then those without an answer; `progress.dropped` counts what is gone.
+ */
 export const TASK_MAX_ACTIONS = 200
 const CALL_ID = /^[A-Za-z0-9_.:-]{1,128}$/
 
@@ -119,6 +140,32 @@ const titleOf = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined
   const text = cleanActionText(value.replace(/"/g, "'"), TASK_STEP_TITLE_CHARS)
   return text === '?' ? undefined : text
+}
+
+/**
+ * The tool was never executed: the words the tool loop itself answers with, for this very name (the
+ * AI SDK's, or the prompted mode's). An error a tool THREW is not read: it may quote a server.
+ */
+const neverRan = (name: string, output: unknown): boolean =>
+  typeof output === 'string' &&
+  [
+    `Invalid input for tool ${name}: `,
+    `Model tried to call unavailable tool '${name}'`,
+    `invalid args for "${name}": `,
+    `unknown tool "${name}"`,
+  ].some((words) => output.replace(/^AI_\w+: /, '').startsWith(words))
+
+interface Call {
+  key: string
+  /** The tool's own name: never shown, only compared. */
+  name: string
+  path: string
+  /** The plan's step it was made in. */
+  step: number
+  /** Its place among all calls and answers of the task, when it was called and when it answered. */
+  began: number
+  ended?: number
+  action: TaskAction
 }
 
 interface Pending extends TaskPending {
@@ -161,7 +208,18 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
-  const actions: { key: string; action: TaskAction }[] = []
+  const calls: Call[] = []
+  let clock = 0
+  let step = 0
+  // The failed steps a revised plan followed (`replacing` counts them).
+  let failedSteps: number[] = []
+  // The subagents a node's visits ran in: the earlier visits', and the one of now.
+  const visits = new Map<string, { before: string[]; now: string[] }>()
+  // Consent requests refused, by tool: whether a person did it, oldest first.
+  const refusals = new Map<string, boolean[]>()
+  const dropped = { succeeded: 0, failed: 0, unanswered: 0 }
+  const droppedOpen: string[] = []
+  let timedOutQuestions = 0
   let toolCalls = 0
   let lastTool: string | undefined
   let waitsForSession = false
@@ -187,20 +245,70 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     callId ? `${path}/#${callId}` : `${path}/${name}`
   const called = (path: string, name: string, callId?: string): void => {
     const tool = labelOf(name)
-    actions.push({
+    calls.push({
       key: keyOf(path, name, callId),
+      name,
+      path,
+      step,
+      began: (clock += 1),
       action: {
         ...(tool ? { tool } : {}),
         ...(callId && CALL_ID.test(callId) ? { callId } : {}),
         at: Date.now(),
       },
     })
-    if (actions.length > TASK_MAX_ACTIONS) actions.shift()
+    if (calls.length <= TASK_MAX_ACTIONS) return
+    const oldest = (which: (a: TaskAction) => boolean): number =>
+      calls.findIndex((c) => which(c.action))
+    const at = [oldest((a) => a.ok === true), oldest((a) => a.ok !== undefined), 0].find(
+      (i) => i >= 0,
+    ) as number
+    const [gone] = calls.splice(at, 1)
+    if (gone.action.ok === undefined) {
+      dropped.unanswered += 1
+      droppedOpen.push(gone.key)
+    } else dropped[gone.action.ok ? 'succeeded' : 'failed'] += 1
   }
-  const answered = (path: string, name: string, ok: boolean, callId?: string): void => {
+  const recover = (which: (call: Call) => boolean): void => {
+    for (const c of calls) {
+      if (c.action.ok === false && !c.action.failure && which(c))
+        c.action = { ...c.action, failure: 'recovered' }
+    }
+  }
+  const answered = (
+    path: string,
+    { name, ok: succeeded, output, callId }: Extract<AgentEvent, { type: 'step.tool-result' }>,
+  ): void => {
+    const waiting = refusals.get(name)
+    // The gate's own event says who refused; the result, that it was this call. A tool that asks
+    // every time (`host-settings`) answers a refusal with a result.
+    const refused =
+      waiting?.length &&
+      (succeeded
+        ? (output as { changed?: unknown } | null | undefined)?.changed === false
+        : isDeniedOutput(output))
+    const byPerson = refused ? waiting?.shift() : false
+    const ok = succeeded === true && !refused
     const key = keyOf(path, name, callId)
-    const open = actions.find((a) => a.key === key && a.action.ok === undefined)
-    if (open) open.action = { ...open.action, finishedAt: Date.now(), ok }
+    const call = calls.find((c) => c.key === key && c.action.ok === undefined)
+    if (!call) {
+      const at = droppedOpen.indexOf(key)
+      if (at < 0) return
+      droppedOpen.splice(at, 1)
+      dropped.unanswered -= 1
+      dropped[ok ? 'succeeded' : 'failed'] += 1
+      return
+    }
+    const failure = ok ? undefined : byPerson ? 'refused' : neverRan(name, output) ? 'not-run' : ''
+    call.ended = clock += 1
+    call.action = {
+      ...call.action,
+      finishedAt: Date.now(),
+      ok,
+      ...(failure ? { failure } : {}),
+    }
+    // Only a call made after the failure was known can be another try.
+    if (ok) recover((c) => c.name === name && (c.ended ?? 0) < call.began)
   }
 
   const observe = (event: AgentEvent, path: string): boolean => {
@@ -209,7 +317,10 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return observe(event.event, `${path}/${event.id}`)
       case 'subagent.start':
         // A node of the graph is a step of the task, not a subagent of it.
-        if (graph && path === '' && event.nodeId !== undefined) return false
+        if (graph && path === '' && event.nodeId !== undefined) {
+          visits.get(event.nodeId)?.now.push(`/${event.id}`)
+          return false
+        }
         // A helper the model started has a name and a role of the model's: counted, not named.
         subagents.set(`${path}/${event.id}`, event.dynamic ? undefined : labelOf(event.name))
         return true
@@ -223,7 +334,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return true
       case 'step.tool-result':
         toolCalls += 1
-        answered(path, event.name, event.ok === true, event.callId)
+        answered(path, event)
         return true
       case 'tool.approval-requested':
         return ask(path, 'approval', event.id, event)
@@ -231,9 +342,12 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       case 'mcp.elicitation-requested':
         return ask(path, 'question', event.id, event)
       case 'tool.approval-resolved':
+        if (!event.approved)
+          refusals.set(event.name, [...(refusals.get(event.name) ?? []), !event.automatic])
         return asked.delete(`${path}/approval:${event.id}`)
       case 'user.question-answered':
       case 'mcp.elicitation-answered':
+        if (event.action === 'timeout' || event.reason === 'timeout') timedOutQuestions += 1
         return asked.delete(`${path}/question:${event.id}`)
     }
     // The plan and its steps are the run's own; a subagent's are not the task's.
@@ -258,7 +372,10 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         )
         return true
       case 'plan.revised':
-        if (lastFailed) replacing += 1
+        if (lastFailed) {
+          replacing += 1
+          failedSteps.push(step)
+        }
         lastFailed = false
         planned = done + failed + event.plan.steps.length
         titles = new Map()
@@ -274,6 +391,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return true
       case 'step.start':
         running = event.step.id
+        step += 1
         planned = Math.max(event.total, event.index) - replaced
         return true
       case 'step.complete':
@@ -290,17 +408,27 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         replaced += replacing
         if (planned !== undefined) planned -= replacing
         replacing = 0
+        recover((c) => failedSteps.includes(c.step))
+        failedSteps = []
         return true
       case 'pipeline.node.started':
         nodes.add(event.nodeId)
         // Another visit: its work is not done after all.
         nodesDone.delete(event.nodeId)
         nodesFailed.delete(event.nodeId)
+        {
+          const { before, now } = visits.get(event.nodeId) ?? { before: [], now: [] }
+          visits.set(event.nodeId, { before: [...before, ...now], now: [] })
+        }
         return true
       case 'pipeline.node.finished':
         nodes.delete(event.nodeId)
         ;(event.failed === undefined ? nodesDone : nodesFailed).add(event.nodeId)
         if (event.failed !== undefined) nodesFailedEver.add(event.nodeId)
+        else {
+          const before = visits.get(event.nodeId)?.before ?? []
+          recover((c) => before.some((p) => c.path === p || c.path.startsWith(`${p}/`)))
+        }
         return true
       case 'pipeline.node.failed':
         nodes.delete(event.nodeId)
@@ -328,12 +456,14 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         subagentNames: [...new Set([...subagents.values()].filter((n) => n !== undefined))],
         toolCalls,
         ...(lastTool ? { lastTool } : {}),
+        ...(timedOutQuestions ? { timedOutQuestions } : {}),
+        ...(Object.values(dropped).some(Boolean) ? { dropped: { ...dropped } } : {}),
       }
     },
     pending: () =>
       [...asked.values()].map(({ kind, id, tool }) => ({ kind, id, ...(tool ? { tool } : {}) })),
     requests: () => [...asked.values()].map((a) => a.request),
-    actions: () => actions.map((a) => ({ ...a.action })),
+    actions: () => calls.map((c) => ({ ...c.action })),
     get choseToFinish() {
       return choseToFinish
     },
@@ -389,9 +519,15 @@ export const renderTaskSummary = (task: {
       stopped: 'Stopped',
     }[state]
     const lost = task.undelivered ?? 0
+    const late = p.timedOutQuestions ?? 0
     return [
       `${head}${steps ? `: ${steps}` : ''}.`,
       ...(task.budgetExceeded ? ['It ended early: the budget was used up.'] : []),
+      ...(late
+        ? [
+            `${late} question${late === 1 ? '' : 's'} to the person ran out of time without an answer.`,
+          ]
+        : []),
       ...(lost
         ? [
             `${lost} message${lost === 1 ? '' : 's'} sent to it came too late and ${lost === 1 ? 'was' : 'were'} not delivered.`,

@@ -506,14 +506,16 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `stopAll()`, `subagents(id)` / `stopSubagent(id, subagentId)` steer it; `wait(id)`, `outcome(id)`
   (the `RunResult`, or the error) and `subscribe(listener)` report it; `requests(id)` are the
   pending requests whole, for the screen; `actions(id)` are the tool calls it made, in order (name,
-  `callId`, times, `ok`; the newest 200, never an argument or a result), kept after a stop: null
+  `callId`, times, `ok`, `failure`; at most 200, `progress.dropped` counts the rest; never an argument or a result), kept after a stop: null
   `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
 - **A dispatcher for them** (`createTaskDispatcher(board: board, tools: agent.listTools)`): the tools
   of a fast model - a realtime voice, a small chat model - that talks to the person while the tasks
   work. `dispatcher.prompt` goes into its system prompt, `dispatcher.tools` are function declarations
   (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`; `parameters` is a JSON
   Schema), `dispatcher.execute(name, args, signal:)` answers with a map for the model and never throws.
-  A task whose tool calls failed is not reported as simply finished (`trouble`), a task's text is
+  A task with failures that still stand is not reported as simply finished (`trouble`); what failed
+  and then worked, and what the person refused, is counted apart. `agentName` goes into the prompt:
+  the model is to act only when it is addressed. A task's text is
   marked as data ("| ") and capped, and no tool approves anything: approvals stay with your screen.
   `subscribe(listener)` says when a task finished, failed, was stopped or needs the person.
   `runOptions` are the options of the tasks it starts. The behavior, the limits and their defaults are

@@ -309,7 +309,9 @@ result stays without one: after a stop nobody knows whether it took effect.
 The dispatcher (`createTaskDispatcher`) is a layer over the board's public API, so a host may write
 its own. It is declarations and one `execute`, not a `ToolSet`: a realtime transport wants plain
 function declarations, and an adapter to the AI SDK is five lines. It counts the calls because the
-board's summary counts steps, and a step may end well around a call that failed. It waits a little
+board's summary counts steps, and a step may end well around a call that failed. A failure that a later
+call of the same tool made up for is told in softer words, by the rule the executor uses to decide
+whether to replan: a warning on every second try is one nobody listens to. It waits a little
 for a stopped run (`stopWaitMs`), because "stopped, and this was already done" is the answer the
 person needs. It keeps no timer beyond that wait: when to speak of the news is the host's decision.
 
