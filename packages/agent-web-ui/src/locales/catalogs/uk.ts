@@ -395,6 +395,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Завжди',
   siteNo: 'Ні',
   siteAlwaysNote: '«Завжди» додасть сайт до списку в налаштуваннях.',
+  siteWritePost: 'Асистент хоче надіслати дані на сайт',
+  siteWritePut: 'Асистент хоче замінити дані на сайті',
+  siteWritePatch: 'Асистент хоче змінити дані на сайті',
+  siteWriteDelete: 'Асистент хоче видалити дані на сайті',
+  siteWriteBody: 'Що буде надіслано',
+  siteWriteKeys: 'З вашим ключем: {names}',
+  siteWriteAlways: 'Завжди на {host}',
   hostSettingsTitle: 'Налаштування застосунку',
   hostSettingsBuiltIn: 'Вбудовано',
   hostSettingsLead:

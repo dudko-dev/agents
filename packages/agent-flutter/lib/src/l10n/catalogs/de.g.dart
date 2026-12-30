@@ -370,6 +370,13 @@ const Map<String, Object> catalogDe = {
   'siteAlways': 'Immer',
   'siteNo': 'Nein',
   'siteAlwaysNote': '„Immer“ fügt die Website zur Liste in den Einstellungen hinzu.',
+  'siteWritePost': 'Der Assistent möchte Daten an eine Website senden',
+  'siteWritePut': 'Der Assistent möchte Daten auf einer Website ersetzen',
+  'siteWritePatch': 'Der Assistent möchte Daten auf einer Website ändern',
+  'siteWriteDelete': 'Der Assistent möchte Daten auf einer Website löschen',
+  'siteWriteBody': 'Was gesendet wird',
+  'siteWriteKeys': 'Mit Ihrem Schlüssel: {names}',
+  'siteWriteAlways': 'Immer auf {host}',
   'hostSettingsTitle': 'App-Einstellungen',
   'hostSettingsBuiltIn': 'Integriert',
   'hostSettingsLead':

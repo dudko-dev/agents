@@ -3158,8 +3158,52 @@
   border-radius: 6px;
   background: var(--awr-subtle);
 }
-/* A low chat: the card scrolls as a whole (below), not the address inside it. */
-.awr-chat--short .awr-site__url {
+/* A change to a site with access set up: the card of a site, with what is sent - whole, plain
+   text, in a box that scrolls (eight and a half lines in sight, the half line saying there is
+   more). */
+.awr-site__body {
+  flex-shrink: 0;
+  margin: 0;
+  box-sizing: content-box;
+  max-height: calc(12.75em - 6px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--awr-subtle);
+  font-family: var(--awr-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The lead takes two lines on a phone: the icon stays by the first. */
+.awr-approval--write .awr-approval__head {
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.awr-approval--write .awr-approval__icon {
+  margin-top: 3px;
+}
+/* The host is on the button: a long one wraps inside it. */
+.awr-approval--write .awr-approval__actions .awr-btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* Deleting is a warning. */
+.awr-approval--delete {
+  border-color: color-mix(in srgb, var(--awr-danger) 65%, var(--awr-card-border));
+  background: color-mix(in srgb, var(--awr-danger) 8%, var(--awr-bg));
+}
+.awr-approval--delete .awr-approval__head {
+  color: color-mix(in srgb, var(--awr-danger) 80%, var(--awr-fg));
+  font-weight: 600;
+}
+.awr-approval--delete .awr-approval__icon {
+  color: var(--awr-danger);
+}
+/* A low chat: the card scrolls as a whole (below), not the address or the body inside it. */
+.awr-chat--short :is(.awr-site__url, .awr-site__body) {
   max-height: none;
   overflow: visible;
 }
@@ -3172,6 +3216,12 @@
   .awr-approval--site .awr-approval__actions .awr-btn {
     min-height: 44px;
     min-width: 64px;
+  }
+}
+/* A narrow screen: the buttons fill their rows, whatever the length of the host on one. */
+@media (max-width: 480px) {
+  .awr-approval--write .awr-approval__actions .awr-btn {
+    flex: 1 1 auto;
   }
 }
 

@@ -351,6 +351,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Alltid',
   siteNo: 'Nej',
   siteAlwaysNote: '”Alltid” lägger till webbplatsen i listan i inställningarna.',
+  siteWritePost: 'Assistenten vill skicka data till en webbplats',
+  siteWritePut: 'Assistenten vill ersätta data på en webbplats',
+  siteWritePatch: 'Assistenten vill ändra data på en webbplats',
+  siteWriteDelete: 'Assistenten vill ta bort data på en webbplats',
+  siteWriteBody: 'Det som skickas',
+  siteWriteKeys: 'Med din nyckel: {names}',
+  siteWriteAlways: 'Alltid på {host}',
   hostSettingsTitle: 'Appinställningar',
   hostSettingsBuiltIn: 'Inbyggd',
   hostSettingsLead:

@@ -397,6 +397,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Vždy',
   siteNo: 'Nie',
   siteAlwaysNote: '„Vždy“ pridá web do zoznamu v nastaveniach.',
+  siteWritePost: 'Asistent chce odoslať údaje na web',
+  siteWritePut: 'Asistent chce nahradiť údaje na webe',
+  siteWritePatch: 'Asistent chce zmeniť údaje na webe',
+  siteWriteDelete: 'Asistent chce vymazať údaje na webe',
+  siteWriteBody: 'Čo sa odošle',
+  siteWriteKeys: 'S vaším kľúčom: {names}',
+  siteWriteAlways: 'Vždy na {host}',
   hostSettingsTitle: 'Nastavenia aplikácie',
   hostSettingsBuiltIn: 'Vstavané',
   hostSettingsLead:

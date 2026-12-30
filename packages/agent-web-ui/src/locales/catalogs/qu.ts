@@ -368,6 +368,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Sapa kuti',
   siteNo: 'Mana',
   siteAlwaysNote: '“Sapa kuti” sitiota kamachinakunapi listaman yapan.',
+  siteWritePost: 'Yanapaqqa huk sitio webman datosta apachiyta munan',
+  siteWritePut: 'Yanapaqqa huk sitio webpi datosta rantichiyta munan',
+  siteWritePatch: 'Yanapaqqa huk sitio webpi datosta tikrayta munan',
+  siteWriteDelete: 'Yanapaqqa huk sitio webpi datosta pichayta munan',
+  siteWriteBody: 'Apachisqa kanqa',
+  siteWriteKeys: 'Llaveykiwan: {names}',
+  siteWriteAlways: 'Sapa kuti {host}-pi',
   hostSettingsTitle: 'Aplicacionpa kamachinankuna',
   hostSettingsBuiltIn: 'Ukhunpi kaq',
   hostSettingsLead:

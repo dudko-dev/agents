@@ -391,6 +391,13 @@ const Map<String, Object> catalogPtBR = {
   'siteAlways': 'Sempre',
   'siteNo': 'Não',
   'siteAlwaysNote': '“Sempre” adiciona o site à lista nas configurações.',
+  'siteWritePost': 'O assistente quer enviar dados a um site',
+  'siteWritePut': 'O assistente quer substituir dados em um site',
+  'siteWritePatch': 'O assistente quer alterar dados em um site',
+  'siteWriteDelete': 'O assistente quer excluir dados em um site',
+  'siteWriteBody': 'O que será enviado',
+  'siteWriteKeys': 'Com a sua chave: {names}',
+  'siteWriteAlways': 'Sempre em {host}',
   'hostSettingsTitle': 'Configurações do app',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':

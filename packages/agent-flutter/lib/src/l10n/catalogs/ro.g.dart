@@ -388,6 +388,13 @@ const Map<String, Object> catalogRo = {
   'siteAlways': 'Mereu',
   'siteNo': 'Nu',
   'siteAlwaysNote': '„Mereu” adaugă site-ul în lista din setări.',
+  'siteWritePost': 'Asistentul vrea să trimită date către un site',
+  'siteWritePut': 'Asistentul vrea să înlocuiască date pe un site',
+  'siteWritePatch': 'Asistentul vrea să modifice date pe un site',
+  'siteWriteDelete': 'Asistentul vrea să șteargă date pe un site',
+  'siteWriteBody': 'Ce se va trimite',
+  'siteWriteKeys': 'Cu cheia ta: {names}',
+  'siteWriteAlways': 'Mereu pe {host}',
   'hostSettingsTitle': 'Setările aplicației',
   'hostSettingsBuiltIn': 'Integrat',
   'hostSettingsLead':

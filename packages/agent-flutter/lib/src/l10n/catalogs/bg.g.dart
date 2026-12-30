@@ -362,6 +362,13 @@ const Map<String, Object> catalogBg = {
   'siteAlways': 'Винаги',
   'siteNo': 'Не',
   'siteAlwaysNote': '„Винаги“ добавя сайта към списъка в настройките.',
+  'siteWritePost': 'Асистентът иска да изпрати данни до сайт',
+  'siteWritePut': 'Асистентът иска да замени данни в сайт',
+  'siteWritePatch': 'Асистентът иска да промени данни в сайт',
+  'siteWriteDelete': 'Асистентът иска да изтрие данни в сайт',
+  'siteWriteBody': 'Какво ще бъде изпратено',
+  'siteWriteKeys': 'С вашия ключ: {names}',
+  'siteWriteAlways': 'Винаги на {host}',
   'hostSettingsTitle': 'Настройки на приложението',
   'hostSettingsBuiltIn': 'Вградено',
   'hostSettingsLead':

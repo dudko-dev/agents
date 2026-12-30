@@ -367,6 +367,13 @@ const Map<String, Object> catalogEl = {
   'siteAlways': 'Πάντα',
   'siteNo': 'Όχι',
   'siteAlwaysNote': 'Το «Πάντα» προσθέτει τον ιστότοπο στη λίστα στις ρυθμίσεις.',
+  'siteWritePost': 'Ο βοηθός θέλει να στείλει δεδομένα σε έναν ιστότοπο',
+  'siteWritePut': 'Ο βοηθός θέλει να αντικαταστήσει δεδομένα σε έναν ιστότοπο',
+  'siteWritePatch': 'Ο βοηθός θέλει να αλλάξει δεδομένα σε έναν ιστότοπο',
+  'siteWriteDelete': 'Ο βοηθός θέλει να διαγράψει δεδομένα σε έναν ιστότοπο',
+  'siteWriteBody': 'Τι θα σταλεί',
+  'siteWriteKeys': 'Με το κλειδί σας: {names}',
+  'siteWriteAlways': 'Πάντα στο {host}',
   'hostSettingsTitle': 'Ρυθμίσεις εφαρμογής',
   'hostSettingsBuiltIn': 'Ενσωματωμένο',
   'hostSettingsLead':

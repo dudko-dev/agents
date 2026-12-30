@@ -391,6 +391,13 @@ const Map<String, Object> catalogEs = {
   'siteAlways': 'Siempre',
   'siteNo': 'No',
   'siteAlwaysNote': '«Siempre» añade el sitio a la lista en los ajustes.',
+  'siteWritePost': 'El asistente quiere enviar datos a un sitio web',
+  'siteWritePut': 'El asistente quiere reemplazar datos en un sitio web',
+  'siteWritePatch': 'El asistente quiere cambiar datos en un sitio web',
+  'siteWriteDelete': 'El asistente quiere eliminar datos en un sitio web',
+  'siteWriteBody': 'Lo que se enviará',
+  'siteWriteKeys': 'Con tu clave: {names}',
+  'siteWriteAlways': 'Siempre en {host}',
   'hostSettingsTitle': 'Ajustes de la aplicación',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':

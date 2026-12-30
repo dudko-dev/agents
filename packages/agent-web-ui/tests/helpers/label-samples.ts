@@ -91,6 +91,8 @@ const TEXT_KEYS = [
   'appFrameName',
   'appRan',
   'approvalLeadApp',
+  'siteWriteKeys',
+  'siteWriteAlways',
   'appLinkLead',
   'appMessageLead',
   'questionExpiresIn',

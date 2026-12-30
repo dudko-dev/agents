@@ -367,6 +367,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Увек',
   siteNo: 'Не',
   siteAlwaysNote: '„Увек“ додаје сајт на списак у подешавањима.',
+  siteWritePost: 'Асистент жели да пошаље податке на сајт',
+  siteWritePut: 'Асистент жели да замени податке на сајту',
+  siteWritePatch: 'Асистент жели да измени податке на сајту',
+  siteWriteDelete: 'Асистент жели да избрише податке на сајту',
+  siteWriteBody: 'Шта ће бити послато',
+  siteWriteKeys: 'Са вашим кључем: {names}',
+  siteWriteAlways: 'Увек на {host}',
   hostSettingsTitle: 'Подешавања апликације',
   hostSettingsBuiltIn: 'Уграђено',
   hostSettingsLead:

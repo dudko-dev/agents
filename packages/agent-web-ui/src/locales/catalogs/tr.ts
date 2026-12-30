@@ -350,6 +350,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Her zaman',
   siteNo: 'Hayır',
   siteAlwaysNote: '“Her zaman” siteyi ayarlardaki listeye ekler.',
+  siteWritePost: 'Asistan bir siteye veri göndermek istiyor',
+  siteWritePut: 'Asistan bir sitedeki verilerin yerine yenilerini koymak istiyor',
+  siteWritePatch: 'Asistan bir sitedeki verileri değiştirmek istiyor',
+  siteWriteDelete: 'Asistan bir sitedeki verileri silmek istiyor',
+  siteWriteBody: 'Gönderilecek içerik',
+  siteWriteKeys: 'Anahtarınızla: {names}',
+  siteWriteAlways: '{host} için her zaman',
   hostSettingsTitle: 'Uygulama ayarları',
   hostSettingsBuiltIn: 'Yerleşik',
   hostSettingsLead:

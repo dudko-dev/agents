@@ -1,3 +1,5 @@
+// Chrome's build reads this file with its own settings, which do not name Vite's `?url` imports.
+/// <reference types="vite/client" />
 // What one conversation by voice is made of: the chat it drives and how it hears and speaks.
 // The keys stay where they are kept: read at each call, never put in an event or a message.
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'

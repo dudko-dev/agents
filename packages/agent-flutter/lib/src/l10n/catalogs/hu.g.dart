@@ -362,6 +362,13 @@ const Map<String, Object> catalogHu = {
   'siteAlways': 'Mindig',
   'siteNo': 'Nem',
   'siteAlwaysNote': 'A „Mindig” hozzáadja a webhelyet a beállításokban lévő listához.',
+  'siteWritePost': 'Az asszisztens adatokat szeretne küldeni egy webhelynek',
+  'siteWritePut': 'Az asszisztens le szeretne cserélni adatokat egy webhelyen',
+  'siteWritePatch': 'Az asszisztens módosítani szeretne adatokat egy webhelyen',
+  'siteWriteDelete': 'Az asszisztens törölni szeretne adatokat egy webhelyen',
+  'siteWriteBody': 'Az elküldendő tartalom',
+  'siteWriteKeys': 'Az Ön kulcsával: {names}',
+  'siteWriteAlways': 'Mindig itt: {host}',
   'hostSettingsTitle': 'Alkalmazásbeállítások',
   'hostSettingsBuiltIn': 'Beépített',
   'hostSettingsLead':

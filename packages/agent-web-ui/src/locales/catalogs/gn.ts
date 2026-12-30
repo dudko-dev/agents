@@ -349,6 +349,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Tapiaite',
   siteNo: 'Nahániri',
   siteAlwaysNote: '“Tapiaite” omoĩ ñanduti renda tysýipe ñemboheko-pe.',
+  siteWritePost: 'Pytyvõhára omondose marandu peteĩ ñanduti rendápe',
+  siteWritePut: 'Pytyvõhára omyengoviase marandu peteĩ ñanduti rendápe',
+  siteWritePatch: 'Pytyvõhára omoambuese marandu peteĩ ñanduti rendápe',
+  siteWriteDelete: 'Pytyvõhára omboguese marandu peteĩ ñanduti rendápe',
+  siteWriteBody: 'Oñemondótava',
+  siteWriteKeys: 'Nde clave reheve: {names}',
+  siteWriteAlways: 'Tapiaite {host}-pe',
   hostSettingsTitle: 'Tembipuru’i ñemboheko',
   hostSettingsBuiltIn: 'Oĩ voi ipype',
   hostSettingsLead:

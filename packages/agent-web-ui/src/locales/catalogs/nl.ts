@@ -357,6 +357,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Altijd',
   siteNo: 'Nee',
   siteAlwaysNote: '‘Altijd’ voegt de website toe aan de lijst in de instellingen.',
+  siteWritePost: 'De assistent wil gegevens naar een website sturen',
+  siteWritePut: 'De assistent wil gegevens op een website vervangen',
+  siteWritePatch: 'De assistent wil gegevens op een website wijzigen',
+  siteWriteDelete: 'De assistent wil gegevens op een website verwijderen',
+  siteWriteBody: 'Wat er wordt verzonden',
+  siteWriteKeys: 'Met je sleutel: {names}',
+  siteWriteAlways: 'Altijd op {host}',
   hostSettingsTitle: 'App-instellingen',
   hostSettingsBuiltIn: 'Ingebouwd',
   hostSettingsLead:

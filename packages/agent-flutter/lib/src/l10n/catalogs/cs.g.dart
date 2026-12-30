@@ -400,6 +400,13 @@ const Map<String, Object> catalogCs = {
   'siteAlways': 'Vždy',
   'siteNo': 'Ne',
   'siteAlwaysNote': '„Vždy“ přidá web do seznamu v nastavení.',
+  'siteWritePost': 'Asistent chce odeslat data na web',
+  'siteWritePut': 'Asistent chce nahradit data na webu',
+  'siteWritePatch': 'Asistent chce změnit data na webu',
+  'siteWriteDelete': 'Asistent chce smazat data na webu',
+  'siteWriteBody': 'Co se odešle',
+  'siteWriteKeys': 'S vaším klíčem: {names}',
+  'siteWriteAlways': 'Vždy na {host}',
   'hostSettingsTitle': 'Nastavení aplikace',
   'hostSettingsBuiltIn': 'Vestavěné',
   'hostSettingsLead':

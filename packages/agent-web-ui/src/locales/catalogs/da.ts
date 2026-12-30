@@ -343,6 +343,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Altid',
   siteNo: 'Nej',
   siteAlwaysNote: '“Altid” føjer webstedet til listen i indstillingerne.',
+  siteWritePost: 'Assistenten vil sende data til et websted',
+  siteWritePut: 'Assistenten vil erstatte data på et websted',
+  siteWritePatch: 'Assistenten vil ændre data på et websted',
+  siteWriteDelete: 'Assistenten vil slette data på et websted',
+  siteWriteBody: 'Det, der sendes',
+  siteWriteKeys: 'Med din nøgle: {names}',
+  siteWriteAlways: 'Altid på {host}',
   hostSettingsTitle: 'Appindstillinger',
   hostSettingsBuiltIn: 'Indbygget',
   hostSettingsLead:
