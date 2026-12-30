@@ -15,8 +15,19 @@ import 'screens.dart';
 /// The channel's name, the same in AppDelegate.swift.
 const macMenuChannel = 'dev.dudko.agent/menu';
 
-/// Settings' tabs in the first menu, in its order.
-const macMenuTabs = ['providers', 'models', 'mcp', 'skills', 'memory', 'search', 'images', 'voice'];
+/// Settings' tabs in the first menu: all of them, in the order of the tabs.
+const macMenuTabs = [
+  'providers',
+  'models',
+  'images',
+  'search',
+  'voice',
+  'tools',
+  'memory',
+  'skills',
+  'mcp',
+  'app',
+];
 
 /// An item, `{id, title, key?, enabled}`; an empty one is a line. The ids `quit`, `minimize` and
 /// `fullScreen` are the system's own actions and never come back.
