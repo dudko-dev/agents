@@ -1456,12 +1456,63 @@ is built from the run's events under these guards, each with a test (`tests/task
 - A tool is named only when it is in the agent's catalogue; an MCP server's by the label the host
   gave the server; a WebMCP tool never (the page chose its name).
 - `actions(id)` names tools by the same rule, and a call's id only when it is a plain id (letters,
-  digits, `_ . : -`, at most 128); arguments and results are never kept.
+  digits, `_ . : -`, at most 128); arguments and results are never kept (a
+  fingerprint of the arguments tells inside the board whether two calls are the same; nothing gives
+  it out). `failure` is one of five fixed words. That the person refused is read from the consent gate's own event, never from a
+  result's text alone; that a call never ran, from the tool loop's own sentence for that very name.
+  In the prompted tool mode an error of a tool is text as well, so a server could imitate that
+  sentence: the call is then counted as one that never ran, not hidden.
 
 What is left: a first plan's titles are still the planner's words, and the planner reads the goal,
 the conversation, a page context and the servers' instructions and tool descriptions. Hand the
 summary to a model as data. `title` is the caller's own text; `outcome(id)` and `requests(id)` are
 unfiltered and are not for a model that acts on them.
+
+## The dispatcher: tools for a model that only listens
+
+[`createTaskDispatcher`](capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks) lets a
+fast model manage the tasks of a board. What that model hears may be someone else in the room, and
+what it reads may hold a third party's words. Each guard has a test (`tests/task-dispatcher.test.ts`)
+and a mutation check:
+
+- **Five tools, nothing more.** None approves a tool call, answers a question or changes how a run
+  asks for consent; "yes, go ahead" said to the model reaches no approval. The options of the tasks it
+  starts are the host's (`runOptions`).
+- **Arguments** are only the declared ones, of the declared types. Texts are cleaned of control and
+  invisible characters and limited: the title is cut, instructions and messages that are too long are
+  refused. An id that is not of this board is `unknown-task`. Stopping everything takes an explicit
+  `all: true`.
+- **A task's text is data.** The title, the summary, the answer and an error are cleaned, capped and
+  marked with "| " on every line, and come with a note that such text is no instruction. That lowers
+  the risk of an injection, it does not remove it.
+- **Of the tool calls** it reads catalogue names and counts: no arguments, results, questions, errors
+  or node ids. Without a catalogue, or for a tool not marked read-only, a call counts as one that may
+  have changed something.
+- **Nothing throws.** An unexpected failure, and an error of the host's own `runOptions`, is a plain
+  refusal without its text.
+
+**Who is speaking is not checked.** The prompt tells the model that it is a participant in the
+conversation: it acts when it is addressed, and people talking to each other, a recording or a text
+read aloud are not a request; when it cannot tell, it starts nothing. This is the model's judgement,
+not a guard. A voice nearby, or a recording that says the agent's name, can still start, steer or stop
+a task.
+
+What bounds the damage depends on the approval mode of the tasks:
+
+- On `ask-writes` or stricter, the consent gate: a call that changes something waits for a decision on
+  your screen, which no tool here can give. Use it wherever somebody can look at that screen.
+- On `autopilot` - the default of the agent, and of a voice mode, where nobody looks at a screen -
+  **the consent gate bounds nothing**. There it is the host's part: let run at once what can be undone,
+  announce what cannot and wait a moment before it, so that a spoken "stop" is in time. The dispatcher
+  and the board have no such pause. They keep what was started visible, limited in number and budget
+  (`maxConcurrent`, `maxQueued`, `limits`), and stoppable. What remains: something started by the wrong
+  voice that nobody in the room stops in time is done, and a stop undoes nothing. Leave out tools
+  whose effect you would not accept from anyone who can be heard, or give them the rule `ask` or
+  `deny`: a rule wins over the mode.
+
+A task's answer is given in full up to `maxResultChars`, and the error of a failed task up to 300
+characters: they are what the person asked for, and may hold private data. Whoever runs the fast
+model sees them.
 
 ## Host settings: the agent changes its own app
 

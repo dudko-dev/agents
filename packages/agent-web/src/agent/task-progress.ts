@@ -1,5 +1,7 @@
 import type { AgentEvent } from '../events.js'
 import { cleanActionText } from '../memory/action-record.js'
+import { isDeniedOutput } from '../tiers.js'
+import { ASK_USER_TOOL } from '../tools/ask-user-shared.js'
 
 /**
  * How a background task is going, read from its run's own events and from nothing else.
@@ -48,6 +50,16 @@ export interface TaskProgress {
   toolCalls: number
   /** The last tool called that may be named: its name, or its MCP server's label. */
   lastTool?: string
+  /**
+   * Questions to the person that got no answer: `ask_user` when nobody decided (a time limit, a
+   * failed handler), an MCP server's when its time ran out. Absent when there are none.
+   */
+  unansweredQuestions?: number
+  /**
+   * Calls `TaskBoard.actions` no longer lists (more than `TASK_MAX_ACTIONS`), by how they ended.
+   * `failed` holds every one that did not succeed. Absent when all are listed.
+   */
+  dropped?: { succeeded: number; failed: number; unanswered: number }
 }
 
 export type TaskState =
@@ -83,9 +95,27 @@ export interface TaskAction {
    * have taken effect all the same.
    */
   ok?: boolean
+  /**
+   * With `ok: false`, when it is not simply a failure that stands:
+   *
+   *  - `'refused'`: the person said no (a rule, a mode or a time limit that refused is a failure);
+   *  - `'not-run'`: the tool was never called - the arguments were wrong, or there is no such tool;
+   *  - `'no-answer'`: a question to the person (`ask_user`) that got no answer;
+   *  - `'recovered'`: the same call - the tool and its arguments - succeeded on a later try;
+   *  - `'retried'`: a later call of the tool succeeded, with other arguments (or arguments that are
+   *    not known). Whether that made this one good nobody here knows: a corrected address, or a mail
+   *    to somebody else. For a tool that only reads it hardly matters; for another the failure stands.
+   *
+   * A step planned again, or a node visited again, changes none of it: that later work went well
+   * does not say that the call was made up for.
+   */
+  failure?: 'refused' | 'not-run' | 'no-answer' | 'recovered' | 'retried'
 }
 
-/** Tool calls kept for one task, the newest; `progress.toolCalls` counts every answered one. */
+/**
+ * Tool calls kept for one task. Beyond it the oldest that succeeded go first, then the oldest that
+ * answered, and only then those without an answer; `progress.dropped` counts what is gone.
+ */
 export const TASK_MAX_ACTIONS = 200
 const CALL_ID = /^[A-Za-z0-9_.:-]{1,128}$/
 
@@ -119,6 +149,72 @@ const titleOf = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined
   const text = cleanActionText(value.replace(/"/g, "'"), TASK_STEP_TITLE_CHARS)
   return text === '?' ? undefined : text
+}
+
+/**
+ * The tool was never executed: the words the tool loop itself answers with, for this very name (the
+ * AI SDK's, or the prompted mode's). An error a tool THREW is not read: it may quote a server.
+ */
+const neverRan = (name: string, output: unknown): boolean =>
+  typeof output === 'string' &&
+  [
+    `Invalid input for tool ${name}: `,
+    `Model tried to call unavailable tool '${name}'`,
+    `invalid args for "${name}": `,
+    `unknown tool "${name}"`,
+  ].some((words) => output.replace(/^AI_\w+: /, '').startsWith(words))
+
+/** The value as JSON with the keys in order; undefined when it has none. */
+const canonical = (value: unknown): string | undefined => {
+  try {
+    return JSON.stringify(value, (_key, v: unknown) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : v,
+    )
+  } catch {
+    return undefined
+  }
+}
+
+/** A fingerprint (64 bits and the length) of a call's arguments: they are compared, never kept. */
+const printOf = (input: unknown): string | undefined => {
+  const text = input === null ? undefined : canonical(input)
+  if (text === undefined) return undefined
+  let a = 0xdeadbeef
+  let b = 0x41c6ce57
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x9e3779b1)
+    b = Math.imul(b ^ code, 0x5f356495)
+    a ^= b >>> 15
+    b ^= a >>> 13
+  }
+  return `${text.length}:${a >>> 0}:${b >>> 0}`
+}
+
+interface Refusal {
+  path: string
+  name: string
+  print?: string
+  byPerson: boolean
+}
+
+interface Call {
+  key: string
+  /** The tool's own name: never shown, only compared. */
+  name: string
+  path: string
+  /** Of its arguments; absent when they are not known. */
+  print?: string
+  /** The consent gate refused it. */
+  refusal?: Refusal
+  /** A question the person answered. */
+  replied?: boolean
+  /** Its place among all calls and answers of the task, when it was called and when it answered. */
+  began: number
+  ended?: number
+  action: TaskAction
 }
 
 interface Pending extends TaskPending {
@@ -161,7 +257,13 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
-  const actions: { key: string; action: TaskAction }[] = []
+  const calls: Call[] = []
+  let clock = 0
+  // Refusals told of before their call was.
+  let early: Refusal[] = []
+  const dropped = { succeeded: 0, failed: 0, unanswered: 0 }
+  const droppedOpen: string[] = []
+  let unansweredQuestions = 0
   let toolCalls = 0
   let lastTool: string | undefined
   let waitsForSession = false
@@ -185,22 +287,115 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // A call and its result share the id; without one (the prompted mode: a call at a time) the name.
   const keyOf = (path: string, name: string, callId?: string): string =>
     callId ? `${path}/#${callId}` : `${path}/${name}`
-  const called = (path: string, name: string, callId?: string): void => {
+  const called = (
+    path: string,
+    { name, input, callId }: Extract<AgentEvent, { type: 'step.tool-call' }>,
+  ): void => {
     const tool = labelOf(name)
-    actions.push({
+    const print = printOf(input)
+    const refusal = early.find(
+      (r) =>
+        r.path === path &&
+        r.name === name &&
+        (r.print === undefined || !callId || r.print === print),
+    )
+    early = early.filter((r) => r !== refusal)
+    calls.push({
       key: keyOf(path, name, callId),
+      name,
+      path,
+      ...(print === undefined ? {} : { print }),
+      ...(refusal ? { refusal } : {}),
+      began: (clock += 1),
       action: {
         ...(tool ? { tool } : {}),
         ...(callId && CALL_ID.test(callId) ? { callId } : {}),
         at: Date.now(),
       },
     })
-    if (actions.length > TASK_MAX_ACTIONS) actions.shift()
+    if (calls.length <= TASK_MAX_ACTIONS) return
+    const oldest = (which: (a: TaskAction) => boolean): number =>
+      calls.findIndex((c) => which(c.action))
+    const at = [oldest((a) => a.ok === true), oldest((a) => a.ok !== undefined), 0].find(
+      (i) => i >= 0,
+    ) as number
+    const [gone] = calls.splice(at, 1)
+    if (gone.action.ok === undefined) {
+      dropped.unanswered += 1
+      droppedOpen.push(gone.key)
+    } else dropped[gone.action.ok ? 'succeeded' : 'failed'] += 1
   }
-  const answered = (path: string, name: string, ok: boolean, callId?: string): void => {
+  const openCall = (path: string, name: string): Call[] =>
+    calls.filter((c) => c.action.ok === undefined && c.path === path && c.name === name)
+  // The gate says which tool it refused, and asked with the arguments: that is the call. In the
+  // prompted mode (no ids, one call at a time) it asks with the checked arguments, which may differ.
+  // Only a rule or a mode refuses before the call is told of. A person's refusal of no open call was
+  // of something else (a tool called by the model's code, a skill nobody loads now): it waits for none.
+  const refuse = (refusal: Refusal): void => {
+    const { path, name, print } = refusal
+    const could = openCall(path, name).filter(
+      (c) => print === undefined || c.print === print || c.key === keyOf(path, name),
+    )
+    const call = could.find((c) => !c.refusal) ?? could[0]
+    if (call) call.refusal = refusal
+    else if (!refusal.byPerson) early.push(refusal)
+  }
+  const replied = (path: string, id: string, automatic: boolean): void => {
+    const could = openCall(path, ASK_USER_TOOL)
+    const call = could.find((c) => c.key === keyOf(path, ASK_USER_TOOL, id)) ?? could[0]
+    if (call && !automatic) call.replied = true
+    // Without its call (it is no longer listed) the answer itself counts.
+    if (!call && automatic) unansweredQuestions += 1
+  }
+  const answered = (
+    path: string,
+    { name, ok: succeeded, output, callId }: Extract<AgentEvent, { type: 'step.tool-result' }>,
+  ): void => {
     const key = keyOf(path, name, callId)
-    const open = actions.find((a) => a.key === key && a.action.ok === undefined)
-    if (open) open.action = { ...open.action, finishedAt: Date.now(), ok }
+    const call = calls.find((c) => c.key === key && c.action.ok === undefined)
+    if (!call) {
+      const at = droppedOpen.indexOf(key)
+      if (at < 0) return
+      droppedOpen.splice(at, 1)
+      dropped.unanswered -= 1
+      dropped[succeeded === true ? 'succeeded' : 'failed'] += 1
+      return
+    }
+    // The gate's own event says who refused; the result, that it did come to nothing. A tool that
+    // asks every time (`host-settings`) answers a refusal with a result.
+    const refused =
+      call.refusal &&
+      (succeeded
+        ? (output as { changed?: unknown } | null | undefined)?.changed === false
+        : isDeniedOutput(output))
+    const noAnswer = succeeded === true && name === ASK_USER_TOOL && !call.replied
+    if (noAnswer) unansweredQuestions += 1
+    const ok = succeeded === true && !refused && !noAnswer
+    const failure = ok
+      ? undefined
+      : noAnswer
+        ? 'no-answer'
+        : refused && call.refusal?.byPerson
+          ? 'refused'
+          : neverRan(name, output)
+            ? 'not-run'
+            : undefined
+    call.ended = clock += 1
+    call.action = {
+      ...call.action,
+      finishedAt: Date.now(),
+      ok,
+      ...(failure ? { failure } : {}),
+    }
+    if (!ok) return
+    for (const c of calls) {
+      const { ok: worked, failure: was } = c.action
+      // Only a call made after the failure was known can be another try.
+      if (worked !== false || c.name !== name || (c.ended ?? 0) > call.began) continue
+      const same = c.print !== undefined && c.print === call.print
+      if (!was || (was === 'retried' && same))
+        c.action = { ...c.action, failure: same ? 'recovered' : 'retried' }
+    }
   }
 
   const observe = (event: AgentEvent, path: string): boolean => {
@@ -219,11 +414,11 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return true
       case 'step.tool-call':
         lastTool = labelOf(event.name) ?? lastTool
-        called(path, event.name, event.callId)
+        called(path, event)
         return true
       case 'step.tool-result':
         toolCalls += 1
-        answered(path, event.name, event.ok === true, event.callId)
+        answered(path, event)
         return true
       case 'tool.approval-requested':
         return ask(path, 'approval', event.id, event)
@@ -231,9 +426,21 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       case 'mcp.elicitation-requested':
         return ask(path, 'question', event.id, event)
       case 'tool.approval-resolved':
+        if (!event.approved) {
+          const asks = asked.get(`${path}/approval:${event.id}`)?.request
+          const request = asks?.type === 'tool.approval-requested' ? asks : undefined
+          const { app, skill } = request ?? {}
+          const print = request && !skill ? printOf(request.input) : undefined
+          const { name, automatic } = event
+          // An app's call is not the model's.
+          if (!app) refuse({ path, name, ...(print ? { print } : {}), byPerson: !automatic })
+        }
         return asked.delete(`${path}/approval:${event.id}`)
       case 'user.question-answered':
+        replied(path, event.id, event.automatic)
+        return asked.delete(`${path}/question:${event.id}`)
       case 'mcp.elicitation-answered':
+        if (event.reason === 'timeout') unansweredQuestions += 1
         return asked.delete(`${path}/question:${event.id}`)
     }
     // The plan and its steps are the run's own; a subagent's are not the task's.
@@ -328,12 +535,14 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         subagentNames: [...new Set([...subagents.values()].filter((n) => n !== undefined))],
         toolCalls,
         ...(lastTool ? { lastTool } : {}),
+        ...(unansweredQuestions ? { unansweredQuestions } : {}),
+        ...(Object.values(dropped).some(Boolean) ? { dropped: { ...dropped } } : {}),
       }
     },
     pending: () =>
       [...asked.values()].map(({ kind, id, tool }) => ({ kind, id, ...(tool ? { tool } : {}) })),
     requests: () => [...asked.values()].map((a) => a.request),
-    actions: () => actions.map((a) => ({ ...a.action })),
+    actions: () => calls.map((c) => ({ ...c.action })),
     get choseToFinish() {
       return choseToFinish
     },
@@ -389,9 +598,11 @@ export const renderTaskSummary = (task: {
       stopped: 'Stopped',
     }[state]
     const lost = task.undelivered ?? 0
+    const late = p.unansweredQuestions ?? 0
     return [
       `${head}${steps ? `: ${steps}` : ''}.`,
       ...(task.budgetExceeded ? ['It ended early: the budget was used up.'] : []),
+      ...(late ? [`${late} question${late === 1 ? '' : 's'} to the person got no answer.`] : []),
       ...(lost
         ? [
             `${lost} message${lost === 1 ? '' : 's'} sent to it came too late and ${lost === 1 ? 'was' : 'were'} not delivered.`,
