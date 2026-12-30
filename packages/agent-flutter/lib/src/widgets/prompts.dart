@@ -18,11 +18,13 @@ import 'mcp_app.dart';
 import 'motion.dart';
 import 'icons.dart';
 import 'parts.dart';
+import 'site_write.dart';
 import 'steps.dart' show ChatTag;
 
 /// The consent cards: "The assistant wants to run …" with Allow once / Always allow / Deny. A
 /// change of the app itself (`approval.change`) has a card of its own ([ChangeConsentCard]), and
-/// so has a site the assistant asks to read (`approval.site`, [SiteConsentCard]).
+/// so has a site the assistant asks to read (`approval.site`, [SiteConsentCard]) and a change to
+/// a site with access set up (`approval.siteWrite`, [SiteWriteCard]).
 class ToolApprovalPrompt extends StatelessWidget {
   const ToolApprovalPrompt({
     super.key,
@@ -39,7 +41,8 @@ class ToolApprovalPrompt extends StatelessWidget {
 
   /// Offer "Always allow" (a request an explicit `ask` rule made never offers it, nor a change of
   /// the app: the core asks those every time) - and, on a site's card, "Always" (that host, never
-  /// the tool). False for an agent on a server: every call is decided on its own there.
+  /// the tool; on a change to a site, the changes on that host). False for an agent on a server:
+  /// every call is decided on its own there.
   final bool allowRemember;
 
   /// On a site's card: the line that says "Always" adds the site to the list in settings
@@ -56,6 +59,15 @@ class ToolApprovalPrompt extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     Widget card(ApprovalView a) {
+      if (a.siteWrite case final write?) {
+        return SiteWriteCard(
+          approval: a,
+          write: write,
+          allowRemember: allowRemember && a.rule == null && !write.once,
+          onApprove: onApprove,
+          onDeny: onDeny,
+        );
+      }
       if (a.site case final site?) {
         return SiteConsentCard(
           approval: a,
@@ -216,7 +228,11 @@ class ChatPromptCard extends StatelessWidget {
     this.padding,
     this.gap = 8,
     this.dashed = false,
+    this.warning = false,
   });
+
+  /// A warning (`.awr-approval--delete`): the danger colour in place of the accent.
+  final bool warning;
   final List<Widget> children;
   final EdgeInsetsGeometry? padding;
   final double gap;
@@ -227,14 +243,16 @@ class ChatPromptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final border = Color.lerp(t.cardBorder, t.accent, 0.45)!;
+    final border = warning
+        ? Color.lerp(t.cardBorder, t.danger, 0.65)!
+        : Color.lerp(t.cardBorder, t.accent, 0.45)!;
     final radius = t.radiusCard;
     return CustomPaint(
       foregroundPainter: dashed ? ChatDashedBorder(color: border, radius: radius) : null,
       child: Container(
         padding: padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(10)),
         decoration: BoxDecoration(
-          color: Color.lerp(t.bg, t.accent, 0.07),
+          color: warning ? Color.lerp(t.bg, t.danger, 0.08) : Color.lerp(t.bg, t.accent, 0.07),
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(color: dashed ? const Color(0x00000000) : border),
           boxShadow: t.shadow,
@@ -325,7 +343,7 @@ class SiteConsentCard extends StatelessWidget {
                 style: t.text(size: 17, weight: FontWeight.w600).copyWith(height: 1.35),
               ),
             ),
-            _SiteAddress(url: site.url),
+            _SiteText(text: site.url, label: l.t('changeAddress')),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -369,21 +387,32 @@ class SiteConsentCard extends StatelessWidget {
 TextAlign _start(BuildContext context) =>
     Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left;
 
-/// The address of a site question, whole: plain text, never a link (`.awr-site__url`). It wraps;
-/// one longer than five and a half lines scrolls in its box, which takes the keyboard's focus
-/// (the arrows and Page Up / Down scroll it).
-class _SiteAddress extends StatefulWidget {
-  const _SiteAddress({required this.url});
-  final String url;
+/// A text of a site's card, whole: plain text, never a link. It wraps; one longer than [lines]
+/// scrolls in its box, which takes the keyboard's focus (the arrows and Page Up / Down scroll it).
+/// The address (`.awr-site__url`) is boxed only then; what is sent (`.awr-site__body`, [mono])
+/// always.
+class _SiteText extends StatefulWidget {
+  const _SiteText({
+    super.key,
+    required this.text,
+    required this.label,
+    this.lines = 5.5,
+    this.mono = false,
+  });
+  final String text;
+  final String label;
+  final double lines;
+  final bool mono;
 
   @override
-  State<_SiteAddress> createState() => _SiteAddressState();
+  State<_SiteText> createState() => _SiteTextState();
 }
 
-class _SiteAddressState extends State<_SiteAddress> {
+class _SiteTextState extends State<_SiteText> {
   static const _size = 12.0;
   static const _line = 1.5;
-  static const _lines = 5.5;
+  // More characters than any box shows: not laid out twice to find that out.
+  static const _long = 6000;
   final _scroll = ScrollController();
   var _focused = false;
 
@@ -410,38 +439,48 @@ class _SiteAddressState extends State<_SiteAddress> {
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    final style = t.text(size: _size, color: t.muted).copyWith(height: _line);
+    final style = t
+        .text(size: _size, color: widget.mono ? null : t.muted, mono: widget.mono)
+        .copyWith(height: _line);
     final scaler = MediaQuery.textScalerOf(context);
-    final most = scaler.scale(_size) * _line * _lines;
+    final most = scaler.scale(_size) * _line * widget.lines;
     final text = Text(
-      widget.url,
+      widget.text,
       textDirection: TextDirection.ltr,
       textAlign: _start(context),
       style: style,
     );
+    final box = BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(6));
+    const inside = EdgeInsets.symmetric(horizontal: 8, vertical: 6);
     return LayoutBuilder(
-      builder: (context, box) {
-        final measured = TextPainter(
-          text: TextSpan(text: widget.url, style: DefaultTextStyle.of(context).style.merge(style)),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-        )..layout(maxWidth: box.maxWidth);
-        final more = measured.height > most;
-        measured.dispose();
-        if (!more) return text;
+      builder: (context, size) {
+        var more = widget.text.length > _long;
+        if (!more) {
+          final measured = TextPainter(
+            text: TextSpan(
+              text: widget.text,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout(maxWidth: math.max(0, size.maxWidth - (widget.mono ? 16 : 0)));
+          more = measured.height > most;
+          measured.dispose();
+        }
+        if (!more) {
+          return widget.mono ? Container(padding: inside, decoration: box, child: text) : text;
+        }
         return Semantics(
           container: true,
-          label: l.t('changeAddress'),
+          label: widget.label,
           child: Focus(
             onFocusChange: (v) => setState(() => _focused = v),
             onKeyEvent: (_, event) => _key(event, most),
             child: Container(
-              // The air above the first line, and then five and a half lines: the cut one says there
-              // is more.
+              // The air above the first line, and then the lines: the cut one says there is more.
               constraints: BoxConstraints(maxHeight: most + 6),
               foregroundDecoration: chatFocusRing(t, _focused, 6),
-              decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(6)),
+              decoration: box,
               // The bar stays in sight: a cut line alone does not say that there is more.
               child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -451,7 +490,7 @@ class _SiteAddressState extends State<_SiteAddress> {
                   child: SingleChildScrollView(
                     controller: _scroll,
                     primary: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: inside,
                     child: text,
                   ),
                 ),
@@ -460,6 +499,164 @@ class _SiteAddressState extends State<_SiteAddress> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The card for a change to a site with access set up (`approval.siteWrite`, the core's
+/// `egress.siteHeaders`; the React package's `SiteWriteCard`): what is done, the host, the whole
+/// address, what is sent and the NAMES of the headers added are the core's - nothing on it is the
+/// call's `input`. "Allow once" is a yes, "Always on `<host>`" a yes with `remember` (the changes on
+/// this host), "No" a no.
+class SiteWriteCard extends StatelessWidget {
+  const SiteWriteCard({
+    super.key,
+    required this.approval,
+    required this.write,
+    required this.onApprove,
+    required this.onDeny,
+    this.allowRemember = true,
+  });
+  final ApprovalView approval;
+  final SiteWriteView write;
+  final void Function(String id, {required bool remember}) onApprove;
+  final void Function(String id, String? reason) onDeny;
+
+  /// Offer "Always on `<host>`".
+  final bool allowRemember;
+
+  static const _leads = {
+    'POST': 'siteWritePost',
+    'PUT': 'siteWritePut',
+    'PATCH': 'siteWritePatch',
+    'DELETE': 'siteWriteDelete',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final helper = approval.subagent != null ? l.t('subagentHelper') : null;
+    final lead = l.t(_leads[write.method] ?? 'siteWritePatch');
+    // Deleting is a warning.
+    final removes = write.method == 'DELETE';
+    final sent = write.body;
+    // A finger's buttons, and a phone's: 44 px each way.
+    final big = ChatPointerScope.coarseOf(context) || MediaQuery.sizeOf(context).width <= 480;
+    Widget button(Widget child) => big
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 64, minHeight: minTarget),
+            child: child,
+          )
+        : child;
+    return Semantics(
+      container: true,
+      // Read out once, when it arrives: what is asked and the site's name.
+      liveRegion: true,
+      explicitChildNodes: true,
+      label: [lead, write.method, ?helper, write.host].join(' '),
+      child: ChatRiseIn(
+        child: ChatPromptCard(
+          key: ValueKey('site-write-${approval.id}'),
+          dashed: approval.subagent != null,
+          warning: removes,
+          children: [
+            // `.awr-approval__head`: the sign, the lead and the method, and whose question it is.
+            ExcludeSemantics(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: AwrIcon(
+                      removes ? AwrIcons.alert : AwrIcons.shield,
+                      size: 14,
+                      color: removes ? t.danger : t.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        text: '$lead ',
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: ChatToolName(write.method),
+                          ),
+                        ],
+                      ),
+                      style: t
+                          .text(
+                            size: 13,
+                            color: removes ? Color.lerp(t.fg, t.danger, 0.8) : null,
+                            weight: removes ? FontWeight.w600 : null,
+                          )
+                          .copyWith(height: 1.45),
+                    ),
+                  ),
+                  if (helper != null) ...[const SizedBox(width: 6), ChatTag(helper)],
+                ],
+              ),
+            ),
+            // `.awr-site__host`.
+            ExcludeSemantics(
+              child: Text(
+                write.host,
+                textDirection: TextDirection.ltr,
+                textAlign: _start(context),
+                style: t.text(size: 17, weight: FontWeight.w600).copyWith(height: 1.35),
+              ),
+            ),
+            _SiteText(text: write.url, label: l.t('changeAddress')),
+            if (sent != null && sent.isNotEmpty)
+              _SiteText(
+                key: ValueKey('site-body-${approval.id}'),
+                text: readableBody(sent, write.contentType),
+                label: l.t('siteWriteBody'),
+                lines: 8.5,
+                mono: true,
+              ),
+            if (write.headers.isNotEmpty)
+              Text(
+                l.t('siteWriteKeys', {'names': write.headers.join(', ')}),
+                style: t.text(size: 12, color: t.muted),
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                button(
+                  ChatButton(
+                    key: ValueKey('approve-${approval.id}'),
+                    label: l.t('approve'),
+                    filled: true,
+                    onPressed: () => onApprove(approval.id, remember: false),
+                  ),
+                ),
+                if (allowRemember)
+                  button(
+                    ChatButton(
+                      key: ValueKey('always-${approval.id}'),
+                      label: l.t('siteWriteAlways', {'host': write.host}),
+                      // A long host wraps inside the button.
+                      maxLines: 20,
+                      onPressed: () => onApprove(approval.id, remember: true),
+                    ),
+                  ),
+                button(
+                  ChatButton(
+                    key: ValueKey('deny-${approval.id}'),
+                    label: l.t('siteNo'),
+                    danger: true,
+                    onPressed: () => onDeny(approval.id, l.t('declinedReason')),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

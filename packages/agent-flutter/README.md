@@ -492,6 +492,13 @@ Under the buttons it says "Always" adds the site to the list in settings. The li
 nothing: keep the host in `onAllowHost`, or set `showSiteNote: false` (on `AgentChat` or
 `ToolApprovalPrompt`). For an agent on a server there is no "Always": it takes no `remember`.
 
+A change to a site with access set up (the core's `EgressPolicy(siteHeaders:)`, a site with
+`write: true`) is drawn as `SiteWriteCard`: what is done, the method, the host, the whole address,
+what is sent (JSON laid out, unseen characters written out) and the NAMES of the headers added -
+nothing of the model's words - with "Allow once", "Always on `<host>`" (the changes on that host)
+and "No". A `DELETE` is drawn as a warning; no "Always" is offered for an agent on a server or
+for a call an `ask` rule put.
+
 ### The composer
 
 The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
