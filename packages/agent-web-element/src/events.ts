@@ -118,6 +118,11 @@ export interface ApprovalRequestedDetail {
   skill?: unknown
   /** Set when a helper the model started asks. */
   subagent?: unknown
+  /**
+   * Set when the assistant asks to read a site that is not on the allow list (`egress.ask`): the
+   * host and the address from the validated URL. Name these, not `input`, which is the model's.
+   */
+  site?: { host: string; url: string }
 }
 
 export interface EventDetail {
@@ -232,6 +237,7 @@ const approvalOf = (event: AgentEvent): ApprovalRequestedDetail | undefined => {
   if (event.app) detail.app = event.app
   if (event.skill) detail.skill = event.skill
   if (event.subagent) detail.subagent = event.subagent
+  if (event.site) detail.site = event.site
   return detail
 }
 

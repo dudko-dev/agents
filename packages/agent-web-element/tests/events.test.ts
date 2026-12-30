@@ -71,6 +71,21 @@ test('approval: the request’s fields; a helper’s request lifted out of subag
   })
 })
 
+test('approval: a site question carries its host and address, a helper’s too', () => {
+  const site = { host: 'example.com', url: 'https://example.com/pricing' }
+  const ask = {
+    type: 'tool.approval-requested',
+    id: 'a2',
+    name: 'web_fetch',
+    input: { url: 'HTTPS://Example.com/pricing' },
+    readOnly: true,
+    site,
+  }
+  assert.deepEqual((elementEventsOf(ask as never)[1].detail as { site?: unknown }).site, site)
+  const wrapped = { type: 'subagent.event', id: 's1', name: 'helper', event: ask }
+  assert.deepEqual((elementEventsOf(wrapped as never)[1].detail as { site?: unknown }).site, site)
+})
+
 test('step.tool-result → tool-result: the tool, its output, ok, and live / the id as told', () => {
   const step = { id: 's1', description: 'open' }
   const event = {
