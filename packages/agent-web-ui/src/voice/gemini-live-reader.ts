@@ -31,8 +31,10 @@ export const wordsOf = (text: string): string =>
     .toLowerCase()
     .replace(/ё/g, 'е')
     .replace(/(?<![\p{L}\p{N}])[-\u2212\u2013](?=\p{N})/gu, '\u2212')
-    .replace(/(?<=\p{N})[.,:](?=\p{N})|[^\p{L}\p{M}\p{N}\p{Sc}%\u2212]/gu, (c) =>
-      /[.,:]/.test(c) ? c : '',
+    // `. , :` stay between digits only: by the alternative that matched, not by the character.
+    .replace(
+      /(?<=\p{N})([.,:])(?=\p{N})|[^\p{L}\p{M}\p{N}\p{Sc}%\u2212]/gu,
+      (_, inside?: string) => inside ?? '',
     )
 
 export interface ReaderOutput {

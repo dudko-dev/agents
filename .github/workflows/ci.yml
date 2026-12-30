@@ -1,6 +1,7 @@
 name: CI
 
-# Two levels (.github/scripts/ci-scope.mjs decides, CONTRIBUTING.md describes):
+# Three levels (.github/scripts/ci-scope.mjs decides, CONTRIBUTING.md describes):
+#  - draft: a draft pull request, whatever its labels - the gate only, and no "CI result";
 #  - light: an ordinary pull request - the gate and the suites of the folders it touches;
 #  - full: a pull request of a `batch/**` branch or with the label `full-ci`, the merge queue, a
 #    push to main and a run by hand.
@@ -12,8 +13,9 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    # `labeled`: the label `full-ci` starts the full level at once.
-    types: [opened, synchronize, reopened, labeled]
+    # `labeled`: the label `full-ci` starts the full level at once. `ready_for_review`: a draft had
+    # the gate only.
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   merge_group:
   push:
     branches: [main]
@@ -51,6 +53,7 @@ jobs:
       gates: ${{ steps.plan.outputs.gates }}
       node: ${{ steps.plan.outputs.node }}
       flutter: ${{ steps.plan.outputs.flutter }}
+      macos: ${{ steps.plan.outputs.macos }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,6 +63,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
           TARGET: ${{ github.event.merge_group.base_ref }}
         run: |
           set -euo pipefail
@@ -1236,6 +1240,8 @@ jobs:
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'flutter-platforms')
     uses: ./.github/workflows/flutter-platforms.yml
+    with:
+      macos: ${{ needs.changes.outputs.macos == 'true' }}
 
   dart-store-platforms:
     name: Dart store platforms
@@ -1304,7 +1310,8 @@ jobs:
   # leaves it out and it reads "cancelled", which no rule counts as passed: waiting for a runner
   # there would hold the newer run up. That is also a run stopped by a failed job: the job that
   # cancels its own run ends "cancelled" itself (its failed step and the annotation tell). The merge
-  # queue's run always gets its answer. The name is plain text: a job that never ran shows an
+  # queue's run always gets its answer. A draft has none (skipped): its gate alone is not a pass.
+  # The name is plain text: a job that never ran shows an
   # expression unexpanded.
   result:
     name: CI result
@@ -1346,7 +1353,7 @@ jobs:
       - flutter-platforms
       - dart-store-platforms
     if: >-
-      always() &&
+      always() && github.event.pull_request.draft != true &&
       (!cancelled() || github.event_name == 'merge_group' || contains(needs.*.result, 'failure'))
     runs-on: ubuntu-latest
     timeout-minutes: 5

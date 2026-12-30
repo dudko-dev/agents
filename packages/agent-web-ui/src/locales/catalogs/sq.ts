@@ -253,6 +253,9 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Modeli në këtë pajisje po përgjigjet në një bisedë tjetër. Prisni të mbarojë ose ndaleni.',
+  chatNewAnswer: 'përgjigje e re',
+  deleteAnsweringChat:
+    'Kjo bisedë është ende duke marrë përgjigje. Fshirja e saj e ndal përgjigjen.',
   fromAnotherTab: 'nga një skedë tjetër',
   failed: 'dështoi',
   toolUnfinished: 'pa përfunduar',

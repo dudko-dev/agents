@@ -259,6 +259,8 @@ const Map<String, Object> catalogEl = {
   },
   'deviceModelBusy':
       'Το μοντέλο σε αυτή τη συσκευή απαντά σε άλλη συνομιλία. Περιμένετε να ολοκληρωθεί ή σταματήστε την.',
+  'chatNewAnswer': 'νέα απάντηση',
+  'deleteAnsweringChat': 'Αυτή η συνομιλία απαντάται ακόμη. Η διαγραφή της σταματά την απάντηση.',
   'fromAnotherTab': 'από άλλη καρτέλα',
   'failed': 'απέτυχε',
   'toolUnfinished': 'δεν ολοκληρώθηκε',

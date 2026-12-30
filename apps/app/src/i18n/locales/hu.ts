@@ -548,17 +548,34 @@ const hu: Catalog = {
   'set.subagentsLead':
     'Az asszisztens segítőket indíthat egy feladat részeire. Ugyanazokon a modelleken futnak, ennek a csevegésnek a keretéből költenek, és változtatás előtt rákérdeznek, ahogy az asszisztens is.',
   'set.tools': 'Eszközök',
-  'set.toolsLead':
-    'Amit az asszisztens ebben a böngészőben használhat. Mind ingyenes és itt fut. Ha kikapcsol egyet, az asszisztens egyáltalán nem kapja meg.',
+  'set.toolsLead': 'Amit az asszisztens maga is meg tud tenni. Amit kikapcsol, azt nem kapja meg.',
   'set.runJs': 'JavaScript futtatása',
-  'set.runJsLead':
-    'Kis programok elszigetelt környezetben a pontos eredményekért: számolás, dátumok, számlálás, adatok feldolgozása. A programnak nincs hálózati hozzáférése.',
+  'set.runJsLead': 'Pontos számítások, dátumok és adatfeldolgozás. Hálózati hozzáférés nélkül.',
   'set.runSql': 'SQL-táblák',
   'set.runSqlLead':
-    'Memóriában futó adatbázis sorokba és oszlopokba rendezett adatokhoz: összegek, csoportosítás, rangsor. Táblái egy feladatig élnek.',
+    'Memóriában tárolt adatbázis összegzéshez, csoportosításhoz és rangsoroláshoz. Egy feladatig él.',
   'set.workspace': 'Fájlok',
   'set.workspaceLead':
-    'Amit csatol, ebben a böngészőben marad, az asszisztens olvashatja a fájljait és újakat menthet, a Fájlok panel pedig megmutatja őket. Kikapcsolva a csatolmány továbbra is az üzenettel megy, de nem marad meg, és az asszisztens nem tud fájlokat olvasni vagy menteni. A kikapcsolás semmit sem töröl: a fájlok megmaradnak, és visszakapja őket, amikor bekapcsolja.',
+    'Az asszisztens olvassa a fájljait, és újakat ment. Ezen az eszközön maradnak. A kikapcsolás semmit sem töröl.',
+  'set.webFetch': 'Webhelyek olvasása',
+  'set.webFetchLead': 'Az asszisztens oldalakat nyit meg és elolvassa őket.',
+  'set.hosts': 'Webhely címe',
+  'set.hostsNote':
+    'A {wildcard} az altartományokat is lefedi. Böngészőből csak az ezt engedő webhelyek olvashatók.',
+  'set.hostsSecret': 'Ez jelszónak vagy kulcsnak tűnik.',
+  'set.onlyAllowed': 'Csak az engedélyezettek',
+  'set.anySite': 'Bármelyik',
+  'set.anySiteWarn':
+    'Az asszisztens ekkor bármely nyilvános webhelyet elolvashat, egy oldalon pedig lehet az irányítására írt szöveg.',
+  'set.hostBad': 'Írjon be egy webcímet, például en.wikipedia.org.',
+  'set.hostDuplicate': 'A(z) {host} már szerepel a listán.',
+  'set.hostsFull': 'A lista megtelt. Távolítson el egy webhelyet, hogy másikat adhasson hozzá.',
+  'set.hostLast':
+    'Az utolsó webhely a listán marad. Ha egyet se olvasson, kapcsolja ki az olvasást.',
+  'set.ask': 'Kérdések Önhöz',
+  'set.askLead': 'Az asszisztens rákérdezhet, ha valami hiányzik neki.',
+  'set.approvals': 'Jóváhagyások',
+  'set.approvalsLead': 'Mikor kérdezzen egy művelet előtt. Ugyanez a csevegésben is átkapcsolható.',
   'set.data': 'Az Ön adatai',
   'set.dataText':
     'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak azokhoz a szolgáltatókhoz jutnak el, amelyek modelljei a csevegésben válaszolnak, mindegyikhez a saját kulcsával.',
@@ -631,7 +648,7 @@ const hu: Catalog = {
   'bk.fl.server': 'A szervere címe csak a kulcsokkal együtt tér vissza.',
   'bk.fl.gateway': 'Az átjáró címe csak a kulcsokkal együtt tér vissza.',
   'bk.fl.settings':
-    'A Flutter-alkalmazás saját kapcsolói, az engedélyezett webhelyek és a kézzel beírt modellek.',
+    'A Flutter-alkalmazás saját kapcsolói, a kontextusablaka és a lépésenkénti körei, annak az eszköznek a hangja és a kézzel beírt modellek.',
   'bk.fl.keysLeft': 'Itt szolgáltató nélküli kulcsok, kihagyva: {count}',
   'bk.unread': 'Kimaradt, mert a visszaállítás nem tudja átvenni: {count}',
   'bk.leftOut': 'Nincs benne a fájlban, mert a visszaállítás nem venné át ({count}): {names}',

@@ -14,10 +14,12 @@ import { expect, test } from './test.ts'
 import { workspacePaths } from './saved.ts'
 
 /**
- * Settings → App and data → Tools: "Run JavaScript", "SQL tables" and "Files", each ON by default.
- * Off, the tool is in no request to the model (and the Files panel, its button and the saving of
- * attachments are gone with "Files"); on again, everything is back - and the files were never
- * deleted. `TOOLS_RENDERS=<dir>` writes the Settings renders (1280 / 390 / 320 px, Standard and
+ * Settings → Tools: "Run JavaScript", "SQL tables", "Files", "Reading sites" and "Questions to
+ * you", each ON by default. Off, the tool is in no request to the model (and the Files panel, its
+ * button and the saving of attachments are gone with "Files"); on again, everything is back - and
+ * the files were never deleted. `web_fetch` reads the listed sites and no other. "Approvals" is the
+ * chat's consent mode, seen both ways.
+ * `TOOLS_RENDERS=<dir>` writes the Settings renders (1280 / 390 / 320 px, Standard and
  * Glass) and the chat with Files off.
  */
 
@@ -38,12 +40,19 @@ const start = async (page: Page) => {
   return gemini
 }
 
-const send = async (page: Page, text: string) => {
+const ask = async (page: Page, text: string) => {
   await page.getByRole('textbox', { name: 'Message' }).fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect(page.locator('.awr-msg--assistant').last()).not.toHaveClass(/is-pending/, {
+}
+
+const answered = (page: Page) =>
+  expect(page.locator('.awr-msg--assistant').last()).not.toHaveClass(/is-pending/, {
     timeout: 45_000,
   })
+
+const send = async (page: Page, text: string) => {
+  await ask(page, text)
+  await answered(page)
 }
 
 /** Every tool name offered in the requests since `from`. */
@@ -52,7 +61,7 @@ const offered = (calls: GeminiCall[], from: number) =>
 
 const openTools = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('tab', { name: 'App and data' }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await expect(page.getByTestId('tools-setting')).toBeVisible()
 }
 
@@ -194,7 +203,170 @@ test('"Files" off: no file tool, no Files panel or button, an attachment still s
   expect(await workspacePaths(page)).toContain('/attachments/before.png')
 })
 
-test('Settings → App and data → Tools at 1280, 390 and 320 px: no sideways scroll, Standard and Glass', async ({
+/** The model reads two addresses, one on a listed host and one not, then answers. */
+const reading = (c: GeminiCall): GeminiReply => {
+  if (c.stage === 'executor' && c.tools.includes('web_fetch')) {
+    const read = c.functionResponses.length
+    if (read < 2)
+      return {
+        call: {
+          name: 'web_fetch',
+          args: { url: read ? 'https://other.example.com/x' : 'https://en.wikipedia.org/x' },
+        },
+      }
+  }
+  return script(c)
+}
+
+const openSettingsTab = async (page: Page, name: string) =>
+  page.getByRole('tab', { name, exact: true }).click()
+
+const back = (page: Page) => page.getByRole('button', { name: 'Back to the chat' }).click()
+
+/** The system prompt of the executor's first call since `from`. */
+const executorSystem = (calls: GeminiCall[], from: number) =>
+  calls.slice(from).find((c) => c.stage === 'executor')!.system
+
+test('"Reading sites": web_fetch reads a listed site and no other; the list by rows; "Any" is only chosen; off, no tool and no word of it', async ({
+  page,
+}) => {
+  const asked: string[] = []
+  for (const host of ['en.wikipedia.org', 'other.example.com'])
+    await page.route(`https://${host}/**`, (route) => {
+      asked.push(host)
+      return route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        contentType: 'text/plain',
+        body: 'WIKI-PAGE-TEXT',
+      })
+    })
+  const { calls } = await mockGemini(page, reading)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await send(page, 'Read it.')
+
+  const executor = calls.filter((c) => c.stage === 'executor')
+  expect(executor[0]!.tools).toContain('web_fetch')
+  expect(executor[0]!.system).toContain(
+    'read a page or an API answer with web_fetch (https, only from these sites: en.wikipedia.org, api.github.com)',
+  )
+  expect(executor[0]!.system).not.toContain('You cannot browse the web')
+  const answers = executor.at(-1)!.functionResponses.map((r) => JSON.stringify(r.response))
+  expect(answers[0]).toContain('WIKI-PAGE-TEXT')
+  expect(answers[1]).not.toContain('WIKI-PAGE-TEXT')
+  expect(asked).toEqual(['en.wikipedia.org'])
+
+  await openTools(page)
+  const card = page.getByTestId('webfetch-setting')
+  const rows = card.getByRole('listitem')
+  const field = card.getByRole('textbox', { name: 'Site address' })
+  const add = async (text: string) => {
+    await field.fill(text)
+    await field.press('Enter')
+  }
+  const remove = (site: string) => card.getByRole('button', { name: `Remove ${site}` }).click()
+  await expect(rows).toHaveText([/en\.wikipedia\.org/, /api\.github\.com/])
+  // A key pasted into the field is said and not kept; so is what is no site, or is listed.
+  await add('sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789')
+  await expect(card.getByRole('alert')).toHaveText('This looks like a password or a key.')
+  await add('nonsense')
+  await expect(card.getByRole('alert')).toContainText('Enter a site address')
+  await add('API.github.com')
+  await expect(card.getByRole('alert')).toContainText('already on the list')
+  await expect(rows).toHaveCount(2)
+  // A pasted address is cut to its host.
+  await add('https://Example.org:443/some/page?x=1#top')
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  await expect(field).toHaveValue('')
+  await expect(rows).toHaveText([/en\.wikipedia\.org/, /api\.github\.com/, /example\.org/])
+  // The last site is not removed: a list with none would mean any site.
+  await remove('en.wikipedia.org')
+  await remove('api.github.com')
+  await remove('example.org')
+  await expect(card.getByRole('alert')).toContainText('The last site stays on the list')
+  await expect(rows).toHaveText([/example\.org/])
+  await expect(card.getByRole('radio', { name: 'Only allowed' })).toBeChecked()
+  await back(page)
+  let from = calls.length
+  await send(page, 'Again.')
+  expect(executorSystem(calls, from)).toContain('only from these sites: example.org')
+
+  // "Any": said with a warning, and the list comes back with "Only allowed" in the same visit.
+  await openTools(page)
+  await card.getByRole('radio', { name: 'Any' }).check()
+  await expect(page.getByTestId('any-site-warning')).toBeVisible()
+  await expect(rows).toHaveCount(0)
+  await openSettingsTab(page, 'Memory')
+  await openSettingsTab(page, 'Tools')
+  await card.getByRole('radio', { name: 'Only allowed' }).check()
+  await expect(rows).toHaveText([/example\.org/])
+  await card.getByRole('radio', { name: 'Any' }).check()
+  await back(page)
+  from = calls.length
+  await ask(page, 'Anywhere.')
+  // With no list of sites each request is asked first.
+  const consent = (host: string) => page.locator('.awr-approval').filter({ hasText: host })
+  await consent('en.wikipedia.org').getByRole('button', { name: 'Allow once' }).click()
+  await consent('other.example.com').getByRole('button', { name: 'Deny' }).click()
+  await answered(page)
+  expect(executorSystem(calls, from)).toContain('from any public site')
+  expect(asked).toEqual(['en.wikipedia.org', 'en.wikipedia.org'])
+
+  await openTools(page)
+  await card.getByRole('switch', { name: 'Reading sites' }).click()
+  await expect(card.getByRole('radio')).toHaveCount(0)
+  await back(page)
+  from = calls.length
+  await send(page, 'Once more.')
+  expect(offered(calls, from)).not.toContain('web_fetch')
+  expect(executorSystem(calls, from)).toContain('You cannot browse the web')
+  expect(executorSystem(calls, from)).not.toContain('web_fetch')
+})
+
+test('"Questions to you" off: no ask_user in any request, nor a word of it', async ({ page }) => {
+  const { calls } = await start(page)
+  await send(page, 'Hi.')
+  expect([...offered(calls, 0)]).toContain('ask_user')
+  await openTools(page)
+  const toggle = page.getByTestId('askuser-setting').getByRole('switch')
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await back(page)
+  const from = calls.length
+  await send(page, 'Again.')
+  expect(offered(calls, from).size).toBeGreaterThan(0)
+  expect([...offered(calls, from)]).not.toContain('ask_user')
+  for (const c of calls.slice(from)) expect(c.system).not.toContain('ask_user')
+})
+
+test('"Approvals" and the chat’s consent switch are one setting, seen both ways', async ({
+  page,
+}) => {
+  await start(page)
+  const chip = page.locator('.awr-mode')
+  await expect(chip).toHaveClass(/awr-mode--ask-writes/)
+  await openTools(page)
+  const card = page.getByTestId('approvals-setting')
+  const mode = (name: string) => card.getByRole('radio', { name, exact: true })
+  await expect(mode('Ask')).toBeChecked()
+  // From Settings to the chat...
+  await mode('Auto').check()
+  await back(page)
+  await expect(chip).toHaveClass(/awr-mode--autopilot/)
+  // ...and from the chat to Settings, and across a reload.
+  await chip.click()
+  await page.getByRole('menuitemradio', { name: /^Read only/ }).click()
+  await expect(chip).toHaveClass(/awr-mode--read-only/)
+  await openTools(page)
+  await expect(mode('Read only')).toBeChecked()
+  await page.reload()
+  await openTools(page)
+  await expect(mode('Read only')).toBeChecked()
+})
+
+test('Settings → Tools at 1280, 390 and 320 px: no sideways scroll, Standard and Glass', async ({
   page,
 }) => {
   await start(page)
@@ -203,13 +375,19 @@ test('Settings → App and data → Tools at 1280, 390 and 320 px: no sideways s
   await toggleOf(page, 'workspace').click()
   await expect(toggleOf(page, 'workspace')).not.toBeChecked()
   for (const look of ['standard', 'glass'] as const) {
-    if (look === 'glass') await page.locator('.look[data-look="glass"]').click()
+    if (look === 'glass') {
+      await openSettingsTab(page, 'App and data')
+      await page.locator('.look[data-look="glass"]').click()
+      await openSettingsTab(page, 'Tools')
+    }
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: width > 400 ? 860 : 800 })
       await page.getByTestId('tools-setting').scrollIntoViewIfNeeded()
       expect(await sidewaysScroll(page), `${look} ${width}`).toBe(0)
       for (const feature of ['runJs', 'runSql', 'workspace'] as const)
         await expect(toggleOf(page, feature)).toBeVisible()
+      for (const id of ['webfetch-setting', 'askuser-setting', 'approvals-setting'])
+        await expect(page.getByTestId(id)).toBeVisible()
       await render(page, `settings-tools-${look}-${width}`)
     }
   }

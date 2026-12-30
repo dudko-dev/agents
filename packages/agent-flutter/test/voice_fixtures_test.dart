@@ -197,6 +197,7 @@ class Trace {
       maxDurationMs: options['maxDurationMs']! as num,
       now: clock.now,
       setTimer: clock.setTimer,
+      onPartial: (p) => write(['partial', p.fromUser ? 'user' : 'agent', p.id, p.text]),
       onEvent: (event) {
         write(['event', wireEvent(event)]);
         if (event is VoiceClosing && options['goodbye'] == true) event.say('Закрываю.');

@@ -654,6 +654,7 @@ impl GatewayBuilder {
             config.persistence = Some(runs.clone());
         }
         let runs = config.persistence.clone().unwrap_or(runs);
+        config.persistence = Some(Arc::new(store::OwnQueue(runs.clone())));
         let memory: Arc<dyn ContextStore> = match &store {
             Some(store) => store.memory(),
             None => Arc::new(MemoryStore::new()),

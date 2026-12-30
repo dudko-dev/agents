@@ -1,0 +1,156 @@
+// The guard of autopilot in a conversation, branch by branch, and the words around it: what is
+// read aloud of a call, and which utterances count as a phrase.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { ApprovalView } from '../dist/index.js'
+import {
+  DEFAULT_VOICE_CHAT_WORDS as words,
+  hasVoicePhrase,
+  isVoicePhrase,
+  VOICE_UNDOABLE_TOOLS,
+  voiceAutopilotStep,
+  type VoiceAutopilotContext,
+} from '../dist/voice-session.js'
+
+const call = (over: Partial<ApprovalView> = {}): ApprovalView => ({
+  id: 'a',
+  name: 'mail__send',
+  input: {},
+  readOnly: false,
+  status: 'pending',
+  ...over,
+})
+const on: VoiceAutopilotContext = {
+  autopilot: true,
+  mode: 'autopilot',
+  undoable: true,
+  earlier: false,
+}
+const step = (context: Partial<VoiceAutopilotContext> = {}, over: Partial<ApprovalView> = {}) =>
+  voiceAutopilotStep(call(over), { ...on, ...context })
+
+test('on autopilot what can be undone runs, what cannot is announced', () => {
+  assert.equal(step(), 'run')
+  assert.equal(step({ undoable: false }), 'announce')
+  assert.equal(step({ mode: 'ask-writes' }), 'run')
+  assert.equal(step({ mode: 'ask-writes', undoable: false }), 'announce')
+})
+
+test('off, from before the conversation, or a stricter chat: asked', () => {
+  assert.equal(step({ autopilot: false }), 'ask')
+  assert.equal(step({ earlier: true }), 'ask')
+  assert.equal(step({ mode: 'ask-all' }), 'ask')
+  assert.equal(step({ mode: 'read-only' }), 'ask')
+  assert.equal(step({ mode: 'something new' as never }), 'ask')
+})
+
+test('what a person has to decide is asked, undoable or not', () => {
+  const change = { kind: 'setting', id: 's', label: 'Model' } as ApprovalView['change']
+  const cases: Partial<ApprovalView>[] = [
+    { change },
+    { change: { kind: 'action', id: 'x', label: 'Delete the chat' } as ApprovalView['change'] },
+    { app: { server: 's', tool: 't', resourceUri: 'ui://x' } },
+    { skill: { server: 's', name: 's/n' } as ApprovalView['skill'] },
+    { rule: 'mail__*' },
+    { mcpSkills: ['s/n'] },
+    { readOnly: true },
+  ]
+  for (const over of cases) {
+    assert.equal(step({}, over), 'ask', JSON.stringify(over))
+    assert.equal(step({ undoable: false }, over), 'ask', JSON.stringify(over))
+  }
+  assert.equal(step({ undoable: false }, { mcpSkills: [] }), 'announce')
+})
+
+test('only the workspace’s file tools count as undoable by default', () => {
+  assert.deepEqual([...VOICE_UNDOABLE_TOOLS], ['fs_write', 'fs_delete'])
+})
+
+test('what is said of a call', () => {
+  const describe = words.describe
+  assert.equal(
+    describe(call({ input: { to: 'bob', body: 'hi' } })),
+    'use send of mail: to bob, body hi',
+  )
+  assert.equal(describe(call({ name: 'run_js', input: undefined })), 'use run js')
+  assert.equal(
+    describe(call({ name: 'fs_write', summary: 'notes.md, 3 lines' })),
+    'use fs write: notes.md, 3 lines',
+  )
+  // Nothing that hides or reorders the words, and no endless value.
+  const long = describe(call({ input: { body: `a\n\u202eb ${'x'.repeat(400)}` } }))
+  assert.match(long, /^use send of mail: body a b x+ and more, on the screen$/)
+  assert.ok(long.length < 180)
+  assert.equal(
+    describe(
+      call({
+        change: {
+          kind: 'setting',
+          id: 'autopilot',
+          label: 'Theme',
+          from: { value: 'light' },
+          to: { value: 'dark', text: 'Dark' },
+        },
+      }),
+    ),
+    'change the setting "Theme" from light to Dark',
+  )
+  assert.equal(
+    describe(
+      call({
+        change: {
+          kind: 'setting',
+          id: 'x',
+          label: 'Search',
+          from: { value: false },
+          to: { value: true },
+          note: 'It costs more',
+        },
+      }),
+    ),
+    'change the setting "Search" from off to on. It costs more',
+  )
+  assert.equal(
+    describe(
+      call({
+        change: {
+          kind: 'action',
+          id: 'connect',
+          label: 'Connect a server',
+          lines: [{ label: 'Name', value: 'Docs' }],
+          url: 'https://example.com/mcp',
+        },
+      }),
+    ),
+    'do "Connect a server", Name Docs, at https://example.com/mcp',
+  )
+  assert.equal(
+    describe(call({ skill: { server: 'docs', name: 'docs/pdf' } as ApprovalView['skill'] })),
+    'read the skill "docs/pdf" of the server docs',
+  )
+})
+
+test('the announcement, the question with its code, the model’s question', () => {
+  assert.equal(words.mayI('use run js'), 'May I use run js?')
+  assert.equal(words.mayI('use run js', '42'), 'May I use run js? To allow it, say yes and 42.')
+  assert.equal(words.question('Which?', ['a', 'b']), 'Which? The options are: a, b.')
+  assert.equal(words.question('What name?', []), 'What name?')
+})
+
+test('a phrase is all of an utterance for stop, a part of it for autopilot off', () => {
+  const stop = words.stopPhrases
+  assert.ok(isVoicePhrase('Stop!', stop))
+  assert.ok(isVoicePhrase('  please, stop the task. ', stop))
+  assert.ok(!isVoicePhrase('do not stop', stop))
+  assert.ok(!isVoicePhrase('stop by the shop', stop))
+  assert.ok(!isVoicePhrase('', stop))
+  assert.ok(!isVoicePhrase('…', ['', '.']))
+  const off = words.autopilotOffPhrases
+  assert.ok(hasVoicePhrase('OK, turn off the autopilot now', off))
+  assert.ok(hasVoicePhrase('Please ask me first', off))
+  assert.ok(!hasVoicePhrase('the autopilot is offline', off))
+  assert.ok(!hasVoicePhrase('turn autopilot on', off))
+  assert.ok(!hasVoicePhrase('anything', ['']))
+  // Letters of any language, not only of English.
+  assert.ok(isVoicePhrase('Стоп.', ['стоп']))
+})

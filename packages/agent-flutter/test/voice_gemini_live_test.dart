@@ -893,6 +893,49 @@ void main() {
       expect((await said).spoken, 'Готово, Пётр!');
     });
 
+    Future<({bool completed, int tries})> readAs(String text, String said) async {
+      final t = Harness(approvals: yes);
+      await t.start();
+      final spoken = t.session.say(text);
+      for (var i = 0; i < 3; i++) {
+        await settled();
+        final reader = t.live.sockets.last;
+        if (reader.closed != null) break;
+        reader
+          ..speak(said, 400)
+          ..done();
+      }
+      await t.clock.advance(2000);
+      final completed = (await spoken).completed;
+      final tries = t.live.sockets.length - 1;
+      t.session.dispose();
+      return (completed: completed, tries: tries);
+    }
+
+    test('a transcript that differs in punctuation alone is the text, read once', () async {
+      for (final (text, said) in [
+        ('Send it?', 'send it.'),
+        ('Отправить отчёт Ивану.', 'Отправить отчёт Ивану'),
+        ('Готово, Пётр, всё отправлено.', 'Готово Пётр всё, отправлено'),
+        ('Удалить 1.5 ГБ, да?', 'Удалить 1.5 ГБ: да.'),
+      ]) {
+        expect(await readAs(text, said), (completed: true, tries: 1), reason: said);
+      }
+    });
+
+    test('guard: a number or a word read otherwise is not the text', () async {
+      for (final (text, said) in [
+        ('Удалить 1.5 ГБ?', 'Удалить 15 ГБ?'),
+        ('Встреча в 10:30.', 'Встреча в 1030.'),
+        ('Перевести 1,000?', 'Перевести 1.000?'),
+        ('Send the report to Ann.', 'Send the report.'),
+        ('Send the report.', 'Send the report now.'),
+        ('Send the report, Ann.', 'Send the report, Dan.'),
+      ]) {
+        expect((await readAs(text, said)).completed, isFalse, reason: said);
+      }
+    });
+
     test('a reader that stays silent is asked again, and given up', () async {
       final t = Harness(approvals: yes);
       await t.start();

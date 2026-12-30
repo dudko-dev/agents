@@ -10,9 +10,19 @@ name: Flutter platform builds
 # uploaded or deployed, and there are no secrets in this workflow (none must be added: no keystore,
 # no signing identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
 # Studio) can turn it red with no change of ours.
+#
+# iOS and macOS are spared: GitHub hands their machines out late or not at all, and a full run waits
+# for them. They run every night on main, by hand (do that before a release), and in a pull request
+# that changes what is Apple's own (`macos`: ci-scope.mjs `APPLE`). To run them every time again,
+# set the repository variable MACOS_CHECKS to `always`; delete it to spare them. No code changes.
 on:
   # ci.yml calls it for a pull request and the merge queue, after its gate.
   workflow_call:
+    inputs:
+      macos:
+        description: 'Build iOS and macOS too'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -24,11 +34,14 @@ on:
       - 'packages/agent-dart-quickjs/**'
       - 'apps/app-flutter/**'
       - '.github/workflows/flutter-platforms.yml'
+  schedule:
+    - cron: '43 1 * * *'
   workflow_dispatch:
 
 concurrency:
   # A literal name: under workflow_call `github.workflow` is the caller's.
-  group: 'flutter-platforms @ ${{ github.event.pull_request.number || github.ref }}'
+  # The night's run and one by hand are not stopped by a push to main, which has no iOS or macOS.
+  group: 'flutter-platforms @ ${{ github.event.pull_request.number || github.ref }} ${{ github.event_name }}'
   cancel-in-progress: true
 
 permissions:
@@ -56,16 +69,6 @@ jobs:
             os: ubuntu-latest
             timeout: 45
             build: flutter build apk --debug
-          - platform: ios
-            name: iOS (no codesign)
-            os: macos-latest
-            timeout: 40
-            build: flutter build ios --no-codesign
-          - platform: macos
-            name: macOS
-            os: macos-latest
-            timeout: 40
-            build: flutter build macos
           - platform: windows
             name: Windows
             os: windows-latest
@@ -74,7 +77,7 @@ jobs:
     defaults:
       run:
         working-directory: apps/app-flutter
-    steps:
+    steps: &steps
       - uses: actions/checkout@v7
 
       # Flutter from the SDK's own archive (no third-party action), the archive of this runner's
@@ -296,3 +299,29 @@ jobs:
           find build -type f \( -iname '*llama*' -o -iname '*ggml*' -o -iname '*mtmd*' \) 2>/dev/null | grep -v -E '\.(o|d|swiftmodule|h)$' | head -60
           find build -type d -iname 'llama*.framework' 2>/dev/null | head -20
           exit 0
+
+  apple:
+    name: ${{ matrix.name }}
+    if: >-
+      vars.MACOS_CHECKS == 'always' || inputs.macos ||
+      contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            name: iOS (no codesign)
+            os: macos-latest
+            timeout: 40
+            build: flutter build ios --no-codesign
+          - platform: macos
+            name: macOS
+            os: macos-latest
+            timeout: 40
+            build: flutter build macos
+    defaults:
+      run:
+        working-directory: apps/app-flutter
+    steps: *steps

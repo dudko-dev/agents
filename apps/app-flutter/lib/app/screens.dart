@@ -261,14 +261,15 @@ class AppScreen extends StatelessWidget {
   );
 }
 
-/// Settings' tabs, in the app's order; the one of a feature the demo does not have yet (Voice)
-/// is not there. Web search shows only when a connected provider can search.
+/// Settings' tabs, in the app's order. Web search shows only when a connected provider can
+/// search.
 List<({String id, String label})> get settingsTabs => [
   (id: 'providers', label: tr('set.providers')),
   (id: 'models', label: tr('set.models')),
   (id: 'images', label: tr('img.title')),
   (id: 'search', label: tr('search.title')),
   (id: 'voice', label: tr('voice.title')),
+  (id: 'tools', label: tr('set.tools')),
   (id: 'memory', label: tr('mem.title')),
   (id: 'skills', label: tr('sk.title')),
   (id: 'mcp', label: tr('mcp.title')),

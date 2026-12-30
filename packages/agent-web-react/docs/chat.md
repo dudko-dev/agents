@@ -2989,7 +2989,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
   that tab answers), `fromAnotherTab`.
 - **Several chats at once** (why a controller with `backgroundRuns` refused a run; no component
-  here reads them): `tooManyChatsAnswering` *(fn: the limit)*, `deviceModelBusy`.
+  here reads them): `tooManyChatsAnswering` *(fn: the limit)*, `deviceModelBusy`, `chatNewAnswer`
+  (the mark of an answer not looked at yet), `deleteAnsweringChat` (asked before a chat still being
+  answered is deleted).
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).

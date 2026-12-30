@@ -53,7 +53,8 @@ agents), with a watcher for a run.
 
 | Level | When | What runs |
 | --- | --- | --- |
-| light | every pull request | the gate, and the browser or language suites of the folders it touches |
+| draft | a draft pull request, whatever its labels | the gate; no `CI result`, no CodeQL |
+| light | a pull request that is ready for review | the gate, and the browser or language suites of the folders it touches |
 | full | a `batch/**` branch, the label `full-ci`, the merge queue, a push to `main`, a run by hand | Node 22 / 24 / 26 and every suite that can see the change (on `main` and by hand: every suite), the examples, the engines and models and the platform builds |
 
 **Two stages** (pull requests and the merge queue, at both levels):
@@ -79,7 +80,13 @@ every failure, not one for each push. A push to `main` and a run by hand have no
   the label `full-ci`, or through the merge queue.
 - Adding the label `full-ci` starts the full run at once (any other label runs CI once more, after
   the run that is going).
-- Push a draft as often as needed: a newer run of a pull request cancels the older one.
+- Runners are shared by every pull request, so a draft gets the gate only. Mark it ready for review
+  when it is to be reviewed: that starts its run. Push a draft as often as needed: a newer run of a
+  pull request cancels the older one.
+- The iOS and macOS builds of the Flutter app run every night on `main`, by hand, and in a full run
+  only when the change touches what is Apple's own (`APPLE` in `ci-scope.mjs`): their machines are
+  scarce. The repository variable `MACOS_CHECKS` set to `always` (Settings, Secrets and variables,
+  Actions, Variables) brings them back into every run; deleting it spares them again.
 - A job that no runner took (macOS often) is not a failure of the change: a run that failed only
   for that is run again once, by itself (`ci-rerun.yml`).
 - `autoupdate.yml` and `claude.yml` merge their own pull requests by `CI result` of the full run
@@ -99,7 +106,7 @@ One full run for many reviewed pull requests, instead of one each:
 # names what failed); writes the body of the new pull request.
 node .github/scripts/batch.mjs review-fixes 101 102@1a2b3c4 103 > body.md
 gh api -X POST 'repos/{owner}/{repo}/pulls' -f title='Review fixes' -f head=batch/review-fixes \
-  -f base=main -F draft=true -F body=@body.md
+  -f base=main -F draft=false -F body=@body.md
 ```
 
 Put a stacked pull request after its parent. CHANGELOG conflicts keep both sides' entries; any

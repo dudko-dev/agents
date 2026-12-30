@@ -794,7 +794,7 @@ export const ChatScreen = ({
   /** The person's files: attachments are saved there, the assistant reads and writes it. */
   files: Workspace
   /**
-   * The workspace on (Settings → App and data → Tools; default true). Off: no Files panel and no
+   * The workspace on (Settings → Tools; default true). Off: no Files panel and no
    * button for it, attachments go to the model in the message and are NOT kept, no notice of a
    * file not kept - the pictures an answer made are still shown (they are the image model's).
    */

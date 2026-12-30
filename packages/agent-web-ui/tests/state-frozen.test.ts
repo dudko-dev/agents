@@ -263,7 +263,17 @@ const actionsOf = (random: (n: number) => number) => {
         { type: 'undelivered', texts: flag() ? ['t'] : [] },
       )
     } else {
-      action = { type: 'notebook', lessons: [] }
+      // The voice's two: words no run made, and an answer the voice was cut on.
+      const answer = state.messages.findLast((m) => m.role === 'assistant' && !m.pending)
+      action = pick<Loose>(
+        { type: 'notebook', lessons: [] },
+        { type: 'exchange', user: 'said', assistant: 'answered aloud', at },
+        {
+          type: 'spoken',
+          id: answer?.id ?? 'none',
+          spoken: answer?.content.slice(0, 1) ?? '',
+        },
+      )
     }
     return action as AgentAction
   }

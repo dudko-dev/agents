@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createRunControl } from '../src/control.ts'
 import { createAgent, type IAgent } from '../src/index.ts'
 import { stepsOwnWords } from '../src/runner.ts'
 import type { AgentEvent, IAgentConfig, IAgentRunResult, IStepResult } from '../src/types.ts'
@@ -151,4 +152,25 @@ test('stepsOwnWords: the model own words in order, never the executor stand-ins'
     stepsOwnWords([step('It said: Step produced no output.')]),
     'It said: Step produced no output.',
   )
+})
+
+test('synthesize: false - a message that comes after the last step is undelivered', async () => {
+  const llm = await startLocalOpenAI(scripted(['Moved e2 to e4.', 'Told the board.']))
+  const control = createRunControl()
+  const events: AgentEvent[] = []
+  let agent: IAgent | undefined
+  try {
+    agent = await createAgent(config(llm.baseURL, { synthesize: false }))
+    const onEvent = (e: AgentEvent) => {
+      events.push(e)
+      // The steps are done: nobody is left to read it.
+      if (e.type === 'replan.decision' && e.cause === 'last-step') control.send('and castle')
+    }
+    const result = await agent.run({ input: 'Do two things', control, onEvent })
+    assert.deepEqual(result.undelivered, ['and castle'])
+    assert.equal(events.filter((e) => e.type === 'message.delivered').length, 0)
+  } finally {
+    await agent?.close().catch(() => {})
+    await llm.close()
+  }
 })

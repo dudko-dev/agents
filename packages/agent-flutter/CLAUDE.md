@@ -28,7 +28,10 @@ avoided goes in the README.
 - `lib/src/controller/` — `controller.dart` (`AgentController`, `AgentSnapshot`, answers),
   `remote_controller.dart` (agent-protocol: sessions, messages, answers, stop, SSE with
   `Last-Event-ID`, the restore hold, steering, questions, the protocol version), `sse.dart`,
-  `local_controller.dart` (the Dart core), `queues.dart` (consent + question queues),
+  `local_controller.dart` (the Dart core; with `backgroundRuns` one lane - view, queues, run -
+  per chat that answers, over one agent), `hidden_chats.dart` (`ChatActivity`, and the feed that
+  tells the saver about the chats not shown: at once for a turn or a run's end, else at most every
+  so often), `queues.dart` (consent + question queues),
   `thinking.dart` (a port of agent-web-ui's `thinking.ts`: the levels a chat offers, `'auto'` =
   nothing sent, `'off'` = `'none'`; `AgentController` keeps the state for both controllers -
   `setThinking`, `setThinkingLevels`, the snapshot's `thinking` / `thinkingLevels`; the local one
@@ -174,8 +177,7 @@ avoided goes in the README.
   approvals,gemini-live}.test.ts` are ported case by case (`test/voice_*_test.dart`). Different on
   purpose: enums where the web has strings, `wordsOf` writes the Greek final sigma as the other
   one, the Unicode normalization is `unorm_dart`'s. NOT ported: `chained-transport.ts`,
-  `speech-queue.ts`, the browser's sound of `gemini-live-audio.ts`. `onPartial` is in
-  the port's own tests only: the traces do not have it. Not tried with a real
+  `speech-queue.ts`, the browser's sound of `gemini-live-audio.ts`. Not tried with a real
   microphone, on a device or against Google's servers.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
@@ -213,7 +215,10 @@ avoided goes in the README.
   the history's own. What failed to save lives as long as the saver, never longer: the app may wipe
   its storage once the chat widget is gone. `drafts` is off in `AgentChat`, which saves after each
   model call and message only; not exported. `test/chat_saver_test.dart`, each guard
-  mutation-checked), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
+  mutation-checked. It also follows the chats that answer while another is shown
+  (`HiddenChatFollower`, `AgentController.followHiddenChats`), so it stays their only writer:
+  `test/background_runs_test.dart`, `test/chat_lanes_widget_test.dart`,
+  `test/composer_drafts_test.dart`), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
   `messages.saveChat` and the base of its last read or save: the header's `changeSeq`, never a
   clock; saves of a chat queue one after another; a listing is headers only (`ChatRecord.loaded`);
   a `merged` answer is what another window saved too), `port_stores.dart` (`PortContextStore` →

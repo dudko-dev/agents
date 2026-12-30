@@ -532,17 +532,32 @@ const ht: Catalog = {
   'set.subagentsLead':
     'Asistan an ka lanse asistan pou kèk pati nan yon travay. Yo mache sou menm modèl yo, yo depanse bidjè chat sa a epi yo mande anvan yo fè chanjman, menm jan ak asistan an.',
   'set.tools': 'Zouti',
-  'set.toolsLead':
-    'Sa asistan an ka itilize nan navigatè sa a. Tout gratis epi yo mache isit la. Si ou fèmen youn, asistan an pa resevwa l ditou.',
+  'set.toolsLead': 'Sa asistan an ka fè poukont li. Etenn yon bagay, epi li pa p genyen li.',
   'set.runJs': 'Kouri JavaScript',
-  'set.runJsLead':
-    'Ti pwogram nan yon espas izole pou rezilta egzak: kalkil, dat, kontaj, analiz done. Yon pwogram pa gen aksè sou rezo a.',
+  'set.runJsLead': 'Kalkil egzak, dat ak analiz done. San aksè nan rezo a.',
   'set.runSql': 'Tablo SQL',
-  'set.runSqlLead':
-    'Yon baz done nan memwa pou done an ranje ak kolòn: total, gwoupman, klasman. Tablo li yo dire pou yon travay.',
+  'set.runSqlLead': 'Yon bazdone nan memwa pou total, gwoupman ak klasman. Li dire pou yon travay.',
   'set.workspace': 'Fichye',
   'set.workspaceLead':
-    'Sa ou tache rete nan navigatè sa a, asistan an ka li fichye ou yo epi anrejistre lòt nouvo, epi panno Fichye a montre yo. Lè l fèmen, yon atachman toujou ale ak mesaj ou a men li pa rete, epi asistan an pa ka li ni anrejistre fichye. Fèmen l pa efase anyen: fichye ou yo rete epi yo tounen lè ou limen l ankò.',
+    'Asistan an li fichye ou yo epi li anrejistre nouvo. Yo rete sou aparèy sa a. Lè ou etenn li, anyen pa efase.',
+  'set.webFetch': 'Lekti sit yo',
+  'set.webFetchLead': 'Asistan an louvri paj epi li li yo.',
+  'set.hosts': 'Adrès sit la',
+  'set.hostsNote':
+    '{wildcard} kouvri soudomèn yo. Nan yon navigatè, se sèlman sit ki pèmèt sa a ou ka li.',
+  'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
+  'set.onlyAllowed': 'Sèlman sa ki otorize',
+  'set.anySite': 'Nenpòt',
+  'set.anySiteWarn':
+    'Asistan an ka li nenpòt sit piblik, epi yon paj ka gen tèks ki ekri pou dirije li.',
+  'set.hostBad': 'Antre adrès yon sit, pa egzanp en.wikipedia.org.',
+  'set.hostDuplicate': '{host} deja nan lis la.',
+  'set.hostsFull': 'Lis la plen. Retire yon sit pou ajoute yon lòt.',
+  'set.hostLast': 'Dènye sit la rete nan lis la. Pou pa li okenn sit, etenn lekti a.',
+  'set.ask': 'Kesyon pou ou',
+  'set.askLead': 'Asistan an ka mande ou lè yon bagay manke li.',
+  'set.approvals': 'Apwobasyon',
+  'set.approvalsLead': 'Kilè pou mande anvan yon aksyon. Menm chwa a chanje nan chat la.',
   'set.data': 'Done ou yo',
   'set.dataText':
     'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',
@@ -614,7 +629,7 @@ const ht: Catalog = {
   'bk.fl.server': 'Adrès sèvè ou a tounen sèlman ak kle yo.',
   'bk.fl.gateway': 'Adrès pasrèl la tounen sèlman ak kle yo.',
   'bk.fl.settings':
-    'Pwòp bouton aplikasyon Flutter la, sit wèb ki otorize yo ak modèl ki tape alamen yo.',
+    'Pwòp bouton aplikasyon Flutter la, fenèt kontèks li ak kantite tou pa etap, vwa aparèy sa a ak modèl ki tape alamen yo.',
   'bk.fl.keysLeft': 'Kle ki pa gen founisè isit la, kite deyò: {count}',
   'bk.unread': 'Kite deyò, paske yon restorasyon pa ka pran yo: {count}',
   'bk.leftOut': 'Yo pa nan fichye a, paske yon restorasyon pa t ap pran yo ({count}): {names}',

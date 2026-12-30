@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "Asistent odpovedá v ⟦sk: 1234⟧ chatoch. Počkajte, kým v niektorom skončí, alebo niektorý zastavte.",
  "tooManyChatsAnswering([1234567])": "Asistent odpovedá v ⟦sk: 1234567⟧ chatoch. Počkajte, kým v niektorom skončí, alebo niektorý zastavte.",
  "deviceModelBusy": "Model v tomto zariadení odpovedá v inom chate. Počkajte, kým skončí, alebo ho zastavte.",
+ "chatNewAnswer": "nová odpoveď",
+ "deleteAnsweringChat": "V tomto chate sa ešte odpovedá. Odstránením odpoveď zastavíte.",
  "fromAnotherTab": "z inej karty",
  "failed": "zlyhalo",
  "toolUnfinished": "nedokončené",
