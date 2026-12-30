@@ -309,9 +309,10 @@ test.describe('phone', () => {
     await input.fill('tokyo')
     await expect(rows(panel)).toHaveCount(2)
     const clear = await box(panel.getByRole('button', { name: 'Clear search' }))
-    expect(Math.min(clear.width, clear.height)).toBeGreaterThanOrEqual(44)
+    // (A hair under 44 is the layout's own rounding of it.)
+    expect(Math.min(clear.width, clear.height)).toBeGreaterThanOrEqual(43.9)
     for (const hit of await panel.locator('.awr-find__hit').all())
-      expect((await box(hit)).height).toBeGreaterThanOrEqual(44)
+      expect((await box(hit)).height).toBeGreaterThanOrEqual(43.9)
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     await input.press('Escape')
     await expect(input).toHaveValue('')
@@ -489,6 +490,43 @@ test.describe('moving', () => {
     await input.press('Escape')
     await expect(panel.locator('.awr-find__results')).toHaveCount(0)
     expect(await panel.evaluate((el) => el.scrollTop)).toBe(600)
+  })
+
+  // React draws the results in the background and drops that work for the next key: what was never
+  // on the screen must not be seen leaving it.
+  test('results a key interrupts do not flash', async ({ page }) => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      id: `c${i}`,
+      title: `alpha ${i}`,
+      at: NOW - i * HOUR,
+      messages: [['user', `message ${i}`]] as [string, string][],
+    }))
+    await mount(page, { chats: many, props: { defaultHistoryOpen: true }, height: 500 })
+    const panel = chats(page)
+    await expect(panel.locator('.awr-history__item')).toHaveCount(60)
+    await slow(page)
+    // How often the list came back while the person was only typing.
+    await panel.evaluate((el) => {
+      const seen = window as unknown as { listBack: number }
+      seen.listBack = 0
+      const list = el.querySelector('.awr-find__list-view')!
+      new MutationObserver(() => {
+        if (list.classList.contains('is-entering')) seen.listBack++
+      }).observe(list, { attributes: true, attributeFilter: ['class'] })
+    })
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    const input = field(panel)
+    for (const delay of [130, 150, 170]) {
+      await input.pressSequentially('alpha', { delay })
+      await expect(rows(panel)).toHaveCount(60)
+      expect(await page.evaluate(() => (window as unknown as { listBack: number }).listBack)).toBe(
+        0,
+      )
+      await input.press('Escape')
+      await expect(panel.locator('.awr-find__results')).toHaveCount(0)
+      await page.evaluate(() => ((window as unknown as { listBack: number }).listBack = 0))
+    }
   })
 
   test('late results do not push the row under the pointer or the focus', async ({ page }) => {

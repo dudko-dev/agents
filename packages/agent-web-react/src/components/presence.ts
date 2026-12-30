@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react'
 import { exitDurationMs } from '@dudko.dev/agent-web-ui'
 
 // useLayoutEffect warns during SSR; nothing opens or closes on a server anyway.
@@ -26,27 +26,20 @@ export const usePresence = (
   ref: RefObject<HTMLElement | null>,
   appear = true,
 ): Presence => {
-  const [, rerender] = useReducer((n: number) => n + 1, 0)
-  // Drawn although closed (its exit runs), and whether this opening animates.
-  const lingering = useRef(false)
-  const wasOpen = useRef<boolean | undefined>(undefined)
-  const entering = useRef(false)
-  if (wasOpen.current !== open) {
-    if (open) entering.current = wasOpen.current !== undefined && appear
-    else if (wasOpen.current) lingering.current = true
-    wasOpen.current = open
+  // State, not refs written while rendering: React may draw a change in the background and drop it
+  // (a transition a key interrupts), and what was never on the screen has nothing to close.
+  const [state, setState] = useState({ open, closing: false, entering: false })
+  let now = state
+  if (state.open !== open) {
+    now = { open, closing: !open, entering: open && appear }
+    setState(now)
   }
-  if (open) lingering.current = false
-  const closing = !open && lingering.current
+  const { closing, entering } = now
   useIsoLayoutEffect(() => {
     const el = ref.current
     if (el) el.toggleAttribute('inert', closing)
     if (!closing) return
-    const done = () => {
-      if (!lingering.current) return
-      lingering.current = false
-      rerender()
-    }
+    const done = () => setState((was) => (was.closing ? { ...was, closing: false } : was))
     const ms = el ? exitDurationMs(getComputedStyle(el)) : 0
     if (ms <= 0) return done()
     const onEnd = (e: AnimationEvent) => {
@@ -63,7 +56,7 @@ export const usePresence = (
   return {
     shown: open || closing,
     closing,
-    className: closing ? 'is-closing' : open && entering.current ? 'is-entering' : undefined,
+    className: closing ? 'is-closing' : open && entering ? 'is-entering' : undefined,
   }
 }
 

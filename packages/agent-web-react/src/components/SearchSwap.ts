@@ -7,8 +7,11 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 /** `value` while `live`; after that the last one seen live: what a closing part goes on showing. */
 export const useKept = <T>(value: T, live: boolean): T => {
   const kept = useRef(value)
-  if (live) kept.current = value
-  return kept.current
+  // Once on the screen: a render React drops keeps nothing.
+  useIsoLayoutEffect(() => {
+    if (live) kept.current = value
+  })
+  return live ? value : kept.current
 }
 
 /** How the list and the results of a search take each other's place. */
