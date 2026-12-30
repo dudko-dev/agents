@@ -24,13 +24,22 @@ import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
 /// Whose voice it is: the owner's own microphone, or anybody else's channel (a call).
 enum VoiceSource { owner, other }
 
-enum VoiceApprovalVerdict { allow, deny, unclear }
+enum VoiceApprovalVerdict {
+  allow,
+  deny,
+  unclear,
+
+  /// The words were no answer, they were said to somebody else: it goes on waiting.
+  none,
+}
 
 enum VoiceApprovalDecision { allow, deny }
 
 /// Read what a reply means: the host's call to a model. The reply is what a microphone heard -
-/// hand it to the model as data. Give it no tool and no other question. A model's answer that is
-/// none of the three words is [VoiceApprovalVerdict.unclear].
+/// hand it to the model as data. Give it no tool and no other question. It is anything somebody near
+/// the microphone said after the question, also to somebody else: tell the model so
+/// (`createApprovalReader` does). A model's answer that is none of the four words is
+/// [VoiceApprovalVerdict.unclear].
 typedef ReadApprovalReply =
     Future<VoiceApprovalVerdict> Function({
       required String question,
@@ -482,6 +491,17 @@ class VoiceApprovals {
     }
     if (verdict == VoiceApprovalVerdict.deny) {
       return _settle(c, VoiceApprovalDecision.deny, VoiceApprovalReason.spoken, reply);
+    }
+    // Said to somebody else: read no more. Words that came after them are read by themselves.
+    if (verdict == VoiceApprovalVerdict.none) {
+      final said = c.said.join(' ');
+      if (counts && c.attempt == attempt && said.startsWith(reply)) {
+        final rest = said.substring(reply.length).trim();
+        c.said
+          ..clear()
+          ..addAll([if (rest.isNotEmpty) rest]);
+      }
+      return;
     }
     // The owner is saying something else, or has since, or was asked again: that decides.
     if (c.version != version || c.attempt != attempt || _ownerIsSpeaking) return;

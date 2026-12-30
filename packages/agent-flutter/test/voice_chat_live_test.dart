@@ -40,6 +40,7 @@ class _Live {
       listenFor: listenFor,
       assistantName: assistantName,
       autopilot: autopilot,
+      tasks: null,
       now: clock.now,
       setTimer: clock.setTimer,
     );

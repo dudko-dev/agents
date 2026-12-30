@@ -6,6 +6,7 @@ import 'package:unorm_dart/unorm_dart.dart' show nfkc;
 
 import '../../state/json.dart' show jsStringify;
 import '../../state/types.dart' show ApprovalView;
+import 'task_words.dart';
 
 class VoiceChatWords {
   const VoiceChatWords({
@@ -31,6 +32,15 @@ class VoiceChatWords {
       'cancel that',
       'cancel the task',
     ],
+    this.takeBackPhrases = const [
+      'never mind',
+      'nevermind',
+      'forget it',
+      'forget that',
+      'forget about it',
+      'drop it',
+      'leave it',
+    ],
     this.autopilotOffPhrases = const [
       'autopilot off',
       'turn off autopilot',
@@ -41,6 +51,16 @@ class VoiceChatWords {
       'stop autopilot',
       'ask me first',
     ],
+    this.tasksOver = defaultTasksOver,
+    this.tasksOnScreen = defaultTasksOnScreen,
+    this.actionOfTask = defaultActionOfTask,
+    this.questionOfTask = defaultQuestionOfTask,
+    this.taskMessage = defaultTaskMessage,
+    this.onIt = defaultOnIt,
+    this.stillThinking = 'I am still thinking.',
+    this.gaveUp = defaultGaveUp,
+    this.startedOnly = defaultStartedOnly,
+    this.tasksGoOn = defaultTasksGoOn,
   });
 
   /// Said before the conversation closes for silence; '' says nothing.
@@ -82,8 +102,54 @@ class VoiceChatWords {
   /// An utterance that is exactly one of these stops the run.
   final List<String> stopPhrases;
 
+  /// With background tasks, an utterance that is exactly one of these takes back what the person
+  /// asked just before and nobody has done yet, or the one task just started from it; no other task
+  /// is stopped by it. With nothing to take back it is for the model, like any words.
+  final List<String> takeBackPhrases;
+
   /// An utterance with one of these in it switches autopilot off.
   final List<String> autopilotOffPhrases;
+
+  // ── background tasks ──
+
+  /// One or several tasks are over; never empty.
+  final String Function(List<VoiceTaskNews> tasks) tasksOver;
+
+  /// These tasks wait for something only the screen can answer.
+  final String Function(List<String> titles) tasksOnScreen;
+
+  /// The action of a request for approval ([describe]), said with the task that asks.
+  final String Function(String action, String title) actionOfTask;
+
+  /// A task's own question.
+  final String Function(String question, String title) questionOfTask;
+
+  /// The message that a task which is over leaves in the chat; `text`: its answer or its error.
+  final String Function({
+    required String title,
+    required VoiceTaskEnd end,
+    required String text,
+    required bool trouble,
+  })
+  taskMessage;
+
+  /// The answer to a request that only started tasks: said by the app, as a model may say that all
+  /// is done already. `asked`: what was asked of each, in the person's own words.
+  final String Function(List<String> asked) onIt;
+
+  /// The model takes long to answer: said once, while it goes on.
+  final String stillThinking;
+
+  /// The model has taken too long and was stopped. `kept`: what they asked for is tried again when
+  /// they next speak to the assistant.
+  final String Function({required bool kept}) gaveUp;
+
+  /// These tasks were started, and then the voice's own model failed: nothing else is known. In the
+  /// person's own words, as in [onIt].
+  final String Function(List<String> asked) startedOnly;
+
+  /// The message left in the chat when the conversation ends while these tasks go on.
+  final String Function(List<String> titles) tasksGoOn;
 }
 
 String _announce(String action) => 'I am about to $action. Speak now if I should ask first.';

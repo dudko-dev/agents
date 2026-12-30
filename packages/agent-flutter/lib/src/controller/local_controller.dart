@@ -11,7 +11,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
-import 'package:flutter/foundation.dart' show debugPrint, mapEquals;
+import 'package:flutter/foundation.dart' show debugPrint, mapEquals, protected;
 
 import '../page_context/page_context.dart';
 import '../state/json.dart';
@@ -188,6 +188,21 @@ class LocalAgentController extends AgentController {
   final _lanes = <_Lane>[];
   // MCP Apps' requests for consent: theirs, not a run's.
   final _appApprovals = ApprovalQueue();
+  // Background tasks ([taskHost]): runs of the agent that are not a chat's. What they ask waits in
+  // queues of their own, so no chat's run, Stop or switch answers it.
+  final _taskApprovals = ApprovalQueue();
+  late final _taskQuestions = QuestionQueue(
+    timeoutMs: () => questionTimeoutOf(_config.askUser),
+    now: _now,
+    onChange: (_) {
+      if (!disposed) changed();
+    },
+  );
+  final _taskHeld = <String, Object?>{};
+  final _taskSignals = <String, AbortController>{};
+  @override
+  late final ChatTaskHost taskHost = _TaskHost(this);
+
   // Runs that ended unseen, until their chat is shown.
   final _unseen = <String, ChatActivity>{};
   Map<String, ChatActivity> _marks = const {};
@@ -283,6 +298,10 @@ class LocalAgentController extends AgentController {
   @override
   Json snapshotOf(Json s) => {
     ..._json(_shown, s),
+    if (_taskHeld.isNotEmpty)
+      'pendingApprovals': [...pendingApprovalsOf(s), ..._taskHeld.values.nonNulls],
+    if (_taskQuestions.pending() case final asked when asked.isNotEmpty)
+      'pendingQuestions': [..._shown.pendingQuestions, ...asked],
     if (_marks.isNotEmpty)
       'chats': {for (final MapEntry(:key, :value) in _marks.entries) key: value.name},
   };
@@ -364,10 +383,18 @@ class LocalAgentController extends AgentController {
       _shown;
 
   Future<ToolApprovalDecision> _onRequest(ToolApprovalRequest req, ToolApprovalContext ctx) =>
-      (req.app != null ? _appApprovals : _askerOf(req.id).approvals).handler(req, ctx);
+      (req.app != null
+              ? _appApprovals
+              : _taskHeld.containsKey(req.id)
+              ? _taskApprovals
+              : _askerOf(req.id).approvals)
+          .handler(req, ctx);
 
   Future<AskUserAnswer> _onQuestion(AskUserRequest request, AskUserContext ctx) =>
-      _askerOf(request.id, request.runId).questions.handler(request, ctx);
+      (_taskHeld.containsKey(request.id)
+              ? _taskQuestions
+              : _askerOf(request.id, request.runId).questions)
+          .handler(request, ctx);
 
   @override
   bool asksShownChat(String id) =>
@@ -644,7 +671,8 @@ class LocalAgentController extends AgentController {
           // whose requests a view answers asks about its writes ([askAboutWrites]).
           toolApprovalMode: _background
               ? run.gate(run.mode)
-              : asks && _mode == ToolApprovalMode.autopilot
+              // (With tasks beside the chat the agent's own mode only ever gets stricter: `_tell`.)
+              : _taskSignals.isNotEmpty || (asks && _mode == ToolApprovalMode.autopilot)
               ? run.gate(_mode)
               : null,
           onEvent: (event) {
@@ -705,9 +733,7 @@ class LocalAgentController extends AgentController {
       lane.run = null;
       _settle(lane, 'the run ended');
       // The autopilot the agent was not told of while this run went.
-      if (asks && !_background && _mode == ToolApprovalMode.autopilot) {
-        _agent?.setToolApprovalMode(_mode);
-      }
+      if (asks && !_background && _mode == ToolApprovalMode.autopilot) _tell(_mode);
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       final built = StatusAction(_buildStatus.status, _buildStatus.error);
       if (!lane.detached) {
@@ -850,8 +876,9 @@ class LocalAgentController extends AgentController {
     await current.approveAppToolCall(
       call,
       signal: signal,
-      runId: _background ? lane.run?.info.runId : null,
-      mode: _background ? _policyOf(lane) : null,
+      // Judged by the mode of the chat the app is shown in.
+      runId: _background || _taskSignals.isNotEmpty ? lane.run?.info.runId : null,
+      mode: _background || _taskSignals.isNotEmpty ? _policyOf(lane) : null,
       onEvent: (event) {
         if (disposed) return;
         final json = event.toJson();
@@ -932,6 +959,7 @@ class LocalAgentController extends AgentController {
 
   Iterable<ApprovalQueue> get _approvalQueues => [
     _appApprovals,
+    _taskApprovals,
     for (final lane in _lanes) lane.approvals,
   ];
 
@@ -956,7 +984,15 @@ class LocalAgentController extends AgentController {
       QuestionOther(:final other) => AskUserOther(other),
       QuestionDeclined() => const AskUserDeclined(),
     };
-    return [..._lanes].any((lane) => lane.questions.answer(id, told));
+    return _taskQuestions.answer(id, told) ||
+        [..._lanes].any((lane) => lane.questions.answer(id, told));
+  }
+
+  /// A looser choice is for the chat's run: a lone background task, whose changes a voice announces,
+  /// would take it for its own (`choose` in the core: no run named, one going).
+  void _tell(ToolApprovalMode next) {
+    if (_taskSignals.isEmpty && _taskHeld.isEmpty) return _agent?.setToolApprovalMode(next);
+    _agent?.setToolApprovalMode(next, forRun: (runId: _shown.run?.info.runId));
   }
 
   @override
@@ -967,7 +1003,7 @@ class LocalAgentController extends AgentController {
     final keeps = next == ToolApprovalMode.autopilot && (_shown.run?.asks ?? false);
     if (!_background) {
       // (The agent hears of it when that run is over.)
-      if (!keeps) _agent?.setToolApprovalMode(next);
+      if (!keeps) _tell(next);
       if (_mode == next) return;
       _mode = next;
       changed();
@@ -1089,7 +1125,19 @@ class LocalAgentController extends AgentController {
   void _clearedNow(String session) {
     _cleared[session] = (_cleared[session] ?? 0) + 1;
     _unshown.remove(session);
+    _endTasksOf(session);
   }
+
+  void _heldChanged() {
+    if (!disposed) changed();
+  }
+
+  void _endTasksOf(String session) => _taskSignals.remove(session)?.abort();
+
+  /// Before a background task, or the small agent that starts them, sends anything: a host that
+  /// asks for consent in front of [run] asks here too, and throws when it is refused.
+  @protected
+  Future<void> beforeTask() async {}
 
   /// The shown chat gives up the view. Without [BackgroundRuns] its run is stopped, since nobody
   /// could answer or stop it from here on, and nothing more is said to it or shown of it.
@@ -1290,9 +1338,58 @@ class LocalAgentController extends AgentController {
       lane.questions.dispose();
     }
     _appApprovals.settleAll(closed);
+    _taskSignals.keys.toList().forEach(_endTasksOf);
+    _taskApprovals.settleAll(closed);
+    _taskQuestions.dispose();
     _build0 += 1;
     _agent = null;
     super.dispose();
+  }
+}
+
+class _TaskHost implements ChatTaskHost {
+  _TaskHost(this.c);
+  final LocalAgentController c;
+
+  @override
+  ({Agent agent, AgentConfig config})? get current => switch (c._agent) {
+    final agent? when !c.disposed => (agent: agent, config: c._config),
+    _ => null,
+  };
+
+  @override
+  Future<Agent> agentForTask() async {
+    await c.beforeTask();
+    return current?.agent ?? (throw StateError('The agent is not ready'));
+  }
+
+  @override
+  Future<Agent> create(AgentConfig config) => c._create(
+    config.copyWith(
+      credentials: switch (config.credentials) {
+        final ProviderCredentialStore store => store.scopedTo(config),
+        final other => other,
+      },
+    ),
+  );
+
+  @override
+  void Function() hold(String id, AgentEvent event) {
+    c._taskHeld[id] = pendingApprovalsOf(
+      agentStateReducer(createInitialAgentState(), EventAction(event.toJson())),
+    ).firstOrNull;
+    c._heldChanged();
+    return () {
+      if (!c._taskHeld.containsKey(id)) return;
+      c._taskHeld.remove(id);
+      c._heldChanged();
+    };
+  }
+
+  @override
+  AbortSignal signal(String sessionId) {
+    if (c.disposed) return (AbortController()..abort()).signal;
+    return (c._taskSignals[sessionId] ??= AbortController()).signal;
   }
 }
 
