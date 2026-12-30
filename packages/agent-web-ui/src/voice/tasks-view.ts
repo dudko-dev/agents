@@ -158,16 +158,22 @@ export const voiceTaskOfApproval = (
   (tasks.find((task) => task.id === approval.taskId) ??
     tasks.find((task) => task.approvals.some(({ id }) => id === approval.id)))
 
+/** What a screen reader has been told of a task: its state, and which requests it waits with. */
+const toldOf = (task: VoiceChatTask, stopping?: ReadonlySet<string>): string => {
+  const phase = voiceTaskPhaseOf(task, stopping)
+  return phase === 'approval' ? [phase, ...task.approvals.map(({ id }) => id)].join(' ') : phase
+}
+
 /** The states of the tasks at a moment, by id: what `voiceTasksNews` compares with. */
 export const voiceTaskPhases = (
   tasks: readonly VoiceChatTask[],
   stopping?: ReadonlySet<string>,
-): ReadonlyMap<string, VoiceTaskPhase> =>
-  new Map(tasks.map((task) => [task.id, voiceTaskPhaseOf(task, stopping)]))
+): ReadonlyMap<string, string> => new Map(tasks.map((task) => [task.id, toldOf(task, stopping)]))
 
-/** What a screen reader is told: the tasks whose state is another than in `before`. */
+/** What a screen reader is told: the tasks whose state is another than in `before`, or that have
+ * another request. */
 export const voiceTasksNews = (
-  before: ReadonlyMap<string, VoiceTaskPhase>,
+  before: ReadonlyMap<string, string>,
   tasks: readonly VoiceChatTask[],
   labels: AgentLabels,
   stopping?: ReadonlySet<string>,
@@ -175,7 +181,7 @@ export const voiceTasksNews = (
   tasks
     .flatMap((task) => {
       const phase = voiceTaskPhaseOf(task, stopping)
-      return before.get(task.id) === phase
+      return before.get(task.id) === toldOf(task, stopping)
         ? []
         : [`${labels.voice.speakerLine(voiceTaskTitle(task))} ${voiceTaskStateText(phase, labels)}`]
     })

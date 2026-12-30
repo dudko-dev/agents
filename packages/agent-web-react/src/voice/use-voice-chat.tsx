@@ -24,7 +24,7 @@ import { VoiceButton } from './VoiceButton.js'
 import { VoiceAutopilot, VoiceTimer } from './VoiceHeader.js'
 import { VoiceScreen } from './VoiceScreen.js'
 import { VoiceStartDialog } from './VoiceStartDialog.js'
-import { useStoppedTasks, VoiceTasks, VoiceTasksNews } from './VoiceTasks.js'
+import { tasksNeedChat, useStoppedTasks, VoiceTasks, VoiceTasksNews } from './VoiceTasks.js'
 import {
   cx,
   useIsoLayoutEffect,
@@ -197,12 +197,19 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
             // Beside the transcript the chat's own card is in view.
             {...(place === 'screen' ? { onAnswer } : {})}
             asking={state.approval}
+            onNoRoom={(id) => setNoRoom((was) => (was.has(id) ? was : new Set(was).add(id)))}
             {...(on ? {} : { onDismiss: () => setAway(new Set(tasks.map(({ id }) => id))) })}
             announce={false}
             {...(labels ? { labels } : {})}
           />
         )
       : undefined)
+
+  // Requests whose card had no room on the screen.
+  const [noRoom, setNoRoom] = useState<ReadonlySet<string>>(NO_IDS)
+  // What only the chat can show brings the chat into view, as the host's `needsChat` does.
+  const chatNeeded =
+    needsChat || (!ownTasks && tasksNeedChat(tasks, state.approval, stopping, noRoom))
 
   const active = phase !== 'off' && !(failure !== undefined && failure === closed)
 
@@ -235,7 +242,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
   }
 
   const parts = ({ compact }: AgentChatVoiceShape): AgentChatVoiceParts => {
-    const view = text ? 'text' : compact && !chat && !needsChat ? 'screen' : 'bar'
+    const view = text ? 'text' : compact && !chat && !chatNeeded ? 'screen' : 'bar'
     const toggle =
       view === 'text'
         ? () => setText(false)
@@ -315,11 +322,17 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
       ) : null,
       dock: (
         <>
-          {holds(above) && <div className="awr-voicetasks">{above}</div>}
+          {holds(above) && (
+            <div className="awr-voicetasks" onFocus={remember}>
+              {above}
+            </div>
+          )}
           {active && view !== 'screen' && (
             <div className={cx('awr-voicedock', view === 'bar' && 'is-alone')} onFocus={remember}>
               {asked && (
                 <VoiceApproval
+                  // A press begun on one request never answers the next.
+                  key={asked.id}
                   approval={asked}
                   onAnswer={onAnswer}
                   {...(labels ? { labels } : {})}
@@ -368,7 +381,9 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
             </div>
           )}
           {!compact && renderTasks && (on || holds(beside)) && (
-            <div className="awr-voiceside">{beside}</div>
+            <div className="awr-voiceside" onFocus={remember}>
+              {beside}
+            </div>
           )}
           <FocusKeeper last={lastFocused} to={[screenRef, barRef, entryRef]} />
         </>

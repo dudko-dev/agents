@@ -43,6 +43,9 @@ export interface VoiceTasksProps {
   onAnswer?: (id: string, decision: 'allow' | 'deny') => void
   /** The request shown elsewhere already (`state.approval`): its row gets no card. */
   asking?: { readonly id: string } | undefined
+  /** A request whose card is higher than what the list scrolls in (its parent), so that Allow
+   * would be seen without what it allows: show it elsewhere. */
+  onNoRoom?: (id: string) => void
   /** A button that puts the list away, once every task is over. */
   onDismiss?: () => void
   /** Tasks the person has stopped, where the host keeps them. Default: kept here. */
@@ -99,7 +102,8 @@ export const VoiceTasksNews = ({
       const { tasks, stopping, L } = now.current
       const text = voiceTasksNews(told.current, tasks, L, stopping)
       told.current = voiceTaskPhases(tasks, stopping)
-      if (text) setNews(text)
+      // The same words again are told only when the text is another one.
+      if (text) setNews((was) => (was === text ? `${text}\u00a0` : text))
     }, NEWS_MS)
     return () => clearTimeout(timer)
   }, [JSON.stringify([...phases])])
@@ -148,15 +152,30 @@ const Title = ({ text }: { text: string }) => {
   )
 }
 
-/** The request of a task that nothing else on the screen shows. One about a skill, an app, a
- * site or a change of the app has more to say than this card can: it stays with the chat. */
+/** The request of a task that nothing else on the screen shows. */
 const askedBy = (
   task: VoiceChatTask,
   asking: { readonly id: string } | undefined,
-): ApprovalView | undefined => {
-  const first = task.approvals.find(({ id }) => id !== asking?.id)
-  return first && !first.skill && !first.app && !first.change && !first.site ? first : undefined
-}
+): ApprovalView | undefined => task.approvals.find(({ id }) => id !== asking?.id)
+
+/** One about a skill, an app, a site or a change of the app has more to say than the card in a
+ * row can: the chat's own card shows it. */
+const isPlain = ({ skill, app, change, site }: ApprovalView): boolean =>
+  !skill && !app && !change && !site
+
+/** Something waits for the person that no row can take: a question, a request that is not plain,
+ * or one whose card has no room (`noRoom`, by the request's id). The chat has to be in view. */
+export const tasksNeedChat = (
+  tasks: readonly VoiceChatTask[],
+  asking: { readonly id: string } | undefined,
+  stopping: ReadonlySet<string>,
+  noRoom: ReadonlySet<string>,
+): boolean =>
+  tasks.some((task) => {
+    const phase = voiceTaskPhaseOf(task, stopping)
+    const request = phase === 'approval' ? askedBy(task, asking) : undefined
+    return phase === 'answer' || Boolean(request && (!isPlain(request) || noRoom.has(request.id)))
+  })
 
 /**
  * The background tasks of a conversation by voice: a row for each with its state in words, how
@@ -170,6 +189,7 @@ export const VoiceTasks = ({
   ended,
   onAnswer,
   asking,
+  onNoRoom,
   onDismiss,
   stopping: given,
   announce = true,
@@ -184,19 +204,47 @@ export const VoiceTasks = ({
   const [all, setAll] = useState(false)
   const id = useId()
 
-  // A row or a button that held the focus went away: the focus stays with the list.
+  // The row or the button that held the focus went away, or moved in a shadow root (React puts
+  // the focus back in a document only): the focus stays with it, else with the list.
   const root = useRef<HTMLElement>(null)
   const last = useRef<HTMLElement | null>(null)
   useIsoLayoutEffect(() => {
     const was = last.current
-    if (!was || was.isConnected) return
-    last.current = null
-    if (nothingFocused(was.ownerDocument)) root.current?.focus({ preventScroll: true })
+    if (!was || !nothingFocused(was.ownerDocument)) return
+    ;(was.isConnected ? was : root.current)?.focus({ preventScroll: true })
   })
 
+  const requestOf = (task: VoiceChatTask): ApprovalView | undefined => {
+    if (!onAnswer || voiceTaskPhaseOf(task, stopping) !== 'approval') return undefined
+    const request = askedBy(task, asking)
+    return request && isPlain(request) ? request : undefined
+  }
+
+  const tell = useRef(onNoRoom)
+  tell.current = onNoRoom
+  const requests = JSON.stringify(tasks.map((task) => requestOf(task)?.id))
+  useIsoLayoutEffect(() => {
+    const el = root.current
+    const box = el?.parentElement
+    if (!el || !box) return
+    const measure = () => {
+      if (!box.clientHeight) return
+      for (const row of el.querySelectorAll<HTMLElement>('[data-request]')) {
+        const card = row.querySelector<HTMLElement>('.awr-voiceask')
+        if (card && card.offsetHeight > box.clientHeight) tell.current?.(row.dataset['request']!)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const seen = new ResizeObserver(measure)
+    seen.observe(box)
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [requests])
+
+  // The region is there before the first task and stays, so that what comes is told.
   const news = announce && <VoiceTasksNews tasks={tasks} stopping={stopping} labels={labels} />
-  // The region stays, so that what comes later is told.
-  if (!tasks.length) return news || null
+  if (!tasks.length) return <>{news}</>
 
   const { shown, folded } = voiceTasksViewOf(tasks)
   const summary = voiceTasksSummary(tasks, L)
@@ -221,10 +269,16 @@ export const VoiceTasks = ({
     const title = voiceTaskTitle(task)
     const live = !isVoiceTaskOver(task)
     const progress = live ? voiceTaskProgressText(task, L) : ''
-    const request = onAnswer && phase === 'approval' ? askedBy(task, asking) : undefined
+    const request = requestOf(task)
+    const helper = request?.subagent
     const input = request && (request.summary ?? previewValue(request.input, 300))
     return (
-      <li key={task.id} className={`awr-voicetask is-${phase}`} data-task={task.id}>
+      <li
+        key={task.id}
+        className={`awr-voicetask is-${phase}`}
+        data-task={task.id}
+        data-request={request?.id}
+      >
         <Icon size={18} className="awr-voicetask__icon" />
         <div className="awr-voicetask__copy">
           <Title text={title} />
@@ -249,8 +303,15 @@ export const VoiceTasks = ({
         )}
         {request && (
           <VoiceApproval
+            // A press begun on one request never answers the next.
+            key={request.id}
             approval={{
               id: request.id,
+              ...(helper
+                ? {
+                    title: `${L.approvalLeadHelper(previewValue(helper.role ?? '', 60) || undefined, helper.depth)} ${request.name}`,
+                  }
+                : {}),
               question: request.name,
               detail: [request.name, input].filter(Boolean).join('\n'),
               attempt: 0,
@@ -268,60 +329,66 @@ export const VoiceTasks = ({
   }
 
   return (
-    <section
-      ref={root}
-      className={cx('awr-voicetasklist', compact && 'is-compact', className)}
-      aria-label={L.voice.tasks}
-      tabIndex={-1}
-      onFocus={(e) => {
-        last.current = e.target as HTMLElement
-      }}
-    >
-      <div className="awr-voicetasklist__head">
-        {compact ? (
-          <button
-            type="button"
-            className={`awr-voicetasklist__line is-${first}`}
-            aria-expanded={open}
-            aria-controls={`${id}-list`}
-            onClick={() => setOpen(!open)}
-          >
-            <Lead size={18} className="awr-voicetask__icon" />
-            <span className="awr-voicetasklist__copy">
-              {/* The words the button is called by: what it opens, then how it goes. */}
-              <span className="awr-voicesr">{L.voice.speakerLine(L.voice.tasks)} </span>
-              <bdi className="awr-voicetasklist__sum">{summary}</bdi>
-            </span>
-            <ChevronIcon size={16} className="awr-voicetasklist__chevron" />
-          </button>
-        ) : (
-          <div className="awr-voicetasklist__copy">
-            <span className="awr-voicetasklist__title">{L.voice.tasks}</span>
-            <bdi className="awr-voicetasklist__sum">{summary}</bdi>
-          </div>
-        )}
-        {close}
-      </div>
-      {ended && !over && <p className="awr-voicetasklist__note">{L.voice.tasksGoOn}</p>}
-      {(!compact || open) && (
-        <div id={`${id}-list`} className="awr-voicetasklist__body">
-          <ul className="awr-voicetasklist__rows">
-            {shown.map(row)}
-            {all && folded.map(row)}
-          </ul>
-          {folded.length > 0 && (
+    <>
+      {news}
+      <section
+        ref={root}
+        className={cx('awr-voicetasklist', compact && 'is-compact', className)}
+        aria-label={L.voice.tasks}
+        tabIndex={-1}
+        onFocus={(e) => {
+          last.current = e.target as HTMLElement
+        }}
+        // (Not called for what a render takes away or moves.)
+        onBlur={() => {
+          last.current = null
+        }}
+      >
+        <div className="awr-voicetasklist__head">
+          {compact ? (
             <button
               type="button"
-              className="awr-voicetasklist__more"
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
+              className={`awr-voicetasklist__line is-${first}`}
+              aria-expanded={open}
+              aria-controls={`${id}-list`}
+              onClick={() => setOpen(!open)}
             >
-              {all ? L.fileShowLess : L.voice.tasksMore(folded.length)}
+              <Lead size={18} className="awr-voicetask__icon" />
+              <span className="awr-voicetasklist__copy">
+                {/* The words the button is called by: what it opens, then how it goes. */}
+                <span className="awr-voicesr">{L.voice.speakerLine(L.voice.tasks)} </span>
+                <bdi className="awr-voicetasklist__sum">{summary}</bdi>
+              </span>
+              <ChevronIcon size={16} className="awr-voicetasklist__chevron" />
             </button>
+          ) : (
+            <div className="awr-voicetasklist__copy">
+              <span className="awr-voicetasklist__title">{L.voice.tasks}</span>
+              <bdi className="awr-voicetasklist__sum">{summary}</bdi>
+            </div>
           )}
+          {close}
         </div>
-      )}
-      {news}
-    </section>
+        {ended && !over && <p className="awr-voicetasklist__note">{L.voice.tasksGoOn}</p>}
+        {(!compact || open) && (
+          <div id={`${id}-list`} className="awr-voicetasklist__body">
+            <ul className="awr-voicetasklist__rows">
+              {shown.map(row)}
+              {all && folded.map(row)}
+            </ul>
+            {folded.length > 0 && (
+              <button
+                type="button"
+                className="awr-voicetasklist__more"
+                aria-expanded={all}
+                onClick={() => setAll(!all)}
+              >
+                {all ? L.fileShowLess : L.voice.tasksMore(folded.length)}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </>
   )
 }
