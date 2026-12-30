@@ -231,11 +231,14 @@ chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
 - On Gemini and OpenAI the Dart core sends the level the model has, as the web's AI SDK does: a
   level a model lacks becomes the nearest lower one it has, else the nearest higher (Gemini 3+
   `thinkingLevel`, Gemini 2.5 a `thinkingBudget`; OpenAI's `reasoning_effort`, where `'max'` is
-  `'xhigh'` at most over Chat Completions). On Gemini 3 and on OpenAI's models that cannot stop
-  reasoning, `'off'` is the model's lowest level. Any other OpenAI-compatible endpoint (xAI,
-  DeepSeek, your own server) gets the level as it is and may refuse one it does not know: offer
-  such a model only its own levels. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
-  controller never sends: `setThinking` takes only the levels offered.
+  `'xhigh'` at most over Chat Completions). On Gemini 3, on Kimi K3 and on OpenAI's models that
+  cannot stop reasoning, `'off'` is the model's lowest level. DeepSeek and Kimi are asked as their
+  own AI SDK packages ask (the Dart core's README, "Where the Dart port differs"). Qwen, the
+  Cloudflare gateway and your own server get the level as it is, `'off'` as `'none'`; OpenRouter,
+  xAI and the Vercel gateway the level as it is, nothing for `'off'`. Any of those may refuse a
+  level it does not know: offer such a model only its own levels. A gateway answers 400
+  `invalid_thinking` to anything but `none` … `max` - which this controller never sends:
+  `setThinking` takes only the levels offered.
 - The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
   `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
   `'none'`) and `ThinkingChoiceState` (the web's `createThinkingChoice`: `set`, `offer`,

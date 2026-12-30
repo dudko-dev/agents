@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A thinking level is sent to DeepSeek, Kimi, Qwen and your own server as the browser core sends
+  it.** DeepSeek and Kimi models were sent levels they do not have (`'medium'`, `'xhigh'`); they
+  now get an effort they have, or `thinking` on or off (README, "Where the Dart port differs").
+  `'none'` reaches `qwen`, `cloudflare-gateway` and `openai-compatible` endpoints as
+  `reasoning_effort: 'none'` (it was left out), so one that honours it stops thinking.
 - **Asking about a site that is not on the list**, as in the browser core:
   `EgressPolicy(ask: true, onAllowHost: ...)` (off by default) puts a `web_fetch` of a host that is
   not on the `allow` list to the person instead of refusing it - Once, Always (that host for the
