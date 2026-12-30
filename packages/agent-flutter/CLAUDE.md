@@ -189,7 +189,10 @@ avoided goes in the README.
   chats, `AgentChat` its caller - a change to one is made in the other. One chat's writes go to a
   history one at a time (`_Line`; behind the one under way only the latest waits, and a retry decides
   what to send when its turn comes), and everything held, deleted or under way is kept per history.
-  The merge base per chat is
+  A write is waited for `_wait` (4 s), then told and held and the line goes on; a late landing is
+  taken back if its chat was deleted, and followed by the latest again if it is over a newer one.
+  What orders the writes of a chat is dropped once nothing of it is under way (`_idle`); the
+  messages of a deleted one are held weakly (`Expando`). The merge base per chat is
   the history's own. What failed to save lives as long as the saver, never longer: the app may wipe
   its storage once the chat widget is gone. `drafts` is off in `AgentChat`, which saves after each
   model call and message only; not exported. `test/chat_saver_test.dart`, each guard

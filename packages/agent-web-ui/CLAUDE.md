@@ -233,8 +233,12 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   time (`serially`) and look at the view when their turn comes; no whole turn is saved while its run
   goes on until this window's answer is in (`answeredHere`), and a turn of this tab's own is saved
   even when a followed run's end reached it first (`ownUnsaved`); a re-read never replaces such a
-  turn (`reread`: merged first). Guards against losing or bringing back chats - `forget`, `freeze`,
-  the retries -: `tests/chat-saver.test.ts`, each mutation-checked, and the React package's
+  turn (`reread`: merged first). A save is for the store it was ASKED of (`Ask.into`: never read
+  `this.current` / `this.kept` at a turn). A write is waited for `WAIT_MS` (4 s), then told and held
+  and the chat's turn goes on; `Writing.newer` is how a late one learns that it was overtaken
+  (skipped before it is made, followed by the newer one - `writeAgain` - once it has landed). What
+  is kept of a deleted chat holds its messages weakly. Guards against losing or bringing back chats -
+  `forget`, `freeze`, the retries -: `tests/chat-saver.test.ts`, each mutation-checked, and the React package's
   `tests/chat-history*.test.ts`. A change to what it does is made in the Flutter port
   (`lib/src/store/chat_saver.dart`) too.
 - `src/unsaved-chats.ts` — `UnsavedChats`: per store, the saves that failed, a chat's writes one at

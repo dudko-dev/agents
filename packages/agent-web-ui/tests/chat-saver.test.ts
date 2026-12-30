@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   ChatHistoryStore,
   ChatSaver,
@@ -72,6 +74,10 @@ class TestStore extends ChatHistoryStore {
     this.unblock?.()
     this.gate = undefined
   }
+  /** What is written from now on goes through; what was held still waits for `release`. */
+  pass(): void {
+    this.gate = undefined
+  }
   override async putMerged(
     ...args: Parameters<ChatHistoryStore['putMerged']>
   ): ReturnType<ChatHistoryStore['putMerged']> {
@@ -96,6 +102,10 @@ class OwnStore implements ChatRecordStore {
   release(): void {
     this.unblock?.()
     this.gate = undefined
+  }
+  /** What is asked from now on answers; what was held still waits for `release`. */
+  pass(): void {
+    this.held = undefined
   }
   async list(): Promise<ChatSummary[]> {
     return [...this.chats.values()].map(({ messages, ...rest }) => ({
@@ -147,6 +157,10 @@ const screenOf = (store: ChatRecordStore, initial: ChatView, host: Partial<ChatS
     show(next: ChatView) {
       screen = next
       saver.update()
+    },
+    /** The screen changes, and the saver is not told yet. */
+    set(next: ChatView) {
+      screen = next
     },
     /** The writes asked for are over. */
     async idle() {
@@ -581,19 +595,30 @@ test('a thaw after the view is gone writes, and leaves no timer', async (t) => {
   at.show(answered('a'))
   await at.idle()
   at.saver.stop()
-  const waits: number[] = []
+  // The timers still pending: a write's own limit is gone once the store has answered.
+  const waits = new Map<unknown, number>()
   const real = globalThis.setTimeout
-  t.after(() => void (globalThis.setTimeout = real))
+  const realClear = globalThis.clearTimeout
+  const restore = () => {
+    globalThis.setTimeout = real
+    globalThis.clearTimeout = realClear
+  }
+  t.after(restore)
   globalThis.setTimeout = ((task: () => void, ms?: number) => {
-    waits.push(ms ?? 0)
-    return real(task, ms)
+    const timer = real(task, ms)
+    waits.set(timer, ms ?? 0)
+    return timer
   }) as typeof setTimeout
+  globalThis.clearTimeout = ((timer: ReturnType<typeof setTimeout>) => {
+    waits.delete(timer)
+    realClear(timer)
+  }) as typeof clearTimeout
   thaw()
   await breathe()
-  globalThis.setTimeout = real
+  restore()
   assert.deepEqual(contents(await store.get('a')), ['ask a', 'done a'])
   assert.deepEqual(
-    waits.filter((ms) => ms >= 1000),
+    [...waits.values()].filter((ms) => ms >= 1000),
     [],
   )
 })
@@ -849,4 +874,463 @@ test('a view shown from what was not written while frozen is not taken for store
   thaw()
   await at.idle()
   assert.deepEqual(contents(await store.get('a')), ['one', 'two'])
+})
+
+// ── another store, while writes of the one before wait ─────────────────────
+
+const two = () => [user('1', 'one'), user('2', 'two')]
+
+const swapped = (t: TestContext, host: Partial<ChatSaverHost> = {}) => {
+  const a = new TestStore({ dbName: freshDb() })
+  const b = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(a, view('x', []), host))
+  at.saver.update()
+  return { a, b, at }
+}
+
+test('a save asked before another store is used is written to the one it was asked of', async (t) => {
+  const { a, b, at } = swapped(t)
+  const [one, more] = two()
+  a.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  // Waits for the write under way.
+  at.show(view('x', [one!, more!]))
+  at.saver.use(b)
+  a.release()
+  await at.idle()
+  assert.deepEqual(contents(await a.get('x')), ['one', 'two'])
+  assert.deepEqual(await b.list(), [])
+})
+
+test('what was asked of one store is not written to the next by a later save of it', async (t) => {
+  const { a, b, at } = swapped(t)
+  const [one, more] = two()
+  a.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  at.show(view('x', [one!, more!]))
+  at.saver.use(b)
+  // The next store's turns are its own: this one does not wait for the write to the one before.
+  await at.saver.leave()
+  assert.deepEqual(await b.list(), [])
+  a.release()
+  await at.idle()
+  assert.deepEqual(contents(await a.get('x')), ['one', 'two'])
+  assert.deepEqual(await b.list(), [])
+})
+
+test('saveNow asked before another store is used saves to the one it was asked of', async (t) => {
+  const { a, b, at } = swapped(t)
+  const [one, more] = two()
+  a.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  at.set(view('x', [one!, more!]))
+  const saved = at.saver.saveNow()
+  at.saver.use(b)
+  a.release()
+  await saved
+  await at.idle()
+  assert.deepEqual(contents(await a.get('x')), ['one', 'two'])
+  assert.deepEqual(await b.list(), [])
+})
+
+test('a draft asked before another store is used is written to the one it was asked of', async (t) => {
+  const { a, b, at } = swapped(t)
+  a.hold()
+  at.show(view('x', [user('1', 'one')]))
+  await breathe()
+  at.show(running('x', user('1', 'one')))
+  at.saver.use(b)
+  a.release()
+  await at.idle()
+  assert.deepEqual(contents(await a.get('x')), ['one', 'ask x', ''])
+  assert.deepEqual(await b.list(), [])
+})
+
+test('an open asked before another store is used opens nothing of the one before', async (t) => {
+  const { a, b, at } = swapped(t)
+  await a.save(record('old', user('o', 'long ago')), undefined)
+  a.hold()
+  at.show(view('x', [user('1', 'one')]))
+  await breathe()
+  const opening = at.saver.open('old')
+  at.saver.use(b)
+  a.release()
+  assert.equal(await opening, false)
+  await at.idle()
+  assert.equal(at.screen.sessionId, 'x')
+})
+
+test('a held chat asked of one store is not shown once another is used', async (t) => {
+  const { a, b, at } = swapped(t)
+  a.fail = true
+  at.show(view('x', [user('1', 'one')]))
+  await at.idle()
+  at.show(view('y', []))
+  await at.idle()
+  a.hold()
+  // Tries the held chat again before it shows it, and that fails too.
+  const opening = at.saver.open('x')
+  await breathe()
+  at.saver.use(b)
+  a.release()
+  assert.equal(await opening, false)
+  await at.idle()
+  assert.equal(at.screen.sessionId, 'y')
+})
+
+test('a late write of the store before does not give the screen its record', async (t) => {
+  const { a, b, at } = swapped(t)
+  at.show(answered('x'))
+  await at.idle()
+  // Another window writes the chat of the first store.
+  const saved = (await a.get('x'))!
+  await a.put({
+    ...saved,
+    updatedAt: saved.updatedAt + 1,
+    messages: [...saved.messages, user('9', 'theirs')],
+  })
+  a.hold()
+  at.show(view('x', [...at.screen.messages, user('2', 'mine')]))
+  await breathe()
+  at.saver.use(b)
+  const shown = at.screen.messages
+  a.release()
+  await at.idle()
+  assert.equal(at.screen.messages, shown)
+  assert.deepEqual(contents(await a.get('x')), ['ask x', 'done x', 'theirs', 'mine'])
+  assert.deepEqual(await b.list(), [])
+})
+
+test('a retry asked of a store no longer used writes nothing', async (t) => {
+  const { a, b, at } = swapped(t)
+  a.fail = true
+  at.show(view('x', [user('1', 'one')]))
+  await at.idle()
+  a.fail = false
+  let open!: () => void
+  void at.saver.serially(() => new Promise<void>((resolve) => (open = resolve)))
+  await breathe()
+  const retried = at.saver.retry('x')
+  at.saver.use(b)
+  open()
+  await retried
+  await at.idle()
+  assert.equal(await a.get('x'), undefined)
+  assert.deepEqual(await b.list(), [])
+  assert.equal(unsavedChatsOf(a).list().length, 1)
+})
+
+// ── a store that does not answer ───────────────────────────────────────────
+
+/** Writes exactly what it is given, over whatever it has: a store that merges nothing. */
+class OverwriteStore extends OwnStore {
+  override async save(given: ChatRecord) {
+    await super.save(given, undefined)
+    this.chats.set(given.id, given)
+    return { record: given, merged: false }
+  }
+}
+
+const given = async (t: TestContext, ms: number) => {
+  await breathe()
+  t.mock.timers.tick(ms)
+  await breathe()
+}
+
+test('a write no store answers is given up: said, held, and the next write goes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const [one, more] = two()
+  store.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  store.pass()
+  at.show(view('x', [one!, more!]))
+  await given(t, 3999)
+  assert.deepEqual(at.failures, [])
+  assert.equal(store.chats.size, 0, 'the next write waits for the one under way')
+  await given(t, 1)
+  assert.deepEqual(at.failures, ['x'])
+  assert.deepEqual(contents(store.chats.get('x')), ['one', 'two'])
+  assert.deepEqual(unsavedChatsOf(store).list(), [])
+})
+
+test('the latest of a chat whose write is given up is held, and tried again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.hold()
+  at.show(view('x', [user('1', 'one')]))
+  await given(t, 4000)
+  const [held] = unsavedChatsOf(store).list()
+  assert.deepEqual(
+    held?.messages.map((m) => m.content),
+    ['one'],
+  )
+  assert.equal((held?.error as Error).name, 'TimeoutError')
+  store.pass()
+  await given(t, 5000)
+  assert.deepEqual(contents(store.chats.get('x')), ['one'])
+  assert.deepEqual(unsavedChatsOf(store).list(), [])
+})
+
+test('what a given-up write fails with at last is what is said of it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.hold()
+  at.show(view('x', [user('1', 'one')]))
+  await given(t, 4000)
+  store.fail = true
+  store.release()
+  await breathe()
+  assert.equal((unsavedChatsOf(store).list()[0]?.error as Error).message, 'no room')
+})
+
+test('a write given up that lands over a newer one is followed by the newer one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OverwriteStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const [one, more] = two()
+  store.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  store.pass()
+  at.show(view('x', [one!, more!]))
+  await given(t, 4000)
+  assert.deepEqual(contents(store.chats.get('x')), ['one', 'two'])
+  store.release()
+  await breathe()
+  assert.deepEqual(contents(store.chats.get('x')), ['one', 'two'])
+})
+
+test('a write given up is not made once a newer one was begun', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const [one, more] = two()
+  store.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  store.pass()
+  at.show(view('x', [one!, more!]))
+  await given(t, 4000)
+  const written = await store.get('x')
+  assert.deepEqual(contents(written), ['one', 'two'])
+  store.release()
+  await breathe()
+  assert.equal((await store.get('x'))?.updatedAt, written?.updatedAt)
+})
+
+// ── a deleted chat keeps nothing ───────────────────────────────────────────
+
+test('the messages of a deleted chat are not kept', async (t) => {
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  // In a function of its own: nothing here holds the message once it returns.
+  const deleted = await (async () => {
+    const said = user('1', 'secret')
+    at.show(view('x', [said]))
+    await at.idle()
+    await at.saver.forget('x')
+    // Seen once more, as the chat still on screen: what it holds is known as deleted.
+    at.saver.update()
+    await at.idle()
+    assert.equal(store.chats.size, 0)
+    at.show(view('y', []))
+    await at.idle()
+    return new WeakRef(said)
+  })()
+  for (let i = 0; i < 5 && deleted.deref(); i += 1) {
+    await new Promise((resolve) => setImmediate(resolve))
+    gc()
+  }
+  assert.equal(deleted.deref(), undefined)
+})
+
+// ── a chat left while it is answered ───────────────────────────────────────
+
+test('without drafts, a chat left while answered keeps its question', async (t) => {
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  at.show(running('x', user('1', 'hello'), answer('2', 'hi')))
+  await at.idle()
+  assert.equal(store.chats.size, 0, 'no draft')
+  await at.saver.leave()
+  const left = store.chats.get('x')
+  assert.deepEqual(contents(left), ['hello', 'hi', 'ask x'])
+  // Left again: nothing is added.
+  await at.saver.leave()
+  assert.equal(store.chats.get('x'), left)
+  // Another chat is shown, this one is handed over still, and its answer comes: once.
+  at.show(view('y', []))
+  at.saver.update(answered('x', user('1', 'hello'), answer('2', 'hi')))
+  await at.idle()
+  assert.deepEqual(contents(store.chats.get('x')), ['hello', 'hi', 'ask x', 'done x'])
+})
+
+// ── leaving a screen ───────────────────────────────────────────────────────
+
+test('a chat shown over another saves what that one had not handed over', async (t) => {
+  const store = new OwnStore()
+  store.chats.set('old', record('old', user('o', 'long ago')))
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  at.set(view('x', [user('1', 'not handed over')]))
+  assert.equal(await at.saver.open('old'), true)
+  await at.idle()
+  assert.deepEqual(contents(store.chats.get('x')), ['not handed over'])
+})
+
+test('a screen about to be replaced by a record is not written when it is left', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  await store.save(record('old', user('o1', 'long ago')), undefined)
+  const at = started(t, renderedScreenOf(store, view('b', [])))
+  at.saver.update()
+  await at.saver.open('old')
+  at.render()
+  await at.idle()
+  // Another window adds to it, and it is read again: not on the screen yet.
+  const saved = (await store.get('old'))!
+  await store.put({
+    ...saved,
+    updatedAt: saved.updatedAt + 1,
+    messages: [...saved.messages, user('o2', 'theirs')],
+  })
+  await at.saver.reread('old')
+  await at.saver.leave()
+  await at.idle()
+  assert.deepEqual(contents(await store.get('old')), ['long ago', 'theirs'])
+})
+
+// ── frozen under a write ───────────────────────────────────────────────────
+
+test('a save refused inside its write is written at the thaw', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.hold()
+  at.show(answered('x'))
+  await breathe()
+  const thaw = at.saver.freeze()
+  store.release()
+  await at.idle()
+  assert.equal(await store.get('x'), undefined)
+  thaw()
+  await at.idle()
+  assert.deepEqual(contents(await store.get('x')), ['ask x', 'done x'])
+})
+
+test('a draft refused inside its write is written at the thaw', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.hold()
+  at.show(running('x'))
+  await breathe()
+  assert.equal(store.writes, 1, 'the draft is under way')
+  const thaw = at.saver.freeze()
+  // The screen moves on without leave(): only the refused draft knows of this chat.
+  at.set(view('y', []))
+  store.release()
+  await at.idle()
+  thaw()
+  await at.idle()
+  assert.deepEqual(contents(await store.get('x')), ['ask x', ''])
+})
+
+test('a retry refused inside its write is written at the thaw', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.fail = true
+  at.show(answered('x'))
+  await at.idle()
+  store.fail = false
+  store.hold()
+  const retried = at.saver.retry('x')
+  await breathe()
+  const thaw = at.saver.freeze()
+  store.release()
+  await retried
+  await at.idle()
+  assert.equal(await store.get('x'), undefined)
+  thaw()
+  await at.idle()
+  assert.deepEqual(contents(await store.get('x')), ['ask x', 'done x'])
+})
+
+test('a retry of a chat left, refused inside its write, keeps the chat to be tried again', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  store.fail = true
+  at.show(answered('x'))
+  await at.idle()
+  store.fail = false
+  store.hold()
+  const retried = at.saver.retry('x')
+  at.show(view('y', []))
+  await breathe()
+  assert.equal(store.writes, 2, 'the retry is under way')
+  const thaw = at.saver.freeze()
+  store.release()
+  await retried
+  await at.idle()
+  thaw()
+  await at.idle()
+  assert.equal(await store.get('x'), undefined)
+  await at.saver.retry('x')
+  await at.idle()
+  assert.deepEqual(contents(await store.get('x')), ['ask x', 'done x'])
+})
+
+test('with the history off a held save is not tried', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  let enabled = true
+  const at = started(t, screenOf(store, view('x', []), { enabled: () => enabled }))
+  at.saver.update()
+  store.fail = true
+  at.show(answered('x'))
+  await at.idle()
+  // Not on screen any more: the held copy is what would be written.
+  at.show(view('y', []))
+  await at.idle()
+  store.fail = false
+  enabled = false
+  await at.saver.retry('x')
+  await at.idle()
+  assert.equal(await store.get('x'), undefined)
+})
+
+test('after stop() a draft already scheduled is not written', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 100_000 }) }))
+  at.saver.update()
+  at.show(running('x'))
+  await breathe()
+  const writes = store.writes
+  const stepped = running('x')
+  stepped.messages[1] = writing('x-a', 'x', {
+    content: 'half',
+    steps: [{ status: 'done', toolCalls: [] } as never],
+  })
+  // The same step again: its draft waits for its time.
+  at.show(stepped)
+  at.saver.stop()
+  await given(t, 200_000)
+  assert.equal(store.writes, writes)
 })

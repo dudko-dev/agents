@@ -5,6 +5,9 @@
 //
 // One chat's writes go to its history one at a time, in the order they were asked, so that an
 // older chat is never written over a newer one. Behind the one under way waits only the latest.
+// A history that has not answered after a while has failed the write: that is told, the chat is
+// held and its next write goes. It may answer all the same: an older write that lands after a
+// newer one was sent is followed by that one again.
 //
 // The merge base of each chat is the history's own (`PortChatStore` keeps one per chat). What could
 // not be saved is kept by the saver, with the history it was for, for as long as its view lives: a
@@ -21,7 +24,7 @@ import 'chat_history.dart';
 /// How long after a failed save it is tried once more by itself.
 const _retryAfter = Duration(seconds: 5);
 
-/// How long a delete, an open or a "try again" waits for a write that does not end.
+/// How long a write, and a delete, an open or a "try again" behind one, waits for a history.
 const _wait = Duration(seconds: 4);
 
 /// Drafts: this many times what the last one took apart, up to the most.
@@ -150,8 +153,15 @@ class ChatSaver {
   /// The writes under way.
   final _lines = <_Key, _Line>{};
 
-  /// Chats deleted here, with what their view held when it was first seen after.
-  final _deleted = <_Key, Set<Object?>?>{};
+  /// How many writes of each chat are being made: more than one once a turn was given up.
+  final _making = <_Key, int>{};
+
+  /// The last write of each chat that its history was asked for.
+  final _latest = <_Key, _Write>{};
+
+  /// Chats deleted here, with what their view held when it was first seen after - weakly (an
+  /// [Expando] keeps no key alive): a deleted chat keeps no message alive.
+  final _deleted = <_Key, Expando<bool>?>{};
 
   /// The deletes under way, and of those the ones their history was asked for: each completes
   /// once its outcome is known.
@@ -265,6 +275,13 @@ class ChatSaver {
   /// The chats the saver keeps something of.
   @visibleForTesting
   Iterable<String> get kept => _chats.keys;
+
+  /// The chats it still orders writes of: none once their histories have answered.
+  @visibleForTesting
+  Set<String> get ordering => {
+    for (final kept in [_making, _latest, _landed, _goneAt, _landedInDelete])
+      for (final (_, id) in kept.keys) id,
+  };
 
   _Chat _chat(String id) => _chats.putIfAbsent(id, _Chat.new);
 
@@ -384,7 +401,7 @@ class ChatSaver {
   /// Write what is unwritten of a chat now - the screen's, or [view] -, as before the screen shows
   /// another one. The history is asked before this returns, unless a write of this chat is under
   /// way (then right after it): a new chat has its row, or its row under way, before the view
-  /// moves. Completes once that write is over.
+  /// moves. Completes once that write is over, or given up.
   Future<void> leave([AgentSnapshot? view]) {
     final v = view ?? screen();
     final id = v.sessionId;
@@ -416,10 +433,19 @@ class ChatSaver {
     if (_deleting.contains(key)) return true;
     if (!_deleted.containsKey(key)) return false;
     final list = messages is List ? messages : const [];
-    final known = _deleted[key] ??= Set<Object?>.identity()..addAll(list);
+    var known = _deleted[key];
+    if (known == null) {
+      final first = Expando<bool>();
+      for (final m in list) {
+        if (m is Map) first[m] = true;
+      }
+      known = _deleted[key] = first;
+    }
     final said = list.any((m) {
       final message = asJsonObject(m);
-      return message?['role'] == 'user' && message?['remote'] != true && !known.contains(m);
+      return message?['role'] == 'user' &&
+          message?['remote'] != true &&
+          known![m as Object] != true;
     });
     if (!said) return true;
     _deleted.remove(key);
@@ -478,6 +504,7 @@ class ChatSaver {
       } finally {
         line.busy = false;
         _lines.remove((history, id));
+        _idle((history, id));
         _prune();
       }
     }
@@ -488,67 +515,120 @@ class ChatSaver {
   /// Whether [write] was asked before its chat was deleted here.
   bool _overtaken(_Write write) => (_goneAt[write.key] ?? 0) >= write.seq;
 
-  /// Make [write]: every write of its chat asked before it is over.
+  /// Make [write]: every write of its chat asked before it is over, or given up.
   Future<void> _attempt(_Write write, {bool retried = false}) async {
     final history = write.history;
     final id = write.id;
     final key = write.key;
-    // A delete the history was asked for: how it ends decides whether this is written.
-    final erasing = _erasing[key];
-    if (erasing != null) await erasing.timeout(_wait, onTimeout: () {});
-    if (_overtaken(write)) return;
-    if (_frozen > 0) {
-      // Not written: kept for the thaw, and not taken for saved.
-      if (history == _history) _missed.putIfAbsent(id, () => write.view);
-      final chat = _chats[id];
-      if (identical(chat?.saved, write.sent)) chat?.saved = null;
-      return;
-    }
-    final watch = Stopwatch()..start();
-    final ChatRecord saved;
+    _making[key] = (_making[key] ?? 0) + 1;
+    var unanswered = false;
     try {
-      saved = await history.save(
-        id,
-        write.messages,
-        totalUsage: write.totalUsage,
-        source: write.source,
-      );
-    } catch (e, st) {
-      // A save is best effort: a store that is full or gone must not end the run it follows.
-      failed(e, st);
-      // Deleted meanwhile, or a write asked later has landed or failed.
-      if (_overtaken(write) ||
-          (_landed[key] ?? 0) > write.seq ||
-          (_unsaved[key]?.write.seq ?? 0) > write.seq) {
+      // A delete the history was asked for: how it ends decides whether this is written.
+      final erasing = _erasing[key];
+      if (erasing != null) await erasing.timeout(_wait, onTimeout: () {});
+      if (_overtaken(write)) return;
+      if (_frozen > 0) {
+        // Not written: kept for the thaw, and not taken for saved.
+        if (history == _history) _missed.putIfAbsent(id, () => write.view);
+        final chat = _chats[id];
+        if (identical(chat?.saved, write.sent)) chat?.saved = null;
         return;
       }
-      _hold(key, _Held(write, stored: _stored.contains(key)));
-      // Once by itself, after a while: a passing failure heals without the person. Never after
-      // that try - the next change of the chat tries again.
-      if (retried || _stopped || _frozen > 0 || history != _history) return;
-      final chat = _chat(id);
-      chat.retry?.cancel();
-      chat.retry = Timer(_retryAfter, () {
-        chat.retry = null;
-        unawaited(retry(id));
-      });
-      return;
+      final watch = Stopwatch()..start();
+      _latest[key] = write;
+      final asked = Future.sync(
+        () => history.save(id, write.messages, totalUsage: write.totalUsage, source: write.source),
+      );
+      final (ChatRecord,)? answer;
+      try {
+        answer = await asked
+            .then<(ChatRecord,)?>((saved) => (saved,))
+            .timeout(_wait, onTimeout: () => null);
+      } catch (e, st) {
+        // A save is best effort: a store that is full or gone must not end the run it follows.
+        failed(e, st);
+        _notSaved(write, retried: retried);
+        return;
+      } finally {
+        _took = watch.elapsed;
+      }
+      if (answer != null) return await _saved(write, answer.$1, retried: retried);
+      // A history that does not answer has failed the write. It may answer all the same.
+      failed(TimeoutException('the store did not answer', _wait), StackTrace.current);
+      _notSaved(write, retried: retried);
+      unanswered = true;
+      unawaited(
+        asked
+            .then<void>(
+              (saved) => _landedLate(write, saved, retried: retried),
+              // Why it failed says more than that it took long - unless a newer one was sent.
+              onError: (Object e, StackTrace st) {
+                if (identical(_latest[key], write)) failed(e, st);
+              },
+            )
+            .whenComplete(() => _made(key)),
+      );
     } finally {
-      _took = watch.elapsed;
+      if (!unanswered) _made(key);
     }
+  }
+
+  /// A write of [key] is over.
+  void _made(_Key key) {
+    final left = _making[key]! - 1;
+    if (left == 0) {
+      _making.remove(key);
+    } else {
+      _making[key] = left;
+    }
+    _idle(key);
+  }
+
+  /// With no write of [key] waiting or being made, what orders them is let go.
+  void _idle(_Key key) {
+    if (_making.containsKey(key) || _lines.containsKey(key)) return;
+    _latest.remove(key);
+    _landed.remove(key);
+    _goneAt.remove(key);
+  }
+
+  /// [write] did not land, or has not yet: its chat is held.
+  void _notSaved(_Write write, {required bool retried}) {
+    final key = write.key;
+    // Deleted meanwhile, or a write asked later has landed or failed.
+    if (_overtaken(write) ||
+        (_landed[key] ?? 0) > write.seq ||
+        (_unsaved[key]?.write.seq ?? 0) > write.seq) {
+      return;
+    }
+    _hold(key, _Held(write, stored: _stored.contains(key)));
+    // Once by itself, after a while: a passing failure heals without the person. Never after
+    // that try - the next change of the chat tries again.
+    if (retried || _stopped || _frozen > 0 || write.history != _history) return;
+    final chat = _chat(write.id);
+    chat.retry?.cancel();
+    chat.retry = Timer(_retryAfter, () {
+      chat.retry = null;
+      unawaited(retry(write.id));
+    });
+  }
+
+  /// The history answered [write] with [saved].
+  Future<void> _saved(_Write write, ChatRecord saved, {required bool retried}) async {
     // It was on its way when the chat was deleted, and landed after.
     if (_overtaken(write)) return _takeBack(write, saved);
+    final key = write.key;
     if (_deleting.contains(key)) _landedInDelete[key] = (write, saved);
     _stored.add(key);
     if (write.seq > (_landed[key] ?? 0)) _landed[key] = write.seq;
     _mark(write.sent, key);
     final held = _unsaved[key];
     if (held != null && held.write.seq <= write.seq) _drop(key);
-    if (history != _history) return;
+    if (write.history != _history) return;
     // The history takes writes: the other chats held back are tried now, once each.
     if (!retried && !_stopped) {
       for (final other in unsaved) {
-        if (other != id) unawaited(retry(other));
+        if (other != write.id) unawaited(retry(other));
       }
     }
     if (!saved.merged) return;
@@ -559,6 +639,21 @@ class ChatSaver {
     }
   }
 
+  /// [write] was given up, and has landed after all. Where one asked after it had landed first,
+  /// this older copy is over it (or both are gone, [write] being taken back): the last one sent is
+  /// sent again.
+  Future<void> _landedLate(_Write write, ChatRecord saved, {required bool retried}) async {
+    final key = write.key;
+    final latest = _latest[key]!;
+    final same = jsonEquals(latest.messages, write.messages);
+    // What a later write was to save too is saved with this one.
+    await _saved(same ? latest : write, saved, retried: retried);
+    if (same || (_landed[key] ?? 0) <= write.seq) return;
+    // A newer write that waits its turn goes instead.
+    final line = _line(write.history, write.id)..next ??= _latest[key];
+    unawaited(_run(write.history, write.id, line));
+  }
+
   /// [write] landed after its chat was deleted, answering [saved], and brought it back: deleted
   /// again - only while the chat is what that write made of it. One that holds more, or was written
   /// since, was made again elsewhere: that is not this write's to delete.
@@ -566,8 +661,11 @@ class ChatSaver {
     if (saved.merged || (saved.loaded && !jsonEquals(saved.messages, write.messages))) return;
     try {
       // The list, not `get`: a history takes what is read for what its next save builds on.
-      final there = (await write.history.list()).where((c) => c.id == write.id).firstOrNull;
-      if (there?.updatedAt == saved.updatedAt) await write.history.delete(write.id);
+      final all = await write.history.list().timeout(_wait);
+      final there = all.where((c) => c.id == write.id).firstOrNull;
+      if (there?.updatedAt == saved.updatedAt) {
+        await write.history.delete(write.id).timeout(_wait);
+      }
     } catch (e, st) {
       failed(e, st);
     }
@@ -652,10 +750,17 @@ class ChatSaver {
       }
     }
     if (held.stored) {
-      final there = await history.list().then(
-        (all) => all.any((c) => c.id == id),
-        onError: (Object _) => true,
-      );
+      final bool there;
+      try {
+        there = await history
+            .list()
+            .then((all) => all.any((c) => c.id == id), onError: (Object _) => true)
+            .timeout(_wait);
+      } on TimeoutException catch (e, st) {
+        // Not known: nothing is written, and the next change of the chat tries again.
+        failed(e, st);
+        return;
+      }
       // Saved or deleted while the list was read, asked to be written again, or frozen.
       if (_unsaved[key] != held ||
           line.next != null ||
@@ -691,7 +796,7 @@ class ChatSaver {
     return () async {
       await Future.wait(writes).timeout(_wait, onTimeout: () => const []);
       final all = await retryAll();
-      final waiting = _lines.keys.any((key) => key.$1 == _history);
+      final waiting = [..._lines.keys, ..._making.keys].any((key) => key.$1 == _history);
       return all && !waiting && _frozen == 0;
     }();
   }
@@ -733,6 +838,7 @@ class ChatSaver {
       }
     } catch (_) {
       end();
+      _landedInDelete.remove(key);
       // What was not written while it was under way is written now.
       final refused = _refused.remove(key);
       final view = _viewOf(id);
@@ -755,6 +861,7 @@ class ChatSaver {
     _sources.remove(id);
     _missed.remove(id);
     _deleted[key] = null;
+    _idle(key);
   }
 
   /// What changes when a model call of the run finishes or a message joins the transcript - and

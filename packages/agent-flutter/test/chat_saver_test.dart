@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/src/store/chat_saver.dart';
@@ -35,6 +36,17 @@ AgentSnapshot view(String id, List<Json> messages, {bool running = false}) => Ag
   'messages': messages,
   'isRunning': running,
 });
+
+/// Wait until the collector has been round: what nothing holds is gone.
+Future<void> collect() async {
+  final from = reachabilityBarrier;
+  final garbage = <List<int>>[];
+  while (reachabilityBarrier < from + 3) {
+    garbage.add(List<int>.filled(100000, 0));
+    if (garbage.length > 10) garbage.removeAt(0);
+    await Future<void>.delayed(Duration.zero);
+  }
+}
 
 /// A screen, the saver of it, and what it was told.
 class _Screen {
@@ -73,6 +85,9 @@ class _Own implements ChatHistory {
   Completer<void>? deleteGate;
   bool failing = false;
 
+  /// Holds a list.
+  Completer<void>? listGate;
+
   /// A record that is there is merged onto, as a store does with a chat another window wrote.
   bool merging = false;
   final calls = <String>[];
@@ -109,7 +124,10 @@ class _Own implements ChatHistory {
   }
 
   @override
-  Future<List<ChatRecord>> list() async => [...records.values];
+  Future<List<ChatRecord>> list() async {
+    await listGate?.future;
+    return [...records.values];
+  }
 
   @override
   Stream<List<ChatRecord>> watch() => Stream.value([...records.values]);
@@ -208,6 +226,85 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
     expect(await stored(tester, c.session), contains('Half an answer'));
+    c.dispose();
+  });
+
+  testWidgets('AgentChat writes what is unwritten of a run before it opens another chat', (
+    tester,
+  ) async {
+    final c = await midRun(tester);
+    final left = c.session;
+    await tester.runAsync(() => store.save(b, [user('b1', 'Another')]));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: c, history: store, chatId: b),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(c.session, b);
+    expect(await stored(tester, left), contains('Half an answer'));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+  });
+
+  testWidgets('AgentChat writes what is unwritten of a run when it is given another controller', (
+    tester,
+  ) async {
+    final c = await midRun(tester);
+    final next = _SessionController()..session = d;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: next, history: store),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(await stored(tester, c.session), contains('Half an answer'));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    c.dispose();
+    next.dispose();
+  });
+
+  testWidgets('AgentChat: a deleted chat that was never saved is not saved after', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    var failing = true;
+    failSaves(() => failing);
+    final c = _SessionController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: c, history: store),
+        ),
+      ),
+    );
+    await settle(tester);
+    c.events([
+      {'type': 'run.start', 'goal': 'Kept only here'},
+    ]);
+    await settle(tester);
+    expect(tester.takeException(), isNotNull);
+    final id = c.session;
+    await tester.tap(find.byKey(const ValueKey('history-new')));
+    await settle(tester);
+    // (Leaving it tried once more.)
+    tester.takeException();
+    await tester.tap(find.byTooltip('Delete the chat: Kept only here'));
+    await settle(tester);
+    expect(find.byKey(ValueKey('history-$id')), findsNothing);
+    // Its retry, which would now land, is gone with it.
+    failing = false;
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(await tester.runAsync(() => store.get(id)), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
     c.dispose();
   });
 
@@ -769,6 +866,222 @@ void main() {
     s.saver.stop();
   });
 
+  // ── a history that does not answer ─────────────────────────────────────────
+
+  testWidgets('a write the history does not answer fails, and the next one goes', (tester) async {
+    final own = _Own()..next.add(Completer<void>());
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    await tester.pump(const Duration(seconds: 3));
+    expect(own.saves, 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(s.errors.single, isA<TimeoutException>());
+    expect(own.saves, 2);
+    expect(own.records[a]!.messages, two);
+    expect(s.saver.unsaved, isEmpty);
+    s.saver.stop();
+  });
+
+  testWidgets('a write the history does not answer is held, and tried again', (tester) async {
+    final own = _Own()..next.add(Completer<void>());
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await tester.pump(const Duration(seconds: 5));
+    expect(s.errors.single, isA<TimeoutException>());
+    expect(s.saver.unsaved, [a]);
+    expect(s.saver.held(a)!.messages, [two.first]);
+    await tester.pump(const Duration(seconds: 5));
+    expect(own.records[a]!.messages, [two.first]);
+    expect(s.saver.unsaved, isEmpty);
+    s.saver.stop();
+  });
+
+  testWidgets('a write that lands after a newer one is followed by that one again', (tester) async {
+    final first = Completer<void>();
+    final own = _Own()..next.add(first);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    await tester.pump(const Duration(seconds: 5));
+    expect(own.records[a]!.messages, two);
+    first.complete();
+    await tester.pump();
+    expect(own.saves, 3);
+    expect(own.records[a]!.messages, two);
+    s.saver.stop();
+  });
+
+  testWidgets('a late write is not followed while the newer one is still to land', (tester) async {
+    final first = Completer<void>(), second = Completer<void>();
+    final own = _Own()..next.addAll([first, second]);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    await tester.pump(const Duration(seconds: 5));
+    first.complete();
+    await tester.pump();
+    second.complete();
+    await tester.pump();
+    expect(own.saves, 2);
+    expect(own.records[a]!.messages, two);
+    s.saver.stop();
+  });
+
+  testWidgets('a write that lands late saves what its retry was to save', (tester) async {
+    final first = Completer<void>();
+    final own = _Own()..next.addAll([first, Completer<void>()]);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(own.saves, 2, reason: 'the retry, given up too');
+    first.complete();
+    await tester.pump();
+    expect(s.saver.unsaved, isEmpty);
+    expect(own.saves, 2, reason: 'it is saved: nothing is sent again');
+    s.saver.stop();
+  });
+
+  testWidgets('a late write over a newer one during a delete leaves no record', (tester) async {
+    final first = Completer<void>(), delete = Completer<void>();
+    final own = _Own()
+      ..next.add(first)
+      ..deleteGate = delete;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    await tester.pump(const Duration(seconds: 5));
+    unawaited(s.saver.forget(a));
+    await tester.pump();
+    first.complete();
+    await tester.pump();
+    delete.complete();
+    await tester.pump();
+    expect(own.records, isEmpty);
+    s.saver.stop();
+  });
+
+  testWidgets('a late write does not drop what failed after it', (tester) async {
+    final first = Completer<void>(), second = Completer<void>();
+    final own = _Own()..next.addAll([first, second]);
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    await tester.pump(const Duration(seconds: 5));
+    second.completeError(StateError('the disk is full'));
+    await tester.pump();
+    first.complete();
+    await tester.pump();
+    expect(s.saver.unsaved, [a]);
+    expect(s.saver.held(a)!.messages, two);
+    s.saver.stop();
+  });
+
+  testWidgets('why a write given up failed is told, unless a newer one was sent', (tester) async {
+    for (final newer in [false, true]) {
+      final first = Completer<void>();
+      final own = _Own()..next.add(first);
+      final s = _Screen(own)..show(view(a, [two.first]));
+      if (newer) s.show(view(a, two));
+      await tester.pump(const Duration(seconds: 5));
+      first.completeError(StateError('the disk is full'));
+      await tester.pump();
+      expect(s.errors, [isA<TimeoutException>(), if (!newer) isStateError]);
+      s.saver.stop();
+    }
+  });
+
+  testWidgets('a list that does not answer holds no write back', (tester) async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await tester.pump();
+    own.failing = true;
+    s.show(view(a, two));
+    await tester.pump();
+    own.failing = false;
+    own.listGate = Completer<void>();
+    unawaited(s.saver.retry(a));
+    await tester.pump();
+    s.show(view(a, four));
+    await tester.pump(const Duration(seconds: 5));
+    expect(own.records[a]!.messages, four);
+    expect(s.errors.last, isA<TimeoutException>());
+    s.saver.stop();
+  });
+
+  for (final hangs in ['list', 'delete']) {
+    testWidgets('a delete ends though the $hangs of a late write does not answer', (tester) async {
+      final save = Completer<void>(), delete = Completer<void>();
+      final own = _Own()
+        ..next.add(save)
+        ..deleteGate = delete;
+      final s = _Screen(own)..show(view(a, [two.first]));
+      var over = false;
+      unawaited(s.saver.forget(a).then((_) => over = true));
+      await tester.pump(const Duration(seconds: 5));
+      save.complete();
+      await tester.pump();
+      // What takes the late write back asks the history again.
+      if (hangs == 'list') own.listGate = Completer<void>();
+      if (hangs == 'delete') own.deleteGate = Completer<void>();
+      delete.complete();
+      await tester.pump(const Duration(seconds: 5));
+      expect(over, isTrue);
+      s.saver.stop();
+    });
+  }
+
+  // ── what is kept ───────────────────────────────────────────────────────────
+
+  test('a deleted chat keeps no message alive', () async {
+    final s = _Screen(_Own());
+    Future<WeakReference<Json>> deleted() async {
+      final message = user('a1', 'gone');
+      s.show(view(a, [message]));
+      await pumpEventQueue();
+      await s.saver.forget(a);
+      // Its view still holds it, and hands it over once more.
+      s.show(view(a, [message]));
+      return WeakReference(message);
+    }
+
+    final message = await deleted();
+    s.show(view(b, [user('b1', 'another')]));
+    await pumpEventQueue();
+    await collect();
+    expect(message.target, isNull);
+  });
+
+  testWidgets('what orders the writes of a chat is let go once they are answered', (tester) async {
+    final gate = Completer<void>();
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await tester.pump();
+    expect(s.saver.ordering, isEmpty, reason: 'a write answered');
+    unawaited(s.saver.forget(a));
+    await tester.pump();
+    expect(s.saver.ordering, isEmpty, reason: 'a chat deleted');
+    own.next.add(gate);
+    s.show(view(b, [user('b1', 'slow')]));
+    await tester.pump(const Duration(seconds: 5));
+    expect(s.saver.ordering, {b}, reason: 'given up, and it may still land');
+    gate.complete();
+    await tester.pump();
+    expect(s.saver.ordering, isEmpty);
+    s.saver.stop();
+  });
+
+  testWidgets('a write that lands during a delete that fails is let go', (tester) async {
+    final save = Completer<void>(), delete = Completer<void>();
+    final own = _Own()
+      ..next.add(save)
+      ..deleteGate = delete;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    unawaited(s.saver.forget(a).catchError((Object _) {}));
+    await tester.pump(const Duration(seconds: 5));
+    save.complete();
+    await tester.pump();
+    delete.completeError(StateError('the store is busy'));
+    await tester.pump();
+    expect(s.saver.ordering, isEmpty);
+    s.saver.stop();
+  });
+
   // ── a write that lands after its chat was deleted ──────────────────────────
 
   testWidgets('a late write is deleted again, and what was said since is kept', (tester) async {
@@ -840,35 +1153,54 @@ void main() {
   });
 
   for (final fails in [false, true]) {
-    testWidgets(
-      'a write asked before a delete waits for how it ends (${fails ? 'failed' : 'deleted'})',
-      (tester) async {
-        final save = Completer<void>(), delete = Completer<void>();
-        final own = _Own()
-          ..next.add(save)
-          ..deleteGate = delete;
-        final s = _Screen(own)..show(view(a, [two.first]));
-        s.show(view(a, two));
-        Object? refused;
-        unawaited(s.saver.forget(a).catchError((Object e) => refused = e));
-        await tester.pump(const Duration(seconds: 5));
-        save.complete();
-        await tester.pump();
-        expect(own.saves, 1, reason: 'not while it is under way');
-        fails ? delete.completeError(StateError('busy')) : delete.complete();
-        await tester.pump();
-        await tester.pump();
-        if (fails) {
-          expect(refused, isStateError);
-          expect(own.records[a]!.messages, two);
-        } else {
-          expect(own.saves, 1);
-          expect(own.records, isEmpty);
-        }
-        s.saver.stop();
-      },
-    );
+    testWidgets('a write whose turn comes during a delete waits for how it ends '
+        '(${fails ? 'failed' : 'deleted'})', (tester) async {
+      final delete = Completer<void>();
+      final own = _Own()
+        ..failing = true
+        ..deleteGate = delete;
+      final s = _Screen(own)..show(view(a, [two.first]));
+      await tester.pump();
+      own.failing = false;
+      Object? refused;
+      unawaited(s.saver.forget(a).catchError((Object e) => refused = e));
+      unawaited(s.saver.retry(a));
+      await tester.pump();
+      expect(own.saves, 1, reason: 'not while it is under way');
+      fails ? delete.completeError(StateError('busy')) : delete.complete();
+      await tester.pump();
+      await tester.pump();
+      if (fails) {
+        expect(refused, isStateError);
+        expect(own.records[a]!.messages, [two.first]);
+      } else {
+        expect(own.saves, 1);
+        expect(own.records, isEmpty);
+      }
+      s.saver.stop();
+    });
   }
+
+  testWidgets('a write queued behind a stuck one when its chat is deleted leaves no record', (
+    tester,
+  ) async {
+    final save = Completer<void>(), delete = Completer<void>();
+    final own = _Own()
+      ..next.add(save)
+      ..deleteGate = delete;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    s.show(view(a, two));
+    unawaited(s.saver.forget(a));
+    // The stuck write is given up and the queued one goes, as the delete stops waiting.
+    await tester.pump(const Duration(seconds: 5));
+    delete.complete();
+    await tester.pump();
+    expect(own.records, isEmpty);
+    save.complete();
+    await tester.pump();
+    expect(own.records, isEmpty);
+    s.saver.stop();
+  });
 
   // ── another history ────────────────────────────────────────────────────────
 
@@ -924,6 +1256,42 @@ void main() {
     await pumpEventQueue();
     expect(other.calls, isEmpty);
     expect(one.saves, 1);
+    s.saver.stop();
+  });
+
+  test('a retry whose turn comes under another history waits for its own', () async {
+    final gate = Completer<void>();
+    final own = _Own()..failing = true;
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    own.failing = false;
+    own.next.add(gate);
+    s.show(view(a, two));
+    unawaited(s.saver.retry(a));
+    s.saver.use(_Own());
+    gate.completeError(StateError('the disk is full'));
+    await pumpEventQueue();
+    expect(own.saves, 2);
+    expect(own.records, isEmpty);
+    s.saver.stop();
+  });
+
+  test('a retry that was reading the list when the history changed writes nothing', () async {
+    final own = _Own();
+    final s = _Screen(own)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    own.failing = true;
+    s.show(view(a, two));
+    await pumpEventQueue();
+    own.failing = false;
+    final list = own.listGate = Completer<void>();
+    unawaited(s.saver.retry(a));
+    await pumpEventQueue();
+    s.saver.use(_Own());
+    list.complete();
+    await pumpEventQueue();
+    expect(own.saves, 2);
+    expect(own.records[a]!.messages, [two.first]);
     s.saver.stop();
   });
 

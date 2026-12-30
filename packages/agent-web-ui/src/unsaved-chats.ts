@@ -28,6 +28,18 @@ export interface HeldSave {
   error: unknown
 }
 
+/**
+ * A write a store was asked for, until it answers.
+ *
+ * @internal
+ */
+export interface Writing {
+  /** The latest write of the same chat begun after this one, and when it was asked for. */
+  newer?: { view: ChatRecord; at: number }
+  /** The store answered. */
+  end: () => void
+}
+
 const NONE: UnsavedChat[] = []
 
 /**
@@ -42,6 +54,8 @@ export class UnsavedChats {
   private readonly held = new Map<string, HeldSave>()
   /** The last write asked of each chat that is not over yet. */
   private readonly turns = new Map<string, Promise<void>>()
+  /** The writes of each chat the store has not answered: more than one once a turn was given up. */
+  private readonly writing = new Map<string, Set<Writing>>()
   /** When each chat was deleted, and when all were dropped, on `clock`. */
   private readonly removed = new Map<string, number>()
   /** Deleted chats that a notice since says were stored: the record itself decides (`found`). */
@@ -233,6 +247,22 @@ export class UnsavedChats {
       if (this.turns.get(id) === over) this.turns.delete(id)
     })
     return next
+  }
+
+  /** A write of `view`, asked at `at`, begins: those the store has not answered learn of it. */
+  begin(view: ChatRecord, at: number): Writing {
+    const id = view.id
+    const under = this.writing.get(id) ?? new Set<Writing>()
+    for (const older of under) older.newer = { view, at }
+    const mine: Writing = {
+      end: () => {
+        under.delete(mine)
+        if (under.size === 0 && this.writing.get(id) === under) this.writing.delete(id)
+      },
+    }
+    under.add(mine)
+    this.writing.set(id, under)
+    return mine
   }
 
   /** Resolves when the writes under way (of one chat, or of all) are over, or after `ms`. */
