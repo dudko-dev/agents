@@ -991,13 +991,23 @@ test('guard: hostile answers are masked in linear time', async () => {
     const ms = performance.now() - from
     assert.ok(ms < 8_000, `${JSON.stringify(shape.slice(0, 12))} took ${ms} ms`)
   }
-  // Byte by byte: what is held back is not moved for every byte.
+  // Byte by byte: what is held back is not moved for every byte. Counted, not timed: most of the
+  // time is the stream's own, and a busy machine takes several times as long.
   const { egress } = policy({ siteHeaders: [site({ headers })] }, () =>
     streamed('k'.repeat(120_000), 1),
   )
-  const from = performance.now()
-  await (await createGuardedFetch(egress)(URL_)).text()
-  assert.ok(performance.now() - from < 8_000, `${performance.now() - from} ms`)
+  const { copyWithin } = Uint8Array.prototype
+  let moves = 0
+  Uint8Array.prototype.copyWithin = function (this: Uint8Array, ...args) {
+    if (this.length > 40_000) moves += 1
+    return copyWithin.apply(this, args)
+  }
+  try {
+    await (await createGuardedFetch(egress)(URL_)).text()
+  } finally {
+    Uint8Array.prototype.copyWithin = copyWithin
+  }
+  assert.ok(moves > 0 && moves < 10, `${moves} moves`)
 })
 
 test('guard: an error of the transport says nothing of what it was given', async () => {
