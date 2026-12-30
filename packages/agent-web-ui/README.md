@@ -501,6 +501,8 @@ the words heard and said, the level, autopilot, `assistantName`, `overheard`);
 `voiceHintText`, `voiceCaption`, `voiceAssistantName`, `voiceProblemOf` and `formatVoiceClock` say
 what follows from it. The components are
 `@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
+With the Gemini duplex transport an answer stays open for `turnEndMs` after it was heard, and the
+screen says "Thinking" for that while.
 
 ### The chained transport
 
