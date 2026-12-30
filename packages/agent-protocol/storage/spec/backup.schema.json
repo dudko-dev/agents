@@ -7,7 +7,7 @@
   "x-version": 1,
   "x-readable": [
     { "format": "agent.dudko.dev/backup", "versions": [1], "kind": "shared" },
-    { "format": "agent.dudko.dev/app-backup", "versions": [1, 2, 3], "kind": "web", "app": "web" },
+    { "format": "agent.dudko.dev/app-backup", "versions": [1, 2, 3, 4], "kind": "web", "app": "web" },
     { "format": "agent.dudko.dev/flutter-demo-backup", "versions": [1], "kind": "flutter", "app": "flutter" }
   ],
   "x-entries": {
@@ -102,13 +102,13 @@
       }
     },
     "WebManifest": {
-      "description": "`manifest.json` of `agent.dudko.dev/app-backup` (the web app, versions 1-3). Read only. `facts` is from version 2, `lessons` from version 3 (absent before: none, and their entries are not allowed).",
+      "description": "`manifest.json` of `agent.dudko.dev/app-backup` (the web app, versions 1-4). Read only. `facts` is from version 2, `lessons` from version 3 (absent before: none, and their entries are not allowed). The web app writes 4 only when the keys hold the headers of sites (`WebKeysPlain`), 3 otherwise.",
       "type": "object",
       "additionalProperties": false,
       "required": ["format", "version", "id", "created", "app", "contents"],
       "properties": {
         "format": { "const": "agent.dudko.dev/app-backup" },
-        "version": { "enum": [1, 2, 3] },
+        "version": { "enum": [1, 2, 3, 4] },
         "id": { "$ref": "#/$defs/Uuid" },
         "created": { "$ref": "#/$defs/Created" },
         "app": {
@@ -408,6 +408,25 @@
       "properties": {
         "providers": { "$ref": "#/$defs/Secrets" },
         "mcpHeaders": { "$ref": "#/$defs/Secrets" }
+      }
+    },
+    "WebKeysPlain": {
+      "description": "What is under the passphrase of `agent.dudko.dev/app-backup`: the same, and from version 4 the header values of the sites with keys (`siteKeys` of the web app's settings), by host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providers", "mcpHeaders"],
+      "properties": {
+        "providers": { "$ref": "#/$defs/Secrets" },
+        "mcpHeaders": { "$ref": "#/$defs/Secrets" },
+        "siteHeaders": {
+          "type": "object",
+          "propertyNames": { "maxLength": 253 },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "maxLength": 100 },
+            "additionalProperties": { "type": "string", "maxLength": 8192 }
+          }
+        }
       }
     },
     "Secrets": {

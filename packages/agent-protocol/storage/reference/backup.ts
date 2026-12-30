@@ -162,6 +162,12 @@ export interface IKeysPlain {
   mcpHeaders: Record<string, Record<string, string>>
 }
 
+// The web app's own, from its version 4: also the headers of the sites with keys, by host. The
+// shared format has no place for them.
+export interface IWebKeysPlain extends IKeysPlain {
+  siteHeaders?: Record<string, Record<string, string>>
+}
+
 export interface IManifestOut {
   format: string
   version: number
@@ -1071,7 +1077,7 @@ export const openKeys = (
   read: IBackupRead,
   passphrase: string,
   faults: readonly BackupFault[] = [],
-): IKeysPlain => {
+): IWebKeysPlain => {
   if (!read.keys?.ok) throw new BackupError('damaged', 'there are no keys in this backup')
   const e = read.keys.value
   const data = Buffer.from(e.data, 'base64')
@@ -1089,9 +1095,10 @@ export const openKeys = (
     throw new BackupError('passphrase', 'the passphrase does not open these keys')
   }
   const value = jsonOf(plain)
-  if (!value.ok || validators.check('KeysPlain', value.value).length > 0)
+  const def = read.manifest.format === WEB_FORMAT ? 'WebKeysPlain' : 'KeysPlain'
+  if (!value.ok || validators.check(def, value.value).length > 0)
     throw new BackupError('damaged', 'not the keys of a backup')
-  return value.value as IKeysPlain
+  return value.value as IWebKeysPlain
 }
 
 // ---- writing

@@ -53,6 +53,7 @@ export type BackupDef =
   | 'FileEntry'
   | 'KeysEnvelope'
   | 'KeysPlain'
+  | 'WebKeysPlain'
 
 export interface IBackupValidators {
   // Why this value is not that shape of the schema (empty: it is).
