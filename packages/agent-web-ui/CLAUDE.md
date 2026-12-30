@@ -286,6 +286,28 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
+- `src/voice/tasks.ts` (`createVoiceTasks`) — the background tasks of `createVoiceChat` over the core's
+  board and dispatcher; `task-talk.ts` the chain's small agent that calls them; `own-words.ts` whose
+  words a task gets; `task-words.ts` what is said. The core is reached only through
+  `controller.taskHost` (this entry imports nothing; the remote controller has no `taskHost`, so it
+  has one run). `taskHost.hold` puts a task's request beside the chat's: no end, Stop or switch of
+  the chat's run answers it. A security boundary: a task's order is the person's words; the model's
+  text only picks which part is that task's, held synchronously (`take`) so one part never goes to
+  two, and the note is made of the person's words (`claim`), never of the model's; the exchange may
+  quote a page, so a change with an address from it is asked (`fromOthers`;
+  `addresses.ts` compares them however written, base64 and spelled-out ones not); "never mind"
+  (`takeBackPhrases`) stops only the task just started from the words before it (`begun`), an
+  option's own words are matched before it and "stop"; what the app says by
+  itself opens no talk (`talkedAt`); `interrupt()` takes a request back; `task_stop` needs words of theirs, and what it stopped is not started from them; words
+  while a question waits are judged like any other; a request cut before it was handled is taken up
+  again (`carried`), never doubled; a change is asked about, not announced, while words are with a
+  model (`handling`); every task runs with `ask-writes` or the chat's
+  stricter mode, and a looser one chosen for the chat never reaches it; words that were not said
+  to the agent (`not_for_me`) are dropped, their turn silenced; speech in one announcement turns
+  every waiting change into a question; a question is answered only by words said after it was read. `guard:` tests in
+  `tests/voice-own-words.test.ts`, `tests/voice-chat-tasks.test.ts`,
+  `tests/voice-tasks-words.test.ts`, `tests/controller-tasks.test.ts`,
+  a mutation check each.
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
   bounds (`clampFrameHeight`).
 - `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).
@@ -445,7 +467,8 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   decides whether it counts. An allow only from an owner's utterance that BEGAN after the question
   (and any later sound of the agent) ended plus `echoGuardMs`, still pending and in time after the
   reader answered, with no other utterance of the owner under way or ended since, and `strict` met;
-  a deny of the owner always; anything else is unclear or a deny. The transport's half: an utterance
+  a deny of the owner always; `none` (said to somebody else) goes on waiting to the same deadline;
+  anything else is unclear or a deny. The transport's half: an utterance
   that begins after the echo window (`forget`, the session's `echoGuardMs`) or after a discarded
   noise gets a recording ASKED FOR after it, or none (`clean`, `takeFor`), so a reply is never
   transcribed together with older sound; quiet before an utterance is bounded (`RENEW_MS`); a
