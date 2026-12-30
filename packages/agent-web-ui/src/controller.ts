@@ -28,6 +28,7 @@ import type {
   AskUserAnswer,
   BrowserAgentConfig,
   CompactResult,
+  IClosedQuestion,
   RunControl,
   RunFile,
   RunOptions,
@@ -221,6 +222,14 @@ export interface RunGoalOptions {
    * and nothing of it is shown.
    */
   onRefused?: (refusal: RunRefusal) => void
+}
+
+/** An exchange no run made, as `record` takes it: what was said, and what was answered aloud. */
+export interface ChatExchange {
+  user?: string
+  assistant?: string
+  /** Added under the answer in the agent's MEMORY only, never shown ("no tool ran for this"). */
+  note?: string
 }
 
 /** `send`'s options. */
@@ -470,6 +479,42 @@ export interface AgentController extends AgentControllerActions {
    * every method is then a no-op (`run` resolves `undefined`). Idempotent.
    */
   dispose: () => void
+  /**
+   * While held, a run of the chat shown now (when taken) started from then on asks about every
+   * write, also when the chat's mode is `'autopilot'` (a stricter mode stays as it is), and keeps
+   * asking until it is over, also with another chat shown (`backgroundRuns`): for a view that
+   * answers the requests itself, a voice conversation. No other chat's run is touched, and
+   * `approvalMode` does not change. Returns the release.
+   * A core without a mode per run (`RunOptions.toolApprovalMode`) refuses such a run.
+   * `undefined`: this controller cannot be made to ask (an agent on a server, whose policy
+   * raises the requests), so the view does not decide any by itself.
+   */
+  askAboutWrites: () => (() => void) | undefined
+  /**
+   * An exchange no run made (a live voice model answered by itself): added to the transcript and
+   * to the agent's memory of the conversation, so the next run knows of it. It waits for whatever
+   * writes that memory (a run, a compaction). `sessionId` (default: the chat shown) names the
+   * conversation: one that is neither shown nor answering gets the messages when it is shown
+   * again. `false`: nothing was taken (empty, disposed, an agent on a server).
+   */
+  record: (exchange: ChatExchange, sessionId?: string) => boolean
+  /**
+   * The voice was cut on this answer and did not go back to it: the message shows `spoken` (its
+   * beginning), the whole answer stays on it (`written`). Nothing changes while the answer is
+   * being written, or when `spoken` is not a proper beginning of it. `sessionId`: the chat the
+   * message is of (default: the one shown).
+   */
+  showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
+  /**
+   * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
+   * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
+   * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
+   * server's, an older core).
+   */
+  decide: (
+    question: IClosedQuestion,
+    how?: { signal?: AbortSignal; timeoutMs?: number },
+  ) => Promise<string | undefined>
   /** The built agent, once ready (`undefined` while building, after a failure or `dispose`). */
   readonly agent: Agent | undefined
   /** Whether `dispose` was called. */
@@ -503,8 +548,10 @@ interface LaneRun {
   readonly perRunMode: boolean
   /** A model on this device answers in it. */
   readonly device: boolean
-  /** The consent mode it is gated by. */
+  /** Its chat's consent mode; what gates it is `gateOf`. */
   mode: ToolApprovalMode
+  /** A view answers its requests (`askAboutWrites`), for the whole of its life. */
+  readonly asks: boolean
   /** The thinking it was asked with. */
   thinking: RunOptions['thinking']
   /** Its `run.start` was heard: the session is its own. */
@@ -515,6 +562,10 @@ interface LaneRun {
   /** The consent requests and questions it announced. */
   readonly asked: Set<string>
 }
+
+/** The mode a run is gated by: its chat's, but never 'autopilot' while a view answers it. */
+const gateOf = (run: Pick<LaneRun, 'mode' | 'asks'>): ToolApprovalMode =>
+  run.asks && run.mode === 'autopilot' ? 'ask-writes' : run.mode
 
 /** One chat as the controller holds it: the one shown, and each with a run. */
 interface Lane {
@@ -838,6 +889,8 @@ export const createAgentController = (
     if (disposed) return
     const before = policy()
     mode = next
+    // A run a view answers is not loosened to 'autopilot': that choice is for the runs to come.
+    const keeps = next === 'autopilot' && Boolean(shown.run?.asks)
     // What the core does with the choice: the shown chat's run takes it as it is, every other
     // only when it is stricter.
     const agents = new Set(agent ? [agent] : [])
@@ -850,13 +903,15 @@ export const createAgentController = (
       agents.add(lane.run.agent)
     }
     if (background()) {
-      for (const of of agents) of.setToolApprovalMode(next, { runId: shown.run?.info.runId })
+      const named = keeps ? undefined : shown.run?.info.runId
+      for (const of of agents) of.setToolApprovalMode(next, { runId: named })
       // Named one by one: the core tightens other runs only by a choice stricter than its own mode,
       // and a run loosened by its own choice may be looser than that.
       for (const { agent: of, info } of tightened) {
         if (info.runId) of.setToolApprovalMode(next, { runId: info.runId })
       }
-    } else agent?.setToolApprovalMode(next)
+      // (Else the agent hears of it when that run is over: `runIn`.)
+    } else if (!keeps) agent?.setToolApprovalMode(next)
     if (policy() !== before) changed()
   }
 
@@ -1014,6 +1069,79 @@ export const createAgentController = (
   // compaction - and the session it writes.
   const writing = new Map<Promise<unknown>, string>()
 
+  // The chats whose consent requests a view answers itself (`askAboutWrites`), with how many do.
+  const held = new Map<string, number>()
+  const askAboutWrites = (): (() => void) => {
+    const session = shown.sessionId
+    held.set(session, (held.get(session) ?? 0) + 1)
+    let holds = true
+    return () => {
+      if (!holds) return
+      holds = false
+      const left = (held.get(session) ?? 1) - 1
+      if (left > 0) held.set(session, left)
+      else held.delete(session)
+    }
+  }
+
+  // Exchanges no run made, written one after another; which of `writing` they are.
+  let recording: Promise<unknown> = Promise.resolve()
+  const records = new Set<Promise<unknown>>()
+  // What was said of a chat that is not held: it lands when that chat is shown again, for its
+  // writer to save.
+  const unshown = new Map<string, AgentAction[]>()
+  // What no run says of a chat lands in that chat, whichever is shown by then.
+  const landIn = (session: string, action: AgentAction): void => {
+    if (disposed) return
+    const lane =
+      session === shown.sessionId
+        ? shown
+        : [...lanes].find((l) => l.sessionId === session && !l.detached)
+    if (lane) dispatchTo(lane, action)
+    else unshown.set(session, [...(unshown.get(session) ?? []), action])
+  }
+
+  const record = (exchange: ChatExchange, of: string = shown.sessionId): boolean => {
+    const user = exchange.user?.trim() ?? ''
+    const assistant = exchange.assistant?.trim() ?? ''
+    if (disposed || (!user && !assistant)) return false
+    const generation = cleared.get(of) ?? 0
+    const at = Date.now()
+    const runs = () =>
+      [...writing].filter(([work, s]) => s === of && !records.has(work)).map(([work]) => work)
+    const work = recording.then(async () => {
+      // After the run or compaction under way (and a follow-up run it starts).
+      for (let busy = runs(); busy.length; busy = runs()) await Promise.allSettled(busy)
+      // Cleared or deleted meanwhile (`reset`, `forgetSession`).
+      if ((cleared.get(of) ?? 0) !== generation) return
+      landIn(of, { type: 'exchange', user, assistant, at })
+      const memory = config.memory
+      if (!memory) return
+      // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
+      const { neutralizeActionRecords: plain } = await loadAgentCore()
+      if (user) await memory.append(of, { role: 'user', content: plain(user) })
+      if (assistant) {
+        const kept = plain(assistant)
+        const content = exchange.note ? `${kept}\n${exchange.note}` : kept
+        await memory.append(of, { role: 'assistant', content })
+      }
+    })
+    // A memory that fails is warned about, as a run's failure to write it is.
+    const done: Promise<void> = work
+      .catch((err) => console.warn('the exchange was not kept in memory:', errMessage(err)))
+      .finally(() => {
+        records.delete(done)
+        writing.delete(done)
+      })
+    recording = done
+    records.add(done)
+    writing.set(done, of)
+    return true
+  }
+
+  const showSpoken = (messageId: string, spoken: string, session: string = shown.sessionId): void =>
+    landIn(session, { type: 'spoken', id: messageId, spoken })
+
   // ── the methods ──
   /** A lane not shown whose run is over is let go of: the saved chat is what is left of it. */
   const retire = (lane: Lane, ended: LaneRun): void => {
@@ -1030,7 +1158,7 @@ export const createAgentController = (
     goal: string,
     runOptions?: RunGoalOptions,
     // A follow-up of a chat not shown goes on as the run before it did.
-    carried?: Pick<LaneRun, 'mode' | 'thinking'>,
+    carried?: Pick<LaneRun, 'mode' | 'thinking' | 'asks'>,
   ): Promise<RunResult | undefined> => {
     const current = agent
     // An agent was built: the core is loaded.
@@ -1041,6 +1169,16 @@ export const createAgentController = (
     const refused = refusalOf(session, current)
     if (refused) {
       runOptions?.onRefused?.(refused)
+      return undefined
+    }
+    // A view answers this chat's requests (`askAboutWrites`), or did when the run that this one
+    // follows was asked for.
+    const asks = Boolean(carried?.asks) || held.has(session)
+    const chosen = carried?.mode ?? mode
+    // A core without a mode per run would run the writes unseen: refused rather than let through.
+    if (asks && chosen === 'autopilot' && typeof current.toolApprovalModeOf !== 'function') {
+      const error = 'This version of @dudko.dev/agent-web cannot ask about one run’s writes'
+      dispatchTo(lane, { type: 'event', event: { type: 'error', phase: 'run', error } })
       return undefined
     }
     const controller = new AbortController()
@@ -1055,7 +1193,8 @@ export const createAgentController = (
       info,
       perRunMode: typeof current.toolApprovalModeOf === 'function',
       device: runsOnDevice(current),
-      mode: carried?.mode ?? mode,
+      mode: chosen,
+      asks,
       thinking: undefined,
       started: false,
       dropped: false,
@@ -1107,7 +1246,10 @@ export const createAgentController = (
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
         ...(running.thinking ? { thinking: running.thinking } : {}),
-        ...(background() && running.perRunMode ? { toolApprovalMode: running.mode } : {}),
+        // Its chat's mode among several; a run a view answers never begins on 'autopilot'.
+        ...((background() || asks) && running.perRunMode
+          ? { toolApprovalMode: gateOf(running) }
+          : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // Without WebCrypto the core names the run.
@@ -1169,6 +1311,9 @@ export const createAgentController = (
       over()
       lane.run = undefined
       settle(lane, 'the run ended')
+      // The 'autopilot' the agent was not told of while this run went. Without `backgroundRuns`
+      // only: there no other run goes, which a choice with no run named would loosen.
+      if (asks && !background() && mode === 'autopilot') agent?.setToolApprovalMode(mode)
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       if (!lane.detached) say({ type: 'status', ...buildStatus })
       else if (!shown.run) dispatch({ type: 'status', ...buildStatus })
@@ -1336,6 +1481,8 @@ export const createAgentController = (
   }
 
   const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
+    clearedNow(id)
+    unshown.delete(id)
     // (Also of a chat still answered unseen since before the option was turned off.)
     const several =
       background() ||
@@ -1411,6 +1558,8 @@ export const createAgentController = (
     }
     // The session is part of the snapshot: a switch is a change even when the view is not.
     changed()
+    for (const action of unshown.get(chat.sessionId) ?? []) dispatch(action)
+    unshown.delete(chat.sessionId)
     offerOwed()
     syncWatch()
   }
@@ -1496,6 +1645,20 @@ export const createAgentController = (
       ...(signal ? { signal } : {}),
       sessionId: shown.sessionId,
       // The only event: its tokens (phase 'app'). The answer is never dispatched.
+      onEvent: (event) =>
+        land({ type: 'event', event, maxEvents: options.maxEvents, at: Date.now() }),
+    })
+  }
+
+  const decide: AgentController['decide'] = async (question, how = {}) => {
+    // (A disposed controller has no agent.)
+    const current = agent
+    if (typeof current?.decide !== 'function') return undefined
+    const land = pinned()
+    return current.decide(question, {
+      ...how,
+      sessionId: shown.sessionId,
+      // The only events: what it cost.
       onEvent: (event) =>
         land({ type: 'event', event, maxEvents: options.maxEvents, at: Date.now() }),
     })
@@ -1631,9 +1794,13 @@ export const createAgentController = (
       if (!disposed) thinking.offer({ thinkingLevels: levels })
     },
     approveAppToolCall,
+    decide,
     sampleForApp,
     compact,
     loadChat,
+    askAboutWrites,
+    record,
+    showSpoken,
   }
 }
 
