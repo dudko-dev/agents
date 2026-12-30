@@ -385,6 +385,11 @@ const Map<String, Object> catalogEs419 = {
   'changeDone': 'Hecho',
   'changeSince': 'Se ha vuelto a cambiar desde entonces',
   'changeNextMessage': 'Se aplica desde tu próximo mensaje',
+  'siteLead': 'El asistente quiere leer un sitio web',
+  'siteOnce': 'Una vez',
+  'siteAlways': 'Siempre',
+  'siteNo': 'No',
+  'siteAlwaysNote': '«Siempre» agrega el sitio a la lista en la configuración.',
   'hostSettingsTitle': 'Configuración de la aplicación',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':

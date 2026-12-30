@@ -372,6 +372,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Gata',
   changeSince: 'Modificată din nou de atunci',
   changeNextMessage: 'Se aplică de la următorul mesaj',
+  siteLead: 'Asistentul vrea să citească un site',
+  siteOnce: 'O dată',
+  siteAlways: 'Mereu',
+  siteNo: 'Nu',
+  siteAlwaysNote: '„Mereu” adaugă site-ul în lista din setări.',
   hostSettingsTitle: 'Setările aplicației',
   hostSettingsBuiltIn: 'Integrat',
   hostSettingsLead:

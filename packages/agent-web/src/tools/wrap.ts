@@ -7,17 +7,27 @@ import { ToolBudgetError } from '../limits.js'
 import {
   approvalModeOf,
   approvalSummaryOf,
+  askSiteConsent,
   consentEveryTimeOf,
   decideToolPermission,
   gateToolCall,
   ToolDeniedError,
   isCodeExecutionTool,
   isReadOnlyTool,
+  type ApprovalEvents,
   type ApprovalState,
   type ApprovalSummarizer,
   type ConsentEveryTime,
   type ToolChangeView,
 } from './approval.js'
+import {
+  createSiteRun,
+  settleSite,
+  siteConsentOf,
+  type SiteConsent,
+  type SiteRun,
+  type SiteVerdict,
+} from './site-consent.js'
 import { beginWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { promptHintOf } from './types.js'
 import type { SpawnRun } from '../subagent/dynamic.js'
@@ -85,6 +95,21 @@ export interface ToolRunContext {
    * shared with the helpers it starts (`elicitation.maxPerRun`).
    */
   elicitations?: { count: number }
+  /** Internal - the run's answers about sites (`egress.ask`), shared with the runs it starts. */
+  sites?: SiteRun
+  /**
+   * Internal - settle the site of a call made on the run's behalf (a host tool a subagent calls)
+   * before `approve`: `covered` says the site's question answered the call too, `verdict` goes to
+   * the tool's `execute` as `options.egressSite`.
+   */
+  approveSite?: (
+    toolName: string,
+    consent: SiteConsent,
+    input: unknown,
+    readOnly: boolean,
+    signal?: AbortSignal,
+    toolCallId?: string,
+  ) => Promise<{ covered: boolean; verdict?: SiteVerdict }>
   /**
    * Internal - the run's clock (wait-clock.ts): the step's `chatTimeoutMs` and the time limits
    * of the subagents the run's tool calls start are deadlines of it, and whoever asks a person
@@ -205,6 +230,8 @@ export interface WrapToolsOptions {
   subagent?: { id: string; depth: number }
   /** The run's count of questions asked of the user, handed to tools through their run context. */
   elicitations?: { count: number }
+  /** The run's answers about sites (`egress.ask`), one per run and the runs it starts. */
+  sites?: SiteRun
   /** The run's clock: the gate pauses it while a person decides; handed to tools too. */
   clock?: IWaitClock
   /**
@@ -361,6 +388,73 @@ const recording = (out: unknown, done: (value: unknown) => void, failed: () => v
 export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet => {
   const out: ToolSet = {}
   const refusals: Refusals = { asked: new Set(), count: 0 }
+  const sites = o.sites ?? createSiteRun()
+  const approvalEvents: ApprovalEvents = {
+    requested: (req) =>
+      o.emit({
+        type: 'tool.approval-requested',
+        id: req.id,
+        name: req.toolName,
+        input: req.input,
+        readOnly: req.readOnly,
+        step: req.step,
+        ...(req.subagent ? { subagent: req.subagent } : {}),
+        ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
+        ...(req.rule ? { rule: req.rule } : {}),
+        ...(req.summary ? { summary: req.summary } : {}),
+        ...(req.change ? { change: req.change } : {}),
+        ...(req.site ? { site: req.site } : {}),
+      }),
+    resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
+    ...(o.clock ? { wait: o.clock.pause } : {}),
+  }
+  // The site of a call of a tool that asks for sites. One question covers the site and the call's
+  // own consent: a rule or a mode that refuses the call is left to the gate, and nobody is asked
+  // about the site.
+  const approveSite: NonNullable<ToolRunContext['approveSite']> = async (
+    toolName,
+    consent,
+    input,
+    readOnly,
+    signal,
+    toolCallId,
+  ) => {
+    if (!consent.question(input)) return { covered: false }
+    const permission = decideToolPermission({
+      toolName,
+      readOnly,
+      mode: approvalModeOf(o.approval, readOnly),
+      rules: o.approval.config.rules,
+      remembered: o.approval.remembered,
+    })
+    if (permission === 'deny') return { covered: false }
+    const { verdict, asked } = await settleSite({
+      run: sites,
+      consent,
+      input,
+      signal: signal ?? o.signal,
+      ...(o.clock ? { wait: o.clock.pause } : {}),
+      ask: (site) =>
+        askSiteConsent(
+          o.approval,
+          {
+            toolName,
+            input,
+            readOnly,
+            step: o.step(),
+            ...(o.subagent ? { subagent: o.subagent } : {}),
+            ...(toolCallId ? { toolCallId } : {}),
+            site,
+          },
+          approvalEvents,
+          signal ?? o.signal,
+        ),
+    })
+    if (!verdict) return { covered: false }
+    // Answered by this call's own question, or refused: no other card. A yes given to another
+    // call's question is for the site alone, and this call still passes the gate.
+    return { covered: asked || 'refused' in verdict, verdict }
+  }
   const gate = (
     toolName: string,
     input: unknown,
@@ -385,24 +479,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(every ? { everyTime: true } : {}),
         ...(every?.change ? { change: every.change } : {}),
       },
-      {
-        requested: (req) =>
-          o.emit({
-            type: 'tool.approval-requested',
-            id: req.id,
-            name: req.toolName,
-            input: req.input,
-            readOnly: req.readOnly,
-            step: req.step,
-            ...(req.subagent ? { subagent: req.subagent } : {}),
-            ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
-            ...(req.rule ? { rule: req.rule } : {}),
-            ...(req.summary ? { summary: req.summary } : {}),
-            ...(req.change ? { change: req.change } : {}),
-          }),
-        resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
-        ...(o.clock ? { wait: o.clock.pause } : {}),
-      },
+      approvalEvents,
       signal ?? o.signal,
     )
   for (const [name, t] of Object.entries(tools)) {
@@ -428,7 +505,13 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         refusals,
       )
     } else if (typeof execute === 'function') {
-      wrapped.execute = (input: unknown, options: unknown) => {
+      // `site`: what `approveSite` found - the verdict for `execute`, and whether the gate is
+      // still to be passed.
+      const gated = (
+        input: unknown,
+        options: unknown,
+        site?: { covered: boolean; verdict?: SiteVerdict },
+      ): unknown => {
         // A read-only or built-in tool is never held back or recorded.
         const writes = readOnly ? undefined : o.stepWrites?.()
         // Before the consent gate and the budget: a call that is not made costs neither.
@@ -452,6 +535,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.spawn ? { spawn: o.spawn } : {}),
             ...(o.subagent ? { subagent: o.subagent } : {}),
             ...(o.elicitations ? { elicitations: o.elicitations } : {}),
+            sites,
+            approveSite,
             ...(o.clock ? { clock: o.clock } : {}),
             ...(o.holdForTurn ? { holdForTurn: o.holdForTurn } : {}),
             ...(o.runKey ? { runKey: o.runKey } : {}),
@@ -460,7 +545,11 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
           }
-          return execute.call(t, input, { ...(options as object), agentRun })
+          return execute.call(t, input, {
+            ...(options as object),
+            agentRun,
+            ...(site?.verdict ? { egressSite: site.verdict } : {}),
+          })
         }
         const run = (): unknown => {
           if (!writes) return call()
@@ -484,7 +573,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           remembered: o.approval.remembered,
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
         })
-        if (permission === 'allow') return run()
+        if (permission === 'allow' || site?.covered) return run()
         return gate(
           name,
           input,
@@ -495,6 +584,19 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           approvalSummaryOf(t),
         ).then(run)
       }
+      const consentOfSite = builtin ? undefined : siteConsentOf(t)
+      wrapped.execute = consentOfSite
+        ? (input: unknown, options: unknown) => {
+            if (!consentOfSite.question(input)) return gated(input, options)
+            const { abortSignal, toolCallId } = (options ?? {}) as {
+              abortSignal?: AbortSignal
+              toolCallId?: string
+            }
+            return approveSite(name, consentOfSite, input, readOnly, abortSignal, toolCallId).then(
+              (site) => gated(input, options, site),
+            )
+          }
+        : gated
     }
     out[name] = wrapped as Tool
   }

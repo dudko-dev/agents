@@ -19,7 +19,20 @@ import 'approval.dart';
 import 'ask_user.dart';
 import 'consent_mark.dart';
 import 'media_shared.dart' show GeneratedPictures;
+import 'site_consent.dart';
 import 'tool.dart';
+
+/// Settle the site of a call made on a run's behalf (`egress.ask`): `covered` says the site's
+/// question answered the call too, `verdict` is for the tool's `execute` (`markSiteVerdict`).
+typedef ApproveSite =
+    Future<({bool covered, SiteVerdict? verdict})> Function(
+      String toolName,
+      SiteConsent consent,
+      Object? input,
+      bool readOnly, {
+      AbortSignal? signal,
+      String? toolCallId,
+    });
 
 /// What a tool's `execute` can reach of the run that called it (`ToolRunContext`).
 class ToolRunContext {
@@ -45,6 +58,8 @@ class ToolRunContext {
     this.fetched,
     this.sessionLocks,
     this.pictures,
+    this.sites,
+    this.approveSite,
   });
   final void Function(AgentEvent event) emit;
 
@@ -111,6 +126,12 @@ class ToolRunContext {
 
   /// The run's pictures for its model (`media.viewGenerated`).
   final GeneratedPictures? pictures;
+
+  /// Internal - the run's answers about sites (`egress.ask`), shared with the runs it starts.
+  final SiteRun? sites;
+
+  /// Internal - used before [approve] for a host tool a subagent calls.
+  final ApproveSite? approveSite;
 }
 
 /// What a tool call made for a subagent outside any run of its own carries (the browser core's
@@ -212,6 +233,7 @@ class WrapToolsOptions {
     this.fetched,
     this.sessionLocks,
     this.pictures,
+    this.sites,
   });
   final ApprovalState approval;
 
@@ -265,6 +287,9 @@ class WrapToolsOptions {
 
   /// The run's pictures for its model (`media.viewGenerated`).
   final GeneratedPictures? pictures;
+
+  /// The run's answers about sites (`egress.ask`), one per run and the runs it starts.
+  final SiteRun? sites;
 }
 
 /// A person's refusals of changes to the app, within one run: the change refused is not asked
@@ -362,6 +387,90 @@ ToolExecute _consented(
 /// cap, and the run context passed as `options.agentRun`.
 ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
   final refusals = _Refusals();
+  final sites = o.sites ?? SiteRun();
+  final approvalEvents = ApprovalEvents(
+    requested: (req) => o.emit(
+      ToolApprovalRequestedEvent(
+        id: req.id,
+        name: req.toolName,
+        input: req.input,
+        readOnly: req.readOnly,
+        step: req.step,
+        subagent: req.subagent,
+        rule: req.rule,
+        summary: req.summary,
+        mcpSkills: req.mcpSkills,
+        skill: req.skill,
+        change: req.change,
+        site: req.site,
+      ),
+    ),
+    resolved:
+        ({
+          required String id,
+          required String name,
+          required bool approved,
+          String? reason,
+          required bool automatic,
+        }) => o.emit(
+          ToolApprovalResolvedEvent(
+            id: id,
+            name: name,
+            approved: approved,
+            reason: reason,
+            automatic: automatic,
+          ),
+        ),
+    wait: o.clock?.pause,
+  );
+  // The site of a call of a tool that asks for sites. One question covers the site and the call's
+  // own consent: a rule or a mode that refuses the call is left to the gate, and nobody is asked
+  // about the site.
+  Future<({bool covered, SiteVerdict? verdict})> approveSite(
+    String toolName,
+    SiteConsent consent,
+    Object? input,
+    bool readOnly, {
+    AbortSignal? signal,
+    String? toolCallId,
+  }) async {
+    const untouched = (covered: false, verdict: null);
+    if (consent.question(input) == null) return untouched;
+    final permission = decideToolPermission(
+      toolName: toolName,
+      readOnly: readOnly,
+      mode: o.approval.modeFor(readOnly),
+      rules: o.approval.config.rules,
+      remembered: o.approval.remembered,
+    );
+    if (permission == ToolPermission.deny) return untouched;
+    final stop = signal ?? o.signal;
+    final settled = await settleSite(
+      run: sites,
+      consent: consent,
+      input: input,
+      signal: stop,
+      wait: o.clock?.pause,
+      ask: (site) => askSiteConsent(
+        o.approval,
+        toolName: toolName,
+        input: input,
+        readOnly: readOnly,
+        step: o.step(),
+        subagent: o.subagent,
+        toolCallId: toolCallId,
+        site: site,
+        events: approvalEvents,
+        signal: stop,
+      ),
+    );
+    final verdict = settled.verdict;
+    if (verdict == null) return untouched;
+    // Answered by this call's own question, or refused: no other card. A yes given to another
+    // call's question is for the site alone, and this call still passes the gate.
+    return (covered: settled.asked || verdict.refused != null, verdict: verdict);
+  }
+
   Future<void> gate(
     String toolName,
     Object? input,
@@ -386,40 +495,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     mcpSkills: codeExecution ? o.mcpSkills?.call() : null,
     everyTime: everyTime,
     change: change,
-    events: ApprovalEvents(
-      requested: (req) => o.emit(
-        ToolApprovalRequestedEvent(
-          id: req.id,
-          name: req.toolName,
-          input: req.input,
-          readOnly: req.readOnly,
-          step: req.step,
-          subagent: req.subagent,
-          rule: req.rule,
-          summary: req.summary,
-          mcpSkills: req.mcpSkills,
-          skill: req.skill,
-          change: req.change,
-        ),
-      ),
-      resolved:
-          ({
-            required String id,
-            required String name,
-            required bool approved,
-            String? reason,
-            required bool automatic,
-          }) => o.emit(
-            ToolApprovalResolvedEvent(
-              id: id,
-              name: name,
-              approved: approved,
-              reason: reason,
-              automatic: automatic,
-            ),
-          ),
-      wait: o.clock?.pause,
-    ),
+    events: approvalEvents,
     signal: signal ?? o.signal,
   );
 
@@ -455,84 +531,112 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
       );
       continue;
     }
-    out[name] = t.copyWith(
-      toModelOutput: o.maxToolOutputChars > 0
-          ? limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
-          : null,
-      execute: execute == null
-          ? null
+    ToolExecute? wrapped;
+    if (execute != null) {
+      // `site`: what `approveSite` found - the verdict for `execute`, and whether the gate is
+      // still to be passed.
+      FutureOr<Object?> gated(
+        Object? input,
+        ToolCallOptions options, [
+        ({bool covered, SiteVerdict? verdict})? site,
+      ]) {
+        final writes = readOnly ? null : o.stepWrites?.call();
+        // Before the gate and the budget: a call that is not made costs neither.
+        final earlier = replayedWrite(writes, name, input);
+        if (earlier != null) return replayOutput(earlier.output);
+        FutureOr<Object?> call() {
+          if (!builtin) o.countCall();
+          final agentRun = ToolRunContext(
+            emit: o.emit,
+            step: o.step(),
+            signal: o.signal,
+            addUsage: o.addUsage,
+            usage: o.usage,
+            approve: (toolName, toolInput, ro, [summarize]) =>
+                gate(toolName, toolInput, ro, summarize: summarize),
+            runId: o.runId,
+            sessionId: o.sessionId,
+            clock: o.clock,
+            holdForTurn: o.holdForTurn,
+            runKey: o.runKey,
+            askUser: o.askUser,
+            control: o.control,
+            spawn: o.spawn,
+            subagent: o.subagent,
+            delegated: o.delegated,
+            elicitations: o.elicitations,
+            mcpSkills: o.mcpSkills,
+            fetched: o.fetched,
+            sessionLocks: o.sessionLocks,
+            pictures: o.pictures,
+            sites: sites,
+            approveSite: approveSite,
+          );
+          final forTool = options.withRun(agentRun);
+          final verdict = site?.verdict;
+          if (verdict != null) markSiteVerdict(forTool, verdict);
+          return execute(input, forTool);
+        }
+
+        FutureOr<Object?> run() {
+          if (writes == null) return call();
+          final signal = options.abortSignal;
+          final settle = beginWrite(writes, name, input);
+          return Future.sync(call).then(
+            (value) {
+              settle((output: value));
+              return value;
+            },
+            onError: (Object err, StackTrace stack) {
+              // A call the step was stopped under has an unknown outcome.
+              settle(null, signal?.aborted ?? false);
+              Error.throwWithStackTrace(err, stack);
+            },
+          );
+        }
+
+        if (builtin) return run();
+        final permission = decideToolPermission(
+          toolName: name,
+          readOnly: readOnly,
+          mode: o.approval.modeFor(readOnly),
+          rules: o.approval.config.rules,
+          remembered: o.approval.remembered,
+          codeExecution: t.codeExecution,
+          mcpSkills: t.codeExecution ? o.mcpSkills?.call() : null,
+        );
+        if (permission == ToolPermission.allow || (site?.covered ?? false)) return run();
+        return gate(
+          name,
+          input,
+          readOnly,
+          signal: options.abortSignal,
+          toolCallId: options.toolCallId,
+          summarize: t.approvalSummary,
+          codeExecution: t.codeExecution,
+        ).then((_) => run());
+      }
+
+      final consentOfSite = builtin ? null : siteConsentOf(t);
+      wrapped = consentOfSite == null
+          ? gated
           : (input, options) {
-              final writes = readOnly ? null : o.stepWrites?.call();
-              // Before the gate and the budget: a call that is not made costs neither.
-              final earlier = replayedWrite(writes, name, input);
-              if (earlier != null) return replayOutput(earlier.output);
-              FutureOr<Object?> call() {
-                if (!builtin) o.countCall();
-                final agentRun = ToolRunContext(
-                  emit: o.emit,
-                  step: o.step(),
-                  signal: o.signal,
-                  addUsage: o.addUsage,
-                  usage: o.usage,
-                  approve: (toolName, toolInput, ro, [summarize]) =>
-                      gate(toolName, toolInput, ro, summarize: summarize),
-                  runId: o.runId,
-                  sessionId: o.sessionId,
-                  clock: o.clock,
-                  holdForTurn: o.holdForTurn,
-                  runKey: o.runKey,
-                  askUser: o.askUser,
-                  control: o.control,
-                  spawn: o.spawn,
-                  subagent: o.subagent,
-                  delegated: o.delegated,
-                  elicitations: o.elicitations,
-                  mcpSkills: o.mcpSkills,
-                  fetched: o.fetched,
-                  sessionLocks: o.sessionLocks,
-                  pictures: o.pictures,
-                );
-                return execute(input, options.withRun(agentRun));
-              }
-
-              FutureOr<Object?> run() {
-                if (writes == null) return call();
-                final signal = options.abortSignal;
-                final settle = beginWrite(writes, name, input);
-                return Future.sync(call).then(
-                  (value) {
-                    settle((output: value));
-                    return value;
-                  },
-                  onError: (Object err, StackTrace stack) {
-                    // A call the step was stopped under has an unknown outcome.
-                    settle(null, signal?.aborted ?? false);
-                    Error.throwWithStackTrace(err, stack);
-                  },
-                );
-              }
-
-              if (builtin) return run();
-              final permission = decideToolPermission(
-                toolName: name,
-                readOnly: readOnly,
-                mode: o.approval.modeFor(readOnly),
-                rules: o.approval.config.rules,
-                remembered: o.approval.remembered,
-                codeExecution: t.codeExecution,
-                mcpSkills: t.codeExecution ? o.mcpSkills?.call() : null,
-              );
-              if (permission == ToolPermission.allow) return run();
-              return gate(
+              if (consentOfSite.question(input) == null) return gated(input, options);
+              return approveSite(
                 name,
+                consentOfSite,
                 input,
                 readOnly,
                 signal: options.abortSignal,
                 toolCallId: options.toolCallId,
-                summarize: t.approvalSummary,
-                codeExecution: t.codeExecution,
-              ).then((_) => run());
-            },
+              ).then((site) => gated(input, options, site));
+            };
+    }
+    out[name] = t.copyWith(
+      toModelOutput: o.maxToolOutputChars > 0
+          ? limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
+          : null,
+      execute: wrapped,
     );
   }
   return out;
