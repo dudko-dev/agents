@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}“',
   please: 'prosím',
   stopPhrases:
-    'stop, zastav, zastavte, zastav to, zastavte to, přestaň, přestaňte, zrušit, zruš, zruš to, zrušte to, zastav úlohu, zruš úlohu',
+    'stop, zastav, zastavte, zastav to, zastavte to, přestaň, přestaňte, zrušit, zruš, zruš to, zrušte to, zastav úlohu, zruš úlohu, dost, už dost, nech toho, nechte toho',
   takeBackPhrases:
-    'zapomeň na to, na tom nezáleží, zapomeňte na to, nech to být, nechte to být, nech to, už to není potřeba',
+    'zapomeň na to, zapomeňte na to, nech to být, nechte to být, nech to, už to není potřeba',
   taskDone: 'Úloha {title} je dokončená.',
   taskAnswer: 'Její odpověď: {answer}',
   taskTrouble:

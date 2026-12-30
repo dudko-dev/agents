@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '«{text}»',
   please: 'per favore, per piacere',
   stopPhrases:
-    'stop, fermati, si fermi, ferma, ferma tutto, fermalo, smettila, annulla, annullare, annullalo, annulli, ferma l’attività, annulla l’attività',
+    'stop, fermati, si fermi, ferma, ferma tutto, fermalo, smettila, annulla, annullare, annullalo, annulli, ferma l’attività, annulla l’attività, basta, basta così, fermati subito',
   takeBackPhrases:
-    'lascia stare, lasci stare, lascia perdere, lasci perdere, non importa, dimenticalo, lo dimentichi, non serve più',
+    'lascia stare, lasci stare, lascia perdere, lasci perdere, dimenticalo, lo dimentichi, non serve più',
   taskDone: 'L’attività {title} è terminata.',
   taskAnswer: 'Ecco la sua risposta: {answer}',
   taskTrouble:

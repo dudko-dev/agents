@@ -1,7 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
-- **What a voice conversation says and listens for, in 33 languages** (`./locales/voice`): `loadVoiceWords(tag)`, a file per language (`./locales/voice/<tag>`) and `voiceWordsFromCatalog` for your own. Stop, take-back and autopilot phrases are heard without their accents ("zrus to" for "zruš to"), and also in scripts without spaces
+- **What a voice conversation says and listens for, in 33 languages** (`./locales/voice`): `loadVoiceWords(tag)`, a file per language (`./locales/voice/<tag>`) and `voiceWordsFromCatalog` for your own. Phrases, and the options of a question, are also heard when they are written without their accents ("zrus to" for "zruš to") and in scripts without spaces
 - The voice screen keeps all of it in view in a low or small chat (a phone on its side, large text): the circle shrinks, then the hint goes, and a long request scrolls in its card with its buttons in view. The start dialog keeps its buttons in view, its words scrolling over them with a sign that there is more
 - `describeVoiceCall(phrases)` (`./voice-session`): what a conversation by voice says of a call, in your language (`words.describe`), with tools you say whole
 - `VoiceViewApproval.auto` (`./voice-session`): a request that runs by itself after a wait is drawn with your line in place of what to say, and one button that stops it

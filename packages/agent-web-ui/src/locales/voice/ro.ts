@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}”',
   please: 'te rog, vă rog',
   stopPhrases:
-    'stop, oprește, oprește-te, opriți, opriți-vă, oprește asta, anulează, anulați, anulează asta, renunță, oprește sarcina, anulează sarcina',
+    'stop, oprește, oprește-te, opriți, opriți-vă, oprește asta, anulează, anulați, anulează asta, renunță, oprește sarcina, anulează sarcina, ajunge, încetează, încetați',
   takeBackPhrases:
-    'uită de asta, nu contează, nu mai contează, uită, uitați de asta, las-o baltă, las-o așa, nu mai e nevoie',
+    'uită de asta, nu mai contează, uită, uitați de asta, las-o baltă, las-o așa, nu mai e nevoie',
   taskDone: 'Sarcina {title} s-a încheiat.',
   taskAnswer: 'Răspunsul ei: {answer}',
   taskTrouble:

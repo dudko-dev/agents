@@ -30,8 +30,8 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'eporandu chéve, embogue piloto automático',
   quote: '“{text}”',
   please: 'ikatúramo, mína',
-  stopPhrases: 'epyta, epytána, ejoko, ejokóna, ejoko upéva, embogue, ejoko tembiapo',
-  takeBackPhrases: 'eheja, eheja upéva, ehejánte, nderesaráike, nderesarái upévagui, ndaipotavéima',
+  stopPhrases: 'epyta, epytána, ejoko, ejokóna, ejoko upéva, embogue, ejoko tembiapo, anive, eheja',
+  takeBackPhrases: 'eheja upéva, ehejánte, nderesaráike, nderesarái upévagui, ndaipotavéima',
   taskDone: 'Tembiapo {title} opáma.',
   taskAnswer: 'Kóva iñembohovái: {answer}',
   taskTrouble:

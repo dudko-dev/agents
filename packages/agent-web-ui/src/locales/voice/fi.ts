@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '”{text}”',
   please: 'kiitos, ole hyvä',
   stopPhrases:
-    'seis, pysäytä, pysäytä se, lopeta, lopeta se, lopeta nyt, peruuta, peruuta se, peru se, keskeytä, keskeytä se, pysäytä tehtävä, peruuta tehtävä',
+    'seis, pysäytä, pysäytä se, lopeta, lopeta se, lopeta nyt, peruuta, peruuta se, peru se, keskeytä, keskeytä se, pysäytä tehtävä, peruuta tehtävä, riittää, nyt riittää, lopeta jo',
   takeBackPhrases:
-    'unohda se, unohda koko juttu, ei sillä väliä, ei sittenkään, anna olla, jätä se, ei tarvitse enää',
+    'unohda se, unohda koko juttu, ei sittenkään, anna olla, jätä se, ei tarvitse enää',
   taskDone: 'Tehtävä {title} on valmis.',
   taskAnswer: 'Sen vastaus: {answer}',
   taskTrouble:

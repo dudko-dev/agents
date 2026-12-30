@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}”',
   please: 'alsjeblieft, alstublieft',
   stopPhrases:
-    'stop, stop maar, stop daarmee, hou daarmee op, stop ermee, annuleer, annuleren, annuleer het, annuleer dat, breek af, stop de taak, annuleer de taak',
+    'stop, stop maar, stop daarmee, hou daarmee op, stop ermee, annuleer, annuleren, annuleer het, annuleer dat, breek af, stop de taak, annuleer de taak, hou op, stop nu, hou op daarmee, zo is het genoeg, kap ermee',
   takeBackPhrases:
     'laat maar, laat maar zitten, vergeet het, vergeet het maar, vergeet dat, het hoeft niet meer',
   taskDone: 'De taak {title} is klaar.',
