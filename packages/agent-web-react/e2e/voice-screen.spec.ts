@@ -680,6 +680,13 @@ const fitFaults = (page: Page) =>
     for (const button of all(':is(.awr-voiceask, .awr-voiceoverheard) button')) {
       if (!whole(button)) out.push(`the button "${button.textContent}" is cut`)
     }
+    // What is asked is read over the card's buttons, scrolled or not.
+    const card = all('.awr-voiceask')[0]
+    const foot = all('.awr-voiceask__actions')[0]
+    if (card && foot) {
+      const room = foot.getBoundingClientRect().top - card.getBoundingClientRect().top
+      if (room < 48) out.push(`the card has ${Math.round(room)} px to read in`)
+    }
     const state = all('.awr-voicescreen__state')[0]
     if (!state) out.push('no state')
     const text = state?.firstChild
