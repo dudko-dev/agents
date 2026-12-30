@@ -82,6 +82,9 @@ test('it holds the key statements', () => {
     'header values of MCP servers and of sites you add - encrypted',
     'In the web app and the Chrome extension, if you add a key for a site, it is sent only to that site',
     'The assistant can change data there only if you allow it',
+    // The extension, allowed on a site, reads it whether or not the site lets other pages.
+    'or, in the Chrome extension, where you allowed the extension on that site',
+    'header values of MCP servers and of sites you add), encrypted in the extension',
     'are sent only to the provider, server or site they belong to, over HTTPS',
     // What does reach a server of ours, said as it is.
     'support chat',

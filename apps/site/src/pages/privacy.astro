@@ -178,10 +178,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           list); you can change the list, or choose <strong>Any</strong> and let it read any public
           site. The request goes from your device
           to that site, which sees it like any visit - from a browser with no cookies and no
-          referrer, and answered only where the site lets pages of other sites read it; what the page
-          says goes to your AI provider as part of the chat. In the web app and the Chrome
-          extension, if you add a key for a site, it is sent only to that site. The assistant can
-          change data there only if you allow it.
+          referrer, and answered only where the site lets pages of other sites read it, or, in the
+          Chrome extension, where you allowed the extension on that site; what the page says goes to
+          your AI provider as part of the chat. In the web app and the Chrome extension, if you add a
+          key for a site, it is sent only to that site. The assistant can change data there only if
+          you allow it.
         </li>
         <li>
           <strong>MCP servers you add</strong> receive the calls the agent makes to their tools (the
@@ -413,8 +414,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       </p>
       <p>
         <strong>Kept on your device, in the extension's storage.</strong> Your API keys (and the
-        header values of MCP servers you add), encrypted in the extension's IndexedDB with a key the
-        browser does not let out (WebCrypto AES-GCM, non-extractable); never in{' '}
+        header values of MCP servers and of sites you add), encrypted in the extension's IndexedDB
+        with a key the browser does not let out (WebCrypto AES-GCM, non-extractable); never in{' '}
         <code>chrome.storage</code>, Web Storage or a log. The sign-ins to MCP servers that use OAuth
         (their tokens, encrypted the same way). In IndexedDB too: your chats (until you delete
         them), the files of the workspace, the assistant's memory (its notes and lessons, while
