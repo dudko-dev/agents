@@ -49,7 +49,9 @@ import {
   type PageContextCollector,
   type PageContextOptions,
 } from '@dudko.dev/agent-web-ui'
-import type { UseAgentReturn } from '../hooks/use-agent.js'
+import type { RunRefusal, UseAgentReturn } from '../hooks/use-agent.js'
+import { useChatDrafts, type ChatDraft } from '../hooks/use-chat-drafts.js'
+import { RunRefusalNotice, type AnsweringChat } from './RunRefusalNotice.js'
 import { SubagentTree } from './SubagentTree.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import { useMenuKeys } from './menu-keys.js'
@@ -72,6 +74,7 @@ import {
   ShieldIcon,
   SlashIcon,
   SpinnerIcon,
+  StopAllIcon,
   StopIcon,
   WaveIcon,
   XIcon,
@@ -322,6 +325,24 @@ export interface AgentComposerProps {
    * moves to another chat: a change of it takes the send back.
    */
   chatOpening?: number
+  /**
+   * The other chats being answered (`backgroundRuns`), by id and title: the notice of a refused
+   * send names them, each a button that opens it (`onOpenChat`). `<AgentChat>` sets both.
+   */
+  answering?: AnsweringChat[]
+  onOpenChat?: (id: string) => void
+  /**
+   * "Stop all" beside Send while more than one chat is being answered (default true): Stop itself
+   * stops the chat on screen only.
+   */
+  showStopAll?: boolean
+  /**
+   * Why a send was not made because a limit of chats answered at once refuses it (default true).
+   * The message stays in the box either way.
+   */
+  showRunRefusal?: boolean
+  /** Draw that notice yourself (`fallback`: the built-in one). */
+  renderRunRefusal?: (refusal: RunRefusal, fallback: ReactNode) => ReactNode
   className?: string
 }
 
@@ -529,6 +550,11 @@ export const AgentComposer = ({
   showPageContext = true,
   disabled = false,
   chatOpening,
+  answering,
+  onOpenChat,
+  showStopAll = true,
+  showRunRefusal = true,
+  renderRunRefusal,
   className,
 }: AgentComposerProps) => {
   // Text only: every way in for a file or a voice is off, whatever the props say.
@@ -704,11 +730,65 @@ export const AgentComposer = ({
         ? L.notSentDisabled
         : L.notSentUnavailable
 
+  // ── chats answered at once (`backgroundRuns`) ─────────────────────────────────
+  // A send a limit refused: said until it could be made, in the chat where it was tried.
+  const [refused, setRefused] = useState<
+    { chat: string; of: 'run' | 'compact'; refusal: RunRefusal } | undefined
+  >()
+  const refuse = (refusal: RunRefusal, of: 'run' | 'compact' = 'run') =>
+    setRefused({ chat: agent.sessionId, of, refusal })
+  // Asked again at each render: the notice goes once a run could start.
+  const refusal = refused?.chat === agent.sessionId ? agent.runRefusal?.(refused.of) : undefined
+  useEffect(() => {
+    if (refused && !refusal) setRefused(undefined)
+  }, [refused, refusal])
+  // The box, its text and its chips, is each chat's own.
+  const drafts = useChatDrafts<ComposerAttachment>({
+    chat: agent.backgroundRuns && chatOpening === undefined ? agent.sessionId : undefined,
+    started: agent.messages?.length > 0,
+    read: () => ({ text: textRef.current, items: pendingRef.current }),
+    write: (draft) => {
+      put(draft.text)
+      setPending(draft.items)
+    },
+    onSwitch: (left) => {
+      setAttachError(undefined)
+      setAnnounced(undefined)
+      setNeedsText(undefined)
+      setNotSent(undefined)
+      setMenu(undefined)
+      // The words still on their way are the chat's they were said in.
+      if (stt.listening) {
+        dictatedIn.current = left
+        stt.stop()
+      }
+    },
+  })
+  // The chat of a dictation that a switch stopped.
+  const dictatedIn = useRef<string | undefined>(undefined)
+  /** Change the box of the chat `of` (`undefined`: the one box). */
+  const changeBox = (
+    of: string | undefined,
+    edit: (draft: ChatDraft<ComposerAttachment>) => ChatDraft<ComposerAttachment>,
+  ) => {
+    if (of !== undefined) return drafts.change(of, edit)
+    const next = edit({ text: textRef.current, items: pendingRef.current })
+    put(next.text)
+    setPending(next.items)
+  }
+
   // ── speech-to-text ──────────────────────────────────────────────────────────
   const stt = useSpeechToText({
     lang: typeof speech === 'object' ? speech.lang : undefined,
     createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
     onFinal: (heard) => {
+      const of = dictatedIn.current
+      if (of !== undefined) {
+        return drafts.change(of, (box) => ({
+          ...box,
+          text: box.text.trim() ? `${box.text.trimEnd()} ${heard}` : heard,
+        }))
+      }
       const t = textRef.current
       // The words go into the box when they fit there; else all of them as an attachment.
       // `put`, not a render later: the next phrase of the same event appends to this one.
@@ -729,23 +809,45 @@ export const AgentComposer = ({
   const [voiceNote, setVoiceNote] = useState<string | undefined>()
 
   // ── run timer ───────────────────────────────────────────────────────────────
-  const [startedAt, setStartedAt] = useState<number | undefined>()
+  // With several chats answered each has its own clock: the run's own start once it has begun, so
+  // that coming back to it does not count from zero.
+  const timerChat = agent.backgroundRuns ? agent.sessionId : ''
+  const since = agent.backgroundRuns && busy && !agent.submitted ? agent.runStartedAt : undefined
+  const [timer, setTimer] = useState<{ chat: string; startedAt?: number; last?: number }>()
   const [now, setNow] = useState(() => Date.now())
-  const [lastElapsed, setLastElapsed] = useState<number | undefined>()
   useEffect(() => {
     if (!busy) {
-      if (startedAt !== undefined) setLastElapsed(Date.now() - startedAt)
-      setStartedAt(undefined)
+      setTimer((was) =>
+        was?.chat !== timerChat
+          ? undefined
+          : {
+              chat: timerChat,
+              last: was.startedAt !== undefined ? Date.now() - was.startedAt : was.last,
+            },
+      )
       return
     }
-    const t0 = Date.now()
-    setStartedAt(t0)
-    setNow(t0)
+    const t0 = since ?? Date.now()
+    setTimer({ chat: timerChat, startedAt: t0 })
+    setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy])
-  const elapsed = startedAt !== undefined ? now - startedAt : lastElapsed
+  }, [busy, timerChat, since])
+  const timed = timer?.chat === timerChat ? timer : undefined
+  const lastElapsed =
+    timed?.last ??
+    // A chat come back to: what its last answer took.
+    (agent.backgroundRuns
+      ? [...agent.messages].reverse().find((m) => m.role === 'assistant')?.durationMs
+      : undefined)
+  const elapsed =
+    since !== undefined
+      ? Math.max(0, now - since)
+      : timed?.startedAt !== undefined
+        ? now - timed.startedAt
+        : busy
+          ? undefined
+          : lastElapsed
 
   // ── commands ────────────────────────────────────────────────────────────────
   const allCommands = useMemo<SlashCommand[]>(() => {
@@ -760,7 +862,7 @@ export const AgentComposer = ({
         },
         // Where chats are saved "/new" is the "New chat" button: clearing the view alone left the
         // saved chat behind, to come back on a reload or be written over by the next message.
-        ...(onNewChat && (newChatDisabled ?? agent.isRunning)
+        ...(onNewChat && (newChatDisabled ?? (agent.isRunning && !agent.backgroundRuns))
           ? []
           : [
               {
@@ -864,6 +966,13 @@ export const AgentComposer = ({
     return () => document.removeEventListener('mousedown', onDown)
   }, [menu])
 
+  // "/compact" starts a run of its own: asked before the box is cleared.
+  const compactRefused = (cmd: SlashCommand): boolean => {
+    if (!builtinCommands || cmd.name !== 'compact') return false
+    const why = agent.runRefusal?.('compact')
+    if (why) refuse(why, 'compact')
+    return Boolean(why)
+  }
   const pick = (cmd: SlashCommand) => {
     setMenu(undefined)
     if (commandPickAction(cmd) === 'prefill') {
@@ -882,6 +991,7 @@ export const AgentComposer = ({
     }
     const args = parseSlash(text)?.args ?? ''
     setNeedsText(undefined)
+    if (compactRefused(cmd)) return
     setText('')
     void cmd.run?.(args)
   }
@@ -914,14 +1024,17 @@ export const AgentComposer = ({
   }
   const addFiles = (list: File[]) => whileReading(() => readFiles(list))
   const readFiles = async (list: File[]) => {
+    // A read takes a while: what it adds goes to the chat the files were picked in.
+    const origin = drafts.chat()
+    const held = () => (origin === undefined ? pendingRef.current : drafts.of(origin).items)
     let problem: string | undefined
     // Files the message has no room for: a picture past `maxImages`, anything past `maxTotalBytes`.
     const noRoom = { images: [] as string[], bytes: [] as string[] }
     /** Into the message - when it still fits there (counted with what it holds NOW). */
     const add = (name: string, a: ComposerAttachment) => {
-      const full = messageOverLimit(pendingRef.current, a, bounds)
+      const full = messageOverLimit(held(), a, bounds)
       if (full) noRoom[full].push(name)
-      else setPending((cur) => [...cur, a])
+      else changeBox(origin, (box) => ({ ...box, items: [...box.items, a] }))
     }
     /**
      * A file as it goes: an image at the size providers bill for (not the camera's), anything else
@@ -974,7 +1087,7 @@ export const AgentComposer = ({
         bounds,
       )
       if (over) return overLimitText(name, over)
-      if (messageOverLimit(pendingRef.current, { kind: 'image', bytes: 0 }, bounds) === 'images') {
+      if (messageOverLimit(held(), { kind: 'image', bytes: 0 }, bounds) === 'images') {
         noRoom.images.push(name)
         return undefined
       }
@@ -1006,7 +1119,7 @@ export const AgentComposer = ({
       if (
         kind === 'image' &&
         transform !== 'convert' &&
-        messageOverLimit(pendingRef.current, { kind, bytes: 0 }, bounds) === 'images'
+        messageOverLimit(held(), { kind, bytes: 0 }, bounds) === 'images'
       ) {
         noRoom.images.push(name)
         continue
@@ -1458,6 +1571,7 @@ export const AgentComposer = ({
       }
       setNeedsText(undefined)
       if (does === 'run') {
+        if (compactRefused(cmd)) return
         setText('')
         void cmd.run?.(parsed.args)
         return
@@ -1481,6 +1595,12 @@ export const AgentComposer = ({
   }, [sendAfterReading, reading, agent.sessionId, text, chatOpening])
 
   const send = async (goal: string, shown: string) => {
+    // Asked before anything is cleared or written: no run may start, so all stays as it is.
+    const why = agent.runRefusal?.()
+    if (why) return refuse(why)
+    const chat = drafts.chat()
+    // Another chat was opened while this message was made ready: nothing of it goes to that one.
+    const left = () => chat !== undefined && agent.getSnapshot().sessionId !== chat
     if (stt.listening) stt.stop()
     const items = pending
     // A copy of each attachment in the workspace, so the agent's fs_* tools can reach it - each a
@@ -1504,6 +1624,8 @@ export const AgentComposer = ({
         setAttachError(said)
         return
       }
+      // (It is in its chat's box still.)
+      if (left()) return
       // A refusal of an earlier try is over.
       setAttachError((e) => (e !== undefined && e === saveErrorRef.current ? undefined : e))
       // What came while the files were written (a dictation's last words) stays in the box.
@@ -1547,7 +1669,18 @@ export const AgentComposer = ({
     setContextOpen(false)
     const context =
       sharing && collector ? ((await collector.collect({ ask: true })) ?? false) : false
+    // The box was emptied: a message that does not go after all is put back into its chat's.
+    const giveBack = () =>
+      changeBox(chat, (box) => ({
+        text: box.text && shown ? `${shown}\n${box.text}` : shown || box.text,
+        items: [...items, ...box.items],
+      }))
+    if (left()) return giveBack()
     void agent.run(full, {
+      onRefused: (late) => {
+        giveBack()
+        refuse(late)
+      },
       context,
       ...(full !== label ? { label } : {}),
       images: items.filter((a) => a.kind === 'image' && a.dataUrl).map(toModel),
@@ -1715,6 +1848,25 @@ export const AgentComposer = ({
   const counterShown =
     inputMax !== undefined && showInputCounter && inputCounterShown(text.length, inputMax)
   const canSteer = busy && steering && text.trim().length > 0
+  // Chats being answered in this tab, the one on screen included.
+  const answeringCount =
+    Object.values(agent.chats ?? {}).filter((a) => a === 'working' || a === 'waiting').length +
+    (busy && !agent.remote?.running ? 1 : 0)
+  const refusalCard = refusal && (
+    <RunRefusalNotice
+      refusal={refusal}
+      answering={answering}
+      onOpenChat={onOpenChat}
+      onDismiss={() => setRefused(undefined)}
+      labels={L}
+    />
+  )
+  const refusalNotice =
+    refusal && showRunRefusal
+      ? renderRunRefusal
+        ? renderRunRefusal(refusal, refusalCard)
+        : refusalCard
+      : undefined
   const queuedStrip =
     showQueued && (agent.queued.length > 0 || agent.undelivered.length > 0) ? (
       <div className="awr-queued">
@@ -1742,7 +1894,15 @@ export const AgentComposer = ({
             <span className="awr-queued__text" title={agent.undelivered.join('\n\n')}>
               {L.undelivered(agent.undelivered.length)}: {agent.undelivered.join(' · ')}
             </span>
-            <button type="button" className="awr-linkbtn" onClick={agent.sendUndelivered}>
+            <button
+              type="button"
+              className="awr-linkbtn"
+              onClick={() => {
+                const why = agent.runRefusal?.()
+                if (why) refuse(why)
+                else agent.sendUndelivered()
+              }}
+            >
               {L.sendUndelivered}
             </button>
             <button type="button" className="awr-linkbtn" onClick={agent.discardUndelivered}>
@@ -1773,8 +1933,9 @@ export const AgentComposer = ({
         </div>
       )}
       {queuedStrip}
-      {notices.length > 0 && (
+      {(notices.length > 0 || refusalNotice) && (
         <div className="awr-notices">
+          {refusalNotice}
           {notices.map((n) => (
             <div key={n.id} className={`awr-notice awr-notice--${n.tone}`} role="status">
               <span>
@@ -1997,7 +2158,10 @@ export const AgentComposer = ({
               aria-label={stt.finishing ? L.transcribing : micOn ? L.micListening : L.dictate}
               aria-busy={stt.finishing || undefined}
               title={micOn ? L.stopDictation : stt.finishing ? L.transcribing : L.dictateTitle}
-              onClick={stt.toggle}
+              onClick={() => {
+                dictatedIn.current = undefined
+                stt.toggle()
+              }}
               disabled={disabled || recordingOn || stt.finishing}
             >
               {/* Listening, a tap stops it: the stop square, as on the recorder of a phone. */}
@@ -2334,6 +2498,18 @@ export const AgentComposer = ({
           </span>
         )}
 
+        {showStopAll && agent.backgroundRuns && answeringCount > 1 && (
+          <button
+            type="button"
+            className="awr-tchip awr-tchip--btn awr-stopall"
+            onClick={agent.stopAll}
+            aria-label={L.stopAll}
+            title={L.stopAll}
+          >
+            <StopAllIcon size={14} />
+            {!tight && ` ${L.stopAll}`}
+          </button>
+        )}
         {canSteer && (
           <button type="button" className="awr-sendbtn" onClick={submit} aria-label={L.steer}>
             <SendIcon size={16} />
