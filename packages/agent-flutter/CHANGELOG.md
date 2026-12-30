@@ -17,6 +17,12 @@
   `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
   `RunOptions.toolApprovalMode` and `agent.decide`.
+- **Several tasks at once, by voice** (`VoiceChat`, on by default; `tasks: null` for one run at a
+  time): each request becomes a background task, with its status asked and told by voice, `tasks`
+  in the snapshot and `stopTask`. New: `createApprovalReader` and the reply verdict `none` (words
+  for somebody else leave the question waiting), `LocalAgentController.beforeTask` (a host's consent
+  for tasks) and `taskHost`. The chain now waits 5 s to learn whether words were for the assistant,
+  and then goes by its name and the talk. Needs the core release that has the task dispatcher.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
   works once the server has given the chat a session.
