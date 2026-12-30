@@ -234,7 +234,8 @@ const clipStrings = (value: unknown, depth = 0): unknown => {
 
 // A child event as forwarded to the parent: verbatim, long strings clipped.
 export const slimEvent = (event: AgentEvent): AgentEvent => {
-  if (event.type === 'subagent.event') {
+  // A remote child's event may lack the inner one.
+  if (event.type === 'subagent.event' && event.event) {
     const { event: inner, ...envelope } = event
     return { ...(clipStrings(envelope) as typeof envelope), event: slimEvent(inner) }
   }

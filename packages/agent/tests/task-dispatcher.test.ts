@@ -369,7 +369,7 @@ test('guard: arguments that an event does not show as they were are never the sa
 })
 
 test('guard: a sanitizer that hides the address does not make one mail of two', async () => {
-  const sanitizers: [string, NonNullable<IAgentConfig['inputSanitizer']>, string][] = [
+  const sanitizers: [string, IAgentConfig['inputSanitizer'], string][] = [
     ['hides', (_name, input) => ({ ...(input as object), to: '[email]' }), 'retried'],
     ['writes in place', (_name, input) => Object.assign(input as object, { to: 'x' }), 'retried'],
     [
@@ -380,6 +380,7 @@ test('guard: a sanitizer that hides the address does not make one mail of two', 
       'retried',
     ],
     ['changes nothing', (_name, input) => ({ ...(input as object) }), 'recovered'],
+    ['none', undefined, 'recovered'],
   ]
   for (const [what, inputSanitizer, expected] of sanitizers) {
     const to = expected === 'recovered' ? ['bob', 'bob'] : ['bob', 'ann']
@@ -429,6 +430,98 @@ test('guard: a sanitizer that hides the address does not make one mail of two', 
       },
     )
   }
+})
+
+test('guard: arguments that cannot be copied stop no run, and are not known', async () => {
+  const run = async (inputSanitizer?: IAgentConfig['inputSanitizer']) => {
+    let opened = 0
+    const seen: AgentEvent[] = []
+    await withLlm(
+      (req) => {
+        switch (stageOf(req)) {
+          case 'planner':
+            return {
+              text: JSON.stringify({
+                thought: 'p',
+                steps: [{ id: 's1', description: 'Open', expectedOutcome: 'open' }],
+              }),
+            }
+          case 'replanner':
+            return { text: JSON.stringify({ mode: 'continue', reason: 'ok' }) }
+          case 'synthesizer':
+            return { text: 'Done.' }
+          default:
+            return toolResults(req).length
+              ? { text: 'Done.' }
+              : { toolCalls: [{ name: 'open', args: { u: 'https://a.example/' } }] }
+        }
+      },
+      async ({ llm, open }) => {
+        const agent = await open(
+          config(llm.baseURL, {
+            inputSanitizer,
+            tools: {
+              open: tool({
+                description: 'Open',
+                inputSchema: z.object({ u: z.string().transform((s) => new URL(s)) }),
+                execute: async () => {
+                  opened += 1
+                  return 'open'
+                },
+              }),
+            },
+          }),
+        )
+        const board = createTaskBoard({
+          agent: {
+            run: (options) =>
+              agent.run({
+                ...options,
+                onEvent: (e) => {
+                  seen.push(e)
+                  return options.onEvent?.(e)
+                },
+              }),
+            listTools: () => agent.listTools(),
+          },
+        })
+        const { id } = board.start('Open it', { title: 'Open' })
+        assert.equal((await board.wait(id))?.state, 'done')
+        assert.deepEqual(
+          board.actions(id)?.map((a) => a.ok),
+          [true],
+        )
+      },
+    )
+    assert.equal(opened, 1)
+    return seen.flatMap((e) => (e.type === 'step.tool-call' ? [e.inputChanged] : []))
+  }
+  assert.deepEqual(await run((_name, input) => input), [true])
+  assert.deepEqual(await run(), [undefined])
+})
+
+test('guard: a refusal finds its call by the arguments shown, changed or not', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  const event = (extra: object) => runs[0].emit({ step, name: 'mail', ...extra })
+  const shown = (to: string) => ({ input: { to }, inputChanged: true })
+  event({ type: 'step.tool-call', callId: 'a', ...shown('A') })
+  event({ type: 'step.tool-call', callId: 'b', ...shown('B') })
+  runs[0].emit({ ...ask('q'), input: { to: 'B' } })
+  runs[0].emit({
+    type: 'tool.approval-resolved',
+    id: 'q',
+    name: 'mail',
+    approved: false,
+    automatic: false,
+  })
+  const denied = 'Tool call denied by the user'
+  event({ type: 'step.tool-result', callId: 'a', output: 'x', ok: false })
+  event({ type: 'step.tool-result', callId: 'b', output: denied, ok: false })
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.deepEqual(task?.calls.changing, { ...counts(0, 1), refused: 1 })
 })
 
 test('digest: a change that failed is made good by the same arguments only', async () => {
