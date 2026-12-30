@@ -678,7 +678,15 @@ export interface IAgentConfig {
   // (`orchestrator.fallback`). `run({ mode })` overrides it for one run. The browser sibling's name.
   mode?: AgentMode
   // The Orchestrator mode's caps and settings (all optional; see `IOrchestratorConfig`).
-  orchestrator?: IOrchestratorConfig
+  orchestrator?: IOrchestratorConfig & {
+    // A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
+    // next tool-calling round (default false). The graph editor weighs it at the wave's boundary
+    // either way (`reviseOn`). OFF because several models then read one message: each is told to
+    // change only its own task and leave new work to the editor, but a small model may still do what
+    // it asks, so "send it to Ivan too" can be sent more than once. Turn it on where the nodes' tools
+    // are safe to run twice, or are asked. The browser sibling's name.
+    steerNodes?: boolean
+  }
   // Write the final answer with the synthesizer (default true). With `false` the run ends after
   // its last step with no synthesizer call (and no compaction of the trace for it): `text`, and
   // the `final` event's, is what the steps themselves said - their summaries, in order - and
@@ -981,8 +989,16 @@ type AgentEventBody =
   | { type: 'step.text-delta'; step: IPlanStep; delta: string }
   // The model's thoughts, when thinking is on and the provider streams them.
   | { type: 'step.reasoning-delta'; step: IPlanStep; delta: string }
-  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown }
-  | { type: 'step.tool-result'; step: IPlanStep; name: string; output: unknown; ok: boolean }
+  // `callId`: the id the tool is called with (`toolCallId`), the same in the call's result.
+  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown; callId?: string }
+  | {
+      type: 'step.tool-result'
+      step: IPlanStep
+      name: string
+      output: unknown
+      ok: boolean
+      callId?: string
+    }
   | { type: 'step.complete'; step: IPlanStep; result: IStepResult }
   // The triage of `planning: 'auto'` decided how this run starts: with the planner (`planning: true`) or on
   // one direct step. `by`: the decision model, the language model, or 'fallback' (nobody could

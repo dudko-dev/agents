@@ -55,9 +55,10 @@ pub mod util;
 pub use agent::{
     Agent, CloseOptions, ConversationTurn, JournalAnswerEntry, JournalApproval, JournalEntry,
     JournalError, JournalModelEntry, JournalPart, JournalPendingEntry, JournalResponse,
-    JournalToolEntry, MemoryRunJournal, MemoryRunStore, ParkedItem, ParkedRun, QueuedMessage,
-    RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus,
-    SubagentInfo, UserUpdate, create_agent, create_run_control, defer_result, park_answer_problem,
+    JournalTold, JournalToolEntry, MemoryRunJournal, MemoryRunStore, ParkedItem, ParkedRun,
+    QueuedMessage, RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot,
+    RunStatus, SubagentInfo, UserUpdate, create_agent, create_run_control, defer_result,
+    park_answer_problem,
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{

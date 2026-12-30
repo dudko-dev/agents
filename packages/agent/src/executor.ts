@@ -458,7 +458,10 @@ const runOnce = async (
               // override carries forward to the later rounds, so it is added once.
               const said = steered && stepNumber > 0 ? steered() : []
               const base: ModelMessage[] = said.length
-                ? [...messages, { role: 'user', content: renderUserMessages(said) }]
+                ? [
+                    ...messages,
+                    { role: 'user', content: renderUserMessages(said, ctx.updatesShared) },
+                  ]
                 : messages
               // A picture shown before is out of the request before its size is judged; one that
               // waits goes in last.
@@ -492,6 +495,7 @@ const runOnce = async (
             run?.userUpdates.map((u) => u.text),
             earlier,
             run?.pageContext,
+            ctx.updatesShared,
           )
         : buildExecutorUserPrompt(
             input,
@@ -503,6 +507,7 @@ const runOnce = async (
             run?.userUpdates.map((u) => u.text),
             earlier,
             run?.pageContext,
+            ctx.updatesShared,
           ),
       abortSignal: deadline.signal ?? new AbortController().signal,
     })
@@ -526,7 +531,13 @@ const runOnce = async (
           called = true
           const sanitizedInput = await sanitizeForEvent(ctx, part.toolName, part.input)
           toolInputs.set(part.toolCallId, { name: part.toolName, input: sanitizedInput })
-          ctx.emit({ type: 'step.tool-call', step, name: part.toolName, input: sanitizedInput })
+          ctx.emit({
+            type: 'step.tool-call',
+            step,
+            name: part.toolName,
+            input: sanitizedInput,
+            ...(part.toolCallId ? { callId: part.toolCallId } : {}),
+          })
           break
         }
         case 'tool-result': {
@@ -553,6 +564,7 @@ const runOnce = async (
             name: part.toolName,
             output: part.output,
             ok: true,
+            ...(part.toolCallId ? { callId: part.toolCallId } : {}),
           })
           toolInputs.delete(part.toolCallId)
           break
@@ -573,6 +585,7 @@ const runOnce = async (
             name: part.toolName,
             output: part.error,
             ok: false,
+            ...(part.toolCallId ? { callId: part.toolCallId } : {}),
           })
           toolInputs.delete(part.toolCallId)
           break

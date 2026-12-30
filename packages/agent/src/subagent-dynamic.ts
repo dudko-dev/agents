@@ -15,7 +15,12 @@ import { jsonSchema, tool, type Tool, type ToolSet } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { isReadOnlyTool, markReadOnly } from './approval.ts'
 import { runContext, type IRunContext } from './context.ts'
-import type { IAgentInternalContext, IRunState, ISpawnScope } from './internal.ts'
+import {
+  inheritedContext,
+  type IAgentInternalContext,
+  type IRunState,
+  type ISpawnScope,
+} from './internal.ts'
 import { markJournalRerun } from './journal.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { resolveLimits } from './limits.ts'
@@ -195,25 +200,12 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
           parent: state,
           ...(control ? { control } : {}),
         }
-        const {
-          learning: _learning,
-          sandbox: _sandbox,
-          subagents: _subagents,
-          findTools: _findTools,
-          mcpInstructions: _mcp,
-          onUsage: _onUsage,
-          run: _run,
-          takeRoundUpdates: _take,
-          lease: _lease,
-          ...shared
-        } = agent
-        void [_learning, _sandbox, _subagents, _findTools, _mcp, _onUsage, _run, _take, _lease]
         const mcpInstructions =
           agent.config.mcpInstructions === false
             ? ''
             : renderMcpInstructions(collectMcpInstructions(tools))
         const childCtx: IAgentInternalContext = {
-          ...shared,
+          ...inheritedContext(agent),
           config,
           // Its events reach the host through this call only (as subagent.event).
           emit: () => {},
