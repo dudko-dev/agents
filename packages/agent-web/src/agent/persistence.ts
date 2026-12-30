@@ -1,4 +1,4 @@
-import type { CleanPageContext } from '../page-context-shared.js'
+import type { CleanPageContext, PageContext } from '../page-context-shared.js'
 import type { IPlan, IPlanStep, IStepResult, IUsage } from './loop-types.js'
 import type { IGraphPlan, IGraphVersion } from './orchestrator-shared.js'
 import type { PipelineDefinition } from '../pipeline/engine.js'
@@ -74,9 +74,10 @@ export interface RunSnapshot {
   /** How many images/files the run was given (their bytes are not kept). */
   attachments: number
   /**
-   * What the user said while the run was going (`RunControl.send`), in order, and whether the
-   * replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
-   * correction the user had already made.
+   * What the user said while the run was going (`RunControl.send`), in order, and whether each has
+   * been weighed already: by the replanner, or in the Orchestrator mode by the graph editor. A
+   * resumed run keeps them: otherwise it would forget a correction the user had already made. The
+   * last ones may still be waiting for the graph editor: `orchestrator.queued`.
    */
   userUpdates?: { text: string; reconciled: boolean }[]
   /**
@@ -294,6 +295,13 @@ export interface OrchestratorSnapshot {
   revisions?: GraphRevisionRecord[]
   /** The last wave boundary the run passed: up to it a resume replays, never asking the editor. */
   wave?: number
+  /**
+   * The person's messages the run had not taken yet: one entry for each of the LAST
+   * `userUpdates`, whose texts they are. A resume puts them back in the queue, for the graph
+   * editor or the answer. Only in a checkpoint of a run that is going: a run that ended gave them
+   * back as `undelivered`.
+   */
+  queued?: { origin?: 'another-tab'; context?: PageContext }[]
 }
 
 /** An applied edit as the engine was handed it. */

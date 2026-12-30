@@ -1501,6 +1501,8 @@ button.inuse__head {
 /* The root error boundary's page: what failed, and the two ways out. */
 .crashed {
   display: grid;
+  /* As tall as the page: without this the rows share its height, the buttons with them. */
+  align-content: center;
   justify-items: center;
   gap: 16px;
   padding: 48px 16px;

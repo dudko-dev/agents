@@ -1,5 +1,6 @@
 import { host } from '#app-host'
 import { useEffect, useSyncExternalStore } from 'react'
+import { holdReload } from '../state/reload-safety.ts'
 import { STORAGE } from '../storage.ts'
 import type { DownloadConsent } from './download.ts'
 import {
@@ -395,6 +396,8 @@ export const checkDeviceModel = async (id: DeviceModelId): Promise<DeviceModelSt
 }
 
 const downloadsInFlight = new Map<DeviceModelId, number>()
+// A reload would end a download under way (`state/reload-safety.ts`).
+holdReload(() => downloadsInFlight.size > 0)
 
 /**
  * Download a model: ONLY from the consent's confirm button, with the size the person was shown
