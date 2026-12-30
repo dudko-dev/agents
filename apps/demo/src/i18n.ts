@@ -156,6 +156,9 @@ export const ES_LABELS: AgentLabels = {
   microphone: 'Micrófono',
   voice: {
     title: 'Conversación por voz',
+    assistantName: 'Asistente',
+    speakerLine: (name) => `${name}:`,
+    notSent: (words) => `Sin enviar: ${words}`,
     lead: 'El asistente escucha, responde en voz alta y vuelve a escuchar. Lo que se dice queda en el chat como texto; el sonido no se guarda.',
     ways: 'Forma de hablar',
     endsBoth: (silence, time) => `Termina sola ${silence} o ${time}.`,
@@ -954,6 +957,9 @@ export const DE_LABELS: AgentLabels = {
   microphone: 'Mikrofon',
   voice: {
     title: 'Sprachgespräch',
+    assistantName: 'Assistent',
+    speakerLine: (name) => `${name}:`,
+    notSent: (words) => `Nicht gesendet: ${words}`,
     lead: 'Der Assistent hört zu, antwortet laut und hört wieder zu. Das Gesagte bleibt als Text im Chat; der Ton wird nicht gespeichert.',
     ways: 'Art des Gesprächs',
     endsBoth: (silence, time) => `Es endet von selbst ${silence} oder ${time}.`,
