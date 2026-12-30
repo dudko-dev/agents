@@ -1,0 +1,721 @@
+import { cleanActionText } from './action-record.ts'
+import { cleanPageContextText } from './page-context-shared.ts'
+import {
+  TASK_DISPATCHER_NOTE,
+  TASK_DISPATCHER_PROMPT,
+  TASK_RESULT_DESCRIPTION,
+  TASK_START_DESCRIPTION,
+  TASK_STATUS_DESCRIPTION,
+  TASK_STEER_DESCRIPTION,
+  TASK_STOP_DESCRIPTION,
+} from './prompts.ts'
+import type { TaskBoard, TaskInfo, TaskStartOptions } from './tasks.ts'
+import {
+  isBuiltInTool,
+  taskToolLabels,
+  type TaskAction,
+  type TaskState,
+  type TaskToolName,
+} from './task-progress.ts'
+
+/**
+ * The tools with which a fast model that talks to the person - a chat's, a realtime voice's -
+ * starts, follows, corrects and stops the tasks of a board, while the work runs in them.
+ *
+ * A SECURITY BOUNDARY, on both sides:
+ *
+ *  - what the model asks for may come from overheard speech, so a call does what the board allows
+ *    and no more: known tools and arguments only, ids of this board only, texts cleaned and
+ *    limited, and nothing here approves, answers or changes how a run asks for consent;
+ *  - what the model reads may hold a third party's words (a task's answer, an error), so every text
+ *    of a task is cleaned, capped and quoted line by line ("| "), next to a note saying that it is
+ *    data; of the tool calls it reads catalogue names and counts.
+ *
+ * A call never throws: a refusal is a result the model can explain. `tests/task-dispatcher.test.ts`
+ * has a test per guard ("guard: ...").
+ *
+ * The browser sibling is `packages/agent-web/src/agent/task-dispatcher.ts` (and the Dart port's): the
+ * same names, words and decisions - change them together.
+ */
+
+/** A tool as a function declaration: for a realtime transport's `functions` or a chat model. */
+export interface TaskDispatcherTool {
+  name: string
+  description: string
+  /** JSON Schema. Unknown arguments are refused by `execute`, though the schema does not say so. */
+  parameters: Record<string, unknown>
+}
+
+export interface TaskDispatcherOptions {
+  board: TaskBoard
+  /**
+   * The catalogue of the agent whose runs the tasks are: `() => agent.listTools()`. It tells the
+   * calls that only read from those that may have changed something; a tool that is not in it, or is
+   * not marked read-only, may have. Of an MCP server's tools all must be. The agent's built-in
+   * tools, which it leaves out, are counted as `other`.
+   */
+  tools: () => readonly (TaskToolName & { readOnly?: boolean })[]
+  /** The run options of every task it starts, asked at each start. The model sets none of them. */
+  runOptions?: () => Omit<TaskStartOptions, 'title'>
+  /** The longest title kept (default 120, what the board keeps); a longer one is cut. */
+  maxTitleChars?: number
+  /** The longest instructions of a task (default 8000); longer ones are refused, never cut. */
+  maxInstructionsChars?: number
+  /** The longest message to a task (default 2000); a longer one is refused, never cut. */
+  maxMessageChars?: number
+  /** The longest result text the model is given (default 2000), its line marks included. */
+  maxResultChars?: number
+  /** Tasks described in one answer (default 10): those going first, then the newest finished. */
+  maxTasks?: number
+  /** How long `task_stop` waits for a run to wind down before it answers (ms, default 5000). */
+  stopWaitMs?: number
+}
+
+export interface TaskCallCounts {
+  succeeded: number
+  /** Failed, or refused (by the person, a rule or a mode). */
+  failed: number
+  /** No answer came (yet). Once the task is over: it may have taken effect all the same. */
+  unanswered: number
+}
+
+/** What a task's tool calls came to: catalogue names and counts, nothing else (`actions(id)`). */
+export interface TaskCallDigest {
+  /** Calls of catalogue tools not known to be read-only. */
+  changing: TaskCallCounts
+  /** Calls of read-only tools. */
+  reads: TaskCallCounts
+  /** Calls of the agent's built-in tools, and those the board does not name: of unknown effect. */
+  other: TaskCallCounts
+  /** The tools of the first two, those with a failed or an unanswered call first; at most 8. */
+  tools: (TaskCallCounts & { name: string; changing: boolean })[]
+  /** Earlier answered calls the board no longer lists (`TASK_MAX_ACTIONS`): how is not known. */
+  uncounted?: number
+}
+
+/**
+ * Why a task did not simply go well. `failed-steps`: at any time, also when a later plan went on;
+ * `failed-calls`: a call that may have changed something failed or was refused;
+ * `unanswered-calls`: such a call never answered; `uncounted-calls`: more calls than are listed.
+ */
+export type TaskTrouble =
+  | 'failed-steps'
+  | 'failed-calls'
+  | 'unanswered-calls'
+  | 'uncounted-calls'
+  | 'undelivered'
+  | 'budget'
+
+/** A task as the model may read it: `title` and `summary` are quoted ("| "). */
+export interface TaskReport {
+  id: string
+  title: string
+  state: TaskState
+  /** The board's summary, and what the calls came to: "Not everything worked. ..." when so. */
+  summary: string
+  /** What waits for the person now. */
+  pending: { approvals: number; questions: number }
+  /** Absent when nothing went wrong. */
+  trouble?: TaskTrouble[]
+  undelivered?: number
+  budgetExceeded?: true
+  calls: TaskCallDigest
+}
+
+export type TaskDispatcherError =
+  | 'unknown-tool'
+  | 'invalid-arguments'
+  | 'too-long'
+  | 'unknown-task'
+  | 'busy'
+  | 'budget'
+  | 'not-started'
+  | 'not-running'
+  | 'not-finished'
+  | 'cancelled'
+  | 'failed'
+
+/** What a tool answers: hand it to the model as it is. */
+export interface TaskDispatcherResult {
+  ok: boolean
+  error?: TaskDispatcherError
+  message?: string
+  /** Says that the quoted texts are data; there whenever one is. */
+  note?: string
+  /** `task_start`. */
+  id?: string
+  state?: TaskState
+  /** `busy`: tasks running and waiting to start. */
+  running?: number
+  waiting?: number
+  task?: TaskReport
+  tasks?: TaskReport[]
+  /** Tasks left out of `tasks`. */
+  omitted?: number
+  /** `task_result`: the answer, and the error of a run that failed; both quoted and capped. */
+  result?: string
+  truncated?: boolean
+  failure?: string
+}
+
+/** A change of a task that is worth saying aloud. */
+export interface TaskDispatcherEvent {
+  reason: 'finished' | 'failed' | 'stopped' | 'needs-approval' | 'needs-answer'
+  id: string
+  /** The task as `task_status` gives it: may be handed to the model, with `note`. */
+  task: TaskReport
+  note: string
+  /** The tool the approval is for, where it may be named. */
+  tool?: string
+  /** `task_stop` ended it: its answer has said so already. */
+  asked?: true
+}
+
+export interface TaskDispatcher {
+  /** For the model's system prompt, next to the host's own words (`TASK_DISPATCHER_PROMPT`). */
+  readonly prompt: string
+  readonly tools: readonly TaskDispatcherTool[]
+  /**
+   * Carry out a call of the model. Never rejects. An aborted `signal` (the model took the call
+   * back) keeps a call that has not begun from doing anything and ends the waiting of `task_stop`;
+   * it never stops a task.
+   */
+  execute(
+    name: string,
+    args: unknown,
+    options?: { signal?: AbortSignal },
+  ): Promise<TaskDispatcherResult>
+  /**
+   * Hear when a task finishes, fails, is stopped or needs the person, once each, from now on.
+   * Returns what ends it.
+   */
+  subscribe(listener: (event: TaskDispatcherEvent) => void): () => void
+}
+
+const DIGEST_TOOLS = 8
+const NAMED = 3
+/** The longest error text of a failed task the model is given. */
+const FAILURE_CHARS = 300
+const ID_CHARS = 128
+
+const TOO_MANY = 'No more tasks can be taken now. One must finish, or be stopped, first.'
+const NO_BUDGET = "The tasks' shared token budget is used up: nothing was started."
+const NOT_STARTED = 'The task could not be started.'
+const NO_SUCH_TASK =
+  'There is no task with this id (old finished ones are dropped). task_status without an id lists them.'
+const CANCELLED = 'The call was taken back before it began: nothing was done.'
+const UNEXPECTED = 'The call failed. task_status shows how the tasks are.'
+const STEERED =
+  'Accepted, not read yet: the task considers it at its next step, or not at all if it is already writing its answer.'
+const STEERED_QUEUED = 'Accepted: the task has not started yet and reads it when it does.'
+const NOT_GOING = 'The task is over or stopping: it did not get the message.'
+const STOPPED = 'Stopped. What was already done is not undone.'
+const STOPPED_LATE = 'It had already ended when the stop came.'
+const STOPPING =
+  'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.'
+const NOTHING_GOING = 'No task was running or waiting.'
+const NO_TEXT = 'The task left no answer.'
+const GOING_ON = 'The task is not finished: there is no result yet.'
+const WHICH_TASK = 'Give either the id of one task or "all": true.'
+
+const string = (description: string, maxLength?: number) => ({
+  type: 'string',
+  description,
+  ...(maxLength === undefined ? {} : { maxLength }),
+})
+const object = (properties: Record<string, unknown>, required: string[] = []) => ({
+  type: 'object',
+  properties,
+  ...(required.length ? { required } : {}),
+})
+
+const whole = (value: number | undefined, fallback: number, least: number, name: string) => {
+  const n = value ?? fallback
+  if (!Number.isInteger(n) || n < least) {
+    throw new Error(
+      `createTaskDispatcher: ${name} must be a whole number, ${least} or more, got: ${n}`,
+    )
+  }
+  return n
+}
+
+// What the page context's cleaner leaves of the characters nobody sees (tags, variation selectors,
+// fillers); the line and paragraph separators and lone surrogates too.
+const UNSEEN = /\p{Default_Ignorable_Code_Point}|\p{Surrogate}/gu
+const cleanLines = (text: string): string =>
+  cleanPageContextText(text.replace(/[\u2028\u2029]/g, '\n').replace(UNSEEN, ''))
+
+/** A task's text as data: cleaned, every line marked, at most `max` characters in all. */
+const quote = (value: string, max: number): { text: string; truncated: boolean } => {
+  const lines = cleanLines(value)
+  if (!lines) return { text: '', truncated: false }
+  const text = `| ${lines.replace(/\n/g, '\n| ')}`
+  if (text.length <= max) return { text, truncated: false }
+  // Not between the halves of a pair.
+  const high = text.charCodeAt(max - 1)
+  return {
+    text: text.slice(0, high >= 0xd800 && high <= 0xdbff ? max - 1 : max),
+    truncated: true,
+  }
+}
+
+const isOver = (state: TaskState): boolean =>
+  state === 'done' || state === 'failed' || state === 'stopped'
+
+/** The names of the catalogue as the board shows them, and those only read-only tools go by. */
+interface CatalogNames {
+  listed: ReadonlySet<string>
+  readOnly: ReadonlySet<string>
+}
+
+const digestOf = (
+  actions: readonly TaskAction[],
+  answered: number,
+  { listed: catalogued, readOnly }: CatalogNames,
+): TaskCallDigest => {
+  const none = (): TaskCallCounts => ({ succeeded: 0, failed: 0, unanswered: 0 })
+  const digest = { changing: none(), reads: none(), other: none() }
+  const byName = new Map<string, TaskCallCounts & { name: string; changing: boolean }>()
+  let listed = 0
+  for (const { tool, ok } of actions) {
+    const how = ok === undefined ? 'unanswered' : ok ? 'succeeded' : 'failed'
+    if (ok !== undefined) listed += 1
+    // The board names the built-in tools; the catalogue does not have them.
+    if (tool === undefined || (isBuiltInTool(tool) && !catalogued.has(tool))) {
+      digest.other[how] += 1
+      continue
+    }
+    const changing = !readOnly.has(tool)
+    digest[changing ? 'changing' : 'reads'][how] += 1
+    const entry = byName.get(tool) ?? { name: tool, changing, ...none() }
+    entry[how] += 1
+    byName.set(tool, entry)
+  }
+  const all = [...byName.values()]
+  const bad = (t: TaskCallCounts): boolean => t.failed + t.unanswered > 0
+  const tools = [...all.filter(bad), ...all.filter((t) => !bad(t))].slice(0, DIGEST_TOOLS)
+  const uncounted = Math.max(0, answered - listed)
+  return { ...digest, tools, ...(uncounted ? { uncounted } : {}) }
+}
+
+/** The calls in words, from a template: '' when there is nothing to say. */
+const wordsOf = (calls: TaskCallDigest, over: boolean): string => {
+  const names = (kind: keyof TaskCallCounts, changing: boolean): string => {
+    const used = calls.tools.filter((t) => t.changing === changing && t[kind] > 0)
+    const shown = used.slice(0, NAMED).map((t) => t.name)
+    return shown.length ? ` (${shown.join(', ')}${used.length > NAMED ? ' and more' : ''})` : ''
+  }
+  const line = (head: string, counts: TaskCallCounts, named: boolean): string => {
+    const part = (kind: keyof TaskCallCounts, words: string): string =>
+      counts[kind] ? `${counts[kind]} ${words}${named ? names(kind, true) : ''}` : ''
+    const parts = [
+      part('succeeded', 'succeeded'),
+      part('failed', 'failed or refused'),
+      part('unanswered', over ? 'never answered and may have taken effect' : 'not answered yet'),
+    ].filter(Boolean)
+    return parts.length ? `${head}: ${parts.join(', ')}.` : ''
+  }
+  const { failed } = calls.reads
+  return [
+    line('Calls that may change something', calls.changing, true),
+    line('Other calls', calls.other, false),
+    failed ? `${failed} lookup${failed === 1 ? '' : 's'} failed${names('failed', false)}.` : '',
+    calls.uncounted ? `Not counted here: ${calls.uncounted} earlier.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+const refusal = (error: TaskDispatcherError, message: string): TaskDispatcherResult => ({
+  ok: false,
+  error,
+  message,
+})
+class Refused extends Error {
+  readonly result: TaskDispatcherResult
+  constructor(result: TaskDispatcherResult) {
+    super(result.message)
+    this.result = result
+  }
+}
+const invalid = (message: string): Refused => new Refused(refusal('invalid-arguments', message))
+
+/** Make the tools of a model that manages the tasks of `board`: see `TaskDispatcher`. */
+export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispatcher => {
+  const { board } = options
+  const maxTitle = whole(options.maxTitleChars, 120, 2, 'maxTitleChars')
+  const maxInstructions = whole(options.maxInstructionsChars, 8000, 1, 'maxInstructionsChars')
+  const maxMessage = whole(options.maxMessageChars, 2000, 1, 'maxMessageChars')
+  const maxResult = whole(options.maxResultChars, 2000, 10, 'maxResultChars')
+  const maxTasks = whole(options.maxTasks, 10, 1, 'maxTasks')
+  const stopWaitMs = whole(options.stopWaitMs, 5000, 0, 'stopWaitMs')
+
+  const idOf = 'The id of the task, as task_start or task_status gave it.'
+  const tools: TaskDispatcherTool[] = [
+    {
+      name: 'task_start',
+      description: TASK_START_DESCRIPTION,
+      parameters: object(
+        {
+          title: string('A few words the person knows the work by.'),
+          instructions: string(
+            'All the task needs to know: it does not hear the conversation.',
+            maxInstructions,
+          ),
+        },
+        ['title', 'instructions'],
+      ),
+    },
+    {
+      name: 'task_status',
+      description: TASK_STATUS_DESCRIPTION,
+      parameters: object({ id: string(`${idOf} Leave it out for all tasks.`) }),
+    },
+    {
+      name: 'task_steer',
+      description: TASK_STEER_DESCRIPTION,
+      parameters: object(
+        { id: string(idOf), message: string('What the task is to take into account.', maxMessage) },
+        ['id', 'message'],
+      ),
+    },
+    {
+      name: 'task_stop',
+      description: TASK_STOP_DESCRIPTION,
+      parameters: object({
+        id: string(idOf),
+        all: { type: 'boolean', description: 'true: stop every task.' },
+      }),
+    },
+    {
+      name: 'task_result',
+      description: TASK_RESULT_DESCRIPTION,
+      parameters: object({ id: string(idOf) }, ['id']),
+    },
+  ]
+
+  // ── what the model reads ──
+
+  const catalogNames = (): CatalogNames => {
+    let catalog: ReturnType<TaskDispatcherOptions['tools']>
+    try {
+      catalog = options.tools()
+    } catch {
+      return { listed: new Set(), readOnly: new Set() }
+    }
+    const labels = taskToolLabels(catalog)
+    const labelled = (some: typeof catalog): Set<string> =>
+      new Set(some.flatMap(({ name }) => labels.get(name) ?? []))
+    const listed = labelled(catalog)
+    const changing = labelled(catalog.filter((t) => t.readOnly !== true))
+    return { listed, readOnly: new Set([...listed].filter((name) => !changing.has(name))) }
+  }
+
+  const reportOf = (info: TaskInfo): TaskReport => {
+    const over = isOver(info.state)
+    const calls = digestOf(board.actions(info.id), info.progress.toolCalls, catalogNames())
+    const { changing, other } = calls
+    const trouble: TaskTrouble[] = [
+      ...(info.progress.failedEver ? (['failed-steps'] as const) : []),
+      ...(changing.failed + other.failed ? (['failed-calls'] as const) : []),
+      ...(over && changing.unanswered + other.unanswered ? (['unanswered-calls'] as const) : []),
+      ...(calls.uncounted ? (['uncounted-calls'] as const) : []),
+      ...(info.undelivered ? (['undelivered'] as const) : []),
+      ...(info.budgetExceeded ? (['budget'] as const) : []),
+    ]
+    const summary = [
+      // The board counts steps, and a step may end well around a call that did not.
+      info.state === 'done' && trouble.length ? 'Not everything worked.' : '',
+      info.summary,
+      wordsOf(calls, over),
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const waits = (kind: string): number => info.pending.filter((p) => p.kind === kind).length
+    return {
+      id: info.id,
+      title: `| ${cleanActionText(info.title, maxTitle)}`,
+      state: info.state,
+      summary: `| ${summary}`,
+      pending: { approvals: waits('approval'), questions: waits('question') },
+      ...(trouble.length ? { trouble } : {}),
+      ...(info.undelivered ? { undelivered: info.undelivered } : {}),
+      ...(info.budgetExceeded ? { budgetExceeded: true as const } : {}),
+      calls,
+    }
+  }
+
+  const listed = (reports: TaskReport[]): TaskDispatcherResult => ({
+    ok: true,
+    ...(reports.length ? { note: TASK_DISPATCHER_NOTE } : {}),
+    tasks: reports.slice(0, maxTasks),
+    ...(reports.length > maxTasks ? { omitted: reports.length - maxTasks } : {}),
+  })
+
+  // ── what the model asks ──
+
+  const read = (name: string, args: unknown): Record<string, unknown> => {
+    const { parameters } = tools.find((t) => t.name === name) as TaskDispatcherTool
+    const { properties, required = [] } = parameters as {
+      properties: Record<string, { type: string }>
+      required?: string[]
+    }
+    const given = args ?? {}
+    if (typeof given !== 'object' || Array.isArray(given)) {
+      throw invalid('The arguments must be an object.')
+    }
+    const out: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(given)) {
+      // Models send null for "none".
+      if (value === null || value === undefined) continue
+      if (!Object.hasOwn(properties, key)) {
+        throw invalid(`${name} takes only: ${Object.keys(properties).join(', ')}.`)
+      }
+      const { type } = properties[key]
+      if (typeof value !== type) throw invalid(`"${key}" must be a ${type}.`)
+      out[key] = value
+    }
+    for (const key of required) {
+      if (out[key] === undefined) throw invalid(`"${key}" is missing.`)
+    }
+    return out
+  }
+
+  const textOf = (value: unknown, key: string, max: number): string => {
+    const text = cleanLines(value as string)
+    if (!text) throw invalid(`"${key}" is empty.`)
+    if (text.length > max) {
+      throw new Refused(
+        refusal('too-long', `"${key}" is too long: at most ${max} characters. Say it shorter.`),
+      )
+    }
+    return text
+  }
+
+  const taskOf = (id: unknown): TaskInfo => {
+    const key = (id as string).trim()
+    const info = key && key.length <= ID_CHARS ? board.get(key) : undefined
+    if (!info) throw new Refused(refusal('unknown-task', NO_SUCH_TASK))
+    return info
+  }
+
+  const going = (): TaskInfo[] => board.list().filter((t) => !isOver(t.state))
+
+  const start = (args: Record<string, unknown>): TaskDispatcherResult => {
+    const title = cleanActionText(args.title, maxTitle)
+    if (title === '?') throw invalid('"title" is empty.')
+    const instructions = textOf(args.instructions, 'instructions', maxInstructions)
+    let info: TaskInfo
+    try {
+      info = board.start(instructions, { ...options.runOptions?.(), title })
+    } catch (err) {
+      // The board's own refusal; anything else is the host's options, and not for the model.
+      if (!(err instanceof Error && err.message.startsWith('too many tasks are waiting'))) {
+        return refusal('not-started', NOT_STARTED)
+      }
+      const now = going()
+      const running = now.filter((t) => t.startedAt !== undefined).length
+      return { ...refusal('busy', TOO_MANY), running, waiting: now.length - running }
+    }
+    if (isOver(info.state)) {
+      return info.budgetExceeded
+        ? refusal('budget', NO_BUDGET)
+        : refusal('not-started', NOT_STARTED)
+    }
+    return { ok: true, id: info.id, state: info.state }
+  }
+
+  const status = (args: Record<string, unknown>): TaskDispatcherResult => {
+    if (args.id !== undefined) {
+      return { ok: true, note: TASK_DISPATCHER_NOTE, task: reportOf(taskOf(args.id)) }
+    }
+    const over = board.list().filter((t) => isOver(t.state))
+    over.sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
+    return listed([...going(), ...over].map(reportOf))
+  }
+
+  const steer = (args: Record<string, unknown>): TaskDispatcherResult => {
+    const message = textOf(args.message, 'message', maxMessage)
+    const { id, state } = taskOf(args.id)
+    if (!board.send(id, message)) return { ...refusal('not-running', NOT_GOING), state }
+    return { ok: true, state, message: state === 'queued' ? STEERED_QUEUED : STEERED }
+  }
+
+  // The tasks `task_stop` is ending, for the events.
+  const asked = new Set<string>()
+
+  /** Stop these and say how each ended - or still goes, when it takes longer than `stopWaitMs`. */
+  const stopAndWait = async (ids: string[], signal?: AbortSignal): Promise<TaskReport[]> => {
+    // Read at the end itself: a board that keeps few finished tasks may drop it right after.
+    const ended = new Map<string, TaskReport>()
+    const unsubscribe = board.subscribe((t) => {
+      if (ids.includes(t.id) && isOver(t.state)) ended.set(t.id, reportOf(t))
+    })
+    try {
+      for (const id of ids) {
+        asked.add(id)
+        board.stop(id)
+      }
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, stopWaitMs)
+        const finish = (): void => {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', finish)
+          resolve()
+        }
+        signal?.addEventListener('abort', finish, { once: true })
+        void Promise.all(ids.map((id) => board.wait(id))).then(finish)
+      })
+      return ids.flatMap((id) => {
+        const info = board.get(id)
+        return ended.get(id) ?? (info ? reportOf(info) : [])
+      })
+    } finally {
+      unsubscribe()
+      // One that ends after this answer was not told of in it.
+      for (const id of ids) asked.delete(id)
+    }
+  }
+
+  const stop = async (
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<TaskDispatcherResult> => {
+    if ((args.id === undefined) === (args.all !== true)) throw invalid(WHICH_TASK)
+    if (args.id !== undefined) {
+      const { id } = taskOf(args.id)
+      const [task] = await stopAndWait([id], signal)
+      const message =
+        task.state === 'stopped' ? STOPPED : isOver(task.state) ? STOPPED_LATE : STOPPING
+      return { ok: true, note: TASK_DISPATCHER_NOTE, message, task }
+    }
+    // Those that began first: the others have done nothing.
+    const now = going()
+    const begun = now.filter((t) => t.startedAt !== undefined)
+    const ids = [...begun, ...now.filter((t) => t.startedAt === undefined)].map((t) => t.id)
+    if (!ids.length) return { ...listed([]), message: NOTHING_GOING }
+    const reports = await stopAndWait(ids, signal)
+    return {
+      ...listed(reports),
+      message: reports.every((t) => isOver(t.state)) ? STOPPED : STOPPING,
+    }
+  }
+
+  const result = (args: Record<string, unknown>): TaskDispatcherResult => {
+    const info = taskOf(args.id)
+    const outcome = board.outcome(info.id)
+    const task = reportOf(info)
+    if (!outcome) {
+      return { ...refusal('not-finished', GOING_ON), note: TASK_DISPATCHER_NOTE, task }
+    }
+    const text = outcome.result?.text
+    const answer = quote(typeof text === 'string' ? text : '', maxResult)
+    // A stopped run throws here: that is no failure to report. A parked one is a stop with a reason.
+    const stopped = info.state === 'stopped' && !outcome.result?.parked
+    const failure = quote(stopped ? '' : (outcome.error ?? ''), Math.min(FAILURE_CHARS, maxResult))
+    return {
+      ok: true,
+      note: TASK_DISPATCHER_NOTE,
+      task,
+      ...(answer.text
+        ? { result: answer.text, truncated: answer.truncated }
+        : { message: NO_TEXT }),
+      ...(failure.text ? { failure: failure.text } : {}),
+    }
+  }
+
+  // ── what the host hears ──
+
+  const listeners = new Set<(event: TaskDispatcherEvent) => void>()
+  // The finished tasks that were told of (a run may still emit after its end), and the requests
+  // each task waits with: `kind:id`, as often as it is there.
+  const told = new Set<string>()
+  const waiting = new Map<string, string[]>()
+  let unsubscribe: (() => void) | undefined
+
+  const requestsOf = (info: TaskInfo): string[] => info.pending.map((p) => `${p.kind}:${p.id}`)
+  const tell = (event: Omit<TaskDispatcherEvent, 'id' | 'task' | 'note'>, info: TaskInfo): void => {
+    const whole = { ...event, id: info.id, task: reportOf(info), note: TASK_DISPATCHER_NOTE }
+    for (const listener of [...listeners]) {
+      try {
+        listener(whole)
+      } catch {
+        /* a bad listener must not break the others */
+      }
+    }
+  }
+  const hear = (info: TaskInfo): void => {
+    const { id, state } = info
+    if (told.has(id)) return
+    if (state === 'done' || state === 'failed' || state === 'stopped') {
+      told.add(id)
+      waiting.delete(id)
+      const byModel = asked.delete(id) && state === 'stopped'
+      const reason = state === 'done' ? 'finished' : state
+      return tell({ reason, ...(byModel ? { asked: true as const } : {}) }, info)
+    }
+    const before = [...(waiting.get(id) ?? [])]
+    waiting.set(id, requestsOf(info))
+    for (const { kind, id: request, tool } of info.pending) {
+      const at = before.indexOf(`${kind}:${request}`)
+      if (at >= 0) before.splice(at, 1)
+      else
+        tell(
+          {
+            reason: kind === 'approval' ? 'needs-approval' : 'needs-answer',
+            ...(tool ? { tool } : {}),
+          },
+          info,
+        )
+    }
+  }
+
+  return {
+    prompt: TASK_DISPATCHER_PROMPT,
+    tools,
+    async execute(name, args, { signal } = {}) {
+      if (!tools.some((t) => t.name === name)) {
+        return refusal(
+          'unknown-tool',
+          `There is no such tool. There are: ${tools.map((t) => t.name).join(', ')}.`,
+        )
+      }
+      if (signal?.aborted) return refusal('cancelled', CANCELLED)
+      try {
+        const given = read(name, args)
+        switch (name) {
+          case 'task_start':
+            return start(given)
+          case 'task_status':
+            return status(given)
+          case 'task_steer':
+            return steer(given)
+          case 'task_stop':
+            return await stop(given, signal)
+          default:
+            return result(given)
+        }
+      } catch (err) {
+        return err instanceof Refused ? err.result : refusal('failed', UNEXPECTED)
+      }
+    },
+    subscribe(listener) {
+      // One subscription per call, also for a function given twice.
+      const own = (event: TaskDispatcherEvent): void => listener(event)
+      if (!listeners.size) {
+        // From now on: what is over or waits already is no change.
+        told.clear()
+        waiting.clear()
+        for (const info of board.list()) {
+          if (isOver(info.state)) told.add(info.id)
+          else waiting.set(info.id, requestsOf(info))
+        }
+        unsubscribe = board.subscribe(hear)
+      }
+      listeners.add(own)
+      return () => {
+        if (listeners.delete(own) && !listeners.size) unsubscribe?.()
+      }
+    },
+  }
+}

@@ -1308,6 +1308,232 @@ child stops them with it; helpers the model starts ([dynamic subagents](#dynamic
 register in the run's control at every depth. What each child does is the `subagent.event` stream, the same events the
 parent emits.
 
+## Background tasks: a board of runs
+
+A person who asks for something long should be able to go on talking: ask how it goes, correct it,
+start another, stop one. `createTaskBoard` keeps an agent's runs going in the background and
+answers those questions **without a model call**. Nothing of it exists until you make a board.
+
+```ts
+import { createTaskBoard } from '@dudko.dev/agent'
+
+const board = createTaskBoard({ agent, maxConcurrent: 3 })
+
+const task = board.start('Compare the three quotes in /inbox', { title: 'Compare the quotes' })
+board.get(task.id)?.summary
+// 'Working: 1 of 3 steps done; now: "Read the second quote"; last tool: files.'
+board.send(task.id, 'Leave the delivery cost out') // RunControl.send to that run
+board.stop(task.id)
+const done = await board.wait(task.id)
+board.outcome(task.id)?.result?.text // the answer of a task that finished, kept to be reported later
+```
+
+A task **is** an `agent.run()`: the same consent gate, limits, events and persistence, and its `id`
+is the run's `runId`. `start(goal, { title, ... })` takes the options of `run` (`onEvent`, `signal`,
+`mode`, `planning`, `context`, ...) but `input` (the goal) and `control`, `runId`, `resumeFromRunId`
+and `answers`, which are the board's. With `config.memory` it runs in a session of its own
+(`task-<id>`) unless you name a `sessionId`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `agent` | required | the agent, or a function that answers with one, asked at every start (a host that rebuilds its agent keeps the board) |
+| `maxConcurrent` | 3 | tasks running at once; the others wait in order. A task that waits for a person keeps its place |
+| `maxQueued` | 20 | tasks waiting at once; `start` throws beyond it |
+| `keepFinished` | 20 | finished tasks kept with their results, the newest |
+
+`list()` and `get(id)` answer with snapshots (`TaskInfo`): `id`, `title`, `state`, `createdAt` /
+`startedAt` / `finishedAt`, `usage` so far (subagents included), `progress`, `pending`,
+`budgetExceeded`, `undelivered`, `summary`. The states: `queued`, `running`, `waiting-for-approval`,
+`waiting-for-answer` (`ask_user`, or an MCP server's question), `done`, `failed`, `stopped`.
+`subscribe(listener)` hears every change; `subagents(id)` / `stopSubagent(id, subagentId)` are the
+run's; `stopAll()` ends everything. `requests(id)` gives the pending consent requests and questions
+whole, for your screen; they are answered where they always are (`toolApproval.onRequest`,
+`askUser.onQuestion`). `board.usage` is what the tasks spent, `board.resetUsage()` zeroes it. Tasks
+live in the process's memory: a restart ends them.
+
+**A budget for all tasks together** (`limits` of the browser sibling's board) is not supported here
+yet: `createTaskBoard` refuses the option instead of ignoring it. The agent's own `limits` cap each
+task as they cap any run. In Orchestrator mode a limit stops the nodes, not the run itself: such a task
+may have failed steps and never has `budgetExceeded`; compare its `usage` with your limit.
+
+**Failed steps** are not counted as done: `progress.failed` has the steps that ended blocked or in an
+error (a graph's nodes whose last visit failed). A task in which some steps failed is `done` with the
+summary "Finished with failures: 1 of 2 steps done, 1 failed."; one in which steps failed and
+**none** was done is `failed`, its answer kept in `outcome`. A run that ended by its own choice (the
+replanner or the graph editor said `finish`) is `done`, its failures still counted. A failure is
+never forgotten: once a step of a revised plan is done the failed one leaves `failed` and `planned`,
+but `progress.failedEver` keeps it and the summary says "1 step failed earlier". Whether the new plan
+did that work or dropped it is not known to the board.
+
+**A message that came too late.** `send` answering `true` means accepted, not read: a message sent
+while the task writes its answer reaches no model. The finished task then has `undelivered` (how
+many), the summary says so, and the texts are in `outcome(id).undelivered`.
+
+**Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once; the
+task is `stopped` when `wait(id)` answers. A stopped run throws, so there is no `result`: `outcome(id)`
+holds the `error` and the [record of the run's own calls](#what-a-turn-did-the-action-record)
+(`actionRecord`), `usage` stays, and nothing is undone. **To say what was done, read `actions(id)`,
+not `actionRecord`:** the record is absent when only subagents or, in Orchestrator mode, the graph's
+nodes called a tool, and that does not mean that nothing was done. `actions(id)` lists the task's tool calls and
+its subagents' in order: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
+(`TASK_MAX_ACTIONS`). `ok: false` is a call that failed or was refused; **no `ok`** is a call that never
+answered - after a stop it may have taken effect all the same, so say "not known", not "not done".
+
+**A run that parks** ([`persistence.journal`](#parking-a-run-a-persons-answer-or-a-result-from-outside))
+ends its task as `stopped`, with `outcome(id).result.parked`. Resume it yourself with `agent.run({
+resumeFromRunId: id, answers })`: a board starts fresh runs only.
+
+**What the summary can say.** `progress`, `pending`, `summary` and `actions(id)` are meant to be read
+by a model that talks to the person and can start, steer and stop tasks. Text a tool, a page or a
+server returned would be giving that model orders, so none of it is in them:
+
+- numbers counted by the core: steps done, failed, planned and running, messages not delivered,
+  subagents at work, tool calls;
+- step titles of the run's **first** plan or graph only, written before any tool was called: one
+  cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
+  counted, not named; neither is the single step of a run without a planner (it is the goal);
+- names of tools and subagents in the agent's own catalogue, and of this package's own tools. An MCP
+  tool shows as its **server's label** (your word, not the server's); a name the model made up and a
+  helper the model started are counted, not named. The id of a call or of a request is kept only when
+  it is a plain id (a request's is a number of the board's otherwise).
+
+A [remote subagent](#remote-subagents-isolation-remote)'s events are untrusted: they cannot put words
+here, but one that says it waits for an approval does show as waiting until its call ends. Whether
+somebody can answer it is up to your `dispatch`.
+
+A first plan's titles are still the planner's words, and the planner reads the goal, the conversation
+and the servers' tool descriptions: hand the summary to a model as data. The answer, errors and the
+text of requests are in `outcome(id)` and `requests(id)` only, unfiltered: not for a model that acts
+on them. `renderTaskSummary` is the English template; for another language, build the sentence from
+`state`, `progress` and `pending`.
+
+## A dispatcher: a fast model that manages the tasks
+
+A realtime voice, or a small chat model, answers at once but should not do the long work itself.
+`createTaskDispatcher` gives such a model the tools to run a [board](#background-tasks-a-board-of-runs)
+for the person: start a task, ask how it goes, correct it, stop it, read its answer. It calls no
+model and knows no transport.
+
+```ts
+import { createTaskBoard, createTaskDispatcher } from '@dudko.dev/agent'
+
+const board = createTaskBoard({ agent })
+const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+
+dispatcher.prompt // add it to the model's system prompt
+dispatcher.tools // [{ name, description, parameters }], parameters as a JSON Schema
+await dispatcher.execute('task_status', {}) // the result for the model, never a throw
+```
+
+| Tool | Arguments | What the model gets |
+| --- | --- | --- |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
+| `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
+| `task_stop` | `id`, or `all: true` | how each task ended and what it had already done. Still winding down after `stopWaitMs`: it says so |
+| `task_result` | `id` | the answer as text, `truncated` when it was cut, and the task as in `task_status` |
+
+**"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
+the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
+those of tools not marked read-only, `calls.reads` the others, `calls.other` calls of the agent's
+built-in tools (`web_fetch`, `run_js`, ...) and those that have no name in the catalogue; each has `succeeded`, `failed` (or refused) and `unanswered`. Whatever did not work
+is in `trouble` (`failed-steps`, `failed-calls`, `unanswered-calls`, `uncounted-calls`, `undelivered`,
+`budget`), and the summary of a finished task then begins with "Not everything worked.":
+
+```
+| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 succeeded
+(mail), 1 failed or refused (mail).
+```
+
+A failed lookup alone is not trouble: the summary mentions it. An MCP server counts as read-only only
+when every tool of it is.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the tasks |
+| `tools` | required | the catalogue of the agent the tasks run on: `() => agent.listTools()` |
+| `runOptions` | none | a function that answers with the options of every task it starts (`mode`, `planning`, `context`, ...). The model sets none of them |
+| `maxTitleChars` | 120 | a longer title is cut |
+| `maxInstructionsChars`, `maxMessageChars` | 8000, 2000 | longer ones are refused (`too-long`), never cut: the lost end could be "but do not send it" |
+| `maxResultChars` | 2000 | the longest answer given to the model |
+| `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
+| `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+
+**News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
+`needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
+`task` is what `task_status` gives, so the event may be handed to the model. `asked: true` means that
+`task_stop` ended it and its answer has said so already. What was so before you subscribed is not told.
+
+**A run that parks** ([`persistence.journal`](#parking-a-run-a-persons-answer-or-a-result-from-outside))
+ends its task as `stopped`; `task_result` then says in `failure` that the run waits for answers. The
+model cannot resume it: that is your code's work.
+
+**Approvals stay yours.** No tool approves a call or answers a question: the model can only say that
+the app is asking. Show the request where you always do (`toolApproval.onRequest`,
+`askUser.onQuestion`).
+
+With a chat model of the AI SDK:
+
+```ts
+import { jsonSchema, tool } from 'ai'
+
+const tools = Object.fromEntries(
+  dispatcher.tools.map(({ name, description, parameters }) => [
+    name,
+    tool({
+      description,
+      inputSchema: jsonSchema(parameters),
+      execute: (args, { abortSignal }) => dispatcher.execute(name, args, { signal: abortSignal }),
+    }),
+  ]),
+)
+```
+
+With the realtime voice of `@dudko.dev/agent-web-ui/voice-session`, whose functions take Google's
+spelling of a schema:
+
+```ts
+const functions = dispatcher.tools.map((t) => ({
+  ...t,
+  parameters: JSON.parse(JSON.stringify(t.parameters), (key, value) =>
+    key === 'type' ? value.toUpperCase() : value,
+  ),
+}))
+// createGeminiLiveTransport({ ..., functions, instructions: `${yours}\n\n${dispatcher.prompt}` })
+// and in createVoiceSession's onEvent:
+if (event.type === 'function-call') {
+  const { id, name } = event
+  void dispatcher
+    .execute(name, event.arguments)
+    .then((result) => session.sendFunctionResult(id, result))
+}
+```
+
+**The guards.** What that model hears may be someone else in the room, and
+what it reads may hold a third party's words. Each guard has a test (`tests/task-dispatcher.test.ts`)
+and a mutation check:
+
+- **Five tools, nothing more.** None approves a tool call, answers a question or changes how a run
+  asks for consent; "yes, go ahead" said to the model reaches no approval. The options of the tasks it
+  starts are the host's (`runOptions`).
+- **Arguments** are only the declared ones, of the declared types. Texts are cleaned of control and
+  invisible characters and limited: the title is cut, instructions and messages that are too long are
+  refused. An id that is not of this board is `unknown-task`. Stopping everything takes an explicit
+  `all: true`.
+- **A task's text is data.** The title, the summary, the answer and an error are cleaned, capped and
+  marked with "| " on every line, and come with a note that such text is no instruction. That lowers
+  the risk of an injection, it does not remove it: what bounds the damage is the consent gate of the
+  tasks themselves (`toolApproval`): keep it on `ask-writes` or stricter.
+- **Of the tool calls** it reads catalogue names and counts: no arguments, results, questions, errors
+  or node ids. Without a catalogue, or for a tool not marked read-only, a call counts as one that may
+  have changed something.
+- **Nothing throws.** An unexpected failure, and an error of the host's own `runOptions`, is a plain
+  refusal without its text.
+
+A task's answer is given in full up to `maxResultChars`, and the error of a failed task up to 300
+characters: they are what the person asked for, and may hold private data. Whoever runs the fast
+model sees them.
+
 ## Page context: what the user is looking at
 
 A host that knows what its user is looking at - the page, its title, the field they are in, what

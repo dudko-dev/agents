@@ -306,6 +306,13 @@ no arguments, only the call's id, which a tool is also given (`toolCallId`). A t
 change back keeps what that needs under that id, on its own side of the boundary. A call without a
 result stays without one: after a stop nobody knows whether it took effect.
 
+The dispatcher (`createTaskDispatcher`) is a layer over the board's public API, so a host may write
+its own. It is declarations and one `execute`, not a `ToolSet`: a realtime transport wants plain
+function declarations, and an adapter to the AI SDK is five lines. It counts the calls because the
+board's summary counts steps, and a step may end well around a call that failed. It waits a little
+for a stopped run (`stopWaitMs`), because "stopped, and this was already done" is the answer the
+person needs. It keeps no timer beyond that wait: when to speak of the news is the host's decision.
+
 A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
 over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
 the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
