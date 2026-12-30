@@ -1,20 +1,22 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { onUpdateReady } from './update-policy.ts'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { onUpdateReady, takeWhenIdle } from './update-policy.ts'
 import { applyUpdate, subscribeUpdate, updateReady } from './register.ts'
-
-/** The text in the composer: a draft the person would lose to a reload. */
-const hasDraft = (): boolean =>
-  Array.from(document.querySelectorAll('textarea')).some((t) => t.value.trim() !== '')
+import { mayReload } from '../state/reload-safety.ts'
 
 /**
- * A new version of the app: taken at once when nothing is going on; while a run or a draft is,
- * `offer` is true and the UI shows "Update ready - Reload" (which calls `apply`).
+ * A new version of the app: taken at once when nothing is going on; while a run is, or anything a
+ * reload would throw away (`state/reload-safety.ts`), `offer` is true and the UI shows
+ * "Update ready - Reload" (which calls `apply`) - and it is taken by itself once that has gone.
  */
 export const useUpdate = (running: boolean) => {
   const ready = useSyncExternalStore(subscribeUpdate, updateReady, () => false)
-  const offer = ready && onUpdateReady({ running, draft: hasDraft() }) === 'offer'
+  const [held, setHeld] = useState(false)
+  const run = useRef(running)
+  run.current = running
   useEffect(() => {
-    if (ready && !offer) applyUpdate()
-  }, [ready, offer])
-  return { offer, apply: applyUpdate }
+    if (!ready) return
+    const busy = () => onUpdateReady({ running: run.current, draft: !mayReload() }) === 'offer'
+    return takeWhenIdle(busy, setHeld, () => applyUpdate(busy))
+  }, [ready, running])
+  return { offer: ready && held, apply: () => applyUpdate() }
 }
