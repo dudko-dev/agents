@@ -144,8 +144,8 @@ test('two chats answer at once, and coming back shows the live answer at once', 
 
   await expect(mark(page, '[alpha]')).toHaveAttribute('data-activity', 'working')
   await expect(mark(page, '[alpha]')).toContainText('Working…')
-  // The one on screen has no mark: it is looked at.
-  await expect(chat(page).locator('.awr-chatmark[data-activity]')).toHaveCount(1)
+  // The one on screen is marked too, once it is listed.
+  await expect(mark(page, '[beta]')).toHaveAttribute('data-activity', 'working')
   // The one not shown goes on, and nothing of it is drawn here.
   await api(page, 'push', 'alpha', 'alpha two. ')
 
@@ -276,6 +276,9 @@ test('a fourth message is refused and stays, with who is answering and a way the
   await input(page).press('Enter')
   await expect(input(page)).toHaveValue('[delta] go')
   await expect(chips(page)).toHaveCount(1)
+  // What was written for it is taken away again: sent later, it is not there twice.
+  expect(await api(page, 'saved')).toBe(1)
+  await expect.poll(() => api(page, 'paths')).toEqual([])
   await api(page, 'blind', false)
 
   // Once one is over the notice goes, and the same message goes.
@@ -287,6 +290,23 @@ test('a fourth message is refused and stays, with who is answering and a way the
   await writing(page, 'delta')
   await expect(input(page)).toHaveValue('')
   await expect(chips(page)).toHaveCount(0)
+  expect(await api(page, 'paths')).toEqual(['/attachments/plan.txt'])
+})
+
+test('a chat that is not listed yet still has a name in the refusal', async ({ page }) => {
+  await mount(page, { holdSave: true })
+  await begin(page, 'a')
+  await newChat(page)
+  await begin(page, 'b')
+  await newChat(page)
+  await begin(page, 'c')
+  await newChat(page)
+  await send(page, '[delta] go')
+  await expect(refusal(page).getByRole('button', { name: /^Open: / })).toHaveText([
+    'Open: New chat',
+    'Open: New chat',
+    'Open: New chat',
+  ])
 })
 
 test('a button of the refusal opens the chat that is answering', async ({ page }) => {
@@ -475,9 +495,59 @@ test('a message still being saved is not sent into the chat opened meanwhile', a
   await expect(bubbles(page).first()).toContainText('[alpha] go')
   await expect(body(page)).not.toContainText('[beta]')
   await expect(input(page)).toHaveValue('')
+  await expect.poll(() => api(page, 'paths')).toEqual([])
   await newChat(page)
   await expect(input(page)).toHaveValue('[beta] go')
   await expect(chips(page)).toHaveCount(1)
+  await input(page).press('Enter')
+  await writing(page, 'beta')
+  expect(await api(page, 'paths')).toEqual(['/attachments/beta.txt'])
+})
+
+test('words dictated into a chat that was left follow the same length rule there', async ({
+  page,
+}) => {
+  // A recognizer of the test's own: the words come when the test says.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    let current: FakeRecognition | undefined
+    class FakeRecognition {
+      onresult: ((ev: unknown) => void) | null = null
+      onerror: ((ev: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        current = this
+      }
+      stop() {}
+      abort() {
+        this.onend?.()
+      }
+    }
+    w.SpeechRecognition = FakeRecognition
+    w.webkitSpeechRecognition = FakeRecognition
+    w.dictate = (text: string) => {
+      current!.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: text } }] })
+      current!.onend?.()
+    }
+  })
+  await mount(page, { props: { composer: { longText: { maxInputChars: 20 } } } })
+  await begin(page, 'alpha')
+  await newChat(page)
+  await begin(page, 'beta')
+  await chat(page)
+    .getByRole('button', { name: /^Dictate/ })
+    .click()
+  await pick(page, '[alpha]')
+  await page.evaluate(() =>
+    (window as unknown as { dictate: (text: string) => void }).dictate(
+      'many more words than the box takes',
+    ),
+  )
+  await expect(input(page)).toHaveValue('')
+  await expect(chips(page)).toHaveCount(0)
+  await pick(page, '[beta]')
+  await expect(input(page)).toHaveValue('')
+  await expect(chips(page)).toHaveText([/dictat/i])
 })
 
 test('a message waiting for the location goes back to its own box', async ({ page }) => {

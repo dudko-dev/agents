@@ -53,6 +53,8 @@ export interface LanesMount {
   files?: boolean
   /** The store's list is held until `release('list')`. */
   holdList?: boolean
+  /** The store never finishes a save: no chat of this page gets listed. */
+  holdSave?: boolean
   /** A fake voice for "read aloud"; what it was told is in `spoken()`. */
   readAloud?: boolean
   /** Each send asks the browser for the location, held until `release('geo')`. */
@@ -76,6 +78,8 @@ export interface LanesPageApi {
   written: () => string[]
   /** How many files were written into the workspace. */
   saved: () => number
+  /** The files the workspace holds now. */
+  paths: () => Promise<string[]>
   /** The run of the shown chat's last message. */
   runId: () => string | undefined
   /** The questions a connection's servers wait on. */
@@ -89,7 +93,7 @@ export interface LanesPageApi {
   minimal: (keep: boolean) => void
 }
 
-type Held = 'write' | 'list' | 'geo' | 'read' | 'plan'
+type Held = 'write' | 'list' | 'geo' | 'read' | 'plan' | 'save'
 
 addStyles(styles)
 
@@ -192,6 +196,7 @@ interface Shown {
   agent?: UseAgentReturn
   elicit?: (list: unknown[]) => void
   blind: boolean
+  files?: VirtualFileSystem
 }
 const shown: Shown = { blind: false }
 
@@ -243,6 +248,7 @@ const Page = ({ store, options }: { store: ChatRecordStore; options: LanesMount 
       await held('write')
       return write(...args)
     }
+    shown.files = files
     return files
   })
   return createElement(AgentChat, {
@@ -332,16 +338,21 @@ const api: LanesPageApi = {
     spoken.length = 0
     saves = 0
     shown.blind = false
+    shown.files = undefined
     const chats = new ChatHistoryStore({ memory: true })
     for (const chat of options.chats ?? []) await chats.put(recordOf(chat))
     if (options.holdList) hold('list')
+    if (options.holdSave) hold('save')
     const store: ChatRecordStore = {
       list: async () => {
         await held('list')
         return chats.list()
       },
       get: (id) => chats.get(id),
-      save: (...args) => chats.save(...args),
+      save: async (...args) => {
+        await held('save')
+        return chats.save(...args)
+      },
       delete: (id) => chats.delete(id),
     }
     const host = mountPoint('chat')
@@ -370,6 +381,7 @@ const api: LanesPageApi = {
   writing: (tag) => open.has(tag),
   written: () => [...written],
   saved: () => saves,
+  paths: async () => (await shown.files!.list('/')).map((f) => f.path).sort(),
   runId: () => shown.agent?.getSnapshot().messages.at(-1)?.runId,
   elicit: (asked) =>
     shown.elicit!(

@@ -787,18 +787,16 @@ export const AgentComposer = ({
     lang: typeof speech === 'object' ? speech.lang : undefined,
     createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
     onFinal: (heard) => {
+      // The box they were said for: of a chat left since, that chat's.
       const of = dictatedIn.current
-      if (of !== undefined) {
-        return drafts.change(of, (box) => ({
+      const t = of === undefined ? textRef.current : drafts.of(of).text
+      // The words go into the box when they fit there; else all of them as an attachment.
+      // `put`, not a render later: the next phrase of the same event appends to this one.
+      if (takeLongTextRef.current(heard, t.trim() ? ' ' : '', 'dictation', undefined, of))
+        changeBox(of, (box) => ({
           ...box,
           text: box.text.trim() ? `${box.text.trimEnd()} ${heard}` : heard,
         }))
-      }
-      const t = textRef.current
-      // The words go into the box when they fit there; else all of them as an attachment.
-      // `put`, not a render later: the next phrase of the same event appends to this one.
-      if (takeLongTextRef.current(heard, t.trim() ? ' ' : '', 'dictation'))
-        put(t.trim() ? `${t.trimEnd()} ${heard}` : heard)
     },
   })
   const showMic = speech !== false && stt.supported
@@ -1252,11 +1250,12 @@ export const AgentComposer = ({
    * never half in the box. Over the attachment bounds it is refused in words. Nothing is written
    * anywhere: like any attachment, it is saved when the message is sent.
    */
-  const addLongText = (content: string, kind: 'pasted' | 'dictation') => {
+  const addLongText = (content: string, kind: 'pasted' | 'dictation', of?: string) => {
+    const held = of === undefined ? pendingRef.current : drafts.of(of).items
     const name = longTextName(
       new Date(),
       kind,
-      pendingRef.current.map((a) => a.name),
+      held.map((a) => a.name),
     )
     const bytes = new Blob([content]).size
     const over = attachmentOverLimit({ bytes }, 'sent', 'none', bounds)
@@ -1273,12 +1272,13 @@ export const AgentComposer = ({
       bytes,
       note: kind === 'dictation' ? L.dictatedText(content.length) : L.pastedText(content.length),
     }
-    if (messageOverLimit(pendingRef.current, a, bounds) === 'bytes') {
+    if (messageOverLimit(held, a, bounds) === 'bytes') {
       setAttachError(L.messageTooLarge(name, Math.round(bounds.maxTotalBytes / 1024 / 1024)))
       return
     }
     setAttachError(undefined)
-    setPending((cur) => [...cur, a])
+    if (of === undefined) setPending((cur) => [...cur, a])
+    else changeBox(of, (box) => ({ ...box, items: [...box.items, a] }))
     // The box did not change: a screen reader hears where the text went.
     setAnnounced(
       kind === 'dictation' ? L.dictatedAsFile(content.length) : L.pastedAsFile(content.length),
@@ -1289,15 +1289,16 @@ export const AgentComposer = ({
    * taken care of - attached whole, refused in words, or (one character typed into a full box)
    * stopped - and must not be inserted. `at`: the box and its selection as the browser has them
    * (an edit of the box itself); without it, the end of the box as the composer has it (a
-   * dictation, a draft).
+   * dictation, a draft). `of`: a dictation's chat, left since - its box, not the shown one.
    */
   const takeLongText = (
     inserted: string,
     sep: string,
     kind: 'pasted' | 'dictation',
     at?: { value: string; start: number; end: number },
+    of?: string,
   ): boolean => {
-    const current = at?.value ?? textRef.current
+    const current = at?.value ?? (of === undefined ? textRef.current : drafts.of(of).text)
     const route = longTextRoute({
       current,
       start: at?.start ?? current.length,
@@ -1308,7 +1309,7 @@ export const AgentComposer = ({
       fromBox: at !== undefined,
     })
     if (route === 'insert') return true
-    if (route === 'attach') addLongText(inserted, kind)
+    if (route === 'attach') addLongText(inserted, kind, of)
     else if (route === 'refuse') setAttachError(L.longTextRefused(inputMax as number))
     return false
   }
@@ -1613,6 +1614,13 @@ export const AgentComposer = ({
     const left = () => chat !== undefined && agent.getSnapshot().sessionId !== chat
     if (stt.listening) stt.stop()
     const items = pending
+    // The files written for this message: deleted again should it not go after all, so that
+    // sending it again does not write them twice.
+    const made: string[] = []
+    const unwrite = () => {
+      for (const a of items) if (a.path !== undefined && made.includes(a.path)) delete a.path
+      for (const path of made.splice(0)) void vfs!.delete(path).catch(() => {})
+    }
     // A copy of each attachment in the workspace, so the agent's fs_* tools can reach it - each a
     // NEW file, never over another. Written BEFORE the message goes: when a write fails nothing
     // goes and everything stays here (the text, the chips), said in words - a text attachment
@@ -1622,7 +1630,7 @@ export const AgentComposer = ({
       setSaving(true)
       let result: Awaited<ReturnType<typeof saveAttachments>>
       try {
-        result = await saveAttachments(vfs, items)
+        result = await saveAttachments(vfs, items, made)
       } catch {
         result = { saved: false, failed: items.map((a) => a.name) }
       } finally {
@@ -1635,7 +1643,7 @@ export const AgentComposer = ({
         return
       }
       // (It is in its chat's box still.)
-      if (left()) return
+      if (left()) return unwrite()
       // A refusal of an earlier try is over.
       setAttachError((e) => (e !== undefined && e === saveErrorRef.current ? undefined : e))
       // What came while the files were written (a dictation's last words) stays in the box.
@@ -1680,11 +1688,13 @@ export const AgentComposer = ({
     const context =
       sharing && collector ? ((await collector.collect({ ask: true })) ?? false) : false
     // The box was emptied: a message that does not go after all is put back into its chat's.
-    const giveBack = () =>
+    const giveBack = () => {
+      unwrite()
       changeBox(chat, (box) => ({
         text: box.text && shown ? `${shown}\n${box.text}` : shown || box.text,
         items: [...items, ...box.items],
       }))
+    }
     if (left()) return giveBack()
     void agent.run(full, {
       onRefused: (late) => {
