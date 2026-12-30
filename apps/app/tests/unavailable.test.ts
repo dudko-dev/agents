@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { APICallError, RetryError, generateText } from 'ai'
-import { describeUnavailable, notesOfChat } from '../src/agent/use-unavailable.ts'
+import {
+  describeUnavailable,
+  noteRun,
+  notesOfChat,
+  runNotes,
+  type ModelFailure,
+} from '../src/agent/use-unavailable.ts'
+import { createAppRuns, type EndedRun } from '../src/agent/runs.ts'
+import type { AgentEvent } from '@dudko.dev/agent-web'
 import { ProviderError } from '../src/providers/errors.ts'
 import { requestJson } from '../src/providers/http.ts'
 import { providerMarker, toUserError } from '../src/providers/user-error.ts'
@@ -539,8 +547,94 @@ describe('a key the provider does not know, said by a 400', () => {
   })
 })
 
+const turn = (runId: string) => [
+  { id: 'msg-1', role: 'user', runId },
+  { id: 'msg-2', role: 'assistant', runId },
+]
+
 test('the notes under answers are one chat’s: message ids repeat from chat to chat', () => {
-  const all = { 'a|msg-2': [1], 'b|msg-2': [2], 'ab|msg-4': [3] }
-  assert.deepEqual(notesOfChat(all, 'a'), { 'msg-2': [1] })
-  assert.deepEqual(notesOfChat(all, 'c'), {})
+  const all = { 'a|run-1': [1], 'b|run-2': [2], 'ab|run-1': [3] }
+  assert.deepEqual(notesOfChat(all, 'a', turn('run-1')), { 'msg-2': [1] })
+  assert.deepEqual(notesOfChat(all, 'b', turn('run-1')), {})
+  assert.deepEqual(notesOfChat(all, 'c', turn('run-1')), {})
+})
+
+describe('several runs at once: each failure goes to the chat whose run had it', () => {
+  const a = { runId: 'run-a', sessionId: 'chat-a' }
+  const b = { runId: 'run-b', sessionId: 'chat-b' }
+  const event = (e: Record<string, unknown>) => e as unknown as AgentEvent
+  const started = () => {
+    const runs = createAppRuns()
+    const ended: EndedRun[] = []
+    runs.subscribe((e) => ended.push(e))
+    for (const run of [a, b])
+      runs.observe(event({ type: 'run.start', goal: 'go', runId: run.runId }), run)
+    return { runs, ended }
+  }
+  const gone = (id: string): ModelFailure => ({ provider: 'google', id, kind: 'unavailable' })
+  const search = { provider: 'openai' as const, model: 'm', kind: 'quota' as const }
+
+  test('a failed model is the run’s that made the call, and no other’s', () => {
+    const { runs, ended } = started()
+    runs.report({ of: 'model', failure: gone('gemini-b') }, b.runId)
+    runs.end(a)
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => [e.sessionId, e.unavailable.map((f) => f.id)]),
+      [
+        ['chat-a', []],
+        ['chat-b', ['gemini-b']],
+      ],
+    )
+  })
+
+  test('a failure in a helper’s call is its run’s, by the helper’s own id too', () => {
+    const { runs, ended } = started()
+    runs.observe(
+      event({
+        type: 'subagent.event',
+        id: 's1',
+        name: 'painter',
+        event: { type: 'run.start', goal: 'paint', runId: 'run-b-helper' },
+      }),
+      b,
+    )
+    runs.report({ of: 'search', failure: search }, 'run-b-helper')
+    runs.report({ of: 'image', marker: '[provider google 400]' }, b.runId)
+    runs.end(a)
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => [e.searchFailures.length, e.imageRefusals]),
+      [
+        [0, []],
+        [1, ['[provider google 400]']],
+      ],
+    )
+  })
+
+  test('a call of no run, and of a run that is over, is nobody’s', () => {
+    const { runs, ended } = started()
+    runs.report({ of: 'model', failure: gone('summary') }, undefined)
+    runs.end(a)
+    runs.report({ of: 'model', failure: gone('late') }, a.runId)
+    runs.end(b)
+    assert.deepEqual(
+      ended.map((e) => e.unavailable),
+      [[], []],
+    )
+  })
+
+  test('the notes: written for the run’s chat, under that run’s answer, whatever is shown', () => {
+    const { runs } = started()
+    runs.subscribe((e) => noteRun(e, undefined))
+    runs.report({ of: 'model', failure: gone('gemini-b') }, b.runId)
+    runs.end(a)
+    runs.end(b)
+    const all = runNotes().unavailable
+    assert.deepEqual(notesOfChat(all, 'chat-a', turn('run-a')), {})
+    assert.deepEqual(
+      notesOfChat(all, 'chat-b', turn('run-b'))['msg-2'].map((m) => m.id),
+      ['gemini-b'],
+    )
+  })
 })

@@ -14,12 +14,9 @@ import {
 } from '@dudko.dev/agent-web/mcp'
 // The React package's queue of a server's questions (pure: no React, no SDK) - the one its own
 // hooks hand the core as `onElicitation`, for a host that connects by itself.
-import {
-  createElicitationQueue,
-  mcpAppsRouter,
-  type PendingElicitation,
-} from '@dudko.dev/agent-web-react/mcp'
+import { createElicitationQueue, mcpAppsRouter } from '@dudko.dev/agent-web-react/mcp'
 import type { McpAppsConnectionLike } from '@dudko.dev/agent-web-react'
+import { appRuns, routedQuestions, type RunQuestion } from '../agent/runs.ts'
 import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
 import {
@@ -101,7 +98,7 @@ export interface McpSnapshot {
    * Questions a server asks the PERSON during a tool call (MCP elicitation), oldest first: the
    * server's text only, never an answer. The chat shows them; `answerElicitation` answers.
    */
-  elicitations: PendingElicitation[]
+  elicitations: RunQuestion[]
   /**
    * MCP Apps of the servers whose apps are on (`record.apps`), for the chat's frames: absent when
    * none is - and then the chat draws no app. Every read and call names its server and goes to
@@ -197,6 +194,8 @@ export class McpManager {
   private readonly vault = new IndexedDBVault({ dbName: STORAGE.core })
   private version = 0
   private readonly questions = createElicitationQueue({ onChange: () => this.publish() })
+  /** Every connection's questions: into the one queue, marked with the asking run's chat. */
+  private readonly ask = routedQuestions(this.questions.handler, appRuns.sessionOf)
   /** One router for the page's life: a frame keeps it while connections come and go. */
   private readonly appsRouter = mcpAppsRouter(
     (server) => {
@@ -524,7 +523,7 @@ export class McpManager {
           // Nothing of a connection is logged: an address may carry what a person pasted into it.
           onLog: () => {},
           // A server's questions to the person (forms only): `MCP_ELICITATION`.
-          onElicitation: this.questions.handler,
+          onElicitation: this.ask,
           elicitation: { ...MCP_ELICITATION },
           // Its apps only when the person turned them on for this server: the extension declared,
           // `_meta.ui` read, its app-only tools kept for its frame. Off: the wire as before.

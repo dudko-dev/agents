@@ -6,6 +6,7 @@ import { buildModelFromStage, resolveStage } from '../providers/registry.js'
 import type { ProviderModelSpec } from '../providers/types.js'
 import { MemoryCredentialStore } from '../secrets/store.js'
 import { markReadOnly } from '../tools/approval.js'
+import { withCaller } from '../tools/run-caller.js'
 import { toolRunContextOf } from '../tools/wrap.js'
 import { createWaitClock, followClock } from '../wait-clock.js'
 import {
@@ -124,13 +125,17 @@ export const serveSubagentWorker = (opts: ServeSubagentOptions = {}): void => {
         model,
         tools: { ...opts.tools, ...proxied },
       })
-      const result = await agent.run(msg.task, {
+      const options = {
         signal: controller.signal,
         onEvent: (event: AgentEvent) => {
           if (event.type === 'error' && event.phase === 'run') runError = event.error
           safePost(scope, { type: 'event', event })
         },
-      })
+      }
+      const result = await agent.run(
+        msg.task,
+        msg.root ? withCaller(options, { root: msg.root }) : options,
+      )
       if (result.stopped) safePost(scope, { type: 'error', error: 'aborted' })
       else if (runError) safePost(scope, { type: 'error', error: runError })
       else

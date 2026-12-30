@@ -84,6 +84,10 @@ the core what is on the screen (`{'title': ..., 'route': ...}`): the core's page
 capped and framed as data in the run's request, never in the system prompt; a `page.context` event
 names the keys it kept. It is added on top of `pageContextOptions:` ([Page context](#page-context)),
 which both controllers take.
+`onEvent:` hears every raw event of the core; `onRunEvent:` hears the events of each run it starts
+together with the run's id and session (`AgentRunInfo`), and `onRunEnd:` says that run is over,
+however it ended, before a follow-up of it begins: what a host keeps for one run is kept and
+dropped by these.
 
 **`RemoteAgentController(baseUrl:)`** speaks agent-protocol: `POST /sessions`, `/messages` (a
 message typed while a turn runs goes INTO it: `steer: true`, or an ordinary message to a gateway

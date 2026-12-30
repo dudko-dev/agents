@@ -21,6 +21,7 @@ import {
   createAgentController,
   createInitialAgentSnapshot,
   type AgentController,
+  type AgentRunInfo,
 } from '../dist/controller.js'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 
@@ -752,6 +753,61 @@ test('controller: a run stopped by loadChat writes nothing into the chat switche
   c.discardUndelivered()
   c.loadChat({ sessionId: 'chat-a', messages: [] })
   assert.deepEqual(c.getSnapshot().undelivered, [])
+  c.dispose()
+})
+
+test('controller: every event and the end of a run say which run they are of', async () => {
+  const heard: AgentRunInfo[] = []
+  const ended: AgentRunInfo[] = []
+  const { c, note, done } = await heldRun({
+    onRunEvent: (_, run) => heard.push({ ...run }),
+    onRunEnd: (run) => ended.push({ ...run }),
+  })
+  // Another chat is shown: the run is still chat A’s.
+  c.loadChat(chatB)
+  assert.deepEqual(ended, [], 'not over yet')
+  note.release()
+  const info = { runId: (await done)!.runId, sessionId: 'chat-a' }
+  assert.deepEqual(ended, [info])
+  assert.ok(heard.length > 1)
+  assert.deepEqual(
+    heard.filter((run) => run.runId !== info.runId || run.sessionId !== info.sessionId),
+    [],
+  )
+  c.dispose()
+})
+
+test('controller: a run is over for the host before its follow-up begins', async () => {
+  const log: string[] = []
+  let c: AgentController | undefined
+  let late: boolean | undefined
+  const model = scriptedModel((info): Reply => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: JSON.stringify({ thought: 'Say it.', steps: [{ description: 'Say' }] }) }
+      case 'replanner':
+        return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
+      case 'synthesizer':
+        // Said while the answer is written: too late for this run.
+        late ??= c?.send('One more thing.')
+        return { text: 'Done.' }
+      default:
+        return { text: 'Done.' }
+    }
+  })
+  c = createAgentController(base(model.model), {
+    onRunEvent: (event, run) => {
+      if (event.type === 'run.start') log.push(`start ${run.runId}`)
+    },
+    onRunEnd: (run) => log.push(`end ${run.runId}`),
+  })
+  await ready(c)
+  const first = (await c.run('Say'))!.runId
+  assert.equal(late, true)
+  await until(() => log.length === 4, 'the follow-up')
+  const second = log[2]!.slice('start '.length)
+  assert.notEqual(second, first)
+  assert.deepEqual(log, [`start ${first}`, `end ${first}`, `start ${second}`, `end ${second}`])
   c.dispose()
 })
 

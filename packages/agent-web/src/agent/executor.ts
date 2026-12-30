@@ -1,6 +1,7 @@
 import type { ReplanTrigger } from '../config.js'
 import { contextOverflowOf } from '../context-window.js'
 import { runToolLoop } from '../llm/tool-loop.js'
+import { runLanguageModel } from '../model-run.js'
 import { timeoutSignal } from '../llm/util.js'
 import { addUsage } from './loop-types.js'
 import { renderActiveSkills, renderSkillIndex } from '../skills.js'
@@ -209,7 +210,7 @@ export const executeStep = async (
       )
   }
   const once = () =>
-    runToolLoop(ctx.executorModel, {
+    runToolLoop(runLanguageModel(ctx.executorModel, ctx.modelRun), {
       ...(pictures?.desk.open ? { pictures: pictures.desk } : {}),
       mode: ctx.executorMode,
       ...stageCall(ctx, 'executor', parts.system),

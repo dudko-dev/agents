@@ -14,6 +14,7 @@ import type { BrowserAgentConfig } from '../config.js'
 import type { AgentEvent } from '../events.js'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
 import { generateStructured } from '../llm/generate.js'
+import { runLanguageModel, withModelRun } from '../model-run.js'
 import { clip, directDescription, normalizeUsage, usageOfError } from '../llm/util.js'
 import {
   preparePipeline,
@@ -283,7 +284,7 @@ export const createGraphPlan = async (
         'planner',
         'plan',
         () =>
-          generateStructured(ctx.plannerModel, GraphPlanSchema, {
+          generateStructured(runLanguageModel(ctx.plannerModel, ctx.modelRun), GraphPlanSchema, {
             ...stageCall(ctx, 'planner', system),
             prompt,
             temperature: ctx.config.temperature,
@@ -383,7 +384,7 @@ export interface OrchestratorNodeRun {
   scope: SpawnRun
   run: Pick<
     ToolRunContext,
-    'control' | 'runId' | 'elicitations' | 'mcpSkills' | 'askUser' | 'addUsage'
+    'control' | 'runId' | 'modelRun' | 'elicitations' | 'mcpSkills' | 'askUser' | 'addUsage'
   > & {
     /** `orchestrator.steerNodes`: the person's messages reach the nodes at work. */
     steer?: boolean
@@ -650,13 +651,12 @@ export const runAgentNode = async (
       toolCalls: result.trace.flatMap((s) => s.toolCalls),
     }
     if (node.routes?.length) {
-      const picked = await pickPipelineRoute(node, judged.text, {
-        agent: agent as never,
-        config,
-        signal,
-        onEvent: emit,
-        input,
-      })
+      // The route is the orchestrating run's own call, not the node's.
+      const picked = await pickPipelineRoute(
+        node,
+        judged.text,
+        withModelRun({ agent: agent as never, config, signal, onEvent: emit, input }, run.modelRun),
+      )
       run.addUsage(picked.usage, 'replan')
       if (picked.route) answer.route = picked.route
       if (picked.route && picked.reason) answer.reason = picked.reason
@@ -996,7 +996,7 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
         'replanner',
         'replan',
         () =>
-          generateStructured(ctx.plannerModel, GraphEditSchema, {
+          generateStructured(runLanguageModel(ctx.plannerModel, ctx.modelRun), GraphEditSchema, {
             ...stageCall(ctx, 'replanner', system),
             prompt: renderGraphEditPrompt({
               request: o.request,

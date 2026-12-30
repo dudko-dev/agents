@@ -34,6 +34,8 @@ import {
 import { mcpHeadersRef } from '../src/storage.ts'
 import { checkMcp } from '../src/backup/read.ts'
 import { APP_SANDBOX, APP_SANDBOX_ORIGIN } from '../src/mcp/app-sandbox.ts'
+import { createElicitationQueue } from '@dudko.dev/agent-web-react/mcp'
+import { createAppRuns, routedQuestions, type RunQuestion } from '../src/agent/runs.ts'
 
 const SRC = new URL('../src/', import.meta.url).pathname
 const files = (dir: string): string[] =>
@@ -291,9 +293,39 @@ describe("a server's skills, and its questions to the person", () => {
     for (const path of ['mcp/manager.ts', 'agent/use-app-agent.ts'])
       assert.doesNotMatch(read(path), /consent: |mcpSkills|dynamic: true/, path)
   })
+  test("two runs at once: each server question is marked with the asking run's chat", async () => {
+    const runs = createAppRuns()
+    const queue = createElicitationQueue()
+    const ask = routedQuestions(queue.handler, runs.sessionOf)
+    const info = (runId: string) => ({ runId, sessionId: `chat-${runId}` })
+    const start = (runId: string) =>
+      runs.observe({ type: 'run.start', goal: 'go', runId } as never, info(runId))
+    start('a')
+    start('b')
+    const helper = { type: 'run.start', goal: 'help', runId: 'b-help' }
+    runs.observe({ type: 'subagent.event', id: 's', name: 'p', event: helper } as never, info('b'))
+    const question = (id: string, runId: string) =>
+      ({ id, runId, server: 's', tool: 't', mode: 'form', message: 'm' }) as never
+    void ask(question('1', 'a'), {} as never)
+    void ask(question('2', 'b'), {} as never)
+    void ask(question('3', 'b-help'), {} as never)
+    const waiting = () =>
+      (queue.pending() as RunQuestion[]).map((q) => [q.id, q.runId, q.sessionId])
+    assert.deepEqual(waiting(), [
+      ['1', 'a', 'chat-a'],
+      ['2', 'b', 'chat-b'],
+      ['3', 'b-help', 'chat-b'],
+    ])
+    queue.answer('1', { action: 'cancel' })
+    runs.end(info('a'))
+    void ask(question('4', 'b'), {} as never)
+    assert.deepEqual(waiting().at(-1), ['4', 'b', 'chat-b'])
+    queue.cancel()
+  })
   test('questions: forms only, every connection hands them to the one queue', () => {
     const manager = read('mcp/manager.ts')
-    assert.match(manager, /onElicitation: this\.questions\.handler,/)
+    assert.match(manager, /onElicitation: this\.ask,/)
+    assert.match(manager, /ask = routedQuestions\(this\.questions\.handler, appRuns\.sessionOf\)/)
     assert.match(manager, /elicitation: \{ \.\.\.MCP_ELICITATION \},/)
     // URL mode (a page a server names) is never declared, and a helper is never let ask.
     assert.doesNotMatch(manager, /url: true|subagents: true/)

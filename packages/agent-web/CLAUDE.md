@@ -73,6 +73,13 @@ behind every decision.
   block whose prefix changed, the same file in both; a mutation check for any change; see
   docs/design.md), `util` (`clip`, prompt helpers,
   `usageOfError`: the spend of a failed structured attempt still counts).
+- `src/model-run.ts` — whose call a model request is (`modelRunContextOf`): a symbol on the call's
+  OPTIONS, set by a wrapper made at the call site (`runLanguageModel` / `runMediaModel` /
+  `runDecisionModel` / `withModelRun`), never stored in place of the run's model objects. EVERY new
+  model call inside a run goes through one of them (a `tests/model-run.test.ts` case each, and a
+  mutation check), or a host reports its failure to no run. Never in `providerOptions`, headers or
+  a body: the same test reads every provider's request. Docs: `docs/capabilities.md` ("Whose call
+  it is"), `docs/design.md`, `docs/security.md`.
 - `src/tools/` — `define`, `prompted` (catalog + dispatch), `mode`, `types`.
 - `src/agent/` — `schemas`, `planner`/`executor`/`replanner`/`synthesizer`,
   `runner` (createAgent), `loop-types`, `control` (RunControl: mid-run messages,
@@ -302,7 +309,8 @@ behind every decision.
   a call is not a token) and `decisionModelFromAiSdk` (the AI SDK's experimental
   `experimental_decide`). Imports only `ai`; a COPY of the server's `src/decision.ts`, byte for
   byte - change both (the server's `tests/decision.test.ts` compares them and tests the guard case
-  by case). `src/decision-provider.ts` is this package's own: a spec of a hosted decision API a
+  by case); what only the web adds to its adapter (the run of a question) is `src/decision-run.ts`.
+  `src/decision-provider.ts` is this package's own: a spec of a hosted decision API a
   page can call (`google`, `openai`, `openrouter`, `openai-compatible`: CORS decides, see
   docs/capabilities.md; `openai-compatible` is `src/decision-logprobs.ts`, a byte-for-byte copy of the
   Node sibling's - a server of the user's read through token logprobs; `tests/decision-providers.test.ts`), the key from the

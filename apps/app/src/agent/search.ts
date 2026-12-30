@@ -4,6 +4,7 @@ import {
   type ISearchConfig,
   type ISearchEngineAnswer,
   type SearchEngine,
+  modelRunContextOf,
 } from '@dudko.dev/agent-web'
 import { searchFailureOf } from '../models/search.ts'
 import { PROVIDERS } from '../providers/registry.ts'
@@ -61,8 +62,8 @@ export interface SearchDeps {
   credential: (provider: ProviderId) => Promise<Credential | undefined>
   /** `providerFetch`. */
   fetch: Fetch
-  /** A search that failed, for the chat to say. */
-  report: (failure: SearchFailure) => void
+  /** A search that failed, and the run that searched, for that run's chat to say. */
+  report: (failure: SearchFailure, runId: string | undefined) => void
 }
 
 const readJson = async (res: Response): Promise<unknown> => {
@@ -103,22 +104,27 @@ export const searchFailureMessage = (
 const watchedFetch =
   (choice: SearchChoice, deps: SearchDeps) =>
   async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    // The run that searches: the core marks the request it hands over (nothing of it is sent).
+    const runId = modelRunContextOf(init)?.rootRunId
     let res: Response
     try {
       res = await deps.fetch(String(input instanceof Request ? input.url : input), init)
     } catch (err) {
       if (!aborted(init))
-        deps.report({ provider: choice.provider, model: choice.modelId, kind: 'network' })
+        deps.report({ provider: choice.provider, model: choice.modelId, kind: 'network' }, runId)
       throw err
     }
     if (!res.ok) {
       const call: FailedCall = { statusCode: res.status, body: await readJson(res.clone()) }
-      deps.report({
-        provider: choice.provider,
-        model: choice.modelId,
-        kind: searchFailureOf(choice.provider, call),
-        status: res.status,
-      })
+      deps.report(
+        {
+          provider: choice.provider,
+          model: choice.modelId,
+          kind: searchFailureOf(choice.provider, call),
+          status: res.status,
+        },
+        runId,
+      )
     }
     return res
   }
@@ -148,11 +154,15 @@ export const searchCredentials = (deps: Pick<SearchDeps, 'credential'>): Credent
  */
 export const searchEngine = (choice: SearchChoice, deps: SearchDeps): SearchEngine => {
   const { provider, modelId: model } = choice
-  const fail = (kind: SearchFailureKind, status?: number): never => {
-    deps.report({ provider, model, kind, ...(status ? { status } : {}) })
-    throw new Error(searchFailureMessage(provider, model, kind, status))
-  }
-  return async (query, { maxResults, freshness, signal }): Promise<ISearchEngineAnswer> => {
+  return async (query, options): Promise<ISearchEngineAnswer> => {
+    const { maxResults, freshness, signal } = options
+    const fail = (kind: SearchFailureKind, status?: number): never => {
+      deps.report(
+        { provider, model, kind, ...(status ? { status } : {}) },
+        modelRunContextOf(options)?.rootRunId,
+      )
+      throw new Error(searchFailureMessage(provider, model, kind, status))
+    }
     const api = await PROVIDERS[provider].search?.api?.()
     if (!api)
       throw new Error(`web_search failed: ${PROVIDERS[provider].label} does not search here`)

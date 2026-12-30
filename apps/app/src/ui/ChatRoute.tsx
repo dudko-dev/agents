@@ -206,17 +206,7 @@ export default function ChatRoute(props: {
     () => chatThinkingOf(props.picks, props.thinking),
     [props.picks, props.thinking],
   )
-  const {
-    agent,
-    files,
-    memory,
-    buildOne,
-    overhead,
-    takeUnavailable,
-    takeImageRefusals,
-    takeSearchFailures,
-    helpers,
-  } = useAppAgent({
+  const { agent, files, memory, buildOne, overhead, runs, helpers } = useAppAgent({
     versions: props.versions,
     // With memory on, the agent is built once the facts were read: a first message sent at
     // once still has them.
@@ -443,14 +433,7 @@ export default function ChatRoute(props: {
   useEffect(() => knowledge.changed('chats'), [knowledge, chats.revision])
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
-  const unavailable = useUnavailableRun({
-    agent,
-    takeUnavailable,
-    takeImageRefusals,
-    takeSearchFailures,
-    picks: props.picks,
-    helpers,
-  })
+  const unavailable = useUnavailableRun({ agent, runs, picks: props.picks, helpers })
 
   // Where a file the app wrote after the send (a PDF, a long document's whole text) landed under
   // another name than was asked (another message's file had it), the message that goes says so.
@@ -469,12 +452,12 @@ export default function ChatRoute(props: {
     off: props.tuning.prefs?.compaction === false,
   })
   const prepareFit = fit.prepare
-  const watchedRun = unavailable.run
+  const agentRun = agent.run
   // The person's own recordings and audio files of this message, noted by their chat, path and
   // bytes as sent (`PersonClips`): the only clips `make_voice` may make a voice of - noted HERE,
   // from the person's message, never from anything a tool or the model wrote.
   const chatId = chats.currentId
-  const run = useMemo<typeof watchedRun>(
+  const run = useMemo<typeof agentRun>(
     () => async (goal, options) => {
       const moved = applyMoves(goal, options?.attachments, files.takeMoves())
       const clips = getPersonClips()
@@ -483,12 +466,12 @@ export default function ChatRoute(props: {
         const file = await readBytes(files, a.path).catch(() => undefined)
         if (file) await clips.note(chatId, a.path, file.bytes)
       }
-      return watchedRun(
+      return agentRun(
         moved.goal,
         moved.attachments ? { ...options, attachments: moved.attachments } : options,
       )
     },
-    [watchedRun, files, chatId, prepareFit],
+    [agentRun, files, chatId, prepareFit],
   )
 
   // The window fitted to the chat as it appears (before its first paint) and as it goes (once it
@@ -542,7 +525,6 @@ export default function ChatRoute(props: {
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}
         run={run}
-        watchRun={unavailable.watch}
         fit={fit}
         overhead={overhead}
         unavailable={unavailable.unavailable}

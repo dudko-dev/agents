@@ -179,7 +179,7 @@ class SqlSession {
   }
 }
 
-/// The databases of the runs going on: one per run id, ended when the run ends ([closeAll]).
+/// The databases of the runs going on: one per run id, ended when the run ends ([close]).
 class SqlSessions {
   SqlSessions(this._makeWorker, [this.limits = SqlLimits.defaults]);
   final SqlWorkerPort Function() _makeWorker;
@@ -189,11 +189,13 @@ class SqlSessions {
   SqlSession of(String runId) =>
       _sessions.putIfAbsent(runId, () => SqlSession(_makeWorker, limits));
 
+  /// Ends the database of one run; the others stay.
+  void close(String runId) => _sessions.remove(runId)?.stop('The task ended.');
+
   void closeAll() {
-    for (final session in _sessions.values) {
-      session.stop('The task ended.');
+    for (final runId in [..._sessions.keys]) {
+      close(runId);
     }
-    _sessions.clear();
   }
 
   int get size => _sessions.length;

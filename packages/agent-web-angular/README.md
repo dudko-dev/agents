@@ -160,6 +160,8 @@ directive or service, or inside `runInInjectionContext(injector, …)`. Elsewher
 | `watch` | `true` | Follow this conversation's run in another tab of the site (needs a shared `memory`, e.g. `IndexedDBStore`). |
 | `maxEvents` | `200` | The raw event log's cap (`0`: no cap). |
 | `onEvent` | - | Called for every raw agent event, after the state took it. |
+| `onRunEvent` | - | The same with the run the event is of: `(event, run)`, `run` an `AgentRunInfo` (`runId`, and the `sessionId` the run writes). After `onEvent`. |
+| `onRunEnd` | - | A run is over, however it ended (`(run)`), before a follow-up of it begins: where what you keep for one run is dropped. |
 | `appToolGrants` | the page's | Where "always allow" for MCP Apps' tools is kept. |
 
 ### What it returns (`InjectedAgent`)

@@ -15,6 +15,7 @@ import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, AppSamplingView,
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 
+import '../app/runs.dart';
 import '../storage/records.dart' show Records;
 import 'contact.dart';
 
@@ -159,12 +160,29 @@ class ConsentedAgentController extends LocalAgentController {
   ConsentedAgentController(
     super.config, {
     required this.gate,
+    this.runs,
     super.autoStart,
     super.createAgentWith,
     super.pageContextOptions,
-  });
+  }) : super(onEvent: runs?.observe);
 
   final ConsentGate gate;
+
+  /// Where each run of this controller is kept apart (the app's state that is one run's).
+  final AppRuns? runs;
+
+  final _own = <AppRun>{};
+
+  Future<T> _asRun<T>(Future<T> Function() body) => runs?.track(body, own: _own) ?? body();
+
+  @override
+  void dispose() {
+    super.dispose();
+    // After the caller's frame of work: the app may be putting another agent in this one's place.
+    if (runs case final shared? when _own.isNotEmpty) {
+      scheduleMicrotask(() => [..._own].forEach(shared.drop));
+    }
+  }
 
   @override
   Future<ChatRunResult?> run(
@@ -176,20 +194,22 @@ class ConsentedAgentController extends LocalAgentController {
     String? mode,
   }) async {
     if (!await gate.ensure() || disposed) return null;
-    return super.run(
-      goal,
-      label: label,
-      attachments: attachments,
-      files: files,
-      context: context,
-      mode: mode,
+    return _asRun(
+      () => super.run(
+        goal,
+        label: label,
+        attachments: attachments,
+        files: files,
+        context: context,
+        mode: mode,
+      ),
     );
   }
 
   @override
   Future<ChatRunResult?> resume(String runId) async {
     if (!await gate.ensure() || disposed) return null;
-    return super.resume(runId);
+    return _asRun(() => super.resume(runId));
   }
 
   @override

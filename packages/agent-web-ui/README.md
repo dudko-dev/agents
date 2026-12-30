@@ -222,10 +222,14 @@ The contract:
   dropped, the other-tab channels closed, pending timers cleared, every listener let go. The
   snapshot stays as it was and every method is then a no-op. Call it when the view goes away.
 
-Options (`AgentControllerOptions`): `onEvent`, `autoStart`, `maxEvents`, `appToolGrants`,
-`approvals`, `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels` - the options of
-`useAgent` without `deps`. `createInitialAgentSnapshot(config, options?)` is the snapshot before
-any controller exists (a first render that must not make one, a server render).
+Options (`AgentControllerOptions`): `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`,
+`maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`, `thinking`,
+`thinkingLevels` - the options of `useAgent` without `deps`. `onRunEvent(event, run)` is `onEvent`
+with the run the event is of (`AgentRunInfo`: `runId`, and the `sessionId` the run writes, shown or
+not); `onRunEnd(run)` is called once a run this controller started is over, however it ended,
+before a follow-up of it begins: keep what belongs to one run by `runId` and drop it there.
+`createInitialAgentSnapshot(config, options?)` is the snapshot before any controller exists (a
+first render that must not make one, a server render).
 
 ### Thinking
 

@@ -109,5 +109,10 @@ export const createSqlTools = (options: SqlToolsOptions) => {
       },
     })
   }
-  return { tools, closeAll: () => sessions.closeAll(), sessions }
+  return {
+    tools,
+    close: (runId: string) => sessions.close(runId),
+    closeAll: () => sessions.closeAll(),
+    sessions,
+  }
 }

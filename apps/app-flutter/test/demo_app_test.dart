@@ -376,6 +376,33 @@ String? lookChosen(WidgetTester tester) => [
 String appName(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const ValueKey('app-name')).first).textSpan!.toPlainText();
 
+/// Searches the web in its first request, then answers in words.
+class _SearchesOnce extends LanguageModel {
+  var _searched = false;
+
+  @override
+  String get provider => 'anthropic.messages';
+
+  @override
+  String get modelId => 'searches-once';
+
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    if (!_searched && (options.tools ?? const []).any((t) => t.name == 'web_search')) {
+      _searched = true;
+      yield const ToolCallStreamPart(
+        toolCallId: 'search-1',
+        toolName: 'web_search',
+        inputText: '{"query": "paris"}',
+      );
+      yield const FinishPart(finishReason: 'tool-calls', usage: Usage.empty);
+      return;
+    }
+    yield const TextDeltaPart('Here is what I know.');
+    yield const FinishPart(finishReason: 'stop', usage: Usage.empty);
+  }
+}
+
 void main() {
   testWidgets('opens on the start screen while nothing is connected', (tester) async {
     final h = await harness(tester, googleKey: false);
@@ -2307,6 +2334,51 @@ void main() {
     await runTo(tester, c, 'And of Italy?');
     await settle(tester);
     expect(find.byKey(const ValueKey('model-unavailable')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('a search that did not run: said under the answer of the run that made it', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final model = _SearchesOnce();
+    // The search itself goes to the provider: every request of a test is answered 400.
+    final app = await pumpApp(
+      tester,
+      h,
+      size: const Size(1280, 900),
+      alter: (c) => c.copyWith(
+        model: model,
+        planner: model,
+        synthesizer: model,
+        planning: false,
+        synthesize: false,
+        clear: const {'executorTiers'},
+      ),
+    );
+    final claude = app.listings.of('anthropic')!.models.first;
+    await tester.runAsync(() => app.listings.setChatModel((provider: 'anthropic', id: claude.id)));
+    await settle(tester);
+    app.openSettings('search');
+    await settle(tester);
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(h.config.search?.engine, isNotNull);
+    final c = chatOf(tester).controller;
+    await runTo(tester, c, 'What is new in Paris?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('search-failed')), findsOneWidget);
+    // The next run made no search: the notice stays under the first answer alone.
+    await runTo(tester, c, 'And in Rome?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('search-failed')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('search-failed'))).dy,
+      lessThan(tester.getTopLeft(find.textContaining('And in Rome?')).dy),
+    );
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(minutes: 3));
   });

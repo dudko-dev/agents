@@ -30,8 +30,8 @@ import { of, type Backend, type CapabilityRegistry } from '../capabilities/regis
 export interface ImageRouterOptions {
   /** The registry now (`registrySnapshot`): read at every call. */
   registry: () => CapabilityRegistry
-  /** The run's person's words and picks. */
-  ledger: RunLedger
+  /** The person's words and picks in the run a call belongs to (`runs.ts`). */
+  ledgerOf: (toolOptions: unknown) => RunLedger
   /** The image model of a backend (a provider's with its key, or the device's); undefined: cannot. */
   build: (backend: Backend) => Promise<MediaImageModel | undefined>
   files: VirtualFileSystem
@@ -134,12 +134,13 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
       '{ prompt: string, choice: "default" | "user-named" | "user-picked", model?: "device:flux2-klein-4b", quote?: "the user\'s words", size?: "1024x1024", aspectRatio?: "16:9", images?: ["/attachments/photo.jpg"] }',
     execute: async ({ model, choice, quote, ...args }, options) => {
       const registry = o.registry()
+      const ledger = o.ledgerOf(options)
       const decision = decideUse(registry, 'image', {
         ...(model !== undefined ? { requested: model } : {}),
         choice: choice ?? 'default',
         ...(quote !== undefined ? { quote } : {}),
-        said: o.ledger.said(),
-        choices: o.ledger.choices(),
+        said: ledger.said(),
+        choices: ledger.choices(),
       })
       if (!decision.ok) throw new MediaError(`${GENERATE_IMAGE_TOOL}: ${decision.message}`)
       const backend = decision.backend

@@ -1,3 +1,5 @@
+import type { ModelRunContext } from '../model-run.js'
+
 /**
  * What a run takes from the run that started it - a helper, a subagent tool's child. Handed over
  * with a helper's seed or with a child's run options, never a field of any public type.
@@ -17,6 +19,8 @@ export interface RunCaller {
   runKey?: object
   /** That run's one count of the questions MCP servers asked the user (`elicitation.maxPerRun`). */
   elicitations?: { count: number }
+  /** That run, for what this run's calls say of theirs (`modelRunContextOf`). */
+  root?: Pick<ModelRunContext, 'rootRunId' | 'sessionId'>
 }
 
 const callers = new WeakMap<object, RunCaller>()
