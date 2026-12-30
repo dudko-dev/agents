@@ -632,6 +632,12 @@ const sq: Catalog = {
   'set.hostsFull': 'Lista është plot. Hiqni një sajt që të shtoni një tjetër.',
   'set.hostLast':
     'Sajti i fundit mbetet në listë. Që të mos lexohet asnjë sajt, çaktivizoni leximin.',
+  'set.hostsAsk': 'Nëse duhet një sajt që nuk është në listë, asistenti do të pyesë në bisedë.',
+  'set.siteFromChat': 'shtuar nga biseda',
+  'set.siteListFull':
+    'Lista e sajteve është plot, prandaj {host} nuk u ruajt. Tani për tani asistenti mund ta lexojë dhe më vonë do të pyesë përsëri.',
+  'set.siteNotSaved':
+    '{host} nuk mundi të shtohej në listën e sajteve. Tani për tani asistenti mund ta lexojë dhe më vonë do të pyesë përsëri.',
   'set.ask': 'Pyetje për ju',
   'set.askLead': 'Asistenti mund t’ju pyesë kur i mungon diçka.',
   'set.approvals': 'Miratimet',

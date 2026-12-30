@@ -7,6 +7,7 @@ import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
+import type { SiteRefusal } from '../agent/egress.ts'
 import { useSelfSettings, type SelfSettings } from '../agent/use-self-settings.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
@@ -113,6 +114,8 @@ export default function ChatRoute(props: {
   features: ToolFeatures
   /** The hosts `web_fetch` may read (`agent/egress.ts`); undefined: the switch is off. */
   egress: readonly string[] | undefined
+  /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
+  onAllowSite: (host: string) => Exclude<SiteRefusal, 'duplicate'> | undefined
   /** Questions to the person (`ask_user`), on or off. */
   askUser: boolean
   approvalMode: ToolApprovalMode
@@ -216,7 +219,17 @@ export default function ChatRoute(props: {
     () => chatThinkingOf(props.picks, props.thinking),
     [props.picks, props.thinking],
   )
-  const { agent, files, memory, buildOne, overhead, runs, helpers } = useAppAgent({
+  const {
+    agent,
+    files,
+    memory,
+    buildOne,
+    overhead,
+    runs,
+    helpers,
+    siteNotSaved,
+    dismissSiteNotSaved,
+  } = useAppAgent({
     versions: props.versions,
     // With memory on, the agent is built once the facts were read: a first message sent at
     // once still has them.
@@ -240,6 +253,7 @@ export default function ChatRoute(props: {
     subagents: props.subagents,
     features: props.features,
     egress: props.egress,
+    onAllowSite: props.onAllowSite,
     askUser: props.askUser,
     pictures: props.pictures,
     self,
@@ -550,6 +564,8 @@ export default function ChatRoute(props: {
         run={run}
         fit={fit}
         overhead={overhead}
+        siteNotSaved={siteNotSaved}
+        onDismissSiteNotSaved={dismissSiteNotSaved}
         unavailable={unavailable.unavailable}
         imageRefusals={unavailable.imageRefusals}
         searchFailures={unavailable.searchFailures}

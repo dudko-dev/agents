@@ -635,6 +635,12 @@ const fi: Catalog = {
   'set.hostsFull': 'Luettelo on täynnä. Poista sivusto, niin voit lisätä toisen.',
   'set.hostLast':
     'Viimeinen sivusto pysyy luettelossa. Jos mitään sivustoa ei saa lukea, kytke lukeminen pois.',
+  'set.hostsAsk': 'Jos tarvitaan sivusto, jota ei ole luettelossa, avustaja kysyy keskustelussa.',
+  'set.siteFromChat': 'lisätty keskustelusta',
+  'set.siteListFull':
+    'Sivustoluettelo on täynnä, joten sivustoa {host} ei tallennettu. Avustaja voi toistaiseksi lukea sitä ja kysyy myöhemmin uudelleen.',
+  'set.siteNotSaved':
+    'Sivustoa {host} ei voitu lisätä sivustoluetteloon. Avustaja voi toistaiseksi lukea sitä ja kysyy myöhemmin uudelleen.',
   'set.ask': 'Kysymykset sinulle',
   'set.askLead': 'Avustaja voi varmistaa sinulta, kun siltä puuttuu jotain.',
   'set.approvals': 'Hyväksynnät',

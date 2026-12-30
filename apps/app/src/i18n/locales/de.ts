@@ -654,6 +654,13 @@ const de: Catalog = {
   'set.hostsFull': 'Die Liste ist voll. Entfernen Sie eine Website, um eine andere hinzuzufügen.',
   'set.hostLast':
     'Die letzte Website bleibt in der Liste. Soll keine Website gelesen werden, schalten Sie das Lesen aus.',
+  'set.hostsAsk':
+    'Wird eine Website gebraucht, die nicht in der Liste steht, fragt der Assistent im Chat.',
+  'set.siteFromChat': 'im Chat hinzugefügt',
+  'set.siteListFull':
+    'Die Liste der Websites ist voll, daher wurde {host} nicht gespeichert. Der Assistent kann die Website vorerst lesen und fragt später erneut.',
+  'set.siteNotSaved':
+    '{host} konnte nicht zur Liste der Websites hinzugefügt werden. Der Assistent kann die Website vorerst lesen und fragt später erneut.',
   'set.ask': 'Rückfragen an Sie',
   'set.askLead': 'Der Assistent kann nachfragen, wenn ihm etwas fehlt.',
   'set.approvals': 'Bestätigungen',

@@ -661,6 +661,7 @@ const ToolsSection = ({
   onFeatures,
   egress,
   egressAllow,
+  egressFromChat,
   sitesBefore,
   onEgress,
   askUser,
@@ -674,6 +675,7 @@ const ToolsSection = ({
   onFeatures: (patch: Partial<ToolFeatures>) => void
   egress: boolean
   egressAllow: string
+  egressFromChat?: string[] | undefined
   sitesBefore: RefObject<string>
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   askUser: boolean
@@ -693,7 +695,13 @@ const ToolsSection = ({
         {t('set.tools')}
       </h2>
       <p className="muted">{t('set.toolsLead')}</p>
-      <ReadingSitesCard on={egress} hosts={egressAllow} before={sitesBefore} onChange={onEgress} />
+      <ReadingSitesCard
+        on={egress}
+        hosts={egressAllow}
+        fromChat={egressFromChat}
+        before={sitesBefore}
+        onChange={onEgress}
+      />
       {TOOL_ROWS.map((row) => (
         <section key={row.feature} className="card tier" data-testid={row.testId}>
           <div className="across__row">
@@ -838,6 +846,7 @@ export const SettingsScreen = ({
   onFeatures,
   egress,
   egressAllow,
+  egressFromChat,
   onEgress,
   askUser,
   onAskUser,
@@ -910,6 +919,7 @@ export const SettingsScreen = ({
   /** Reading sites (Settings → Tools): the switch and the hosts. */
   egress: boolean
   egressAllow: string
+  egressFromChat?: string[] | undefined
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   /** Questions to the person (`ask_user`): on or off. */
   askUser: boolean
@@ -1083,6 +1093,7 @@ export const SettingsScreen = ({
             onFeatures={onFeatures}
             egress={egress}
             egressAllow={egressAllow}
+            egressFromChat={egressFromChat}
             sitesBefore={sitesBefore}
             onEgress={onEgress}
             askUser={askUser}

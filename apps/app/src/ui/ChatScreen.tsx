@@ -762,6 +762,8 @@ export const ChatScreen = ({
   run,
   fit,
   overhead,
+  siteNotSaved,
+  onDismissSiteNotSaved,
   unavailable,
   imageRefusals,
   searchFailures,
@@ -836,6 +838,9 @@ export const ChatScreen = ({
   fit: ReturnType<typeof useFitHistory>
   /** What every call carries besides the conversation (tokens, estimated). */
   overhead: number
+  /** A site "Always" could not add to the list: said in the chat until dismissed. */
+  siteNotSaved?: { host: string; full: boolean } | undefined
+  onDismissSiteNotSaved?: (() => void) | undefined
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
   unavailable: Record<string, UnavailableModel[]>
   /** By assistant message id: the images a provider refused to make (their markers). */
@@ -1506,6 +1511,19 @@ export const ChatScreen = ({
             <DeviceImageLine />
             <VoicePendingLine pending={voicePending} onSettings={onVoiceSettings} />
             {workspace && <WriteProblem files={files} />}
+            {siteNotSaved && (
+              <p className="notice notice--bar" role="status" data-testid="site-not-saved">
+                <InfoIcon />
+                <span>
+                  {t(siteNotSaved.full ? 'set.siteListFull' : 'set.siteNotSaved', {
+                    host: siteNotSaved.host,
+                  })}
+                </span>
+                <button type="button" className="btn btn--small" onClick={onDismissSiteNotSaved}>
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
             {readOther && (
               <p className="notice notice--bar" role="status" data-testid="read-other-language">
                 <InfoIcon />

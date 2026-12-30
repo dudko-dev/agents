@@ -639,6 +639,12 @@ const cs: Catalog = {
   'set.hostDuplicate': '{host} už v seznamu je.',
   'set.hostsFull': 'Seznam je plný. Než přidáte další web, některý odeberte.',
   'set.hostLast': 'Poslední web v seznamu zůstává. Nechcete-li číst žádné weby, vypněte čtení.',
+  'set.hostsAsk': 'Když bude potřeba web, který v seznamu není, asistent se zeptá v chatu.',
+  'set.siteFromChat': 'přidáno z chatu',
+  'set.siteListFull':
+    'Seznam webů je plný, takže {host} se neuložil. Asistent ho zatím může číst a později se zeptá znovu.',
+  'set.siteNotSaved':
+    '{host} se nepodařilo přidat do seznamu webů. Asistent ho zatím může číst a později se zeptá znovu.',
   'set.ask': 'Otázky na vás',
   'set.askLead': 'Asistent se může doptat, když mu něco chybí.',
   'set.approvals': 'Schvalování',

@@ -630,6 +630,13 @@ const gn: Catalog = {
   'set.hostDuplicate': '{host} oĩma tysýipe.',
   'set.hostsFull': 'Tysýi henyhẽma. Eipe’a peteĩ tenda embojoapy hag̃ua ambue.',
   'set.hostLast': 'Tenda paha opyta tysýipe. Ani hag̃ua oñemoñe’ẽ tenda, embogue moñe’ẽ.',
+  'set.hostsAsk':
+    'Oñeikotevẽramo peteĩ tenda ndaipóriva tysýipe, pytyvõhára oporandúta ñemongetápe.',
+  'set.siteFromChat': 'oñemoĩva ñemongetágui',
+  'set.siteListFull':
+    'Tenda tysýi henyhẽma, upévare {host} noñeñongatúi. Ko’ág̃a pytyvõhára ikatu omoñe’ẽ, ha upe rire oporandu jey.',
+  'set.siteNotSaved':
+    'Ndaikatúi oñemoĩ {host} tenda tysýipe. Ko’ág̃a pytyvõhára ikatu omoñe’ẽ, ha upe rire oporandu jey.',
   'set.ask': 'Porandu ndéve g̃uarã',
   'set.askLead': 'Pytyvõhára ikatu oporandu ndéve ofaltárõ chupe peteĩ mba’e.',
   'set.approvals': 'Ñemoneĩ',

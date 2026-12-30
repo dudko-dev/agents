@@ -45,7 +45,7 @@ import {
   type ModelTuning,
   type ModelTunings,
 } from '../agent/tuning.ts'
-import { DEFAULT_EGRESS_ALLOW, isEgressAllow } from '../agent/egress.ts'
+import { DEFAULT_EGRESS_ALLOW, isEgressAllow, parseChatSites } from '../agent/egress.ts'
 import { isFrozen } from './other-tabs.ts'
 import { portSide } from './side.ts'
 
@@ -296,6 +296,11 @@ export interface AppSettings {
   egress: boolean
   /** The hosts `web_fetch` may read, as the person typed them; empty: any public https host. */
   egressAllow: string
+  /**
+   * The hosts of `egressAllow` that "Always" in a chat added: Settings → Tools says so by each.
+   * Absent: none.
+   */
+  egressFromChat?: string[] | undefined
   /**
    * Questions to the person (Settings → Tools): the core's `ask_user`, one closed question with
    * buttons. ON unless the person turns it off; off, the tool is not given to the agent and no
@@ -660,6 +665,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       if (choice) roleModels[tier] = choice
     }
   const modelUse = parseGatewayUse(value.modelUse)
+  const egressFromChat = parseChatSites(value.egressFromChat)
   return {
     v: SETTINGS_VERSION,
     language:
@@ -696,6 +702,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     egressAllow: isEgressAllow(value.egressAllow)
       ? value.egressAllow
       : DEFAULT_SETTINGS.egressAllow,
+    ...(egressFromChat.length ? { egressFromChat } : {}),
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
     // The device only when it was chosen; anything else is the provider, as before.

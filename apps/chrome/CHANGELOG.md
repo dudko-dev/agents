@@ -4,6 +4,8 @@ The extension's own versions (`manifest.json`), newest first. Not published on t
 
 ## Unreleased
 
+- **A site that is not on your list** is asked about in the chat (Once, Always or No); Always adds
+  it to the list in Settings → Tools, marked as added from chat.
 - **The site's whole name is shown** in the bar above the message box.
 - **The chat fits a short panel**: the message box, its Send button and the header stay in view.
 

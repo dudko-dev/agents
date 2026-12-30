@@ -654,6 +654,12 @@ export const en = {
   'set.hostDuplicate': '{host} is already on the list.',
   'set.hostsFull': 'The list is full. Remove a site to add another.',
   'set.hostLast': 'The last site stays on the list. To read no sites, switch reading off.',
+  'set.hostsAsk': 'For a site that is not on the list, the assistant asks in the chat.',
+  'set.siteFromChat': 'added from chat',
+  'set.siteListFull':
+    'The list of sites is full, so {host} was not saved. The assistant can read it for now and asks again later.',
+  'set.siteNotSaved':
+    '{host} could not be added to the list of sites. The assistant can read it for now and asks again later.',
   'set.ask': 'Questions to you',
   'set.askLead': 'The assistant can check with you when it is missing something.',
   'set.approvals': 'Approvals',

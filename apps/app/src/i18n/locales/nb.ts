@@ -634,6 +634,12 @@ const nb: Catalog = {
   'set.hostsFull': 'Listen er full. Fjern et nettsted for å legge til et annet.',
   'set.hostLast':
     'Det siste nettstedet blir på listen. Slå av lesing hvis ingen nettsteder skal leses.',
+  'set.hostsAsk': 'Trengs det et nettsted som ikke er på listen, spør assistenten i chatten.',
+  'set.siteFromChat': 'lagt til fra chatten',
+  'set.siteListFull':
+    'Listen over nettsteder er full, så {host} ble ikke lagret. Assistenten kan lese det inntil videre og spør igjen senere.',
+  'set.siteNotSaved':
+    '{host} kunne ikke legges til i listen over nettsteder. Assistenten kan lese det inntil videre og spør igjen senere.',
   'set.ask': 'Spørsmål til deg',
   'set.askLead': 'Assistenten kan spørre deg når den mangler noe.',
   'set.approvals': 'Godkjenninger',

@@ -67,6 +67,7 @@ export const EVERY_SETTING: Required<AppSettings> = {
   workspace: false,
   egress: false,
   egressAllow: 'example.com, *.example.org',
+  egressFromChat: ['example.com'],
   askUser: false,
   selfSettings: false,
   selfSettingsOff: ['set_setting'],

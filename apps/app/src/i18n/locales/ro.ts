@@ -649,6 +649,13 @@ const ro: Catalog = {
   'set.hostDuplicate': '{host} este deja în listă.',
   'set.hostsFull': 'Lista este plină. Eliminați un site ca să adăugați altul.',
   'set.hostLast': 'Ultimul site rămâne în listă. Ca să nu fie citit niciunul, opriți citirea.',
+  'set.hostsAsk':
+    'Dacă e nevoie de un site care nu este în listă, asistentul întreabă în conversație.',
+  'set.siteFromChat': 'adăugat din conversație',
+  'set.siteListFull':
+    'Lista de site-uri este plină, așa că {host} nu a fost salvat. Deocamdată asistentul îl poate citi, iar mai târziu va întreba din nou.',
+  'set.siteNotSaved':
+    '{host} nu a putut fi adăugat în lista de site-uri. Deocamdată asistentul îl poate citi, iar mai târziu va întreba din nou.',
   'set.ask': 'Întrebări pentru dumneavoastră',
   'set.askLead': 'Asistentul vă poate întreba când îi lipsește ceva.',
   'set.approvals': 'Aprobări',

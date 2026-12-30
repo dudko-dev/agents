@@ -172,9 +172,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         </li>
         <li>
           <strong>Reading web pages</strong> (<code>web_fetch</code>; on in the apps until you turn
-          it off in Settings → Tools): the model may fetch a page only from the sites on its list -
-          by default <code>en.wikipedia.org</code> and <code>api.github.com</code>; you can change the
-          list, or choose <strong>Any</strong> and let it read any public site. The request goes from your device
+          it off in Settings → Tools): the model may fetch a page from the sites on its list - by
+          default <code>en.wikipedia.org</code> and <code>api.github.com</code> - and from another
+          public site only when you allow it in the chat (once, or always, which adds the site to the
+          list); you can change the list, or choose <strong>Any</strong> and let it read any public
+          site. The request goes from your device
           to that site, which sees it like any visit - from a browser with no cookies and no
           referrer, and answered only where the site lets pages of other sites read it; what the page
           says goes to your AI provider as part of the chat.
@@ -447,7 +449,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         you made: your messages and what the agent read for them to the model providers you
         connected (each with its own key); with web search turned on (off by default), the search
         query to that provider's search; when the agent reads a page with <code>web_fetch</code> (on
-        until you turn it off, from the sites listed in Settings, never a site you set to Deny), the
+        until you turn it off, from the sites listed in Settings or one you allow in the chat, never
+        a site you set to Deny), the
         request to that site; with dictation or voice messages, your recording to the
         speech-to-text provider you chose; to an MCP server you added, the calls the agent makes to
         its tools; when you sign in to such a server, Chrome's sign-in window opens that server's

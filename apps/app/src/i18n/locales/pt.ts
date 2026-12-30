@@ -650,6 +650,13 @@ const pt: Catalog = {
   'set.hostDuplicate': '{host} já está na lista.',
   'set.hostsFull': 'A lista está cheia. Remova um site para adicionar outro.',
   'set.hostLast': 'O último site fica na lista. Para não ler nenhum site, desligue a leitura.',
+  'set.hostsAsk':
+    'Se for preciso um site que não está na lista, o assistente pergunta na conversa.',
+  'set.siteFromChat': 'adicionado a partir da conversa',
+  'set.siteListFull':
+    'A lista de sites está cheia, por isso {host} não foi guardado. Por agora o assistente pode lê-lo e volta a perguntar mais tarde.',
+  'set.siteNotSaved':
+    'Não foi possível adicionar {host} à lista de sites. Por agora o assistente pode lê-lo e volta a perguntar mais tarde.',
   'set.ask': 'Perguntas para si',
   'set.askLead': 'O assistente pode perguntar quando lhe faltar alguma coisa.',
   'set.approvals': 'Aprovações',

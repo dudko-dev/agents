@@ -631,6 +631,13 @@ const da: Catalog = {
   'set.hostsFull': 'Listen er fuld. Fjern et websted for at tilføje et andet.',
   'set.hostLast':
     'Det sidste websted bliver på listen. Slå læsning fra, hvis ingen websteder skal læses.',
+  'set.hostsAsk':
+    'Er der brug for et websted, der ikke er på listen, spørger assistenten i chatten.',
+  'set.siteFromChat': 'tilføjet fra chatten',
+  'set.siteListFull':
+    'Listen over websteder er fuld, så {host} blev ikke gemt. Assistenten kan læse det indtil videre og spørger igen senere.',
+  'set.siteNotSaved':
+    '{host} kunne ikke føjes til listen over websteder. Assistenten kan læse det indtil videre og spørger igen senere.',
   'set.ask': 'Spørgsmål til dig',
   'set.askLead': 'Assistenten kan spørge dig, når den mangler noget.',
   'set.approvals': 'Godkendelser',

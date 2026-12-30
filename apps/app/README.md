@@ -1488,7 +1488,12 @@ helper. Switch it on again and everything is back.
 
 **Reading sites** is `web_fetch`, under the core's egress policy: the assistant reads a page or
 an API answer from the sites on the list (by default `en.wikipedia.org` and `api.github.com`;
-`*.host` covers subdomains). A site is added as an address pasted or typed - it is kept as its
+`*.host` covers subdomains) without asking. With a list, a public `https` site that is not on it
+is asked about in the chat, in every approval mode, "Auto" included: the card names the site and
+the address, with **Once**, **Always** and **No**. "Always" adds that exact host (never a
+wildcard) to the list, where it is marked "added from chat"; the answer that asked goes on, and
+the longer list is in the next one. When the site cannot be added (the list is full), the
+assistant can read it for now, and the chat says it was not saved. A site is added as an address pasted or typed - it is kept as its
 host name - and removed with its button; the last one stays, so a list never turns into "any
 site" by being emptied. "Any" reads any public https site (each request then asks like a write);
 "Only allowed" brings the list back. The page makes the request itself, without cookies or a
