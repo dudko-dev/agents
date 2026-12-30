@@ -68,6 +68,14 @@ What no test sees: a real keyboard, a real notch, a platform's own views.
 | What | Where |
 | --- | --- |
 | The web app's header at every size above | `apps/app/e2e/header-room.spec.ts` |
+| The composer full (6 attachments, a long draft, messages waiting), a question and an approval: the header and Send on screen, a transcript, the card reachable - 320 x 568, 568 x 320, 844 x 390, 390 x 844, 1280 x 800, 568 x 160 | `apps/app/e2e/layout.spec.ts` |
+| A folder six deep: the file's name readable, its size over no button | the same |
+| A notch on a phone on its side: menus, the graph, the model picker and a dialog inside it | the same |
+| Settings at 320 px in Russian, in German and with text at 200 %: no word broken in two, no field under a dialog's buttons | the same |
+| The model's chip whole beside a running helper, 44 px for a finger, long model ids told apart | the same |
+| With no script and no style, "Reload" can be pressed | the same |
+| The demo: the key and Send reachable in a wide, low window; the header's links whole at 320 px | `packages/agent-web-react/e2e/layout.spec.ts` |
+| The extension: a long site name whole in the bar above the composer | `apps/chrome/e2e/site-bar.spec.ts` |
 | The Flutter header at the same sizes, text at 100 % and 200 % | `packages/agent-flutter/test/widgets_test.dart` |
 | Turning and resizing the chat keeps the draft, the preview, the open folders and the graph | `packages/agent-flutter/test/turn_test.dart` |
 | A low chat with messages waiting keeps the input and Stop | `packages/agent-flutter/test/footer_fit_test.dart` |
@@ -76,4 +84,27 @@ What no test sees: a real keyboard, a real notch, a platform's own views.
 
 A layout fault that reached a person gets a test at the size it was seen at, in the web and in
 Flutter, and the fix goes into the library. The test measures (what is out of its box, what lies
-over what), it does not compare pictures.
+over what), it does not compare pictures. A measurement taken right after the window changes its
+size can pass by chance: wait a few frames first (`resize` in `apps/app/e2e/layout.spec.ts`), and
+check that what is measured is there at all (nothing drawn is under no notch).
+
+## How the chat behaves when it is low
+
+The chat watches its own height (not the window's: a host may give it a small box on a tall
+page). Under 430 px it takes `awr-chat--short` - a compact header and box, one line of
+attachments, a consent or question card no taller than the transcript - and under 240 px (a
+keyboard up on a phone on its side) `awr-chat--tiny`. On a phone held upright the header keeps
+its size when the keyboard opens: it must not move under the finger. Whatever waits in the
+message box, its lists scroll and the header and Send stay.
+
+## By hand, before a release: the web
+
+What no test here sees - do it on a real phone, and in the narrowest desktop panel:
+
+- A phone on its side with the keyboard open: type, attach, send, answer a consent card.
+- Turn the phone while a run goes and while a menu is open: nothing jumps, the draft stays.
+- The notch at both ends (turn the phone both ways): menus, the model picker, dialogs, the graph.
+- Safari on iOS: the panels, the composer's menus, scrolling inside a card does not move the page.
+- Text at 200 % and the system's large text: Settings, a consent card, the backup dialog.
+- A right-to-left message (Arabic, Hebrew): the bubble reads from the right, code stays left.
+- The extension's side panel at its narrowest, on a page with a long host name.

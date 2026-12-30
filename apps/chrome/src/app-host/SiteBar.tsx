@@ -1,15 +1,24 @@
-import { useSyncExternalStore } from 'react'
+import { Fragment, useSyncExternalStore } from 'react'
 import { isSiteRule, ruleFor, SITE_RULE_VALUES } from '../site-rules.ts'
 import { RULE_LABEL } from './BrowserTab.tsx'
 import { activeRule, getSnapshot, grant, setRule, subscribe } from './browser.ts'
 
 /**
- * A site's name in the bar: one line, cut with an ellipsis when it is longer than the room (the
- * whole name in its tooltip) - a long host never squeezes the bar's words into a narrow column.
+ * A site's name in the bar, whole: one longer than the room takes more lines, broken after a dot
+ * where it can be, so both its start and its end are there to read.
  */
 const Host = ({ name }: { name: string }) => (
   <span className="browser-bar__host" title={name}>
-    {name}
+    {name.split('.').map((label, i) => (
+      <Fragment key={i}>
+        {i > 0 && (
+          <>
+            .<wbr />
+          </>
+        )}
+        {label}
+      </Fragment>
+    ))}
   </span>
 )
 

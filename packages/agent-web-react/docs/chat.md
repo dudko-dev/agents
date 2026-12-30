@@ -154,9 +154,14 @@ by any distance - the view is theirs: nothing that arrives moves what they read 
 the place itself, the same in every engine - Safari has no scroll anchoring), and it follows again
 when they go back down to the end or send a message. With no run under way, a part that grows by
 itself (an app's frame they click in, an activity they open) unfolds where it is - the view does not
-move what is under their finger. The header and the composer keep their
-height; only the transcript between them gives way, and a fling at its end stays in it
-(`overscroll-behavior: contain`). Give the chat a bounded height (`height: 100%` in a parent
+move what is under their finger. The header keeps its height and the
+transcript gives way, down to 120 px; then the message box does: what waits in it (attachments,
+messages sent while a run goes, notices, a long draft) scrolls inside it, and Send stays on the
+screen. A fling at the transcript's end stays in it (`overscroll-behavior: contain`). All of this
+follows the chat's own height, not the window's: under 430 px the chat takes `awr-chat--short` (a
+compact box, one line of attachments, a consent or question card no taller than the transcript; in a
+window from 500 px wide a compact header too: on a phone held upright it keeps its size when the
+keyboard opens) and under 240 px - a keyboard up on a phone on its side - `awr-chat--tiny` too. Give the chat a bounded height (`height: 100%` in a parent
 as tall as the window, or a fixed one) and keep the page itself from scrolling: on a phone a
 page that can move is moved, header and composer with it. For a transcript of your own:
 [`useFollowScroll`](#hooks-and-helpers-for-your-own-ui).
@@ -260,7 +265,7 @@ handle off; to keep the widths across visits:
 | `textOnly` | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice message - whatever `attachments`, `speech` and `voiceMessage` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
 | `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
-| `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
+| `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own). The model chip keeps its name: when it would be cut, it takes `shortLabel`, then the other chips lose their words, then the run's clock goes, then the "/" button (typing "/" still lists the commands) |
 | `toolbarExtra` / `toolbarEnd` | your own toolbar content |
 | `compactWidth` | below this width (px) the toolbar chips show icons and numbers only (default 460) |
 | `renderAttachment` | render a pending attachment chip yourself |

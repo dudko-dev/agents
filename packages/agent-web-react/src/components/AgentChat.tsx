@@ -549,6 +549,13 @@ const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).j
 // useLayoutEffect warns during SSR; the panels only open in the browser anyway.
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
+/** A low chat: under 430 px of its own height the header and the message box are compact; under
+ *  240 px (a keyboard up on a phone on its side) they keep only what a message needs. A height of
+ *  0 is a chat that is not shown: not known. */
+type Lowness = 'short' | 'tiny' | undefined
+const lownessOf = (height: number): Lowness =>
+  height === 0 ? undefined : height < 240 ? 'tiny' : height < 430 ? 'short' : undefined
+
 /** What a closed overlay may give the focus back to: a button, never a text field. */
 const isButton = (el: Element | null): el is HTMLElement =>
   el instanceof HTMLElement && (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button')
@@ -806,10 +813,17 @@ const AgentChatInner = ({
   // Narrow panel → the side panels overlay the chat (and start closed).
   const rootRef = useRef<HTMLDivElement>(null)
   const [narrow, setNarrow] = useState<boolean | undefined>(undefined)
-  useEffect(() => {
+  // A low chat (its own height, not the window's): a compact header and message box.
+  const [low, setLow] = useState<Lowness>(undefined)
+  // Before the first paint: a low chat is compact from the start.
+  useIsoLayoutEffect(() => {
     const el = rootRef.current
     if (!el || typeof ResizeObserver === 'undefined') return setNarrow(false)
-    const measure = () => setNarrow(el.getBoundingClientRect().width < narrowWidth)
+    const measure = () => {
+      setNarrow(el.getBoundingClientRect().width < narrowWidth)
+      // `offsetHeight`, not the rectangle: a chat that arrives scaled is as high as it will be.
+      setLow(lownessOf(el.offsetHeight))
+    }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -1261,7 +1275,14 @@ const AgentChatInner = ({
   return (
     <div
       ref={rootRef}
-      className={cx('awr-chat', narrow && 'awr-chat--narrow', className, classNames.root)}
+      className={cx(
+        'awr-chat',
+        narrow && 'awr-chat--narrow',
+        low && 'awr-chat--short',
+        low === 'tiny' && 'awr-chat--tiny',
+        className,
+        classNames.root,
+      )}
       style={style}
       data-awr-theme={theme === 'auto' ? undefined : theme}
       data-awr-motion={motionAttr}

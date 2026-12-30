@@ -115,6 +115,28 @@ starlight-theme-select {
   font-size: var(--text-base);
   color: var(--c-text-faint);
 }
+/* A phone's two cards have no room for the arrows ("Previous" and "Next" say which is which):
+   the title gets the card's width, so that its words stay whole. */
+@media (max-width: 30rem) {
+  .pagination-links > a {
+    padding: var(--space-3);
+  }
+  .pagination-links svg {
+    display: none;
+  }
+  .pagination-links .link-title {
+    font-size: var(--text-sm);
+  }
+}
+/* The narrowest: one under the other, the title of a long package name with room to be read. */
+@media (max-width: 23rem) {
+  .pagination-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagination-links > a[rel='next'] {
+    grid-column: 1;
+  }
+}
 
 /* The phone's menu (Starlight's sidebar, a popover): it eases in from just above and fades out,
    instead of snapping. The tokens are the chat components' (tokens.css). */
