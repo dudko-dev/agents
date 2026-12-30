@@ -2748,6 +2748,101 @@ if (event.type === 'function-call') {
 
 See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
 
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```ts
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs }
+
+board.undoable(id)      // what would be put back, and what cannot be: for your consent card
+await board.undo(id)    // stop it if it goes, then put back, the last change first
+board.forgetUndo(id)    // the chat was deleted: let the saved versions go
+```
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `createFileTools` (`fs_write`, `fs_delete`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`learning`) | the lesson as it was. A new agent over the same store reads it with `reloadLearnedSkills()` |
+| `set_app_setting`, `run_app_action` (`createHostSettings`) | through the setting's earlier value, or the action's own `undo` |
+| your tool, marked `withUndo` | whatever its `undo` does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a subagent tool of your own, a database - is counted as **cannot be undone**, with
+the tool's name and how many calls. Read-only tools are not counted.
+
+**Your own tool.** Say before the call whether it can be undone, and record each change before you
+make it:
+
+```ts
+const rename = withUndo(
+  defineTool({
+    description: 'Rename a card',
+    inputSchema: z.object({ id: z.string(), title: z.string() }),
+    execute: async ({ id, title }, options) => {
+      const before = await cards.get(id)
+      toolUndoOf(options)?.record({
+        kind: 'other',
+        name: `card ${id}`,
+        size: before.title.length,
+        undo: async () => {
+          const now = await cards.get(id)
+          if (now.title !== title) return 'changed' // someone else's work: leave it
+          await cards.rename(id, before.title)
+          return 'undone'
+        },
+      })
+      await cards.rename(id, title)
+      return 'renamed'
+    },
+  }),
+  (_input, room) => room.fits(1000),
+)
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made.
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
+also when the earlier version does not fit the limits. A host that runs some writes without asking
+because they can be taken back decides by this field. A call that was allowed as undoable and no
+longer can be by the time it runs fails with nothing done.
+
+**The answer** is built from what was found and done, by no model: `undone`, `already` (as before),
+`changed` (changed since by the person or another task: left as it is), `unavailable`, `failed`
+(another `undo` tries again), `lost` (no earlier version kept), `irreversible`, and `before`
+(put back by an earlier undo, not touched again). `renderTaskUndo(report)` says it in English. The
+task's `summary` and `TaskInfo.undone` say it too.
+
+**Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
+versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops
+(`keepFinished`) takes its versions with it. `board.undo` asks nobody: ask the person first.
+
+### `task_undo` for the dispatcher
+
+```ts
+const dispatcher = createTaskDispatcher({
+  board,
+  tools: () => agent.listTools(),
+  undo: {
+    said: () => lastWordsOfThePerson(),       // this turn, typed or transcribed; else undefined
+    decide: (q, o) => agent.decide(q, o),     // a closed question, asked about those words only
+    mode: () => chatApprovalMode(),
+    rules: chatToolRules,                     // as in toolApproval.rules
+    approve: async (request) => askOnACard(request),
+  },
+})
+```
+
+The tool stops the task first. It refuses without the person's words of this turn, or when the
+judge does not say that they ask for this undo (the judge sees the words and the task's title,
+nothing a task, a page or a file said). Then the chat's mode and rules apply, as to any change:
+the strictest of what `task_undo` and each tool whose change is taken back need. If a task does not
+end within `stopWaitMs`, nothing is undone and the model is told to say so. Without `undo` the
+dispatcher has no such tool and its prompt is unchanged.
+
 ## Several tabs
 
 Everything the agent keeps lives in IndexedDB, and every tab of the site - an installed PWA window

@@ -285,6 +285,7 @@ const CAN_UNDO = 'task_undo can put back what can be, if the person asks for it.
 const NOT_ASKED =
   'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.'
 const NOT_ALLOWED = 'Nothing was undone: it was not allowed.'
+const UNDO_TAKEN_BACK = 'Nothing was undone: the call was taken back.'
 const UNDO_LATER =
   'Nothing was undone: the task was told to stop but has not ended yet. Say so, and try again when it has.'
 const NO_TEXT = 'The task left no answer.'
@@ -468,6 +469,10 @@ class Refused extends Error {
     this.result = result
   }
 }
+/** What the chat's rules and mode say of a change made with a tool. */
+const permitted =
+  (undo: TaskDispatcherUndo, mode: ReturnType<TaskDispatcherUndo['mode']>) => (name: string) =>
+    decideToolPermission({ name, readOnly: false, mode, rules: undo.rules }).permission
 const invalid = (message: string): Refused => new Refused(refusal('invalid-arguments', message))
 
 /** Make the tools of a model that manages the tasks of `board`: see `TaskDispatcher`. */
@@ -797,14 +802,8 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     signal?: AbortSignal,
   ): Promise<TaskDispatcherResult> => {
     const { id, title } = taskOf(args.id)
-    const permission = (names: readonly string[]) => {
-      const mode = undo.mode()
-      return undoPermission(
-        names,
-        (name) =>
-          decideToolPermission({ name, readOnly: false, mode, rules: undo.rules }).permission,
-      )
-    }
+    const permission = (names: readonly string[]) =>
+      undoPermission(names, permitted(undo, undo.mode()))
     // Refused by the mode or a rule: the task is not even stopped.
     if (permission(['task_undo']) === 'deny') return refusal('not-allowed', NOT_ALLOWED)
     if (!(await personAsksUndo(undo, title, signal))) {
@@ -827,7 +826,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
         (needs === 'ask' && (await personAllowsUndo(undo, { id, title, plan }, signal)))
       if (!allowed) return refusal('not-allowed', NOT_ALLOWED)
     }
-    if (signal?.aborted) return refusal('cancelled', NOT_ALLOWED)
+    if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK)
     const report = await board.undo(id)
     if (!report) return refusal('unknown-task', NO_SUCH_TASK)
     return {

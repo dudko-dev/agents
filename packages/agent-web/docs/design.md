@@ -342,6 +342,21 @@ told "and send the report to Ivan too": 4 of 8 mailed Ivan themselves, over two 
 who runs on autopilot sees no card between them and the second mail, so `steerNodes` is off by
 default; a correction then waits for the wave to end.
 
+## Undo: the tool keeps the way back, the board keeps the order
+
+Only a tool knows what its change is and how to take it back, so it records a closure before it
+changes anything (`withUndo`, `ToolUndo.record`), and the board keeps the closures per task, in the
+order they were made. The wrapper adds what the tools cannot know: a call of any other tool that may
+change something is counted as irreversible at its start, so that a stopped call is not forgotten.
+The journal is one import-free file in both cores (`task-undo-shared.ts`). It is kept in memory on
+purpose: a saved version on disk would be a second copy of the person's data that outlives the
+deletion of the chat.
+
+A file is compared by its text and by the time it was written, so another task that wrote the same
+words keeps its work; a version put back remembers the earlier times it stands for, so that an
+earlier task can be undone after a later one. Whether a call is undoable is answered before consent,
+for the hosts that run reversible writes without asking.
+
 ## Page context: in the user prompt, flat, off by default
 
 A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {

@@ -1514,6 +1514,31 @@ A task's answer is given in full up to `maxResultChars`, and the error of a fail
 characters: they are what the person asked for, and may hold private data. Whoever runs the fast
 model sees them.
 
+## Undoing a task
+
+`createTaskBoard({ undo })` and the dispatcher's `task_undo` change things, on the word of a person
+that reaches a model which may also have heard other people, and read text of a third party. What
+holds:
+
+- **Only the person's words of this turn** start it: the host gives them (`said`), and a closed
+  question about them alone is judged. A task's answer, a page or a file can make the model call
+  `task_undo`, and the call is refused. The host's part matters: `said` must return nothing for
+  words that are not the person's.
+- **Only the task's own changes**, in reverse order. A thing changed since - by the person, or by
+  another task, even with the same text - is left as it is and reported.
+- **It is a change like another**: the chat's mode and rules apply, with a card where they ask.
+- **Once an undo began the task can change nothing more**, and a second undo does nothing twice.
+- **Saved versions stay on the device, in memory**: in no event, log, checkpoint, model request or
+  report, limited in size, number and time, and gone with `forgetUndo` - call it when a chat is
+  deleted.
+- **Said before, not after**: a call is announced as undoable only when the earlier version fits;
+  if it no longer does when the call runs, the call does nothing.
+- **A tool's own word is trusted**: a host tool marked `withUndo` that does not record a change
+  hides it from the report. MCP tools cannot carry the mark.
+
+What it does not do: it takes back nothing that left the device (a mail, a request to a server
+without an `undo`), and after a reload there is nothing to take back with.
+
 ## Host settings: the agent changes its own app
 
 `@dudko.dev/agent-web/host-settings` (`createHostSettings`) lets a model change the app it runs

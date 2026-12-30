@@ -1600,6 +1600,43 @@ A task's answer is given in full up to `maxResultChars`, and the error of a fail
 characters: they are what the person asked for, and may hold private data. Whoever runs the fast
 model sees them.
 
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```ts
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs }
+
+board.undoable(id)      // what would be put back, and what cannot be: for your consent card
+await board.undo(id)    // stop it if it goes, then put back, the last change first
+board.forgetUndo(id)    // the chat was deleted: let the saved versions go
+```
+
+The names and rules of `@dudko.dev/agent-web`'s undo. This package has no file tools, so what can be
+undone here is:
+
+- `save_skill` and `forget_skill` (`learning`): the lesson as it was;
+- your own tool, marked `withUndo`: before a change it calls
+  `toolUndoOf(options)?.record({ kind: 'other', name, size, undo })`, and `undo` answers `'undone'`,
+  `'already'`, `'changed'` (someone else's work: leave it) or `'unavailable'`. `withUndo(tool, check)`
+  says before a call whether it can be undone. The mark is a promise: a change the tool does not
+  record is taken as not made.
+
+Everything else that may change something - an MCP server's tool, a tool without the mark, a
+subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
+calls. `run_js` reaches nothing outside itself here.
+
+`IToolApprovalRequest.undoable` (and the `tool.approval-requested` event) is `true` when the call a
+person is asked about can be undone; absent: take it as one that cannot be. Saved versions are in
+memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
+report names what was put back, what was changed since and left, what failed and what cannot be
+undone (`renderTaskUndo` says it in words). `board.undo` asks nobody: ask the person first.
+
+The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, undo })`:
+`said` (the person's own words of this turn), `decide` (a closed question about those words only:
+a small model of yours; anything but `'undo'` is a no), `mode`, `rules` and `approve`. It stops the
+task first, and refuses without the person's words, in `read-only` mode or against a `deny` rule.
+
 ## Page context: what the user is looking at
 
 A host that knows what its user is looking at - the page, its title, the field they are in, what
