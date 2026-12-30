@@ -1300,10 +1300,9 @@ export const createAgentController = (
       over()
       lane.run = undefined
       settle(lane, 'the run ended')
-      // The 'autopilot' the agent was not told of while this run went. With no run left only: a
-      // choice made with no run named would loosen the one there is.
-      if (asks && !background() && mode === 'autopilot' && [...lanes].every((l) => !l.run))
-        agent?.setToolApprovalMode(mode)
+      // The 'autopilot' the agent was not told of while this run went. Without `backgroundRuns`
+      // only: there no other run goes, which a choice with no run named would loosen.
+      if (asks && !background() && mode === 'autopilot') agent?.setToolApprovalMode(mode)
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       if (!lane.detached) say({ type: 'status', ...buildStatus })
       else if (!shown.run) dispatch({ type: 'status', ...buildStatus })
@@ -1445,7 +1444,6 @@ export const createAgentController = (
     const session = shown.sessionId
     for (const lane of lanes) if (lane.sessionId === session && lane.run) lane.run.dropped = true
     owed.delete(session)
-    unshown.delete(session)
     clearedNow(session)
     shown.run?.abort.abort()
     shown.detached = true
