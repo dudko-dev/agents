@@ -123,6 +123,8 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   const files = walk(here)
   const sizes = files.map((f) => [relative(here, f), statSync(f).size] as const)
   for (const [name] of sizes) assert.doesNotMatch(name, /\.symbols$|\.js\.map$/, name)
+  // The engine's experimental renderers: only a page that asks for one loads it, and this does not.
+  for (const [name] of sizes) assert.doesNotMatch(name, /canvaskit\/(webparagraph|wimp)/, name)
   const total = sizes.reduce((n, [, size]) => n + size, 0)
   // Measured: 38 MB in all (three renderers' engines; a visitor loads one), and 5.2 MB more for
   // the PDF engine (pdfrx's pdfium.wasm, loaded only when a PDF is attached), 3.8 MB for search
