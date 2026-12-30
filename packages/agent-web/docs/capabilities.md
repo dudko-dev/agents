@@ -2837,7 +2837,8 @@ waits without a time limit.
 **The yes on the card counts.** When the person read the card and said yes (a mode that asks), the run is
 not asked about those tools again. The yes is to that card: if the record was changed by another call
 or window while the person decided, nothing is done and they are asked about what it is now; and it ends
-when a tool the card called "only reads" can write by then. A rule that asks or forbids, `read-only`, code run under an MCP
+when a tool the card called "only reads" can write by then. A single one is set for the time the card
+showed: a yes that comes after that time sets nothing. A rule that asks or forbids, `read-only`, code run under an MCP
 server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
 yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
 of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
@@ -2874,7 +2875,10 @@ only time is not changed: let it finish, or cancel it.
   person decides.
 - **Tasks live in the window that started them.** A schedule about tasks stays with that window: resumed
   elsewhere it goes on there, a missed one is carried out there, and a change from another window moves it
-  only when it names that window's own tasks and nothing of it is running.
+  only when it names that window's own tasks and nothing of it is running. "When a task waits for me" with
+  no task named belongs to the window it was set in. When that window is silent (asleep, or closed),
+  another one waits two and a half minutes of its own time before it takes such a schedule over, and then
+  ends it if it has none of the tasks.
 - **A deleted chat** takes its schedules along: call `removeChat(chat)`, or give `chatExists`.
 
 | Option | Default | What it does |

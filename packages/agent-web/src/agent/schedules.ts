@@ -245,6 +245,8 @@ const SET =
 
 const SET_PAUSED =
   'Changed. It is paused and stays so: nothing of it happens until it is resumed in the app. Tell the person.'
+const TIME_PASSED =
+  'The time on the card passed while the person was deciding. Nothing was set: ask them again.'
 const CHANGED_MEANWHILE =
   'It changed while the person was deciding, so nothing was done. schedule_list shows it as it is now; ask again if it is still wanted.'
 const ELSEWHERE =
@@ -328,6 +330,8 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
   const waits = new Map<string, Map<string, { since: number; told: boolean }>>()
   /** Tasks that were on a board here: gone from it, they are over, not lost with another page. */
   const known = new Set<string>()
+  // Records another page left, about tasks this one lacks: since when this one saw them so.
+  const orphaned = new Map<string, { since: number; at: number }>()
   let disposed = false
   let cancelTimer: (() => void) | undefined
 
@@ -458,13 +462,24 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     ...(r.when.kind === 'finished' || r.when.kind === 'waiting' ? r.when.tasks : []),
     ...(r.end.tasks ?? []),
   ]
+  // A board forgets a finished task: what was seen here stays this page's.
+  const hasTask = (r: ScheduleRecord, t: string): boolean =>
+    boardOf(r.chat)?.get(t) !== undefined || known.has(t)
   /** Tasks live in the page that started them: one that lacks them cannot judge the record. */
-  const tasksHere = (r: ScheduleRecord): boolean =>
-    tasksOf(r).every((t) => boardOf(r.chat)?.get(t) !== undefined)
+  const tasksHere = (r: ScheduleRecord): boolean => tasksOf(r).every((t) => hasTask(r, t))
+  /** "Waiting" that names no task: about whatever waits in the page that has it. */
+  const unnamed = (r: ScheduleRecord): boolean =>
+    r.when.kind === 'waiting' && tasksOf(r).length === 0
+  /** About tasks of which this page has none. */
+  const aboutOthers = (r: ScheduleRecord): boolean => {
+    const about = tasksOf(r)
+    return unnamed(r) || (about.length > 0 && !about.some((t) => hasTask(r, t)))
+  }
   const livesElsewhere = (r: ScheduleRecord): boolean =>
     r.owner !== undefined && r.owner.by !== me && r.owner.until > clock.now()
-  /** Whether this page may take it over from whoever has it. */
-  const mayTake = (r: ScheduleRecord): boolean => !livesElsewhere(r) || tasksHere(r)
+  /** Whether this page may take it over from whoever has it: never from under a run. */
+  const mayTake = (r: ScheduleRecord): boolean =>
+    !livesElsewhere(r) || (!r.running && !unnamed(r) && tasksHere(r))
   /** Its next time after `now`, if it has one within its end. */
   const moved = (record: ScheduleRecord, now: number): ScheduleRecord => {
     const next = nextDue(record.when, now)
@@ -615,7 +630,12 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     const outcome: ScheduleOutcome =
       task?.state === 'done' || task?.state === 'failed' ? task.state : 'stopped'
     let paused = false
-    const after = await mine(id, ({ running: run, ...r }) => {
+    let finished = false
+    const after = await mine(id, ({ running: run, ...stored }) => {
+      // A pause that crossed the end of its only run asks nothing of the person any more.
+      const { missed, ...rest } = stored
+      finished = outcome !== 'stopped' && !comesAgain(stored)
+      const r = { ...rest, ...(missed && !(run && finished) ? { missed } : {}) }
       if (!run) return r
       const spent = r.tokens.spent + (task?.usage.totalTokens ?? 0)
       paused =
@@ -633,7 +653,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     })
     if (!after) return
     if (paused) emit(after, { type: 'schedule.paused', reason: 'budget' })
-    else if (isDone(after)) await end(id, 'done')
+    else if (isDone(after) || (finished && after.state === 'paused')) await end(id, 'done')
   }
 
   // ── what is due ──
@@ -653,7 +673,10 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       stopRun(id)
       // Its tasks are in this page: the lease stays, so that no other takes it and finds them gone.
       const lapsing = record.owner?.by !== me || record.owner.until - now < leaseMs - LOOK_MS / 2
-      if (!halted.has(id) && lapsing && tasksOf(record).length && tasksHere(record)) {
+      const ours =
+        (tasksOf(record).length > 0 && tasksHere(record)) ||
+        (unnamed(record) && record.owner?.by === me)
+      if (!halted.has(id) && lapsing && ours) {
         await update(id, (r) =>
           r.state === 'paused' && !livesElsewhere(r) ? { ...r, owner: lease() } : r,
         )
@@ -667,6 +690,14 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     // Asked from another page: to stop it, or it changed under the run.
     if (run && record.running?.stop) stopRun(id)
     const spent = run?.board.get(run.task)?.usage.totalTokens ?? 0
+    if (record.owner && record.owner.by !== me && aboutOthers(record)) {
+      // Its page may only be asleep: it gets a lease's time, awake here, to come back for it.
+      const seen = orphaned.get(id)
+      const since = seen && now - seen.at <= 3 * LOOK_MS ? seen.since : now
+      orphaned.set(id, { since, at: now })
+      if (now - since < leaseMs) return later
+    }
+    orphaned.delete(id)
     if (record.owner?.by !== me || record.owner.until - now < leaseMs - LOOK_MS / 2) {
       // Take it, or keep it - if nobody was quicker.
       const seen = record.owner
@@ -874,6 +905,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
   const planned = async (
     args: Record<string, unknown>,
     caller: ScheduleCaller,
+    due?: number,
   ): Promise<{ record: ScheduleRecord; setting: ScheduleSetting; before?: ScheduleRecord }> => {
     const all = await records()
     const before =
@@ -894,6 +926,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       said: caller.words as string,
       now: clock.now(),
       zone: zoneNow(),
+      ...(due === undefined ? {} : { due }),
       tools: new Set(catalog(caller.chat).keys()),
       tasks: (boardOf(caller.chat)?.list() ?? []).filter((t) => !isOver(t)).map((t) => t.id),
       tokens,
@@ -987,6 +1020,10 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
         summary: describeSchedule(record, zoneNow(), (t) => readOnly.get(t) === true, !!before),
         shown: JSON.stringify({
           ...(before ? { was: scheduleStamp(before) } : {}),
+          // A time the call names, not one the record had already.
+          ...(record.when.kind === 'once' && record.when !== before?.when
+            ? { due: record.when.at }
+            : {}),
           reads: record.tools.filter((t) => readOnly.get(t) === true),
         } satisfies ScheduleCard),
       }
@@ -1008,8 +1045,11 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     given: Record<string, unknown>,
     caller: ScheduleCaller,
   ): Promise<ScheduleToolResult> => {
-    const { record, setting, before } = await planned(given, caller)
     const card = caller.approved === undefined ? undefined : readScheduleCard(caller.approved)
+    if (card?.due !== undefined && card.due <= clock.now()) {
+      throw new ScheduleRefused('refused', TIME_PASSED)
+    }
+    const { record, setting, before } = await planned(given, caller, card?.due)
     let written: ScheduleRecord | undefined
     let refused: unknown
     await store.update(record.id, (stored) => {
@@ -1184,6 +1224,8 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
               ...r,
               state: 'paused',
               paused: 'person',
+              // For its page, should it be resumed before that one has looked.
+              ...(r.running ? { running: { ...r.running, stop: true as const } } : {}),
               ...(cut ? { missed: { count: 1, first: at, last: at } } : {}),
             }
           })

@@ -1525,7 +1525,8 @@ engine's in the Node package, `tests/schedules.test.ts`, on the same source) and
   (a stop from there is a request on the record that the owning page acts on at its next look). A single
   one cut off in its run never starts again by itself: the person decides.
 - **Tasks live in one page.** A schedule about tasks is not taken over from a living page by one that
-  lacks them: resumed or changed there it stays, and a missed one is not carried out there.
+  lacks them: resumed or changed there it stays, and a missed one is not carried out there. A lapsed
+  one is left a further lease for its page to wake. Nothing is taken from under a run.
 - **A record** read from the store is checked field by field; one that does not fit never fires.
 
 What is left: the model writes the title and chooses the tools, in autopilot without a card. Tell the

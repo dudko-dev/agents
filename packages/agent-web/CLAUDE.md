@@ -132,7 +132,8 @@ behind every decision.
   writing (inside `store.update`). A yes is bound to the card
     (`prepare`'s `shown`, given back as `ScheduleCaller.approved`); a learned skill marks the turn
     `earlier` (`agent/runner.ts`: activation and the run's start); a record about tasks never moves to a page without
-    them; a single firing that was cut off waits for the person (`missed`). A `guard:` test
+    them; a single firing that was cut off waits for the person (`missed`);
+    a page without a record's tasks waits a lease, awake, before it takes a lapsed one (`aboutOthers`). A `guard:` test
   and a mutation check per guard: `packages/agent/tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
   (real runs, both packages). Dart and Rust have no schedules yet.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
