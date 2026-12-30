@@ -183,6 +183,7 @@ final Map<String, void Function(_Here here)> _carried = {
 const Map<String, String> _notCarried = {
   'v': 'the version of the file, not a setting',
   'pinnedModels': 'this app pins no models',
+  'siteKeys': 'this app has no headers of a site\'s own',
   'recentModels': 'this app keeps no list of recent models',
   'deviceVoice': 'a voice of the browser that made the backup; this app names its device\'s own',
   'ownVoices': 'this app makes no voices',

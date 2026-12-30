@@ -1,4 +1,4 @@
-// A backup made by the WEB app (`apps/app`, format `agent.dudko.dev/app-backup`, versions 1 to 3)
+// A backup made by the WEB app (`apps/app`, format `agent.dudko.dev/app-backup`, versions 1 to 4)
 // read here: its manifest checked as the web app checks it (`backup/format.ts`' ManifestSchema
 // and the version rules of `backup/read.ts`), then each part MAPPED to this app's shape and
 // checked whole by THIS app's own rules (`format.dart`: the same functions as a backup of this
@@ -35,8 +35,9 @@ import 'keys.dart';
 /// The web app's format (`BACKUP_FORMAT`): its keys are bound to it too (`keys.ts`' AAD).
 const webBackupFormat = 'agent.dudko.dev/app-backup';
 
-/// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`.
-const webBackupVersion = 3;
+/// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`, 4 the headers
+/// of the web app's sites with keys (under the passphrase; this app has no such sites).
+const webBackupVersion = 4;
 
 /// The newest version of the web app's settings this app knows (`SETTINGS_VERSION`).
 const webSettingsVersion = 5;
@@ -56,7 +57,7 @@ const _webDeviceImageModel = 'janus-pro-1b';
 class WebNotes {
   WebNotes(this.version);
 
-  /// The web backup's version (1 to 3).
+  /// The web backup's version (1 to 4).
   final int version;
 
   /// Left out, by kind: `chatApps` (chats whose MCP App views are dropped), `skillBuiltin`

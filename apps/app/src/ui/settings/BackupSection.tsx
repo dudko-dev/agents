@@ -458,12 +458,19 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
           flutter ? FLUTTER_BACKUP_FORMAT : undefined,
         )
         const servers = chosen.mcp && backup.mcp?.ok ? backup.mcp.value : []
-        const opened = servers.length ? plain : { ...plain, mcpHeaders: {} }
+        // A site's values are checked against the backup's own list of sites, and go only to a
+        // site this device has once the settings are written (`restoreKeys`).
+        const sites = backup.settings?.ok ? (backup.settings.value.siteKeys ?? []) : []
+        const opened = {
+          ...plain,
+          ...(servers.length ? {} : { mcpHeaders: {} }),
+          ...(sites.length ? {} : { siteHeaders: {} }),
+        }
         if (flutter) {
           const mapped = checkFlutterKeys(opened, servers, flutter)
           keys = mapped.keys
           keysLeft = mapped.leftOut
-        } else keys = checkKeys(opened, servers)
+        } else keys = checkKeys(opened, servers, sites)
       } catch (err) {
         return setView({
           at: 'summary',

@@ -10,6 +10,7 @@ import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { getSkillsStore } from '../skills/store.ts'
 import { getModels, type ModelsRecord } from '../state/models-db.ts'
 import { readSettings, writeSettings } from '../state/settings.ts'
+import { deleteSiteHeaders, readSiteHeaders, setSiteHeaders } from '../state/site-keys.ts'
 import { getChats, getSessions } from '../state/stores.ts'
 import { requestPersistence } from '../state/use-connections.ts'
 import {
@@ -143,7 +144,16 @@ export const appBackupSource = (): BackupSource => ({
       const headers = await readHeaders(record.id, record.headerNames)
       if (headers) mcpHeaders[record.id] = headers
     }
-    return { providers, mcpHeaders }
+    const siteHeaders: NonNullable<KeysPlain['siteHeaders']> = {}
+    for (const record of readSettings().siteKeys ?? []) {
+      const headers = await readSiteHeaders(record)
+      if (headers) siteHeaders[record.host] = headers
+    }
+    return {
+      providers,
+      mcpHeaders,
+      ...(Object.keys(siteHeaders).length ? { siteHeaders } : {}),
+    }
   },
 })
 
@@ -194,6 +204,11 @@ export const appRestoreTarget = (): RestoreTarget => {
       setHeaders: (id, headers) => vault().setSecret(mcpHeadersRef(id), JSON.stringify(headers)),
       deleteHeaders: (id) => vault().deleteSecret(mcpHeadersRef(id)),
       newId: () => globalThis.crypto.randomUUID(),
+    },
+    sites: {
+      hasHeaders: async (record) => (await readSiteHeaders(record)) !== undefined,
+      setHeaders: setSiteHeaders,
+      deleteHeaders: deleteSiteHeaders,
     },
     lessons: {
       names: async () => (await getLessonsStore().list()).map((s) => s.name),

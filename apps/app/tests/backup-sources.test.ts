@@ -17,7 +17,7 @@ test('makeBackup reads the keys only under a passphrase, and encrypts them at on
   assert.equal(calls.length, 1)
   assert.match(
     write,
-    /options\.passphrase\s*\?\s*await encryptKeys\(fitKeys\(await source\.keys\(\), mcp, leftOut\), options\.passphrase, id\)\s*:\s*undefined/,
+    /options\.passphrase\s*\?\s*await encryptKeys\(\s*fitKeys\(await source\.keys\(\), mcp, sitesOf\(settings\), leftOut, \(\) => \{\s*version = BACKUP_VERSION\s*\}\),\s*options\.passphrase,\s*id,\s*\)\s*:\s*undefined/,
   )
 })
 

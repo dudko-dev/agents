@@ -1,4 +1,5 @@
 import { parseSkillMarkdown } from '@dudko.dev/agent-web'
+import { isSiteValue, type SiteKeyRecord } from '../agent/site-keys.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import { workspacePath } from '../files/names.ts'
 import { UnzipError, listZip, unzipEach } from '../files/unzip.ts'
@@ -352,14 +353,21 @@ export const isCredentialField = (id: string, name: string): boolean =>
 export interface CheckedKeys {
   providers: Partial<Record<ProviderId, Credential>>
   mcpHeaders: Record<string, Record<string, string>>
+  /** The headers of the sites with keys, by host; absent: none. */
+  siteHeaders?: Record<string, Record<string, string>>
 }
 
 /**
  * What the passphrase opened, checked: credentials only of providers the app has, with exactly
  * their fields (a region one of the provider's); header values only for servers of the
- * backup's list that send headers, under exactly the names the record has.
+ * backup's list that send headers, under exactly the names the record has; a site's likewise,
+ * for a site of the backup's settings (`sites`).
  */
-export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[]): CheckedKeys => {
+export const checkKeys = (
+  plain: KeysPlain,
+  servers: readonly McpServerRecord[],
+  sites: readonly SiteKeyRecord[] = [],
+): CheckedKeys => {
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: CheckedKeys['providers'] = {}
   for (const [id, fields] of Object.entries(plain.providers)) {
@@ -411,7 +419,24 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
       throw damaged()
     mcpHeaders[id] = { ...headers }
   }
-  return { providers, mcpHeaders }
+  const siteHeaders: NonNullable<CheckedKeys['siteHeaders']> = {}
+  for (const [host, headers] of Object.entries(plain.siteHeaders ?? {})) {
+    const record = sites.find((s) => s.host === host)
+    if (!record) throw damaged()
+    const names = Object.keys(headers)
+    if (
+      names.length !== record.headers.length ||
+      !record.headers.every((n) => names.includes(n)) ||
+      !Object.values(headers).every(isSiteValue)
+    )
+      throw damaged()
+    siteHeaders[host] = { ...headers }
+  }
+  return {
+    providers,
+    mcpHeaders,
+    ...(Object.keys(siteHeaders).length ? { siteHeaders } : {}),
+  }
 }
 
 // ── the file ─────────────────────────────────────────────────────────────────
