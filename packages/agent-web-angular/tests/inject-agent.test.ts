@@ -554,3 +554,58 @@ test(`angular ${ANGULAR_MAJOR}: thinking - signals, setThinking for the NEXT run
   server.injector.destroy()
   browser.destroy()
 })
+
+// ── chats answered at once ───────────────────────────────────────────────
+
+test(`angular ${ANGULAR_MAJOR}: backgroundRuns - a chat goes on, is marked and followed; runRefusal, stopChat, stopAll; inert on the server`, async () => {
+  // `app` is gone with the teardown test above.
+  const browser = appInjector('browser')
+  const note = noteTool()
+  const { agent, injector } = mount(
+    base(noting('All done.').model, {
+      tools: { save_note: note.tool },
+      toolApproval: { mode: 'ask-writes' },
+    }),
+    { backgroundRuns: { maxRuns: 1 } },
+    browser,
+  )
+  await ready(agent)
+  const followed: string[] = []
+  const off = agent.followHiddenChats({
+    update: (view) => followed.push(view.sessionId),
+    release: () => {},
+  })
+  for (const [asked, other] of [
+    ['a', 'b'],
+    ['c', 'd'],
+  ]) {
+    agent.loadChat({ sessionId: asked, messages: [] })
+    const run = agent.run('go')
+    await until(() => agent.pendingApprovals().length === 1, 'the consent')
+    agent.loadChat({ sessionId: other, messages: [] })
+    // The chat of the round before ended unseen: it keeps that mark.
+    assert.deepEqual(agent.state().chats, {
+      ...(asked === 'c' ? { a: 'unseen' } : {}),
+      [asked]: 'waiting',
+    })
+    assert.equal(agent.state().backgroundRuns, true)
+    assert.deepEqual(agent.runRefusal(), { reason: 'too-many-chats', limit: 1 })
+    assert.ok(followed.includes(asked), `${asked} is followed`)
+    if (asked === 'a') agent.stopChat(asked)
+    else agent.stopAll()
+    assert.equal((await run)?.stopped, true)
+    assert.equal(agent.runRefusal(), undefined)
+  }
+  off()
+  injector.destroy()
+  browser.destroy()
+  assert.equal(note.written.length, 0)
+
+  const server = mount(base(plain('x').model), { backgroundRuns: true }, appInjector('server'))
+  assert.equal(server.agent.runRefusal(), undefined)
+  assert.doesNotThrow(() => {
+    server.agent.stopAll()
+    server.agent.stopChat('a')
+    server.agent.followHiddenChats({ update: () => {}, release: () => {} })()
+  })
+})

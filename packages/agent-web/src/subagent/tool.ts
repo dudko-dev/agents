@@ -6,7 +6,12 @@ import type { AgentEvent } from '../events.js'
 import { clip } from '../llm/util.js'
 import type { ProviderModelSpec } from '../providers/types.js'
 import type { CredentialStore } from '../secrets/store.js'
-import { isReadOnlyTool, withoutMainRunTools } from '../tools/approval.js'
+import {
+  callConsentSourceOf,
+  isReadOnlyTool,
+  withCallConsent,
+  withoutMainRunTools,
+} from '../tools/approval.js'
 import { siteConsentOf, type SiteVerdict } from '../tools/site-consent.js'
 import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
@@ -185,6 +190,16 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   if (opts.worker && !opts.workerConfig) {
     throw new Error(`subagent "${opts.name}": a worker subagent needs \`workerConfig\``)
   }
+  // A worker is handed its config in a message: a site's headers never go into one.
+  const noSiteHeaders = (config: unknown): void => {
+    const list = (config as { egress?: { siteHeaders?: unknown } } | undefined)?.egress?.siteHeaders
+    if (Array.isArray(list) ? list.length > 0 : list !== undefined) {
+      throw new Error(
+        `subagent "${opts.name}": \`egress.siteHeaders\` cannot go into \`workerConfig\` — give \`web_fetch\` as a host tool (\`tools\`), so the request is made on this side`,
+      )
+    }
+  }
+  if (opts.worker) noSiteHeaders(opts.workerConfig)
   const profiles = opts.profiles ?? {}
   const profileNames = Object.keys(profiles)
   for (const [pname, p] of Object.entries(profiles)) {
@@ -194,6 +209,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
         `subagent "${opts.name}": profile "${pname}" needs a description — the parent model chooses by it`,
       )
     }
+    if (opts.worker) noSiteHeaders(p.workerConfig)
     if (opts.worker && p.config) {
       throw new Error(
         `subagent "${opts.name}": profile "${pname}" sets \`config\`, which does not apply to a worker subagent — use \`workerConfig\``,
@@ -265,7 +281,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   }
 
   const gatedHostTools = (
-    approve: ((name: string, input: unknown, readOnly: boolean) => Promise<void>) | undefined,
+    approve: ToolRunContext['approve'] | undefined,
     approveSite: ToolRunContext['approveSite'],
     id: string,
     elicitations: { count: number } | undefined,
@@ -279,38 +295,40 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
       Object.entries(marked).map(([name, t]) => {
         const execute = (t as { execute?: (i: unknown, o: unknown) => unknown }).execute
         if (typeof execute !== 'function') return [name, t]
-        return [
-          name,
-          {
-            ...t,
-            execute: async (input: unknown, o: unknown) => {
-              // The PARENT's gate asks, and stops the parent's clock while a person decides; the
-              // child's step is waiting for this call too, so its clock follows meanwhile (in a
-              // worker the call carries no run of the child's: the worker follows by message).
-              // A tool that asks for sites is asked by the parent too: the copy made here does not
-              // carry that mark, so the child never asks about it itself.
-              const child = toolRunContextOf(o)?.clock
-              const unfollow = child ? followClock(child, clock) : undefined
-              const readOnly = isReadOnlyTool(t as Tool)
-              const consent = siteConsentOf(t)
-              const { abortSignal } = (o ?? {}) as { abortSignal?: AbortSignal }
-              let site: { covered: boolean; verdict?: SiteVerdict } | undefined
-              try {
-                if (consent) {
-                  site = await approveSite?.(name, consent, input, readOnly, abortSignal)
-                }
-                if (!site?.covered) await approve(name, input, readOnly)
-              } finally {
-                unfollow?.()
+        const perCall = callConsentSourceOf(t)
+        const copy = {
+          ...t,
+          execute: async (input: unknown, o: unknown) => {
+            // The PARENT's gate asks, and stops the parent's clock while a person decides; the
+            // child's step is waiting for this call too, so its clock follows meanwhile (in a
+            // worker the call carries no run of the child's: the worker follows by message).
+            // A tool that asks for sites is asked by the parent too: the copy made here does not
+            // carry that mark, so the child never asks about it itself.
+            const child = toolRunContextOf(o)?.clock
+            const unfollow = child ? followClock(child, clock) : undefined
+            const own = perCall?.(input)
+            const readOnly = own?.readOnly ?? isReadOnlyTool(t as Tool)
+            const consent = siteConsentOf(t)
+            const { abortSignal } = (o ?? {}) as { abortSignal?: AbortSignal }
+            let site: { covered: boolean; verdict?: SiteVerdict } | undefined
+            try {
+              if (consent) {
+                site = await approveSite?.(name, consent, input, readOnly, abortSignal)
               }
-              return execute.call(
-                t,
-                input,
-                site?.verdict ? { ...(o as object), egressSite: site.verdict } : o,
-              )
-            },
+              if (!site?.covered) await approve(name, input, readOnly, undefined, own)
+            } finally {
+              unfollow?.()
+            }
+            return execute.call(
+              t,
+              input,
+              site?.verdict ? { ...(o as object), egressSite: site.verdict } : o,
+            )
           },
-        ]
+        }
+        // The child's own gate judges a call as the parent's does.
+        if (perCall) withCallConsent(copy, perCall)
+        return [name, copy]
       }),
     )
   }
@@ -379,6 +397,8 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     profile: SubagentProfile | undefined,
   ): Promise<Record<string, unknown>> => {
     const cfg = { ...opts.workerConfig, ...profile?.workerConfig } as SubagentWorkerConfig
+    // Judged again as it is about to be posted: the options are the host's own objects.
+    noSiteHeaders(cfg)
     let model: ProviderModelSpec = { ...cfg.model }
     if (model.credentialRef && !model.apiKey && opts.credentials) {
       const apiKey = await opts.credentials.getApiKey(model.credentialRef)

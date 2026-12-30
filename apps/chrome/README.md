@@ -126,7 +126,10 @@ differs, nothing happens.
 
 The app's own tools are there too (files, `run_js`, `run_sql`, memory, reading the web with
 `web_fetch`, web search when on, images, your MCP servers' tools). `web_fetch` reads the hosts
-listed in Settings, never a site set to Deny. A page's picture reaches the model when every role of
+listed in Settings without asking; with a list, another public `https` site is asked about in the
+chat first ("Always" adds it to the list). It never reads a site set to Deny. The question grants
+the extension no permission: a site that does not allow cross-origin reads answers only when you
+have allowed the extension on it. A page's picture reaches the model when every role of
 the run is on Google, Anthropic or OpenAI (their adapters carry a picture in a tool result); with
 OpenRouter, DeepSeek, Qwen, Kimi or a local server in a role the agent is told it cannot see it and
 works from snapshots.

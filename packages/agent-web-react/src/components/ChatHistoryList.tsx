@@ -1,9 +1,11 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ChatSearchHit, ChatSearchProvider, ChatSummary } from '@dudko.dev/agent-web-ui'
+import type { ChatActivity } from '../hooks/use-agent.js'
 import type { UseChatHistoryReturn } from '../hooks/use-chat-history.js'
 import { useSearch } from '../hooks/use-search.js'
 import { useLabels, type AgentLabelsOverride } from '../labels.js'
+import { ChatActivityMark } from './ChatActivityMark.js'
 import { PlusIcon, XIcon } from './icons.js'
 import { SearchField } from './SearchField.js'
 import { announcementOf, ChatSearchResults, useResultKeys } from './SearchResults.js'
@@ -15,8 +17,16 @@ export interface ChatHistoryListProps {
   title?: ReactNode
   /** Disable switching (e.g. while a run is in flight). */
   disabled?: boolean
-  /** Render an entry yourself; `fallback` is the built-in `<li>` — return it, or your own `<li>`. */
-  renderChat?: (chat: ChatSummary, active: boolean, fallback: ReactNode) => ReactNode
+  /**
+   * Render an entry yourself; `fallback` is the built-in `<li>` — return it, or your own `<li>`.
+   * `activity`: what goes on in the chat (`history.activity`).
+   */
+  renderChat?: (
+    chat: ChatSummary,
+    active: boolean,
+    fallback: ReactNode,
+    activity?: ChatActivity,
+  ) => ReactNode
   /** Format an entry's time (default: locale date + time). */
   formatTime?: (ms: number) => string
   labels?: AgentLabelsOverride
@@ -43,6 +53,19 @@ export interface ChatHistoryListProps {
    * `<AgentChat>` does. Absent for a chat found by its title.
    */
   onOpenResult?: (chatId: string, found?: { messageId: string; words?: string }) => void
+  /**
+   * Mark each chat by what goes on in it while several are answered (`history.activity`):
+   * answering, waiting for you, a new answer, failed (default true). The open button says it to a
+   * screen reader too.
+   */
+  showChatActivity?: boolean
+  /** A shape of your own for a chat's mark, in the built-in's reserved place. */
+  renderChatActivity?: (activity: ChatActivity, chat: ChatSummary) => ReactNode
+  /**
+   * Asked before a chat that is still being answered is deleted (default: `window.confirm` with
+   * `labels.deleteAnsweringChat`). Resolve `false` to keep it.
+   */
+  confirmDeleteAnswering?: (chat: ChatSummary) => boolean | Promise<boolean>
 }
 
 const defaultTime = (ms: number): string => {
@@ -66,8 +89,17 @@ export const ChatHistoryList = ({
   showChatSearch = true,
   chatSearch,
   onOpenResult,
+  showChatActivity = true,
+  renderChatActivity,
+  confirmDeleteAnswering,
 }: ChatHistoryListProps) => {
   const L = useLabels(labels)
+  const activity = history.activity
+  // Read at the click: asking says the newest, and a row is not drawn again for it.
+  const confirmRef = useRef(confirmDeleteAnswering)
+  useEffect(() => {
+    confirmRef.current = confirmDeleteAnswering
+  })
   const provider = showChatSearch ? (chatSearch ?? history.search) : undefined
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -89,11 +121,14 @@ export const ChatHistoryList = ({
       <ul className="awr-history__list">
         {history.chats.map((c) => {
           const active = c.id === history.currentId
+          const goesOn = activity?.[c.id]
+          const marked = showChatActivity && activity !== undefined
+          const answering = goesOn === 'working' || goesOn === 'waiting'
           const row = (
             <li key={c.id} className={`awr-history__item${active ? ' is-active' : ''}`}>
               <button
                 type="button"
-                className="awr-history__open"
+                className={`awr-history__open${marked ? ' has-mark' : ''}`}
                 onClick={() => void history.select(c.id)}
                 disabled={disabled || active}
                 aria-current={active ? 'true' : undefined}
@@ -102,20 +137,38 @@ export const ChatHistoryList = ({
                 <span className="awr-history__meta">
                   {formatTime(c.updatedAt)} · {L.messagesCount(c.messageCount)}
                 </span>
+                {marked && (
+                  <ChatActivityMark activity={goesOn} labels={L}>
+                    {goesOn ? renderChatActivity?.(goesOn, c) : undefined}
+                  </ChatActivityMark>
+                )}
               </button>
               <button
                 type="button"
                 className="awr-iconbtn awr-history__delete"
                 aria-label={`${L.deleteChat}: ${c.title}`}
                 title={L.deleteChat}
-                onClick={() => void history.remove(c.id)}
-                disabled={disabled}
+                onClick={() => {
+                  if (!answering) return void history.remove(c.id)
+                  const ask =
+                    confirmRef.current ??
+                    (() => window.confirm(`${c.title}\n\n${L.deleteAnsweringChat}`))
+                  void Promise.resolve(ask(c)).then((yes) =>
+                    yes ? history.remove(c.id) : undefined,
+                  )
+                }}
+                // (Written in another tab now: deleted here, its next save would bring it back.)
+                disabled={disabled || c.id === history.answeredElsewhere}
               >
                 <XIcon size={14} />
               </button>
             </li>
           )
-          return renderChat ? <Fragment key={c.id}>{renderChat(c, active, row)}</Fragment> : row
+          return renderChat ? (
+            <Fragment key={c.id}>{renderChat(c, active, row, goesOn)}</Fragment>
+          ) : (
+            row
+          )
         })}
       </ul>
     ),
@@ -124,10 +177,14 @@ export const ChatHistoryList = ({
       history.currentId,
       history.select,
       history.remove,
+      history.answeredElsewhere,
       disabled,
       renderChat,
       formatTime,
       L,
+      activity,
+      showChatActivity,
+      renderChatActivity,
     ],
   )
 

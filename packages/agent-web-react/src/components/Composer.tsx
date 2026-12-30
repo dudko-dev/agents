@@ -3,8 +3,11 @@ import type { KeyboardEvent } from 'react'
 import { SendIcon, SpinnerIcon, StopIcon } from './icons.js'
 
 export interface ComposerProps {
-  /** Called with the trimmed text when the user submits. */
-  onSubmit: (text: string) => void
+  /**
+   * Called with the trimmed text when the user submits. Return `false` for a message that does
+   * not go - a run refused (`useAgent().runRefusal()`) - and the text stays in the box.
+   */
+  onSubmit: (text: string) => unknown
   /** A run is in flight — show a stop button instead of send. */
   busy?: boolean
   /** Called when the stop button is pressed (only shown while `busy`). */
@@ -29,8 +32,7 @@ export const Composer = ({
   const submit = () => {
     const value = text.trim()
     if (!value || busy || disabled) return
-    setText('')
-    onSubmit(value)
+    if (onSubmit(value) !== false) setText('')
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {

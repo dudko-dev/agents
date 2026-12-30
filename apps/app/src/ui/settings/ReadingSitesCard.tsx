@@ -36,16 +36,20 @@ const breakable = (host: string) =>
  * Settings → Tools: reading sites (`agent/egress.ts`) - the switch, the choice between the listed
  * sites and any, and the list. What is kept is one text of hosts, and an empty one means ANY
  * site: only "Any" writes it. So the last site is not removed, and the list "Any" replaced is
- * kept in `before` for the person's way back in the same visit of Settings.
+ * kept in `before` for the person's way back in the same visit of Settings. Under the list: a site
+ * off it is asked about in the chat; one "Always" there added is marked.
  */
 export const ReadingSitesCard = ({
   on,
   hosts,
+  fromChat,
   before,
   onChange,
 }: {
   on: boolean
   hosts: string
+  /** The hosts "Always" in a chat added. */
+  fromChat?: readonly string[] | undefined
   /** The list "Any" replaced; empty: the app's own list comes back. */
   before: RefObject<string>
   onChange: (patch: { egress?: boolean; egressAllow?: string }) => void
@@ -111,8 +115,13 @@ export const ReadingSitesCard = ({
               <ul className="sites" role="list">
                 {sites.map((site, at) => (
                   <li key={`${at} ${site}`} className="sites__row">
-                    <span className="sites__host" dir="ltr">
-                      {breakable(site)}
+                    <span className="sites__name">
+                      <span className="sites__host" dir="ltr">
+                        {breakable(site)}
+                      </span>
+                      {fromChat?.includes(site.toLowerCase()) && (
+                        <span className="sites__from">{t('set.siteFromChat')}</span>
+                      )}
                     </span>
                     <button
                       type="button"
@@ -155,6 +164,7 @@ export const ReadingSitesCard = ({
                     {t(SAID[said.why], { host: said.host })}
                   </p>
                 )}
+                <p className="hint">{t('set.hostsAsk')}</p>
                 <p id={`${id}-note`} className="hint">
                   {t('set.hostsNote', { wildcard: '*.host' })}
                 </p>

@@ -339,9 +339,10 @@ const snapshotOf = (
     isRunning: state.status === 'running',
     isReady: state.status === 'ready',
     // A request answered here waits for the stream to say so: not offered twice meanwhile.
-    pendingApprovals: state.approvals.filter(
-      (a) => a.status === 'pending' && !a.remote && !answering.has(a.id),
-    ),
+    pendingApprovals: state.approvals
+      .filter((a) => a.status === 'pending' && !a.remote && !answering.has(a.id))
+      // A server keeps no "Always" (`approve`): a write's card must not offer one.
+      .map((a) => (a.siteWrite ? { ...a, siteWrite: { ...a.siteWrite, once: true as const } } : a)),
     // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts the answer.
     pendingQuestions: pendingQuestionsOf(state, answering),
     // The server's policy decides; a view hides the switch for a remote agent.
@@ -352,6 +353,7 @@ const snapshotOf = (
     restoring,
     // Leaving a chat only closes its stream (the server goes on): nothing is followed here.
     chats: NO_CHATS,
+    backgroundRuns: false,
   })
 
 /** One action of the turn in view, kept so the turn can be folded again without an old copy. */
@@ -880,7 +882,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
           ? undefined
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
       // `reset` / `loadChat` while the context was read: the words were for the chat that went.
-      if (view === views) await sendMessage(id, text, view, context)
+      // A `stop` then has given them back already: they do not go.
+      if (view === views && waiting.some((w) => w.id === id))
+        await sendMessage(id, text, view, context)
     } catch (err) {
       // No longer waiting here: the chat went, a turn took the words, or they were given back
       // already (`stop`, a lost session).
@@ -1113,6 +1117,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     followHiddenChats: () => () => {},
     stop,
     stopAll: stop,
+    stopChat: (id) => {
+      if (id === sessionId) stop()
+    },
     stopRemote: () => {},
     send,
     previewPageContext: () => pageContexts.preview(),

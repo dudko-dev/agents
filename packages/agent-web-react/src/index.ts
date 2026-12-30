@@ -14,9 +14,14 @@ export type {
 } from './hooks/use-remote-agent.js'
 export type {
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ApproveOptions,
+  ChatActivity,
+  ChatView,
+  HiddenChatFollower,
   RunGoalOptions,
+  RunRefusal,
   UseAgentOptions,
   UseAgentReturn,
 } from './hooks/use-agent.js'
@@ -293,6 +298,9 @@ export type {
   AgentChatSlots,
   AgentChatComponents,
   AgentChatClassNames,
+  AgentChatVoice,
+  AgentChatVoiceShape,
+  AgentChatVoiceParts,
 } from './components/AgentChat.js'
 export { AgentComposer } from './components/AgentComposer.js'
 export type {

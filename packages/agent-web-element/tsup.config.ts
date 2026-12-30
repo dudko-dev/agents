@@ -28,6 +28,17 @@ const require = createRequire(import.meta.url)
 // `virtual:awr-chat-css`: `@dudko.dev/agent-web-ui/styles.css` as a string. A name of its own, not
 // the `.css` path: tsup's own CSS handling takes every `.css` import (and its externals every
 // import of a dependency), and the element needs the text, not a stylesheet file beside it.
+// Without its comments and indentation: they are for whoever edits the sheet, and a text in a
+// script is not minified by anybody's bundler, so every page would load them. Kept: a comment that
+// marks a part of the sheet (`awr-skin-tokens:start`), which `src/styles.ts` looks for.
+const withoutComments = (css: string): string =>
+  css
+    .replace(
+      /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\* awr-[a-z-]+:(?:start|end) \*\/)|\/\*[\s\S]*?\*\//g,
+      (_, kept?: string) => kept ?? '',
+    )
+    .replace(/\s*\n\s*/g, '\n')
+
 const cssAsText: NonNullable<Options['esbuildPlugins']>[number] = {
   name: 'css-as-text',
   setup(build) {
@@ -42,7 +53,11 @@ const cssAsText: NonNullable<Options['esbuildPlugins']>[number] = {
           ? '@dudko.dev/agent-web-ui/pipeline.css'
           : '@dudko.dev/agent-web-ui/styles.css',
       )
-      return { contents: readFileSync(file, 'utf8'), loader: 'text', watchFiles: [file] }
+      return {
+        contents: withoutComments(readFileSync(file, 'utf8')),
+        loader: 'text',
+        watchFiles: [file],
+      }
     })
   },
 }

@@ -1,7 +1,7 @@
 import '../zod-config.ts'
 import { mimeFromPath, normalizePath } from '@dudko.dev/agent-web'
 import { z } from 'zod'
-import { EGRESS_ALLOW_MAX } from '../agent/egress.ts'
+import { CHAT_SITES_MAX, EGRESS_ALLOW_MAX } from '../agent/egress.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import { workspacePath } from '../files/names.ts'
 import { MCP_LIMITS } from '../mcp/servers.ts'
@@ -456,11 +456,24 @@ export const SettingsSchema = z.looseObject({
   // Added without a version: reading the web, and the hosts it may read; absent = the defaults.
   egress: z.boolean().optional(),
   egressAllow: z.string().max(EGRESS_ALLOW_MAX).optional(),
+  // Added without a version: which of those hosts a chat added; absent = none.
+  egressFromChat: z.array(z.string().max(253)).max(CHAT_SITES_MAX).optional(),
   // Added without a version: questions to the person (`ask_user`); absent = on.
   askUser: z.boolean().optional(),
   // Added without a version: the chat's thinking level (the composer's chip); absent = 'auto'.
   // Read through `parseSettings` (`parseChatThinking`): an unknown level is absent.
   thinking: z.string().max(16).optional(),
+  // Added without a version: the voice conversation (Settings → Voice); absent = off and its
+  // defaults. Read through `parseSettings`.
+  voiceChat: z.boolean().optional(),
+  voiceChatWay: z.string().max(16).optional(),
+  voiceChatName: z.string().max(200).optional(),
+  voiceChatSilenceMinutes: z.number().optional(),
+  voiceChatMaxMinutes: z.number().optional(),
+  voiceChatStrict: z.boolean().optional(),
+  voiceChatAutopilot: z.boolean().optional(),
+  voiceChatAutopilotSeen: z.boolean().optional(),
+  voiceChatConsent: z.array(z.string().max(64)).max(40).optional(),
 })
 
 export const modelId = label(200).min(1)

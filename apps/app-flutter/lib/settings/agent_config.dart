@@ -115,6 +115,13 @@ SettingsEffect effectOf(
   );
 }
 
+/// What the instruction says of a site off the list (`egress.ask`): the same words whatever the
+/// list holds.
+const siteAskLine =
+    'web_fetch reads the sites the user listed without asking. For another public https site '
+    'the user is asked first and may refuse: when the task needs one, call web_fetch for it '
+    'instead of giving up.';
+
 /// The agent's config: [base] (the model, the credentials, the memory, the tools - what the app
 /// owns) with everything the settings decide on top.
 AgentConfig configOf({
@@ -126,6 +133,8 @@ AgentConfig configOf({
   bool onDevice = false,
   List<Skill> userSkills = const [],
   DecisionModel? deviceDecisionModel,
+  // "Always" on a site the chat asked about, for the app to keep.
+  void Function(String host)? onAllowHost,
 }) {
   final s = settings;
   // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
@@ -159,9 +168,12 @@ AgentConfig configOf({
         : null,
     synthesize: s.fastAnswers || onDevice ? false : null,
     replan: s.fastAnswers || onDevice ? false : null,
-    // The web: one tool, `web_fetch`, under the core's egress policy - the hosts listed, or any
-    // public https host when the list is empty.
-    egress: s.egress ? EgressPolicy(allow: s.egressHosts) : null,
+    // The web: one tool, `web_fetch`, under the core's egress policy - the hosts listed, another
+    // public https site asked about in the chat; or any public https host when the list is empty
+    // (`ask` means nothing to the core then).
+    egress: s.egress
+        ? EgressPolicy(allow: s.egressHosts, ask: true, onAllowHost: onAllowHost)
+        : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
     // device: its engine writes one answer at a time.
     subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: true) : null,

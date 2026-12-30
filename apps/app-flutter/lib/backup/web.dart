@@ -25,6 +25,7 @@ import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
 import '../settings/agent_config.dart' show decisionModelId;
 import '../settings/demo_settings.dart';
+import '../settings/sites.dart' show chatSitesMax;
 import '../skills/import.dart';
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
@@ -287,6 +288,10 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
         'askUser',
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('egressAllow', (v) => str(v, egressAllowMax)) &&
+      opt(
+        'egressFromChat',
+        (v) => v is List && v.length <= chatSitesMax && v.every((h) => str(h, 253)),
+      ) &&
       opt('thinking', (v) => str(v, 16));
 }
 
@@ -400,6 +405,7 @@ Part<Map<String, Object?>> webSettings(
     if (flag(k) case final v?) out[k] = v;
   }
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
+  if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;
   if (flag('subagents') case final v?) out['helpers'] = v;
   if (flag('memory') case final v?) out['learning'] = v;
   if (text('pictures') case final v?) out['pictures'] = v;

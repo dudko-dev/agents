@@ -209,7 +209,9 @@ has (the app's Voice is not here yet):
 - **Tools**: a tab of Settings with what the assistant can do by itself, as the app's: "Reading
   sites" (`web_fetch` under the core's egress policy, from the sites on a list - a row each, a
   pasted address kept as its host name, the last row never removed - `en.wikipedia.org` and
-  `api.github.com` to start with, or "Any" public site, said with a warning); "Run JavaScript",
+  `api.github.com` to start with, or "Any" public site, said with a warning; with a list, another
+  public `https` site is asked about in the chat, in every mode, with "Once", "Always" and "No",
+  and "Always" adds the exact host to the list, marked "added from chat"); "Run JavaScript",
   "SQL tables" and "Files" (below); "Questions to you" (`ask_user`, a question with buttons) -
   each on until you switch it off: off, the assistant does not get the tool at all; "Approvals",
   the chat's own consent modes (Auto / Ask / Ask always / Read only: one setting, applied at once,

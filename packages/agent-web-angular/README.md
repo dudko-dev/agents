@@ -170,7 +170,7 @@ directive or service, or inside `runInInjectionContext(injector, …)`. Elsewher
 
 | Signal | Type | |
 | --- | --- | --- |
-| `state` | `Signal<AgentControllerSnapshot>` | Everything: the `AgentUiState` (plan, steps, tool calls, subagents, the streamed answer, `totalUsage`, `events`, `queued`, `undelivered`, `remote`, …), `isReady`, `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`. |
+| `state` | `Signal<AgentControllerSnapshot>` | Everything: the `AgentUiState` (plan, steps, tool calls, subagents, the streamed answer, `totalUsage`, `events`, `queued`, `undelivered`, `remote`, …), `isReady`, `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `chats`, `backgroundRuns`. |
 | `isReady` | `Signal<boolean>` | The agent is built and nothing runs (here, or for this conversation in another tab). |
 | `isRunning` | `Signal<boolean>` | A run goes on: this tab's, or this conversation's in another tab. |
 | `status` | `Signal<'idle' \| 'initializing' \| 'ready' \| 'running' \| 'error'>` | |
@@ -183,7 +183,9 @@ directive or service, or inside `runInInjectionContext(injector, …)`. Elsewher
 | `agent` | `Signal<Agent \| undefined>` | The built agent, once ready. |
 
 **Methods** - the controller's own functions (they keep their identity; pass them around freely):
-`run(goal, { label?, images?, files?, attachments? })`, `stop()`, `send(text)` (steer the run in
+`run(goal, { label?, images?, files?, attachments? })`, `stop()`, `stopChat(sessionId)`,
+`stopAll()`, `runRefusal(of?)`, `followHiddenChats(follower)` (the four for `backgroundRuns`,
+below), `send(text)` (steer the run in
 flight; `false` when none), `approve(id, { remember? })`, `deny(id, reason?)`,
 `answerQuestion(id, answer)` (`{ choice: [label] }`, `{ other: text }`, `{ declined: true }`),
 `setApprovalMode(mode)`, `setThinking(level)` (the next run's thinking level; `false` for a level
@@ -192,8 +194,16 @@ when the model or provider changes: nothing rebuilt, a level no longer offered b
 nothing on the server), `reset()`, `reload()`, `loadChat({ sessionId, messages?, totalUsage? })`,
 `compact()`, `stopSubagent(id)`, `forgetSkill(name)`, `sendUndelivered()`,
 `discardUndelivered()`, `sendRemote(text)`, `stopRemote()`, `approveAppToolCall(call, signal?)`,
-`sampleForApp(request, approve, signal?)`. Each is documented on `AgentControllerActions` in
+`sampleForApp(request, approve, signal?)`. Each is documented on `AgentControllerMethods` in
 [`@dudko.dev/agent-web-ui`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#controller).
+
+**Several chats at once** - with the option `backgroundRuns` (`true` or `{ maxRuns }`; off by
+default) a chat goes on answering after `loadChat` shows another. `state().chats` says what goes on
+in the others (`'working'`, `'waiting'`, `'unseen'`, `'failed'`); at most `maxRuns` (default 3)
+chats are answered at once, and `runRefusal()` says why a run would be refused: ask before you
+clear your box. `stopChat` and `stopAll` abort runs that are not on screen, and
+`followHiddenChats` hands those chats to whoever saves them (the ui package's `ChatSaver`). More:
+[Several chats at once](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#several-chats-at-once).
 
 **`controller`** - the `AgentController` underneath (`undefined` on the server), for anything the
 signals do not cover. Do not `dispose()` it yourself: the injector does.
