@@ -148,3 +148,32 @@ test('a screen reader is told of a change of state, not of a step', () => {
   )
   assert.equal(voiceTasksNews(before, further, L, new Set(['b'])), `Task b: ${V.taskStopping}`)
 })
+
+test('another request of a task that waits already is told too', () => {
+  const asks = (...of: string[]) => [
+    task('a', {
+      state: 'waiting-for-approval',
+      waiting: true,
+      approvals: of.map((id) => ({
+        id,
+        name: 'x',
+        input: {},
+        readOnly: false,
+        status: 'pending' as const,
+      })),
+    }),
+  ]
+  const before = voiceTaskPhases(asks('r1'))
+  assert.equal(voiceTasksNews(before, asks('r1'), L), '')
+  assert.equal(voiceTasksNews(before, asks('r2'), L), `Task a: ${V.taskApproval}`)
+})
+
+test('the line counts a task that needs an answer with those that need approval', () => {
+  const waits = (id: string, state: 'waiting-for-answer' | 'waiting-for-approval') =>
+    task(id, { state, waiting: true })
+  assert.equal(voiceTasksSummary([waits('a', 'waiting-for-answer')], L), V.tasksNeedYou(1))
+  assert.equal(
+    voiceTasksSummary([waits('a', 'waiting-for-answer'), waits('b', 'waiting-for-approval')], L),
+    V.tasksNeedYou(2),
+  )
+})

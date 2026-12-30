@@ -521,7 +521,7 @@ const voice = useVoiceChat({
   state: voiceViewStateOf(snapshot, { elapsedSeconds, heard, said, level, autopilot }),
   onStart: ({ way, autopilot }) => store.start(way, autopilot), // inside the tap
   onEnd: () => store.stop(),
-  onAnswer: (id, decision) => approvals.answer(id, decision),
+  onAnswer: (id, decision) => (decision === 'allow' ? chat.approve(id) : chat.deny(id)),
   onAutopilotOff: () => store.setAutopilot(false),
   ways: [{ id: 'live', title: 'Gemini Live', price: '≈ $0.02 / min' }],
   limits: { silenceMinutes: 3, maxMinutes: 30 },
@@ -535,7 +535,7 @@ const voice = useVoiceChat({
 | --- | --- |
 | `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`) |
 | `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
-| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval |
+| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval, answered through the chat (`chat.approve(id)` / `chat.deny(id)`): that also answers one of a task the voice is not asking about |
 | `onMute`, `onAutopilotOff` | Without them there is no such control |
 | `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
 | `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
@@ -543,7 +543,7 @@ const voice = useVoiceChat({
 | `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
 | `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
-| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
+| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat. For the background tasks it does so by itself (below) |
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
 | `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
 | `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
@@ -566,13 +566,16 @@ finished task with `trouble` is "Done with problems".
 - A request that the conversation asks about has one card, the voice view's, which names its task
   (by `approval.taskId`, else by the request's id). One that waits without being asked about aloud
   has a card in its row on the voice screen; beside the transcript it is the chat's own card.
+- What a row cannot show brings the chat with its own card into view, and the voice screen comes
+  back once it is answered: a task's question, a request about a site, a skill, an app or a change
+  of the app, and one whose card does not fit whole (a low screen).
 - After the conversation the list stays, says that the tasks go on, and Stop works. When all are
   over a button puts it away.
 - A screen reader is told a change of state, not each step.
 
 `<VoiceTasks tasks onStop>` is the same list for a `renderTasks` or a layout of your own:
 `compact` (the one line), `ended`, `onAnswer` (draw a request's card in its row), `asking` (the
-request shown elsewhere), `onDismiss`, `stopping`, `announce`.
+request shown elsewhere), `onNoRoom` (a card higher than the box the list scrolls in), `onDismiss`, `stopping`, `announce`.
 
 The assistant is named by the state and before the words it says (`state.assistantName`, else the
 `voice.assistantName` label), so the person knows what to call it.
