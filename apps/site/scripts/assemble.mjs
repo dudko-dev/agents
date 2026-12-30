@@ -90,7 +90,9 @@ if (/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/i.test(studio
 // scripts/flutter-app.mjs made for that address (`--base-href /app-flutter/`, the engine served
 // from the page's own canvaskit/ and not from a CDN). A public page like the demo: in the sitemap,
 // indexable. Flutter's files carry no hash in their names, so nothing of it is cached as immutable
-// (public/_headers). Not copied: the engine's `.symbols` (debug symbol tables, ~10 MB nobody loads).
+// (public/_headers). Not copied: the engine's `.symbols` (debug symbol tables, ~10 MB nobody loads),
+// and its two experimental renderers (canvaskit/webparagraph/, canvaskit/wimp.*: ~7 MB), which
+// Flutter's loader takes only when the page asks for them (checked below: it does not).
 const flutterBuilt = resolve(here, '../../app-flutter/build/site')
 const FLUTTER_BASE = '/app-flutter/'
 for (const file of [
@@ -114,7 +116,10 @@ const flutterTarget = resolve(dist, 'app-flutter')
 rmSync(flutterTarget, { recursive: true, force: true })
 cpSync(flutterBuilt, flutterTarget, {
   recursive: true,
-  filter: (source) => !/\.symbols$|\.js\.map$|(^|[\\/])\.last_build_id$/.test(source),
+  filter: (source) =>
+    !/\.symbols$|\.js\.map$|(^|[\\/])\.last_build_id$|[\\/]canvaskit[\\/](webparagraph$|wimp\.)/.test(
+      source,
+    ),
 })
 const flutterPage = readFileSync(resolve(flutterTarget, 'index.html'), 'utf8')
 if (!flutterPage.includes(`<base href="${FLUTTER_BASE}">`)) {
@@ -140,6 +145,10 @@ const flutterBootstrap = readFileSync(resolve(flutterTarget, 'flutter_bootstrap.
 const flutterLoads = flutterBootstrap.match(/_flutter\.loader\.load\([^)]*\)/g) ?? []
 if (flutterLoads.join() !== '_flutter.loader.load()') {
   throw new Error('the Flutter app must not register a service worker (web/flutter_bootstrap.js)')
+}
+// ...nor a renderer this copy leaves out.
+if (/["']?(?:enableWimp|preferWebParagraph)["']?\s*:/.test(flutterBootstrap)) {
+  throw new Error('the Flutter app asks for an experimental renderer, which is not copied')
 }
 // The engine comes from the page's own directory: no request to gstatic.com.
 if (!/"useLocalCanvasKit"\s*:\s*true/.test(flutterBootstrap)) {

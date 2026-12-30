@@ -598,14 +598,12 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   frozen between the core's `track.end` and its save, saving after the other tab saved the next
   turn, keeps its turn before that one (a stored message without a time is never passed; only
   inserts). A relayed turn is never saved from the following tab and never instantiates an MCP
-  app; a turn of the tab's own is saved even when a followed run's end reached it before its save
-  (`ownUnsaved`, in `useChatHistory`'s save), and a re-read (another tab's save notice, the stale
-  read at a followed run's end) never replaces such a turn: it is saved (merged) first (`reread`).
-  The hook's reads and saves go one at a time (`serially`) and look at the view when their turn
-  comes; none saves a whole turn while its run goes on - until this window's answer is in
-  (`answeredHere`: saved then, not at the run's end, which may be far off behind the memory and a
-  compaction) - or while a loaded record has not rendered yet (`loadingRef`: what shows until then
-  is what it replaces). `tests/chat-history.test.ts` places
+  app. The hook writes nothing itself: the ui package's `ChatSaver` is the one writer (when and
+  how: that package's `CLAUDE.md`), and `useChatHistory` hands it the view after every change
+  (`saver.update`), with `newChat` / `select` / `remove` calling `leave` / `open` / `forget`. A
+  re-read (another tab's save notice, the stale read at a followed run's end) goes through the saver
+  too (`reread`), and while a loaded record has not rendered yet nothing is written
+  (the saver's `handingOver`): what shows until then is what it replaces. `tests/chat-history.test.ts` places
   each window frame by frame - the hook rendered under `tests/helpers/render-hook.ts` (React's own
   `scheduler/unstable_mock` in `require.cache`: `commit()` stops before the effects, `flush()` runs
   them; no DOM, no new dependency - import it FIRST), the other tab's notice on mocked
