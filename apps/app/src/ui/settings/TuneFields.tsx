@@ -76,6 +76,8 @@ export const TuneNumber = ({
           autoComplete="off"
           placeholder={t('tune.optAuto')}
           value={text}
+          // Saved in place: what is stored is no longer unsaved (`state/reload-safety.ts`).
+          data-saved={value ?? ''}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-auto`}
           onChange={(e) => setText(e.target.value)}

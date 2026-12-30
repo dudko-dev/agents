@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while
+  it records.
 - `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
   run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
   end, however it ended, before a follow-up begins.
