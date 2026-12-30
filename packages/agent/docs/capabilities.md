@@ -1255,7 +1255,8 @@ message waits for the next boundary and is then shown to the model:
 | --- | --- | --- |
 | during a step, while tools are being called | to the executor on its **next round** of that step, as a user turn after the tool results | `round` |
 | between steps | to the **replanner**, and to every later step | `step` |
-| after the last step, before the answer is written | to the synthesizer | `final` |
+| after the last step, before the answer is written | to the synthesizer; without one (`synthesize: false`, the steps' own words are the answer) it is in `result.undelivered` | `final` |
+| while a graph runs (the Orchestrator mode) | to the **graph editor**, at the end of the wave - `message.delivered` once its decision about it is on record | `step` |
 | while the answer is being written, or after the run ended | to **nobody** - it comes back in `result.undelivered` | - |
 
 - **A message always makes the replanner look at the plan again**, at the end of the step it was
@@ -1276,11 +1277,24 @@ message waits for the next boundary and is then shown to the model:
   `control.pending()` - it keeps reporting what the run never delivered until the control serves
   another run (which then starts clean).
 - In the [Orchestrator mode](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) a message waits
-  for the end of the wave, where the graph editor weighs it (`reviseOn`). With
+  for the end of the wave, where the graph editor weighs it (`reviseOn`). **Decided first, then
+  delivered**: it stays queued until the editor's decision (keep, edit, finish, a refused edit) is on
+  record - the decision and the wave that is over, the snapshot, then `message.delivered`. A run
+  stopped before that (its call not answered, its edit still waiting for the approval) hands the
+  message back, and a resume that is given it asks the editor at that same boundary; a stop never
+  waits for the snapshot's write. A call that fails decided nothing: the next wave's end asks again,
+  until the editor failed twice in a row: then a message alone does not make it asked any more (a call
+  made for another reason still carries it, and one that succeeds starts the count again). With
+  `'message'` out of `reviseOn`, or no edits left, the message waits for the answer (`at: 'final'`);
+  when no answer is written (`synthesize: false`) it is `undelivered`. A checkpoint of a graph at work
+  keeps the messages still waiting (the last of `userUpdates`, marked in `orchestrator.queued`): a run
+  resumed after a crash puts them back in its queue, before what you send to it (`message.queued` is
+  said again), so do not send them again. With
   `orchestrator.steerNodes: true` (**off** by default) it also reaches the **nodes at work**, each at
   its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside
-  `subagent.event`), so a correction does not wait for a wave to end. The wave's boundary is
-  unchanged: the run's own `message.delivered` comes there, and the graph editor weighs the message.
+  `subagent.event`), so a correction does not wait for a wave to end. The message is then taken when
+  the wave ends, not when the editor decided: the run's own `message.delivered` comes there,
+  before the graph editor is asked, and the editor weighs the message.
   A node past its last tool round, or a subagent worker, does not see it. Because several nodes read
   one message, they are told to apply only what changes their own task and to start no new work for
   it; the graph editor is told which nodes read it, which tools that change something each of them
@@ -2414,7 +2428,9 @@ const agent = await createAgent({
   the last answers of nodes that ran), `set_visits` (≤ the cap). An edit is checked like a planned
   graph (`applyGraphEdit`: the same catalogue and narrowing, at most `maxTotalNodes` nodes, a last
   node, loops with a way out, no secret) and refused with its issues otherwise - the editor is told
-  them next time. At most `maxEdits` (8) applied edits per run. An editor that fails is "keep".
+  them next time. At most `maxEdits` (8) applied edits per run. An editor that fails is "keep" - but
+  not for a message of the person: it stays queued
+  ([steering](#steering-a-run-that-is-already-going)).
 - **Risky edits are asked.** An edit that WIDENS what the run does (a node gets a tool that writes
   or reads the open web, a subagent worker, every tool by default, more visits; a node that writes
   runs again) or comes after a visit that read untrusted input (`web_fetch`, `web_search`, a remote
