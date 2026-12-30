@@ -423,16 +423,6 @@ export interface AgentControllerActions {
    */
   approveAppToolCall: (call: AppToolCall, signal?: AbortSignal) => Promise<void>
   /**
-   * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
-   * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
-   * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
-   * server's, an older core).
-   */
-  decide: (
-    question: IClosedQuestion,
-    how?: { signal?: AbortSignal; timeoutMs?: number },
-  ) => Promise<string | undefined>
-  /**
    * Answer a completion an MCP App asks for (its `sampling/createMessage`) with the agent's model:
    * the core's `Agent.sampleForApp` - checked, rate-limited per app, put to `approve` (shown
    * exactly what the model gets), then sent with no tools and none of the conversation. The
@@ -515,6 +505,16 @@ export interface AgentController extends AgentControllerActions {
    * message is of (default: the one shown).
    */
   showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
+  /**
+   * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
+   * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
+   * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
+   * server's, an older core).
+   */
+  decide: (
+    question: IClosedQuestion,
+    how?: { signal?: AbortSignal; timeoutMs?: number },
+  ) => Promise<string | undefined>
   /** The built agent, once ready (`undefined` while building, after a failure or `dispose`). */
   readonly agent: Agent | undefined
   /** Whether `dispose` was called. */
