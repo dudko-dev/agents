@@ -89,6 +89,10 @@ export interface VoiceTransportHandlers {
   onUtteranceStart(utterance: { id: string; source: VoiceSource; agoMs: number }): void
   /** They stopped; the words are being recognized. */
   onUtteranceEnd(id: string): void
+  /** Their words so far, where the transport has them before they end. Shown, never acted on. */
+  onPartialTranscript?(id: string, text: string): void
+  /** The text of a turn so far, as it is written. */
+  onTurnText?(id: string, text: string): void
   /**
    * What they said; '' when nothing was (a noise, a failed recognition). `incomplete`: words may
    * be missing, at either end - the recording began after the speech did, the recognition failed,

@@ -493,10 +493,16 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       return turn
     }
     /** From here on it is the session's. */
+    /** The words of a turn the session knows of, as far as they have come. */
+    const showWords = (turn: Turn) => {
+      if (turn.told && !turn.over && turn.words.length)
+        handlers.onTurnText?.(turn.id, turn.words.map((w) => w.text).join(''))
+    }
     const tell = (turn: Turn) => {
       turn.told = true
       turns.push(turn)
       handlers.onTurnStart(turn.id)
+      showWords(turn)
       if (turn.noCalls) refuseHeld(turn)
       for (const call of turn.calls.splice(0)) if (!turn.over) callFunction(call)
       if (turn.clip.complete && turn.clip.samples === 0) endTurn(turn, turn.cut)
@@ -861,6 +867,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       const u = utterance
       if (!u) return
       u.text += text
+      handlers.onPartialTranscript?.(u.id, u.text.trim())
       // Its sound is long over.
       if (u.late) u.ended = true
       if (u.ended) waitForWords(u)
@@ -1032,7 +1039,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (content?.outputTranscription?.text) {
         const turn = speech()
         turn.words.push({ text: content.outputTranscription.text, at: turn.clip.samples })
-        tellOwn(turn)
+        if (turn.told) showWords(turn)
+        else tellOwn(turn)
       }
       for (const { inlineData } of content?.modelTurn?.parts ?? [])
         if (inlineData?.data && !closed) {
