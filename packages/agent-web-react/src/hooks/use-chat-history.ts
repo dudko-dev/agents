@@ -22,7 +22,7 @@ import {
   type ChatSearchProvider,
 } from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from './use-agent.js'
-import { unsavedChatsOf, type UnsavedChat } from '../unsaved-chats.js'
+import { unsavedChatsOf, within, type UnsavedChat } from '../unsaved-chats.js'
 
 export type { UnsavedChat }
 
@@ -440,7 +440,13 @@ export const useChatHistory = (
           await saver.serially(async () => {
             const held = kept.get(id)
             if (held) return begun() ? undefined : saver.showHeld(held)
-            const record = await store.get(id).catch(() => undefined)
+            // A store that does not answer holds up no save: the chat begun stays the open one.
+            let read: { record?: Awaited<ReturnType<typeof store.get>> } = {}
+            await within(
+              store.get(id).then((record) => (read = { record })),
+              WAIT_MS,
+            )
+            const { record } = read
             // Read while a message was sent: kept, not replaced.
             if (record && !begun()) saver.show(record, record.mark)
           })

@@ -237,7 +237,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `this.current` / `this.kept` at a turn). A write is waited for `WAIT_MS` (4 s), then told and held
   and the chat's turn goes on; `Writing.newer` is how a late one learns that it was overtaken
   (skipped before it is made, followed by the newer one - `writeAgain` - once it has landed). What
-  is kept of a deleted chat holds its messages weakly. Guards against losing or bringing back chats -
+  is kept of a deleted chat holds its messages weakly. Nothing asked of a store or of the host's list
+  inside a turn is awaited without that limit (`answerWithin`, `within`): one answer that never comes
+  would leave every later message unsaved. A chat left while it is answered has no later save, so a
+  draft of it that fails is told and held like any write. Each store used keeps its own bases. Guards against losing or bringing back chats -
   `forget`, `freeze`, the retries -: `tests/chat-saver.test.ts`, each mutation-checked, and the React package's
   `tests/chat-history*.test.ts`. A change to what it does is made in the Flutter port
   (`lib/src/store/chat_saver.dart`) too.

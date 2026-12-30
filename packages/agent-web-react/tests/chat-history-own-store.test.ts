@@ -232,3 +232,36 @@ test('own store: the mark of what was read or saved comes back with the next sav
   assert.equal(merged.given, third.answered)
   assert.equal((await turn()).given, merged.answered)
 })
+
+test('own store: the latest chat it does not hand over holds up no save of the one begun', async (t) => {
+  const own = new OwnStore()
+  own.chats.set('old', {
+    id: 'old',
+    title: 'older',
+    createdAt: 1,
+    updatedAt: 10,
+    messages: [msg('o0', 'user', 'older'), msg('o1', 'assistant', 'reply')],
+  })
+  const read = own.get.bind(own)
+  own.get = async (id) => (id === 'old' ? new Promise(() => {}) : read(id))
+  const a = renderHook(() => {
+    const agent = useFakeAgent()
+    const history = useChatHistory(agent, { store: own })
+    return { agent, history }
+  })
+  t.after(() => a.unmount())
+  await a.settle(() => a.result.current.agent.sessionId !== 'none', 'a chat begun')
+  const id = a.result.current.agent.sessionId
+  a.result.current.agent.dispatch([
+    { type: 'status', status: 'running' },
+    ...run('first job', 'First.', 'r1', 100),
+    { type: 'status', status: 'ready' },
+  ])
+  await a.settle(() => own.chats.has(id), 'the turn saved')
+  assert.deepEqual(
+    own.chats.get(id)?.messages.map((m) => m.content),
+    ['first job', 'First.'],
+  )
+  await a.settle(() => !a.result.current.history.loading, 'the hook ready')
+  assert.equal(a.result.current.agent.sessionId, id)
+})
