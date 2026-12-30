@@ -3,7 +3,6 @@
 // words; the limits refuse; a deleted chat stays deleted; the chats answered unseen reach the saver.
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { test, type TestContext } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
@@ -22,13 +21,8 @@ import {
   type RunRefusal,
 } from '../dist/controller.js'
 import { ChatHistoryStore, ChatSaver, type ChatView } from '../dist/index.js'
+import { inTab, installFakeLocks } from '../../agent-web/tests/helpers/tabs.ts'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './helpers/scripted-model.ts'
-
-// Two "tabs" in one process: the core's test seam names the tab a caller is in.
-const als = new AsyncLocalStorage<string>()
-;(globalThis as Record<symbol, unknown>)[Symbol.for('@dudko.dev/agent-web:tab-test')] = () =>
-  als.getStore()
-const inTab = <T>(name: string, fn: () => T): T => als.run(name, fn)
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -1448,6 +1442,8 @@ test('without backgroundRuns a follower is told of nothing', async (t) => {
 })
 
 test('a run that waits for another tab goes on while its chat is not shown', async (t) => {
+  // Node 22 has no Web Locks, and Node 24's would be shared by both "tabs".
+  const locks = installFakeLocks()
   const dbName = `lanes-tabs-${process.pid}`
   const mine = notes()
   const theirs = notes()
@@ -1455,7 +1451,7 @@ test('a run that waits for another tab goes on while its chat is not shown', asy
     config(tagged().model, note, { memory: new IndexedDBStore({ dbName }) })
   const other = inTab('B', () => createAgentController(built(theirs)))
   const c = inTab('A', () => createAgentController(built(mine), { backgroundRuns: true }))
-  t.after(() => [other.dispose(), c.dispose()])
+  t.after(() => [other.dispose(), c.dispose(), locks.restore()])
   await Promise.all([ready(other), ready(c)])
   theirs.hold('x')
   mine.hold('x')
