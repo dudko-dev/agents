@@ -309,7 +309,8 @@ behind every decision.
   a call is not a token) and `decisionModelFromAiSdk` (the AI SDK's experimental
   `experimental_decide`). Imports only `ai`; a COPY of the server's `src/decision.ts`, byte for
   byte - change both (the server's `tests/decision.test.ts` compares them and tests the guard case
-  by case). `src/decision-provider.ts` is this package's own: a spec of a hosted decision API a
+  by case); what only the web adds to its adapter (the run of a question) is `src/decision-run.ts`.
+  `src/decision-provider.ts` is this package's own: a spec of a hosted decision API a
   page can call (`google`, `openai`, `openrouter`, `openai-compatible`: CORS decides, see
   docs/capabilities.md; `openai-compatible` is `src/decision-logprobs.ts`, a byte-for-byte copy of the
   Node sibling's - a server of the user's read through token logprobs; `tests/decision-providers.test.ts`), the key from the

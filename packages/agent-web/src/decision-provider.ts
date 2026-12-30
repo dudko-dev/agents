@@ -1,5 +1,6 @@
 import type { Experimental_DecisionModel } from 'ai'
-import { decisionModelFromAiSdk, type IDecisionModel } from './decision.js'
+import type { IDecisionModel } from './decision.js'
+import { decisionModelFromAiSdk } from './decision-run.js'
 import { logprobsDecisionModel } from './decision-logprobs.js'
 import type { CredentialStore } from './secrets/store.js'
 import { createGuardedFetch, type IEgressPolicy } from './tools/egress.js'

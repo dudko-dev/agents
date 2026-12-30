@@ -1,5 +1,4 @@
 import { experimental_decide, type Experimental_DecisionModel } from 'ai'
-import { modelRunContextOf, runSdkDecisionModel } from './model-run.js'
 
 // `config.decisionModel`: a small, fast model that does not write text - it answers a closed
 // question with one of the options and a probability (TypeSafe's Jev, Google's Gemini Decision 1,
@@ -322,7 +321,7 @@ export const decisionModelFromAiSdk = (
     name: options.name ?? described,
     decide: async (question, call) => {
       const result = await experimental_decide({
-        model: runSdkDecisionModel(model, modelRunContextOf(call)),
+        model,
         // The API refuses an empty state (Google's answers 400 "Missing text in content"), and a
         // question asked without a context is its own subject.
         state: question.context?.trim() ? question.context : question.prompt,

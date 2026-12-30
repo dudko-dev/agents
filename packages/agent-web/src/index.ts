@@ -429,10 +429,10 @@ export type {
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the guarded fetch).
 export {
   askDecisionModel,
-  decisionModelFromAiSdk,
   DEFAULT_DECISION_CONFIDENCE_THRESHOLD,
   DEFAULT_DECISION_TIMEOUT_MS,
 } from './decision.js'
+export { decisionModelFromAiSdk } from './decision-run.js'
 export type {
   DecisionFallbackReason,
   DecisionPoint,
