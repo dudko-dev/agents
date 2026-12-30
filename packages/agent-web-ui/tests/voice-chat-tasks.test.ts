@@ -1232,15 +1232,155 @@ test('guard: a no to the budget holds, and it is asked again only for the next t
     'budget',
   )
   assert.equal(c.chat.getSnapshot().pendingQuestions.length, 1)
-  // The end of the conversation takes it away; the next one has a budget of its own.
+  end(c, h)
+})
+
+test('guard: a question about the budget left open is not answered by End and Start', async () => {
+  const { c, h, question } = await spent()
+  const again = async () => {
+    h.voice.stop()
+    await turn()
+    assert.equal(c.chat.getSnapshot().pendingQuestions.length, 0, 'taken away')
+    await h.start()
+    await h.says('mail Bob')
+    return h.call(`c${(calls += 1)}`, 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  }
+  let calls = 1
+  assert.equal(question.id, c.chat.getSnapshot().pendingQuestions[0].id)
+  assert.equal((await again()).error, 'budget')
+  // The new conversation asks again, for the order it could not take.
+  const [asked] = c.chat.getSnapshot().pendingQuestions
+  assert.equal(asked.question, question.question)
+  // Answered, and nothing goes: the next conversation has a budget of its own.
+  c.chat.answerQuestion(asked.id, { choice: ['No'] })
+  await h.flush()
+  assert.equal((await again()).ok, true)
+  end(c, h)
+})
+
+/** Two tasks that one budget cut short: "Prices" is over, "Trains" still writes its answer. */
+const bothCut = async (own: Partial<VoiceChatOptions> = {}) => {
+  const c = await taskChat()
+  const model = c.chat.taskHost!.current()!.agent.models.executor as unknown as Record<
+    'doGenerate' | 'doStream',
+    (options: { prompt: unknown }) => Promise<unknown>
+  >
+  const gate = () => {
+    let open = () => {}
+    const wait = new Promise<void>((resolve) => (open = resolve))
+    return { wait, open }
+  }
+  const [plans, answer] = [gate(), gate()]
+  let [planning, closing] = [0, 0]
+  for (const call of ['doGenerate', 'doStream'] as const) {
+    const real = model[call].bind(model)
+    model[call] = async (options) => {
+      const prompt = JSON.stringify(options.prompt)
+      if (/\bPLANNER/.test(prompt)) {
+        planning += 1
+        await plans.wait
+      }
+      if (/SYNTHESIZER/.test(prompt) && (closing += 1) === 2) await answer.wait
+      return real(options)
+    }
+  }
+  const h = await liveTasks(c, { tasks: { limits: { maxTotalTokens: 30 } }, ...own })
+  await h.says('look trains up and look prices up')
+  await h.call('c1', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  await h.call('c2', 'task_start', { title: 'Trains', instructions: 'look trains up' })
+  await h.answers('On it.')
+  await until(() => planning === 2, 'both under way')
+  plans.open()
+  await until(() => closing === 2, 'both cut')
+  await h.until(() => c.chat.getSnapshot().pendingQuestions.length > 0, 'the question')
+  const goes = () =>
+    h.voice.getSnapshot().tasks.filter((t) => t.state !== 'done' && t.state !== 'failed').length
+  assert.equal(goes(), 1)
+  const order = async (id: string) => {
+    await h.says('look flights up')
+    return h.call(id, 'task_start', { title: 'Flights', instructions: 'look flights up' })
+  }
+  return {
+    c,
+    h,
+    order,
+    questions: () => c.chat.getSnapshot().pendingQuestions,
+    /** The second one is over too. */
+    async last() {
+      const before = goes()
+      answer.open()
+      await h.until(() => goes() === before - 1, 'the end of the other')
+      await h.quiet(4000)
+    },
+  }
+}
+
+test('guard: a yes to another budget holds when a task cut by the one before ends after it', async () => {
+  const { c, h, order, questions, last } = await bothCut()
+  c.chat.answerQuestion(questions()[0].id, { choice: ['Yes'] })
+  await h.flush()
+  await last()
+  assert.deepEqual(questions(), [], 'asked once')
+  assert.equal((await order('c3')).ok, true)
+  end(c, h)
+})
+
+test('guard: nor across End and Start: the question left open is asked once more, and one yes is enough', async () => {
+  const { c, h, order, questions, last } = await bothCut()
   h.voice.stop()
   await turn()
-  assert.equal(c.chat.getSnapshot().pendingQuestions.length, 0)
   await h.start()
-  await h.says('mail Bob')
-  const started = await h.call('c3', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
-  assert.equal(started.ok, true)
+  assert.equal((await order('c3')).error, 'budget', 'no yes was given')
+  assert.equal(questions().length, 1)
+  c.chat.answerQuestion(questions()[0].id, { choice: ['Yes'] })
+  await h.flush()
+  await last()
+  assert.deepEqual(questions(), [])
+  assert.equal((await order('c4')).ok, true)
   end(c, h)
+})
+
+test('guard: no new budget by End and Start while a task of the one before goes, also after a no', async () => {
+  const { c, h, order, questions, last } = await bothCut()
+  c.chat.answerQuestion(questions()[0].id, { choice: ['No'] })
+  await h.flush()
+  h.voice.stop()
+  await turn()
+  await h.start()
+  assert.equal((await order('c3')).error, 'budget')
+  c.chat.answerQuestion(questions()[0].id, { choice: ['No'] })
+  await last()
+  assert.deepEqual(questions(), [])
+  // Nothing goes any more, and it was answered.
+  h.voice.stop()
+  await turn()
+  await h.start()
+  assert.equal((await order('c4')).ok, true)
+  end(c, h)
+})
+
+test('guard: tasks that go on count in the budget of the next conversation, a retry’s too', async () => {
+  const c = await taskChat()
+  const { core, agent } = c.chat.taskHost!.current()!
+  const board = core.createTaskBoard({ agent, limits: { maxTotalTokens: 1000 } })
+  c.hold('prices')
+  const h = await liveTasks(c, { tasks: { board } })
+  await h.says('look prices up')
+  await h.call('c1', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  await h.until(() => board.usage.totalTokens > 0, 'the plan')
+  const used = board.usage.totalTokens
+  // The app's retry after an error: another conversation on the same board.
+  h.voice.dispose()
+  const next = await liveTasks(c, { tasks: { board } })
+  assert.equal(board.usage.totalTokens, used)
+  c.release('prices')
+  await next.until(() => board.list().every((t) => t.state === 'done'), 'the end')
+  next.voice.stop()
+  await turn()
+  assert.ok(board.usage.totalTokens > used)
+  await next.start()
+  assert.equal(board.usage.totalTokens, 0, 'nothing goes: a budget of its own')
+  end(c, next)
 })
 
 test('guard: a change of the app is always asked in a task, never announced, on autopilot too', async () => {

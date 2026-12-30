@@ -2584,7 +2584,9 @@ them, or tell the person.
 tool-calling round, by the task's helpers and graph nodes too, with what the other tasks have in
 flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
 writes its answer from what was done; a task still waiting becomes `failed` without starting.
-`board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
+`board.usage` is what was spent, `board.resetUsage()` starts the count anew, and
+`board.setLimits(limits)` gives another budget to the tasks that go too (`undefined`: none); what is
+spent already counts against it. Like every cap it is
 soft: calls already sent may take it past the number.
 
 **Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once: no

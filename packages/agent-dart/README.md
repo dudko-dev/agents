@@ -545,7 +545,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20: `start` throws
   beyond), `keepFinished` (20 results), `limits: TaskBoardLimits(...)` (one token budget for all
   tasks together, on top of each run's own: `budget.exceeded` with `scope: 'tasks'`, then the answer
-  from what was done; `usage`, `resetUsage()`). Nothing exists until a board is made. The summary
+  from what was done; `usage`, `resetUsage()`, `setLimits()` for the tasks that go too). Nothing exists until a board is made. The summary
   may be given to a model that talks to the person: it holds counts, the step titles of the run's
   FIRST plan (one cleaned line, 80 characters) and names from the agent's own catalogue (an MCP tool
   by its server's label) - never a tool's result, a question, an error or a later plan's words.

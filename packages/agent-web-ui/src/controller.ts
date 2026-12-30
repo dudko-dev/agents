@@ -257,6 +257,13 @@ export interface ChatTaskHost {
    * opened again.
    */
   keep: (sessionId: string) => () => void
+  /** The chats a task goes in now. */
+  chats: () => string[]
+  /**
+   * That chat was deleted by somebody else (another tab): its tasks end and nothing of them is
+   * kept, as after `forgetSession`. Its own run is not touched.
+   */
+  deleted: (sessionId: string) => void
   /** What a run that is not the chat's spent, counted in that chat's `totalUsage`. */
   spent: (sessionId: string, usage: IUsage) => void
   /** The host's own question, in `pendingQuestions` until it is answered or `signal` aborts. */
@@ -1928,6 +1935,10 @@ export const createAgentController = (
           letLaneGo(session)
         })
       }
+    },
+    chats: () => [...working.keys()],
+    deleted: (session) => {
+      if (!disposed) clearedNow(session)
     },
     spent: (session, usage) =>
       landIn(session, {

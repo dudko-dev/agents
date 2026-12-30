@@ -537,6 +537,20 @@ export const useChatHistory = (
     // a draft only moves its line, until the list is read again.
     const drafted = new Set<string>()
     const read = new Set<string>()
+    // Chats another tab deleted, one by one or all: their background tasks end, as with a delete
+    // here.
+    const deleted = new Set<string>()
+    let cleared = false
+    const endTasks = async (gone: string[], every: boolean) => {
+      const tasks = agentRef.current.agentController?.taskHost
+      for (const id of tasks?.chats() ?? []) {
+        // (Of all the chats: one that is not saved yet is not a deleted one.)
+        if (!gone.includes(id) && !(every && saver.storedIn(id) === store)) continue
+        // Put back since, or nobody can say: they go on.
+        const found = await store.get(id).catch(() => true)
+        if (!found && active) tasks!.deleted(id)
+      }
+    }
     let active = true
     const moveUp = async (id: string) => {
       const line = read.has(id) ? chatsRef.current.find((c) => c.id === id) : undefined
@@ -576,6 +590,8 @@ export const useChatHistory = (
         }
         if (change.kind !== 'chats') return false
         if (change.op === 'put' && change.key !== undefined) keptRef.current.restored(change.key)
+        if (change.op === 'delete' && change.key !== undefined) deleted.add(change.key)
+        if (change.op === 'clear') cleared = true
         if (change.op === 'put' && change.key === agentRef.current.sessionId) openSaved = change.key
         if (change.op !== 'clear' && change.key !== undefined && keepsLines(store)) {
           named.add(change.key)
@@ -587,6 +603,9 @@ export const useChatHistory = (
         drafted.clear()
         const lines = [...named]
         named.clear()
+        if (cleared || deleted.size > 0) void endTasks([...deleted], cleared)
+        deleted.clear()
+        cleared = false
         if (all) {
           all = false
           read.clear()

@@ -160,6 +160,12 @@ export interface TaskBoard {
   readonly usage: IUsage
   /** Start the shared budget anew: what is spent already no longer counts against `limits`. */
   resetUsage(): void
+  /**
+   * Another shared budget (`TaskBoardOptions.limits`) from now on, for the tasks going too; none
+   * when undefined. What is spent already counts against it. Throws on a limit that is no whole
+   * number, and nothing changes then.
+   */
+  setLimits(limits: TaskBoardLimits | undefined): void
 }
 
 const TITLE_CHARS = 120
@@ -212,6 +218,15 @@ const newTaskId = (): string =>
   globalThis.crypto?.randomUUID?.() ??
   `task-${Date.now().toString(36)}-${(seq += 1)}-${Math.random().toString(36).slice(2, 10)}`
 
+/** A copy that was checked: a limit that is no number would be no limit. */
+const limitsOf = (given: TaskBoardLimits | undefined): TaskBoardLimits | undefined => {
+  if (!given) return undefined
+  for (const name of LIMIT_NAMES) {
+    if (given[name] !== undefined) whole(given[name], 0, 1, `limits.${name}`)
+  }
+  return { ...given }
+}
+
 /** Make a task board: see `TaskBoard`. */
 export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   const maxConcurrent = whole(
@@ -222,10 +237,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   )
   const maxQueued = whole(options.maxQueued, DEFAULT_MAX_QUEUED_TASKS, 0, 'maxQueued')
   const keepFinished = whole(options.keepFinished, DEFAULT_KEEP_FINISHED_TASKS, 0, 'keepFinished')
-  const limits = options.limits ? { ...options.limits } : undefined
-  for (const name of LIMIT_NAMES) {
-    if (limits?.[name] !== undefined) whole(limits[name], 0, 1, `limits.${name}`)
-  }
+  let limits = limitsOf(options.limits)
 
   const tasks = new Map<string, Task>()
   const queue: Task[] = []
@@ -435,7 +447,8 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         settle,
       }
       const port = portOf(t.control)
-      if (port && limits) port.budget = budgetOf(t)
+      // Also with no limits: they may be set while it goes.
+      if (port) port.budget = budgetOf(t)
       tasks.set(t.id, t)
       queue.push(t)
       const signal = runOptions.signal
@@ -490,6 +503,9 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     },
     resetUsage: () => {
       spent = emptyUsage()
+    },
+    setLimits: (given) => {
+      limits = limitsOf(given)
     },
   }
 }

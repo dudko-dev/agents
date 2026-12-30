@@ -27,7 +27,7 @@ import {
   restartKept,
   watchKeeping,
 } from '../state/other-tabs.ts'
-import { voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
+import { setVoiceTaskBudget, voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
@@ -282,6 +282,10 @@ export default function ChatRoute(props: {
     [agent.isRunning, talking, working, onRunning],
   )
   useEffect(() => () => onRunning(false), [onRunning])
+  const taskTokens = props.talk?.taskTokens
+  useEffect(() => {
+    if (taskTokens !== undefined) setVoiceTaskBudget(taskTokens)
+  }, [taskTokens])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
   // backup, or this one wipes): a write of what this tab read before would bring it back - and the

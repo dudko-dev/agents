@@ -930,11 +930,15 @@ voice.getSnapshot().tasks
   from (its run has a session of its own), and `said()` what the person said for THIS task: its own
   part of the order and their corrections of it. Never the goal, which quotes the other tasks'
   parts and the exchange. A tool that checks the person's words checks these.
-- **One budget for all** is the board's `limits` (`{ maxTotalTokens: 1_000_000 }`). It begins anew
-  with each conversation. When it is used up the tasks that go end early, and the person is asked
-  once, aloud and as a card (`words.budgetUsedUp`, `budgetMore`, `budgetEnough`), whether to go on:
-  a yes gives the same budget again, and until then `task_start` is refused. What was cut short is
-  not started again by itself. A limit in `runOptions` is for one task, and asks nothing.
+- **One budget for all** is the board's `limits` (`{ maxTotalTokens: 1_000_000 }`). When it is used
+  up the tasks that go end early, and the person is asked once, aloud and as a card
+  (`words.budgetUsedUp`, `budgetMore`, `budgetEnough`), whether to go on: a yes gives the same
+  budget again, and until then `task_start` is refused. What was cut short is not started again by
+  itself. A new conversation, or a retry after an error, begins with a new budget too - but not
+  while a task from before goes (it goes on counting in the one it began with), and not when that
+  question was left unanswered: then it is asked again at the next order. `board.setLimits()`
+  changes the budget of the tasks that go. A limit in `runOptions` is for one task, and asks
+  nothing.
 - **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
   connections and the provider's rate limits. Each has its own conversation memory. The tokens of
   a task and of the `fast` model are added to `totalUsage` of the chat the task is from, not to a

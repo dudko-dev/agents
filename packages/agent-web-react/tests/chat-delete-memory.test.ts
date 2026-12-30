@@ -267,6 +267,46 @@ test('a chat deleted in another window while it is answered here: its memory goe
   assert.deepEqual(await roles(memory, id), [])
 })
 
+test('guard: a chat deleted in another window: its background tasks end, as with a delete here', async (t) => {
+  const { view, now, store, chat, rest, other } = await mount(t)
+  const host = () => now().agent.agentController!.taskHost!
+  /** What a task of that chat holds: its signal, and the chat kept for it. */
+  const task = (id: string) => {
+    host().keep(id)
+    return host().signal(id)
+  }
+  const left = await chat('first')
+  const first = task(left)
+  const stays = await chat('second')
+  const second = task(stays)
+  const open = await chat('third')
+  const shown = task(open)
+  assert.deepEqual(host().chats(), [left, stays, open])
+
+  // One is put back at once; one that is not shown, and one that is, are not.
+  const record = (await store.get(stays))!
+  await other().delete(stays)
+  await other().put(record)
+  await other().delete(left)
+  await other().delete(open)
+  await rest()
+  await view.settle(() => first.aborted && shown.aborted, 'the tasks of both')
+  assert.equal(second.aborted, false, 'put back')
+  assert.deepEqual(host().chats(), [stays])
+  // Nothing of them comes to the chat, which another delete took: only what is asked from now on.
+  assert.equal(host().signal(open).aborted, false)
+
+  // All of them: one never saved is not among them.
+  now().history.newChat()
+  await view.settle(() => now().agent.messages.length === 0, 'a new chat')
+  const unsaved = task(now().agent.sessionId)
+  await other().clear()
+  await rest()
+  await view.settle(() => second.aborted, 'the task of the last')
+  await rest()
+  assert.equal(unsaved.aborted, false)
+})
+
 test('a chat that stays, or is put back before the run ends, keeps its memory', async (t) => {
   for (const putBack of [false, true]) {
     await t.test(putBack ? 'put back' : 'never deleted', async (t) => {
