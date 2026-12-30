@@ -41,7 +41,7 @@ abstract final class PdfLimits {
   static const maxPages = 2000;
 }
 
-/// How the model reads the rest of a long document (Settings → App and data → Tools):
+/// How the model reads the rest of a long document (Settings → Tools):
 /// 'run_js' | 'fs_read' | 'none'.
 typedef PdfReader = String;
 

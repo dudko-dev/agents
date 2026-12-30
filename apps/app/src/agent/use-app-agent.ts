@@ -78,6 +78,7 @@ import {
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
 import { searchConfig, type SearchChoice } from './search.ts'
+import { webRun } from './web-run.ts'
 import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -263,11 +264,21 @@ export const useAppAgent = (options: {
    */
   subagents?: boolean
   /**
-   * The tools of Settings → App and data → Tools (`features.ts`): one switched off is not given
+   * The tools of Settings → Tools (`features.ts`): one switched off is not given
    * to the agent at all - nor to a helper -, the core gets no `sandbox` without `run_js`, the
    * consent rules and the instruction do not name it. Absent: all on.
    */
   features?: ToolFeatures
+  /**
+   * The hosts `web_fetch` may read (Settings → Tools, `egress.ts`); empty: any public https
+   * host. Absent: the switch is off. Never given in a run whose window is compact.
+   */
+  egress?: readonly string[]
+  /**
+   * Questions to the person (Settings → Tools): the core's `ask_user`. Off, the model is not
+   * given it, and neither the instruction nor a tool of the app names it. Absent: on.
+   */
+  askUser?: boolean
   /** What `picks` are made of is still being read: the listings, the notes. */
   reading?: boolean
   /**
@@ -278,6 +289,7 @@ export const useAppAgent = (options: {
 }) => {
   const { picks, image, transcription, listings, versions } = options
   const features = options.features ?? ALL_FEATURES
+  const asks = options.askUser !== false
   const featureKey = featuresKey(features)
   // The model the person chose to write the summaries (Advanced), built like the roles'.
   const summariserPick = options.tuning?.prefs?.summariser
@@ -635,6 +647,18 @@ export const useAppAgent = (options: {
   // lessons (its rules and its two tools on every call) - the fixed part of every prompt was
   // about two thirds of an 8k window with both.
   const compact = facts?.window !== undefined && facts.window <= COMPACT_WINDOW
+  // `web_fetch` costs its definition on every call, and a page it reads is thousands of tokens:
+  // none in a small window, like the lessons.
+  const readHosts = compact ? undefined : options.egress
+  const readKey = readHosts ? `read:${readHosts.join(' ')}` : ''
+  const denyKey = hosted?.denyHosts?.join(' ') ?? ''
+  // What the run gets of the web: `web_search` and `web_fetch` (`egress.ts`).
+  const web = useMemo(
+    () => webRun({ hosts: readHosts, deny: hosted?.denyHosts, searching }),
+    // `readKey` and `denyKey` stand for the lists.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searching, readKey, denyKey],
+  )
   const appInstruction = systemInstruction(
     options.pictures,
     imageName,
@@ -645,6 +669,9 @@ export const useAppAgent = (options: {
     imageMaker,
     compact,
     features,
+    readHosts,
+    facts?.window,
+    asks,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
@@ -707,13 +734,14 @@ export const useAppAgent = (options: {
               )
             },
             files,
+            asks,
             fitReference: FIT_REFERENCE,
             maxCalls: MAX_IMAGES_PER_RUN,
             timeoutMs: (b) => (b.kind === 'device' ? IMAGE_BOUND_MS + 60_000 : undefined),
           })
         : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready],
+    [ready, asks],
   )
   // `transcribe_audio` likewise over every speech-to-text model that can run now
   // (`transcribe-tool.ts`): mounted with a speech-to-text model of Settings (voice messages on), the
@@ -743,12 +771,13 @@ export const useAppAgent = (options: {
               )
             },
             files,
+            asks,
             maxCalls: MAX_IMAGES_PER_RUN,
             timeoutMs: () => undefined,
           })
         : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, features.workspace],
+    [ready, features.workspace, asks],
   )
   // The chip on a level: the models' own fine thinking stays out of the config (`tuneConfig`).
   const chatThinking = (options.thinking ?? 'auto') !== 'auto'
@@ -804,10 +833,12 @@ export const useAppAgent = (options: {
         // The app's own settings: the library asks before every change - not in CONSENT_RULES,
         // no rule could make one run by itself.
         ...options.self?.tools,
+        // `web_search` beside `web_fetch` (`egress.ts`): never among the helpers'.
+        ...web.tools,
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
-      // Without run_js (Settings → App and data → Tools) no sandbox at all: the core loads none of it.
+      // Without run_js (Settings → Tools) no sandbox at all: the core loads none of it.
       ...(features.runJs
         ? {
             sandbox: {
@@ -854,13 +885,9 @@ export const useAppAgent = (options: {
         : {}),
       // `web_search` only when the person turned it on: the query goes to the search provider,
       // nothing of the conversation. Read-only for the consent gate (the core's default: one
-      // host, named here) - not in CONSENT_RULES. Helpers (`ask_model`) never get it.
-      ...(searching
-        ? {
-            search: searching.search,
-            ...(searching.credentials ? { credentials: searching.credentials } : {}),
-          }
-        : {}),
+      // host, named here) - not in CONSENT_RULES. `web_fetch` (`egress`) runs without a card
+      // only under a list of hosts (the core's rule). Helpers (`ask_model`) get neither.
+      ...web.config,
       // The Decisions role: a decision model answers "does this need a plan?" first (the core's
       // `planning: 'auto'`) and the replanner's continue / finish; unsure, slow or failing, the
       // ordinary call runs. Never asked about consent. Helpers (`ask_model`) never get it.
@@ -910,8 +937,8 @@ export const useAppAgent = (options: {
       ...(hosted?.maxStepsPerTask ? { maxStepsPerTask: hosted.maxStepsPerTask } : {}),
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
       // chat's card, `useAgent` answers it): what the instruction uses for "generate or draw?".
-      // At most 3 a run, each waits five minutes (the core's defaults).
-      askUser: true,
+      // At most 3 a run, each waits five minutes (the core's defaults). Off in Settings → Tools.
+      askUser: asks,
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -925,7 +952,7 @@ export const useAppAgent = (options: {
       helperTool,
       imageRouter,
       transcribeRouter,
-      searching,
+      web,
       deciding,
       memoryTools,
       learning,
@@ -939,6 +966,7 @@ export const useAppAgent = (options: {
       tools,
       featureKey,
       options.self?.key,
+      asks,
     ],
   )
   // The person's fine settings over it: the same object when none is set (Auto is today's).

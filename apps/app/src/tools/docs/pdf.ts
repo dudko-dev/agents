@@ -59,7 +59,7 @@ export const pdfAttachment = (
   pdfName: string,
   maxInlineChars: number = FILE_LIMITS.maxInlineChars,
   /**
-   * How the model reads the rest (Settings → App and data → Tools): `run_js` (the default),
+   * How the model reads the rest (Settings → Tools): `run_js` (the default),
    * `fs_read` with `run_js` off, or `none` with the workspace off - then nothing is kept, and the
    * note says the rest is not here.
    */

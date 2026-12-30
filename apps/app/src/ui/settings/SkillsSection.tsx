@@ -173,7 +173,7 @@ export default function SkillsSection({
   /** The skills switched off, by name (Settings keeps them). */
   off: string[]
   onOff: (names: string[]) => void
-  /** The tools switched on (App and data → Tools): a built-in skill of one that is off is not listed. */
+  /** The tools switched on (Settings → Tools): a built-in skill of one that is off is not listed. */
   features?: ToolFeatures
 }) {
   const { t } = useI18n()

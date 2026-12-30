@@ -87,14 +87,13 @@ has (the app's Voice is not here yet):
   cannot use - a free Google key has no quota at all for Gemini 4 Carbon, Argon and Neon, which
   Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
   app's rule), and the chat says which model, in which role, is not available with this key, with
-  "Choose another model"; nothing is switched by itself. What the agent
-  can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
-  helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
-  small decision model for the replanner's continue / finish (in use when a Google key is saved
-  and the chat is on Google) - or, "Answered by: On this device", a classifier downloaded to the
-  device (see [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run, tool calls
-  / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
-  and the final answer".
+  "Choose another model"; nothing is switched by itself. What the agent can do: start helper
+  agents (`spawn_subagent`), and Google's small decision model for the replanner's continue /
+  finish (in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
+  device", a classifier downloaded to the device (see
+  [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
+  tool calls / run, steps / run, rounds / step, the context window, auto-compact, and "skip the
+  replanner and the final answer".
 - **Images**: which connected provider makes pictures (Off, one that can, or a model on this
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
@@ -125,9 +124,10 @@ has (the app's Voice is not here yet):
   the app's. Notes (`lib/memory/`): short lines it keeps with `remember_fact` / `forget_fact` (no
   consent card; each change is a card in the chat with Undo), or that you add yourself. They are
   checked before they are kept (one clean line, no password or key, no card number, a note kept
-  once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
-  request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
-  Also: Delete per note, and Forget everything.
+  once, at most 300 notes of 300 characters and ~10,000 tokens) and go to the model with every
+  request as data, framed - at most a tenth of its context window: past that the newest ones, and
+  how many older are not shown. Lessons: the notebook, at most 150, listed with Forget
+  (`save_skill` asks first). Also: Delete per note, and Forget everything.
 - **Search my files and chats** (Settings → Memory, on by default), as the app's: `search_files`,
   `search_chats` and `read_chat_excerpt` (read-only, no card) over an index of the workspace's
   text files (Markdown, text, CSV, JSON, HTML; up to 2 MB each) and the saved chats, newest first
@@ -206,15 +206,21 @@ has (the app's Voice is not here yet):
 - **The layout is kept**: the widths the chats and files panels were given (the handle on their
   inner edge, wide windows) and the folders of the files panel left open or closed are remembered
   on the device (`ChatLayout`, the settings store's `layout` record).
+- **Tools**: a tab of Settings with what the assistant can do by itself, as the app's: "Reading
+  sites" (`web_fetch` under the core's egress policy, from the sites on a list - a row each, a
+  pasted address kept as its host name, the last row never removed - `en.wikipedia.org` and
+  `api.github.com` to start with, or "Any" public site, said with a warning); "Run JavaScript",
+  "SQL tables" and "Files" (below); "Questions to you" (`ask_user`, a question with buttons) -
+  each on until you switch it off: off, the assistant does not get the tool at all; "Approvals",
+  the chat's own consent modes (Auto / Ask / Ask always / Read only: one setting, applied at once,
+  mid-run even; this app starts on "Ask"); and a line saying whether the assistant may change
+  settings, leading to its card. For an agent on a server, reading sites and questions are not
+  shown.
 - **App and data**: the language (the 33 below), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
   never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
-  or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
-  switch it off - off, the assistant does not get the tool at all; and a line saying whether the
-  assistant may change settings, leading to its card), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
-  applied at once, mid-run even; the composer's own switch is the same setting; this app starts
-  on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
+  or, in a browser, for less transparency -, a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
   dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
   Backup (below), Reset the settings, and Delete everything on this device (the keys, the
@@ -575,7 +581,7 @@ It is on by default. Its switch and the list of what it may do are on **Settings
 servers**, in the card **App settings** - built into the app, not a server: no address, not
 counted among your servers, and no server of yours can take its name. Each row there is "Ask
 every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
-no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+no tool and no word of it. Settings → Tools says whether it is on and leads
 there. It belongs to an agent on this device: with an agent on a server it is not offered.
 
 Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
@@ -606,7 +612,7 @@ and sources; `flutter-platforms.yml` builds them).
 
 ## Files
 
-The workspace, as the app has it (Settings → App and data → Tools → Files, on by default): what
+The workspace, as the app has it (Settings → Tools → Files, on by default): what
 you attach (with "+", files dropped onto the chat - on a computer, the web and Android - or pasted into the box:
 files copied in the file manager, a screenshot; the same checks for all three, and the
 attachments switch turns all three off) is kept in the app's files, the assistant reads and saves files (`fs_*`), and the Files

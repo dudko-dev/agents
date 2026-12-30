@@ -171,11 +171,13 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           your provider's own search, with your key.
         </li>
         <li>
-          <strong>Reading web pages</strong> (<code>web_fetch</code>, in the Android and iOS app): the
-          model may fetch a page only from the sites on its list - by default{' '}
-          <code>en.wikipedia.org</code> and <code>api.github.com</code>; you can change the list or
-          turn it off in Settings. The request goes from your device to that site, which sees it like
-          any visit; what the page says goes to your AI provider as part of the chat.
+          <strong>Reading web pages</strong> (<code>web_fetch</code>; on in the apps until you turn
+          it off in Settings → Tools): the model may fetch a page only from the sites on its list -
+          by default <code>en.wikipedia.org</code> and <code>api.github.com</code>; you can change the
+          list, or choose <strong>Any</strong> and let it read any public site. The request goes from your device
+          to that site, which sees it like any visit - from a browser with no cookies and no
+          referrer, and answered only where the site lets pages of other sites read it; what the page
+          says goes to your AI provider as part of the chat.
         </li>
         <li>
           <strong>MCP servers you add</strong> receive the calls the agent makes to their tools (the
@@ -429,7 +431,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         <strong>Where it goes.</strong> Only to the services you set up, each as part of a request
         you made: your messages and what the agent read for them to the model providers you
         connected (each with its own key); with web search turned on (off by default), the search
-        query to that provider's search; with dictation or voice messages, your recording to the
+        query to that provider's search; when the agent reads a page with <code>web_fetch</code> (on
+        until you turn it off, from the sites listed in Settings, never a site you set to Deny), the
+        request to that site; with dictation or voice messages, your recording to the
         speech-to-text provider you chose; to an MCP server you added, the calls the agent makes to
         its tools; when you sign in to such a server, Chrome's sign-in window opens that server's
         page and sends the answer back to this extension only (the server may read the extension's

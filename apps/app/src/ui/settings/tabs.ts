@@ -9,8 +9,9 @@ import type { ProviderId } from '../../providers/types.ts'
  * always shown: dictation, voice messages and read aloud are three switches with a provider, a
  * model, a voice and a cost each - too much for a corner of another tab -, and reading aloud with
  * the device's voices works with any provider (none needed).
- * Memory - what the assistant keeps about the person - comes after Voice and before what the
- * person adds to it (skills, servers).
+ * Tools - what the assistant can do by itself, and when it asks first - follows Voice; then
+ * Memory, what the assistant keeps about the person, and what the person adds to it (skills,
+ * servers).
  * `host` is the host's own tab (`AppHost.settingsTab`: the Chrome extension's "Browser"), right
  * after Providers, and only where the host has one; its label is the host's.
  */
@@ -21,6 +22,7 @@ export const SETTINGS_TABS = [
   'images',
   'search',
   'voice',
+  'tools',
   'memory',
   'skills',
   'mcp',
@@ -34,6 +36,7 @@ export const TAB_LABEL: Record<Exclude<SettingsTab, 'host'>, MessageKey> = {
   images: 'img.title',
   search: 'search.title',
   voice: 'voice.title',
+  tools: 'set.tools',
   memory: 'mem.title',
   skills: 'sk.title',
   mcp: 'mcp.title',

@@ -554,17 +554,35 @@ const ro: Catalog = {
   'set.subagentsLead':
     'Asistentul poate porni ajutoare pentru părți ale unei sarcini. Ele rulează pe aceleași modele, consumă bugetul acestei conversații și cer permisiunea înainte de modificări, la fel ca asistentul.',
   'set.tools': 'Instrumente',
-  'set.toolsLead':
-    'Ce poate folosi asistentul în acest browser. Totul este gratuit și rulează aici. Dacă dezactivați unul, asistentul nu îl mai primește deloc.',
+  'set.toolsLead': 'Ce poate face asistentul singur. Ce opriți nu mai primește.',
   'set.runJs': 'Rulare JavaScript',
   'set.runJsLead':
-    'Programe mici într-un mediu izolat pentru rezultate exacte: calcule, date, numărări, analiza datelor. Un program nu are acces la rețea.',
+    'Calcule exacte, date calendaristice și prelucrare de date. Fără acces la rețea.',
   'set.runSql': 'Tabele SQL',
   'set.runSqlLead':
-    'O bază de date în memorie pentru date în rânduri și coloane: totaluri, grupări, clasamente. Tabelele ei durează o sarcină.',
+    'O bază de date în memorie pentru totaluri, grupări și clasamente. Ține o sarcină.',
   'set.workspace': 'Fișiere',
   'set.workspaceLead':
-    'Ce atașați se păstrează în acest browser, asistentul vă poate citi fișierele și poate salva altele noi, iar panoul Fișiere le arată. Dezactivat, un atașament pleacă în continuare cu mesajul, dar nu se păstrează, iar asistentul nu poate citi sau salva fișiere. Dezactivarea nu șterge nimic: fișierele rămân și revin când îl activați.',
+    'Asistentul citește fișierele dumneavoastră și salvează altele noi. Rămân pe acest dispozitiv. Oprirea nu șterge nimic.',
+  'set.webFetch': 'Citirea site-urilor',
+  'set.webFetchLead': 'Asistentul deschide pagini și le citește.',
+  'set.hosts': 'Adresa site-ului',
+  'set.hostsNote':
+    '{wildcard} include subdomeniile. Dintr-un browser pot fi citite doar site-urile care permit asta.',
+  'set.hostsSecret': 'Pare o parolă sau o cheie.',
+  'set.onlyAllowed': 'Doar cele permise',
+  'set.anySite': 'Oricare',
+  'set.anySiteWarn':
+    'Asistentul poate citi atunci orice site public, iar o pagină poate conține text scris ca să îl dirijeze.',
+  'set.hostBad': 'Introduceți adresa unui site, de exemplu en.wikipedia.org.',
+  'set.hostDuplicate': '{host} este deja în listă.',
+  'set.hostsFull': 'Lista este plină. Eliminați un site ca să adăugați altul.',
+  'set.hostLast': 'Ultimul site rămâne în listă. Ca să nu fie citit niciunul, opriți citirea.',
+  'set.ask': 'Întrebări pentru dumneavoastră',
+  'set.askLead': 'Asistentul vă poate întreba când îi lipsește ceva.',
+  'set.approvals': 'Aprobări',
+  'set.approvalsLead':
+    'Când să întrebe înaintea unei acțiuni. Același comutator este în conversație.',
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
     'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorii ale căror modele răspund în conversație, fiecare cu propria cheie.',
@@ -636,7 +654,7 @@ const ro: Catalog = {
   'bk.fl.server': 'Adresa serverului dvs. revine doar împreună cu cheile.',
   'bk.fl.gateway': 'Adresa gateway-ului revine doar împreună cu cheile.',
   'bk.fl.settings':
-    'Comutatoarele proprii ale aplicației Flutter, gazdele web permise și modelele tastate de mână.',
+    'Comutatoarele proprii ale aplicației Flutter, fereastra de context și rundele pe pas, vocea acelui dispozitiv și modelele tastate de mână.',
   'bk.fl.keysLeft': 'Chei fără furnizor aici, omise: {count}',
   'bk.unread': 'Omise, pentru că o restaurare nu le poate prelua: {count}',
   'bk.leftOut': 'Nu sunt în fișier, pentru că o restaurare nu le-ar prelua ({count}): {names}',

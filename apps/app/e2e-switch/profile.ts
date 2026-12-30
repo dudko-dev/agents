@@ -232,18 +232,25 @@ const ADDED_SINCE = {
 }
 
 /**
- * `shown` by a release before the switch, as this build reads the same records. One reading has
- * changed since, by no part of the move (this code without the switch reads it the same): the turn
- * left waiting. Its saved answer holds the call's row, which those releases counted; since #698 a
- * call still waiting to be allowed has no row. The record itself is kept: the backups are equal.
+ * `shown` by a release before the switch, as this build reads the same records. Two readings have
+ * changed since, by no part of the move (this code without the switch reads them the same):
+ * - more notes and lessons may be kept (100 and 50 then), which their counts say;
+ * - the turn left waiting. Its saved answer holds the call's row, which those releases counted;
+ *   since #698 a call still waiting to be allowed has no row. The record itself is kept: the
+ *   backups are equal.
  */
 export const asReadNow = (shown: Record<string, unknown>) => {
+  const now = JSON.parse(
+    JSON.stringify(shown)
+      .replace(/(?<n>Notes: \d+ of )100\b/g, '$<n>300')
+      .replace(/(?<n>Lessons: \d+ of )50\b/g, '$<n>150'),
+  ) as Record<string, unknown>
   const key = `chat ${WAITING}`
-  const chat = shown[key] as { messages: string[] }
+  const chat = now[key] as { messages: string[] }
   const messages = chat.messages.map((m) =>
     m.replace('1 step · 1 tool call\n', '1 step · 0 tool calls\n'),
   )
-  return { ...shown, [key]: { ...chat, messages } }
+  return { ...now, [key]: { ...chat, messages } }
 }
 
 /**
@@ -256,6 +263,9 @@ export const asBackedUpNow = (entries: Record<string, unknown>) => ({
     ...(entries['settings.json'] as object),
     selfSettings: true,
     selfSettingsOff: [],
+    egress: true,
+    egressAllow: 'en.wikipedia.org, api.github.com',
+    askUser: true,
   },
 })
 

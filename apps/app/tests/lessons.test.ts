@@ -174,7 +174,7 @@ describe("the store: the core's VfsSkillStore on a file system of its own", () =
   })
   test(`full at ${LESSON_LIMITS.maxLessons}: a new one refused, one kept rewritten still`, async () => {
     const store = fresh()
-    for (let i = 0; i < 50; i++) await store.save(lesson({ name: `lesson-${i}` }))
+    for (let i = 0; i < 150; i++) await store.save(lesson({ name: `lesson-${i}` }))
     await assert.rejects(() => store.save(lesson({ name: 'one-more' })), /full/)
     assert.deepEqual(await store.putBack(lesson({ name: 'one-more' })), {
       ok: false,
@@ -183,7 +183,7 @@ describe("the store: the core's VfsSkillStore on a file system of its own", () =
     await store.save(
       lesson({ name: 'lesson-3', content: 'Rewritten steps, still within the cap.' }),
     )
-    assert.equal((await store.list()).length, 50)
+    assert.equal((await store.list()).length, 150)
   })
   test('what is in the database is read back checked: a file that is not a lesson is none', async () => {
     const files = new VirtualFileSystem({ memory: true })
@@ -405,12 +405,12 @@ describe('the cards in the chat, and their Undo', () => {
     const full = fresh()
     await full.save(lesson({ name: 'to-forget' }))
     await full.remove('to-forget')
-    for (let i = 0; i < 50; i++) await full.save(lesson({ name: `lesson-${i}` }))
+    for (let i = 0; i < 150; i++) await full.save(lesson({ name: `lesson-${i}` }))
     assert.deepEqual(await undoLesson({ kind: 'forgotten', name: 'to-forget' }, full), {
       ok: false,
       problem: 'full',
     })
-    assert.equal((await full.list()).length, 50)
+    assert.equal((await full.list()).length, 150)
   })
 })
 
@@ -429,7 +429,7 @@ describe('the switch, consent, helpers', () => {
       src,
       /store: getLessonsStore\(\),\s+maxSkills: LESSON_LIMITS\.maxLessons,\s+maxSkillChars: LESSON_LIMITS\.maxChars,/,
     )
-    assert.equal(LESSON_LIMITS.maxLessons, 50)
+    assert.equal(LESSON_LIMITS.maxLessons, 150)
     assert.equal(LESSON_LIMITS.maxChars, 6_000)
   })
   test('save_skill and forget_skill run without a card - the card in the answer is the check', () => {

@@ -549,17 +549,34 @@ const nl: Catalog = {
   'set.subagentsLead':
     'De assistent kan helpers starten voor delen van een taak. Ze draaien op dezelfde modellen, gebruiken het budget van deze chat en vragen eerst toestemming voor wijzigingen, net als de assistent.',
   'set.tools': 'Hulpmiddelen',
-  'set.toolsLead':
-    'Wat de assistent in deze browser kan gebruiken. Alles is gratis en draait hier. Zet je er een uit, dan krijgt de assistent het helemaal niet.',
+  'set.toolsLead': 'Wat de assistent zelf kan. Wat u uitzet, krijgt hij niet.',
   'set.runJs': 'JavaScript uitvoeren',
-  'set.runJsLead':
-    'Kleine programma’s in een afgeschermde omgeving voor exacte uitkomsten: rekenen, datums, tellen, gegevens ontleden. Een programma heeft geen netwerktoegang.',
+  'set.runJsLead': 'Exacte berekeningen, datums en gegevens ontleden. Zonder netwerktoegang.',
   'set.runSql': 'SQL-tabellen',
   'set.runSqlLead':
-    'Een database in het geheugen voor gegevens in rijen en kolommen: totalen, groeperen, rangschikken. De tabellen blijven één taak bestaan.',
+    'Een database in het geheugen voor totalen, groeperen en ranglijsten. Ze blijft één taak bestaan.',
   'set.workspace': 'Bestanden',
   'set.workspaceLead':
-    'Wat je bijvoegt, blijft in deze browser bewaard, de assistent kan je bestanden lezen en nieuwe opslaan, en het paneel Bestanden toont ze. Uit: een bijlage gaat nog steeds mee met je bericht maar wordt niet bewaard, en de assistent kan geen bestanden lezen of opslaan. Uitzetten verwijdert niets: je bestanden blijven en zijn terug als je het weer aanzet.',
+    'De assistent leest uw bestanden en bewaart nieuwe. Ze blijven op dit apparaat. Uitzetten verwijdert niets.',
+  'set.webFetch': 'Websites lezen',
+  'set.webFetchLead': 'De assistent opent pagina’s en leest ze.',
+  'set.hosts': 'Adres van de site',
+  'set.hostsNote':
+    '{wildcard} omvat subdomeinen. In een browser kunnen alleen sites worden gelezen die dat toestaan.',
+  'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
+  'set.onlyAllowed': 'Alleen toegestane',
+  'set.anySite': 'Alle',
+  'set.anySiteWarn':
+    'De assistent kan dan elke openbare site lezen, en een pagina kan tekst bevatten die bedoeld is om hem te sturen.',
+  'set.hostBad': 'Voer het adres van een site in, bijvoorbeeld en.wikipedia.org.',
+  'set.hostDuplicate': '{host} staat al in de lijst.',
+  'set.hostsFull': 'De lijst is vol. Verwijder een site om een andere toe te voegen.',
+  'set.hostLast':
+    'De laatste site blijft in de lijst. Zet lezen uit als er geen site gelezen mag worden.',
+  'set.ask': 'Vragen aan u',
+  'set.askLead': 'De assistent kan bij u navragen wanneer hij iets mist.',
+  'set.approvals': 'Bevestigingen',
+  'set.approvalsLead': 'Wanneer er vóór een actie wordt gevraagd. Dezelfde keuze staat in de chat.',
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',
@@ -631,7 +648,7 @@ const nl: Catalog = {
   'bk.fl.server': 'Het adres van je server komt alleen met de sleutels terug.',
   'bk.fl.gateway': 'Het adres van de gateway komt alleen met de sleutels terug.',
   'bk.fl.settings':
-    'De eigen schakelaars van de Flutter-app, toegestane webhosts en met de hand getypte modellen.',
+    'De eigen schakelaars van de Flutter-app, het contextvenster en de rondes per stap, de stem van dat apparaat en met de hand getypte modellen.',
   'bk.fl.keysLeft': 'Sleutels zonder aanbieder hier, weggelaten: {count}',
   'bk.unread': 'Weggelaten, omdat terugzetten ze niet kan overnemen: {count}',
   'bk.leftOut': 'Niet in het bestand, omdat terugzetten ze niet zou overnemen ({count}): {names}',

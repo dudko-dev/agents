@@ -22,6 +22,7 @@ const frCA: Catalog = {
   'chat.emptyTitle': tight(fr['chat.emptyTitle']),
   'chat.try1': tight(fr['chat.try1']),
   'set.removeConfirm': tight(fr['set.removeConfirm']),
+  'set.hostsNote': tight(fr['set.hostsNote']),
   'err.network': tight(fr['err.network']),
   'voice.sttCostOpenrouter': tight(fr['voice.sttCostOpenrouter']),
   'voice.notTranscript':
