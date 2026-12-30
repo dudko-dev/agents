@@ -169,7 +169,7 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
       children: [
         Semantics(
           header: true,
-          child: Text(
+          child: WholeWords(
             l.t('voice.title'),
             style: t.text(size: t.fontSize * 1.36, weight: FontWeight.w700).copyWith(height: 1.3),
           ),
