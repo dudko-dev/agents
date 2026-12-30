@@ -2,7 +2,7 @@ import { tool, type ToolSet } from 'ai'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
-import { markReadOnly, type IApprovalController } from './approval.ts'
+import { markReadOnly, type IApprovalController, type PersonTurn } from './approval.ts'
 import { runContext } from './context.ts'
 import {
   assignAddedMcpSkillName,
@@ -854,7 +854,7 @@ export const activateSkill = (
   skills: ISkill[],
   name: string,
   by: 'plan' | 'tool',
-  target?: { activeSkills: string[]; mcpSkillConsent?: McpSkillRunConsent },
+  target?: { activeSkills: string[]; mcpSkillConsent?: McpSkillRunConsent; turn?: PersonTurn },
   emit?: (event: {
     type: 'skill.activated'
     name: string
@@ -871,6 +871,8 @@ export const activateSkill = (
   if (isMcpSkill(skill) && !isMcpSkillAllowed(skill, target?.mcpSkillConsent)) {
     return false
   }
+  // A lesson was written in an earlier turn: what it says is not the person's word of this one.
+  if (skill.origin?.kind === 'learned' && target?.turn) target.turn.earlier = true
   if (target && !target.activeSkills.includes(name)) {
     target.activeSkills.push(name)
     emit?.({

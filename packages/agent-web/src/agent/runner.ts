@@ -1402,6 +1402,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // An MCP skill is active only once its instructions were read, verified and let into THIS
       // run's context (the person's consent).
       if (isMcpSkill(skill) && !isMcpSkillAllowed(skill, skillRun)) return
+      // A lesson was written in an earlier turn: what it says is not the person's word of this one.
+      if (skill.origin?.kind === 'learned') turn.earlier = true
       activeSkillNames.add(name)
       result.skills = [...activeSkillNames]
       emit({
@@ -1449,7 +1451,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       run: skillRun,
       ask: (input, skill, signal) =>
         askMcpSkillConsent(
-          approval,
+          // The run's: it knows the grant, and a run with one waits for its person.
+          runApproval,
           {
             input,
             skill,
@@ -1768,6 +1771,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     }
     // Earlier turns are in front of the model: their answers are not the person's words.
     if (history.length) turn.earlier = true
+    // So is a lesson the agent wrote to itself: every prompt lists it.
+    if (skills.some((s) => s.origin?.kind === 'learned')) turn.earlier = true
     // Auto-compaction of a long transcript BEFORE planning, so the run starts
     // within the window (a configured `compaction`, or a model whose window is
     // known; the legacy compressAfterChars path compacts after the run).

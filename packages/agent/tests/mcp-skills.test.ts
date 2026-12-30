@@ -2273,3 +2273,28 @@ test('guard: mcp skills: a grant the person said yes to does not run code under 
     )
   })
 })
+
+test('guard: mcp skills: the question about a skill has no time limit in a run with a grant', async () => {
+  await withStack({}, async (s) => {
+    const asked: IToolApprovalRequest[] = []
+    const agent = await s.open(
+      // The default consent: the person sees a server's skill before the model does.
+      { skills: true },
+      {
+        toolApproval: {
+          mode: 'ask-writes',
+          timeoutMs: 20,
+          onRequest: (req) => {
+            asked.push(req)
+            return new Promise<boolean>((done) => setTimeout(done, 80, true))
+          },
+        },
+      },
+    )
+    const load = [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }]
+    s.scenario = { calls: load }
+    await agent.run({ input: 'run it', toolGrant: [] })
+    assert.equal(asked.length, 1)
+    assert.ok(seenByModel(s.llm).includes(SKILL_MARKERS.gitWorkflow), 'the late yes counts')
+  })
+})

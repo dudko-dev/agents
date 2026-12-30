@@ -821,14 +821,14 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     }
     const asked = await schedules.prepare(tool, args, by)
     if ('answer' in asked) return asked.answer
-    let approved = false
+    let approved: string | undefined
     if (tool !== SCHEDULE_LIST_TOOL) {
       const yes = await approve({ tool, summary: asked.summary ?? '', required: asked.ask })
       if (yes !== true && yes !== 'person') return refusal('refused', NOT_ALLOWED)
-      approved = yes === 'person'
+      if (yes === 'person') approved = asked.shown
     }
     if (signal?.aborted) return refusal('cancelled', CANCELLED)
-    return schedules.call(tool, args, approved ? { ...by, approved } : by)
+    return schedules.call(tool, args, approved !== undefined ? { ...by, approved } : by)
   }
 
   // ── what the host hears ──
