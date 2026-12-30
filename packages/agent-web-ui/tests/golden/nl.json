@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Zeg ‘ja’ of ‘nee’",
  "voice.say([\"Ab «1» x\",\"x\"])": "Zeg ‘Ab «1» x’ of ‘x’",
  "voice.sayCode": "Zeg ‘ja’ en de code uit de vraag, of ‘nee’",
- "voice.buttonOnly": "Alleen de knop kan dit toestaan. Zeg ‘nee’ om te weigeren."
+ "voice.buttonOnly": "Alleen de knop kan dit toestaan. Zeg ‘nee’ om te weigeren.",
+ "voice.assistantName": "Assistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Niet verzonden: Ab «1» x"
 }

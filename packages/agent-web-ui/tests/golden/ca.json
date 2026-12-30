@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Digueu «sí» o «no»",
  "voice.say([\"Ab «1» x\",\"x\"])": "Digueu «Ab «1» x» o «x»",
  "voice.sayCode": "Digueu «sí» i el codi de la pregunta, o «no»",
- "voice.buttonOnly": "Només el botó ho pot permetre. Digueu «no» per rebutjar-ho."
+ "voice.buttonOnly": "Només el botó ho pot permetre. Digueu «no» per rebutjar-ho.",
+ "voice.assistantName": "Assistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "No s’ha enviat: Ab «1» x"
 }

@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Spuneți „da” sau „nu”",
  "voice.say([\"Ab «1» x\",\"x\"])": "Spuneți „Ab «1» x” sau „x”",
  "voice.sayCode": "Spuneți „da” și codul din întrebare, sau „nu”",
- "voice.buttonOnly": "Doar butonul poate permite. Spuneți „nu” pentru a refuza."
+ "voice.buttonOnly": "Doar butonul poate permite. Spuneți „nu” pentru a refuza.",
+ "voice.assistantName": "Asistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Netrimis: Ab «1» x"
 }

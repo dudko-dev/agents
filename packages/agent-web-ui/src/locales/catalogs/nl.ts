@@ -691,6 +691,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'De bestanden zijn samen groter dan {mb} MB: te veel voor één archief. Download ze één voor één.',
   'voice.title': 'Spraakgesprek',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Niet verzonden: {words}',
   'voice.lead':
     'De assistent luistert, antwoordt hardop en luistert weer. Wat er gezegd wordt blijft als tekst in de chat; het geluid wordt niet bewaard.',
   'voice.ways': 'Manier van praten',

@@ -856,6 +856,12 @@ export interface AgentLabels {
 export interface VoiceLabels {
   /** The header's button, the dialog's heading and the voice screen's name. */
   title: string
+  /** What the assistant is called when the host gives it no name. */
+  assistantName: string
+  /** The assistant's name before the words it says. */
+  speakerLine: (name: string) => string
+  /** Words it heard and did not take as said to it, beside a "Send" button. */
+  notSent: (words: string) => string
   /** The dialog's first sentences: what a conversation is, and that no sound is kept. */
   lead: string
   /** The name of the choice between ways to talk. */
@@ -1725,6 +1731,9 @@ export const defaultLabels: AgentLabels = {
   },
   voice: {
     title: 'Voice conversation',
+    assistantName: 'Assistant',
+    speakerLine: (name) => `${name}:`,
+    notSent: (words) => `Not sent: ${words}`,
     lead: 'The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.',
     ways: 'How to talk',
     endsBoth: (silence, time) => `It ends by itself ${silence} or ${time}.`,

@@ -719,6 +719,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado. Baixe-os um por um.',
   'voice.title': 'Conversa por voz',
+  'voice.assistantName': 'Assistente',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Não enviado: {words}',
   'voice.lead':
     'O assistente ouve, responde em voz alta e volta a ouvir. O que é dito fica no chat como texto; o som não é salvo.',
   'voice.ways': 'Forma de falar',

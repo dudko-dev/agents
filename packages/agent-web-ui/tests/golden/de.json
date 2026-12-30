@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Sagen Sie „Ja“ oder „Nein“",
  "voice.say([\"Ab «1» x\",\"x\"])": "Sagen Sie „Ab «1» x“ oder „x“",
  "voice.sayCode": "Sagen Sie „Ja“ und den Code aus der Frage, oder „Nein“",
- "voice.buttonOnly": "Erlauben geht nur mit der Taste. Sagen Sie „Nein“, um abzulehnen."
+ "voice.buttonOnly": "Erlauben geht nur mit der Taste. Sagen Sie „Nein“, um abzulehnen.",
+ "voice.assistantName": "Assistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Nicht gesendet: Ab «1» x"
 }

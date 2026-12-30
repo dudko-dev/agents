@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Mondjon „igen”-t vagy „nem”-et",
  "voice.say([\"Ab «1» x\",\"x\"])": "Mondja: „Ab «1» x” vagy „x”",
  "voice.sayCode": "Mondjon „igen”-t és a kérdésben hallott kódot, vagy „nem”-et",
- "voice.buttonOnly": "Csak a gombbal lehet engedélyezni. Elutasításhoz mondjon „nem”-et."
+ "voice.buttonOnly": "Csak a gombbal lehet engedélyezni. Elutasításhoz mondjon „nem”-et.",
+ "voice.assistantName": "Asszisztens",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Nincs elküldve: Ab «1» x"
 }

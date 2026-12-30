@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "“Evet” veya “hayır” deyin",
  "voice.say([\"Ab «1» x\",\"x\"])": "“Ab «1» x” veya “x” deyin",
  "voice.sayCode": "“Evet” ile sorudaki kodu söyleyin veya “hayır” deyin",
- "voice.buttonOnly": "Yalnızca düğme izin verebilir. Reddetmek için “hayır” deyin."
+ "voice.buttonOnly": "Yalnızca düğme izin verebilir. Reddetmek için “hayır” deyin.",
+ "voice.assistantName": "Asistan",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Gönderilmedi: Ab «1» x"
 }

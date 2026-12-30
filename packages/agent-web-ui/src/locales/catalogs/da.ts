@@ -665,6 +665,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv. Hent dem én ad gangen.',
   'voice.title': 'Talesamtale',
+  'voice.assistantName': 'Assistent',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Ikke sendt: {words}',
   'voice.lead':
     'Assistenten lytter, svarer højt og lytter igen. Det, der bliver sagt, bliver i chatten som tekst; lyden gemmes ikke.',
   'voice.ways': 'Måde at tale på',

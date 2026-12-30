@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Ere “héẽ” térã “nahániri”",
  "voice.say([\"Ab «1» x\",\"x\"])": "Ere “Ab «1» x” térã “x”",
  "voice.sayCode": "Ere “héẽ” ha porandu código, térã “nahániri”",
- "voice.buttonOnly": "Votõ añoite ikatu omoneĩ. Ere “nahániri” rejoko hag̃ua."
+ "voice.buttonOnly": "Votõ añoite ikatu omoneĩ. Ere “nahániri” rejoko hag̃ua.",
+ "voice.assistantName": "Pytyvõhára",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Noñemondói: Ab «1» x"
 }

@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Sano ”kyllä” tai ”ei”",
  "voice.say([\"Ab «1» x\",\"x\"])": "Sano ”Ab «1» x” tai ”x”",
  "voice.sayCode": "Sano ”kyllä” ja kysymyksen koodi tai ”ei”",
- "voice.buttonOnly": "Vain painike voi sallia tämän. Hylkää sanomalla ”ei”."
+ "voice.buttonOnly": "Vain painike voi sallia tämän. Hylkää sanomalla ”ei”.",
+ "voice.assistantName": "Avustaja",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Ei lähetetty: Ab «1» x"
 }

@@ -679,6 +679,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle. Lataa ne yksi kerrallaan.',
   'voice.title': 'Puhekeskustelu',
+  'voice.assistantName': 'Avustaja',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Ei lähetetty: {words}',
   'voice.lead':
     'Avustaja kuuntelee, vastaa ääneen ja kuuntelee taas. Puhe jää keskusteluun tekstinä; ääntä ei tallenneta.',
   'voice.ways': 'Puhetapa',

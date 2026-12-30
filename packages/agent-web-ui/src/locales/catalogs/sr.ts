@@ -693,6 +693,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Датотеке заједно имају више од {mb} MB: то је превише за једну архиву. Преузмите их једну по једну.',
   'voice.title': 'Гласовни разговор',
+  'voice.assistantName': 'Асистент',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Није послато: {words}',
   'voice.lead':
     'Асистент слуша, одговара наглас и поново слуша. Реплике остају у ћаскању као текст, звук се не чува.',
   'voice.ways': 'Како разговарати',

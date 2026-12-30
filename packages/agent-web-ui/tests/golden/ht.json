@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Di “wi” oswa “non”",
  "voice.say([\"Ab «1» x\",\"x\"])": "Di “Ab «1» x” oswa “x”",
  "voice.sayCode": "Di “wi” ak kòd ki nan kesyon an, oswa “non”",
- "voice.buttonOnly": "Se bouton an sèlman ki ka pèmèt sa. Di “non” pou refize."
+ "voice.buttonOnly": "Se bouton an sèlman ki ka pèmèt sa. Di “non” pou refize.",
+ "voice.assistantName": "Asistan",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Pa voye: Ab «1» x"
 }

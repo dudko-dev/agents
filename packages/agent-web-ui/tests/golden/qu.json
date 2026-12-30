@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "“Arí” utaq “mana” niy",
  "voice.say([\"Ab «1» x\",\"x\"])": "“Ab «1» x” utaq “x” niy",
  "voice.sayCode": "“Arí” hinaspa tapukuypi códigota niy, utaq “mana” niy",
- "voice.buttonOnly": "Botónllam saqiyta atin. Mana chaskinapaqqa “mana” niy."
+ "voice.buttonOnly": "Botónllam saqiyta atin. Mana chaskinapaqqa “mana” niy.",
+ "voice.assistantName": "Yanapaq",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Mana apachisqa: Ab «1» x"
 }

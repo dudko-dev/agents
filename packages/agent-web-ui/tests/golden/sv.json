@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Säg ”ja” eller ”nej”",
  "voice.say([\"Ab «1» x\",\"x\"])": "Säg ”Ab «1» x” eller ”x”",
  "voice.sayCode": "Säg ”ja” och koden från frågan, eller ”nej”",
- "voice.buttonOnly": "Bara knappen kan tillåta det här. Säg ”nej” för att neka."
+ "voice.buttonOnly": "Bara knappen kan tillåta det här. Säg ”nej” för att neka.",
+ "voice.assistantName": "Assistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Inte skickat: Ab «1» x"
 }

@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Diga «sí» o «no»",
  "voice.say([\"Ab «1» x\",\"x\"])": "Diga «Ab «1» x» o «x»",
  "voice.sayCode": "Diga «sí» y el código de la pregunta, o «no»",
- "voice.buttonOnly": "Solo el botón puede permitirlo. Diga «no» para rechazarlo."
+ "voice.buttonOnly": "Solo el botón puede permitirlo. Diga «no» para rechazarlo.",
+ "voice.assistantName": "Asistente",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Sin enviar: Ab «1» x"
 }

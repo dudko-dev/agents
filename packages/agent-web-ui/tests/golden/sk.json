@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Povedzte „áno“ alebo „nie“",
  "voice.say([\"Ab «1» x\",\"x\"])": "Povedzte „Ab «1» x“ alebo „x“",
  "voice.sayCode": "Povedzte „áno“ a kód z otázky, alebo „nie“",
- "voice.buttonOnly": "Povoliť možno len tlačidlom. Na zamietnutie povedzte „nie“."
+ "voice.buttonOnly": "Povoliť možno len tlačidlom. Na zamietnutie povedzte „nie“.",
+ "voice.assistantName": "Asistent",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Neodoslané: Ab «1» x"
 }

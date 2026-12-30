@@ -674,6 +674,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme. Emboguejy peteĩteĩ.',
   'voice.title': 'Ñe’ẽ rupive ñomongeta',
+  'voice.assistantName': 'Pytyvõhára',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Noñemondói: {words}',
   'voice.lead':
     'Pytyvõhára ohendu, ombohovái hatã ha ohendu jey. Oje’éva opyta chat-pe moñe’ẽrã ramo; ñe’ẽ ryapu noñeñongatúi.',
   'voice.ways': 'Mba’éichapa reñe’ẽta',

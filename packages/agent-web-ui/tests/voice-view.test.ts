@@ -5,6 +5,7 @@ import {
   formatVoiceClock,
   GeminiLiveError,
   voiceApprovalSayText,
+  voiceAssistantName,
   voiceCaption,
   voiceHintText,
   voiceStatusText,
@@ -153,6 +154,13 @@ test('the words shown follow who is talking', () => {
   assert.deepEqual(shown({ closing: 'silence' }), { text: 'theirs', interim: '' })
   assert.deepEqual(shown({ working: true }), { text: '', interim: '' })
   assert.deepEqual(shown({ reconnecting: true }), { text: '', interim: '' })
+})
+
+test('the assistant is called by the name it is given, else by the label', () => {
+  const L = defaultLabels
+  assert.equal(voiceAssistantName(on(), L), L.voice.assistantName)
+  assert.equal(voiceAssistantName(on({ assistantName: '  ' }), L), L.voice.assistantName)
+  assert.equal(voiceAssistantName(on({ assistantName: ' Ada ' }), L), 'Ada')
 })
 
 test('what to say to a request for approval', () => {

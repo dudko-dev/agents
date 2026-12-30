@@ -686,6 +686,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz. Töltse le őket egyenként.',
   'voice.title': 'Hangbeszélgetés',
+  'voice.assistantName': 'Asszisztens',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Nincs elküldve: {words}',
   'voice.lead':
     'Az asszisztens hallgat, hangosan válaszol, majd újra hallgat. Az elhangzottak szövegként a csevegésben maradnak; a hang nem kerül mentésre.',
   'voice.ways': 'A beszélgetés módja',

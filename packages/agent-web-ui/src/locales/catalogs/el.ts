@@ -696,6 +696,9 @@ export const catalog: AgentLabelCatalog = {
   filesZipTooLargeApp:
     'Τα αρχεία ξεπερνούν συνολικά τα {mb} MB: είναι πάρα πολλά για ένα αρχείο συμπίεσης. Κατεβάστε τα ένα ένα.',
   'voice.title': 'Φωνητική συνομιλία',
+  'voice.assistantName': 'Βοηθός',
+  'voice.speakerLine': '{name}:',
+  'voice.notSent': 'Δεν στάλθηκε: {words}',
   'voice.lead':
     'Ο βοηθός ακούει, απαντά δυνατά και ακούει ξανά. Όσα λέγονται μένουν στη συνομιλία ως κείμενο· ο ήχος δεν αποθηκεύεται.',
   'voice.ways': 'Τρόπος ομιλίας',

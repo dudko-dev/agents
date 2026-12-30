@@ -62,6 +62,10 @@ export interface VoiceViewState {
   readonly muted?: boolean
   /** Why it failed, when the host knows better than `voiceProblemOf(error)`. */
   readonly problem?: VoiceProblem
+  /** What the assistant is called, for the person to call it by. Without it the label. */
+  readonly assistantName?: string
+  /** Words it heard and judged not said to it, until they are sent or dropped. */
+  readonly overheard?: { readonly id: string; readonly text: string } | undefined
 }
 
 /**
@@ -80,6 +84,8 @@ export const voiceViewStateOf = (
     | 'autopilot'
     | 'muted'
     | 'problem'
+    | 'assistantName'
+    | 'overheard'
   >,
 ): VoiceViewState => ({ ...snapshot, ...host })
 
@@ -224,6 +230,10 @@ export const voiceHintText = (state: VoiceViewState, labels: AgentLabels): strin
       return ''
   }
 }
+
+/** What the assistant is called here. */
+export const voiceAssistantName = (state: VoiceViewState, labels: AgentLabels): string =>
+  state.assistantName?.trim() || labels.voice.assistantName
 
 /** The words shown: what the agent says, else what is heard of the person. */
 export const voiceCaption = (state: VoiceViewState): { text: string; interim: string } => {

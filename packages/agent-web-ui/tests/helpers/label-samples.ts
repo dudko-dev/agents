@@ -193,6 +193,8 @@ export const SAMPLES: Record<string, Args[]> = {
   'voice.afterSilence': counts,
   'voice.afterTime': counts,
   'voice.autopilotWarningNote': text,
+  'voice.speakerLine': text,
+  'voice.notSent': text,
   'voice.say': [[S, 'x']],
 }
 

@@ -491,9 +491,10 @@ read aloud, and count once the voice has passed them.
 ### What a screen draws
 
 `VoiceViewState` is the session's snapshot and what its host knows besides (the elapsed seconds,
-the words heard and said, the level, autopilot); `voiceViewStateOf(snapshot, host)` puts them
-together. `voicePhaseOf`, `voiceStatusText`, `voiceHintText`, `voiceCaption`, `voiceProblemOf` and
-`formatVoiceClock` say what follows from it. The components are
+the words heard and said, the level, autopilot, `assistantName`, `overheard`);
+`voiceViewStateOf(snapshot, host)` puts them together. `voicePhaseOf`, `voiceStatusText`,
+`voiceHintText`, `voiceCaption`, `voiceAssistantName`, `voiceProblemOf` and `formatVoiceClock` say
+what follows from it. The components are
 `@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
 
 ### The chained transport

@@ -663,6 +663,9 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     // A conversation by voice.
     voice: {
       title: t('voice.title'),
+      assistantName: t('voice.assistantName'),
+      speakerLine: (name) => t('voice.speakerLine', { name }),
+      notSent: (words) => t('voice.notSent', { words }),
       lead: t('voice.lead'),
       ways: t('voice.ways'),
       endsBoth: (silence, time) => t('voice.endsBoth', { silence, time }),

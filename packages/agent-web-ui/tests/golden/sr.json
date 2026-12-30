@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Реците „да“ или „не“",
  "voice.say([\"Ab «1» x\",\"x\"])": "Реците „Ab «1» x“ или „x“",
  "voice.sayCode": "Реците „да“ и кôд из питања или „не“",
- "voice.buttonOnly": "Дозволити може само дугме. Реците „не“ да одбијете."
+ "voice.buttonOnly": "Дозволити може само дугме. Реците „не“ да одбијете.",
+ "voice.assistantName": "Асистент",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Није послато: Ab «1» x"
 }

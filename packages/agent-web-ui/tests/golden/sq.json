@@ -1279,5 +1279,8 @@
  "voice.sayYesOrNo": "Thoni „po“ ose „jo“",
  "voice.say([\"Ab «1» x\",\"x\"])": "Thoni „Ab «1» x“ ose „x“",
  "voice.sayCode": "Thoni „po“ dhe kodin nga pyetja, ose „jo“",
- "voice.buttonOnly": "Vetëm butoni mund ta lejojë. Thoni „jo“ për ta refuzuar."
+ "voice.buttonOnly": "Vetëm butoni mund ta lejojë. Thoni „jo“ për ta refuzuar.",
+ "voice.assistantName": "Asistenti",
+ "voice.speakerLine([\"Ab «1» x\"])": "Ab «1» x:",
+ "voice.notSent([\"Ab «1» x\"])": "Nuk u dërgua: Ab «1» x"
 }
