@@ -21,3 +21,4 @@ export {
 } from './voice/gemini-live-connection.js'
 export * from './voice/gemini-live-transport.js'
 export * from './voice/session.js'
+export * from './voice/view.js'
