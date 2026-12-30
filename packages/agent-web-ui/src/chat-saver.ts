@@ -1145,7 +1145,8 @@ export class ChatSaver {
 
   /**
    * Open a saved chat: as this window has it while it could not be saved, else as it is stored.
-   * `false` when no chat of that id is saved.
+   * `false` when nothing was opened: no chat of that id is saved, or a newer request (`open`,
+   * `leave`) passed this one over.
    */
   async open(id: string): Promise<boolean> {
     const { into } = this

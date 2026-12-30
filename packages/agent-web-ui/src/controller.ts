@@ -176,7 +176,8 @@ export interface AgentControllerOptions {
    * queued (`RunGoalOptions.onRefused`, `runRefusal`). `loadChat` of a chat that is being answered
    * shows it as it is; the others are in the snapshot's `chats`. A host that saves chats hands the
    * hidden ones to its saver with `followHiddenChats`; to delete one, it calls the saver's `forget`
-   * and then `forgetSession`, which stops its run.
+   * and then `forgetSession`, which stops its run (`stopChat` first, so that nothing of it runs
+   * while the delete is under way).
    */
   backgroundRuns?: boolean | { maxRuns?: number }
 }
@@ -288,6 +289,11 @@ export interface AgentControllerSnapshot extends AgentUiState {
    * (`backgroundRuns`; empty without it).
    */
   chats: Readonly<Record<string, ChatActivity>>
+  /**
+   * Opening another chat leaves the run of this one going (`backgroundRuns`, with a core that can
+   * gate each run by itself): a view offers its chats while one is answered.
+   */
+  backgroundRuns: boolean
 }
 
 // ── the methods ──────────────────────────────────────────────────────────
@@ -444,6 +450,8 @@ export interface AgentController extends AgentControllerActions {
   getSnapshot: () => AgentControllerSnapshot
   /** Abort the run of every chat of this tab, shown or not (the page is being frozen, say). */
   stopAll: () => void
+  /** Abort the run of the chat `sessionId`, shown or not: before it is deleted, say. */
+  stopChat: (sessionId: string) => void
   /**
    * Why a limit would refuse a run of the shown chat now (`backgroundRuns`): ask before clearing
    * what the person typed. `'compact'` / `'sampling'`: why `compact` or `sampleForApp` would be
@@ -475,6 +483,15 @@ export interface AgentController extends AgentControllerActions {
   /** Whether `dispose` was called. */
   readonly disposed: boolean
 }
+
+/**
+ * Every method a binding forwards to its caller: the actions, and what runs in several chats add.
+ * A binding typed by it does not compile while one is missing.
+ */
+export type AgentControllerMethods = Omit<
+  AgentController,
+  'getSnapshot' | 'subscribe' | 'update' | 'dispose' | 'agent' | 'disposed'
+>
 
 // ── helpers ──────────────────────────────────────────────────────────────
 
@@ -558,6 +575,7 @@ const snapshotOf = (
     thinking: ThinkingChoice
     thinkingLevels: ThinkingChoice[]
     chats: Readonly<Record<string, ChatActivity>>
+    backgroundRuns: boolean
   },
 ): AgentControllerSnapshot => {
   // Another tab's run of this conversation counts as running here: the composer steers it, Stop
@@ -577,6 +595,7 @@ const snapshotOf = (
     thinkingLevels: extra.thinkingLevels,
     sessionId: extra.sessionId,
     chats: extra.chats,
+    backgroundRuns: extra.backgroundRuns,
   })
 }
 
@@ -586,7 +605,7 @@ const snapshotOf = (
  */
 export const createInitialAgentSnapshot = (
   config: BrowserAgentConfig,
-  options: Pick<AgentControllerOptions, 'thinking' | 'thinkingLevels'> = {},
+  options: Pick<AgentControllerOptions, 'thinking' | 'thinkingLevels' | 'backgroundRuns'> = {},
 ): AgentControllerSnapshot => {
   const thinkingLevels = thinkingLevelsOf(options.thinkingLevels)
   return snapshotOf(createInitialAgentState(), {
@@ -596,6 +615,7 @@ export const createInitialAgentSnapshot = (
     thinking: initialThinkingOf(options.thinking, thinkingLevels),
     thinkingLevels,
     chats: Object.freeze({}),
+    backgroundRuns: Boolean(options.backgroundRuns),
   })
 }
 
@@ -752,6 +772,9 @@ export const createAgentController = (
 
   // ── several chats at once (`backgroundRuns`) ──
   const background = (): boolean => Boolean(options.backgroundRuns)
+  /** What the snapshot says: an older core cannot gate a run by itself, so one left is stopped. */
+  const inBackground = (): boolean =>
+    background() && (!agent || typeof agent.toolApprovalModeOf === 'function')
   const maxRuns = (): number => {
     const set = options.backgroundRuns
     if (!set) return 1
@@ -1279,6 +1302,11 @@ export const createAgentController = (
   const stopAll = (): void => {
     for (const lane of lanes) halt(lane, 'stopped by the user')
   }
+  const stopChat = (sessionId: string): void => {
+    for (const lane of lanes) {
+      if (lane.sessionId === sessionId) halt(lane, 'stopped by the user')
+    }
+  }
 
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
     [...lanes].some((lane) => lane.questions.answer(id, answer))
@@ -1532,7 +1560,9 @@ export const createAgentController = (
     config = next
     if (how.options) {
       const before = options
+      const offered = inBackground()
       options = how.options
+      if (inBackground() !== offered) changed()
       // Other levels offered: the current one stays when it is still among them. Only when the
       // option itself changed - so a `setThinkingLevels` stays until the host's option changes.
       if (!sameLevels(before.thinkingLevels, options.thinkingLevels)) thinking.offer(options)
@@ -1582,6 +1612,7 @@ export const createAgentController = (
         thinking: thinking.current,
         thinkingLevels: thinking.levels,
         chats,
+        backgroundRuns: inBackground(),
       })),
     subscribe: (listener) => {
       if (disposed) return () => {}
@@ -1610,6 +1641,7 @@ export const createAgentController = (
     runRefusal,
     stop,
     stopAll,
+    stopChat,
     stopRemote,
     send,
     previewPageContext,

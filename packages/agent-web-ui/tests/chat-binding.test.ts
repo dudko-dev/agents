@@ -354,3 +354,33 @@ test('a chat found is not told of before the history shows it (its next state)',
   binding.update(at(FRESH2))
   assert.deepEqual(changes, [[undefined, 'new']])
 })
+
+// `ChatSaver.open` resolves `false` also when a newer request passed it over (a chat of the list
+// opened, a new chat) - the chat asked for is here all the same.
+for (const lands of ['before', 'after'] as const) {
+  test(`a request passed over is not "not on this device" (the newer one lands ${lands})`, async () => {
+    const changes: [string | undefined, ChatChangeCause][] = []
+    const saved = new Set([A, B])
+    const at = (current: string): ChatBindingView => ({
+      loading: false,
+      currentId: current,
+      saved: (id) => saved.has(id),
+    })
+    let answer = (_: boolean) => {}
+    const binding = createChatBinding({
+      open: () => new Promise<boolean>((resolve) => (answer = resolve)),
+      newChat: () => {},
+      onChange: (id, change) => changes.push([id, change.cause]),
+    })
+    binding.update(at(FRESH))
+    binding.request(A)
+    // Somebody else's request (no `intend`): chat B is opened, and A's read is passed over.
+    if (lands === 'before') binding.update(at(B))
+    answer(false)
+    await tick()
+    assert.deepEqual(binding.getSnapshot(), { notHere: false, opening: false })
+    assert.deepEqual(changes, lands === 'before' ? [[B, 'other']] : [], 'nothing of its own')
+    if (lands === 'after') binding.update(at(B))
+    assert.deepEqual(changes, [[B, 'other']])
+  })
+}

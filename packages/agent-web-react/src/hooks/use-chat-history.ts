@@ -74,8 +74,9 @@ export interface UseChatHistoryReturn {
   currentId: string
   loading: boolean
   /**
-   * Open a saved conversation. Resolves `true` when it was opened, `false` when no chat of that id
-   * is saved here (nothing is opened or created). A history of your own may resolve nothing.
+   * Open a saved conversation. Resolves `true` when it was opened, `false` when nothing was: no
+   * chat of that id is saved here, or a newer request passed this one over. A history of your own
+   * may resolve nothing.
    */
   select: (id: string) => Promise<boolean | void>
   /** Start an empty conversation. */

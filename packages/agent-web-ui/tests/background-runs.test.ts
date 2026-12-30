@@ -477,6 +477,44 @@ test('a question waits in its own chat, and another chat’s run does not touch 
 
 // ── stop, steering, words owed ───────────────────────────────────────────
 
+test('stopChat ends one chat’s run, shown or not, and no other', async (t) => {
+  const note = notes()
+  const c = await chatsOf(t, config(tagged().model, note))
+  for (const id of ['a', 'b']) note.hold(id)
+  const runA = ask(c, 'a')
+  await until(() => note.written.includes('a'), 'a’s call')
+  const runB = ask(c, 'b')
+  await until(() => note.written.includes('b'), 'b’s call')
+  c.stopChat('a')
+  c.stopChat('nobody')
+  note.release('a')
+  assert.equal((await runA)?.stopped, true)
+  assert.equal(c.getSnapshot().isRunning, true, 'b goes on')
+  c.stopChat('b')
+  note.release('b')
+  assert.equal((await runB)?.stopped, true)
+})
+
+test('the snapshot says whether leaving a chat keeps its run going', async (t) => {
+  const note = notes()
+  const built = config(tagged().model, note)
+  const c = await chatsOf(t, built)
+  assert.equal(c.getSnapshot().backgroundRuns, true)
+  let told = 0
+  c.subscribe(() => (told += 1))
+  c.update(built, { options: {}, rebuild: false })
+  assert.equal(c.getSnapshot().backgroundRuns, false)
+  assert.ok(told > 0, 'a view is told')
+  const off = await chatsOf(t, built, {})
+  assert.equal(off.getSnapshot().backgroundRuns, false)
+  // A core that cannot gate a run by itself: a chat left is stopped.
+  c.update(built, { options: { backgroundRuns: true }, rebuild: false })
+  ;(c.agent as { toolApprovalModeOf?: unknown }).toolApprovalModeOf = undefined
+  c.update(built, { options: {}, rebuild: false })
+  c.update(built, { options: { backgroundRuns: true }, rebuild: false })
+  assert.equal(c.getSnapshot().backgroundRuns, false)
+})
+
 test('stop ends the shown chat’s run; stopAll ends every chat’s', async (t) => {
   const note = notes()
   const c = await chatsOf(t, config(tagged().model, note))
