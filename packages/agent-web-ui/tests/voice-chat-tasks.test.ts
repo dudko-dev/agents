@@ -161,11 +161,12 @@ test('a task gets the chat before it as data, and works in a memory of its own',
 
 test('guard: words not said to the agent start nothing, get no answer and are kept nowhere', async () => {
   const c = await taskChat()
-  const h = await liveTasks(c, { tasks: { agentName: 'Aster' } })
+  const h = await liveTasks(c, { agentName: 'Aster' })
   assert.match(
     h.socket().setup.systemInstruction.parts[0].text,
     /Your name in this conversation is "Aster"/,
   )
+  assert.equal(h.voice.getSnapshot().agentName, 'Aster')
   await h.says('we should mail Eve the prices')
   h.socket().call('c1', 'not_for_me')
   // A model that changes its mind has no words to go by.
@@ -255,7 +256,7 @@ test('guard: words the model let pass are not joined to a later request', async 
 test('guard: “stop” is for the agent, with no name and whatever the model thinks', async () => {
   const c = await taskChat()
   c.hold('notes')
-  const h = await liveTasks(c, { tasks: { agentName: 'Aster' } })
+  const h = await liveTasks(c, { agentName: 'Aster' })
   await h.says('Aster, write notes')
   const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
@@ -1002,7 +1003,7 @@ test('guard: the chain: people who talk to each other get no task and no answer'
       ? { text: 'On it.' }
       : { toolCalls: [{ name: 'task_start', args: { title: goal, instructions: goal } }] }
   })
-  const h = chained(c.chat, { tasks: { agentName: 'Aster' } })
+  const h = chained(c.chat, { tasks: {}, agentName: 'Aster' })
   await h.voice.start()
   const calls = () => judged.length
   await h.say('write notes')

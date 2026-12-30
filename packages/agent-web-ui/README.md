@@ -747,6 +747,7 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
 | `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
+| `agentName` | - | what people call the agent, also in the snapshot: show it. A rare, clear name is recognized best |
 | `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
@@ -776,10 +777,14 @@ With them and without:
   runs started during the conversation (a run already going keeps its mode); `ask-all` and
   `read-only` ask as ever. It needs a core newer than 1.12.0: an older one starts no run on an
   `autopilot` chat.
-- **With an agent on a server** (`createRemoteAgentController`) the server's policy decides what
-  asks: the conversation only answers the requests the server raises, and cannot make it ask.
+- **With an agent on a server** (`createRemoteAgentController`) autopilot is off: the server's
+  policy raised the request, so it is a question for a person, and the conversation cannot make
+  the server ask about more.
 - **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared,
   or another conversation of the page. A run under way goes on in the chat.
+- **With `backgroundRuns`** ([several chats at once](#several-chats-at-once)) opening another chat
+  ends the conversation too; its run goes on in its own chat, still asking about its writes, and
+  what the conversation has yet to record lands there. No other chat's run is touched.
 
 ### Several tasks at once, by voice
 
@@ -795,7 +800,6 @@ conversation starts, and with the chain on a model that runs on the device and n
 | `tasks` | Default | What |
 | --- | --- | --- |
 | `board` | one of its own | your own board, over this chat's agent |
-| `agentName` | - | what people call the agent |
 | `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
 | `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
 | `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |

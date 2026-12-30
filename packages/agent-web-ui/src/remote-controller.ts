@@ -1150,7 +1150,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     compact: async () => undefined,
     loadChat,
     // The server's policy decides what asks, and its memory hears of nothing said here.
-    askAboutWrites: () => () => {},
+    askAboutWrites: () => undefined,
     record: () => false,
     showSpoken: () => {},
   }

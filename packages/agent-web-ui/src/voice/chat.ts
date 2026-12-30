@@ -78,7 +78,8 @@ export interface VoiceChatOptions {
   /**
    * Autopilot in the conversation (default true): a call that can be undone runs, one that cannot
    * is announced and runs after `announceMs` unless the owner speaks. Off: every request is asked.
-   * The chat's own `approvalMode` is not changed, and a stricter one is kept.
+   * The chat's own `approvalMode` is not changed, and a stricter one is kept. Always off with an
+   * agent on a server: its policy raised the request, a person answers it.
    */
   autopilot?: boolean
   /** The wait after an announcement (default 4000). */
@@ -104,6 +105,11 @@ export interface VoiceChatOptions {
    * with an agent on a server.
    */
   tasks?: false | VoiceTasksOptions
+  /**
+   * What people call the agent (one line, 60 characters): with background tasks it is how it knows
+   * that it is spoken to. A rare, clear name is recognized best.
+   */
+  agentName?: string
   onEvent?: (event: VoiceSessionEvent) => void
   /** A monotonic clock in ms and its timers (tests). */
   now?: () => number
@@ -143,6 +149,8 @@ export interface VoiceChatSnapshot {
    * array until one changes. They outlive the conversation: show them while there are any.
    */
   readonly tasks: readonly VoiceChatTask[]
+  /** The option `agentName`, as the agent knows it: show it, so that people can call it. */
+  readonly agentName: string | undefined
   /** Why the last conversation ended; absent while one goes. */
   readonly closed: { reason: VoiceChatCloseReason; error?: unknown } | undefined
 }
@@ -247,6 +255,8 @@ interface Talk {
   why?: VoiceChatCloseReason
   replace: () => void
   release: () => void
+  /** Requests are this conversation's to decide: not those a server's policy raised. */
+  decides: boolean
   unsubscribe: () => void
   timers: Set<() => void>
   /** Who waits for the chat to change. */
@@ -324,6 +334,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const timer = setTimeout(run, ms)
       return () => clearTimeout(timer)
     })
+  const agentName = options.agentName?.replace(/\s+/g, ' ').trim().slice(0, 60).trim() || undefined
   const announceMs = options.announceMs ?? VOICE_ANNOUNCE_MS
   const chained = options.transport.kind === 'chain'
   const listeners = new Set<() => void>()
@@ -374,9 +385,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       heard,
       saying,
       level,
-      autopilot,
+      autopilot: autopilot && talk?.decides !== false,
       approval,
       tasks: tasks?.list() ?? NO_TASKS,
+      agentName,
       closed,
     }
     const keys = Object.keys(state) as (keyof VoiceChatSnapshot)[]
@@ -456,7 +468,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   const stepOf = (t: Talk, request: ApprovalView) =>
     voiceAutopilotStep(request, {
-      autopilot,
+      autopilot: autopilot && t.decides,
       mode: chat.getSnapshot().approvalMode,
       undoable: undoable(request),
       earlier: t.earlier.has(request.id),
@@ -711,8 +723,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     } else {
       if (!s.isReady) return yield answered(text, words.notReady)
       void chat.run(text).catch(() => {})
-      // Refused at once: the chat shows why.
-      if (!chat.getSnapshot().isRunning) return yield fixed(words.failed)
+      // Refused at once (too many chats answer at once, say): what was said stays in the chat.
+      if (!chat.getSnapshot().isRunning) return yield answered(text, words.failed)
     }
     yield* follow(t, signal)
   }
@@ -851,7 +863,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const message = chat.getSnapshot().messages.find((m) => m.id === id)
       if (message?.pending) continue
       t.cuts.delete(id)
-      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd())
+      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd(), t.sessionId)
     }
   }
 
@@ -1064,11 +1076,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         }
         const before = s.messages.length
         void chat.run(said).catch(() => {})
-        if (!chat.getSnapshot().isRunning)
+        if (!chat.getSnapshot().isRunning) {
+          chat.record({ user: said }, t.sessionId)
           return reply({
             state: 'failed',
             error: chat.getSnapshot().error ?? 'The task could not be started.',
           })
+        }
         if (await runOver(t, signal)) reply(outcomeOf(before))
         return
       }
@@ -1328,6 +1342,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       chat,
       host,
       options: options.tasks ?? {},
+      agentName,
       words,
       now,
       answerOf,
@@ -1387,12 +1402,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       active?.()
       const s = chat.getSnapshot()
       const several = tasksNow()
+      const release = chat.askAboutWrites()
       const t: Talk = {
         sessionId: s.sessionId,
         messages: s.messages,
         startedAt: now(),
         replace: () => end(t, 'replaced'),
-        release: chat.askAboutWrites(),
+        release: release ?? (() => {}),
+        decides: !!release,
         unsubscribe: () => {},
         timers: new Set(),
         waiting: new Set(),

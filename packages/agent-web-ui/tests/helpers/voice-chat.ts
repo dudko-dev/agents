@@ -2,7 +2,11 @@
 // voice around it: a microphone that records what is "said", sound that is made of the text, and
 // a clock moved by hand.
 import { defineTool, MemoryStore, type BrowserAgentConfig } from '@dudko.dev/agent-web'
-import { createAgentController, type AgentControllerSnapshot } from '../../dist/controller.js'
+import {
+  createAgentController,
+  type AgentControllerOptions,
+  type AgentControllerSnapshot,
+} from '../../dist/controller.js'
 import {
   createVoiceChat,
   type QueueAudioLike,
@@ -104,19 +108,16 @@ let uid = 0
 export const chatOf = async (
   over: Partial<BrowserAgentConfig> = {},
   answer?: (g: string) => string,
+  options?: AgentControllerOptions,
 ) => {
   const kit = tools()
   const { model, calls } = scripted(answer)
   const memory = new MemoryStore()
   const sessionId = `voice-${process.pid}-${(uid += 1)}`
-  const chat = createAgentController({
-    model,
-    toolMode: 'native',
-    tools: kit.all,
-    memory,
-    sessionId,
-    ...over,
-  })
+  const chat = createAgentController(
+    { model, toolMode: 'native', tools: kit.all, memory, sessionId, ...over },
+    options,
+  )
   await until(() => chat.getSnapshot().isReady, 'the agent')
   const said = () => chat.getSnapshot().messages.map((m) => `${m.role}: ${m.content}`)
   const remembered = async () =>

@@ -62,8 +62,6 @@ export interface VoiceTasksOptions {
    * board of the conversation's own.
    */
   board?: TaskBoard
-  /** What people call the agent, so that it knows when it is spoken to. */
-  agentName?: string
   /** Of the conversation's own board: tasks at once (default 3; 1 with a model on the device). */
   maxConcurrent?: number
   /** Of the conversation's own board: one token budget for all its tasks. */
@@ -217,6 +215,7 @@ export interface VoiceTasksDeps {
   chat: VoiceChatController
   host: ChatTaskHost
   options: VoiceTasksOptions
+  agentName: string | undefined
   words: VoiceChatWords
   now: () => number
   answerOf: (question: PendingQuestion, words: string) => AskUserAnswer | undefined
@@ -276,7 +275,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   const dispatcher = core.createTaskDispatcher({
     board,
     tools: () => host.current()?.agent.listTools() ?? [],
-    ...(options.agentName ? { agentName: options.agentName } : {}),
+    ...(deps.agentName ? { agentName: deps.agentName } : {}),
     maxInstructionsChars: WORDS_CHARS + CONTEXT_CHARS * 2,
     maxMessageChars: WORDS_CHARS,
     runOptions: () => {
