@@ -51,11 +51,20 @@ export const PAGE_SANDBOX_PATH = '/sandbox/v1'
 /**
  * `fixture` is a file name in `e2e/fixtures/`, e.g. `enterprise-page.ts`. `sandbox`: also serve
  * the MCP Apps sandbox page at `PAGE_SANDBOX_PATH`, framed only by the page's origin - reach it
- * under the OTHER loopback name (`localhost`) so it is another origin than the page's.
+ * under the OTHER loopback name (`localhost`) so it is another origin than the page's. `headers`
+ * go with the page itself (a Content-Security-Policy); `files` are served at their paths.
  */
 export const startPageServer = async (
   fixture: string,
-  { sandbox = false }: { sandbox?: boolean } = {},
+  {
+    sandbox = false,
+    headers = {},
+    files = {},
+  }: {
+    sandbox?: boolean
+    headers?: Record<string, string>
+    files?: Record<string, { type: string; body: string }>
+  } = {},
 ): Promise<IPageServer> => {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url))],
@@ -81,12 +90,13 @@ export const startPageServer = async (
       void answer.text().then((body) => res.end(body))
       return
     }
-    const send = (type: string, body: string): void => {
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+    const send = (type: string, body: string, more: Record<string, string> = {}): void => {
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...more })
       res.end(body)
     }
-    if (path === '/') send('text/html; charset=utf-8', HTML)
+    if (path === '/') send('text/html; charset=utf-8', HTML, headers)
     else if (path === '/page.js') send('text/javascript; charset=utf-8', script)
+    else if (files[path]) send(files[path].type, files[path].body)
     else {
       res.writeHead(404)
       res.end()

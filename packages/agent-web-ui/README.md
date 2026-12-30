@@ -33,7 +33,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   consent queue, the question queues, image downscaling, file kinds, formatting.
 - **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
   a recording as a speech recognizer, reading aloud with the device's voices or a provider's; and a
-  hands-free conversation as a store (`./voice-session`, see [Voice session](#voice-session)).
+  hands-free conversation as a store (`./voice-session`, see [Voice session](#voice-session)),
+  also [over a chat](#a-conversation-that-drives-a-chat).
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback; any `ChatRecordStore` of your own takes its place) and the merge of two tabs'
   saves of one chat. `ChatSaver` is the one writer of chats, for the chat on screen and any other:
   a draft while an answer comes, the save once it is in and when the chat is left, a failed save kept
@@ -115,7 +116,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -497,7 +498,7 @@ rest is still being written.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
+| `inputs` | - | one `{ detector, record?, source?, partials? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
@@ -512,6 +513,11 @@ thrown away; two run side by side for a moment - so give it clones of one stream
 the stream itself in your detector's `stop`. A detector that opens a stream of its own beside the
 default `record` means two `getUserMedia` calls; with one shared stream there is one. Ask for `echoCancellation` on it: without that the
 agent hears itself and stops.
+
+`partials(onWords)` is for a recognizer of yours that gives words while they are spoken. It is
+called once as the session starts; what you pass to `onWords` while somebody speaks reaches
+`onPartial` (the voice chat's `heard`) and nothing else - `transcribe` gives the words that count.
+End the recognizer in the detector's `stop`.
 
 What to know about it:
 
@@ -707,6 +713,117 @@ any time while the request is pending.
 What this cannot do: tell who is speaking into the microphone of an `'owner'` input. A person in the same room,
 or a recording, can say "yes". Where that matters use `'code'` or `'button-only'`. The reply is
 whatever a microphone heard: give it to your model as data, with no tools.
+
+### A conversation that drives a chat
+
+`createVoiceChat` joins a session to a chat controller. What the person says and what the agent
+says are ordinary messages of the chat, as text; no sound is kept. An answer that was spoken over
+shows what was said (`ChatMessage.written` keeps the whole).
+
+```ts
+import { createBrowserVoiceDetector, createVoiceChat } from '@dudko.dev/agent-web-ui/voice-session'
+
+const detector = createBrowserVoiceDetector()
+const voice = createVoiceChat({
+  chat, // createAgentController(...)
+  transport: {
+    kind: 'chain',
+    inputs: { detector, record: detector.record },
+    transcribe: (audio, options) => myStt(audio.blob, options),
+    synthesize: (text, options) => myTts(text, options),
+  },
+  // or { kind: 'gemini-live', credentials: async () => ({ apiKey }), lang: 'en-US' }
+  approvals: { read: classify },
+})
+
+button.onclick = () => voice.start() // from the tap
+```
+
+The snapshot: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0 to 1, for a
+wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `waiting` with
+`waitMs`, or `asking`), `closed` (why: a session's reason, `left` or `replaced`), `overheard`
+(`id`, `text`: the last words not taken as said to the assistant) and `assistantName`. The methods:
+`start`, `stop`, `interrupt`, `setAutopilot`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
+
+| Option | Default | What |
+| --- | --- | --- |
+| `chat`, `transport` | - | the controller, and `chain` or `gemini-live` with the transport's options |
+| `autopilot` | `true` | see below |
+| `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
+| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`) |
+| `announceMs` | 4000 | the wait after an announcement |
+| `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
+| `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
+| `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
+| `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
+| `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
+
+- **It acts when it is spoken to:** by name, directly, or as the talk with it goes on. One person
+  alone at the app needs no name. People talking to each other, a TV, a recording or text read
+  aloud start nothing, and when it is unclear, nothing starts. Such words are not added to the chat
+  or to memory: `overheard` shows the last one until the next words or the end, and
+  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
+  speech still pauses an announced action, and being spoken to approves nothing.
+  - Chain: before each utterance one short question goes to a small model (`controller.decide`,
+    counted in the chat's usage), except while the assistant waits for an answer. No clear yes
+    within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
+    overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
+    `listenFor: 'everything'` there.
+  - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
+    `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
+    Words the model did nothing with are not kept.
+- **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
+  steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
+  stops the voice, never the run.
+- **Gemini Live:** the live model only talks; the agent does the work. Its functions:
+  `request` (sends the person's own words, each once), `status`, `stop` (only when the
+  person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
+  and the model is told to add nothing. What the model answers by itself is added to the chat, and
+  to memory marked as said with no tool.
+- **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
+  `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
+  workspace keeps no previous version of a file, so a host that wants writes announced gives its
+  own `undoable`. A change of the app's settings, an app's own call, a server's skill, an explicit
+  rule and a read asked about are always a question.
+- **Autopilot off:** every request is a question: the card, and a spoken yes, whichever answers
+  first. "Ask me first" or "turn off autopilot" switches it off; only `setAutopilot(true)` switches
+  it on.
+- **The chat's `approvalMode` is not changed.** An `autopilot` chat asks about its writes in the
+  runs started during the conversation (a run already going keeps its mode); `ask-all` and
+  `read-only` ask as ever. It needs a core newer than 1.12.0: an older one starts no run on an
+  `autopilot` chat.
+- **With an agent on a server** (`createRemoteAgentController`) autopilot is off: the server's
+  policy raised the request, so it is a question for a person, and the conversation cannot make
+  the server ask about more.
+- **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared,
+  or another conversation of the page. A run under way goes on in the chat.
+- **With `backgroundRuns`** ([several chats at once](#several-chats-at-once)) opening another chat
+  ends the conversation too; its run goes on in its own chat, still asking about its writes, and
+  what the conversation has yet to record lands there. No other chat's run is touched.
+
+### The speech detector
+
+`createBrowserVoiceDetector()` is a `VoiceActivityDetector` with no model and no dependency: the
+loudness of the microphone against the room's own noise, measured in an AudioWorklet, with echo
+cancellation on. It hears speech, not who speaks; where that is not enough give your own detector
+(Silero, say). `record` records the same microphone, so there is one `getUserMedia`.
+
+| Option | Default | What |
+| --- | --- | --- |
+| `thresholdDb` | 10 | speech is this much louder than the noise |
+| `minDb` | -55 | below this nothing is speech (dBFS) |
+| `getStream` | the device's microphone | its tracks are stopped at the end |
+| `workletUrl` | a `blob:` URL | where your page serves `VOICE_DETECTOR_WORKLET` |
+
+A Content-Security-Policy with no `blob:` in `script-src` refuses the worklet (`worker-src` does
+not cover worklets): serve the text of `VOICE_DETECTOR_WORKLET` as a script of your own and give
+`workletUrl`.
+
+### Which way to talk
+
+`voiceWays({ googleKey, speechToText, textToSpeech, pricePerMinute })` returns the ways that can
+work with what a host has, and the `default`: Gemini Live when there is a Google key, else the
+chain. `pricePerMinute` is passed through for your screen.
 
 ## The pipeline definition format
 

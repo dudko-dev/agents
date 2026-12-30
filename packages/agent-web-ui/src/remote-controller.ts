@@ -379,9 +379,9 @@ interface TurnEntry {
  * What a server agent does not have answers as "not available", as the local controller does
  * before its agent exists: `agent` is `undefined`; `stopSubagent`, `sendRemote`
  * and `forgetSkill` answer `false`; `compact` resolves `undefined`; `approveAppToolCall` and
- * `sampleForApp` throw; `setApprovalMode`, `stopRemote` and `reload` do nothing (`reload` opens
- * the stream again). `run` takes text only (images or files: refused, said as an error). A run's
- * result is the turn's: its answer, `stopped`, its usage.
+ * `sampleForApp` throw; `decide` resolves `undefined`; `setApprovalMode`, `stopRemote` and `reload`
+ * do nothing (`reload` opens the stream again). `run` takes text only (images or files: refused,
+ * said as an error). A run's result is the turn's: its answer, `stopped`, its usage.
  */
 export const createRemoteAgentController = (options: RemoteAgentOptions): AgentController => {
   const base = options.baseUrl.replace(/(?<!\/)\/+$/, '')
@@ -1150,8 +1150,14 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       if (!disposed) thinking.offer({ thinkingLevels: levels })
     },
     approveAppToolCall: notAvailable('An app’s tool call'),
+    // A server agent answers no questions of the page's.
+    decide: async () => undefined,
     sampleForApp: notAvailable('An app’s sampling'),
     compact: async () => undefined,
     loadChat,
+    // The server's policy decides what asks, and its memory hears of nothing said here.
+    askAboutWrites: () => undefined,
+    record: () => false,
+    showSpoken: () => {},
   }
 }

@@ -90,6 +90,12 @@ export type VoiceSessionEvent =
   /** Something failed and the session goes on (a recognition, a sentence's audio). */
   | { type: 'error'; error: unknown }
 
+export interface VoicePartial {
+  from: 'user' | 'agent'
+  id: string
+  text: string
+}
+
 export interface VoiceSessionOptions {
   transport: VoiceTransport
   /** Approvals by voice (`requestApproval`). Without `read` only the host's button allows. */
@@ -105,6 +111,11 @@ export interface VoiceSessionOptions {
   /** The longest goodbye (`closing`'s `say`, default 10000). */
   goodbyeMs?: number
   onEvent?: (event: VoiceSessionEvent) => void
+  /**
+   * The words so far of who is speaking (`user`), where the transport has them, or of the answer
+   * being written (`agent`): for the screen.
+   */
+  onPartial?: (partial: VoicePartial) => void
   /** A monotonic clock in ms (default `performance.now`) and its timers (tests). */
   now?: () => number
   setTimer?: (run: () => void, ms: number) => () => void
@@ -329,6 +340,14 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
         if (!live() || !r.talking.has(id)) return
         r.recognizing.add(id)
         update()
+      },
+      onPartialTranscript(id, text) {
+        if (live() && r.talking.has(id))
+          safely(() => options.onPartial?.({ from: 'user', id, text }))
+      },
+      onTurnText(id, text) {
+        if (live() && r.turns.has(id))
+          safely(() => options.onPartial?.({ from: 'agent', id, text }))
       },
       onTranscript(id, text, { incomplete = false } = {}) {
         const source = r.talking.get(id)

@@ -1,0 +1,143 @@
+/**
+ * What a voice conversation says aloud and listens for, with English defaults: a host gives its
+ * own (`createVoiceChat`'s `words`), in the person's language.
+ */
+
+import type { ApprovalView } from '../types.js'
+
+export interface VoiceChatWords {
+  /** Said before the conversation closes for silence; '' says nothing. */
+  silence: string
+  /** Said before it closes at its longest. */
+  maxDuration: string
+  /** The person said to stop the task, and it was stopped. */
+  stopped: string
+  /** The person switched autopilot off by a phrase. */
+  autopilotOff: string
+  /** The agent cannot take a request yet. */
+  notReady: string
+  /** A run ended with an error (the screen has it). */
+  failed: string
+  /** Before a call that cannot be undone runs on autopilot; `action` is `describe`'s. */
+  announce: (action: string) => string
+  /** A question for approval. When `code` is given it must say it. */
+  mayI: (action: string, code?: string) => string
+  /** The question got no clear answer, or nothing spoken can answer it: the card is the way. */
+  onScreen: string
+  /** The model's own question (`ask_user`). */
+  question: (question: string, options: string[]) => string
+  /** The spoken answer is none of the options. */
+  chooseOption: (options: string[]) => string
+  /** What a call would do, to follow "I am about to" and "May I". */
+  describe: (call: ApprovalView) => string
+  /** An utterance that is exactly one of these stops the run. */
+  stopPhrases: readonly string[]
+  /** An utterance with one of these in it switches autopilot off. */
+  autopilotOffPhrases: readonly string[]
+}
+
+/** The longest value of an argument, and all of a call, as they are read aloud. */
+const VALUE_CHARS = 100
+const CALL_CHARS = 300
+
+/** One line, without the characters that hide or reorder text. */
+const plain = (value: unknown): string =>
+  (typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value)))
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** What is left out is said to be: an ellipsis is not heard, and a yes would cover it. */
+const clip = (text: string, max: number): string =>
+  text.length <= max ? text : `${Array.from(text).slice(0, max).join('')} and more, on the screen`
+
+const argumentsOf = (input: unknown): string => {
+  if (input === undefined || input === null) return ''
+  if (typeof input !== 'object' || Array.isArray(input)) return plain(input)
+  return Object.entries(input)
+    .map(([key, value]) => `${plain(key)} ${clip(plain(value), VALUE_CHARS)}`)
+    .join(', ')
+}
+
+const settingOf = (side: { value: string | number | boolean; text?: string }): string =>
+  side.text ?? (typeof side.value === 'boolean' ? (side.value ? 'on' : 'off') : String(side.value))
+
+const describe = (call: ApprovalView): string => {
+  if (call.skill)
+    return `read the skill "${plain(call.skill.name)}" of the server ${plain(call.skill.server)}`
+  const { change } = call
+  if (change) {
+    const label = plain(change.label)
+    const note = change.note ? `. ${plain(change.note)}` : ''
+    if (change.kind === 'setting') {
+      const from = change.from ? ` from ${plain(settingOf(change.from))}` : ''
+      const to = change.to ? ` to ${plain(settingOf(change.to))}` : ''
+      return `change the setting "${label}"${from}${to}${note}`
+    }
+    const lines = (change.lines ?? []).map((l) => `, ${plain(l.label)} ${plain(l.value)}`).join('')
+    const url = change.url ? `, at ${plain(change.url)}` : ''
+    return `do "${label}"${lines}${url}${note}`
+  }
+  // "server__tool" is the tool "tool" of the server "server".
+  const at = call.name.indexOf('__')
+  const tool = (at > 0 ? call.name.slice(at + 2) : call.name).replace(/_+/g, ' ')
+  const server = at > 0 ? ` of ${call.name.slice(0, at)}` : ''
+  const what = plain(call.summary ?? '') || argumentsOf(call.input)
+  return `use ${plain(tool + server)}${what ? `: ${clip(what, CALL_CHARS)}` : ''}`
+}
+
+export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
+  silence: 'It has been quiet for a while, so I will stop listening.',
+  maxDuration: 'We have reached the time limit, so I will stop listening.',
+  stopped: 'Stopped.',
+  autopilotOff: 'Autopilot is off. Every request for approval waits for you.',
+  notReady: 'I am not ready yet.',
+  failed: 'That did not work.',
+  announce: (action) => `I am about to ${action}. Speak now if I should ask first.`,
+  mayI: (action, code) =>
+    code ? `May I ${action}? To allow it, say yes and ${code}.` : `May I ${action}?`,
+  onScreen: 'Please answer on the screen.',
+  question: (question, options) =>
+    options.length ? `${question} The options are: ${options.join(', ')}.` : question,
+  chooseOption: (options) => `Please choose one of: ${options.join(', ')}.`,
+  describe,
+  stopPhrases: [
+    'stop',
+    'stop it',
+    'stop that',
+    'stop the task',
+    'cancel',
+    'cancel it',
+    'cancel that',
+    'cancel the task',
+  ],
+  autopilotOffPhrases: [
+    'autopilot off',
+    'turn off autopilot',
+    'turn autopilot off',
+    'switch off autopilot',
+    'switch autopilot off',
+    'disable autopilot',
+    'stop autopilot',
+    'ask me first',
+  ],
+}
+
+/** Words alone, small, without "please" and "the". */
+const bare = (text: string): string =>
+  ` ${text.normalize('NFKC').toLowerCase()} `
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .replace(/ (?:please|the)(?= )/g, '')
+    .trim()
+
+/** Whether all of an utterance is one of the phrases. */
+export const isVoicePhrase = (utterance: string, phrases: readonly string[]): boolean => {
+  const said = bare(utterance)
+  return !!said && phrases.some((phrase) => bare(phrase) === said)
+}
+
+/** Whether one of the phrases is in an utterance, as whole words. */
+export const hasVoicePhrase = (utterance: string, phrases: readonly string[]): boolean => {
+  const said = ` ${bare(utterance)} `
+  return phrases.some((phrase) => !!bare(phrase) && said.includes(` ${bare(phrase)} `))
+}
