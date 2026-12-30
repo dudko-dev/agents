@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Suas vozes próprias e clonadas.",
   "fl.bk.web.semantic": "Busca por significado: o provedor dela não é um dos que este aplicativo usa para criar vetores, então ela continua desligada.",
-  "fl.bk.web.settings": "Configurações que este aplicativo não tem: modelos fixados e recentes, os ajustes finos de cada modelo, decisões, imagens no dispositivo.",
+  "fl.bk.web.settings": "Configurações que este app não tem: modelos fixados e recentes, alguns limites de uma execução, vozes clonadas, um modelo de decisão de outro provedor e modelos no dispositivo que ele não executa.",
   "fl.bk.web.other": "Outra coisa que este aplicativo não tem.",
   "fl.bk.newer": "Este backup foi criado por uma versão mais nova do aplicativo. Atualize o aplicativo e tente de novo.",
   "fl.bk.notOpened": "Não foi possível abrir o arquivo. Nada foi restaurado.",

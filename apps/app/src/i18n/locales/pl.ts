@@ -649,7 +649,7 @@ const pl: Catalog = {
   'bk.fl.server': 'Adres Twojego serwera wraca tylko razem z kluczami.',
   'bk.fl.gateway': 'Adres bramy wraca tylko razem z kluczami.',
   'bk.fl.settings':
-    'Własne przełączniki aplikacji we Flutterze, dozwolone hosty WWW i modele wpisane ręcznie.',
+    'Własne przełączniki aplikacji we Flutterze, jej okno kontekstu i rundy na krok, głos tamtego urządzenia i modele wpisane ręcznie.',
   'bk.fl.keysLeft': 'Klucze bez dostawcy tutaj, pominięte: {count}',
   'bk.unread': 'Pominięte, bo przywracanie nie może ich przyjąć: {count}',
   'bk.leftOut': 'Nie ma w pliku, bo przywracanie by ich nie przyjęło ({count}): {names}',

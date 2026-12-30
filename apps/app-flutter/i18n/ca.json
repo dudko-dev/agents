@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Les teves veus pròpies i clonades.",
   "fl.bk.web.semantic": "Cerca per significat: el seu proveïdor no és un dels que aquesta aplicació fa servir per crear vectors, així que continua desactivada.",
-  "fl.bk.web.settings": "Opcions que aquesta aplicació no té: models fixats i recents, els ajustos fins de cada model, decisions, imatges al dispositiu.",
+  "fl.bk.web.settings": "Paràmetres que aquesta app no té: models fixats i recents, alguns límits d'una execució, veus clonades, un model de decisió d'un altre proveïdor i models al dispositiu que no executa.",
   "fl.bk.web.other": "Una altra cosa que aquesta aplicació no té.",
   "fl.bk.newer": "Aquesta còpia de seguretat la va crear una versió més nova de l’aplicació. Actualitza l’aplicació i torna-ho a provar.",
   "fl.bk.notOpened": "No s’ha pogut obrir el fitxer. No s’ha restaurat res.",

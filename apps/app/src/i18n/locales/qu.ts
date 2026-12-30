@@ -650,7 +650,7 @@ const qu: Catalog = {
   'bk.fl.server': 'Servidorniykipa direccionninqa llavekunallawan kutimun.',
   'bk.fl.gateway': 'Gateway direccionninqa llavekunallawan kutimun.',
   'bk.fl.settings':
-    'Flutter aplicacionpa kikin interruptorninkuna, saqisqa web hostkuna, makiwan qillqasqa modelokuna.',
+    'Flutter aplicacionpa kikin interruptorninkuna, contexto ventanan hinaspa sapa paso muyuykuna, chay aparatopa kunkan, makiwan qillqasqa modelokuna.',
   'bk.fl.keysLeft': 'Kaypi mana quqniyuq llavekuna, hawapi qhepan: {count}',
   'bk.unread': 'Hawapi qhepan, kutichiy mana chaskiyta atisqanrayku: {count}',
   'bk.leftOut':

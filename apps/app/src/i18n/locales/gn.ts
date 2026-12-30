@@ -632,7 +632,7 @@ const gn: Catalog = {
   'bk.fl.server': 'Nde servidor rape ojevy llave ndive añoite.',
   'bk.fl.gateway': 'Gateway rape ojevy llave ndive añoite.',
   'bk.fl.settings':
-    "Flutter aplicación mba'e jepokuaa, web host oñemoneĩva ha modelo ojehaíva pópe.",
+    "Flutter aplicación mba'e jepokuaa, iventana contexto ha ivuelta peteĩ paso-pe, upe aparato ñe'ẽ ha modelo ojehaíva pópe.",
   'bk.fl.keysLeft': "Llave ndorekóiva me'ẽhára ko'ápe, opyta okápe: {count}",
   'bk.unread': 'Opyta okápe, pórque ñemyatyrõ ndaikatúi oguerujey: {count}',
   'bk.leftOut': "Ndaipóri marandurendápe, pórque ñemyatyrõ nomoingejeýi va'erã ({count}): {names}",

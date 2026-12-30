@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Kendi ve klonlanmış sesleriniz.",
   "fl.bk.web.semantic": "Anlama göre arama: sağlayıcısı bu uygulamanın vektör oluşturduğu sağlayıcılardan biri değil, bu yüzden kapalı kalır.",
-  "fl.bk.web.settings": "Bu uygulamada olmayan ayarlar: sabitlenmiş ve son kullanılan modeller, her modelin ince ayarları, kararlar, cihazdaki görseller.",
+  "fl.bk.web.settings": "Bu uygulamada olmayan ayarlar: sabitlenen ve son kullanılan modeller, bir çalıştırmanın bazı sınırları, klonlanmış sesler, başka bir sağlayıcının karar modeli ve çalıştırmadığı cihaz üstü modeller.",
   "fl.bk.web.other": "Bu uygulamada olmayan başka bir şey.",
   "fl.bk.newer": "Bu yedek, uygulamanın daha yeni bir sürümüyle oluşturulmuş. Uygulamayı güncelleyip yeniden deneyin.",
   "fl.bk.notOpened": "Dosya açılamadı. Hiçbir şey geri yüklenmedi.",

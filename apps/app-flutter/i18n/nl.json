@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Je eigen en gekloonde stemmen.",
   "fl.bk.web.semantic": "Zoeken op betekenis: de aanbieder ervan is niet een van de aanbieders waarmee deze app vectoren maakt, dus het blijft uit.",
-  "fl.bk.web.settings": "Instellingen die deze app niet heeft: vastgezette en recente modellen, de fijnafstellingen van elk model, beslissingen, afbeeldingen op het apparaat.",
+  "fl.bk.web.settings": "Instellingen die deze app niet heeft: vastgezette en recente modellen, sommige limieten van een run, gekloonde stemmen, een beslismodel van een andere aanbieder en modellen op het apparaat die ze niet uitvoert.",
   "fl.bk.web.other": "Iets anders wat deze app niet heeft.",
   "fl.bk.newer": "Deze back-up is gemaakt door een nieuwere versie van de app. Werk de app bij en probeer het opnieuw.",
   "fl.bk.notOpened": "Het bestand kon niet worden geopend. Er is niets hersteld.",

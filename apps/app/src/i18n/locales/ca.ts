@@ -652,7 +652,7 @@ const ca: Catalog = {
   'bk.fl.server': "L'adreça del vostre servidor només torna amb les claus.",
   'bk.fl.gateway': "L'adreça de la passarel·la només torna amb les claus.",
   'bk.fl.settings':
-    "Els interruptors propis de l'app de Flutter, els amfitrions web permesos i els models escrits a mà.",
+    "Els interruptors propis de l'app de Flutter, la seva finestra de context i les rondes per pas, la veu d'aquell dispositiu i els models escrits a mà.",
   'bk.fl.keysLeft': 'Claus sense proveïdor aquí, omeses: {count}',
   'bk.unread': 'Omesos perquè una restauració no els pot admetre: {count}',
   'bk.leftOut': 'No són al fitxer, perquè una restauració no els admetria ({count}): {names}',

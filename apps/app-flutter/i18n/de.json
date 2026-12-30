@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Ihre eigenen und geklonten Stimmen.",
   "fl.bk.web.semantic": "Suche nach Bedeutung: Ihr Anbieter ist keiner, mit dem diese App Vektoren erstellt, daher bleibt sie aus.",
-  "fl.bk.web.settings": "Einstellungen, die diese App nicht hat: angeheftete und zuletzt genutzte Modelle, die Feineinstellungen jedes Modells, Entscheidungen, Bilder auf dem Gerät.",
+  "fl.bk.web.settings": "Einstellungen, die diese App nicht hat: angeheftete und zuletzt genutzte Modelle, manche Grenzen eines Laufs, geklonte Stimmen, ein Entscheidungsmodell eines anderen Anbieters und Modelle auf dem Gerät, die sie nicht ausführt.",
   "fl.bk.web.other": "Etwas anderes, das diese App nicht hat.",
   "fl.bk.newer": "Diese Sicherung stammt von einer neueren Version der App. Aktualisieren Sie die App und versuchen Sie es erneut.",
   "fl.bk.notOpened": "Die Datei konnte nicht geöffnet werden. Es wurde nichts wiederhergestellt.",

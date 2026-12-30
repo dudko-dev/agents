@@ -629,7 +629,7 @@ const tr: Catalog = {
   'bk.fl.server': 'Sunucunuzun adresi yalnızca anahtarlarla birlikte geri gelir.',
   'bk.fl.gateway': 'Ağ geçidinin adresi yalnızca anahtarlarla birlikte geri gelir.',
   'bk.fl.settings':
-    'Flutter uygulamasının kendi anahtarları, izin verilen web sunucuları ve elle yazılan modeller.',
+    'Flutter uygulamasının kendi anahtarları, bağlam penceresi ve adım başına turları, o cihazın sesi ve elle yazılan modeller.',
   'bk.fl.keysLeft': 'Burada sağlayıcısı olmayan anahtarlar, dışarıda bırakıldı: {count}',
   'bk.unread': 'Geri yükleme bunları alamadığı için dışarıda bırakıldı: {count}',
   'bk.leftOut': 'Geri yükleme bunları almayacağı için dosyada yok ({count}): {names}',

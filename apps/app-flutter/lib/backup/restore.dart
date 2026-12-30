@@ -244,6 +244,18 @@ Future<RestoreResult> restoreBackup(
     };
   }
 
+  // The fine settings here with the backup's laid over them, a model's by its provider as it is
+  // here; one of a provider not [here] left out.
+  Map<String, Object?> tuningsHere(
+    Map<String, Object?> kept,
+    bool Function(String provider) here,
+  ) => {
+    ...kept,
+    for (final e in backup.tunings.entries)
+      if (e.key.split('|') case [final provider, ...final id])
+        if (here(providerHere(provider))) tuningKey(providerHere(provider), id.join('|')): e.value,
+  };
+
   final chats = backup.chats;
   if (choice.chats && chats != null && chats.ok) {
     result.parts['chats'] = await _allOrNothing((undo) async {
@@ -477,13 +489,15 @@ Future<RestoreResult> restoreBackup(
   }
   if (choice.models && web != null && models != null && models.ok) {
     // A web backup: the chat's provider into the model choice kept here (its typed ids, servers
-    // and regions stay), and the role choices of the providers this app has.
+    // and regions stay), and the role choices and the fine settings of the providers this app has.
     result.parts['models'] = await _allOrNothing((undo) async {
       final before = await target.currentModel();
       final roles = await target.roleChoices();
+      final tunings = await target.tunings();
       undo(() async {
         await target.writeModel(before ?? const ModelChoice().toStored());
         await target.writeRoleChoices(roles);
+        await target.writeTunings(tunings);
       });
       final now = ModelChoice.fromStored(await target.currentModel());
       // A server or gateway that did not come with the backup (no passphrase) and is not here:
@@ -498,6 +512,7 @@ Future<RestoreResult> restoreBackup(
       if (web.roles case final roles?) {
         await target.writeRoleChoices(rolesHere(roles, here));
       }
+      if (backup.tunings.isNotEmpty) await target.writeTunings(tuningsHere(tunings, here));
       return {'restored': 1};
     });
   } else if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
@@ -522,15 +537,7 @@ Future<RestoreResult> restoreBackup(
           ? gateway != null
           : !isServerProvider(provider) || merged.servers.any((s) => s.provider == provider);
       if (backup.roles case final kept?) await target.writeRoleChoices(rolesHere(kept, here));
-      if (backup.tunings.isNotEmpty) {
-        await target.writeTunings({
-          ...tunings,
-          for (final e in backup.tunings.entries)
-            if (e.key.split('|') case [final provider, ...final id])
-              if (here(providerHere(provider)))
-                tuningKey(providerHere(provider), id.join('|')): e.value,
-        });
-      }
+      if (backup.tunings.isNotEmpty) await target.writeTunings(tuningsHere(tunings, here));
       return {'restored': 1};
     });
   }

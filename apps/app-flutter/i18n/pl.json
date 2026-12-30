@@ -173,7 +173,7 @@
   },
   "fl.bk.web.voices": "Twoje własne i sklonowane głosy.",
   "fl.bk.web.semantic": "Wyszukiwanie według znaczenia: jego dostawca nie jest jednym z tych, z którymi ta aplikacja tworzy wektory, więc pozostaje wyłączone.",
-  "fl.bk.web.settings": "Ustawienia, których ta aplikacja nie ma: przypięte i ostatnie modele, szczegółowe ustawienia każdego modelu, decyzje, obrazy na urządzeniu.",
+  "fl.bk.web.settings": "Ustawienia, których ta aplikacja nie ma: przypięte i ostatnie modele, niektóre limity uruchomienia, sklonowane głosy, model decyzyjny innego dostawcy oraz modele na urządzeniu, których nie uruchamia.",
   "fl.bk.web.other": "Coś innego, czego ta aplikacja nie ma.",
   "fl.bk.newer": "Ta kopia zapasowa została utworzona przez nowszą wersję aplikacji. Zaktualizuj aplikację i spróbuj ponownie.",
   "fl.bk.notOpened": "Nie udało się otworzyć pliku. Niczego nie przywrócono.",

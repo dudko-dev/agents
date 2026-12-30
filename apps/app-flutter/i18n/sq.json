@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Zërat tuaj të vetë dhe të klonuar.",
   "fl.bk.web.semantic": "Kërkimi sipas kuptimit: ofruesi i tij nuk është nga ata me të cilët ky aplikacion krijon vektorë, prandaj mbetet joaktiv.",
-  "fl.bk.web.settings": "Cilësime që ky aplikacion nuk i ka: modele të fiksuara dhe të fundit, rregullimet e imëta të çdo modeli, vendime, imazhe në pajisje.",
+  "fl.bk.web.settings": "Cilësime që ky aplikacion nuk i ka: modelet e fiksuara dhe të fundit, disa kufij të një ekzekutimi, zëra të klonuar, një model vendimi i një ofruesi tjetër dhe modele në pajisje që nuk i ekzekuton.",
   "fl.bk.web.other": "Diçka tjetër që ky aplikacion nuk e ka.",
   "fl.bk.newer": "Kjo kopje rezervë u krijua nga një version më i ri i aplikacionit. Përditësoni aplikacionin dhe provoni përsëri.",
   "fl.bk.notOpened": "Skedari nuk u hap dot. Asgjë nuk u rikthye.",

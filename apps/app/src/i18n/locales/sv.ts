@@ -637,7 +637,7 @@ const sv: Catalog = {
   'bk.fl.server': 'Din servers adress kommer bara tillbaka med nycklarna.',
   'bk.fl.gateway': 'Gatewayens adress kommer bara tillbaka med nycklarna.',
   'bk.fl.settings':
-    'Flutter-appens egna reglage, tillåtna webbvärdar och modeller inskrivna för hand.',
+    'Flutter-appens egna reglage, dess kontextfönster och rundor per steg, den enhetens röst och modeller inskrivna för hand.',
   'bk.fl.keysLeft': 'Nycklar utan leverantör här, utelämnade: {count}',
   'bk.unread': 'Utelämnade, eftersom en återställning inte kan ta emot dem: {count}',
   'bk.leftOut':

@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Your own and cloned voices.",
   "fl.bk.web.semantic": "Search by meaning: its provider is not one this app embeds with, so it stays off.",
-  "fl.bk.web.settings": "Settings this app does not have: pinned and recent models, the fine settings of each model, decisions, pictures on the device.",
+  "fl.bk.web.settings": "Settings this app does not have: pinned and recent models, some limits of a run, cloned voices, a decision model of another provider, and models on the device that it does not run.",
   "fl.bk.web.other": "Something else this app does not have.",
   "fl.bk.newer": "This backup was made by a newer version of the app. Update the app, then try again.",
   "fl.bk.notOpened": "The file could not be opened. Nothing was restored.",

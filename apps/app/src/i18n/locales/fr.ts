@@ -657,7 +657,7 @@ const fr: Catalog = {
   'bk.fl.server': "L'adresse de votre serveur ne revient qu'avec les clés.",
   'bk.fl.gateway': "L'adresse de la passerelle ne revient qu'avec les clés.",
   'bk.fl.settings':
-    "Les réglages propres à l'application Flutter, les hôtes web autorisés et les modèles saisis à la main.",
+    "Les réglages propres à l'application Flutter, sa fenêtre de contexte et ses tours par étape, la voix de cet appareil-là et les modèles saisis à la main.",
   'bk.fl.keysLeft': 'Clés sans fournisseur ici, laissées de côté : {count}',
   'bk.unread': 'Laissés de côté, car une restauration ne peut pas les reprendre : {count}',
   'bk.leftOut':

@@ -652,7 +652,7 @@ const es: Catalog = {
   'bk.fl.server': 'La dirección de tu servidor solo vuelve con las claves.',
   'bk.fl.gateway': 'La dirección de la pasarela solo vuelve con las claves.',
   'bk.fl.settings':
-    'Los interruptores propios de la app de Flutter, los hosts web permitidos y los modelos escritos a mano.',
+    'Los interruptores propios de la app de Flutter, su ventana de contexto y sus rondas por paso, la voz de aquel dispositivo y los modelos escritos a mano.',
   'bk.fl.keysLeft': 'Claves sin proveedor aquí, omitidas: {count}',
   'bk.unread': 'Omitidos, porque una restauración no puede admitirlos: {count}',
   'bk.leftOut':

@@ -648,7 +648,7 @@ const sk: Catalog = {
   'bk.fl.server': 'Adresa vášho servera sa vráti len spolu s kľúčmi.',
   'bk.fl.gateway': 'Adresa brány sa vráti len spolu s kľúčmi.',
   'bk.fl.settings':
-    'Vlastné prepínače aplikácie vo Flutteri, povolené webové hostiteľa a ručne zadané modely.',
+    'Vlastné prepínače aplikácie vo Flutteri, jej kontextové okno a kolá na krok, hlas onoho zariadenia a ručne zadané modely.',
   'bk.fl.keysLeft': 'Kľúče bez poskytovateľa tu, vynechané: {count}',
   'bk.unread': 'Vynechané, pretože obnovenie to nevie prevziať: {count}',
   'bk.leftOut': 'V súbore nie je, pretože obnovenie by to neprijalo ({count}): {names}',

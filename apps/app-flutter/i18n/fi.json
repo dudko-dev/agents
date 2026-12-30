@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Omat ja kloonatut äänesi.",
   "fl.bk.web.semantic": "Merkityshaku: sen tarjoaja ei ole yksi niistä, joilla tämä sovellus luo vektoreita, joten se pysyy pois päältä.",
-  "fl.bk.web.settings": "Asetukset, joita tässä sovelluksessa ei ole: kiinnitetyt ja viimeisimmät mallit, kunkin mallin hienosäädöt, päätökset, kuvat laitteella.",
+  "fl.bk.web.settings": "Asetukset, joita tässä sovelluksessa ei ole: kiinnitetyt ja viimeisimmät mallit, jotkin ajon rajat, kloonatut äänet, toisen palveluntarjoajan päätösmalli ja laitteen mallit, joita se ei suorita.",
   "fl.bk.web.other": "Jotain muuta, mitä tässä sovelluksessa ei ole.",
   "fl.bk.newer": "Tämän varmuuskopion loi sovelluksen uudempi versio. Päivitä sovellus ja yritä uudelleen.",
   "fl.bk.notOpened": "Tiedostoa ei voitu avata. Mitään ei palautettu.",

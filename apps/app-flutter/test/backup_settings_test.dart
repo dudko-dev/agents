@@ -1,0 +1,318 @@
+// GUARDS of the settings in a backup, each driven from the list of the settings themselves, so
+// that a new setting cannot be forgotten:
+// - this app's own backup brings every setting back as it was (each set to a value that is not
+//   its default: `helpers/every_setting.dart`), with the role choices, the models' fine settings
+//   and every field of the model choice;
+// - a backup of the WEB app: every one of its settings is either carried here (and checked) or
+//   named below with why it is not. The web app's own test holds the fixture to its settings.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:dudko_agent_app/backup/format.dart';
+import 'package:dudko_agent_app/backup/keys.dart';
+import 'package:dudko_agent_app/backup/read.dart';
+import 'package:dudko_agent_app/backup/restore.dart';
+import 'package:dudko_agent_app/backup/web.dart';
+import 'package:dudko_agent_app/backup/write.dart';
+import 'package:dudko_agent_app/servers/gateway.dart';
+import 'package:dudko_agent_app/servers/in_use.dart';
+import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'backup_test.dart' show World, world;
+import 'flutter_backup_fixtures_test.dart' show EverySettingSource;
+import 'helpers/every_setting.dart';
+import 'web_backup_test.dart' show edited;
+
+/// Every setting changed, and every field of the model choice.
+class _Everything extends EverySettingSource {
+  _Everything(this.choice);
+  final ModelChoice choice;
+
+  @override
+  Future<Map<String, Object?>?> models() async => choice.toStored();
+}
+
+Uint8List _webFixture() => File('test/fixtures/web_backup/v3_all.zip').readAsBytesSync();
+
+/// The web app's settings as its backup holds them.
+Map<String, Object?> _webSettings() {
+  final entry = ZipDecoder().decodeBytes(_webFixture()).findFile(Entry.settings)!;
+  return (jsonDecode(utf8.decode(entry.content as List<int>)) as Map).cast<String, Object?>();
+}
+
+/// What a restore of the web backup left here.
+class _Here {
+  _Here(this.set, this.model, this.roles, this.tunings);
+  final Map<String, Object?> set;
+  final ModelChoice model;
+  final Map<String, Object?> roles;
+  final Map<String, Object?> tunings;
+}
+
+/// The web fixture restored into a world with a gateway of its own (the web keeps the choice of
+/// a gateway's models in its settings), with the backup's keys (they bring its servers). [edit]
+/// changes its settings first.
+Future<_Here> _restoreWeb([void Function(Map<String, Object?> set)? edit]) async {
+  final w = await world();
+  await w.io.writeModel(
+    const ModelChoice(gateway: GatewayConnection(url: 'https://ai.example.test')).toStored(),
+  );
+  final archive = edit == null
+      ? _webFixture()
+      : edited(_webFixture(), Entry.settings, (v) {
+          final set = (v! as Map).cast<String, Object?>();
+          edit(set);
+          return set;
+        });
+  final b = openBackup(archive, builtinSkills: [for (final s in builtinSkills) s.name]);
+  final plain = await decryptKeys(
+    b.keys!.value,
+    'fake passphrase for tests only',
+    b.manifest.id,
+    backupFormat: keysFormatFor(true),
+  );
+  final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+  final result = await restoreBackup(
+    b,
+    RestoreChoice(keys: (keys: checked.keys, headers: checked.headers), modelPatch: checked.model),
+    w.io,
+  );
+  expect(result['settings']!.ok, isTrue);
+  expect(result['models']!.ok, isTrue);
+  return _Here(
+    await _storedSettings(w),
+    ModelChoice.fromStored(await w.io.currentModel()),
+    (await w.io.roleChoices())!,
+    await w.io.tunings(),
+  );
+}
+
+Future<Map<String, Object?>> _storedSettings(World w) async =>
+    ((await w.storage.settings.get('settings') as Map)['set'] as Map).cast<String, Object?>();
+
+/// What the web app's setting is here, after its backup is restored.
+final Map<String, void Function(_Here here)> _carried = {
+  'language': (h) => expect(h.set['lang'], 'de'),
+  'roles': (h) {
+    expect(h.model.id, 'anthropic');
+    // Pictures come from the model on the device here (`imageEngine`).
+    expect(h.set['searchProvider'], 'google');
+    expect(h.set['sttProvider'], 'openai');
+    expect(h.set['ttsProvider'], 'google');
+    // Search by meaning is on the device here (`semanticEngine`).
+  },
+  'approvalMode': (h) => expect(h.set['approvalMode'], 'ask-all'),
+  'imageGeneration': (h) => expect(h.set['imageGeneration'], false),
+  'imageEngine': (h) => expect(h.set['imageProvider'], 'device'),
+  'deviceImageModel': (h) => expect(h.set['deviceImageModel'], 'sana-sprint-0.6b'),
+  'chatModel': (h) =>
+      expect(h.roles['chat'], {'provider': 'anthropic', 'id': 'claude-sonnet-fake-1'}),
+  'roleModels': (h) => expect(h.roles['roles'], {
+    'smart': {'provider': 'anthropic', 'id': 'claude-opus-fake-1'},
+    'medium': {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+    'cheap': {'provider': 'local:srv00001', 'id': 'llama-fake-8b'},
+  }),
+  'autoAcross': (h) => expect(h.roles['across'], true),
+  'servers': (h) {
+    final server = h.model.servers.firstWhere((s) => s.id == 'srv00001');
+    expect(server.name, 'Home');
+    expect(server.models?.toJson(), {'use': 'all'});
+  },
+  'modelUse': (h) => expect(h.model.gateway!.models?.toJson(), {'use': 'all'}),
+  'skillsOff': (h) {
+    expect(h.set['enabledSkills'], contains('trip-planner'));
+    expect(h.set['enabledSkills'], isNot(contains('notes-helper')));
+  },
+  'pictures': (h) => expect(h.set['pictures'], 'generate'),
+  'webSearch': (h) => expect(h.set['webSearch'], true),
+  'searchModel': (h) => expect(h.set['searchModel'], 'gemini-search-fake-1'),
+  'dictation': (h) => expect(h.set['dictation'], false),
+  'dictationEngine': (h) => expect(h.set['dictationEngine'], 'platform'),
+  'voiceMessages': (h) => expect(h.set['voiceMessages'], false),
+  'transcriptionModel': (h) => expect(h.set['sttModel'], 'whisper-fake-1'),
+  'sttEngine': (h) => expect(h.set['sttEngine'], 'device'),
+  'deviceSttModel': (h) => expect(h.set['deviceSttModel'], 'whisper-small'),
+  'readAloud': (h) => expect(h.set['readAloud'], false),
+  'readAloudEngine': (h) => expect(h.set['readAloudEngine'], 'model'),
+  'speechModel': (h) => expect(h.set['ttsModel'], 'tts-fake-1'),
+  'speechVoice': (h) => expect(h.set['ttsVoice'], 'Kore'),
+  'readModel': (h) => expect(h.set['readModel'], 'supertonic-3'),
+  'readModelVoice': (h) => expect(h.set['readModelVoice'], 'F2'),
+  'memory': (h) => expect(h.set['learning'], false),
+  'subagents': (h) => expect(h.set['helpers'], false),
+  'localSearch': (h) => expect(h.set['localSearch'], false),
+  'runJs': (h) => expect(h.set['runJs'], false),
+  'runSql': (h) => expect(h.set['runSql'], false),
+  'workspace': (h) => expect(h.set['workspace'], false),
+  'egress': (h) => expect(h.set['egress'], false),
+  'egressAllow': (h) => expect(h.set['egressAllow'], 'example.com, *.example.org'),
+  'selfSettings': (h) => expect(h.set['selfSettings'], false),
+  'selfSettingsOff': (h) => expect(h.set['selfSettingsOff'], ['set_setting']),
+  'semanticSearch': (h) => expect(h.set['semanticSearch'], true),
+  'semanticEngine': (h) => expect(h.set['semanticProvider'], 'device'),
+  // With the engine on a provider: below.
+  'embeddingModel': (h) => expect(h.set.containsKey('semanticModel'), false),
+  'appearance': (h) =>
+      expect((h.set['preset'], h.set['skin'], h.set['theme']), ('paper', 'default', 'light')),
+  'decisionRole': (h) => expect((h.set['decision'], h.set['decisionBy']), (true, 'google')),
+  'modelTuning': (h) => expect(h.tunings, {
+    'anthropic|claude-opus-fake-1': {'window': 200000, 'thinking': 'high', 'outputCap': 8000},
+    'local:srv00001|llama-fake-8b': {
+      'thinking': {'budget': 2048},
+      'tools': 'prompted',
+    },
+  }),
+  // Field by field below.
+  'agentPrefs': (h) {},
+  'thinking': (h) => expect(h.set['thinking'], 'low'),
+};
+
+/// The web app's settings that have nothing to mean here, and why.
+const Map<String, String> _notCarried = {
+  'v': 'the version of the file, not a setting',
+  'pinnedModels': 'this app pins no models',
+  'recentModels': 'this app keeps no list of recent models',
+  'deviceVoice': 'a voice of the browser that made the backup; this app names its device\'s own',
+  'ownVoices': 'this app makes no voices',
+  'voiceApi': 'the way those voices are made',
+  'deviceVoices': 'voices cloned in the browser: this app clones none',
+  'cloneVoice': 'one of those voices',
+  'cloneModel': 'the model that clones them',
+  'deviceEmbeddingModel': 'this app embeds on the device with one model',
+  'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
+};
+
+/// The fields of the web app's `agentPrefs`.
+final Map<String, void Function(_Here here)> _carriedPrefs = {
+  'compaction': (h) => expect(h.set['autoCompact'], false),
+  'maxToolCalls': (h) => expect(h.set['maxToolCalls'], 40),
+  // 30 there; at most 20 here.
+  'maxIterations': (h) => expect(h.set['maxIterations'], 20),
+  'maxTotalTokens': (h) => expect(h.set['maxTotalTokens'], 500000),
+};
+
+const Map<String, String> _notCarriedPrefs = {
+  'threshold': 'this app compacts at the library\'s share of the window',
+  'summariser': 'this app summarises with the chat\'s model',
+  'maxPlanSteps': 'this app does not limit the steps of a plan by a setting',
+  'maxRevisions': 'this app does not limit the plan\'s revisions by a setting',
+  'helpersPerRun': 'this app does not limit helpers by a setting',
+  'stepTimeoutSec': 'this app does not limit a step\'s time by a setting',
+};
+
+void main() {
+  test('this app\'s own backup brings back every setting and every field of the models', () async {
+    final set = everySettingChecked();
+    for (final e in set.entries) {
+      expect(jsonEncode(e.value), isNot(jsonEncode(defaultSettings[e.key])), reason: e.key);
+    }
+    // Each is a value the app takes.
+    expect(storableSettings(set), set);
+
+    const choice = ModelChoice(
+      id: 'local:gw1',
+      customModelIds: {'own-server': 'fake-model-1'},
+      ownServerUrl: 'https://old.example.test/v1',
+      backend: 'https://agent.example.test',
+      sessions: {'https://agent.example.test': 'session-fake-1'},
+      regions: {'qwen': 'cn'},
+      servers: [OwnServer(id: 'gw1', name: 'Gateway', url: 'https://gateway.example.test/compat')],
+      gateway: GatewayConnection(
+        url: 'https://ai.example.test',
+        imageModel: 'image-fake-1',
+        models: ModelUse.all(),
+      ),
+    );
+    // Every field of the model choice is in that one: a new field fails here until it is set.
+    final source = File('lib/settings/demo_settings.dart').readAsStringSync();
+    final body = source.substring(source.indexOf('class ModelChoice {'));
+    final fields = [
+      for (final m in RegExp(
+        r'^  final [A-Za-z<>?, ]+ (\w+);',
+        multiLine: true,
+      ).allMatches(body.substring(0, body.indexOf('ModelChoice copyWith('))))
+        m[1]!,
+    ];
+    expect(fields, hasLength(greaterThanOrEqualTo(8)));
+    expect(choice.toStored().keys.toSet(), fields.toSet());
+
+    final made = await makeBackup(
+      _Everything(choice),
+      includeFiles: false,
+      now: DateTime.utc(2026, 12, 1),
+      random: Random(7),
+    );
+    final w = await world();
+    final b = openBackup(made.bytes, builtinSkills: [for (final s in builtinSkills) s.name]);
+    final result = await restoreBackup(b, const RestoreChoice(), w.io);
+    expect(result['settings']!.ok, isTrue);
+    expect(result['models']!.ok, isTrue);
+    // The skills kept in the settings by an earlier version have a store of their own.
+    expect(await _storedSettings(w), {...set}..remove('customSkills'));
+    expect(await w.io.roleChoices(), everyRoleChoice);
+    expect(await w.io.tunings(), everyTuning);
+    expect(await w.io.currentModel(), choice.toStored());
+  });
+
+  group('a backup of the web app', () {
+    test('every setting of the web app is carried or said not to be', () async {
+      final web = _webSettings();
+      expect(
+        {..._carried.keys, ..._notCarried.keys},
+        web.keys.toSet(),
+        reason: 'a setting of the web app with no answer here (or an answer with no setting)',
+      );
+      expect(_carried.keys.toSet().intersection(_notCarried.keys.toSet()), isEmpty);
+      final prefs = (web['agentPrefs']! as Map).keys.cast<String>().toSet();
+      expect({..._carriedPrefs.keys, ..._notCarriedPrefs.keys}, prefs);
+    });
+
+    test('Search by meaning on a provider: its provider and model, on or off', () async {
+      for (final on in [true, false]) {
+        final here = await _restoreWeb((set) {
+          set['semanticEngine'] = 'provider';
+          set['semanticSearch'] = on;
+        });
+        expect(
+          (here.set['semanticSearch'], here.set['semanticProvider'], here.set['semanticModel']),
+          (on, 'openai', 'embed-fake-1'),
+        );
+      }
+    });
+
+    test(
+      'what has no counterpart for a value is left as this app has it, or at its safe side',
+      () async {
+        final here = await _restoreWeb((set) {
+          // A model of its own this app does not run, and a decision model of another provider.
+          set['readModel'] = 'voxcpm2';
+          set['deviceSttModel'] = 'whisper-large-v3-turbo';
+          set['decisionRole'] = {
+            'engine': 'provider',
+            'model': {'provider': 'openai', 'id': 'gpt-decision-fake'},
+          };
+        });
+        expect(here.set['readAloudEngine'], 'device');
+        expect(here.set.containsKey('readModel'), false);
+        expect(here.set.containsKey('deviceSttModel'), false);
+        expect(here.set['decision'], false);
+      },
+    );
+
+    test('what is carried arrives', () async {
+      final here = await _restoreWeb();
+      for (final check in [..._carried.entries, ..._carriedPrefs.entries]) {
+        try {
+          check.value(here);
+        } on TestFailure catch (e) {
+          fail('${check.key}: ${e.message}');
+        }
+      }
+    });
+  });
+}

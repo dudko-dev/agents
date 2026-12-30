@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Vaši vlastiti i klonirani glasovi.",
   "fl.bk.web.semantic": "Pretraživanje po značenju: njegov pružatelj nije jedan od onih s kojima ova aplikacija izrađuje vektore, pa ostaje isključeno.",
-  "fl.bk.web.settings": "Postavke koje ova aplikacija nema: prikvačeni i nedavni modeli, fine postavke svakog modela, odluke, slike na uređaju.",
+  "fl.bk.web.settings": "Postavke koje ova aplikacija nema: prikvačeni i nedavni modeli, neka ograničenja pokretanja, klonirani glasovi, model za odluke drugog pružatelja i modeli na uređaju koje ne pokreće.",
   "fl.bk.web.other": "Nešto drugo što ova aplikacija nema.",
   "fl.bk.newer": "Ovu je sigurnosnu kopiju izradila novija verzija aplikacije. Ažurirajte aplikaciju i pokušajte ponovno.",
   "fl.bk.notOpened": "Datoteku nije bilo moguće otvoriti. Ništa nije vraćeno.",

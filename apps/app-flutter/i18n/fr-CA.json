@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Vos voix personnelles et clonées.",
   "fl.bk.web.semantic": "Recherche par le sens : son fournisseur n’est pas l’un de ceux avec lesquels cette application crée des vecteurs, elle reste donc désactivée.",
-  "fl.bk.web.settings": "Des paramètres que cette application n’a pas : modèles épinglés et récents, paramètres fins de chaque modèle, décisions, images sur l’appareil.",
+  "fl.bk.web.settings": "Réglages que cette application n'a pas : modèles épinglés et récents, certaines limites d'une exécution, voix clonées, un modèle de décision d'un autre fournisseur et des modèles sur l'appareil qu'elle n'exécute pas.",
   "fl.bk.web.other": "Autre chose que cette application n’a pas.",
   "fl.bk.newer": "Cette sauvegarde a été créée par une version plus récente de l’application. Mettez l’application à jour et réessayez.",
   "fl.bk.notOpened": "Impossible d’ouvrir le fichier. Rien n’a été restauré.",

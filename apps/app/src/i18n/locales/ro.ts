@@ -649,7 +649,7 @@ const ro: Catalog = {
   'bk.fl.server': 'Adresa serverului dvs. revine doar împreună cu cheile.',
   'bk.fl.gateway': 'Adresa gateway-ului revine doar împreună cu cheile.',
   'bk.fl.settings':
-    'Comutatoarele proprii ale aplicației Flutter, gazdele web permise și modelele tastate de mână.',
+    'Comutatoarele proprii ale aplicației Flutter, fereastra de context și rundele pe pas, vocea acelui dispozitiv și modelele tastate de mână.',
   'bk.fl.keysLeft': 'Chei fără furnizor aici, omise: {count}',
   'bk.unread': 'Omise, pentru că o restaurare nu le poate prelua: {count}',
   'bk.leftOut': 'Nu sunt în fișier, pentru că o restaurare nu le-ar prelua ({count}): {names}',

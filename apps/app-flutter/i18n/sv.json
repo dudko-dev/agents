@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Dina egna och klonade röster.",
   "fl.bk.web.semantic": "Sökning efter betydelse: dess leverantör är inte en av dem som den här appen skapar vektorer med, så den förblir avstängd.",
-  "fl.bk.web.settings": "Inställningar som den här appen inte har: fästa och senaste modeller, varje modells finjusteringar, beslut, bilder på enheten.",
+  "fl.bk.web.settings": "Inställningar som den här appen saknar: fästa och senaste modeller, vissa gränser för en körning, klonade röster, en beslutsmodell från en annan leverantör och modeller på enheten som den inte kör.",
   "fl.bk.web.other": "Något annat som den här appen inte har.",
   "fl.bk.newer": "Den här säkerhetskopian skapades av en nyare version av appen. Uppdatera appen och försök igen.",
   "fl.bk.notOpened": "Filen kunde inte öppnas. Inget återställdes.",

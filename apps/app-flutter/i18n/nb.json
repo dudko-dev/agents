@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Dine egne og klonede stemmer.",
   "fl.bk.web.semantic": "Søk etter betydning: leverandøren dens er ikke en av dem denne appen lager vektorer med, så den forblir av.",
-  "fl.bk.web.settings": "Innstillinger denne appen ikke har: festede og nylige modeller, finjusteringene for hver modell, beslutninger, bilder på enheten.",
+  "fl.bk.web.settings": "Innstillinger denne appen ikke har: festede og nylige modeller, noen grenser for en kjøring, klonede stemmer, en beslutningsmodell fra en annen leverandør og modeller på enheten som den ikke kjører.",
   "fl.bk.web.other": "Noe annet denne appen ikke har.",
   "fl.bk.newer": "Denne sikkerhetskopien er laget av en nyere versjon av appen. Oppdater appen og prøv igjen.",
   "fl.bk.notOpened": "Filen kunne ikke åpnes. Ingenting ble gjenopprettet.",

@@ -165,7 +165,7 @@
   },
   "fl.bk.web.voices": "Saját és klónozott hangjai.",
   "fl.bk.web.semantic": "Jelentés szerinti keresés: a szolgáltatója nem tartozik azok közé, amelyekkel ez az alkalmazás vektorokat készít, ezért kikapcsolva marad.",
-  "fl.bk.web.settings": "Beállítások, amelyek ebben az alkalmazásban nincsenek: kitűzött és legutóbbi modellek, az egyes modellek finomhangolásai, döntések, képek az eszközön.",
+  "fl.bk.web.settings": "Beállítások, amelyek ebben az alkalmazásban nincsenek: kitűzött és legutóbbi modellek, a futás néhány korlátja, klónozott hangok, egy másik szolgáltató döntési modellje és olyan eszközön futó modellek, amelyeket nem futtat.",
   "fl.bk.web.other": "Valami más, ami ebben az alkalmazásban nincs.",
   "fl.bk.newer": "Ezt a biztonsági mentést az alkalmazás újabb verziója készítette. Frissítse az alkalmazást, és próbálja újra.",
   "fl.bk.notOpened": "A fájlt nem sikerült megnyitni. Semmi sem lett visszaállítva.",

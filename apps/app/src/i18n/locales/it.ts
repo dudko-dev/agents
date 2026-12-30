@@ -650,7 +650,7 @@ const it: Catalog = {
   'bk.fl.server': "L'indirizzo del tuo server torna solo con le chiavi.",
   'bk.fl.gateway': "L'indirizzo del gateway torna solo con le chiavi.",
   'bk.fl.settings':
-    "Gli interruttori propri dell'app Flutter, gli host web consentiti e i modelli digitati a mano.",
+    "Gli interruttori propri dell'app Flutter, la sua finestra di contesto e i giri per passo, la voce di quel dispositivo e i modelli digitati a mano.",
   'bk.fl.keysLeft': 'Chiavi senza fornitore qui, escluse: {count}',
   'bk.unread': 'Esclusi, perché un ripristino non può riprenderli: {count}',
   'bk.leftOut': 'Non sono nel file, perché un ripristino non li riprenderebbe ({count}): {names}',

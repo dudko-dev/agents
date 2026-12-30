@@ -12,7 +12,9 @@
 // - test/fixtures/web_backup/damaged.zip  - a manifest that says three chats over two;
 // - test/fixtures/web_backup/newer.zip    - a version-4 manifest;
 // - test/fixtures/web_backup/v3_choice.zip - v3_keys with a choice of which of one server's models
-//   are used (the web app's `ServerEntry.models`).
+//   are used (the web app's `ServerEntry.models`);
+// - test/fixtures/web_backup/v3_all.zip    - v3_keys with EVERY setting of the web app changed
+//   (`apps/app/tests/helpers/every-setting.ts`), for the guard of what comes back here.
 //
 // The protocol package (`packages/agent-protocol/storage/fixtures/backup/old/`) holds these files
 // (all but v3_choice.zip) byte for byte, as what the web app of their time wrote: what it writes
@@ -404,6 +406,9 @@ const v3choice = await made(PASSPHRASE, {
   }),
 })
 
+const { EVERY_SETTING } = await load('../tests/helpers/every-setting.ts')
+const v3all = await made(PASSPHRASE, { settings: () => EVERY_SETTING })
+
 const fixtures = {
   'v3.zip': v3,
   'v3_keys.zip': v3keys,
@@ -412,18 +417,19 @@ const fixtures = {
   'damaged.zip': damaged,
   'newer.zip': newer,
   'v3_choice.zip': v3choice,
+  'v3_all.zip': v3all,
 }
 
 // The web app reads its own: every part whole (the damaged and the newer file it refuses).
 const BUILTIN = ['run-js', 'sql', 'files']
-for (const name of ['v3.zip', 'v3_keys.zip', 'v2.zip', 'v1.zip', 'v3_choice.zip']) {
+for (const name of ['v3.zip', 'v3_keys.zip', 'v2.zip', 'v1.zip', 'v3_choice.zip', 'v3_all.zip']) {
   const opened = await openBackup(fixtures[name], { builtinSkills: BUILTIN })
   for (const part of ['chats', 'settings', 'models', 'skills', 'mcp', 'facts', 'lessons', 'files', 'keys']) {
     if (opened[part] && !opened[part].ok) throw new Error(`${name}: the web app refuses its ${part}`)
   }
 }
 // And the keys, with the passphrase, by its own rules.
-for (const name of ['v3_keys.zip', 'v3_choice.zip']) {
+for (const name of ['v3_keys.zip', 'v3_choice.zip', 'v3_all.zip']) {
   const opened = await openBackup(fixtures[name], { builtinSkills: BUILTIN })
   const plain = await decryptKeys(opened.keys.value, PASSPHRASE, opened.manifest.id)
   checkKeys(plain, opened.mcp.value)

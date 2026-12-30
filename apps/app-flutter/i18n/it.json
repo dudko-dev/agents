@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Le tue voci personali e clonate.",
   "fl.bk.web.semantic": "Ricerca per significato: il suo fornitore non è tra quelli con cui questa app crea vettori, quindi resta disattivata.",
-  "fl.bk.web.settings": "Impostazioni che questa app non ha: modelli fissati e recenti, le regolazioni fini di ogni modello, decisioni, immagini sul dispositivo.",
+  "fl.bk.web.settings": "Impostazioni che questa app non ha: modelli fissati e recenti, alcuni limiti di un'esecuzione, voci clonate, un modello di decisione di un altro fornitore e modelli sul dispositivo che non esegue.",
   "fl.bk.web.other": "Qualcos’altro che questa app non ha.",
   "fl.bk.newer": "Questo backup è stato creato da una versione più recente dell’app. Aggiorna l’app e riprova.",
   "fl.bk.notOpened": "Impossibile aprire il file. Non è stato ripristinato nulla.",

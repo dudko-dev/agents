@@ -636,7 +636,7 @@ const fi: Catalog = {
   'bk.fl.server': 'Palvelimesi osoite palaa vain avainten mukana.',
   'bk.fl.gateway': 'Yhdyskäytävän osoite palaa vain avainten mukana.',
   'bk.fl.settings':
-    'Flutter-sovelluksen omat kytkimet, sallitut verkkopalvelimet ja käsin kirjoitetut mallit.',
+    'Flutter-sovelluksen omat kytkimet, sen konteksti-ikkuna ja kierrokset vaihetta kohti, sen laitteen ääni ja käsin kirjoitetut mallit.',
   'bk.fl.keysLeft': 'Avaimet, joille ei ole palveluntarjoajaa täällä, jätetty pois: {count}',
   'bk.unread': 'Jätetty pois, koska palautus ei voi ottaa niitä vastaan: {count}',
   'bk.leftOut': 'Eivät ole tiedostossa, koska palautus ei ottaisi niitä vastaan ({count}): {names}',

@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, test } from 'node:test'
+import { McpSchema, ModelsSchema } from '../src/backup/format.ts'
+import { openBackup, type OpenedBackup } from '../src/backup/read.ts'
+import { restoreBackup, type RestoreChoice } from '../src/backup/restore.ts'
+import { makeBackup } from '../src/backup/write.ts'
+import { readZip } from '../src/files/unzip.ts'
+import { DEFAULT_SETTINGS, parseSettings, type AppSettings } from '../src/state/settings.ts'
+import { STRICTER } from '../src/storage/stricter.ts'
+import { World, alter, asJson, bytesOf, fullWorld, jsonBytes } from './helpers/backup.ts'
+import { EVERY_SETTING } from './helpers/every-setting.ts'
+
+/**
+ * GUARDS of the settings in a backup, each driven from the list of the settings themselves, so
+ * that a new setting cannot be forgotten:
+ * - this app's own backup brings every setting back as it was;
+ * - the fixture the Flutter app reads holds every setting (its test says what becomes of each);
+ * - a backup of the Flutter app: every one of ITS settings is either carried here (and checked)
+ *   or named below with why it is not.
+ */
+const BUILTIN = ['computing-with-run-js', 'computing-with-sql', 'working-with-files-and-documents']
+const ALL: RestoreChoice = {
+  chats: true,
+  settings: true,
+  models: true,
+  skills: true,
+  mcp: true,
+  facts: true,
+  lessons: true,
+  files: true,
+  replaceSkills: false,
+}
+const open = (archive: Uint8Array) => openBackup(archive, { builtinSkills: BUILTIN })
+const fixture = (path: string) => new Uint8Array(readFileSync(new URL(path, import.meta.url)))
+/** A part of an archive as it stands in the file. */
+const rawPart = async (archive: Uint8Array, entry: string) =>
+  asJson((await readZip(archive)).find((f) => f.name === entry)!.bytes)
+
+/** Every setting there is: `STRICTER` is typed to name each one. */
+const KEYS = Object.keys(STRICTER).sort() as (keyof AppSettings)[]
+
+describe('every setting of this app in a backup', () => {
+  test('each has a value that is not its default, one the app keeps as it is', () => {
+    assert.deepEqual(Object.keys(EVERY_SETTING).sort(), KEYS)
+    for (const key of KEYS)
+      if (key !== 'v')
+        assert.notDeepStrictEqual(EVERY_SETTING[key], DEFAULT_SETTINGS[key], `${key}: the default`)
+    assert.deepStrictEqual(parseSettings(JSON.stringify(EVERY_SETTING)), EVERY_SETTING)
+  })
+
+  test("this app's own backup brings every one back", async () => {
+    const world = fullWorld()
+    world.settings = structuredClone(EVERY_SETTING)
+    const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+    const opened = await open(await bytesOf(backup.parts))
+    assert.equal(opened.settings?.ok, true)
+    assert.deepStrictEqual(opened.settings.value, EVERY_SETTING)
+    const target = new World()
+    await restoreBackup(opened, ALL, target.target())
+    assert.deepStrictEqual(target.settings, EVERY_SETTING)
+  })
+
+  test("and every field of the models' records and of the MCP servers", async () => {
+    const overrides = { smart: 'claude-a', medium: 'claude-b', cheap: 'claude-c' }
+    const model = { provider: 'anthropic' as const, overrides, imageModel: 'image-a' }
+    const server = {
+      id: 'mcp-rec-0001',
+      name: 'maps',
+      url: 'https://maps.example.test/mcp',
+      auth: 'headers' as const,
+      headerNames: ['X-Api-Key'],
+      enabled: true,
+      skills: true,
+      apps: true,
+      toolPermissions: { show: 'allow' as const },
+    }
+    // A field added to either record fails here until it has a value above.
+    assert.deepEqual(Object.keys(model).sort(), Object.keys(ModelsSchema.element.shape).sort())
+    assert.deepEqual(
+      Object.keys(overrides).sort(),
+      Object.keys(ModelsSchema.element.shape.overrides.shape).sort(),
+    )
+    assert.deepEqual(Object.keys(server).sort(), Object.keys(McpSchema.element.shape).sort())
+    const world = new World()
+    world.models.set('anthropic', model)
+    world.mcp = [server]
+    const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+    const opened = await open(await bytesOf(backup.parts))
+    assert.deepStrictEqual(opened.models?.ok && opened.models.value, [model])
+    assert.deepStrictEqual(opened.mcp?.ok && opened.mcp.value, [server])
+  })
+
+  test("the Flutter app's fixture of this app's backup holds every one as it is now", async () => {
+    const path = '../../app-flutter/test/fixtures/web_backup/v3_all.zip'
+    const again =
+      'run: node --experimental-strip-types apps/app-flutter/tool/gen_web_backups.mjs, then ' +
+      'the Flutter app’s test/backup_settings_test.dart'
+    assert.deepStrictEqual(
+      await rawPart(fixture(path), 'settings.json'),
+      EVERY_SETTING,
+      `the fixture is stale: ${again}`,
+    )
+  })
+})
+
+// ── a backup of the Flutter app ───────────────────────────────────────────────────────────────
+
+/** A Flutter backup with EVERY setting changed, written by the Flutter app's own writer. */
+const FLUTTER = './fixtures/flutter-backup/v1_all.zip'
+
+type Check = (s: AppSettings) => void
+const is =
+  <K extends keyof AppSettings>(key: K, value: AppSettings[K]): Check =>
+  (s) =>
+    assert.deepStrictEqual(s[key], value)
+const pref =
+  (key: keyof NonNullable<AppSettings['agentPrefs']>, value: number | false): Check =>
+  (s) =>
+    assert.equal(s.agentPrefs?.[key], value)
+const role =
+  (capability: keyof AppSettings['roles'], provider: string): Check =>
+  (s) =>
+    assert.equal(s.roles[capability], provider)
+
+/** What a setting of the Flutter app is here, after its backup is restored. */
+const CARRIED: Record<string, Check> = {
+  approvalMode: is('approvalMode', 'ask-all'),
+  thinking: is('thinking', 'low'),
+  maxTotalTokens: pref('maxTotalTokens', 500000),
+  maxToolCalls: pref('maxToolCalls', 40),
+  maxIterations: pref('maxIterations', 9),
+  autoCompact: pref('compaction', false),
+  // The Flutter person's skills that are not switched on there are off here.
+  enabledSkills: is('skillsOff', ['notes-helper']),
+  learning: is('memory', false),
+  localSearch: is('localSearch', false),
+  semanticSearch: is('semanticSearch', true),
+  semanticProvider: role('embeddings', 'google'),
+  semanticModel: is('embeddingModel', { provider: 'google', id: 'embedding-fake-1' }),
+  egress: is('egress', false),
+  egressAllow: is('egressAllow', 'example.com, *.example.org'),
+  helpers: is('subagents', false),
+  // Off there: nothing to choose here (the two below say what is chosen when on).
+  decision: is('decisionRole', undefined),
+  decisionBy: is('decisionRole', undefined),
+  selfSettings: is('selfSettings', false),
+  selfSettingsOff: is('selfSettingsOff', ['set_setting']),
+  webSearch: is('webSearch', true),
+  searchProvider: role('search', 'google'),
+  searchModel: is('searchModel', { provider: 'google', id: 'gemini-search-fake-1' }),
+  runJs: is('runJs', false),
+  runSql: is('runSql', false),
+  workspace: is('workspace', false),
+  imageGeneration: is('imageGeneration', false),
+  imageProvider: is('imageEngine', 'device'),
+  // Of a provider's pictures: checked in `backup-flutter.test.ts`; here they are the device's.
+  imageModel: is('imageEngine', 'device'),
+  pictures: is('pictures', 'draw'),
+  sttProvider: role('transcription', 'openai'),
+  sttModel: is('transcriptionModel', { provider: 'openai', id: 'whisper-fake-1' }),
+  sttEngine: is('sttEngine', 'device'),
+  deviceSttModel: is('deviceSttModel', 'whisper-small'),
+  deviceImageModel: is('deviceImageModel', 'sana-sprint-0.6b'),
+  voiceMessages: is('voiceMessages', false),
+  dictation: is('dictation', false),
+  dictationEngine: is('dictationEngine', 'browser'),
+  readAloud: is('readAloud', false),
+  readAloudEngine: is('readAloudEngine', 'model'),
+  readModel: is('readModel', 'supertonic-3'),
+  readModelVoice: is('readModelVoice', 'F2'),
+  ttsProvider: role('speech', 'google'),
+  ttsModel: is('speechModel', { provider: 'google', id: 'tts-fake-1' }),
+  ttsVoice: is('speechVoice', 'Kore'),
+  lang: is('language', 'de'),
+  skin: is('appearance', 'paper'),
+  preset: is('appearance', 'paper'),
+  theme: is('appearance', 'paper'),
+  modelRoles: (s) => {
+    assert.deepStrictEqual(s.roleModels, {
+      smart: { provider: 'google', id: 'gemini-pro-fake-1' },
+      medium: { provider: 'openai', id: 'gpt-fake-1' },
+      cheap: { provider: 'local:gw1', id: 'llama-fake-8b' },
+    })
+    assert.equal(s.autoAcross, true)
+    assert.deepStrictEqual(s.chatModel, { provider: 'google', id: 'gemini-pro-fake-1' })
+  },
+  modelTunings: is('modelTuning', {
+    'google|gemini-pro-fake-1': { window: 200000, thinking: 'high', outputCap: 8000 },
+    'local:gw1|llama-fake-8b': { thinking: { budget: 2048 }, tools: 'prompted' },
+  }),
+}
+
+const SWITCH = 'a switch of the Flutter chat; this app has no such switch'
+/** The Flutter app's settings that have nothing to mean here, and why. */
+const NOT_CARRIED: Record<string, string> = {
+  showThoughts: SWITCH,
+  showToolCalls: SWITCH,
+  showUsage: SWITCH,
+  history: SWITCH,
+  filesPanel: SWITCH,
+  chatSearch: SWITCH,
+  fileSearch: SWITCH,
+  messageLimit: SWITCH,
+  thinkingChip: SWITCH,
+  attachments: SWITCH,
+  commands: SWITCH,
+  orchestrate: SWITCH,
+  contextMeter: SWITCH,
+  mcp: 'this app has no switch over the whole MCP list',
+  mcpApps: 'this app has a switch per MCP server, carried with the server',
+  askUser: 'this app always lets the assistant ask',
+  maxStepsPerTask: 'this app has no setting for the rounds of one step',
+  fastAnswers: 'this app always plans as the library decides',
+  contextWindowTokens: 'this app sets a window per model (`modelTuning`), not one for all',
+  semanticOff: 'why Search by meaning turned itself off is about the device that made it',
+  customSkills: 'skills of an earlier version: in the skills store, carried as skills',
+  deviceVoice: "a voice of that device's speech engine",
+}
+
+const restored = async (archive: Uint8Array): Promise<AppSettings> => {
+  const opened: OpenedBackup = await open(archive)
+  assert.equal(opened.settings?.ok, true)
+  const world = new World()
+  await restoreBackup(opened, ALL, world.target())
+  return world.settings
+}
+
+/** The fixture with its settings edited. */
+const withSettings = async (edit: (set: Record<string, unknown>) => void) =>
+  alter(fixture(FLUTTER), (entries) => {
+    const record = asJson(entries.get('settings.json')) as { set: Record<string, unknown> }
+    edit(record.set)
+    entries.set('settings.json', jsonBytes(record))
+  })
+
+describe('a backup of the Flutter app: its settings', () => {
+  test('every one is carried or said not to be', async () => {
+    const { set } = (await rawPart(fixture(FLUTTER), 'settings.json')) as {
+      set: Record<string, unknown>
+    }
+    assert.deepEqual(
+      [...Object.keys(CARRIED), ...Object.keys(NOT_CARRIED)].sort(),
+      Object.keys(set).sort(),
+      'a setting of the Flutter app with no answer here (or an answer with no setting)',
+    )
+  })
+
+  test('what is carried arrives', async () => {
+    const settings = await restored(fixture(FLUTTER))
+    for (const [key, check] of Object.entries(CARRIED))
+      assert.doesNotThrow(() => check(settings), `${key} did not come back`)
+  })
+
+  test('decisions: chosen there, chosen here; the default only where it did something', async () => {
+    const google = {
+      engine: 'provider',
+      model: { provider: 'google', id: 'gemini-decision-1' },
+    } as const
+    const cases: [Record<string, unknown>, unknown, AppSettings['decisionRole']][] = [
+      [{ decision: true, decisionBy: 'device' }, undefined, { engine: 'device' }],
+      [{ decision: true, decisionBy: 'google' }, undefined, google],
+      [{ decision: true }, undefined, google],
+      [{ decisionBy: 'device' }, undefined, { engine: 'device' }],
+      // Never chosen: asked there only for a run on Google's models.
+      [{}, 'google', google],
+      [{}, undefined, undefined],
+    ]
+    for (const [chosen, chat, expected] of cases) {
+      const archive = await withSettings((set) => {
+        delete set.decision
+        delete set.decisionBy
+        delete set.modelRoles
+        Object.assign(set, chosen)
+        if (chat) set.modelRoles = { roles: {}, chat: { provider: chat, id: 'gemini-pro-fake-1' } }
+      })
+      const role = (await restored(archive)).decisionRole
+      assert.deepStrictEqual(role, expected, JSON.stringify([chosen, chat]))
+    }
+  })
+
+  test("a limit beyond this app's bounds becomes the bound; values that are not its own stay out", async () => {
+    const settings = await restored(
+      await withSettings((set) => {
+        set.maxTotalTokens = 500
+        set.maxToolCalls = 9000
+        set.egressAllow = ''
+        delete set.readModel
+      }),
+    )
+    assert.equal(settings.agentPrefs?.maxTotalTokens, 10000)
+    assert.equal(settings.agentPrefs?.maxToolCalls, 500)
+    // The empty list is a choice: any public host.
+    assert.equal(settings.egressAllow, '')
+    // Read with a model of its own and none named: the Flutter app's default one.
+    assert.equal(settings.readModel, 'kokoro-82m-en')
+  })
+})

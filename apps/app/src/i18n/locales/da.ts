@@ -630,7 +630,7 @@ const da: Catalog = {
   'bk.fl.server': 'Din servers adresse kommer kun tilbage sammen med nøglerne.',
   'bk.fl.gateway': 'Gatewayens adresse kommer kun tilbage sammen med nøglerne.',
   'bk.fl.settings':
-    'Flutter-appens egne kontakter, tilladte webværter og modeller skrevet i hånden.',
+    'Flutter-appens egne kontakter, dens kontekstvindue og runder pr. trin, den enheds stemme og modeller skrevet i hånden.',
   'bk.fl.keysLeft': 'Nøgler uden udbyder her, udeladt: {count}',
   'bk.unread': 'Udeladt, fordi en gendannelse ikke kan tage dem: {count}',
   'bk.leftOut': 'Ikke i filen, fordi en gendannelse ikke ville tage dem ({count}): {names}',

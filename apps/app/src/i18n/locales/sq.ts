@@ -634,7 +634,7 @@ const sq: Catalog = {
   'bk.fl.server': 'Adresa e serverit tuaj kthehet vetëm bashkë me çelësat.',
   'bk.fl.gateway': 'Adresa e portës kthehet vetëm bashkë me çelësat.',
   'bk.fl.settings':
-    'Çelësat e vetë aplikacionit Flutter, hostet e lejuara të uebit dhe modelet e shkruara me dorë.',
+    'Çelësat e vetë aplikacionit Flutter, dritarja e kontekstit dhe raundet për hap, zëri i asaj pajisjeje dhe modelet e shkruara me dorë.',
   'bk.fl.keysLeft': 'Çelësa pa ofrues këtu, të lëna jashtë: {count}',
   'bk.unread': 'Të lëna jashtë, sepse një rikthim nuk mund t’i marrë: {count}',
   'bk.leftOut': 'Nuk janë në skedar, sepse një rikthim nuk do t’i merrte ({count}): {names}',

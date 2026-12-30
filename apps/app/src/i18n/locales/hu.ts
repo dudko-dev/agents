@@ -640,7 +640,7 @@ const hu: Catalog = {
   'bk.fl.server': 'A szervere címe csak a kulcsokkal együtt tér vissza.',
   'bk.fl.gateway': 'Az átjáró címe csak a kulcsokkal együtt tér vissza.',
   'bk.fl.settings':
-    'A Flutter-alkalmazás saját kapcsolói, az engedélyezett webhelyek és a kézzel beírt modellek.',
+    'A Flutter-alkalmazás saját kapcsolói, a kontextusablaka és a lépésenkénti körei, annak az eszköznek a hangja és a kézzel beírt modellek.',
   'bk.fl.keysLeft': 'Itt szolgáltató nélküli kulcsok, kihagyva: {count}',
   'bk.unread': 'Kimaradt, mert a visszaállítás nem tudja átvenni: {count}',
   'bk.leftOut': 'Nincs benne a fájlban, mert a visszaállítás nem venné át ({count}): {names}',

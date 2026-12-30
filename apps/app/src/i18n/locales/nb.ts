@@ -634,7 +634,7 @@ const nb: Catalog = {
   'bk.fl.server': 'Adressen til serveren din kommer bare tilbake sammen med nøklene.',
   'bk.fl.gateway': 'Adressen til gatewayen kommer bare tilbake sammen med nøklene.',
   'bk.fl.settings':
-    'Flutter-appens egne brytere, tillatte nettverter og modeller skrevet inn for hånd.',
+    'Flutter-appens egne brytere, kontekstvinduet og rundene per trinn, stemmen på den enheten og modeller skrevet inn for hånd.',
   'bk.fl.keysLeft': 'Nøkler uten leverandør her, utelatt: {count}',
   'bk.unread': 'Utelatt, fordi en gjenoppretting ikke kan ta dem: {count}',
   'bk.leftOut': 'Ikke i filen, fordi en gjenoppretting ikke ville ta dem ({count}): {names}',

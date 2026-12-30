@@ -623,7 +623,7 @@ const ht: Catalog = {
   'bk.fl.server': 'Adrès sèvè ou a tounen sèlman ak kle yo.',
   'bk.fl.gateway': 'Adrès pasrèl la tounen sèlman ak kle yo.',
   'bk.fl.settings':
-    'Pwòp bouton aplikasyon Flutter la, sit wèb ki otorize yo ak modèl ki tape alamen yo.',
+    'Pwòp bouton aplikasyon Flutter la, fenèt kontèks li ak kantite tou pa etap, vwa aparèy sa a ak modèl ki tape alamen yo.',
   'bk.fl.keysLeft': 'Kle ki pa gen founisè isit la, kite deyò: {count}',
   'bk.unread': 'Kite deyò, paske yon restorasyon pa ka pran yo: {count}',
   'bk.leftOut': 'Yo pa nan fichye a, paske yon restorasyon pa t ap pran yo ({count}): {names}',

@@ -173,7 +173,7 @@
   },
   "fl.bk.web.voices": "Vaše vlastní a klonované hlasy.",
   "fl.bk.web.semantic": "Hledání podle významu: jeho poskytovatel není žádný, se kterým tato aplikace vytváří vektory, takže zůstává vypnuté.",
-  "fl.bk.web.settings": "Nastavení, která tato aplikace nemá: připnuté a nedávné modely, jemné nastavení každého modelu, rozhodování, obrázky na zařízení.",
+  "fl.bk.web.settings": "Nastavení, která tato aplikace nemá: připnuté a nedávné modely, některé limity běhu, klonované hlasy, rozhodovací model jiného poskytovatele a modely v zařízení, které nespouští.",
   "fl.bk.web.other": "Něco dalšího, co tato aplikace nemá.",
   "fl.bk.newer": "Tuto zálohu vytvořila novější verze aplikace. Aktualizujte aplikaci a zkuste to znovu.",
   "fl.bk.notOpened": "Soubor se nepodařilo otevřít. Nic nebylo obnoveno.",

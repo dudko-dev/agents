@@ -652,7 +652,7 @@ const pt: Catalog = {
   'bk.fl.server': 'O endereço do seu servidor só volta com as chaves.',
   'bk.fl.gateway': 'O endereço do gateway só volta com as chaves.',
   'bk.fl.settings':
-    'Os interruptores próprios da app Flutter, os anfitriões web permitidos e os modelos escritos à mão.',
+    'Os interruptores próprios da app Flutter, a janela de contexto e as rondas por passo, a voz daquele dispositivo e os modelos escritos à mão.',
   'bk.fl.keysLeft': 'Chaves sem fornecedor aqui, deixadas de fora: {count}',
   'bk.unread': 'Deixados de fora, porque um restauro não os consegue aceitar: {count}',
   'bk.leftOut': 'Não estão no ficheiro, porque um restauro não os aceitaria ({count}): {names}',

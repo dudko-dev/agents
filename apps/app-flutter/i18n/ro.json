@@ -169,7 +169,7 @@
   },
   "fl.bk.web.voices": "Vocile dumneavoastră proprii și clonate.",
   "fl.bk.web.semantic": "Căutarea după sens: furnizorul ei nu este unul dintre cei cu care această aplicație creează vectori, deci rămâne dezactivată.",
-  "fl.bk.web.settings": "Setări pe care această aplicație nu le are: modele fixate și recente, reglajele fine ale fiecărui model, decizii, imagini pe dispozitiv.",
+  "fl.bk.web.settings": "Setări pe care această aplicație nu le are: modele fixate și recente, unele limite ale unei rulări, voci clonate, un model de decizie de la alt furnizor și modele pe dispozitiv pe care nu le rulează.",
   "fl.bk.web.other": "Altceva ce această aplicație nu are.",
   "fl.bk.newer": "Acest backup a fost creat de o versiune mai nouă a aplicației. Actualizați aplicația și încercați din nou.",
   "fl.bk.notOpened": "Fișierul nu a putut fi deschis. Nu s-a restaurat nimic.",

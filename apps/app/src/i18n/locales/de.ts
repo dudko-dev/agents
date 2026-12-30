@@ -648,7 +648,7 @@ const de: Catalog = {
   'bk.fl.server': 'Die Adresse Ihres Servers kommt nur mit den Schlüsseln zurück.',
   'bk.fl.gateway': 'Die Adresse des Gateways kommt nur mit den Schlüsseln zurück.',
   'bk.fl.settings':
-    'Eigene Schalter der Flutter-App, erlaubte Webhosts und von Hand eingegebene Modelle.',
+    'Eigene Schalter der Flutter-App, ihr Kontextfenster und ihre Runden pro Schritt, die Stimme jenes Geräts und von Hand eingegebene Modelle.',
   'bk.fl.keysLeft': 'Schlüssel ohne Anbieter hier, ausgelassen: {count}',
   'bk.unread': 'Ausgelassen, weil eine Wiederherstellung sie nicht übernehmen kann: {count}',
   'bk.leftOut':

@@ -679,7 +679,7 @@ const appWordsEn =
     'Something else this app does not have.\u0001'
     '\u0002one\u0003{count} model choice on the device: those roles are Automatic here.\u0002other\u0003{count} model choices on the device: those roles are Automatic here.\u0001'
     'Search by meaning: its provider is not one this app embeds with, so it stays off.\u0001'
-    'Settings this app does not have: pinned and recent models, the fine settings of each model, decisions, pictures on the device.\u0001'
+    'Settings this app does not have: pinned and recent models, some limits of a run, cloned voices, a decision model of another provider, and models on the device that it does not run.\u0001'
     '\u0002one\u0003{count} skill with the name of a built-in skill of this app.\u0002other\u0003{count} skills with the name of a built-in skill of this app.\u0001'
     'Your own and cloned voices.\u0001'
     'ask you a question with buttons when only you can decide\u0001'

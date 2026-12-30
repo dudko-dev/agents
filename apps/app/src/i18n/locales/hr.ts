@@ -648,7 +648,7 @@ const hr: Catalog = {
   'bk.fl.server': 'Adresa vašeg poslužitelja vraća se samo zajedno s ključevima.',
   'bk.fl.gateway': 'Adresa pristupnika vraća se samo zajedno s ključevima.',
   'bk.fl.settings':
-    'Vlastiti prekidači aplikacije na Flutteru, dopušteni web-hostovi i ručno upisani modeli.',
+    'Vlastiti prekidači aplikacije na Flutteru, njezin kontekstni prozor i krugovi po koraku, glas onog uređaja i ručno upisani modeli.',
   'bk.fl.keysLeft': 'Ključevi bez pružatelja ovdje, izostavljeni: {count}',
   'bk.unread': 'Izostavljeno jer vraćanje to ne može preuzeti: {count}',
   'bk.leftOut': 'Nije u datoteci jer vraćanje to ne bi preuzelo ({count}): {names}',
