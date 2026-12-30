@@ -744,8 +744,8 @@ class LocalAgentController extends AgentController {
           next = left.join('\n\n');
         } else {
           say(UndeliveredAction(left));
-          // Of a chat not shown: offered when it is.
-          if (lane != _shown) _owe(lane.sessionId, left);
+          // Of a chat not shown: offered when it is. And words refused while this run went still are.
+          lane == _shown ? _offerOwed() : _owe(lane.sessionId, left);
         }
       }
       if (next != null) _followUp(lane, next, run);
