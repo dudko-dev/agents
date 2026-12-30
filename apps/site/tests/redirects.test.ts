@@ -55,6 +55,8 @@ test("deep links answer their page (a rewrite, 200): a chat, a pipeline, its ver
   assert.deepEqual(page(`/studio/pipeline/${UUID}`), { to: '/studio/', status: 200 })
   assert.deepEqual(page(`/studio/pipeline/${UUID}/v/3`), { to: '/studio/', status: 200 })
   assert.deepEqual(page(`/studio/import/${UUID}`), { to: '/studio/', status: 200 })
+  // The conversation by voice has an address of its own.
+  assert.deepEqual(page('/app/voice'), { to: '/app/', status: 200 })
   // The page reads the id and says in words when it names nothing here: one segment of anything
   // reaches it (it is the page that checks the shape), never two.
   assert.deepEqual(page('/app/chat/x'), { to: '/app/', status: 200 })
@@ -72,6 +74,9 @@ test('guard: nothing else is redirected or rewritten - an unknown path stays a 4
     '/pipelines/',
     '/pipelinex',
     '/app/foo',
+    '/app/voice/',
+    '/app/voice/x',
+    '/app/voices',
     '/app/chat/',
     '/app/chat',
     `/app/chat/${CHAT}/`,
@@ -111,12 +116,13 @@ test('guard: nothing else is redirected or rewritten - an unknown path stays a 4
       assert.equal(r.to, '/studio/')
       continue
     }
-    // A rewrite: one of the four shapes, to its page, every wildcard a single segment.
+    // A rewrite: one of the five shapes, to its page, every wildcard a single segment.
     assert.equal(r.status, 200, r.from)
     assert.doesNotMatch(r.from, /\*/, `${r.from}: a splat would rewrite every path under it`)
     assert.ok(
       [
         '/app/chat/:id',
+        '/app/voice',
         '/studio/pipeline/:id',
         '/studio/pipeline/:id/v/:version',
         '/studio/import/:id',
@@ -125,12 +131,12 @@ test('guard: nothing else is redirected or rewritten - an unknown path stays a 4
     )
     assert.equal(r.to, r.from.startsWith('/app/') ? '/app/' : '/studio/', r.from)
   }
-  assert.equal(rules.filter((r) => r.status === 200).length, 4)
+  assert.equal(rules.filter((r) => r.status === 200).length, 5)
 })
 
 test('deep links are noindex (their page is canonical to /app/ or /studio/)', () => {
   const headers = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
-  for (const rule of ['/app/chat/*', '/studio/pipeline/*', '/studio/import/*']) {
+  for (const rule of ['/app/chat/*', '/app/voice', '/studio/pipeline/*', '/studio/import/*']) {
     const block = new RegExp(
       `^${rule.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\\n((?:[ \\t]+\\S.*(?:\\n|$))+)`,
       'm',

@@ -157,6 +157,8 @@ interface ChatState {
   drafted?: { key: string; at: number }
   timer?: ReturnType<typeof setTimeout>
   answered?: boolean
+  /** Over once the host was told of the run's end (`settled`). */
+  telling?: Promise<void>
   /** The transcript last heard of, on screen or as it was left. */
   latest?: ChatMessage[]
   seen?: Pick<ChatView, 'isRunning' | 'remote' | 'messages' | 'totalUsage'>
@@ -871,8 +873,8 @@ export class ChatSaver {
     // Nothing shown, and nothing saved as it was answered that would have to be taken back.
     if (messages.length === 0 && !state.base?.drafts?.size) return
     const ask = this.ask(id, view)
-    void this.ordered(id, () => this.saveStep(ask))
-      .then(after)
+    state.telling = this.ordered(id, () => this.saveStep(ask))
+      .then(() => void Promise.resolve(after()).catch(() => {}))
       .catch(() => {})
   }
 
@@ -977,8 +979,12 @@ export class ChatSaver {
   /** Let a chat's state go once nothing asked for before still needs it. */
   private forgetState(id: string, state: ChatState): void {
     const shown = state.shown
+    // Of the end told of until now: one that ends later queues its save behind this.
+    const { telling } = state
     void this.serially(async () => {
       void this.kept.turn(id, async () => {
+        // The host looks at the chat as it is told (`mayBeGone`): told first, let go of then.
+        await telling
         if (this.chats.get(id) !== state || state.shown !== shown || state.followed) return
         if (this.host.screen().sessionId === id) return
         this.stopDraft(state)
@@ -1145,9 +1151,11 @@ export class ChatSaver {
 
   /**
    * Open a saved chat: as this window has it while it could not be saved, else as it is stored.
-   * `false` when no chat of that id is saved.
+   * `false` when nothing was opened: no chat of that id is saved (`onMissing` is called then -
+   * one deleted elsewhere may still be listed), or a newer request (`open`, `leave`) passed this
+   * one over.
    */
-  async open(id: string): Promise<boolean> {
+  async open(id: string, how: { onMissing?: () => void } = {}): Promise<boolean> {
     const { into } = this
     const asked = into.kept.now()
     const mine = ++this.opens
@@ -1192,12 +1200,18 @@ export class ChatSaver {
       await kept.waited(id, WAIT_MS)
       const reading = readChat(store, id)
       const record = await answerWithin(reading, WAIT_MS)
-      if (into !== this.into || passedOver() || !kept.stands(id, asked)) return false
+      if (into !== this.into || passedOver()) return false
+      // (Deleted since it was asked for.)
+      if (!kept.stands(id, asked)) {
+        how.onMissing?.()
+        return false
+      }
       if (record === UNANSWERED) {
         late = reading
         return false
       }
       if (record) this.show(record, record.mark)
+      else how.onMissing?.()
       return Boolean(record)
     })
     if (!late) return opened
@@ -1206,7 +1220,11 @@ export class ChatSaver {
     const record = await late
     return this.serially(async () => {
       if (into !== this.into || this.stopped || this.host.enabled?.() === false) return false
-      if (!record || passedOver() || !into.kept.stands(id, asked)) return false
+      if (passedOver()) return false
+      if (!record || !into.kept.stands(id, asked)) {
+        how.onMissing?.()
+        return false
+      }
       const screen = this.host.screen()
       if (screen.isRunning) return false
       if (screen.sessionId !== from.sessionId || screen.messages !== from.messages) return false

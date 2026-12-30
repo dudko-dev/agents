@@ -21,7 +21,7 @@ import {
   searchChats,
   type ChatSearchProvider,
 } from '@dudko.dev/agent-web-ui'
-import type { UseAgentReturn } from './use-agent.js'
+import type { ChatActivity, UseAgentReturn } from './use-agent.js'
 import { unsavedChatsOf, within, type UnsavedChat } from '../unsaved-chats.js'
 
 export type { UnsavedChat }
@@ -74,10 +74,12 @@ export interface UseChatHistoryReturn {
   currentId: string
   loading: boolean
   /**
-   * Open a saved conversation. Resolves `true` when it was opened, `false` when no chat of that id
-   * is saved here (nothing is opened or created). A history of your own may resolve nothing.
+   * Open a saved conversation. Resolves `true` when it was opened, `false` when nothing was: no
+   * chat of that id is saved here, or a newer request passed this one over. A history of your own
+   * may resolve nothing. `onMissing` is called when the store has no such chat (the list may
+   * still show one deleted elsewhere).
    */
-  select: (id: string) => Promise<boolean | void>
+  select: (id: string, how?: { onMissing?: () => void }) => Promise<boolean | void>
   /** Start an empty conversation. */
   newChat: () => void
   /**
@@ -87,7 +89,8 @@ export interface UseChatHistoryReturn {
   moves?: number
   /**
    * Delete a conversation (and start a new one if it was open), and the agent's memory of it
-   * (`memory` of the config; the chat's id is its session).
+   * (`memory` of the config; the chat's id is its session). One answered while another is shown
+   * (`backgroundRuns`) is stopped first.
    */
   remove: (id: string) => Promise<void>
   /**
@@ -115,6 +118,18 @@ export interface UseChatHistoryReturn {
    * again.
    */
   revision?: number
+  /**
+   * What goes on in each chat, by id, while several are answered (`backgroundRuns`): being
+   * answered, waiting for the person, answered since it was left, failed. The open chat too while
+   * it is answered here. Absent without the option. `<ChatHistoryList>` marks its rows by it.
+   */
+  activity?: Readonly<Record<string, ChatActivity>>
+  /**
+   * The open chat while its answer is written in another tab, with `backgroundRuns` (the list
+   * then stays in use): it must not be deleted here, or that tab's next save would bring it back.
+   * `<ChatHistoryList>` switches its delete button off. Absent otherwise.
+   */
+  answeredElsewhere?: string
   /**
    * Search the saved chats of the store, on this device: the titles and what was said
    * (`searchChats`). `<ChatHistoryList>` shows its field when this is there.
@@ -204,8 +219,11 @@ export const useChatHistory = (
   const [chats, setChats] = useState<ChatSummary[]>([])
   // The list as it was last set: a line is changed in it before the render that shows it.
   const chatsRef = useRef(chats)
+  // The title each chat was last listed with: said of one that is gone from the list.
+  const titlesRef = useRef(new Map<string, string>())
   const draw = useCallback((list: ChatSummary[]) => {
     chatsRef.current = list
+    for (const c of list) titlesRef.current.set(c.id, c.title)
     setChats(list)
   }, [])
   const [revision, setRevision] = useState(0)
@@ -327,14 +345,19 @@ export const useChatHistory = (
       const read = saver.mayBeGone(id, ran)
       if (!read) return
       const from = storeRef.current
-      const { messages } = agentRef.current
+      const { sessionId, messages } = agentRef.current
+      // (Of a chat answered unseen the screen's messages are another's.)
+      const title =
+        agentRef.current.backgroundRuns && id !== sessionId
+          ? (titlesRef.current.get(id) ?? '')
+          : chatTitle(messages, textsRef.current)
       // Put back since: its memory stays (and stays too when the store cannot say). Looked, then
       // cleared: nothing is awaited between the two.
       await from.get(id).then(
         (found) =>
           found || removingRef.current.has(id) || !saver.sameSince(id, read)
             ? undefined
-            : forgetMemory(id, chatTitle(messages, textsRef.current), from),
+            : forgetMemory(id, title, from),
         () => {},
       )
     },
@@ -344,7 +367,12 @@ export const useChatHistory = (
   const [saver] = useState(
     () =>
       new ChatSaver(store, {
-        screen: () => agentRef.current,
+        // With several chats answered at once, as it is now: a chat just left is not the one on
+        // screen, before the render that says so. Else what the host hands in, as it hands it in.
+        screen: () => {
+          const { backgroundRuns, getSnapshot } = agentRef.current
+          return (backgroundRuns ? getSnapshot?.() : undefined) ?? agentRef.current
+        },
         load: (chat) => {
           leaving(chat.sessionId)
           agentRef.current.loadChat(chat)
@@ -354,7 +382,18 @@ export const useChatHistory = (
         drafts: () => draftsRef.current,
         listed: relist,
         // Its own line, from what was written: no draft reads all the chats again.
-        drafted: (record) => draw(withLine(chatsRef.current, summaryOf(record))),
+        drafted: (record) => {
+          const line = summaryOf(record)
+          const list = chatsRef.current
+          const at = list.findIndex((c) => c.id === line.id)
+          const { backgroundRuns, sessionId } = agentRef.current
+          // A chat answered unseen keeps its place while it is written: two of them answered at
+          // once would swap rows under the pointer.
+          if (backgroundRuns && at >= 0 && line.id !== sessionId) {
+            const updatedAt = list[at]!.updatedAt
+            draw(list.map((c, i) => (i === at ? { ...line, updatedAt } : c)))
+          } else draw(withLine(list, line))
+        },
         failed: (error, chatId) => tell(onSaveErrorRef.current, error, chatId),
         settled: forgetIfGone,
       }),
@@ -368,6 +407,10 @@ export const useChatHistory = (
   }, [saver])
   // No timer of a save outlives the history being switched off or on.
   useEffect(() => () => saver.stopRetries(), [saver, enabled])
+  // The chats answered while another is shown (`backgroundRuns`) are saved as the screen's is.
+  useEffect(() => {
+    if (enabled) return agentRef.current.followHiddenChats?.(saver)
+  }, [saver, enabled])
 
   const newChat = useCallback(() => {
     void saver.leave().catch(() => {})
@@ -383,13 +426,18 @@ export const useChatHistory = (
 
   const retrySave = useCallback(() => saver.retryAll(), [saver])
   const saveNow = useCallback(() => saver.saveNow(), [saver])
-  const select = useCallback((id: string) => saver.open(id), [saver])
+  const select = useCallback(
+    (id: string, how?: { onMissing?: () => void }) => saver.open(id, how),
+    [saver],
+  )
 
   const remove = useCallback(
     async (id: string) => {
       const title =
         chatsRef.current.find((c) => c.id === id)?.title ?? kept.get(id)?.view.title ?? ''
       removingRef.current.add(id)
+      // Its run is stopped first: nothing of a chat being deleted goes on, or asks the person.
+      if (agentRef.current.backgroundRuns) agentRef.current.stopChat?.(id)
       try {
         await saver.forget(id)
       } catch (error) {
@@ -591,10 +639,27 @@ export const useChatHistory = (
     [store],
   )
 
+  // The open chat's mark, told from what the screen holds; another tab's run is not this one's.
+  const own: ChatActivity | undefined =
+    !isRunning || remote?.running
+      ? undefined
+      : (agent.pendingApprovals?.length ?? 0) > 0 ||
+          (agent.pendingQuestions?.length ?? 0) > 0 ||
+          agent.elicitations?.some((e) => e.status === 'pending' && !e.remote)
+        ? 'waiting'
+        : 'working'
+  const { backgroundRuns, chats: unseen } = agent
+  const activity = useMemo(
+    () => (backgroundRuns ? { ...unseen, ...(own ? { [sessionId]: own } : {}) } : undefined),
+    [backgroundRuns, unseen, sessionId, own],
+  )
+
   return {
     chats,
     currentId: sessionId,
     loading,
+    activity,
+    answeredElsewhere: backgroundRuns && remote?.running ? sessionId : undefined,
     search: enabled ? search : undefined,
     select,
     newChat: askedNewChat,

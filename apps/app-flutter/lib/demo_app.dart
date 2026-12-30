@@ -96,6 +96,7 @@ import 'settings/demo_settings.dart';
 import 'settings/look.dart';
 import 'settings/model_panel.dart';
 import 'settings/models.dart';
+import 'settings/sites.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
@@ -1497,6 +1498,7 @@ class DemoAppState extends State<DemoApp> {
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
+      onAllowHost: _allowSite,
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();
@@ -1505,7 +1507,7 @@ class DemoAppState extends State<DemoApp> {
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
     // the files and chats, then the notes.
-    final searched = _withImages(_withLocalSearch(noted));
+    final searched = _withImages(_withLocalSearch(_withSiteQuestion(noted)));
     final compute = computeInstruction(
       runJs: _settings.runJs,
       runSql: _settings.runSql,
@@ -2028,6 +2030,50 @@ class DemoAppState extends State<DemoApp> {
   /// The device's voices, read once for Settings → Voice.
   Future<List<SpeechVoice>>? _deviceVoices;
 
+  /// With a list of sites to read: the instruction says that another one can be asked for.
+  AgentConfig _withSiteQuestion(AgentConfig config) {
+    if (!_settings.egress || _settings.egressHosts.isEmpty) return config;
+    final head = config.systemPrompt;
+    return config.copyWith(
+      systemPrompt: head == null || head.isEmpty ? siteAskLine : '$siteAskLine\n\n$head',
+    );
+  }
+
+  /// The hosts "Always" saved in this app's life: see [_takenBack].
+  final _allowedHere = <String>{};
+
+  /// Those of them the person has taken off the list since: the agent that was told to read them
+  /// is made again, also where the list is back to the one it was built with.
+  String get _takenBack {
+    final listed = _settings.egressHosts;
+    if (listed.isEmpty) return '';
+    return [
+      for (final host in _allowedHere)
+        if (!listed.contains(host)) host,
+    ].join(',');
+  }
+
+  /// "Always" on a site the chat asked about: onto the list of Settings → Tools. The run that
+  /// asked goes on; the agent with the longer list is built after it ([_apply] waits).
+  void _allowSite(String host) {
+    if (!mounted) return;
+    final added = allowSite(_settings.egressAllow, _settings.egressFromChat, host);
+    final refused = added.refused;
+    if (refused == null) {
+      _allowedHere.add(host);
+      if (added.patch.isNotEmpty) _update(added.patch);
+      return;
+    }
+    _messenger.currentState?.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(refused == SiteRefusal.full ? 'set.siteListFull' : 'set.siteNotSaved', {'host': host}),
+        ),
+        duration: const Duration(seconds: 12),
+      ),
+    );
+  }
+
   /// With "Search my files and chats" on: the instruction says when to search - before the
   /// notes, which stay last (data about the person, as the app frames them).
   AgentConfig _withLocalSearch(AgentConfig config) {
@@ -2401,6 +2447,7 @@ class DemoAppState extends State<DemoApp> {
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
+              '|not$_takenBack'
               '|self${_settings.selfSettings ? '$appLanguage/${_settings.selfSettingsOff.join(',')}' : 'off'}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
@@ -4812,9 +4859,18 @@ class DemoAppState extends State<DemoApp> {
                 : (
                     on: _settings.egress,
                     hosts: _settings.egressAllow,
+                    fromChat: _settings.egressFromChat,
                     before: _sitesBefore,
                     onSwitch: (on) => _update({'egress': on}),
-                    onHosts: (text) => _update({'egressAllow': text}),
+                    onHosts: (text) => _update({
+                      'egressAllow': text,
+                      if (_settings.egressFromChat.isNotEmpty)
+                        'egressFromChat': keptChatSites(
+                          _settings.egressFromChat,
+                          _settings.egressAllow,
+                          text,
+                        ),
+                    }),
                   ),
             askUser: remote
                 ? null

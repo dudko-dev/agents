@@ -8,6 +8,7 @@ import {
   approvalModeOf,
   approvalSummaryOf,
   askSiteConsent,
+  callConsentSourceOf,
   consentEveryTimeOf,
   decideToolPermission,
   gateToolCall,
@@ -19,6 +20,7 @@ import {
   type ApprovalEvents,
   type ApprovalState,
   type ApprovalSummarizer,
+  type CallConsent,
   type ConsentEveryTime,
   type PersonTurn,
   type ToolChangeView,
@@ -69,6 +71,8 @@ export interface ToolRunContext {
     input: unknown,
     readOnly: boolean,
     summarize?: ApprovalSummarizer,
+    /** What the tool says of this very call (`CallConsent`): its "Always" and its card. */
+    call?: CallConsent,
   ) => Promise<void>
   /** The run's control, when the host passed one: subagents register here so they can be listed and stopped. */
   control?: RunControlPort
@@ -418,6 +422,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(req.summary ? { summary: req.summary } : {}),
         ...(req.change ? { change: req.change } : {}),
         ...(req.site ? { site: req.site } : {}),
+        ...(req.siteWrite ? { siteWrite: req.siteWrite } : {}),
       }),
     resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
     ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -478,6 +483,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     toolCallId?: string,
     summarize?: ApprovalSummarizer,
     every?: { change?: ToolChangeView },
+    call?: CallConsent,
     approvedByPerson?: () => void,
   ) =>
     gateToolCall(
@@ -493,6 +499,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(summarize ? { summarize } : {}),
         ...(every ? { everyTime: true } : {}),
         ...(every?.change ? { change: every.change } : {}),
+        ...(call?.grant !== undefined ? { grant: call.grant } : {}),
+        ...(call?.siteWrite ? { describeWrite: call.siteWrite } : {}),
         ...(approvedByPerson ? { approvedByPerson } : {}),
       },
       approvalEvents,
@@ -502,6 +510,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     const execute = (t as { execute?: (input: unknown, options: unknown) => unknown }).execute
     const builtin = o.builtins.has(name)
     const readOnly = builtin || isReadOnlyTool(t)
+    // A tool that says it call by call (`web_fetch` with a site to write to).
+    const perCall = builtin ? undefined : callConsentSourceOf(t)
     const codeExecution = !builtin && isCodeExecutionTool(t)
     const wrapped: Record<string, unknown> = { ...t }
     if (o.maxToolOutputChars > 0) {
@@ -529,8 +539,10 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         options: unknown,
         site?: { covered: boolean; verdict?: SiteVerdict },
       ): unknown => {
-        // A read-only or built-in tool is never held back or recorded.
-        const writes = readOnly ? undefined : o.stepWrites?.()
+        const own = perCall?.(input)
+        const reads = own?.readOnly ?? readOnly
+        // A read-only or built-in call is never held back or recorded.
+        const writes = reads ? undefined : o.stepWrites?.()
         // Before the consent gate and the budget: a call that is not made costs neither.
         const earlier = replayedWrite(writes, name, input)
         if (earlier) return replayOutput(earlier.output)
@@ -546,8 +558,18 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             signal: o.signal,
             addUsage: o.addUsage,
             ...(o.usage ? { usage: o.usage } : {}),
-            approve: (toolName, toolInput, ro, summarize) =>
-              gate(toolName, toolInput, ro, undefined, undefined, undefined, summarize),
+            approve: (toolName, toolInput, ro, summarize, asked) =>
+              gate(
+                toolName,
+                toolInput,
+                ro,
+                undefined,
+                undefined,
+                undefined,
+                summarize,
+                undefined,
+                asked,
+              ),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
             ...(o.modelRun ? { modelRun: o.modelRun } : {}),
@@ -604,6 +626,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               toolCallId,
               () => summary,
               ask ? {} : undefined,
+              undefined,
               () => {
                 byPerson = true
               },
@@ -612,10 +635,11 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         }
         const permission = decideToolPermission({
           toolName: name,
-          readOnly,
-          mode: approvalModeOf(o.approval, readOnly),
+          readOnly: reads,
+          mode: approvalModeOf(o.approval, reads),
           rules: o.approval.config.rules,
           remembered: o.approval.remembered,
+          ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
           ...(isBeyondGrant(o.approval, name) ? { beyondGrant: true } : {}),
         })
@@ -623,11 +647,13 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         return gate(
           name,
           input,
-          readOnly,
+          reads,
           (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal,
           codeExecution,
           (options as { toolCallId?: string } | undefined)?.toolCallId,
           approvalSummaryOf(t),
+          undefined,
+          own,
         ).then(run)
       }
       const consentOfSite = builtin ? undefined : siteConsentOf(t)
@@ -638,9 +664,14 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               abortSignal?: AbortSignal
               toolCallId?: string
             }
-            return approveSite(name, consentOfSite, input, readOnly, abortSignal, toolCallId).then(
-              (site) => gated(input, options, site),
-            )
+            return approveSite(
+              name,
+              consentOfSite,
+              input,
+              perCall?.(input).readOnly ?? readOnly,
+              abortSignal,
+              toolCallId,
+            ).then((site) => gated(input, options, site))
           }
         : gated
     }

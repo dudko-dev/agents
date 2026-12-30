@@ -36,6 +36,7 @@ import {
 } from '../state/settings.ts'
 import { appearanceChip } from './appearance.ts'
 import type { VoiceSettings } from '../state/use-voice.ts'
+import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
@@ -660,6 +661,7 @@ const ToolsSection = ({
   onFeatures,
   egress,
   egressAllow,
+  egressFromChat,
   sitesBefore,
   onEgress,
   askUser,
@@ -673,6 +675,7 @@ const ToolsSection = ({
   onFeatures: (patch: Partial<ToolFeatures>) => void
   egress: boolean
   egressAllow: string
+  egressFromChat?: string[] | undefined
   sitesBefore: RefObject<string>
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   askUser: boolean
@@ -692,7 +695,13 @@ const ToolsSection = ({
         {t('set.tools')}
       </h2>
       <p className="muted">{t('set.toolsLead')}</p>
-      <ReadingSitesCard on={egress} hosts={egressAllow} before={sitesBefore} onChange={onEgress} />
+      <ReadingSitesCard
+        on={egress}
+        hosts={egressAllow}
+        fromChat={egressFromChat}
+        before={sitesBefore}
+        onChange={onEgress}
+      />
       {TOOL_ROWS.map((row) => (
         <section key={row.feature} className="card tier" data-testid={row.testId}>
           <div className="across__row">
@@ -825,6 +834,7 @@ export const SettingsScreen = ({
   onAppearance,
   search,
   voice,
+  talk,
   skillsOff,
   onSkillsOff,
   approvalMode,
@@ -836,6 +846,7 @@ export const SettingsScreen = ({
   onFeatures,
   egress,
   egressAllow,
+  egressFromChat,
   onEgress,
   askUser,
   onAskUser,
@@ -886,6 +897,8 @@ export const SettingsScreen = ({
   }
   /** Voice: dictation, voice messages, read aloud. */
   voice: VoiceSettings
+  /** The conversation by voice, where the host offers it. */
+  talk?: TalkSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
   /**
@@ -906,6 +919,7 @@ export const SettingsScreen = ({
   /** Reading sites (Settings → Tools): the switch and the hosts. */
   egress: boolean
   egressAllow: string
+  egressFromChat?: string[] | undefined
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   /** Questions to the person (`ask_user`): on or off. */
   askUser: boolean
@@ -1070,7 +1084,7 @@ export const SettingsScreen = ({
         )}
         {tab === 'voice' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <VoiceSection connected={connected} voice={voice} />
+            <VoiceSection connected={connected} voice={voice} talk={talk} />
           </Suspense>
         )}
         {tab === 'tools' && (
@@ -1079,6 +1093,7 @@ export const SettingsScreen = ({
             onFeatures={onFeatures}
             egress={egress}
             egressAllow={egressAllow}
+            egressFromChat={egressFromChat}
             sitesBefore={sitesBefore}
             onEgress={onEgress}
             askUser={askUser}

@@ -42,7 +42,10 @@ const SHADOW_SPECS = [
   'skin.spec.ts',
   'panels.spec.ts',
   'search.spec.ts',
+  'voice-screen.spec.ts',
+  'lanes.spec.ts',
   'site.spec.ts',
+  'site-write.spec.ts',
 ]
 
 export default defineConfig<{ shadow: boolean }>({

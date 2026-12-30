@@ -239,6 +239,7 @@ the unsubscribe - so `$agent`, `get(agent)` and `derived(agent, …)` work as wi
 | `pendingQuestions` | the model's questions waiting for the person |
 | `approvalMode` | the consent policy in effect |
 | `sessionId` | the memory session runs use |
+| `chats`, `backgroundRuns` | with the option `backgroundRuns` (`true` or `{ maxRuns }`, off by default) a chat goes on answering after `loadChat` shows another: what goes on in the others (`'working'`, `'waiting'`, `'unseen'`, `'failed'`) - see [Several chats at once](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#several-chats-at-once) |
 | `thinking` / `thinkingLevels` | the thinking level the next run asks for (`'auto'` - the default, nothing sent -, `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`) and the levels offered (the options `thinking` / `thinkingLevels`) |
 
 Each value is a new frozen object when something changed, and the same object while nothing did.
@@ -269,7 +270,10 @@ The controller's, unchanged. They are plain functions: destructure them, pass th
 | method | |
 | --- | --- |
 | `run(goal, options?)` | run a goal; resolves with the core's `RunResult`, or `undefined` if it could not start. `options`: `label`, `images`, `files`, `attachments` |
-| `stop()` | abort this tab's run |
+| `stop()` | abort the run of the chat on screen |
+| `stopChat(sessionId)` / `stopAll()` | with `backgroundRuns`: abort one chat's run, shown or not / every chat's |
+| `runRefusal(of?)` | with `backgroundRuns`: why a limit would refuse a run now (`too-many-chats`, `device-busy`), else `undefined`; ask before you clear your box |
+| `followHiddenChats(follower)` | with `backgroundRuns`: hand the chats answered unseen to whoever saves them (the ui package's `ChatSaver`); returns the way to leave |
 | `send(text)` | say something to the running run (it reaches the model at its next boundary); `false` when nothing runs |
 | `stopSubagent(id)` | stop one subagent |
 | `approve(id, { remember? })` / `deny(id, reason?)` | answer one of `pendingApprovals` |

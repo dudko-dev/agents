@@ -20,16 +20,17 @@ const EXTERNAL = [
 ]
 
 // The `./markdown` entry's components need the main entry's file link and its context (the
-// transcript's ONE listing). Bundled into the entry, they would be a second copy - in CJS, where
-// tsup splits nothing, a second context the transcript never provides. So its imports of the main
-// entry (`src/markdown/*` → `../index.js`) are the package itself, imported: one copy on a page.
+// transcript's ONE listing), and the `./voice` entry's need its labels' context. Bundled into the
+// entry, they would be a second copy - in CJS, where tsup splits nothing, a second context nothing
+// provides. So their imports of the main entry (`src/markdown/*`, `src/voice/*` → `../index.js`)
+// are the package itself, imported: one copy on a page.
 const MAIN_ENTRY = resolve('src/index.ts')
-const MARKDOWN_DIR = resolve('src/markdown')
-const markdownImportsMain: NonNullable<Options['esbuildPlugins']>[number] = {
-  name: 'markdown-imports-main',
+const OWN_DIRS = [resolve('src/markdown'), resolve('src/voice')]
+const entriesImportMain: NonNullable<Options['esbuildPlugins']>[number] = {
+  name: 'entries-import-main',
   setup(build) {
     build.onResolve({ filter: /^\.\.\/index\.js$/ }, (args) =>
-      args.importer.startsWith(MARKDOWN_DIR) &&
+      OWN_DIRS.some((dir) => args.importer.startsWith(dir)) &&
       resolve(args.resolveDir, '../index.ts') === MAIN_ENTRY
         ? { path: '@dudko.dev/agent-web-react', external: true }
         : undefined,
@@ -53,6 +54,8 @@ export default defineConfig({
     // `markdown`: the answers' Markdown (`<Markdown>`, `markdownContent`, `markdownFileContent`,
     // the ui package's parser re-exported) - nothing of it in `index`, whose size stays as it is.
     markdown: 'src/markdown.ts',
+    // `voice`: the screen of a conversation by voice, off by default - see src/voice.ts.
+    voice: 'src/voice.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,
@@ -62,7 +65,7 @@ export default defineConfig({
   clean: true,
   target: 'es2022',
   external: EXTERNAL,
-  esbuildPlugins: [markdownImportsMain],
+  esbuildPlugins: [entriesImportMain],
   esbuildOptions(options) {
     // Emit the classic-free automatic JSX runtime so the bundle never assumes a
     // global `React` in scope.

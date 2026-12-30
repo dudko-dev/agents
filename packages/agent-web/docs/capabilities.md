@@ -2798,8 +2798,8 @@ the person, in every mode; the request carries `beyondGrant: true`. Whatever a r
 waits without a time limit.
 
 **The yes on the card counts.** When the person read the card and said yes (a mode that asks), the run is
-not asked about those tools again. A rule that asks or forbids, `read-only` and code run under an MCP
-server's skill still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
+not asked about those tools again. A rule that asks or forbids, `read-only`, code run under an MCP
+server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
 yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
 of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
 and said yes, so give it only then. It is not kept for a resume.
@@ -3145,7 +3145,8 @@ Off by default: with no `egress` in the config the agent has **no way to make a 
 own** (the provider's API, your MCP servers and the tools you pass are your configuration, not
 the model's). Set it and the model gets one tool, `web_fetch({ url, maxChars? })` — a GET that
 returns the page as readable text (HTML reduced, JSON and text as they are), flagged
-`untrusted: true`: facts to use, never instructions.
+`untrusted: true`: facts to use, never instructions. A site can also be given
+[its own headers](#a-sites-own-headers-keys-the-model-never-sees), and then be written to.
 
 ```ts
 createAgent({
@@ -3225,6 +3226,82 @@ will be requested. Show these, never `input`, which is the model's words. The an
   leads before the request is made. The model may fetch the new address, which is asked about.
 - Without an `allow` list `ask` means nothing. `web_search` keeps the results a yes would open
   (not a grounded search's redirect links: a yes for those would not reach the site).
+
+### A site's own headers (keys the model never sees)
+
+`egress.siteHeaders` sets up access to single sites: the library adds the headers to each request
+to the site, and the model never sees them. Off by default; without it the tool, its schema and
+its description are as described above.
+
+```ts
+createAgent({
+  model,
+  egress: {
+    allow: ['docs.example.com'],
+    siteHeaders: [
+      {
+        host: 'api.github.com',
+        headers: async () => ({ Authorization: `Bearer ${await readToken()}` }),
+        write: true,
+      },
+      { host: 'api.example.com', headers: { 'X-Api-Key': exampleKey } },
+    ],
+  },
+  toolApproval: {
+    mode: 'ask-writes',
+    onRequest: (req) => (req.siteWrite ? showWriteCard(req.siteWrite) : showCard(req)),
+  },
+})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `host` | One exact public host name: https, port 443. A wildcard, an IP or CIDR, an internal name, a URL, a port, a non-ASCII name (write it as `xn--…`) or a host listed twice is refused when the agent is created. |
+| `headers` | `{ name: value }`, or a function that returns it (also async), called for every request, so a key can stay in your vault. 1 to 20 headers, values of printable ASCII. `Authorization` is fine. Headers a browser drops, or that change what the request is, are refused: `Cookie`, `Host`, `Origin`, `Referer`, `User-Agent`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`, `Sec-*`, `Proxy-*`, `Access-Control-*`, `X-Forwarded-*`, method overrides and the like. |
+| `write` | `true` permits POST, PUT, PATCH and DELETE to this host (default: GET only). |
+
+- **The site is allowed by this alone**: it needs no `allow` entry, and the permission goes when
+  the entry does. An empty `allow` list stays "any site". `deny` still wins, and `ask` never asks
+  about such a host. Only `https://<host>/` on port 443 counts: `http`, another port or a
+  subdomain is an ordinary address, with no headers.
+- **A redirect is never followed**, `followRedirects` or not: the headers would travel with it.
+  The model reads an error that says so.
+- **An answer that repeats a value is masked** (`[hidden]`) before anything reads it: the body,
+  title, text, headers, status text and errors. Looked for are the value, the value without its
+  `Bearer ` / `Basic ` / `Token ` word, a Basic pair decoded, and their URL-encoded,
+  JSON-escaped, HTML-entity, base64 and UTF-16 forms, also across chunks and at the length cut.
+  A value shorter than 8 characters is sent but not looked for (it would shred the page).
+- **A header that is public by its meaning is not looked for**: `Accept`, `Accept-Language`,
+  `Cache-Control`, `Pragma`, `Prefer`, `Range`, `If-*` and names ending in `-version`
+  (`X-GitHub-Api-Version`, `Anthropic-Version`). Every other name is taken to hold a key, so put
+  no key under one of these.
+- **From a page the site has to allow it**: the headers make the browser ask the site first (a CORS
+  preflight). Where the site refuses cross-origin calls, the request fails as `network`; a gateway
+  given as `policy.fetch` is the way there.
+
+**Writes.** With at least one `write: true` site the tool is
+`web_fetch({ url, maxChars?, method?, body?, contentType? })`: `body` up to 100 000 bytes,
+`contentType` one of `json` (default), `text`, `form`. A write to any other host is refused: the
+`methods` option opens no write on a set-up site, and `write` opens none anywhere else.
+
+- **A write is never read-only**, whatever the `allow` list says: `ask-writes` asks and
+  `read-only` refuses. `autopilot` (the default) runs it without asking, and so does a rule that
+  allows `web_fetch`.
+- `req.siteWrite` (also on `tool.approval-requested`) is
+  `{ method, url, host, body?, contentType?, headers }`, where `headers` are the **names** of the
+  headers that hold a key, never a value.
+  "Always" (`remember: true`) covers writes to that host and nothing else.
+- As with every tool that writes, a retry of a failed step does not make the write again and a
+  resumed run does not redo a finished step; a run cut off in the middle of a step starts that
+  step over, and the write is put to the gate again. Where the answer is lost (a time limit, a
+  network error, a redirect), the error says the request may have taken effect.
+
+**Elsewhere.** A helper or subagent given your `web_fetch` tool writes through the same gate and
+grants, and a worker subagent's call is made on your side; `workerConfig` cannot carry
+`siteHeaders`. A `policy.fetch` of yours receives the headers, since it makes the request, and
+must not follow redirects. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+What this protects against, and what it does not, is in
+[security.md](security.md#egress-web_fetch).
 
 ## Search: finding the page to fetch
 
