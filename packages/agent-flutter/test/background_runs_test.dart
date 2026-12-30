@@ -1115,6 +1115,51 @@ void main() {
       expect(_lastAnswer(followed.views['a']!), 'more and the last words');
     });
 
+    for (final several in [true, false]) {
+      test(
+        'a run that ends while its chat is being left is saved (several chats: $several)',
+        () async {
+          final backend = SqliteBackend.open();
+          addTearDown(backend.dispose);
+          final model = TaggedModel(streamed: true);
+          final c = await _chats(
+            _config(model, HeldNotes()),
+            backgroundRuns: several ? const BackgroundRuns() : null,
+          );
+          final host = _Host(c, PortChatStore(backend));
+          await host.open('a');
+          final run = c.run('[a] go');
+          await _until(() => model.writing('a'), 'the answer');
+          model.push('a', 'the answer');
+          await _until(() => _lastAnswer(c.value) == 'the answer', 'its text');
+          await host.idle();
+          // The store takes its time over the chat as it is left.
+          var slow = 0;
+          backend.interceptor = (op, args) {
+            if (op != 'messages.saveChat') return null;
+            slow++;
+            return Future<Object?>.delayed(
+              const Duration(milliseconds: 30),
+              () => backend.store.call(op, args),
+            );
+          };
+          final leaving = host.saver.leave();
+          model.end('a');
+          await run;
+          // The screen goes on while the run's end still waits for its turn behind the first write.
+          c.loadChat('b', messages: const []);
+          await leaving;
+          await host.idle();
+          expect(slow, greaterThan(0));
+          final kept = await host.store.get('a');
+          expect(
+            [for (final m in kept!.messages) (m['content'], m['pending'] == true)],
+            [('[a] go', false), ('the answer', false)],
+          );
+        },
+      );
+    }
+
     test('a freeze writes nothing of any chat', () async {
       final model = TaggedModel(streamed: true);
       final c = await _chats(_config(model, HeldNotes()));
