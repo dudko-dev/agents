@@ -171,7 +171,18 @@ class ConsentedAgentController extends LocalAgentController {
   /// Where each run of this controller is kept apart (the app's state that is one run's).
   final AppRuns? runs;
 
-  Future<T> _asRun<T>(Future<T> Function() body) => runs?.track(body) ?? body();
+  final _own = <AppRun>{};
+
+  Future<T> _asRun<T>(Future<T> Function() body) => runs?.track(body, own: _own) ?? body();
+
+  @override
+  void dispose() {
+    super.dispose();
+    // After the caller's frame of work: the app may be putting another agent in this one's place.
+    if (runs case final shared? when _own.isNotEmpty) {
+      scheduleMicrotask(() => [..._own].forEach(shared.drop));
+    }
+  }
 
   @override
   Future<ChatRunResult?> run(

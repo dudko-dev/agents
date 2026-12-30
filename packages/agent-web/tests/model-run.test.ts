@@ -15,6 +15,7 @@ import { z } from 'zod'
 import {
   createAgent,
   createSubagentTool,
+  decisionModelFromAiSdk,
   defineTool,
   markReadOnly,
   modelRunContextOf,
@@ -22,6 +23,7 @@ import {
   SPAWN_SUBAGENT_TOOL,
   type BrowserAgentConfig,
   type ContextStore,
+  type IDecisionModel,
   type ModelRunContext,
   type StoredMessage,
 } from '../dist/index.js'
@@ -672,4 +674,38 @@ test('a model named by id is resolved as the SDK resolves it, and told too', asy
   }
   assert.ok(seen.length >= 1)
   assert.equal(seen[0]?.run?.runId, 'run-by-id')
+})
+
+test('a frozen model is asked like any other, and an SDK decision model is told the run', async () => {
+  // The adapter over an AI SDK decision model hands the mark on to the model's own method.
+  const told: (ModelRunContext | undefined)[] = []
+  const sdk = decisionModelFromAiSdk(
+    Object.freeze({
+      specificationVersion: 'v4',
+      provider: 'own',
+      modelId: 'd',
+      supportedQuestionTypes: ['choice'],
+      doDecide: async (options: unknown) => {
+        told.push(modelRunContextOf(options))
+        throw new Error('enough')
+      },
+    }) as never,
+  )
+  const errors: string[] = []
+  const frozen: IDecisionModel = Object.freeze({
+    name: 'frozen',
+    decide: async (question, options) => {
+      await sdk.decide(question, options).catch((err: Error) => errors.push(err.message))
+      return { choice: question.options[0]!.id, confidence: 0 }
+    },
+  } satisfies IDecisionModel)
+  const agent = await createAgent({
+    model: scriptedModel((): Reply => ({ text: 'Done.' })).model,
+    toolMode: 'native',
+    mode: 'auto',
+    decisionModel: frozen,
+  })
+  await agent.run('Say it', { runId: 'run-frozen', sessionId: 'chat' })
+  assert.deepEqual(errors, ['enough'])
+  assert.deepEqual(told, [{ runId: 'run-frozen', rootRunId: 'run-frozen', sessionId: 'chat' }])
 })

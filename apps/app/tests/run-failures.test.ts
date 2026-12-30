@@ -470,8 +470,17 @@ describe('a run’s record goes whatever the run, or a listener, does', () => {
     assert.equal(runs.idle(), true)
     assert.deepEqual(sql.closed, [ended[0]!.runId, '*'])
     // The run settles after all: it is over already, and nothing is told twice.
+    // What a tool that ignored the stop opened since its record went is closed by its id, also
+    // while another run goes.
+    runs.observe({ type: 'run.start', goal: 'g', runId: 'other' } as never, {
+      runId: 'other',
+      sessionId: 'other',
+    })
     release.open()
     await run
+    assert.deepEqual(sql.closed, [ended[0]!.runId, '*', ended[0]!.runId])
+    runs.end({ runId: 'other' })
+    ended.pop()
     assert.equal(ended.length, 1)
     assert.equal(runs.idle(), true)
   })

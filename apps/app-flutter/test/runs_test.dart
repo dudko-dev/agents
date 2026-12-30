@@ -209,6 +209,58 @@ void main() {
     },
   );
 
+  test('a controller disposed with a run that never settles takes its record with it', () async {
+    final consent = ConsentStore(
+      SembastRecords.main(await databaseFactoryMemory.openDatabase('dropped')),
+    );
+    await consent.load();
+    final ended = <AppRun>[];
+    final runs = AppRuns(ended: ended.add);
+    final here = Completer<void>();
+    final go = Completer<void>();
+    final model = _Model('t');
+    final controller = ConsentedAgentController(
+      AgentConfig(
+        model: model,
+        synthesizer: model,
+        planning: false,
+        synthesize: false,
+        tools: {
+          // Ignores the stop: the run does not settle while it goes.
+          runSqlTool: AgentTool(
+            description: 'waits',
+            inputSchema: const {'type': 'object', 'properties': <String, Object?>{}},
+            readOnly: true,
+            execute: (_, _) async {
+              runs.current?.unavailable.add((provider: 'p', id: 'm'));
+              here.complete();
+              await go.future;
+              return 'ok';
+            },
+          ),
+        },
+      ),
+      gate: ConsentGate(store: consent, recipients: () => const [], ask: (_) async => true),
+      runs: runs,
+    );
+    await pumpEventQueue();
+    final run = controller.run('go');
+    await here.future;
+    var told = 0;
+    controller.dispose();
+    expect(ended, isEmpty, reason: 'not in the middle of what disposes it');
+    await pumpEventQueue();
+    told = ended.length;
+    expect(runs.idle, isTrue);
+    expect(ended.first.ids, isNotEmpty);
+    // It settles after all: what it opened since can be closed, and no failure is told twice.
+    go.complete();
+    await run;
+    expect(ended.length, greaterThanOrEqualTo(told));
+    expect({for (final r in ended) r}, hasLength(1));
+    expect(ended.first.unavailable, isEmpty);
+  });
+
   const call = ModelCallOptions(messages: []);
   Future<void> generate(LanguageModel model) => model.doGenerate(call);
   Future<void> stream(LanguageModel model) => model.doStream(call).toList();

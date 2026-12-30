@@ -166,7 +166,10 @@ export const ownRuns = (
   const own = new Set<string>()
   const end = (run: Pick<AgentRunInfo, 'runId'>): void => {
     if (run.runId) own.delete(run.runId)
-    closeDatabasesOf(sql, runs.end(run), runs.idle())
+    const ended = runs.end(run)
+    // Settled after its record went (`drop`): a tool that ignored the abort may have opened one.
+    if (!ended && run.runId) sql.close(run.runId)
+    closeDatabasesOf(sql, ended, runs.idle())
   }
   return {
     observe: (event: AgentEvent, run: AgentRunInfo): void => {

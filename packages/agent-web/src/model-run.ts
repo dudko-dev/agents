@@ -70,9 +70,13 @@ const markedCalls = <M extends object>(
 ): M => {
   const call = (...args: unknown[]): unknown =>
     (Reflect.get(model, method) as (...a: unknown[]) => unknown).apply(model, mark(args))
-  return new Proxy(model, {
-    get: (target, property) =>
-      property === method ? call : (Reflect.get(target, property, target) as unknown),
+  // Over a copy of its own properties, not over the model: a frozen model's method may not be
+  // answered with another one. Everything is still read from the model itself.
+  const own = Object.getOwnPropertyDescriptors(model) as Record<PropertyKey, PropertyDescriptor>
+  for (const key of Reflect.ownKeys(own)) own[key as string]!.configurable = true
+  return new Proxy(Object.create(Object.getPrototypeOf(model), own) as M, {
+    get: (_, property) =>
+      property === method ? call : (Reflect.get(model, property, model) as unknown),
   })
 }
 
@@ -80,6 +84,12 @@ const markedCalls = <M extends object>(
 export const runMediaModel = <M extends object>(model: M, run: ModelRunContext | undefined): M =>
   run
     ? markedCalls(model, 'doGenerate', ([options]) => [withModelRun(options as object, run)])
+    : model
+
+/** An AI SDK decision model for a question of one run: `doDecide`'s options marked. */
+export const runSdkDecisionModel = <M>(model: M, run: ModelRunContext | undefined): M =>
+  run && typeof model === 'object' && model !== null
+    ? markedCalls(model, 'doDecide', ([options]) => [withModelRun(options as object, run)])
     : model
 
 /** A decision model for questions of one run: `decide`'s options marked. */

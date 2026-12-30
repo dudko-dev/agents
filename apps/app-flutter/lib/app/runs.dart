@@ -39,16 +39,27 @@ class AppRuns {
     return run is AppRun && _going.contains(run) ? run : null;
   }
 
-  /// [body] as one run.
-  Future<T> track<T>(Future<T> Function() body) async {
+  /// [body] as one run, in [own] (its controller's) while it goes.
+  Future<T> track<T>(Future<T> Function() body, {Set<AppRun>? own}) async {
     final run = AppRun();
     _going.add(run);
+    own?.add(run);
     try {
       return await runZoned(body, zoneValues: {this: run});
     } finally {
+      own?.remove(run);
       _going.remove(run);
+      // Of a run that was dropped before: what a tool that ignored the stop opened since.
       ended(run);
     }
+  }
+
+  /// [run] is over although it has not settled: its controller is gone, and a tool that ignores
+  /// the stop would keep [idle] false, and its databases open, for the app's life.
+  void drop(AppRun run) {
+    if (!_going.remove(run)) return;
+    ended(run);
+    run.unavailable.clear();
   }
 
   /// The core's events, heard in the run's zone: its id and its helpers'.
