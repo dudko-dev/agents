@@ -262,10 +262,18 @@ class OwnWords {
       final to = words[picked.last].to;
       note = s.text.substring(math.min(to, math.max(begins, words[picked.first].from)), to);
     } else {
-      note = [
-        for (final i in picked)
-          if (words[i].from >= begins) s.text.substring(words[i].from, words[i].to),
-      ].join(' ');
+      // (Characters of a script without spaces that were written together stay together: here
+      // each of them is a word of its own.)
+      final out = StringBuffer();
+      int? end;
+      for (final i in picked) {
+        final (:from, :to, :unspaced, word: _, telling: _) = words[i];
+        if (from < begins) continue;
+        if (end != null && !(unspaced && from == end)) out.write(' ');
+        out.write(s.text.substring(from, to));
+        end = to;
+      }
+      note = out.toString();
     }
     note = _noteOf(note);
     final mark = _Claim(mine.toSet(), task: task ?? '', start: task == null, pointer: note);

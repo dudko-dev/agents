@@ -182,6 +182,14 @@ void main() {
     expect(refused(own, '发送合同'), 'given');
   });
 
+  test('a note of a script without spaces is written as it was said', () {
+    final own = heard('buy tea, ดู ไทย ครับ and go');
+    // Out of order, so the note is put together from the words picked.
+    expect(took(own, 'ไทย tea').pointer, 'ไทย tea');
+    final other = heard('天气 and 合同');
+    expect(took(other, '合同 天气').pointer, '合同 天气');
+  });
+
   test('the same word in another form', () {
     for (final (a, b) in [
       ('отправь', 'отправить'),
