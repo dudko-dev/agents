@@ -1696,6 +1696,55 @@ test('it can be started again', async () => {
 
 // ── the credential ──
 
+test('guard: a credential of another shape is refused, and not quoted', async () => {
+  for (const wrong of ['SECRET-by-itself', undefined, { apiKey: undefined }]) {
+    const t = setup({ credentials: async () => wrong as never })
+    await assert.rejects(t.session.start(), (err) => {
+      assert.match(String(err), /credentials must give \{ apiKey \} or \{ token \}/)
+      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
+      return true
+    })
+    assert.equal(t.live.sockets.length, 0)
+  }
+})
+
+test('guard: whatever shape a credential has, nothing said of it quotes it', async () => {
+  const held = 'SECRET-held'
+  const refused = [
+    null,
+    {},
+    '',
+    42,
+    [held],
+    { key: held },
+    { token: 1, apiKey: [held] },
+    {
+      apiKey: held,
+      get token(): never {
+        throw new Error('the token server is down')
+      },
+    },
+  ]
+  for (const wrong of refused) {
+    const t = setup({ credentials: async () => wrong as never })
+    await assert.rejects(t.session.start(), (err) => {
+      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
+      return true
+    })
+    assert.equal(t.live.sockets.length, 0)
+  }
+  // An empty string has the shape: it goes to the server, which refuses it, and it quotes nothing.
+  for (const empty of [{ apiKey: '' }, { token: '' }, { token: '', apiKey: held }]) {
+    const t = setup({ credentials: async () => empty })
+    t.live.refusals.push([1008, 'API key not valid: key='])
+    await assert.rejects(t.session.start(), (err) => {
+      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
+      return true
+    })
+    assert.doesNotMatch(t.socket().url, /SECRET/)
+  }
+})
+
 test('guard: the credential is in no event, error, snapshot or log', async () => {
   const secret = 'AIzaSy/secret+value'
   const logged: unknown[] = []
