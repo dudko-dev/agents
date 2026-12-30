@@ -332,6 +332,11 @@ export interface AgentComposerProps {
   answering?: AnsweringChat[]
   onOpenChat?: (id: string) => void
   /**
+   * Something is typed or attached for a chat that is not shown (`backgroundRuns` keeps a box for
+   * each, in memory only), or no longer is: for a host that must not reload the page over it.
+   */
+  onHiddenDrafts?: (held: boolean) => void
+  /**
    * "Stop all" beside Send while more than one chat is being answered (default true): Stop itself
    * stops the chat on screen only.
    */
@@ -552,6 +557,7 @@ export const AgentComposer = ({
   chatOpening,
   answering,
   onOpenChat,
+  onHiddenDrafts,
   showStopAll = true,
   showRunRefusal = true,
   renderRunRefusal,
@@ -744,6 +750,7 @@ export const AgentComposer = ({
   }, [refused, refusal])
   // The box, its text and its chips, is each chat's own.
   const drafts = useChatDrafts<ComposerAttachment>({
+    onHeld: onHiddenDrafts,
     chat: agent.backgroundRuns && chatOpening === undefined ? agent.sessionId : undefined,
     started: agent.messages?.length > 0,
     read: () => ({ text: textRef.current, items: pendingRef.current }),

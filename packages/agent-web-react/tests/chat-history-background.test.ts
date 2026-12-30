@@ -166,6 +166,31 @@ test('a chat answered while another is shown is marked, saved, and shown as it i
   assert.deepEqual(now().history.activity, {})
 })
 
+test('saveNow writes a chat answered unseen as it is then, not as it was last told', async (t) => {
+  const { view, now, store, note, ask, rest } = await mount(t)
+  note.hold('wa')
+  const a = await ask('wa')
+  await view.settle(() => note.written.length === 1, 'a’s first call')
+  await ask('b').then((b) => b.done)
+  await rest()
+  /** The tool calls of `a`'s answer as stored that are done. */
+  const done = async () =>
+    (await store.get(a.id))?.messages
+      .flatMap((m) => m.steps ?? [])
+      .flatMap((s) => s.toolCalls)
+      .filter((c) => c.status === 'done').length
+  // The first call ends and the second is held: a change told only every few seconds.
+  note.release('wa')
+  note.hold('wa')
+  await view.settle(() => note.written.length === 3, 'a’s second call')
+  await rest()
+  assert.equal(await done(), 0, 'not yet')
+  await now().history.saveNow?.()
+  assert.equal(await done(), 1)
+  note.release('wa')
+  await a.done
+})
+
 test('the open chat is marked as it waits for the person, and a chat left waiting stays so', async (t) => {
   const { view, now, ask } = await mount(t, { ask: true })
   const a = await ask('a')

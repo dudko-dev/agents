@@ -425,7 +425,11 @@ export const useChatHistory = (
   }, [newChat])
 
   const retrySave = useCallback(() => saver.retryAll(), [saver])
-  const saveNow = useCallback(() => saver.saveNow(), [saver])
+  const saveNow = useCallback(() => {
+    // Each chat answered unseen as it is now, not as it was last told: following again tells.
+    if (enabledRef.current) agentRef.current.followHiddenChats?.(saver)
+    return saver.saveNow()
+  }, [saver])
   const select = useCallback(
     (id: string, how?: { onMissing?: () => void }) => saver.open(id, how),
     [saver],

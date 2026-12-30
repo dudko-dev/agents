@@ -2101,6 +2101,7 @@ What the host can hide, replace or ask its own way:
 | `showCardChat` | the chat's name over the cards (default true) |
 | `showStopAll` | "Stop all" (default true) |
 | `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
+| `onHiddenDrafts(held)` | told when a chat not on screen holds typed text or files (each chat keeps its own box, in memory only): a reload of the page would lose them |
 
 A page in a sandboxed `<iframe>` without `allow-modals` gets `false` from `window.confirm` with
 nothing shown, so there the delete of an answering chat does nothing: pass `confirmDeleteAnswering`
@@ -2108,13 +2109,15 @@ with a question of your own.
 
 `<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
 too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
-`showRunRefusal` and `renderRunRefusal`. The minimal `<Composer>` keeps the text when its
+`showRunRefusal`, `renderRunRefusal` and `onHiddenDrafts`. The minimal `<Composer>` keeps the text when its
 `onSubmit` returns `false`.
 
 In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'working'`, `'waiting'`,
 `'unseen'`, `'failed'`), `runRefusal()` (ask it before you take the text from the person; `run`'s
 `onRefused` says the same), `stopChat(sessionId)`, `stopAll()` and `followHiddenChats(follower)`;
-`useChatHistory` saves the hidden chats by itself and gives `activity`. An agent on a server
+`useChatHistory` saves the hidden chats by itself and gives `activity`; its `saveNow()` writes
+what every answer under way has so far, the hidden ones included (call it as the page is hidden).
+An agent on a server
 (`useRemoteAgent`) has no hidden chats: leaving one closes its stream, and the server goes on.
 
 ## Workspace (virtual file system)

@@ -206,7 +206,12 @@ export const useControllerStore = (
       stopChat: (sessionId) => c()?.stopChat(sessionId),
       // Before there is a controller nothing runs: no limit refuses.
       runRefusal: (of) => c()?.runRefusal(of),
-      followHiddenChats: (follower) => relay.follow(follower),
+      followHiddenChats: (follower) => {
+        const off = relay.follow(follower)
+        // Each as it is now, not as the relay was last told: the controller tells again.
+        c()?.followHiddenChats(relay.source)
+        return off
+      },
       getSnapshot: () => c()?.getSnapshot() ?? gone.current ?? initial,
       stopRemote: () => c()?.stopRemote(),
       send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
