@@ -331,7 +331,10 @@ class LocalAgentController extends AgentController {
     final session = _shown.sessionId;
     if (of == RefusedWork.run) {
       // (A chat that is running is steered, not refused.)
-      return _occupied(session) ? null : _refusalOf(session, current);
+      if (_shown.run != null) return null;
+      // Nothing to steer, and `run` takes no second one.
+      if (_occupied(session)) return const MessagePendingRefusal();
+      return _refusalOf(session, current);
     }
     final model = of == RefusedWork.sampling ? current.synthesizerModel : current.summaryModel;
     return _lanes.any((l) => l.sessionId != session && l.holdsDevice) && _onDevice(model)

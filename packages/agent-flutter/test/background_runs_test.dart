@@ -11,6 +11,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/src/store/chat_saver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/gated_controller.dart';
 import 'helpers/mcp_servers.dart';
 import 'helpers/sqlite_backend.dart';
 import 'helpers/tagged_model.dart';
@@ -659,7 +660,7 @@ void main() {
     test('words of a chat left while a host holds them take no other chat\'s page', () async {
       final model = TaggedModel(streamed: true);
       var page = 'the page of a';
-      final c = _Gated(_config(model, HeldNotes()), pageContext: () => {'page': page});
+      final c = GatedController(_config(model, HeldNotes()), pageContext: () => {'page': page});
       addTearDown(c.dispose);
       await _ready(c);
       final run = _ask(c, 'a');
@@ -681,7 +682,7 @@ void main() {
 
     test('a follow-up goes through the host\'s run, into its own chat', () async {
       final model = TaggedModel(streamed: true);
-      final c = _Gated(_config(model, HeldNotes()));
+      final c = GatedController(_config(model, HeldNotes()));
       addTearDown(c.dispose);
       await _ready(c);
       final run = _ask(c, 'a');
@@ -716,11 +717,51 @@ void main() {
       expect(c.value.isRunning, isFalse);
     });
 
+    test('while a follow-up waits at the gate, nothing more can be sent', () async {
+      final model = TaggedModel(streamed: true);
+      final c = GatedController(_config(model, HeldNotes()));
+      addTearDown(c.dispose);
+      await _ready(c);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer');
+      // (A chat that is running is steered, not refused.)
+      expect(c.runRefusal(), isNull);
+      c.send('[a2] more');
+      c.gate = Completer<bool>();
+      model.end('a');
+      await run;
+      expect(c.value.isRunning, isFalse);
+      expect(c.runRefusal(), isA<MessagePendingRefusal>());
+      // Offered words stay offered.
+      c.sendUndelivered();
+      expect(c.asked, ['[a] go', '[a2] more']);
+      c.gate!.complete(true);
+      c.gate = null;
+      await _until(() => model.writing('a2'), 'the follow-up');
+      expect(c.runRefusal(), isNull);
+      model.end('a2');
+      await _until(() => !c.value.isRunning, 'its end');
+      expect(c.runRefusal(), isNull);
+    });
+
+    test('a cleared chat takes a message once its run has ended', () async {
+      final model = TaggedModel(streamed: true);
+      final c = GatedController(_config(model, HeldNotes()));
+      addTearDown(c.dispose);
+      await _ready(c);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer');
+      c.reset();
+      expect(c.runRefusal(), isA<MessagePendingRefusal>());
+      await run;
+      expect(c.runRefusal(), isNull);
+    });
+
     test('a follow-up that cannot start is not put to the host\'s run', () async {
       final model = TaggedModel(streamed: true);
       final device = TaggedModel(provider: 'web-llm', streamed: true);
       final note = HeldNotes();
-      final c = _Gated(_config(model, note));
+      final c = GatedController(_config(model, note));
       addTearDown(c.dispose);
       await _ready(c);
       final runA = _ask(c, 'a');
@@ -1023,7 +1064,7 @@ void main() {
           'judged as their run was', () async {
         final note = HeldNotes();
         final model = TaggedModel(streamed: true);
-        final c = _Gated(_config(model, note, mode: ToolApprovalMode.askWrites));
+        final c = GatedController(_config(model, note, mode: ToolApprovalMode.askWrites));
         addTearDown(c.dispose);
         await _ready(c);
         final run = _ask(c, 'a');
@@ -1554,33 +1595,4 @@ void main() {
     c.stopAll();
     c.dispose();
   });
-}
-
-/// A host with a gate in front of `run`, as an app with a consent has one.
-class _Gated extends LocalAgentController {
-  _Gated(super.config, {super.pageContext}) : super(backgroundRuns: const BackgroundRuns());
-
-  Completer<bool>? gate;
-  final asked = <String>[];
-
-  @override
-  Future<ChatRunResult?> run(
-    String goal, {
-    String? label,
-    List<Json>? attachments,
-    List<RunFile>? files,
-    Map<String, Object?>? context,
-    String? mode,
-  }) async {
-    asked.add(goal);
-    if (gate case final held? when !await held.future) return null;
-    return super.run(
-      goal,
-      label: label,
-      attachments: attachments,
-      files: files,
-      context: context,
-      mode: mode,
-    );
-  }
 }

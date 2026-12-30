@@ -114,7 +114,8 @@ one chosen later reaches it too) and the page it was asked about.
 
 - At most `maxRuns` chats answer at once (3), one that waits for the person included, and only one
   of them with a model on the device. `runRefusal()` says why no other can start
-  (`TooManyChatsRefusal`, `DeviceBusyRefusal`): `run` then resolves null.
+  (`TooManyChatsRefusal`, `DeviceBusyRefusal`), or that a message of this chat is still on its
+  way (`MessagePendingRefusal`: a follow-up a host's gate holds): `run` then resolves null.
 - `value.chats` names the chats that are not shown: `working`, `waiting` (an approval or a question
   waits there), `unseen` (a new answer, until the app is closed) or `failed`.
 - `stop()` stops the chat shown, `stopAll()` every chat, `stopSession(id)` one;

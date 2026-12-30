@@ -97,6 +97,12 @@ final class DeviceBusyRefusal extends RunRefusal {
   const DeviceBusyRefusal();
 }
 
+/// Something sent to this chat before is still on its way, and no run of it can be steered: a
+/// follow-up held at a host's gate, say.
+final class MessagePendingRefusal extends RunRefusal {
+  const MessagePendingRefusal();
+}
+
 /// Everything a view renders at one moment: the state (`AgentUiState`) and what the controller
 /// adds - `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`,
 /// `thinking`, `thinkingLevels`, `sessionId`, `restoring`. Immutable: a new snapshot on every change. [json] is exactly the web

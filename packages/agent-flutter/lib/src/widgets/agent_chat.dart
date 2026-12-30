@@ -939,6 +939,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       switch (widget.controller.runRefusal(of)) {
         TooManyChatsRefusal(:final limit) => l.n('tooManyChatsAnswering', limit),
         DeviceBusyRefusal() => l.t('deviceModelBusy'),
+        MessagePendingRefusal() => l.t('notSentUnavailable'),
         null => null,
       };
 

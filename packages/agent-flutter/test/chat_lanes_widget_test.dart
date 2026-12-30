@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_controller.dart';
+import 'helpers/gated_controller.dart';
 import 'helpers/sqlite_backend.dart';
 import 'helpers/tagged_model.dart';
 import 'helpers/web_targets.dart';
@@ -146,6 +147,7 @@ Future<_Rig> _rig(
   double textScale = 1,
   bool still = false,
   Widget Function(_Rig rig)? build,
+  LocalAgentController Function(AgentConfig config)? create,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -156,17 +158,15 @@ Future<_Rig> _rig(
   addTearDown(backend.dispose);
   final model = TaggedModel(streamed: true, provider: provider);
   final notes = HeldNotes();
-  final c = LocalAgentController(
-    AgentConfig(
-      model: model,
-      planning: false,
-      synthesize: true,
-      logLevel: 'silent',
-      tools: {'save_note': notes.tool},
-      toolApproval: ToolApprovalConfig(mode: mode),
-    ),
-    backgroundRuns: backgroundRuns,
+  final config = AgentConfig(
+    model: model,
+    planning: false,
+    synthesize: true,
+    logLevel: 'silent',
+    tools: {'save_note': notes.tool},
+    toolApproval: ToolApprovalConfig(mode: mode),
   );
+  final c = create?.call(config) ?? LocalAgentController(config, backgroundRuns: backgroundRuns);
   final rig = _Rig(tester, c, model, notes, PortChatStore(backend), backend, (
     size: size,
     brightness: brightness,
@@ -562,6 +562,30 @@ void main() {
     expect(shows('0s'), findsOneWidget);
     over();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a follow-up held at the gate: the next message stays in the box', (tester) async {
+    late GatedController gated;
+    final rig = await _rig(tester, create: (config) => gated = GatedController(config));
+    await rig.ask('a');
+    rig.c.send('[a2] more');
+    gated.gate = Completer<bool>();
+    await rig.finish('a');
+    await rig.until(() => gated.asked.length == 2, 'the follow-up at the gate');
+    expect(rig.c.value.isRunning, isFalse);
+    await rig.say('later words');
+    expect(_box, 'later words');
+    expect(
+      find.text('Not sent: the assistant is not ready. Your message is still in the box.'),
+      findsOneWidget,
+    );
+    expect(gated.asked, ['[a] go', '[a2] more']);
+    gated.gate!.complete(true);
+    gated.gate = null;
+    await rig.until(() => rig.model.writing('a2'), 'the follow-up');
+    expect(_box, 'later words');
+    await rig.finish('a2');
+    await rig.close();
   });
 
   testWidgets('reading aloud stops when its chat is left', (tester) async {
