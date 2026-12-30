@@ -1,5 +1,8 @@
 // What the person sees of an update: a quiet band over the screens (a newer version is there, its
-// download, the restart) and Settings → App and data → Updates (the switch, the check by hand).
+// download, the restart; on the web, the reload) and Settings → App and data → Updates (the
+// switch, the check by hand).
+
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +12,7 @@ import '../settings/controls.dart' show Gapped;
 import '../settings/look.dart';
 import 'controller.dart';
 import 'release.dart';
+import 'web_update.dart';
 
 /// The words for why an update or a check did not happen.
 String updateErrorText(UpdateError error) {
@@ -57,26 +61,114 @@ class UpdateFrame extends StatelessWidget {
               updates.offered != null,
         _ => true,
       };
-      // Always the same shape: the screens keep their state when the band comes and goes.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          UpdateBanner(updates: updates),
-          Expanded(
-            // Under the band there is no status bar left to keep clear of.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: banded,
-              child: ExcludeFocus(
-                excluding: restarting,
-                child: IgnorePointer(ignoring: restarting, child: child),
-              ),
-            ),
-          ),
-        ],
+      return _UnderBand(
+        band: UpdateBanner(updates: updates),
+        banded: banded,
+        child: ExcludeFocus(
+          excluding: restarting,
+          child: IgnorePointer(ignoring: restarting, child: child),
+        ),
       );
     },
   );
+}
+
+/// The web build's line: a newer one is deployed, and loading the page again takes it.
+class WebUpdateFrame extends StatelessWidget {
+  const WebUpdateFrame({super.key, required this.updates, required this.child});
+  final WebUpdate updates;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: updates,
+    child: child,
+    builder: (context, child) => _UnderBand(
+      band: updates.offered
+          ? _Band(
+              text: tr('pwa.updateReady'),
+              actions: [
+                AppButton(
+                  key: const ValueKey('web-update-reload'),
+                  label: tr('pwa.reload'),
+                  primary: true,
+                  small: true,
+                  onPressed: () => unawaited(updates.reload()),
+                ),
+              ],
+            )
+          : const SizedBox.shrink(),
+      banded: updates.offered,
+      child: child!,
+    ),
+  );
+}
+
+/// The screens under a band.
+class _UnderBand extends StatelessWidget {
+  const _UnderBand({required this.band, required this.banded, required this.child});
+  final Widget band;
+
+  /// Whether the band has something to say.
+  final bool banded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    // Always the same shape: the screens keep their state when the band comes and goes.
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      band,
+      Expanded(
+        // Under the band there is no status bar left to keep clear of.
+        child: MediaQuery.removePadding(context: context, removeTop: banded, child: child),
+      ),
+    ],
+  );
+}
+
+/// A line over the screens: what is to be said, its buttons, and for a download its progress.
+class _Band extends StatelessWidget {
+  const _Band({required this.text, this.actions = const [], this.below});
+  final String text;
+  final List<Widget> actions;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Semantics(
+      key: const ValueKey('update-banner'),
+      container: true,
+      liveRegion: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: look.soft,
+          border: Border(bottom: BorderSide(color: look.borderStrong)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(text, key: const ValueKey('update-text'), style: bodyText(look, size: 14)),
+                  if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
+                ],
+              ),
+              ?below,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class UpdateBanner extends StatelessWidget {
@@ -122,44 +214,19 @@ class UpdateBanner extends StatelessWidget {
         UpdateStage.idle || UpdateStage.checking => _resting(),
       };
       if (text.isEmpty) return const SizedBox.shrink();
-      return Semantics(
-        key: const ValueKey('update-banner'),
-        container: true,
-        liveRegion: true,
-        child: Container(
-          decoration: BoxDecoration(
-            color: look.soft,
-            border: Border(bottom: BorderSide(color: look.borderStrong)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    Text(text, key: const ValueKey('update-text'), style: bodyText(look, size: 14)),
-                    if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
-                  ],
+      return _Band(
+        text: text,
+        actions: actions,
+        below: updates.stage == UpdateStage.downloading
+            ? Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(
+                  value: updates.progress,
+                  color: look.accent,
+                  backgroundColor: look.border,
                 ),
-                if (updates.stage == UpdateStage.downloading)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: LinearProgressIndicator(
-                      value: updates.progress,
-                      color: look.accent,
-                      backgroundColor: look.border,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+              )
+            : null,
       );
     },
   );

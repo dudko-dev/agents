@@ -1567,6 +1567,13 @@ The macOS, Windows and Linux apps downloaded from the site update themselves (`l
 store build (`Distribution.selfUpdates`), the web, Android, iOS and a debug or profile build never
 offer it. No `--dart-define` is needed: a release build without `STORE` has it.
 
+**The web build** (`lib/update/web_update.dart`) has no service worker: loading the page again is
+always the newest. A window left open asks the server when it is shown again and every half hour
+while it is: the site's build names itself in the page (`<meta name="app-build">`, written by
+`apps/site/scripts/flutter-app.mjs`). A newer build is loaded at once when nothing would be lost;
+while something would (an answer being written, a draft, a typed field, a dialog, a recording, a
+download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
+
 **What the person sees.** At each launch the app asks
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
