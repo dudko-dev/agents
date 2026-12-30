@@ -114,7 +114,15 @@ const page = (
         o.signal?.addEventListener('abort', () => reject(new Error('run aborted')))
       }),
   }
-  const board = createTaskBoard({ agent, ...boardOptions })
+  const made = createTaskBoard({ agent, ...boardOptions })
+  const budgets: unknown[] = []
+  const board: typeof made = {
+    ...made,
+    start: (goal, o) => {
+      budgets.push(o.limits)
+      return made.start(goal, o)
+    },
+  }
   const errors: unknown[] = []
   const tools = [...TOOLS]
   const schedules = createSchedules({
@@ -141,7 +149,7 @@ const page = (
     return answer
   }
   const types = () => events.map((e) => e.type.replace('schedule.', ''))
-  return { board, runs, schedules, events, types, set, said, clock, errors, tools }
+  return { board, budgets, runs, schedules, events, types, set, said, clock, errors, tools }
 }
 
 const idOf = (answer: { schedule?: { id: string } }): string => answer.schedule?.id as string
@@ -441,7 +449,97 @@ test('guard: a claim made elsewhere in the same instant is not made again', asyn
   await clock.sleep(10 * MIN)
   await Promise.all([a.schedules.refresh(), b.schedules.refresh()])
   await settle()
-  assert.equal(a.runs.length + b.runs.length, 1)
+  const both = [...a.runs, ...b.runs]
+  assert.equal(both.length, 1)
+  assert.equal(both[0].options.signal?.aborted, false, 'and the other page leaves it alone')
+  assert.deepEqual([...a.types(), ...b.types()], ['fired'])
+})
+
+/** A store whose page reads, and then something happens before it writes. */
+const between = (store: ScheduleStore) => {
+  const gate: { then?: () => Promise<unknown> } = {}
+  const slow: ScheduleStore = {
+    list: async () => {
+      const all = await store.list()
+      const { then } = gate
+      delete gate.then
+      await then?.()
+      return all
+    },
+    update: store.update,
+  }
+  return { gate, slow }
+}
+
+test('guard: a record changed since it was read is not carried out as it was', async () => {
+  for (const change of [
+    { nextAt: START + 3 * HOUR },
+    { state: 'paused', paused: 'person' },
+  ] as Partial<ScheduleRecord>[]) {
+    const store = createMemoryScheduleStore()
+    let meanwhile: (() => Promise<unknown>) | undefined
+    const p = page({
+      store,
+      // The last thing asked before the claim.
+      chatExists: async () => {
+        await meanwhile?.()
+        return true
+      },
+    })
+    const id = idOf(await p.set('every 5 minutes', every5))
+    await p.clock.pass(5 * MIN - 1)
+    meanwhile = async () => {
+      meanwhile = undefined
+      await store.update(id, (r) => ({ ...(r as ScheduleRecord), ...change }))
+    }
+    await p.clock.pass(MIN)
+    assert.equal(meanwhile, undefined)
+    assert.equal(p.types().includes('fired'), false, JSON.stringify(change))
+  }
+})
+
+test('guard: what was missed is made up for once, whoever is asked', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const { gate, slow } = between(store)
+  const p = page({ clock, store: slow })
+  const id = idOf(await p.set('look in 10 minutes', work))
+  await clock.sleep(HOUR)
+  assert.equal((await p.schedules.list())[0].missed?.count, 1)
+  // Decided in another page between the reading and the writing.
+  gate.then = () =>
+    store.update(id, (r) => {
+      const { missed: _, ...rest } = r as ScheduleRecord
+      return rest
+    })
+  assert.equal(await p.schedules.settleMissed(id, 'run'), false)
+  assert.equal(p.runs.length, 0)
+})
+
+test('guard: a page that slept through its lease does not write over the one that took it', async () => {
+  const store = createMemoryScheduleStore()
+  const clock = makeClock()
+  const a = page({ clock, store })
+  const id = idOf(
+    await a.set('look every 5 minutes', { action: 'run', every_minutes: 5, tools: ['look'] }),
+  )
+  await clock.pass(5 * MIN)
+  assert.equal(a.runs.length, 1)
+  // The first page sleeps (its clock stands); another goes on.
+  const awake = makeClock()
+  await awake.sleep(5 * MIN)
+  const b = page({ clock: awake, store })
+  await awake.pass(6 * MIN)
+  assert.equal(b.runs.length, 1)
+  const before = (await b.schedules.list()).find((r) => r.id === id)
+  assert.ok(before?.running)
+  // Its run ends there: the run of the other page is still the one that goes.
+  a.runs[0].spend(700)
+  a.runs[0].end()
+  await settle()
+  const after = (await b.schedules.list()).find((r) => r.id === id)
+  assert.ok(after?.running)
+  assert.equal(after.tokens.spent, before.tokens.spent)
 })
 
 test('guard: a restart does not do again what was begun', async () => {
@@ -506,9 +604,15 @@ for (const how of ['cancel', 'pause'] as const) {
       store: {
         list: store.list,
         update: async (rid, change) => {
-          await store.update(rid, change)
-          during?.()
-          await settle()
+          let claimed = false
+          await store.update(rid, (value) => {
+            const next = change(value)
+            claimed = next?.running !== undefined
+            return next
+          })
+          // Its claim is written, and nothing has begun yet.
+          if (claimed) during?.()
+          await new Promise<void>((done) => setImmediate(done))
         },
       },
     })
@@ -519,8 +623,9 @@ for (const how of ['cancel', 'pause'] as const) {
       void q.schedules[how](other)
     }
     await q.clock.pass(MIN)
-    await settle()
+    assert.equal(during, undefined)
     assert.equal(q.runs.length, 0)
+    assert.deepEqual(q.types(), ['created', how === 'cancel' ? 'ended' : 'paused'])
   })
 }
 
@@ -570,6 +675,7 @@ test('guard: the tokens of a run and of all of them are bounded, and used up is 
   assert.equal(p.types().at(-1), 'paused')
   const [record] = await p.schedules.list()
   assert.deepEqual([record.state, record.paused, record.tokens.spent], ['paused', 'budget', 1500])
+  assert.deepEqual(p.budgets, [{ maxTotalTokens: 1000 }, { maxTotalTokens: 600 }])
   await p.clock.pass(HOUR)
   assert.equal(p.runs.length, 2)
   assert.equal(await p.schedules.resume(id), true)
@@ -635,6 +741,7 @@ test('guard: a record that is not of this shape never fires and is not touched',
     { ...good, end: {} },
     { ...good, words: [] },
     { ...good, action: 'shell' },
+    { ...good, end: { ...good.end, times: 1.5 } },
     { ...good, tools: [7] },
     { ...good, tokens: { perRun: Infinity, total: 1, spent: 0 } },
   ]

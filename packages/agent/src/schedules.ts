@@ -544,9 +544,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
         r.state === 'active' &&
         more &&
         // A run cut off in its last step does not say that it was.
-        (task?.budgetExceeded !== undefined ||
-          (task?.usage.totalTokens ?? 0) >= r.tokens.perRun ||
-          spent >= r.tokens.total)
+        (task?.budgetExceeded !== undefined || (task?.usage.totalTokens ?? 0) >= r.tokens.perRun)
       return {
         ...r,
         tokens: { ...r.tokens, spent },

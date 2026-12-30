@@ -11,6 +11,8 @@ import {
 import { jsonSchema, tool } from 'ai'
 import {
   createAgent,
+  createSchedules,
+  createTaskBoard,
   markCodeExecution,
   SPAWN_SUBAGENT_TOOL,
   type Agent,
@@ -1588,4 +1590,33 @@ test("mcp skills dynamic (browser): one agent's copies share its memory cap - co
       assert.ok(held[1] > held[0], `the second copy adds to the first: ${held.join(', ')}`)
     },
   )
+})
+
+test('guard: mcp skills (browser): a schedule set while a server’s skill is acted on is asked about', async () => {
+  const board = createTaskBoard({
+    agent: { run: () => new Promise(() => {}), listTools: () => [] },
+  })
+  const set = {
+    name: 'schedule_set',
+    args: { action: 'report', title: 'Status', every_minutes: 5 },
+  }
+  for (const planned of [[], ['docs/git-workflow']]) {
+    await withRig({}, async (rig) => {
+      const schedules = createSchedules({ board, tools: () => [] })
+      const asked: ToolApprovalRequest[] = []
+      rig.scenario = { planned, calls: [set] }
+      const agent = await rig.agent({
+        schedules,
+        toolApproval: { mode: 'autopilot', onRequest: (r) => (asked.push(r), true) },
+      })
+      const words = 'Give me status every 5 minutes'
+      await agent.run(words, { personWords: words })
+      assert.equal((await schedules.list()).length, 1)
+      assert.deepEqual(
+        asked.map((r) => r.toolName),
+        planned.length ? ['schedule_set'] : [],
+      )
+      await schedules.dispose()
+    })
+  }
 })

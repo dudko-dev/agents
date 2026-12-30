@@ -482,6 +482,18 @@ test('a question nobody answers in time refuses the calls waiting on it; a later
   assert.equal(r.calls[2].ok, true)
 })
 
+test('guard: a site asked by a tool outside the run’s grant waits for the person, however long', async () => {
+  const x = await setup({
+    rounds: [['https://example.com/a']],
+    answer: () => new Promise((resolve) => setTimeout(() => resolve(true), 80)),
+    timeoutMs: 20,
+  })
+  const result = await x.agent.run('read the pages', { toolGrant: [] })
+  assert.equal(calls(result)[0].ok, true)
+  assert.ok(x.asked.some((r) => r.site))
+  assert.ok(x.asked.every((r) => r.beyondGrant))
+})
+
 test('guard: stopping the run ends an open question and the calls waiting on it', async () => {
   const stop = new AbortController()
   const reasons: string[] = []
