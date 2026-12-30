@@ -185,6 +185,23 @@ class TaskTracker {
   final _nodesDone = <String>{};
   final _nodesFailed = <String>{};
 
+  // Failed steps a revised plan replaced: [_replacing] until its first step is done, then
+  // [_replaced].
+  bool _lastFailed = false;
+  int _replacing = 0;
+  int _replaced = 0;
+
+  // The same of a graph: failed nodes and the nodes an edit added for them.
+  final _nodesReplacing = <({List<String> failed, List<String> by})>[];
+  final _nodesReplaced = <String>{};
+
+  // The ids of the plan (the graph's nodes) so far.
+  final _known = <String>{};
+  bool _choseToFinish = false;
+
+  /// The replanner (the graph editor) ended the run: it found the goal met.
+  bool get choseToFinish => _choseToFinish;
+
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   final _subagents = <String, String?>{};
   final _asked = <String, ({TaskPending pending, AgentEvent request})>{};
@@ -309,46 +326,75 @@ class TaskTracker {
       case 'plan.created':
         final steps = _stepsOf(json());
         _planned = steps.length;
+        _known.addAll([for (final s in steps) '${s['id']}']);
         _titles ??= {
           for (final s in steps)
             if (s['direct'] != true) '${s['id']}': ?_titleOf(s['description']),
         };
         return true;
       case 'plan.revised':
+        if (_lastFailed) _replacing += 1;
+        _lastFailed = false;
         _planned = _done + _failed + _stepsOf(json()).length;
         _titles = {};
         return true;
+      case 'replan.decision':
+        final e = json();
+        if (e['mode'] == 'finish' && e['failed'] != true) _choseToFinish = true;
+        return false;
       case 'orchestrator.edit':
         final e = json();
         final graph = e['graph'];
-        if (e['status'] != 'applied' || graph is! Map) return false;
-        _planned = _maps(graph['nodes']).length;
+        if (e['status'] != 'applied') return false;
+        if (e['mode'] == 'finish') _choseToFinish = true;
+        if (graph is! Map) return false;
+        final ids = [for (final n in _maps(graph['nodes'])) '${n['id']}'];
+        _planned = ids.length;
+        if (e['trigger'] == 'failure') {
+          final by = [
+            for (final id in ids)
+              if (!_known.contains(id)) id,
+          ];
+          if (by.isNotEmpty) _nodesReplacing.add((failed: [..._nodesFailed], by: by));
+        }
+        _known.addAll(ids);
         return true;
       case 'step.start':
         final e = json();
         _running = '${(e['step'] as Map?)?['id']}';
-        _planned = math.max((e['total'] as num).toInt(), (e['index'] as num).toInt());
+        _planned = math.max((e['total'] as num).toInt(), (e['index'] as num).toInt()) - _replaced;
         return true;
       case 'step.complete':
         _running = null;
         // Blocked: the step ended in an error, or its model could not do it.
-        if ((json()['result'] as Map?)?['blocked'] == true) {
+        _lastFailed = (json()['result'] as Map?)?['blocked'] == true;
+        if (_lastFailed) {
           _failed += 1;
-        } else {
-          _done += 1;
+          return true;
         }
+        _done += 1;
+        _failed -= _replacing;
+        _replaced += _replacing;
+        if (_planned case final planned?) _planned = planned - _replacing;
+        _replacing = 0;
         return true;
       case 'pipeline.node.started':
         final id = '${json()['nodeId']}';
         _nodes.add(id);
         // Another visit: its work is not done after all.
         _nodesDone.remove(id);
+        _nodesReplaced.remove(id);
         _nodesFailed.remove(id);
         return true;
       case 'pipeline.node.finished':
         final e = json();
         _nodes.remove('${e['nodeId']}');
         (e['failed'] == null ? _nodesDone : _nodesFailed).add('${e['nodeId']}');
+        _nodesReplacing.removeWhere((r) {
+          if (!_nodesDone.containsAll(r.by)) return false;
+          _nodesReplaced.addAll(r.failed.where(_nodesFailed.remove));
+          return true;
+        });
         return true;
       case 'pipeline.node.failed':
         final id = '${json()['nodeId']}';
@@ -369,7 +415,10 @@ class TaskTracker {
       done: _graph ? _nodesDone.length : _done,
       failed: _graph ? _nodesFailed.length : _failed,
       // An empty plan is an answer without steps: nothing to count.
-      planned: _planned == 0 ? null : _planned,
+      planned: switch (_planned) {
+        null || 0 => null,
+        final n => n - _nodesReplaced.length,
+      },
       active: at.length,
       steps: [for (final id in at) ?_titles?[id]],
       subagents: _subagents.length,

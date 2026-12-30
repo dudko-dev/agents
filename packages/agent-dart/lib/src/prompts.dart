@@ -237,7 +237,7 @@ String _quoted(String text) => text.trim().replaceAll('\n', '\n  ');
 /// What a node of a graph is told with the user's messages: every node at work and the graph editor
 /// get the same ones, so new work they ask for would be done once by each.
 const _sharedUpdatesRule =
-    "They went to every step now running and to the planner, not to you alone. Apply only what changes YOUR OWN task: stop it, narrow it, correct it, use a new fact in it. Start no new work and take no new outward action (send, write, delete, buy, book) because of them: what they ask for beyond your task is the planner's to give out, once - doing it here would do it twice.";
+    'This is a copy: the PLANNER has it and gives out the work it asks for, once, to a step of its own. You use it only for HOW you do what you were already asked: stop, narrow it, correct it, take a new fact. Anything more is NEW WORK, not yours, also when it is about your own result - sending it to someone, one more recipient, a copy, another place. If you do it too, it happens twice. Start no new work and take no new outward action (send, write, delete, buy, book) because of it, though you have the tool.';
 
 String _updatesBlock(
   List<String>? updates, [
@@ -252,7 +252,7 @@ String _updatesBlock(
       '${i + 1}. ${_quoted(updates[i])}${i >= firstNew ? '   [NEW — not yet reflected in the plan]' : ''}',
   ];
   if (shared) {
-    return 'MESSAGES FROM THE USER, sent while the agent was working (oldest first):\n${lines.join('\n')}\n$_sharedUpdatesRule';
+    return 'THE USER WROTE TO THE PLANNER while the agent was working (oldest first):\n${lines.join('\n')}\n$_sharedUpdatesRule';
   }
   final head =
       'MESSAGES FROM THE USER, sent while the agent was working (oldest first; they speak for the user and win over the original goal where they conflict):\n${lines.join('\n')}';
@@ -262,12 +262,11 @@ String _updatesBlock(
 /// The message a model gets in the MIDDLE of a step, after a round of tool calls. [shared]: the model
 /// is a node of a graph (`_sharedUpdatesRule`).
 String renderUserMessages(List<String> texts, {bool shared = false}) {
-  final said =
-      'NEW MESSAGE FROM THE USER, sent while you were working:\n${texts.map((t) => '- ${_quoted(t)}').join('\n')}';
+  final list = texts.map((t) => '- ${_quoted(t)}').join('\n');
   if (shared) {
-    return '$said\n$_sharedUpdatesRule Then carry on with your task - or finish it now if the message makes the rest of it pointless.';
+    return 'THE USER WROTE TO THE PLANNER while you were working:\n$list\n$_sharedUpdatesRule Now carry on with your own task - or finish it if the message makes the rest of it pointless.';
   }
-  return '$said\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.';
+  return 'NEW MESSAGE FROM THE USER, sent while you were working:\n$list\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.';
 }
 
 // --- planner ---------------------------------------------------------------

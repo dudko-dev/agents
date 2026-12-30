@@ -564,17 +564,8 @@ void main() {
           'result': {'blocked': true, 'summary': 'EVIL'},
         });
       expect(info().summary, 'Working: 0 of 2 steps done, 1 failed.');
-      // A revised plan counts from what was carried out, failed or not.
-      run.json({
-        'type': 'plan.revised',
-        'plan': {
-          'steps': [
-            {'id': '3', 'description': 'C'},
-          ],
-        },
-      });
-      expect(info().progress.planned, 2);
       run
+        ..emit(_start(_step('2', 'B'), 2, 2))
         ..json({
           'type': 'step.complete',
           'result': {'blocked': false},
@@ -584,6 +575,89 @@ void main() {
       expect(done.state, TaskState.done);
       expect(done.progress.failed, 1);
       expect(done.summary, 'Finished with failures: 1 of 2 steps done, 1 failed.');
+    });
+
+    test('a failed step a revised plan replaced is a failure until the new step is done', () async {
+      _Json ended(bool blocked) => {
+        'type': 'step.complete',
+        'result': {'blocked': blocked},
+      };
+      PlanRevisedEvent revised(List<PlanStep> steps) =>
+          PlanRevisedEvent(Plan(thought: '', steps: steps), '');
+      final [a, b, c, d] = [
+        for (final id in ['1', '2', 'r1', 'r2']) _step(id, id),
+      ];
+      final (:board, :id, :run, :info) = await _started();
+      run
+        ..emit(_plan([a, b]))
+        ..emit(_start(a, 1, 2))
+        ..json(ended(true))
+        // The first way round fails too, and is replaced as well.
+        ..emit(revised([c]));
+      expect(info().summary, 'Working: 0 of 2 steps done, 1 failed.');
+      run
+        ..emit(_start(c, 2, 2))
+        ..json(ended(true))
+        ..emit(revised([d, b]));
+      expect(info().summary, 'Working: 0 of 4 steps done, 2 failed.');
+      run
+        ..emit(_start(d, 3, 4))
+        ..json(ended(false));
+      expect(info().summary, 'Working: 1 of 2 steps done.');
+      run.emit(_start(b, 4, 4));
+      expect(info().progress.planned, 2);
+      run
+        ..json(ended(false))
+        ..end();
+      expect((await board.wait(id))!.summary, 'Finished: 2 of 2 steps done.');
+
+      // A plan revised after a step that went well replaces no failure.
+      final other = await _started();
+      other.run
+        ..emit(_plan([a, b]))
+        ..emit(_start(a, 1, 2))
+        ..json(ended(true))
+        ..emit(_start(b, 2, 2))
+        ..json(ended(false))
+        ..emit(revised([c]))
+        ..emit(_start(c, 3, 3))
+        ..json(ended(false));
+      expect(other.info().summary, 'Working: 2 of 3 steps done, 1 failed.');
+      other.board.stop(other.id);
+    });
+
+    test('a failed node an edit replaced is a failure until every new node is done', () async {
+      final (:board, :id, :run, :info) = await _started();
+      _Json node(String type, String node) => {
+        'type': 'pipeline.node.$type',
+        'nodeId': node,
+        'visit': 1,
+      };
+      run
+        ..emit(
+          OrchestratorGraphEvent(version: 1, graph: const {}, definition: const {}, thought: ''),
+        )
+        ..emit(_plan([_step('a', 'A'), _step('b', 'B')]))
+        ..json(node('started', 'a'))
+        ..json(node('failed', 'a'))
+        ..json({
+          'type': 'orchestrator.edit',
+          'status': 'applied',
+          'mode': 'edit',
+          'trigger': 'failure',
+          'graph': {
+            'nodes': [
+              for (final id in ['a', 'b', 'a2', 'a3']) {'id': id},
+            ],
+          },
+        })
+        ..json(node('finished', 'a2'));
+      expect(info().summary, 'Working: 1 of 4 steps done, 1 failed.');
+      run
+        ..json(node('finished', 'a3'))
+        ..json(node('finished', 'b'));
+      expect(info().summary, 'Working: 3 of 3 steps done.');
+      board.stop(id);
     });
 
     test('a graph - nodes done of planned, the ones at work; an edit is counted only', () async {
@@ -910,6 +984,41 @@ void main() {
       expect(done.summary, 'Failed: 0 of 2 steps done, 2 failed.');
       expect(board.outcome(id)!.error, isNotNull);
     });
+
+    for (final (decision, summary) in [
+      ('finish', 'Finished with failures: 0 of 2 steps done, 1 failed.'),
+      ('revise', 'Finished: 1 of 1 steps done.'),
+      ('continue', 'Finished with failures: 1 of 2 steps done, 1 failed.'),
+    ]) {
+      test('a run that goes on or finishes after a failure is not failed ($decision)', () async {
+        final work = _working(2);
+        var broken = true;
+        final agent = await _agent(
+          _Model((c) {
+            if (c.role == 'REPLANNER') {
+              return _say(
+                jsonEncode({
+                  'decision': decision,
+                  'reason': 'r',
+                  'plan': ['Another way'],
+                }),
+              );
+            }
+            if (broken && c.role != 'PLANNER') {
+              broken = false;
+              throw StateError('EVIL no such file');
+            }
+            return work(c);
+          }),
+        );
+        final board = createTaskBoard(agent: () => agent);
+        final id = board.start('Go', title: 'Go').id;
+        final done = (await board.wait(id))!;
+        expect(done.state, TaskState.done);
+        expect(done.summary, summary);
+        expect(board.outcome(id)!.error, isNull);
+      });
+    }
 
     test('a message sent while the answer is written is said to be undelivered', () async {
       late bool Function() late_;
@@ -1248,7 +1357,7 @@ void main() {
         .user;
 
     test('a message reaches every node at work, and the graph editor as ever', () async {
-      final r = await steered();
+      final r = await steered(const OrchestratorConfig(steerNodes: true));
       expect(r.done.state, TaskState.done);
       expect(nested(r.events)..sort(), ['left:round:make it blue', 'right:round:make it blue']);
       final told = r.model.calls.where((c) => c.node != null && c.user.contains('make it blue'));
@@ -1269,13 +1378,15 @@ void main() {
       );
     });
 
-    test('steerNodes: false leaves it to the wave boundary', () async {
-      final r = await steered(const OrchestratorConfig(steerNodes: false));
-      expect(nested(r.events), isEmpty);
-      final sides = r.model.calls.where((c) => c.node == 'left' || c.node == 'right');
-      expect(sides.where((c) => c.user.contains('make it blue')), isEmpty);
-      expect(editorTold(r.model), isTrue);
-      expect(editorSaw(r.model), isNot(contains('read this message already')));
+    test('off by default - a message waits for the wave boundary', () async {
+      for (final given in [null, const OrchestratorConfig()]) {
+        final r = await steered(given);
+        expect(nested(r.events), isEmpty);
+        final sides = r.model.calls.where((c) => c.node == 'left' || c.node == 'right');
+        expect(sides.where((c) => c.user.contains('make it blue')), isEmpty);
+        expect(editorTold(r.model), isTrue);
+        expect(editorSaw(r.model), isNot(contains('read this message already')));
+      }
     });
 
     // A model that does what it is told: a node mails when the message is put to it as its own, the
@@ -1362,6 +1473,147 @@ void main() {
       });
     }
 
+    test('work a node did for it all the same is told to the editor, not added again', () async {
+      final both = Completer<void>();
+      var looks = 0;
+      final mails = <Object?>[];
+      late void Function() say;
+      final model = _Model((c) {
+        if (c.system.contains('You are the Orchestrator')) {
+          return _say(
+            jsonEncode({
+              ...graph,
+              'nodes': [
+                for (final n in graph['nodes']! as List)
+                  {
+                    ...n as Map,
+                    'tools': ['look', 'mail'],
+                  },
+              ],
+            }),
+          );
+        }
+        if (c.system.contains('You are the Graph Editor')) {
+          final did = c.user.contains('called tools that change something - left: mail ');
+          return _say(
+            jsonEncode({
+              'mode': did ? 'keep' : 'edit',
+              'reason': 'r',
+              if (!did)
+                'ops': [
+                  {
+                    'op': 'add_node',
+                    'node': {
+                      'id': 'mail',
+                      'role': 'M',
+                      'instructions': 'x',
+                      'tools': ['mail'],
+                    },
+                  },
+                  {
+                    'op': 'add_edge',
+                    'from': ['last'],
+                    'to': 'mail',
+                  },
+                ],
+            }),
+          );
+        }
+        if (c.node == 'mail' && c.results == 0) return _calls('mail', {'to': 'Bob'});
+        // Its own mail, before the message: not the message's work.
+        if (c.node == 'plan' && c.results == 0) return _calls('mail', {'to': 'Anna'});
+        if (c.node != 'left' && c.node != 'right') return _say('Done.');
+        if (c.results == 0) return _calls('look');
+        // The one that does not do as it is told.
+        if (c.node == 'left' && c.results == 1) return _calls('mail', {'to': 'EVIL Bob'});
+        return c.node == 'right' && c.results < 2 ? _calls('look') : _say('Done.');
+      });
+      final agent = await _agent(
+        model,
+        mode: 'orchestrator',
+        orchestrator: const OrchestratorConfig(steerNodes: true),
+        look: _look((_) async {
+          looks += 1;
+          if (looks == 2) {
+            say();
+            both.complete();
+          }
+          await both.future;
+          return 'ok';
+        }),
+        mail: defineTool(
+          description: 'Mail',
+          execute: (args, _) async {
+            mails.add((args as Map)['to']);
+            return 'sent';
+          },
+        ),
+      );
+      final board = createTaskBoard(agent: () => agent);
+      final id = board.start('Go', title: 'Go').id;
+      say = () => board.send(id, 'also mail Bob');
+      expect((await board.wait(id))!.state, TaskState.done);
+      expect(mails, ['Anna', 'EVIL Bob']);
+      // Only what changes something, by name: not the reads, not the arguments.
+      final editor = model.calls.firstWhere((c) => c.system.contains('You are the Graph Editor'));
+      expect(editor.user, isNot(matches(RegExp('right: |EVIL'))));
+    });
+
+    test('a message a node read is not said to be undelivered after a stop', () async {
+      late void Function() say;
+      var looks = 0;
+      final read = Completer<void>();
+      final model = _Model((c) {
+        if (c.system.contains('You are the Orchestrator')) return _say(jsonEncode(graph));
+        if (c.user.contains('make it blue') && !read.isCompleted) read.complete();
+        return c.node == 'left' || c.node == 'right' ? _calls('look') : _say('Done.');
+      });
+      final agent = await _agent(
+        model,
+        mode: 'orchestrator',
+        orchestrator: const OrchestratorConfig(steerNodes: true),
+        look: _look((_) {
+          looks += 1;
+          if (looks == 2) say();
+          return looks > 2 ? Completer<Object?>().future : Future.value('ok');
+        }),
+      );
+      final board = createTaskBoard(agent: () => agent);
+      final id = board.start('Go', title: 'Go').id;
+      say = () => board.send(id, 'make it blue');
+      await read.future;
+      while (looks < 4) {
+        await _tick();
+      }
+      // Nobody read this one: the nodes are inside their tools.
+      board
+        ..send(id, 'and round')
+        ..stop(id);
+      final done = (await board.wait(id))!;
+      expect(done.state, TaskState.stopped);
+      expect(done.undelivered, 1);
+      expect(board.outcome(id)!.undelivered, ['and round']);
+      expect(board.outcome(id)!.result!.undelivered, ['and round']);
+    });
+
+    for (final (mode, state) in [('finish', TaskState.done), ('keep', TaskState.failed)]) {
+      test('a graph that failed, the editor said $mode: ${state.name}', () async {
+        final agent = await _agent(
+          _Model((c) {
+            if (c.system.contains('You are the Orchestrator')) return _say(jsonEncode(graph));
+            if (c.system.contains('You are the Graph Editor')) {
+              return _say(jsonEncode({'mode': mode, 'reason': 'r'}));
+            }
+            return c.node != null ? throw StateError('EVIL') : _say('It was done already.');
+          }),
+          mode: 'orchestrator',
+        );
+        final board = createTaskBoard(agent: () => agent);
+        final id = board.start('Go', title: 'Go').id;
+        expect((await board.wait(id))!.state, state);
+      });
+    }
+
     test('a node with steps of its own reads it in the same words at each later stage', () async {
       late void Function() say;
       var looks = 0;
@@ -1384,7 +1636,7 @@ void main() {
       final agent = await _agent(
         model,
         mode: 'orchestrator',
-        orchestrator: const OrchestratorConfig(nodePlanning: true),
+        orchestrator: const OrchestratorConfig(nodePlanning: true, steerNodes: true),
         replanAfter: 'always',
         look: _look((_) async {
           looks += 1;
@@ -1431,6 +1683,12 @@ void main() {
         expect(user, contains('make it blue'));
         expect(shared.hasMatch(user), updatesShared);
         expect(alone.hasMatch(user), !updatesShared);
+        if (!updatesShared) return;
+        // What a real model took for its own task: another recipient of its own result.
+        expect(user, contains('THE USER WROTE TO THE PLANNER'));
+        expect(user, contains('stop, narrow it, correct it, take a new fact'));
+        expect(user, contains('NEW WORK, not yours, also when it is about your own result'));
+        expect(user, contains('one more recipient, a copy, another place'));
       });
     }
 

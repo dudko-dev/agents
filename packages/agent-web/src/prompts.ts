@@ -233,7 +233,7 @@ const quoted = (text: string): string => text.trim().replace(/\n/g, '\n  ')
  * What a node of a graph is told with the user's messages: every node at work and the graph editor
  * get the same ones, so new work they ask for would be done once by each.
  */
-const SHARED_UPDATES_RULE = `They went to every step now running and to the planner, not to you alone. Apply only what changes YOUR OWN task: stop it, narrow it, correct it, use a new fact in it. Start no new work and take no new outward action (send, write, delete, buy, book) because of them: what they ask for beyond your task is the planner's to give out, once - doing it here would do it twice.`
+const SHARED_UPDATES_RULE = `This is a copy: the PLANNER has it and gives out the work it asks for, once, to a step of its own. You use it only for HOW you do what you were already asked: stop, narrow it, correct it, take a new fact. Anything more is NEW WORK, not yours, also when it is about your own result - sending it to someone, one more recipient, a copy, another place. If you do it too, it happens twice. Start no new work and take no new outward action (send, write, delete, buy, book) because of it, though you have the tool.`
 
 /**
  * What the user said while the run was going, for a stage prompt. `fresh` = how many of
@@ -247,7 +247,7 @@ const updatesBlock = (updates?: string[], fresh = 0, advice = '', shared = false
       `${i + 1}. ${quoted(u)}${i >= firstNew ? '   [NEW — not yet reflected in the plan]' : ''}`,
   )
   if (shared)
-    return `MESSAGES FROM THE USER, sent while the agent was working (oldest first):\n${lines.join('\n')}\n${SHARED_UPDATES_RULE}`
+    return `THE USER WROTE TO THE PLANNER while the agent was working (oldest first):\n${lines.join('\n')}\n${SHARED_UPDATES_RULE}`
   const head = `MESSAGES FROM THE USER, sent while the agent was working (oldest first; they speak for the user and win over the original goal where they conflict):\n${lines.join('\n')}`
   return advice ? `${head}\n${advice}` : head
 }
@@ -258,12 +258,10 @@ const updatesBlock = (updates?: string[], fresh = 0, advice = '', shared = false
  * a node of a graph (`SHARED_UPDATES_RULE`).
  */
 export const renderUserMessages = (texts: string[], shared = false): string => {
-  const said = `NEW MESSAGE FROM THE USER, sent while you were working:\n${texts
-    .map((t) => `- ${quoted(t)}`)
-    .join('\n')}`
+  const list = texts.map((t) => `- ${quoted(t)}`).join('\n')
   if (shared)
-    return `${said}\n${SHARED_UPDATES_RULE} Then carry on with your task - or finish it now if the message makes the rest of it pointless.`
-  return `${said}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.`
+    return `THE USER WROTE TO THE PLANNER while you were working:\n${list}\n${SHARED_UPDATES_RULE} Now carry on with your own task - or finish it if the message makes the rest of it pointless.`
+  return `NEW MESSAGE FROM THE USER, sent while you were working:\n${list}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.`
 }
 
 // --- planner ---------------------------------------------------------------

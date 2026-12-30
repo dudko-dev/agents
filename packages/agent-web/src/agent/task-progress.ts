@@ -23,7 +23,10 @@ import { cleanActionText } from '../memory/action-record.js'
 export interface TaskProgress {
   /** Steps of the plan (nodes of the graph) that are done: not the failed ones. */
   done: number
-  /** Steps that ended blocked or in an error (nodes whose last visit failed). */
+  /**
+   * Steps that ended blocked or in an error (nodes whose last visit failed). One that a revised plan
+   * (an edit of the graph) replaced counts, here and in `planned`, until the new step is done.
+   */
   failed: number
   /** Steps of the plan as it stands now. Absent before there is one. */
   planned?: number
@@ -125,6 +128,8 @@ export interface TaskTracker {
   actions(): TaskAction[]
   /** The run waits for its session (`session.busy`): it has not started. */
   readonly waitsForSession: boolean
+  /** The replanner (the graph editor) ended the run: it found the goal met. */
+  readonly choseToFinish: boolean
   /** The run is over: nothing is running and nobody is asked any more. */
   end(): void
 }
@@ -140,6 +145,16 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   const nodes = new Set<string>()
   const nodesDone = new Set<string>()
   const nodesFailed = new Set<string>()
+  // Failed steps a revised plan replaced: `replacing` until its first step is done, then `replaced`.
+  let lastFailed = false
+  let replacing = 0
+  let replaced = 0
+  // The same of a graph: failed nodes and the nodes an edit added for them.
+  let nodesReplacing: { failed: string[]; by: string[] }[] = []
+  const nodesReplaced = new Set<string>()
+  // The ids of the plan (the graph's nodes) so far.
+  const known = new Set<string>()
+  let choseToFinish = false
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
   const asked = new Map<string, Pending>()
@@ -232,6 +247,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return false
       case 'plan.created':
         planned = event.plan.steps.length
+        for (const s of event.plan.steps) known.add(s.id)
         titles ??= new Map(
           event.plan.steps.flatMap((s) => {
             const title = s.direct ? undefined : titleOf(s.description)
@@ -240,32 +256,58 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         )
         return true
       case 'plan.revised':
+        if (lastFailed) replacing += 1
+        lastFailed = false
         planned = done + failed + event.plan.steps.length
         titles = new Map()
         return true
+      case 'replan.decision':
+        if (event.mode === 'finish' && !event.failed) choseToFinish = true
+        return false
       case 'orchestrator.edit':
-        if (event.status !== 'applied' || !event.graph) return false
+        if (event.status !== 'applied') return false
+        if (event.mode === 'finish') choseToFinish = true
+        if (!event.graph) return false
         planned = event.graph.nodes.length
+        if (event.trigger === 'failure') {
+          const by = event.graph.nodes.map((n) => n.id).filter((id) => !known.has(id))
+          if (by.length) nodesReplacing.push({ failed: [...nodesFailed], by })
+        }
+        for (const n of event.graph.nodes) known.add(n.id)
         return true
       case 'step.start':
         running = event.step.id
-        planned = Math.max(event.total, event.index)
+        planned = Math.max(event.total, event.index) - replaced
         return true
       case 'step.complete':
         running = undefined
         // Blocked: the step ended in an error, or its model could not do it.
-        if (event.result.blocked) failed += 1
-        else done += 1
+        lastFailed = event.result.blocked === true
+        if (lastFailed) {
+          failed += 1
+          return true
+        }
+        done += 1
+        failed -= replacing
+        replaced += replacing
+        if (planned !== undefined) planned -= replacing
+        replacing = 0
         return true
       case 'pipeline.node.started':
         nodes.add(event.nodeId)
         // Another visit: its work is not done after all.
         nodesDone.delete(event.nodeId)
+        nodesReplaced.delete(event.nodeId)
         nodesFailed.delete(event.nodeId)
         return true
       case 'pipeline.node.finished':
         nodes.delete(event.nodeId)
         ;(event.failed === undefined ? nodesDone : nodesFailed).add(event.nodeId)
+        nodesReplacing = nodesReplacing.filter(({ failed: lost, by }) => {
+          if (!by.every((id) => nodesDone.has(id))) return true
+          for (const id of lost) if (nodesFailed.delete(id)) nodesReplaced.add(id)
+          return false
+        })
         return true
       case 'pipeline.node.failed':
         nodes.delete(event.nodeId)
@@ -284,7 +326,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         done: graph ? nodesDone.size : done,
         failed: graph ? nodesFailed.size : failed,
         // An empty plan is an answer without steps: nothing to count.
-        ...(planned ? { planned } : {}),
+        ...(planned ? { planned: planned - nodesReplaced.size } : {}),
         active: at.length,
         steps: at.flatMap((id) => titles?.get(id) ?? []),
         subagents: subagents.size,
@@ -297,6 +339,9 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       [...asked.values()].map(({ kind, id, tool }) => ({ kind, id, ...(tool ? { tool } : {}) })),
     requests: () => [...asked.values()].map((a) => a.request),
     actions: () => actions.map((a) => ({ ...a.action })),
+    get choseToFinish() {
+      return choseToFinish
+    },
     get waitsForSession() {
       return waitsForSession
     },

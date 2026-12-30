@@ -347,12 +347,13 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   keep, edit or finish the rest of the graph: nodes that ran are frozen, an edit is checked like a
   planned graph, one that widens what the run does (a tool that writes or reads the open web, a
   subagent worker, more visits) or follows untrusted input passes the consent gate as
-  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). A
-  message sent to the run also reaches the nodes at work, each at its next tool-calling round,
-  told to change only its own task: new work is the graph editor's to add (`steerNodes: false`: only
-  the pause between waves). One terminal visit with `synthesize: 'auto'` is the answer; a graph that
-  failed is told to the
-  synthesizer plainly (which node, why, what never ran). A checkpoint keeps the graph, the visits
+  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). With
+  `steerNodes: true` (off by default) a message sent to the run also reaches the nodes at work, each
+  at its next tool-calling round, told to change only its own task: new work is the graph editor's
+  to add, which is told what they did since (an instruction, not a guarantee: a small model may
+  still act on it in several nodes). One terminal visit with `synthesize: 'auto'` is the answer; a
+  graph that failed is told to the synthesizer plainly (which node, why, what never ran). A
+  checkpoint keeps the graph, the visits
   and the applied edits (`RunSnapshot.orchestrator`): a resume answers the finished visits from it
   and replays the edits at their waves. Events `orchestrator.graph` (before `plan.created`, the
   nodes as its steps), `orchestrator.fallback`, `orchestrator.edit`, the engine's `pipeline.*`.
@@ -508,7 +509,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `callId`, times, `ok`; the newest 200, never an argument or a result), kept after a stop: null
   `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
   `progress.failed` counts the steps that failed (a task with failed steps and none done is
-  `failed`; with some done it is `done`, and the summary says "Finished with failures");
+  `failed`, unless the run itself chose to finish; with some done it is `done`, and the summary says
+  "Finished with failures"); one a revised plan replaced leaves the count once the new step is done;
   `undelivered` the messages `send` accepted too late for the run to read (texts in
   `outcome(id).undelivered`). A task is an ordinary run: its id is the `runId`, its session is its
   own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20: `start` throws

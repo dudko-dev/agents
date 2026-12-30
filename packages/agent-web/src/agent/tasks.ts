@@ -353,9 +353,10 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         },
       })
       if (result.budgetExceeded) t.budgetExceeded ??= { ...result.budgetExceeded }
-      // An answer written with no step done tells of a failure: not a success.
+      // An answer written with no step done tells of a failure: not a success - unless the run
+      // itself chose to end there (the goal was met already).
       const { done, failed } = t.tracker.progress()
-      if (failure === undefined && failed && !done && !result.stopped)
+      if (failure === undefined && failed && !done && !result.stopped && !t.tracker.choseToFinish)
         failure = 'no step of the task could be done'
       finish(t, result.stopped ? 'stopped' : failure !== undefined ? 'failed' : 'done', {
         result,

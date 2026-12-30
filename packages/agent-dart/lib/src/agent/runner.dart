@@ -2013,7 +2013,7 @@ class Agent implements HelperAgent, TaskAgent {
           elicitations: elicitations,
           mcpSkills: mcpSkillsActing,
           askUser: askChannel,
-          steer: config.orchestrator?.steerNodes ?? true,
+          steer: config.orchestrator?.steerNodes ?? false,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
         );
         try {

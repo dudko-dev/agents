@@ -23,6 +23,9 @@ class QueuedMessage {
 
   /// Internal: the nodes of the graph that read it while it waits for the wave's boundary.
   final Set<String> told = {};
+
+  /// Internal: tools that change something, called with success by such a node after it read this.
+  final Map<String, Set<String>> acted = {};
 }
 
 /// One running subagent, as the host sees it (`SubagentInfo`).
@@ -136,6 +139,8 @@ class RunControl {
     _emit = null;
     _ended = true;
     _children.clear();
+    // One that a node read is not undelivered, though the run ended before its wave did.
+    _queue.removeWhere((m) => m.told.isNotEmpty);
     return pending();
   }
 

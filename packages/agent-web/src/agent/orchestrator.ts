@@ -390,22 +390,43 @@ export interface OrchestratorNodeRun {
   }
 }
 
-/** What the person has sent and this node was not told yet, each message once. */
-const steerOf = (control: RunControlPort, nodeId: string): (() => QueuedMessage[]) => {
-  const told = new Set<string>()
-  return () => {
-    const fresh = control.peek().filter((m) => !told.has(m.id))
-    for (const m of fresh) {
-      told.add(m.id)
-      if (!m.told?.includes(nodeId)) m.told = [...(m.told ?? []), nodeId]
-    }
-    return fresh
+/**
+ * What the person has sent and this node was not told yet, each message once; and a note on the
+ * messages it read of each tool it then called that changed something, for the graph editor.
+ */
+const steerOf = (
+  control: RunControlPort,
+  nodeId: string,
+): { take: () => QueuedMessage[]; acted: (tool: string) => void } => {
+  const told = new Map<string, QueuedMessage>()
+  return {
+    take: () => {
+      const fresh = control.peek().filter((m) => !told.has(m.id))
+      for (const m of fresh) {
+        told.set(m.id, m)
+        if (!m.told?.includes(nodeId)) m.told = [...(m.told ?? []), nodeId]
+      }
+      return fresh
+    },
+    acted: (tool) => {
+      for (const m of told.values()) {
+        const by = ((m.acted ??= {})[nodeId] ??= [])
+        if (!by.includes(tool)) by.push(tool)
+      }
+    },
   }
 }
 
 // The editor must know who read it already: the nodes were told to leave new work to it.
-const personWrote = (m: QueuedMessage): string =>
-  `the person wrote: ${m.text}${m.told?.length ? `\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once)` : ''}`
+// The names of the tools they called since, never the arguments: a node may have done the work anyway.
+const personWrote = (m: QueuedMessage): string => {
+  if (!m.told?.length) return `the person wrote: ${m.text}`
+  const acted = Object.entries(m.acted ?? {}).map(([node, tools]) => `${node}: ${tools.join(', ')}`)
+  const since = acted.length
+    ? `. After reading it they called tools that change something - ${acted.join('; ')} - so look at what they did first: work of this message that is done already is not added again`
+    : ''
+  return `the person wrote: ${m.text}\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once${since})`
+}
 
 let seq = 0
 const newId = (): string =>
@@ -445,6 +466,7 @@ export const runAgentNode = async (
   )
   const tools: AgentToolSet = {}
   for (const name of names) tools[name] = parentTools[name]
+  const steer = run.control && run.steer ? steerOf(run.control, node.id) : undefined
   // ── its budgets: a share of what is left of the run's ──────────────────
   const budget = shareSubagentBudget(
     {
@@ -526,7 +548,7 @@ export const runAgentNode = async (
     ...(run.mcpSkills ? { mcpSkills: run.mcpSkills } : {}),
     mcpSkillSources: deps.mcpSkillSources(),
     ...(run.askUser ? { askUser: run.askUser } : {}),
-    ...(run.control && run.steer ? { steer: steerOf(run.control, node.id) } : {}),
+    ...(steer ? { steer: steer.take } : {}),
   }
   seedHelperConfig(config, seed)
   const reservation: ISpawnReservation = {
@@ -586,6 +608,15 @@ export const runAgentNode = async (
           // Charged to the run as it happens: its limits see a long-running node.
           spent = addUsage(spent, event.usage)
           run.addUsage(event.usage)
+        }
+        if (steer) {
+          // Its own call, or one of a helper it started.
+          let e = event
+          while (e.type === 'subagent.event') e = e.event
+          if (e.type === 'step.tool-result' && e.ok) {
+            const tool = parentTools[e.name]
+            if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !isReadOnlyTool(tool)) steer.acted(e.name)
+          }
         }
         const inner = relabel(event)
         emit({ type: 'subagent.event', id, name: node.id, event: adoptSubagentEvent(inner, id) })

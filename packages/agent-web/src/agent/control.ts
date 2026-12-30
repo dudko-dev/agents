@@ -51,7 +51,7 @@ export interface RunControl {
   send(text: string, options?: RunControlSendOptions): boolean
   /**
    * Messages sent and not yet delivered. Once the run is over: the ones it never got to show
-   * the model (the same list as `RunResult.undelivered`, which a run that threw cannot return).
+   * a model, a graph's node included (the same list as `RunResult.undelivered`, which a run that threw cannot return).
    */
   pending(): string[]
   /** The subagents running under this run right now (a snapshot; `subagent.*` events are the stream). */
@@ -78,6 +78,8 @@ export interface QueuedMessage {
   origin?: 'another-tab'
   /** The nodes of the graph that read it while it waits here for the wave's boundary (`steerOf`). */
   told?: string[]
+  /** Tools that change something, called with success by such a node after it read this. */
+  acted?: Record<string, string[]>
 }
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
@@ -174,6 +176,8 @@ export const createRunControl = (): RunControl => {
       emit = undefined
       ended = true
       children.clear()
+      // One that a node read is not undelivered, though the run ended before its wave did.
+      queue = queue.filter((m) => !m.told?.length)
       return queue.map((m) => m.text)
     },
     drain() {

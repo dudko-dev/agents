@@ -359,8 +359,11 @@ export interface BrowserAgentConfig {
   orchestrator?: IOrchestratorConfig & {
     /**
      * A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
-     * next tool-calling round (default true). The graph editor weighs it at the wave's boundary
-     * either way (`reviseOn`); `false`: only there, as the nodes at work finish.
+     * next tool-calling round (default false). The graph editor weighs it at the wave's boundary
+     * either way (`reviseOn`). OFF because several models then read one message: each is told to
+     * change only its own task and leave new work to the editor, but a small model may still do what
+     * it asks, so "send it to Ivan too" can be sent more than once. Turn it on where the nodes' tools
+     * are safe to run twice, or are asked.
      */
     steerNodes?: boolean
   }

@@ -508,9 +508,10 @@ class TaskBoard {
         ),
       );
       t.budgetExceeded ??= result.budgetExceeded;
-      // An answer written with no step done tells of a failure: not a success.
+      // An answer written with no step done tells of a failure: not a success - unless the run
+      // itself chose to end there (the goal was met already).
       final p = t.tracker.progress();
-      if (p.failed > 0 && p.done == 0 && !result.stopped) {
+      if (p.failed > 0 && p.done == 0 && !result.stopped && !t.tracker.choseToFinish) {
         failure ??= 'no step of the task could be done';
       }
       _finish(

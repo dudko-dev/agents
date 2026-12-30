@@ -2079,7 +2079,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           scope: spawnRun as NonNullable<typeof spawnRun>,
           run: {
             ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
-            steer: config.orchestrator?.steerNodes !== false,
+            steer: config.orchestrator?.steerNodes === true,
             runId,
             elicitations,
             mcpSkills: mcpSkillsActing,

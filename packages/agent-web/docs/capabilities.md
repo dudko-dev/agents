@@ -2416,17 +2416,20 @@ write); the message waits for the next boundary and is then shown to the model:
 - Prompted mode (small local models) gets the message in the same turn as the tool
   results, before the "continue this step" contract; native mode adds it as a user turn
   after the tool results, which is the order Anthropic, OpenAI and Gemini all accept.
-- In the Orchestrator mode the message also reaches the **nodes at work**, each at its own next
-  tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
+- In the Orchestrator mode a message waits for the end of the wave, where the graph editor weighs it
+  (`reviseOn`). With `orchestrator.steerNodes: true` (**off** by default) it also reaches the
+  **nodes at work**, each at its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
   a correction does not wait for a wave to end. The wave's boundary is unchanged: the run's own
   `message.delivered` comes there, and the graph editor weighs the message (`reviseOn`). A node past
   its last tool round, or a subagent worker, does not see it. Because several nodes read one message,
   they are told to apply only what changes their own task and to start no new work for it; the graph
-  editor is told which nodes read it and that new work is its to add, once ("also mail Bob" is one
-  mail). That is an instruction to the models, not a lock: put a tool that must not run twice behind
-  an approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody
-  adds the new work, and the answer is written knowing the message. `orchestrator.steerNodes:
-  false`: only the boundary.
+  editor is told which nodes read it, which tools that change something each of them called since,
+  and that new work is its to add, once. **"At most once" across nodes is an instruction to the
+  models, not a guarantee**: tried with a small real model, about half of the nodes that held a mail
+  tool mailed their own result to the person a message named. That is why it is off. Before turning
+  it on, put a tool that must not run twice behind an approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody
+  adds the new work, and the answer is written knowing the message. A message a node
+  read is not in `undelivered`, even when the run is stopped before the boundary.
 - Use one control per run. A hand-made object in its place is refused: only the ones
   `createRunControl()` makes are read.
 
@@ -2489,6 +2492,10 @@ whole, for your screen; they are answered where they always are (`toolApproval.o
 error (a graph's nodes whose last visit failed). A run writes an answer after them too, so a task in
 which some steps failed is `done` with the summary "Finished with failures: 1 of 2 steps done, 1
 failed."; one in which steps failed and **none** was done is `failed`, its answer kept in `outcome`.
+Two exceptions. A run that ended by its own choice (the replanner or the graph editor said `finish`,
+as when the goal was met already) is `done`, its failures still counted. And a failed step that a
+revised plan (an edit of the graph after a failure) replaced leaves the count, and `planned`, once
+the new step is done.
 
 **A message that came too late.** `send` answering `true` means accepted, not read: a message sent
 while the task writes its answer reaches no model. The finished task then has `undelivered` (how
@@ -3864,8 +3871,8 @@ const agent = await createAgent({
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
   direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
-  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`true`:
-  a message sent to the run also reaches the nodes at work, at their next round). A bad value throws at
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`false`;
+  `true`: a message sent to the run also reaches the nodes at work, at their next round). A bad value throws at
   `createAgent`.
 
 ## Running without a planner
