@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- The `options` take `showFilesPanel`, `showChatNotHere`, `hostSettings` and `showHostChanges` of the React chat: a page can hide the Files panel or the note about a chat that is not here, and show each change the assistant made to the page's app with "Undo"
 - **Several chats answered at once:** the property `backgroundRuns` and the attribute `background-runs` (off by default), the methods `stopAll`, `stopChat` and `runRefusal`, and the `options` `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal`, `confirmDeleteAnswering`. A run a limit refuses sends no `dd-agent-message`, and `dd-agent-run-end` is told once for each run, also of a chat that is not shown (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 - `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run, outcome)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 - `dd-agent-approval-requested` carries `siteWrite` for a change to a site with access set up, and the chat draws its card (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
