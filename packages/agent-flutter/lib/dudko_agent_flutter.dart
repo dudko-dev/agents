@@ -16,6 +16,7 @@ export 'package:dudko_agent/dudko_agent.dart'
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
 export 'src/controller/controller.dart';
+export 'src/controller/hidden_chats.dart' show ChatActivity, HiddenChatFollower;
 export 'src/controller/local_controller.dart';
 export 'src/controller/queues.dart';
 export 'src/controller/remote_controller.dart';

@@ -335,6 +335,8 @@ void _openWeb(
     } else {
       opened.settings = webSettings(v, models, skillNames, notes);
       opened.models = opened.settings!.ok ? webModelChoice(v) : const Part.fail();
+      // The web keeps the models' fine settings in its settings; here they come with the models.
+      opened.tunings = notes.tunings;
     }
   }
   if (manifest['mcp'] > 0) {

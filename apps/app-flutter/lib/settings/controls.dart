@@ -762,6 +762,7 @@ class TextBox extends StatefulWidget {
     this.invalid = false,
     this.mono = false,
     this.lines = 1,
+    this.maxLength,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -791,6 +792,9 @@ class TextBox extends StatefulWidget {
 
   /// `textarea.input` with `rows`: that many lines, growing no further (the app's field only).
   final int lines;
+
+  /// The `maxlength` of the input: no more is typed or pasted (the app's field only).
+  final int? maxLength;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -886,6 +890,9 @@ extension on _TextBoxState {
             (widget.lines > 1 ? TextInputType.multiline : TextInputType.text),
         minLines: widget.lines,
         maxLines: widget.lines,
+        inputFormatters: widget.maxLength == null
+            ? null
+            : [LengthLimitingTextInputFormatter(widget.maxLength)],
         // The body's 1.55 lines: the field is 46.8 px, as the web's `.input`.
         style: look.text(size: 16, mono: widget.mono).copyWith(height: 1.55),
         cursorColor: look.fg,
@@ -1273,92 +1280,6 @@ class CapRow extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// `.awr-modeswitch`: the tool-consent policy as a segmented pill.
-class ModeSwitch extends StatelessWidget {
-  const ModeSwitch({super.key, required this.mode, required this.onChanged});
-  final String mode;
-  final ValueChanged<String> onChanged;
-
-  /// The web component's own button words.
-  static Map<String, String> get words => {
-    'autopilot': tr('fl.mode.autopilot'),
-    'ask-writes': tr('fl.mode.askWrites'),
-    'ask-all': tr('mcp.mode.askAll'),
-    'read-only': tr('mcp.group.read'),
-  };
-
-  static String _hintKey(String mode) => switch (mode) {
-    'ask-writes' => 'mode.askWritesHint',
-    'ask-all' => 'mode.askAllHint',
-    'read-only' => 'mode.readOnlyHint',
-    _ => 'mode.autopilotHint',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    final labels = AgentLabels.of(context);
-    return SizedBox(
-      width: double.infinity,
-      child: Semantics(
-        container: true,
-        label: tr('fl.consent.title'),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: look.chat.subtle,
-            border: Border.all(color: look.chat.border),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            // padding: 2px, inside the 1px border.
-            padding: const EdgeInsets.all(3),
-            // A flex item of the group's column: the whole row wide, its buttons wrapping.
-            child: Wrap(
-              spacing: 2,
-              runSpacing: 2,
-              children: [
-                for (final m in words.keys)
-                  Tooltip(
-                    message: labels.t(_hintKey(m)),
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: Semantics(
-                      inMutuallyExclusiveGroup: true,
-                      checked: m == mode,
-                      button: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onChanged(m),
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: m == mode ? look.chat.accent : null,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                              child: Text(
-                                words[m]!,
-                                style: look.text(
-                                  size: 12,
-                                  color: m == mode ? look.chat.accentFg : look.chat.muted,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

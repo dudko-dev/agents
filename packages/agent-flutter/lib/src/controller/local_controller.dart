@@ -3,16 +3,22 @@
 // person's own key. A port of @dudko.dev/agent-web-ui's `createAgentController` (what has a
 // meaning without a browser: no other tabs, no page context, no MCP Apps): build the agent, fold
 // its events through the same reducer, run / stop / steer it, the consent and question queues.
+//
+// Each chat the controller holds is a lane: the one shown, and - with [BackgroundRuns] - those
+// whose run goes on while another is shown.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../page_context/page_context.dart';
 import '../state/json.dart';
 import '../vault/vault.dart';
 import '../state/reducer.dart';
 import 'controller.dart';
+import 'hidden_chats.dart';
 import 'ids.dart';
 import 'thinking.dart';
 import 'queues.dart';
@@ -35,6 +41,41 @@ ToolApprovalMode _modeOfWire(String wire) => ToolApprovalMode.values.firstWhere(
   (m) => m.wire == wire,
   orElse: () => ToolApprovalMode.autopilot,
 );
+
+/// [next] when it is no looser than [now] (writes first), by the core's own rule; else [now].
+ToolApprovalMode _stricter(ToolApprovalMode now, ToolApprovalMode next) {
+  int rank(ToolApprovalMode mode, bool readOnly) =>
+      decideToolPermission(toolName: '', readOnly: readOnly, mode: mode).index;
+  final writes = rank(next, false) - rank(now, false);
+  return (writes != 0 ? writes : rank(next, true) - rank(now, true)) >= 0 ? next : now;
+}
+
+bool _onDevice(LanguageModel model) => selectToolMode(model) == 'prompted';
+
+/// A model on this device answers in one of the agent's stages.
+bool _runsOnDevice(Agent agent) => [
+  agent.plannerModel,
+  agent.executorModel,
+  agent.synthesizerModel,
+  agent.summaryModel,
+  ...?agent.tiers?.byTier.values.map((tier) => tier.model),
+].any(_onDevice);
+
+/// The id of what an event asks the person, a helper's too; null for any other event.
+String? _askedBy(Json event) {
+  var e = event;
+  while (e['type'] == 'subagent.event') {
+    final inner = obj(e, 'event');
+    if (inner == null) return null;
+    e = inner;
+  }
+  return switch (e['type']) {
+    'tool.approval-requested' ||
+    'user.question-asked' ||
+    'mcp.elicitation-requested' => '${e['id']}',
+    _ => null,
+  };
+}
 
 /// Which run of a controller an event or an end is of.
 class AgentRunInfo {
@@ -62,6 +103,7 @@ class LocalAgentController extends AgentController {
     this.approvals = true,
     this.questions = true,
     this.followUp = true,
+    this.backgroundRuns,
     int Function()? now,
     Future<Agent> Function(AgentConfig config)? createAgentWith,
     super.thinking,
@@ -73,17 +115,9 @@ class LocalAgentController extends AgentController {
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
        _create = createAgentWith ?? createAgent,
        super(createInitialAgentState()) {
-    _sessionId = config.sessionId ?? 'default';
     _mode = config.toolApproval?.mode ?? ToolApprovalMode.autopilot;
-    _questionQueue = QuestionQueue(
-      timeoutMs: () => questionTimeoutOf(_config.askUser),
-      now: _now,
-      onChange: (pending) {
-        if (disposed) return;
-        _pendingQuestions = pending;
-        changed();
-      },
-    );
+    _shown = _lane(config.sessionId ?? 'default', createInitialAgentState());
+    _lanes.add(_shown);
     _build();
   }
 
@@ -138,23 +172,32 @@ class LocalAgentController extends AgentController {
 
   /// Send what the run never showed the model as the next message once it ends.
   final bool followUp;
+
+  @override
+  final BackgroundRuns? backgroundRuns;
+  bool get _background => backgroundRuns != null;
+
   final int Function() _now;
   final Future<Agent> Function(AgentConfig config) _create;
 
-  late String _sessionId;
   late ToolApprovalMode _mode;
-  late final QuestionQueue _questionQueue;
-  final ApprovalQueue _approvalQueue = ApprovalQueue();
-  List<Map<String, Object?>> _pendingQuestions = const [];
   Agent? _agent;
-  AbortController? _abort;
-  RunControl? _control;
-  // The chat in view, counted up by [loadChat] / [reset]: a run of an earlier one says nothing
-  // into this one's state.
-  int _view = 0;
-  // The runs under way or about to be: the session each writes, and whether [reset] dropped that
-  // conversation.
-  final _lives = <_Live>{};
+
+  // The chat shown, and with it those whose run goes on (or has not ended yet).
+  late _Lane _shown;
+  final _lanes = <_Lane>[];
+  // MCP Apps' requests for consent: theirs, not a run's.
+  final _appApprovals = ApprovalQueue();
+  // Runs that ended unseen, until their chat is shown.
+  final _unseen = <String, ChatActivity>{};
+  Map<String, ChatActivity> _marks = const {};
+  // How often each chat was cleared or deleted: what was asked before is for a chat that is gone.
+  final _cleared = <String, int>{};
+  // What still writes a chat's memory (runs, compactions).
+  final _writing = <Future<void>, String>{};
+  late final HiddenFeed _feed = HiddenFeed(_now);
+  // The zone value that leads a follow-up's `run` to its chat.
+  final _followKey = Object();
   // What the person told a run that [loadChat] stopped and that never took it, by session: offered
   // in `undelivered` whenever that chat is in view, until they send or discard it.
   final _owed = <String, List<String>>{};
@@ -166,22 +209,170 @@ class LocalAgentController extends AgentController {
   Agent? get agent => _agent;
   AgentConfig get config => _config;
 
+  _Lane _lane(String sessionId, Json state) {
+    final lane = _Lane(sessionId, state);
+    lane.questions = QuestionQueue(
+      timeoutMs: () => questionTimeoutOf(_config.askUser),
+      now: _now,
+      onChange: (pending) {
+        if (disposed) return;
+        lane.pendingQuestions = pending;
+        if (lane == _shown) changed();
+      },
+    );
+    return lane;
+  }
+
   @override
-  Json snapshotOf(Json s) => {
+  Json get state => _shown.state;
+
+  @override
+  Json get viewState => _shown.state;
+
+  @override
+  void apply(AgentAction action) => _applyTo(_shown, action);
+
+  @override
+  void setState(Json next) {
+    _shown.state = next;
+    changed();
+  }
+
+  /// Fold an action of the chat of [lane]. Of a chat not shown the listeners hear a change of its
+  /// mark only, and the followers its view.
+  void _applyTo(_Lane lane, AgentAction action) {
+    if (disposed) return;
+    final before = lane.state;
+    final next = agentStateReducer(before, action);
+    if (identical(next, before)) return;
+    lane.state = next;
+    // The notebook is the agent's: one for every chat.
+    if (!identical(next['learned'], before['learned'])) {
+      for (final other in _lanes) {
+        if (other != lane) other.state = spread(other.state, {'learned': next['learned']});
+      }
+      if (lane != _shown) changed();
+    }
+    if (lane == _shown) return changed();
+    if (lane.detached || !_lanes.contains(lane)) return;
+    if (_syncMarks()) changed();
+    if (_feed.followed) _feed.tell(_viewOf(lane));
+  }
+
+  Json _json(_Lane lane, Json s) => {
     ...s,
     'status': agentStatusOf(s),
     'isRunning': s['status'] == 'running',
     'isReady': s['status'] == 'ready',
     'pendingApprovals': pendingApprovalsOf(s),
-    'pendingQuestions': _pendingQuestions,
-    'approvalMode': _mode.wire,
-    'sessionId': _sessionId,
+    'pendingQuestions': lane.pendingQuestions,
+    'approvalMode': _policyOf(lane).wire,
+    'sessionId': lane.sessionId,
   };
+
+  @override
+  Json snapshotOf(Json s) => {
+    ..._json(_shown, s),
+    if (_marks.isNotEmpty)
+      'chats': {for (final MapEntry(:key, :value) in _marks.entries) key: value.name},
+  };
+
+  AgentSnapshot _viewOf(_Lane lane) => AgentSnapshot({
+    ..._json(lane, lane.state),
+    'thinking': thinkingState.current,
+    'thinkingLevels': thinkingState.levels,
+  });
+
+  /// What the writes of the chat of [lane] are judged by.
+  ToolApprovalMode _policyOf(_Lane lane) =>
+      (_background ? lane.run?.mode ?? lane.pending?.mode : null) ?? _mode;
+
+  /// The marks as they are now; true when they changed.
+  bool _syncMarks() {
+    final next = {..._unseen};
+    for (final lane in _lanes) {
+      if (lane == _shown || lane.detached) continue;
+      if (lane.busy) {
+        next[lane.sessionId] = waitsForPerson(lane.state)
+            ? ChatActivity.waiting
+            : ChatActivity.working;
+      } else if (_marks[lane.sessionId] case final mark?) {
+        // Its run has just ended: it keeps its mark until it is retired.
+        next[lane.sessionId] = mark;
+      }
+    }
+    next.remove(_shown.sessionId);
+    if (mapEquals(next, _marks)) return false;
+    _marks = next;
+    return true;
+  }
+
+  /// A run of [session] cannot begin: it has one - or, without [BackgroundRuns], a stopped one is
+  /// still winding down.
+  bool _occupied(String session) =>
+      _lanes.any((l) => l.busy && (l.sessionId == session || (!_background && l.detached)));
+
+  /// Why another chat keeps [session] from being answered by [agent].
+  RunRefusal? _refusalOf(String session, Agent agent) {
+    final others = [
+      for (final l in _lanes)
+        if (l.busy && l.sessionId != session) l,
+    ];
+    final limit = math.max(1, backgroundRuns!.maxRuns);
+    if (others.length >= limit) return TooManyChatsRefusal(limit);
+    if (others.any((l) => l.holdsDevice) && _runsOnDevice(agent)) return const DeviceBusyRefusal();
+    return null;
+  }
+
+  @override
+  RunRefusal? runRefusal([RefusedWork of = RefusedWork.run]) {
+    final current = _agent;
+    if (!_background || current == null) return null;
+    final session = _shown.sessionId;
+    if (of == RefusedWork.run) {
+      // (A chat that is running is steered, not refused.)
+      if (_shown.run != null) return null;
+      // Nothing to steer, and `run` takes no second one.
+      if (_occupied(session)) return const MessagePendingRefusal();
+      return _refusalOf(session, current);
+    }
+    final model = of == RefusedWork.sampling ? current.synthesizerModel : current.summaryModel;
+    return _lanes.any((l) => l.sessionId != session && l.holdsDevice) && _onDevice(model)
+        ? const DeviceBusyRefusal()
+        : null;
+  }
 
   void _setBuildStatus(String status, [String? error]) {
     _buildStatus = (status: status, error: error);
-    if (_abort == null) apply(StatusAction(status, error));
+    if (!_occupied(_shown.sessionId)) apply(StatusAction(status, error));
   }
+
+  /// The chat that asks [id] (a helper's run has an id of its own, [runId] is the chat's).
+  _Lane _askerOf(String id, [String? runId]) =>
+      _lanes.where((l) => l.run?.asked.contains(id) ?? false).firstOrNull ??
+      _lanes.where((l) => runId != null && l.run?.info.runId == runId).firstOrNull ??
+      _shown;
+
+  Future<ToolApprovalDecision> _onRequest(ToolApprovalRequest req, ToolApprovalContext ctx) =>
+      (req.app != null ? _appApprovals : _askerOf(req.id).approvals).handler(req, ctx);
+
+  Future<AskUserAnswer> _onQuestion(AskUserRequest request, AskUserContext ctx) =>
+      _askerOf(request.id, request.runId).questions.handler(request, ctx);
+
+  @override
+  bool asksShownChat(String id) =>
+      !_lanes.any((l) => l != _shown && (l.run?.asked.contains(id) ?? false));
+
+  @override
+  void Function() followHiddenChats(HiddenChatFollower follower) => disposed
+      ? () {}
+      : _feed.follow(follower, [
+          for (final lane in _lanes)
+            if (lane != _shown && !lane.detached && lane.busy) _viewOf(lane),
+        ]);
+
+  @override
+  void flushHiddenChats() => _feed.flush();
 
   AgentConfig _routed(AgentConfig c) {
     final routeApprovals = approvals && c.toolApproval?.onRequest == null;
@@ -189,10 +380,10 @@ class LocalAgentController extends AgentController {
     Object? askUser = ask;
     if (questions && ask != null && ask != false) {
       if (ask == true) {
-        askUser = AskUserConfig(onQuestion: _questionQueue.handler);
+        askUser = AskUserConfig(onQuestion: _onQuestion);
       } else if (ask is AskUserConfig && ask.onQuestion == null) {
         askUser = AskUserConfig(
-          onQuestion: _questionQueue.handler,
+          onQuestion: _onQuestion,
           timeoutMs: ask.timeoutMs,
           maxPerRun: ask.maxPerRun,
         );
@@ -210,7 +401,7 @@ class LocalAgentController extends AgentController {
               mode: _mode,
               rules: c.toolApproval?.rules,
               timeoutMs: c.toolApproval?.timeoutMs,
-              onRequest: _approvalQueue.handler,
+              onRequest: _onRequest,
             )
           : c.toolApproval,
       askUser: askUser,
@@ -242,10 +433,6 @@ class LocalAgentController extends AgentController {
     );
   }
 
-  void _dispatchEvent(Json event, {List<Json>? attachments, String? goal}) => apply(
-    EventAction(event, maxEvents: maxEvents, at: _now(), attachments: attachments, goal: goal),
-  );
-
   @override
   Future<ChatRunResult?> run(
     String goal, {
@@ -267,22 +454,53 @@ class LocalAgentController extends AgentController {
   ({bool? images, bool? pdf, bool? files})? get capabilities => _agent?.capabilities;
 
   /// Summarise the stored conversation now (the core's `compact`): a `context.compacted` event
-  /// when it did. Null without an agent or while a run goes (it would lose the run's turns).
+  /// when it did. Null without an agent, while a run of this chat goes (it would lose the run's
+  /// turns), and while the device's model answers another chat.
   @override
   Future<CompactResult?> compact() async {
     final current = _agent;
-    if (disposed || current == null || _abort != null) return null;
-    final view = _view;
-    final result = await current.compact(sessionId: _sessionId);
-    if (result.compacted && !disposed && view == _view) {
-      _dispatchEvent({
-        'type': 'context.compacted',
-        'scope': 'history',
-        'beforeTokens': result.beforeTokens,
-        'afterTokens': result.afterTokens,
-      });
+    if (disposed || current == null) return null;
+    final lane = _shown;
+    if (_background
+        ? _occupied(lane.sessionId) || runRefusal(RefusedWork.compact) != null
+        : _lanes.any((l) => l.busy)) {
+      return null;
+    }
+    final pinned = _pin(lane);
+    final done = current.compact(sessionId: lane.sessionId);
+    final written = done.then<void>((_) {}, onError: (Object _) {});
+    _writing[written] = lane.sessionId;
+    unawaited(written.whenComplete(() => _writing.remove(written)));
+    final result = await done;
+    if (result.compacted && !disposed && (_background || lane == _shown)) {
+      pinned(
+        EventAction(
+          {
+            'type': 'context.compacted',
+            'scope': 'history',
+            'beforeTokens': result.beforeTokens,
+            'afterTokens': result.afterTokens,
+          },
+          maxEvents: maxEvents,
+          at: _now(),
+        ),
+      );
     }
     return result;
+  }
+
+  /// Where an action of something asked now in [lane]'s chat lands: in that chat wherever it is
+  /// then, and nowhere once it was cleared or deleted.
+  void Function(AgentAction action) _pin(_Lane lane) {
+    final cleared = _cleared[lane.sessionId];
+    return (action) {
+      if (!_background) return apply(action);
+      if (_cleared[lane.sessionId] != cleared) return;
+      final into = _shown.sessionId == lane.sessionId
+          ? _shown
+          : _lanes.where((l) => l.sessionId == lane.sessionId && !l.detached).firstOrNull;
+      if (into != null) _applyTo(into, action);
+    };
   }
 
   /// Continue a run that was checkpointed and did not finish (`persistence`: an app that was
@@ -292,6 +510,7 @@ class LocalAgentController extends AgentController {
   /// `error` event, as a failed run is.
   Future<ChatRunResult?> resume(String runId) => _go('', resumeFromRunId: runId);
 
+  /// Run in the chat shown - or, a follow-up, in the chat whose words it takes.
   Future<ChatRunResult?> _go(
     String goal, {
     String? label,
@@ -301,82 +520,114 @@ class LocalAgentController extends AgentController {
     String? resumeFromRunId,
     Map<String, Object?>? context,
   }) async {
-    // The conversation this run belongs to: another one may be shown before it is over
-    // ([loadChat], [reset]), and nothing of this one goes there.
-    final view = _view;
-    final mine = _Live(_sessionId);
-    _lives.add(mine);
-    // What the person is looking at, read before the run starts (a resume has its own goal).
+    final routed = Zone.current[_followKey];
+    final follow = routed is _FollowUp && !routed.taken ? routed : null;
+    follow?.taken = true;
+    final lane = follow?.lane ?? _shown;
+    if (follow != null && lane.pending == follow) lane.pending = null;
+    final cleared = _cleared[lane.sessionId];
     Map<String, Object?>? pageCtx;
-    if (resumeFromRunId == null && _agent != null && _abort == null && !disposed) {
+    // What the person is looking at is read when a run begins (a resume has its own goal). Words
+    // of a chat not shown take none: the page in view is another chat's.
+    Future<void> read() async {
+      if (follow != null && (follow.carried || lane != _shown)) return;
       final got = pageContextFor(context);
       pageCtx = got is Future ? await got : got;
     }
-    if (!disposed && view != _view) {
-      // The chat was left while the context was read: as a run stopped before it began.
-      _lives.remove(mine);
-      _owe(mine, [if ((label ?? goal).trim().isNotEmpty) label ?? goal]);
-      return null;
+
+    if (!_background) {
+      // Read before the run takes its place: nothing says it runs meanwhile.
+      if (resumeFromRunId == null && _agent != null && !_occupied(lane.sessionId) && !disposed) {
+        await read();
+      }
+      if (!disposed && lane != _shown) {
+        // The chat was left while the context was read: as a run stopped before it began.
+        if (_cleared[lane.sessionId] == cleared && (label ?? goal).trim().isNotEmpty) {
+          _owe(lane.sessionId, [label ?? goal]);
+        }
+        return null;
+      }
     }
     final current = _agent;
-    if (disposed || current == null || _abort != null) {
-      _lives.remove(mine);
+    if (disposed ||
+        current == null ||
+        (follow?.cancelled ?? false) ||
+        _occupied(lane.sessionId) ||
+        (_background && _refusalOf(lane.sessionId, current) != null)) {
+      if (follow != null) _giveBack(follow);
       return null;
     }
-    final controller = AbortController();
-    _abort = controller;
-    final control = createRunControl();
-    _control = control;
+    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
+    final runId = resumeFromRunId == null ? newUuid() : null;
+    final run = _LaneRun(
+      agent: current,
+      info: AgentRunInfo(runId: resumeFromRunId ?? runId!, sessionId: lane.sessionId),
+      device: _runsOnDevice(current),
+      mode: follow?.mode ?? _mode,
+    );
+    lane.run = run;
     var left = <String>[];
     var stopped = false;
-    var began = false;
     final shownGoal = label ?? goal;
-    apply(const StatusAction('running'));
+    // A chat that was left without its run going on hears nothing more.
+    void say(AgentAction action) {
+      if (!lane.detached) _applyTo(lane, action);
+    }
+
+    say(const StatusAction('running'));
     // A resume shows no new message: the conversation already has the run's question.
     final shownAtAll =
         resumeFromRunId == null &&
         (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
-    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
-    final runId = resumeFromRunId == null ? newUuid() : null;
-    final info = AgentRunInfo(runId: resumeFromRunId ?? runId!, sessionId: mine.session);
     if (shownAtAll) {
-      apply(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
+      say(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
     }
+    final written = Completer<void>();
+    _writing[written.future] = lane.sessionId;
     try {
+      if (_background && resumeFromRunId == null) await read();
+      // The person's pick for this run (`setThinking`); 'auto' sends nothing.
+      run.thinking = follow != null && follow.carried ? follow.thinking : thinkingState.runLevel();
       final result = await current.run(
         goal,
         RunOptions(
-          signal: controller.signal,
-          control: control,
-          sessionId: resumeFromRunId == null ? _sessionId : null,
+          signal: run.abort.signal,
+          control: run.control,
+          sessionId: resumeFromRunId == null ? lane.sessionId : null,
           runId: runId,
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
           context: pageCtx,
-          // The person's pick for this run (`setThinking`); 'auto' sends nothing.
-          thinking: thinkingState.runLevel(),
+          thinking: run.thinking,
+          // Its own, so that a mode loosened in another chat is not this one's.
+          toolApprovalMode: _background ? run.mode : null,
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';
+            final asked = _askedBy(json);
+            if (asked != null) run.asked.add(asked);
+            if (json['type'] == 'error' && json['phase'] == 'run') run.failed = true;
             if (start) {
-              // (A start heard once the chat has left the view is nothing that chat saw.)
-              if (view == _view) began = true;
+              // (A start heard once the chat has left is nothing that chat saw.)
+              if (!lane.detached) run.began = true;
               if (label != null) json = {...json, 'goal': label};
             }
-            if (view == _view) {
-              _dispatchEvent(
+            say(
+              EventAction(
                 json,
+                maxEvents: maxEvents,
+                at: _now(),
                 attachments: start && (attachments?.isNotEmpty ?? false) ? attachments : null,
-              );
-            }
+              ),
+            );
             try {
               onEvent?.call(event);
             } catch (_) {
               // a bad host handler must not break the run
             }
             try {
-              onRunEvent?.call(event, info);
+              onRunEvent?.call(event, run.info);
             } catch (_) {
               // a bad host handler must not break the run
             }
@@ -393,45 +644,122 @@ class LocalAgentController extends AgentController {
         steps: result.steps,
       );
     } catch (err) {
-      left = control.pending();
-      if (view == _view) {
-        apply(
-          EventAction({
-            'type': 'error',
-            'phase': 'run',
-            'error': errorText(err),
-          }, maxEvents: maxEvents),
-        );
-      }
+      left = run.control.pending();
+      run.failed = true;
+      say(
+        EventAction({
+          'type': 'error',
+          'phase': 'run',
+          'error': errorText(err),
+        }, maxEvents: maxEvents),
+      );
       return null;
     } finally {
-      _abort = null;
-      _control = null;
-      _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'the run ended'));
-      _questionQueue.cancel();
-      apply(StatusAction(_buildStatus.status, _buildStatus.error));
-      _lives.remove(mine);
+      _writing.remove(written.future);
+      written.complete();
+      lane.run = null;
+      _settle(lane, 'the run ended');
+      // Whatever the agent did meanwhile: rebuilt, still building, or gone.
+      final built = StatusAction(_buildStatus.status, _buildStatus.error);
+      if (!lane.detached) {
+        say(built);
+      } else if (_shown.run == null) {
+        apply(built);
+      }
       try {
-        onRunEnd?.call(info);
+        onRunEnd?.call(run.info);
       } catch (_) {
         // a bad host handler must not break the run
       }
-      final gone = view != _view;
-      // Stopped while it waited for the session: what the user sent goes back to them.
-      if ((stopped || gone) && !began && shownAtAll && shownGoal.trim().isNotEmpty) {
-        left = [shownGoal, ...left];
-      }
-      if (gone) {
-        _owe(mine, left);
-      } else if (left.isEmpty) {
-        apply(const UndeliveredAction([]));
-      } else if (!controller.signal.aborted && !stopped && followUp) {
-        apply(const UndeliveredAction([], settle: true));
-        unawaited(run(left.join('\n\n')));
+      final gone = lane.detached;
+      String? next;
+      if (run.dropped) {
+        // (`reset`, a delete: the conversation is gone, these words with it.)
+        say(const UndeliveredAction([]));
       } else {
-        apply(UndeliveredAction(left));
+        // Stopped while it waited for the session: what the user sent goes back to them.
+        if ((stopped || gone) && !run.began && shownAtAll && shownGoal.trim().isNotEmpty) {
+          left = [shownGoal, ...left];
+        }
+        if (gone) {
+          _owe(lane.sessionId, left);
+        } else if (left.isEmpty) {
+          say(const UndeliveredAction([]));
+        } else if (!run.abort.signal.aborted &&
+            !stopped &&
+            followUp &&
+            (!_background || _canFollow(lane))) {
+          say(const UndeliveredAction([], settle: true));
+          next = left.join('\n\n');
+        } else {
+          say(UndeliveredAction(left));
+          // Of a chat not shown: offered when it is.
+          if (lane != _shown) _owe(lane.sessionId, left);
+        }
       }
+      if (next != null) _followUp(lane, next, run);
+      if (!run.dropped) _over(lane, failed: run.failed);
     }
+  }
+
+  bool _canFollow(_Lane lane) {
+    final current = _agent;
+    return current != null &&
+        !_occupied(lane.sessionId) &&
+        _refusalOf(lane.sessionId, current) == null;
+  }
+
+  /// Send [text] as the next message of [lane]'s chat, through [run]: a host's own `run` (a
+  /// consent in front of it) is in its way too.
+  void _followUp(_Lane lane, String text, _LaneRun? before) {
+    if (!_background) {
+      unawaited(run(text));
+      return;
+    }
+    // Of a chat not shown: as the run before it was.
+    final carried = lane != _shown && before != null;
+    final current = _agent;
+    final follow = _FollowUp(
+      lane,
+      text,
+      device: current != null && _runsOnDevice(current),
+      carried: carried,
+      mode: carried ? before.mode : _mode,
+      thinking: carried ? before.thinking : null,
+    );
+    lane.pending = follow;
+    unawaited(
+      runZoned(() => run(text), zoneValues: {_followKey: follow}).whenComplete(() {
+        if (!follow.taken) _giveBack(follow);
+      }),
+    );
+  }
+
+  /// A follow-up that could not start: the words are offered again.
+  void _giveBack(_FollowUp follow) {
+    final lane = follow.lane;
+    if (lane.pending == follow) lane.pending = null;
+    if (disposed || follow.dropped) return;
+    _owe(lane.sessionId, [follow.text]);
+    _over(lane, failed: false);
+  }
+
+  /// [lane] may have no run left: then one not shown is retired. Either way, with nobody following
+  /// to save it, its chat is kept for whoever follows next.
+  void _over(_Lane lane, {required bool failed}) {
+    if (lane.busy) return;
+    if (lane != _shown) return _retire(lane, failed: failed);
+    if (_background && !_feed.followed) _feed.keep(_viewOf(lane));
+  }
+
+  /// A chat that is not shown has no run left: its mark says how that ended.
+  void _retire(_Lane lane, {required bool failed}) {
+    if (!_lanes.remove(lane)) return;
+    if (!lane.detached) {
+      _unseen[lane.sessionId] = failed ? ChatActivity.failed : ChatActivity.unseen;
+      _feed.followed ? _feed.release(lane.sessionId) : _feed.keep(_viewOf(lane));
+    }
+    if (_syncMarks()) changed();
   }
 
   @override
@@ -463,9 +791,13 @@ class LocalAgentController extends AgentController {
   }) async {
     final current = _agent;
     if (disposed || current == null) throw StateError('The agent is not ready');
+    final lane = _shown;
+    final pinned = _pin(lane);
     await current.approveAppToolCall(
       call,
       signal: signal,
+      runId: _background ? lane.run?.info.runId : null,
+      mode: _background ? _policyOf(lane) : null,
       onEvent: (event) {
         if (disposed) return;
         final json = event.toJson();
@@ -473,7 +805,7 @@ class LocalAgentController extends AgentController {
         if (frame != null && json['type'] == 'tool.approval-requested' && app is Map) {
           json['app'] = {...app.cast<String, Object?>(), 'frame': frame};
         }
-        apply(EventAction(json, maxEvents: maxEvents, at: _now()));
+        pinned(EventAction(json, maxEvents: maxEvents, at: _now()));
       },
     );
   }
@@ -488,21 +820,27 @@ class LocalAgentController extends AgentController {
   }) async {
     final current = _agent;
     if (disposed || current == null) throw StateError('The agent is not ready');
+    if (runRefusal(RefusedWork.sampling) != null) {
+      throw AppSamplingError('rate-limited', 'The model on this device is answering another chat');
+    }
+    final lane = _shown;
+    final pinned = _pin(lane);
     return current.sampleForApp(
       server: server,
       resourceUri: resourceUri,
       params: params,
       approve: (view, _) => approve(view),
       signal: signal,
+      sessionId: _background ? lane.sessionId : null,
       onEvent: (event) {
-        if (!disposed) apply(EventAction(event.toJson(), maxEvents: maxEvents, at: _now()));
+        if (!disposed) pinned(EventAction(event.toJson(), maxEvents: maxEvents, at: _now()));
       },
     );
   }
 
   @override
   bool send(String text, {Map<String, Object?>? context}) {
-    final control = _control;
+    final control = _shown.run?.control;
     if (control == null) return false;
     // A message into a running turn goes at once: the preview, never a request that waits.
     final got = pageContextFor(context, ask: false);
@@ -510,54 +848,133 @@ class LocalAgentController extends AgentController {
   }
 
   @override
-  bool stopSubagent(String id) => _control?.stopSubagent(id) ?? false;
+  bool stopSubagent(String id) => _shown.run?.control.stopSubagent(id) ?? false;
 
-  @override
-  void stop() {
-    _abort?.abort();
-    _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'stopped by the user'));
-    _questionQueue.cancel();
+  /// Answer what the run of [lane] asks with no, for [reason].
+  void _settle(_Lane lane, String reason) {
+    final no = ToolApprovalDecision(false, reason: reason);
+    lane.approvals.settleAll(no);
+    // (Without background runs an app's request ends with the run too.)
+    if (!_background) _appApprovals.settleAll(no);
+    lane.questions.cancel();
+  }
+
+  void _halt(_Lane lane, String reason) {
+    lane.run?.abort.abort();
+    lane.pending?.cancelled = true;
+    _settle(lane, reason);
   }
 
   @override
-  void approve(String id, {bool remember = false}) =>
-      _approvalQueue.approve(id, remember: remember);
+  void stop() => _halt(_shown, 'stopped by the user');
 
   @override
-  void deny(String id, [String? reason]) => _approvalQueue.deny(id, reason);
+  void stopAll() {
+    for (final lane in [..._lanes]) {
+      _halt(lane, 'stopped by the user');
+    }
+    _appApprovals.settleAll(const ToolApprovalDecision(false, reason: 'stopped by the user'));
+  }
+
+  Iterable<ApprovalQueue> get _approvalQueues => [
+    _appApprovals,
+    for (final lane in _lanes) lane.approvals,
+  ];
 
   @override
-  bool answerQuestion(String id, QuestionAnswer answer) =>
-      _questionQueue.answer(id, switch (answer) {
-        QuestionChoice(:final choice) => AskUserChoice(choice),
-        QuestionOther(:final other) => AskUserOther(other),
-        QuestionDeclined() => const AskUserDeclined(),
-      });
+  void approve(String id, {bool remember = false}) {
+    for (final queue in _approvalQueues) {
+      if (queue.approve(id, remember: remember)) return;
+    }
+  }
+
+  @override
+  void deny(String id, [String? reason]) {
+    for (final queue in _approvalQueues) {
+      if (queue.deny(id, reason)) return;
+    }
+  }
+
+  @override
+  bool answerQuestion(String id, QuestionAnswer answer) {
+    final told = switch (answer) {
+      QuestionChoice(:final choice) => AskUserChoice(choice),
+      QuestionOther(:final other) => AskUserOther(other),
+      QuestionDeclined() => const AskUserDeclined(),
+    };
+    return [..._lanes].any((lane) => lane.questions.answer(id, told));
+  }
 
   @override
   void setApprovalMode(String mode) {
     if (disposed) return;
     final next = _modeOfWire(mode);
-    _agent?.setToolApprovalMode(next);
-    if (_mode == next) return;
+    if (!_background) {
+      _agent?.setToolApprovalMode(next);
+      if (_mode == next) return;
+      _mode = next;
+      changed();
+      return;
+    }
+    // A stricter mode applies to every run at once; a looser one to the chat shown and to new
+    // runs only.
+    final before = _policyOf(_shown);
     _mode = next;
-    changed();
+    final agents = <Agent>{?_agent};
+    final tightened = <_LaneRun>[];
+    ToolApprovalMode of(_Lane lane, ToolApprovalMode now) =>
+        lane == _shown ? next : _stricter(now, next);
+    for (final lane in _lanes) {
+      if (lane.pending case final pending?) pending.mode = of(lane, pending.mode);
+      final run = lane.run;
+      if (run == null) continue;
+      final was = run.mode;
+      run.mode = of(lane, was);
+      if (lane != _shown && run.mode != was) tightened.add(run);
+      agents.add(run.agent);
+    }
+    for (final agent in agents) {
+      agent.setToolApprovalMode(next, forRun: (runId: _shown.run?.info.runId));
+    }
+    // Named one by one: the core tightens other runs only by a choice stricter than its own mode,
+    // and a run loosened by its own choice may be looser than that.
+    for (final run in tightened) {
+      run.agent.setToolApprovalMode(next, forRun: (runId: run.info.runId));
+    }
+    if (_policyOf(_shown) != before) changed();
   }
 
-  /// Another conversation takes the view: the run of the one shown is stopped, since nobody could
-  /// answer or stop it from here on, and nothing more is said to it or shown of it.
+  /// The shown chat gives up the view. Without [BackgroundRuns] its run is stopped, since nobody
+  /// could answer or stop it from here on, and nothing more is said to it or shown of it.
   void _leave() {
-    if (_abort != null) stop();
-    _control = null;
-    _view += 1;
+    final lane = _shown;
+    if (_goesOn(lane)) return;
+    if (lane.busy) _halt(lane, 'stopped by the user');
+    lane.detached = true;
   }
 
-  /// What the chat of [run] was told and no run took stays that chat's ([reset] drops the
-  /// conversation, these words with it).
-  void _owe(_Live run, List<String> left) {
-    if (left.isEmpty || run.dropped) return;
-    _owed[run.session] = [...?_owed[run.session], ...left];
-    if (run.session == _sessionId) _offerOwed();
+  bool _goesOn(_Lane lane) =>
+      _background && (lane.pending != null || (lane.run != null && !lane.run!.dropped));
+
+  /// Show [next]. The chat left stays while its run goes.
+  void _show(_Lane next) {
+    final left = _shown;
+    _shown = next;
+    if (!_lanes.contains(next)) _lanes.add(next);
+    _unseen.remove(next.sessionId);
+    if (left != next && !left.busy) _lanes.remove(left);
+    _syncMarks();
+    invalidate();
+    if (left == next) return;
+    _feed.release(next.sessionId);
+    if (!left.detached && _feed.followed) _feed.tell(_viewOf(left));
+  }
+
+  /// What the chat of [session] was told and no run took stays that chat's.
+  void _owe(String session, List<String> left) {
+    if (left.isEmpty) return;
+    _owed[session] = [...?_owed[session], ...left];
+    if (session == _shown.sessionId) _offerOwed();
   }
 
   /// Offer what the chat in view was told and no run took ([_owed]); what its saved record offered
@@ -566,7 +983,7 @@ class LocalAgentController extends AgentController {
     final have = [for (final x in list(state, 'undelivered')) '$x'];
     final offered = [...have];
     final more = [
-      for (final text in _owed[_sessionId] ?? const <String>[])
+      for (final text in _owed[_shown.sessionId] ?? const <String>[])
         if (!offered.remove(text)) text,
     ];
     if (more.isEmpty) return;
@@ -576,13 +993,67 @@ class LocalAgentController extends AgentController {
   @override
   void reset() {
     if (disposed) return;
-    for (final run in _lives) {
-      if (run.session == _sessionId) run.dropped = true;
+    final session = _shown.sessionId;
+    for (final lane in _lanes) {
+      if (lane.sessionId != session) continue;
+      lane.run?.dropped = true;
+      lane.pending?.dropped = true;
     }
-    _owed.remove(_sessionId);
-    _leave();
-    apply(const ResetAction());
-    unawaited(_config.memory?.clear(_sessionId).catchError((Object _) {}));
+    _owed.remove(session);
+    _feed.forget(session);
+    _cleared[session] = (_cleared[session] ?? 0) + 1;
+    if (_shown.busy) _halt(_shown, 'stopped by the user');
+    _shown.detached = true;
+    _show(_lane(session, agentStateReducer(_shown.state, const ResetAction())));
+    changed();
+    unawaited(_config.memory?.clear(session).catchError((Object _) {}));
+  }
+
+  /// Stop the runs of a deleted chat for good: nothing is sent after them, nothing of them told.
+  void _drop(String session) {
+    _cleared[session] = (_cleared[session] ?? 0) + 1;
+    for (final lane in [..._lanes]) {
+      if (lane.sessionId != session || !lane.busy) continue;
+      lane.run?.dropped = true;
+      lane.pending?.dropped = true;
+      if (lane != _shown) lane.detached = true;
+      _halt(lane, 'the chat was deleted');
+      lane.pending = null;
+      if (lane != _shown && !lane.busy) _lanes.remove(lane);
+    }
+    _feed.forget(session);
+    _owed.remove(session);
+    _unseen.remove(session);
+    if (_syncMarks()) changed();
+  }
+
+  List<Future<void>> _writers(String session) => [
+    for (final MapEntry(:key, :value) in _writing.entries)
+      if (value == session) key,
+  ];
+
+  @override
+  Future<void> stopSession(String sessionId) async {
+    if (disposed) return;
+    _drop(sessionId);
+    await Future.wait(_writers(sessionId));
+  }
+
+  @override
+  Future<void> forgetSession(String sessionId) async {
+    if (disposed) return;
+    if (_background) _drop(sessionId);
+    final under = _writers(sessionId);
+    final memory = _config.memory;
+    if (memory == null) {
+      if (_background) await Future.wait(under);
+      return;
+    }
+    await memory.clear(sessionId);
+    if (under.isEmpty) return;
+    // What still wrote has written it again.
+    await Future.wait(under);
+    await memory.clear(sessionId);
   }
 
   @override
@@ -616,12 +1087,30 @@ class LocalAgentController extends AgentController {
   @override
   void loadChat(String sessionId, {List<Json>? messages, Json? totalUsage}) {
     if (disposed) return;
+    // A chat still being answered is shown as it is, not as it was stored.
+    final live = _lanes
+        .where(
+          (l) => l.sessionId == sessionId && l.busy && !l.detached && (l != _shown || _goesOn(l)),
+        )
+        .firstOrNull;
     _leave();
-    final switched = sessionId != _sessionId;
-    _sessionId = sessionId;
-    final before = state;
-    apply(LoadAction(messages ?? const [], totalUsage));
-    if (switched && identical(state, before)) changed();
+    if (live != null) {
+      _show(live);
+    } else {
+      final next = _lane(
+        sessionId,
+        agentStateReducer(_shown.state, LoadAction(messages ?? const [], totalUsage)),
+      );
+      // (The status of the chat left is its own.)
+      if (_background && !_occupied(sessionId)) {
+        next.state = agentStateReducer(
+          next.state,
+          StatusAction(_buildStatus.status, _buildStatus.error),
+        );
+      }
+      _show(next);
+    }
+    changed();
     _offerOwed();
   }
 
@@ -629,32 +1118,100 @@ class LocalAgentController extends AgentController {
   void sendUndelivered() {
     final texts = [for (final x in list(state, 'undelivered')) '$x'];
     // (A run that is under way or still winding down takes no other: the words stay offered.)
-    if (disposed || _abort != null || texts.isEmpty) return;
-    _owed.remove(_sessionId);
+    if (disposed || texts.isEmpty || _occupied(_shown.sessionId) || runRefusal() != null) return;
+    _owed.remove(_shown.sessionId);
     apply(const UndeliveredAction([], settle: true));
-    unawaited(run(texts.join('\n\n')));
+    _followUp(_shown, texts.join('\n\n'), null);
   }
 
   @override
   void discardUndelivered() {
-    _owed.remove(_sessionId);
+    _owed.remove(_shown.sessionId);
     super.discardUndelivered();
   }
 
   @override
   void dispose() {
     if (disposed) return;
-    _abort?.abort();
-    _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'the view was closed'));
-    _questionQueue.dispose();
+    _feed.close();
+    const closed = ToolApprovalDecision(false, reason: 'the view was closed');
+    for (final lane in [..._lanes]) {
+      lane.run?.abort.abort();
+      lane.pending?.cancelled = true;
+      lane.approvals.settleAll(closed);
+      lane.questions.dispose();
+    }
+    _appApprovals.settleAll(closed);
     _build0 += 1;
     _agent = null;
     super.dispose();
   }
 }
 
-class _Live {
-  _Live(this.session);
-  final String session;
+/// A run in a lane.
+class _LaneRun {
+  _LaneRun({required this.agent, required this.info, required this.device, required this.mode});
+  final Agent agent;
+  final AgentRunInfo info;
+  final abort = AbortController();
+  final control = createRunControl();
+
+  /// A model on this device answers in one of its stages.
+  final bool device;
+
+  /// What its writes are judged by.
+  ToolApprovalMode mode;
+  String? thinking;
+  bool began = false;
+
+  /// Its chat was cleared or deleted: nothing more is sent after it.
   bool dropped = false;
+  bool failed = false;
+
+  /// The ids of what it asked the person.
+  final asked = <String>{};
+}
+
+/// Words on their way to be a chat's next message.
+class _FollowUp {
+  _FollowUp(
+    this.lane,
+    this.text, {
+    required this.device,
+    required this.carried,
+    required this.mode,
+    required this.thinking,
+  });
+  final _Lane lane;
+  final String text;
+  final bool device;
+
+  /// Of a chat not shown when asked: [thinking] is the run's before it, and so is [mode] (else
+  /// the mode chosen then; a later choice reaches it as it reaches a run).
+  final bool carried;
+  ToolApprovalMode mode;
+  final String? thinking;
+
+  /// Its `run` reached the controller.
+  bool taken = false;
+  bool cancelled = false;
+  bool dropped = false;
+}
+
+/// A chat the controller holds.
+class _Lane {
+  _Lane(this.sessionId, this.state);
+  final String sessionId;
+  Json state;
+  final approvals = ApprovalQueue();
+  late final QuestionQueue questions;
+  List<Map<String, Object?>> pendingQuestions = const [];
+  _LaneRun? run;
+  _FollowUp? pending;
+
+  /// Left for good: it is told and shown nothing more.
+  bool detached = false;
+
+  bool get busy => run != null || pending != null;
+  bool get holdsDevice => run?.device ?? pending?.device ?? false;
 }

@@ -64,8 +64,8 @@ void main() {
       },
       {
         'AI Agent': [
-          'Settings…', '-', 'Providers', 'Models', 'MCP Servers', 'Skills', 'Memory', //
-          'Web Search', 'Images', 'Voice', '-', 'Back Up and Restore',
+          'Settings…', '-', 'Providers', 'Models', 'Images', 'Web Search', 'Voice', 'Tools', //
+          'Memory', 'Skills', 'MCP Servers', 'App and Data', '-', 'Back Up and Restore',
         ],
         'Chat': ['New Chat', 'Stop'],
         'Window': ['Minimize', 'Full Screen'],

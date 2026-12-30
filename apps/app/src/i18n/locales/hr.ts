@@ -552,17 +552,33 @@ const hr: Catalog = {
   'set.subagentsLead':
     'Asistent može pokretati pomoćnike za dijelove zadatka. Rade na istim modelima, troše proračun ovog razgovora i pitaju prije promjena, kao i sam asistent.',
   'set.tools': 'Alati',
-  'set.toolsLead':
-    'Što asistent može koristiti u ovom pregledniku. Sve je besplatno i radi ovdje. Kad nešto isključite, asistent to uopće ne dobiva.',
+  'set.toolsLead': 'Što asistent može sam. Ono što isključite ne dobiva.',
   'set.runJs': 'Pokretanje JavaScripta',
-  'set.runJsLead':
-    'Mali programi u izoliranom okruženju za točne rezultate: računanje, datumi, brojanje, raščlamba podataka. Program nema pristup mreži.',
+  'set.runJsLead': 'Točni izračuni, datumi i obrada podataka. Bez pristupa mreži.',
   'set.runSql': 'SQL tablice',
   'set.runSqlLead':
-    'Baza podataka u memoriji za podatke u redcima i stupcima: zbrojevi, grupiranje, poredak. Njezine tablice traju jedan zadatak.',
+    'Baza podataka u memoriji za zbrojeve, grupiranje i rangiranje. Traje jedan zadatak.',
   'set.workspace': 'Datoteke',
   'set.workspaceLead':
-    'Ono što priložite čuva se u ovom pregledniku, asistent može čitati vaše datoteke i spremati nove, a ploča Datoteke ih prikazuje. Isključeno: privitak i dalje ide s porukom, ali se ne čuva, a asistent ne može čitati ni spremati datoteke. Isključivanje ništa ne briše: datoteke ostaju i vraćaju se kad ga uključite.',
+    'Asistent čita vaše datoteke i sprema nove. Ostaju na ovom uređaju. Isključivanje ništa ne briše.',
+  'set.webFetch': 'Čitanje web-mjesta',
+  'set.webFetchLead': 'Asistent otvara stranice i čita ih.',
+  'set.hosts': 'Adresa web-mjesta',
+  'set.hostsNote':
+    '{wildcard} obuhvaća poddomene. Iz preglednika se mogu čitati samo mjesta koja to dopuštaju.',
+  'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
+  'set.onlyAllowed': 'Samo dopuštena',
+  'set.anySite': 'Bilo koja',
+  'set.anySiteWarn':
+    'Asistent tada može čitati bilo koje javno mjesto, a stranica može sadržavati tekst napisan da ga navodi.',
+  'set.hostBad': 'Unesite adresu web-mjesta, na primjer en.wikipedia.org.',
+  'set.hostDuplicate': '{host} već je na popisu.',
+  'set.hostsFull': 'Popis je pun. Uklonite neko mjesto da biste dodali drugo.',
+  'set.hostLast': 'Posljednje mjesto ostaje na popisu. Da se ne čita nijedno, isključite čitanje.',
+  'set.ask': 'Pitanja za vas',
+  'set.askLead': 'Asistent vas može pitati kad mu nešto nedostaje.',
+  'set.approvals': 'Odobrenja',
+  'set.approvalsLead': 'Kada pitati prije radnje. Isto se prebacuje u razgovoru.',
   'set.data': 'Vaši podaci',
   'set.dataText':
     'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružateljima čiji modeli odgovaraju u razgovoru, svakome s njegovim vlastitim ključem.',
@@ -635,7 +651,7 @@ const hr: Catalog = {
   'bk.fl.server': 'Adresa vašeg poslužitelja vraća se samo zajedno s ključevima.',
   'bk.fl.gateway': 'Adresa pristupnika vraća se samo zajedno s ključevima.',
   'bk.fl.settings':
-    'Vlastiti prekidači aplikacije na Flutteru, dopušteni web-hostovi i ručno upisani modeli.',
+    'Vlastiti prekidači aplikacije na Flutteru, njezin kontekstni prozor i krugovi po koraku, glas onog uređaja i ručno upisani modeli.',
   'bk.fl.keysLeft': 'Ključevi bez pružatelja ovdje, izostavljeni: {count}',
   'bk.unread': 'Izostavljeno jer vraćanje to ne može preuzeti: {count}',
   'bk.leftOut': 'Nije u datoteci jer vraćanje to ne bi preuzelo ({count}): {names}',

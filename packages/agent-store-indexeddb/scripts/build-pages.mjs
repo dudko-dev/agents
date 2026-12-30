@@ -32,6 +32,10 @@ await build({
 })
 process.stdout.write('build/page.js\n')
 
+// The app's settings ask this file whether a text holds a credential; the vault beside it, which no
+// page uses, is not taken along.
+const secrets = join(root, '..', 'agent-web', 'src', 'secrets', 'scan.ts')
+
 // The previous release's storage code and the next release's (see web/legacy/entry.ts), for the tests
 // of the move: the same sources twice, each with the version constants of its release pinned (the
 // sources carry the NEXT release's once the app switch changes them, and the previous release's
@@ -59,7 +63,11 @@ const bundle = (globalName, outfile, versions) =>
     platform: 'browser',
     legalComments: 'none',
     logLevel: 'warning',
-    alias: { ...own, '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts') },
+    alias: {
+      ...own,
+      '@dudko.dev/agent-web/secrets': secrets,
+      '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts'),
+    },
     define: { __VERSIONS__: JSON.stringify(versions), 'process.env.NODE_ENV': '"production"' },
     plugins: [
       constant(/agent-web[\\/]src[\\/]storage[\\/]db\.ts$/, 'DB_VERSION', versions.core),
@@ -101,6 +109,7 @@ await build({
   logLevel: 'warning',
   alias: {
     ...own,
+    '@dudko.dev/agent-web/secrets': secrets,
     '@dudko.dev/agent-web': join(root, 'web', 'adapters', 'core-shim.ts'),
     '@dudko.dev/agent-web-ui/zip': join(root, '..', 'agent-web-ui', 'src', 'zip.ts'),
     '@dudko.dev/agent-web-ui': join(root, '..', 'agent-web-ui', 'src', 'chat-history.ts'),

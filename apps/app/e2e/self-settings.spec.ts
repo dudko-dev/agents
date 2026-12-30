@@ -274,7 +274,7 @@ test('the person went on to a form meanwhile: what they type there stays; a draf
   await expect(box(page)).toHaveValue('a draft')
 })
 
-test('the MCP servers tab: the built-in card first; a tool set to Off and the switch take the tools away; App and data leads there', async ({
+test('the MCP servers tab: the built-in card first; a tool set to Off and the switch take the tools away; the Tools tab leads there', async ({
   page,
 }) => {
   const { calls } = await start(page, { hello: [], again: [], 'once more': [] })
@@ -318,7 +318,7 @@ test('the MCP servers tab: the built-in card first; a tool set to Off and the sw
   await openMcp(page)
   await builtIn.locator('.awr-hostsettings__switch').click()
   await expect(builtIn).toHaveAttribute('data-hostsettings', 'off')
-  await page.getByRole('tab', { name: 'App and data' }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   const line = page.getByTestId('self-settings-line')
   await expect(line).toContainText('The assistant can change settings')
   await expect(page.getByTestId('self-settings-state')).toHaveText('Off')

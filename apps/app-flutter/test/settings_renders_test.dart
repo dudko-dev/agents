@@ -220,7 +220,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await page(tester, tall, key: true, settings: settings);
       await tap(tester, find.byKey(const ValueKey('open-settings')));
-      for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+      for (final tab in ['providers', 'models', 'tools', 'memory', 'skills', 'mcp', 'app']) {
         await tap(tester, find.byKey(ValueKey('tab-$tab')));
         await save(tester, '$lang/settings-$tab-320');
       }
@@ -258,7 +258,7 @@ void main() {
       testWidgets('render: Settings, each tab, $w px $look', skip: skip != null, (tester) async {
         await page(tester, tall, key: true, settings: settings);
         await tap(tester, find.byKey(const ValueKey('open-settings')));
-        for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+        for (final tab in ['providers', 'models', 'tools', 'memory', 'skills', 'mcp', 'app']) {
           await tap(tester, find.byKey(ValueKey('tab-$tab')));
           await save(tester, 'settings-$tab-$w$suffix');
         }
