@@ -131,6 +131,10 @@ const RESUME_TRIES = 3
 const STABLE_MS = 10_000
 /** After a question was answered its connection waits this long for the person to finish. */
 const QUESTION_END_MS = 15_000
+/** The words of a speech from before a question may come this long after it. */
+const LATE_WORDS_MS = 5000
+/** Sound this close before an answer is what it answers, not speech it was said over. */
+const TURN_GAP_MS = 200
 /** Of the conversation, what a new interaction is told, in characters. */
 const HISTORY_CHARS = 20_000
 
@@ -177,6 +181,8 @@ interface Turn extends Written {
   /** What comes now is another answer. */
   sealed: boolean
   over: boolean
+  /** When it was cut off. */
+  cutAt?: number
   stopWaiting?: () => void
 }
 
@@ -189,8 +195,12 @@ interface Utterance extends Written {
   ended: boolean
   /** The agent was being heard meanwhile. */
   over: boolean
+  /** The last sound of it, once it has ended. */
+  quietSince: number
   /** More than "mm-hm" has been heard of it. */
   real: boolean
+  /** Its words may be of before a question: they ask for nothing. */
+  doubtful: boolean
   incomplete: boolean
   done: boolean
   stopWaiting?: () => void
@@ -328,7 +338,7 @@ export const createGeminiDuplexTransport = (
     const voice = options.questions?.voice ?? options.voice
     const liveDeps = (): LiveConnectionDeps | undefined => {
       const given = options.questions?.credentials
-      if (!given && !interaction?.byKey) return undefined
+      if (!given && !byKey) return undefined
       return {
         credentials:
           given ??
@@ -341,6 +351,8 @@ export const createGeminiDuplexTransport = (
         setTimer: timer,
       }
     }
+    /** The host gave a key: it opens these connections too. */
+    let byKey = false
     const host = createHostSpeech({
       player,
       audio,
@@ -391,6 +403,8 @@ export const createGeminiDuplexTransport = (
     /** The turns of its transcripts, over or not. */
     let saidIn = new Map<string, Turn>()
     let cutAt: number | undefined
+    /** Its newest transcript. */
+    let sayingIn = ''
 
     /** The answer that goes on, or a new one. */
     const turnNow = (): Turn => {
@@ -445,6 +459,7 @@ export const createGeminiDuplexTransport = (
     const endTurn = (turn: Turn, interrupted: boolean) => {
       if (turn.over) return
       turn.over = true
+      if (interrupted) turn.cutAt = now()
       turn.stopWaiting?.()
       turns = turns.filter((t) => t !== turn)
       const text = textOf(turn)
@@ -456,6 +471,8 @@ export const createGeminiDuplexTransport = (
         ? text
         : wordsUpTo(text, heard / Math.max(samples, text.length * CHARACTER, 1))
       if (player.clip === turn.clip) player.halt()
+      // An hour of sound is a lot of memory.
+      turn.clip.pcm = []
       if (!turn.told) return
       if (spoken.trim()) remember('model', spoken.trim())
       handlers.onTurnEnd({ id: turn.id, text, spoken, interrupted: !whole })
@@ -475,7 +492,13 @@ export const createGeminiDuplexTransport = (
     const readModel = (id: string, text: string, type: string | undefined) => {
       let turn = saidIn.get(id)
       if (!turn && !text) return
-      if (turn?.over || (!turn && unwanted())) return
+      if (turn && (turn.over || turn.sealed)) {
+        // It went on after a pause or after the person's words. What was cut off does not.
+        if (id !== sayingIn || (turn.cutAt !== undefined && now() - turn.cutAt < CUT_MS)) return
+        if (!text) return
+        turn = undefined
+      }
+      if (!turn && unwanted()) return
       if (!turn) {
         turn = turnNow()
         saidIn.set(id, turn)
@@ -513,13 +536,14 @@ export const createGeminiDuplexTransport = (
     const heedCall = ({ call_id: id, name, arguments: args = {} }: DuplexServerEvent) => {
       if (!id || !name || seen.has(id)) return
       seen.add(id)
+      // It may be for words of before.
+      if (refusedSince !== undefined) return refuse(id, name)
       waiting.push({ id, name, args })
       callWaiting()
     }
     /** Nobody speaks, and nothing they said is waited for: "delete it... no, wait". */
     const callWaiting = () => {
       while (!closed && !utterances.length && waiting.length) {
-        if (refusedSince !== undefined) return refuseWaiting()
         const { id, name, args } = waiting.shift()!
         calls.set(id, name)
         handlers.onFunctionCall({ id, name, arguments: args })
@@ -541,6 +565,8 @@ export const createGeminiDuplexTransport = (
       if (endpointer.state !== 'quiet') restUntil = now() + REST_MS
       endpointer.reset()
     }
+    /** The microphone's last speech. */
+    let heardAt = -Infinity
     /** The utterance being handed on. */
     let offered: Utterance | undefined
 
@@ -551,7 +577,9 @@ export const createGeminiDuplexTransport = (
         spokeAt: start,
         ended,
         over: !!player.clip,
+        quietSince: Infinity,
         real: false,
+        doubtful: false,
         incomplete,
         done: false,
         final: '',
@@ -570,6 +598,7 @@ export const createGeminiDuplexTransport = (
         handlers.onBargeIn()
         pump()
       }
+      if (ended) u.quietSince = heardAt
       if (ended && !u.done) handlers.onUtteranceEnd(u.id)
       waitForWords(u)
       return u
@@ -577,6 +606,7 @@ export const createGeminiDuplexTransport = (
     const endUtterance = (u: Utterance) => {
       if (u.ended) return
       u.ended = true
+      u.quietSince = heardAt
       handlers.onUtteranceEnd(u.id)
       waitForWords(u)
     }
@@ -610,7 +640,12 @@ export const createGeminiDuplexTransport = (
       offered = undefined
       if (closed) return
       if (unwanted()) for (const turn of [...turns]) endTurn(turn, true)
-      for (const turn of [...turns]) tell(turn)
+      for (const turn of [...turns]) {
+        // "Yes" right after a question is an answer; while they went on speaking it was not.
+        if (!turn.real && turn.startedAt >= u.quietSince - TURN_GAP_MS)
+          turn.real = !isCue(textOf(turn), false)
+        tell(turn)
+      }
       if (closed) return
       callWaiting()
       pump()
@@ -633,11 +668,14 @@ export const createGeminiDuplexTransport = (
       return u
     }
     let apartSince = Infinity
+    /** Until then words may be of before the last question. */
+    let doubtUntil = -Infinity
     const readPerson = (id: string, text: string, type: string | undefined) => {
       if (!text && !writtenIn.has(id)) return
       const u = writerOf(id)
       if (closed || u.done) return
       if (!u.ended && !textOf(u)) u.spokeAt = Math.max(u.start, now() - WORDS_LAG_MS)
+      if (!textOf(u) && now() < doubtUntil) u.doubtful = true
       write(u, text, type)
       waitForWords(u)
       const words = textOf(u)
@@ -666,6 +704,7 @@ export const createGeminiDuplexTransport = (
       const ms = pcm.length / IN
       const speech = vad(10 * Math.log10(sum / pcm.length + 1e-10), ms)
       const event = endpointer.push({ speech, ms })
+      if (speech) heardAt = now()
       if (apart()) {
         question?.hear(pcm)
         sendAudio(new Int16Array(pcm.length))
@@ -835,8 +874,12 @@ export const createGeminiDuplexTransport = (
     }
     /** From here on the model hears nothing, and nothing it asks for is done: what waited neither. */
     const goApart = () => {
-      if (!apart()) apartSince = now()
+      if (!apart()) {
+        apartSince = now()
+        doubtUntil = heardAt + LATE_WORDS_MS
+      }
       refusedSince = Infinity
+      refuseWaiting()
       beginQuestion()
       // The rest of what is being said goes to the other connection.
       for (const u of [...utterances]) {
@@ -854,6 +897,7 @@ export const createGeminiDuplexTransport = (
       WebSocket: LiveSocket,
       fetch: options.fetch ?? ((...args) => globalThis.fetch(...args)),
       setTimer: timer,
+      secrets: new Set(),
     }
     let connection: DuplexConnection | undefined
     let interaction: DuplexInteraction | undefined
@@ -889,11 +933,19 @@ export const createGeminiDuplexTransport = (
       leaveQuestion()
     }
 
+    /** The conversation with the answers that are still open. */
+    const toldSoFar = () => [
+      ...history,
+      ...turns
+        .filter((turn) => turn.real)
+        .map((turn) => ({ role: 'model' as const, text: textOf(turn) })),
+    ]
     const connect = () => {
       const resumed = interaction
-      connection = connectGeminiDuplex(deps, interactionOf(resumed ? [] : history), resumed, {
+      connection = connectGeminiDuplex(deps, interactionOf(resumed ? [] : toldSoFar()), resumed, {
         ready(made) {
           interaction = made
+          byKey ||= !!made.byKey
           live = true
           liveSince = now()
           for (const event of unsent.splice(0)) send(event)
@@ -911,7 +963,10 @@ export const createGeminiDuplexTransport = (
         event: receive,
         closed(error, how) {
           if (opening) return opening.reject(error)
-          lost(error, { ...how, over: how.over || (!!resumed && failures >= RESUME_TRIES) })
+          lost(error, {
+            ...how,
+            over: how.over || (!!resumed && !how.ready && failures >= RESUME_TRIES),
+          })
         },
       })
     }
@@ -934,6 +989,8 @@ export const createGeminiDuplexTransport = (
       interaction = undefined
       unsent = []
       waiting = []
+      seen.clear()
+      sources.clear()
       saidIn = new Map()
       writtenIn = new Map()
       seconds = { before: seconds.before + seconds.now, now: 0 }
@@ -944,9 +1001,10 @@ export const createGeminiDuplexTransport = (
     }
     const leaveIfQuiet = () => {
       if (!leaving || !live || utterances.length || player.clip) return
-      connection?.close('leave')
+      live = leaving = false
       failures = 0
-      lost(undefined, { ready: true, final: false, over: false })
+      liveSince = -Infinity
+      connection?.leave()
     }
 
     // ── what Google sends ──
@@ -961,7 +1019,15 @@ export const createGeminiDuplexTransport = (
         case 'output.transcript.start':
           sources.set(id, event.source)
           // Another thing it says: not the sound of what was cut off.
-          if (event.source === 'model') cutAt = undefined
+          if (event.source === 'model') {
+            cutAt = undefined
+            sayingIn = id
+          }
+          return
+        case 'output.transcript.stop':
+          sources.delete(id)
+          saidIn.delete(id)
+          writtenIn.delete(id)
           return
         case 'output.transcript.delta': {
           const read = sources.get(id) === 'model' ? readModel : readPerson
@@ -1028,7 +1094,8 @@ export const createGeminiDuplexTransport = (
         if (offered && offered.id === to.id) {
           remember('user', to.text)
           // The model heard them and answers by itself.
-          if (refusedSince === undefined || offered.start < refusedSince) return
+          if (refusedSince === undefined) return
+          if (offered.start < refusedSince || offered.doubtful) return
           refusedSince = undefined
           muted = false
           return

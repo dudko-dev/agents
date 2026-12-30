@@ -6,10 +6,11 @@ import type { GeminiLiveSocket } from './gemini-live-connection.js'
  * events, its end. Written against https://ai.google.dev/gemini-api/docs/live-interactions and the
  * wire types of `@google/genai` 3.12 (December 2026).
  *
- * THE CREDENTIAL is a security boundary. A key goes in a header, to Google only, and is used up
- * there: the socket gets a token that opens this one interaction. That token is in the socket's
- * address, so the socket, its events and a failed constructor's message never leave this file, and
- * every text of Google's that does has gone through `scrub`.
+ * THE CREDENTIAL is a security boundary. A key goes in a header, to Google only: this socket gets a
+ * token that opens this one interaction. That token is in the socket's address, so the socket, its
+ * events and a failed constructor's message never leave this file, and every text of Google's that
+ * does has gone through `scrub`, which knows every secret of the conversation, not of this
+ * connection alone.
  */
 
 /**
@@ -58,8 +59,10 @@ export interface DuplexConnection {
   send(event: object): void
   /** An error of the API's as one that may be shown. */
   errorOf(error: DuplexServerEvent['error'], what: string): GeminiDuplexError
-  /** `leave`: the interaction goes on, another connection will take it; else it ends. */
-  close(how?: 'leave'): void
+  /** It ends, and the interaction with it. */
+  close(): void
+  /** The interaction goes on, for another connection to take: `closed` says when. */
+  leave(): void
 }
 
 export interface DuplexConnectionDeps {
@@ -67,15 +70,19 @@ export interface DuplexConnectionDeps {
   WebSocket: new (url: string) => GeminiLiveSocket
   fetch: typeof fetch
   setTimer: (run: () => void, ms: number) => () => void
+  /** Every key and token of the conversation, for its next connections too. */
+  secrets: Set<string>
 }
 
 const API = 'generativelanguage.googleapis.com/v1beta/interactions'
 const CONNECT_MS = 15_000
+/** The old connection must be closed before the next one: Google takes one at a time. */
+const LEAVE_MS = 2000
 /** A connection lasts up to an hour, and the next one needs the token too. */
 const TOKEN_MS = 2 * 60 * 60_000
 
 /** Whatever begins like a secret goes, whole, encoded or cut short, and what looks like one. */
-const scrub = (text: string, secrets: readonly string[]): string => {
+const scrub = (text: string, secrets: Iterable<string>): string => {
   let clean = text
   for (const secret of secrets)
     for (const form of [secret, encodeURIComponent(secret)]) {
@@ -86,9 +93,7 @@ const scrub = (text: string, secrets: readonly string[]): string => {
         .map((part, i) => (i ? part.replace(/^[^\s&"']*/, '[credential]') : part))
         .join('')
     }
-  return clean
-    .replace(/\bauth_tokens(?:\/|%2F)[^\s&"']+/gi, '[credential]')
-    .replace(/\b(key|(?:\w+_)?token)=[^\s&"']+/gi, '$1=[credential]')
+  return clean.replace(/\b(key|(?:\w+_)?token)=[^\s&"']+/gi, '$1=[credential]')
 }
 
 /**
@@ -110,7 +115,7 @@ export const connectGeminiDuplex = (
   },
 ): DuplexConnection => {
   let socket: GeminiLiveSocket | undefined
-  const secrets: string[] = []
+  const { secrets } = deps
   const abort = new AbortController()
   let ready = false
   let ended = false
@@ -134,7 +139,7 @@ export const connectGeminiDuplex = (
     release()
     on.closed(error, { ready, final, over })
   }
-  const stopTimer = deps.setTimer(
+  let stopTimer = deps.setTimer(
     () => fail(new GeminiDuplexError('Gemini Duplex did not answer in time')),
     CONNECT_MS,
   )
@@ -167,10 +172,16 @@ export const connectGeminiDuplex = (
     const { message } = errorOf(answer?.error, `Gemini Duplex refused (${response.status})`)
     throw new GeminiDuplexError(message, response.status)
   }
+  /** Google also names a token by what comes after `auth_tokens/`. */
+  const keepSecret = (secret: string) => {
+    secrets.add(secret)
+    const id = secret.replace(/^auth_tokens\//, '')
+    if (id.length >= 8) secrets.add(id)
+  }
   const make = async (): Promise<DuplexInteraction> => {
     const given = await deps.credentials(body)
     const { kind, secret } = credentialOf(given, 'Gemini Duplex')
-    secrets.push(secret)
+    keepSecret(secret)
     if (kind === 'token') {
       const { interactionId } = given as { interactionId?: unknown }
       if (typeof interactionId === 'string' && interactionId)
@@ -187,6 +198,7 @@ export const connectGeminiDuplex = (
     })
     if (typeof token !== 'string' || !token)
       throw new GeminiDuplexError('Gemini Duplex gave no token')
+    keepSecret(token)
     return { id, token, byKey: true }
   }
 
@@ -198,8 +210,10 @@ export const connectGeminiDuplex = (
       stopTimer()
       return on.ready(interaction)
     }
-    if (type === 'error' && !ready)
-      return fail(errorOf(event.error, 'Gemini Duplex refused the connection'), { over: true })
+    if (type === 'error' && !ready) {
+      const over = /not_?found|^404$/i.test(String(event.error?.code))
+      return fail(errorOf(event.error, 'Gemini Duplex refused the connection'), { over })
+    }
     if (ready) on.event(event)
     if (/^interaction\.(completed|cancell?ed)$/.test(type))
       fail(new GeminiDuplexError('Gemini Duplex ended the conversation'), { over: true })
@@ -254,16 +268,19 @@ export const connectGeminiDuplex = (
       if (ready && !ended) socket?.send(JSON.stringify(event))
     },
     errorOf,
-    close(how) {
+    close() {
       if (ended) return
       // Billed until then.
-      if (ready)
-        socket?.send(
-          JSON.stringify({
-            event_type: how === 'leave' ? 'interaction.disconnect' : 'interaction.complete',
-          }),
-        )
+      if (ready) socket?.send(JSON.stringify({ event_type: 'interaction.complete' }))
       release()
+    },
+    leave() {
+      if (ended || !ready || !socket) return
+      const gone = () => fail(new GeminiDuplexError('Gemini Duplex: the connection was left'))
+      stopTimer = deps.setTimer(gone, LEAVE_MS)
+      socket.onclose = gone
+      socket.send(JSON.stringify({ event_type: 'interaction.disconnect' }))
+      socket.close(1000)
     },
   }
 }

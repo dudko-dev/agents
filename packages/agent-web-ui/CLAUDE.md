@@ -504,13 +504,16 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   is not given the words. From `ask` / `hold(true)` until the question is over it is sent ZEROS
   (`apart`), a question and its reply go through an inner `createGeminiLiveTransport` without
   functions, whose rules above hold, and `refusedSince` refuses every call - those waiting, those
-  made meanwhile, and late ones - until `respond` for an utterance that BEGAN after the question
-  was over (the rest of a reply, and late words of before, are dated to before it). `interrupt`
+  made meanwhile, and late ones, at once, even while new words are being said - until `respond` for
+  an utterance that BEGAN after the question was over (the rest of a reply, and late words of
+  before, are dated to before it; words that may be of before are `doubtful`). `interrupt`
   does the same, and mutes it. A call made while the person speaks waits for their words.
 - **The credential of the Gemini duplex transport** (`src/voice/gemini-duplex-connection.ts`): the
-  key only in a header to Google's one origin, no redirect followed, no cookies; the token in the
+  key only in a header to Google's one origin, no redirect followed, no cookies (the inner Gemini
+  Live connections for questions and `say` have it in their address, as below); the token in this
   socket's address, so the socket and every constructor's or `fetch`'s error stay in that file, and
-  Google's texts go through `scrub`. Nothing more is asked with the key after `close`.
+  Google's texts go through `scrub`, with every secret of the conversation (`secrets`: a resumed
+  connection knows them too, and the part of a token Google calls it by). Nothing more is asked with the key after `close`.
 - **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
   a subprotocol, so the constructor's error and the socket never leave that file, and every text of
   OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).

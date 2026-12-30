@@ -777,7 +777,7 @@ const voice = createVoiceSession({
 
 | Option | Default | What |
 | --- | --- | --- |
-| `credentials` | - | gives `{ apiKey }`, or `{ interactionId, token }` made by your server. Called when the conversation begins, and when it has to be begun anew |
+| `credentials` | - | gives `{ apiKey }`, or `{ interactionId, token }` made by your server. Called when the conversation begins and when it has to be begun anew; with a key, also for each connection of a question or of `say`, unless `questions.credentials` is given |
 | `lang` | - | the language of the conversation, with a region. The model is made for English |
 | `model` | `gemini-live-duplex-1` | the duplex model |
 | `voice` | `Fola` | one of Google's prebuilt voices |
@@ -793,9 +793,11 @@ const voice = createVoiceSession({
 | `getStream`, `workletUrl` | the device's microphone, a `blob:` URL | as in the Gemini Live transport |
 | `createAudio`, `WebSocket`, `fetch`, `now`, `setTimer` | the page's | for tests |
 
-**Your key** goes to Google in a header of two requests, never in an address, and from there on the
-page uses a token of that one conversation. It is in no event and no error. Still, give the
-person's own key, never yours. To pay for your visitors, have your server make the interaction:
+**Your key** goes to Google only, and is in no event and no error. The conversation itself is opened
+with a token of its own, which two requests get with the key in a header. The short connections for
+questions and `say` use the Gemini Live API, where a browser can only put the key in the
+connection's address, so anybody who can open the developer tools of the page can read it: give
+`questions.credentials` a token to avoid that. Give the person's own key, never yours. To pay for your visitors, have your server make the interaction:
 `credentials` is called with the body of `POST /v1beta/interactions`; post exactly that with your
 key, ask `POST /v1beta/interactions/{id}/auth_tokens` for a token, and return
 `{ interactionId, token }`. Check who asks: each one is a conversation you pay for. The page's
@@ -805,21 +807,26 @@ wss://generativelanguage.googleapis.com` and `script-src blob:` for the audio wo
 **Turns.** This model has none, so the transport finds them. An answer is over when the model has
 said nothing for `turnEndMs`, or when the person says something new. Until then a function it calls
 belongs to the words it answers. A call that comes later than that is given to the host all the
-same, but `createVoiceChat` refuses it, since its words are taken by then. A shorter time writes
-answers down sooner, and refuses more. A call that comes after the person has said something else
-is run with those newer words. "Mm-hm", of the model or of the person over the model, is heard and
-is no turn. The person's words stop an answer; a sound without words does not.
+same; a host that acts only on words not answered yet should refuse it. A shorter time writes
+answers down sooner, and leaves more calls too late. A call that comes after the person has said
+something else looks like a call for those newer words. "Mm-hm", of the model or of the person over
+the model, is heard and is no turn. The person's words stop an answer; a sound without words does
+not. The transport plays what comes in a queue and cuts it itself at those words; Google advises a
+short queue and leaving the pause to the model, which would play on over the person for longer.
 
 **Functions.** The conversation goes on while a function runs, and the model tells the result when
 it comes. Google says that the model may fill the time or make a result up when a function takes
 longer than 15 to 20 seconds: for long work return at once ("started") and tell the result with
-`say`.
+`say`. The model does not learn what `say` has said.
 
 **Approvals.** This model hears everything all the time and cannot be told to leave a reply alone.
 So while a question is open it is sent silence, and the question and its reply go through another
 connection, to `gemini-live-1`, which has no functions. What the duplex model calls in that time is
 refused. So is every call after it until the person has said something that began after the
-question was over: a late call may come from words of before. Nothing the duplex model says, writes
+question was over, and has finished saying it: a late call may come from words of before. The first
+request after a question may therefore be refused when the model is very quick, and has to be said
+again. So has a second sentence said right after the reply: only the other connection heard it, and
+the session reports an answer with an error. Nothing the duplex model says, writes
 down or calls can answer the question. With neither an `apiKey` nor `questions.credentials` a
 question cannot be asked aloud, and the answer is "no" (`not-spoken`): show your card.
 
@@ -829,7 +836,8 @@ minute without a connection, or 24 hours), a new one begins with the last 20,000
 old one as text. Functions still running then get `function-call-cancelled`.
 
 This transport is written from Google's documentation and tested against a stand-in of its server.
-It has **not been tried with Google itself**, nor in Safari, iOS or Firefox.
+It has **not been tried with Google itself**, nor in Safari, iOS or Firefox. `createVoiceChat` does
+not offer it yet: use it with `createVoiceSession`.
 
 ### Approvals by voice
 

@@ -33,6 +33,8 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
     const refusal = refusals.shift()
     if (refusal) return answer(refusal[0], { error: { code: 'refused', message: refusal[1] } })
     if (pathname === '/v1beta/interactions') {
+      if (body.generation_config.thinking_level === 'minimal')
+        return answer(400, { error: { code: 'invalid_request', message: 'thinking_level' } })
       if (body.store !== false || (body.input && body.input_mode !== 'silent'))
         return answer(400, { error: { code: 'invalid_request', message: 'Invalid request' } })
       return answer(200, { id: make(body) })
@@ -52,6 +54,8 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
     readonly sent: Record<string, any>[] = []
     readonly url: string
     closed: number | undefined
+    /** Google knows that it is gone. */
+    detached = false
     id = ''
     private transcripts = 0
     constructor(url: string) {
@@ -67,6 +71,10 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
         const token = new URL(this.url).searchParams.get('auth_token')
         const found = interactions.get(event.id)
         void Promise.resolve().then(() => {
+          if (sockets.some((other) => other !== this && other.id === event.id && !other.detached)) {
+            this.error('failed_precondition', 'The interaction has a client already')
+            return this.drop(1008)
+          }
           if (!found || found.token !== token) {
             this.say({ event_type: 'error', error: { code: 'not_found', message: 'No session' } })
             return this.drop(1008)
@@ -84,6 +92,11 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
     }
     close(code?: number) {
       this.closed = code ?? 1005
+      // The other side answers.
+      void settled().then(() => {
+        this.detached = true
+        this.onclose?.({ code: 1000, reason: '' })
+      })
     }
     say(event: object) {
       this.onmessage?.({ data: new TextEncoder().encode(JSON.stringify(event)).buffer })
@@ -92,6 +105,7 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
       this.say({ event_type: 'error', error: { code, message } })
     }
     drop(code: number, reason = '') {
+      this.detached = true
       this.onerror?.({} as never)
       this.onclose?.({ code, reason })
     }
@@ -125,6 +139,10 @@ export const fakeDuplex = (clock: ReturnType<typeof fakeClock>) => {
         text,
         transcription_type: type,
       })
+    }
+    /** No more words of it. */
+    stop(id: string) {
+      this.say({ event_type: 'output.transcript.stop', transcript_id: id })
     }
     sound(ms: number, loud = true) {
       const pcm = new Int16Array(ms * 24).fill(loud ? 9000 : 0)

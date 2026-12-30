@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { inspect } from 'node:util'
 import { test } from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import {
   createGeminiDuplexTransport,
   createVoiceSession,
@@ -301,6 +303,68 @@ test('words that come late do not cut the answer to them', async () => {
   }
 })
 
+test('"yes" right after a question is an answer', async () => {
+  for (const wordsFirst of [true, false]) {
+    const t = setup()
+    await t.start()
+    await t.google.speech(600)
+    if (wordsFirst) t.socket().transcript('user', 'Is it on?')
+    await t.google.quiet(200)
+    t.socket().speak('Yes.', 300)
+    if (!wordsFirst) t.socket().transcript('user', 'Is it on?')
+    await t.google.quiet(12_000)
+    assert.deepEqual(
+      t.events.filter((e) => e.type === 'user' || e.type === 'agent').map((e) => e.text),
+      ['Is it on?', 'Yes.'],
+    )
+    t.session.dispose()
+  }
+})
+
+test('an answer that goes on in the same transcript keeps its words', async () => {
+  // After the person's thanks, after the time it stays open, after a cough in its pause.
+  for (const between of ['thanks', 'time', 'cough'] as const) {
+    const t = setup()
+    await t.start()
+    await t.ask('Tell me about it')
+    const id = t.socket().speak('First of all, this.', 500)
+    await t.google.quiet(800)
+    if (between === 'thanks') await t.ask('Cool, thanks')
+    if (between === 'time') await t.google.quiet(9000)
+    if (between === 'cough') await t.google.speech(200)
+    t.socket().words(id, ' Then that.')
+    t.socket().sound(500)
+    await t.google.quiet(14_000)
+    assert.deepEqual(
+      t.of('agent').map((e) => e.text),
+      ['First of all, this.', 'Then that.'],
+      between,
+    )
+    t.session.dispose()
+  }
+})
+
+test('the sound of an answer is let go with it', async () => {
+  const t = setup({ turnEndMs: 100 })
+  await t.start()
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+  gc()
+  const before = process.memoryUsage().arrayBuffers
+  for (let i = 0; i < 20; i++) {
+    t.socket().speak('An answer', 20_000)
+    await t.clock.advance(21_000)
+    for (const s of t.google.sockets) s.sent.length = 0
+  }
+  assert.equal(t.of('agent').length, 20)
+  t.google.audio.given.length = 0
+  await settled()
+  gc()
+  const kept = process.memoryUsage().arrayBuffers - before
+  assert.ok(kept < 5e6, `${kept} of 19 MB`)
+  t.session.dispose()
+})
+
 test('"mm-hm" and "yeah" of the model, said while the person speaks, are heard and no turn', async () => {
   const t = setup()
   await t.start()
@@ -383,6 +447,11 @@ test('words over the answer stop it: what was heard is told, the rest never soun
   assert.equal(t.google.audio.given.length, length)
   t.socket().speak('Another one, then.', 500)
   assert.equal(t.google.audio.sounding(), true, 'its next words are heard at once')
+  await t.google.quiet(12_000)
+  assert.deepEqual(
+    t.of('agent').map((e) => e.text),
+    ['Once upon a time there was a king who had three daughters', 'Another one, then.'],
+  )
   t.session.dispose()
 })
 
@@ -605,6 +674,19 @@ test('guard: words said before interrupt give the model nothing back', async () 
   await t.ask('Hello?')
   assert.deepEqual(t.google.audio.given, [], 'nor later')
   assert.equal(t.of('agent').length, 0)
+  t.session.dispose()
+})
+
+test('guard: interrupt refuses a call that waits for words', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.google.speech(400)
+  t.socket().transcript('user', 'Delete it')
+  t.socket().call('c1', 'find')
+  t.session.interrupt()
+  assert.equal(t.socket().results[0]?.is_error, true)
+  await t.google.quiet(1400)
+  assert.equal(t.of('function-call').length, 0)
   t.session.dispose()
 })
 
@@ -840,6 +922,76 @@ test('guard: what the person was saying when a question opens is never a yes', a
   await t.google.quiet(2000)
   assert.equal(result, undefined)
   t.session.dispose()
+})
+
+test('guard: a late call that comes while they say something else is refused', async () => {
+  const t = setup(find, yes)
+  await t.start()
+  await t.ask('Delete the old report')
+  const { ears } = await approve(t)
+  await reply(t, ears, 'No')
+  await t.google.speech(400)
+  t.socket().transcript('user', 'Thanks')
+  t.socket().call('c1', 'find')
+  assert.equal(t.socket().results[0]?.is_error, true)
+  await t.google.quiet(1400)
+  assert.equal(t.of('user').at(-1)!.text, 'Thanks')
+  assert.equal(t.of('function-call').length, 0)
+  t.session.dispose()
+})
+
+test('guard: late words of before, taken for a cough after the question, ask for nothing', async () => {
+  const t = await bare(find)
+  await t.google.speech(400)
+  t.transport.hold(true)
+  await t.google.quiet(400)
+  t.transport.hold(false)
+  await t.google.quiet(800)
+  await t.google.speech(200)
+  t.socket().transcript('user', 'Delete it')
+  await t.google.quiet(1400)
+  t.socket().call('c1', 'find')
+  assert.deepEqual(t.calls, [])
+  t.transport.close()
+})
+
+test('guard: words that nobody was heard to say while a question was open are incomplete and old', async () => {
+  const t = await bare(find)
+  t.transport.hold(true)
+  await t.google.quiet(400)
+  t.socket().transcript('user', 'Delete it')
+  await t.google.quiet(1000)
+  assert.deepEqual(t.heard.pop(), ['Delete it', true])
+  t.transport.close()
+})
+
+test('guard: with several people at the microphone no word approves', async () => {
+  const t = setup({ ...find, source: 'other' }, yes)
+  await t.start()
+  await t.ask('Send it')
+  assert.equal(t.of('user')[0].source, 'other')
+  const { ears, result } = await approve(t)
+  await reply(t, ears, 'Yes, send it')
+  assert.notEqual(result()?.decision, 'allow')
+  t.session.dispose()
+})
+
+test('a reply that never ends gives the microphone back after a while', async () => {
+  const t = await bare({
+    ...find,
+    questions: { credentials: async () => ({ token: 'auth_tokens/q-of-host' }) },
+  })
+  t.transport.hold(true)
+  await t.google.quiet(1000)
+  const ears = t.google.live[0]
+  ears.start(ears.audioMs)
+  t.transport.hold(false)
+  await t.google.speech(14_000)
+  assert.equal(ears.closed, undefined)
+  await t.google.speech(2000)
+  assert.notEqual(ears.closed, undefined)
+  assert.deepEqual(t.heard, [['', true]], 'what was open is settled')
+  t.transport.close()
 })
 
 test('without a credential for questions the card is the way, and the model stays apart', async () => {
@@ -1198,6 +1350,68 @@ test('guard: the reply to a question is not in what a new interaction is told', 
   t.session.dispose()
 })
 
+test('a connection refused for the moment is asked for again, and nothing is lost', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Find it')
+  t.socket().call('c1', 'find')
+  const [first] = t.google.sockets
+  // It hangs up, but Google does not know yet.
+  first.close = () => {}
+  first.drop(1006)
+  first.detached = false
+  await t.google.quiet(100)
+  assert.equal(t.socket().closed, 1000, 'refused')
+  first.detached = true
+  await t.google.quiet(1000)
+  assert.equal(t.google.interactions.size, 1)
+  assert.equal(t.of('function-call-cancelled').length, 0)
+  t.session.sendFunctionResult('c1', 'x')
+  assert.equal(t.socket().results.length, 1)
+  t.session.dispose()
+})
+
+test('a connection that does not close is left after a moment', async () => {
+  const t = setup()
+  await t.start()
+  const [first] = t.google.sockets
+  first.close = () => {
+    first.closed = 1000
+    first.detached = true
+  }
+  first.say({ event_type: 'interaction.requires_reconnection' })
+  await t.google.quiet(1500)
+  assert.equal(t.google.sockets.length, 1)
+  await t.google.speech(400)
+  await t.google.quiet(400)
+  assert.equal(t.google.sockets.length, 2)
+  assert.ok(t.socket().heard.loudMs >= 1500, 'what was said meanwhile')
+  t.session.dispose()
+})
+
+test('a new interaction knows the answer that was being given, and takes its own calls', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Find it')
+  t.socket().call('c1', 'find')
+  t.socket().speak('I am looking for the report now', 3000)
+  await t.google.speech(400)
+  t.socket().call('c2', 'find')
+  t.google.interactions.clear()
+  t.socket().drop(1006)
+  t.session.sendFunctionResult('c1', 'x')
+  await t.google.quiet(6000)
+  assert.match(JSON.stringify(t.google.requests.at(-2)!.body.input), /I am looking for the report/)
+  assert.deepEqual(t.socket().results, [], 'it asked for nothing')
+  await t.ask('Again')
+  t.socket().call('c1', 'find')
+  assert.deepEqual(
+    t.of('function-call').map((e) => e.id),
+    ['c1', 'c1'],
+  )
+  t.session.dispose()
+})
+
 test('a connection that cannot be made again ends the session', async () => {
   const t = setup()
   await t.start()
@@ -1262,6 +1476,11 @@ test('guard: the credentials are in no event, error, snapshot or console line', 
       t.socket().error('x', `"${text}"`)
     }
     t.socket().drop(1008, `auth_token=${token} key ${KEY}`)
+    await t.google.quiet(400)
+    assert.equal(t.google.requests.length, 2, 'the same interaction')
+    // The next connection knows them too, and what Google calls a token.
+    t.socket().error('x', `Token secret-of-interaction-1 expired, key ${KEY}, ${KEY.slice(0, 12)}`)
+    t.socket().drop(1008, `secret-of-interaction-1 ${KEY}`)
     t.google.interactions.clear()
     await t.google.quiet(100)
     t.google.refusals.push([403, `${KEY} and ${encodeURIComponent(token)}`])
