@@ -402,11 +402,26 @@ export interface AppSettings {
   voiceChatAutopilotSeen: boolean
   /** The providers the person agreed to send the sound of a conversation to. */
   voiceChatConsent: ProviderId[]
+  /** Several things at once, each a background task; off: the chat's one run at a time. */
+  voiceChatTasks: boolean
+  /** The tokens all tasks of one conversation may spend together; 0 no limit. */
+  voiceChatTaskTokens: number
 }
 
 /** What the two limits of a conversation may be chosen from, in minutes. */
 export const VOICE_CHAT_SILENCE_MINUTES = [1, 2, 3, 5, 10] as const
 export const VOICE_CHAT_MAX_MINUTES = [5, 10, 15, 30, 60] as const
+/**
+ * What the tasks' budget may be chosen from. A run of the app is 4 to 10 calls of a model, each
+ * with 8-11 thousand tokens of instructions and tools before a word of the chat: 40-100 thousand
+ * for something small, 200-300 thousand with a few pages or files read. A million is three big
+ * tasks or ten small ones - more than a conversation of half an hour asks for - and stops one that
+ * goes round in circles before it costs much.
+ */
+export const VOICE_CHAT_TASK_TOKENS = [
+  250_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 0,
+] as const
+export const VOICE_CHAT_TASK_TOKENS_STANDARD = 1_000_000
 /** The longest name of the assistant kept. */
 export const VOICE_CHAT_NAME_CHARS = 40
 
@@ -415,6 +430,12 @@ const minutesOf = (value: unknown, most: number, standard: number): number =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= most
     ? (value as number)
     : standard
+
+const taskTokensOf = (value: unknown): number =>
+  value === 0 ||
+  (Number.isInteger(value) && (value as number) >= 10_000 && (value as number) <= 100_000_000)
+    ? (value as number)
+    : VOICE_CHAT_TASK_TOKENS_STANDARD
 
 /** `settings.decisionRole`. */
 export type DecisionRole = { engine: 'provider'; model: RoleModel } | { engine: 'device' }
@@ -477,6 +498,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceChatAutopilot: true,
   voiceChatAutopilotSeen: false,
   voiceChatConsent: [],
+  voiceChatTasks: true,
+  voiceChatTaskTokens: VOICE_CHAT_TASK_TOKENS_STANDARD,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -793,6 +816,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
     voiceChatConsent: Array.isArray(value.voiceChatConsent)
       ? [...new Set(value.voiceChatConsent.filter(isProviderId))].slice(0, 40)
       : [],
+    voiceChatTasks: value.voiceChatTasks !== false,
+    voiceChatTaskTokens: taskTokensOf(value.voiceChatTaskTokens),
   }
 }
 

@@ -52,6 +52,7 @@ import {
   type LessonEvent,
   type MemoryEvent,
 } from '../memory/cards.ts'
+import type { TaskRuns } from '../agent/runs.ts'
 import type { Fact } from '../memory/facts.ts'
 import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
@@ -739,6 +740,8 @@ export const ChatScreen = ({
   offerTalk = false,
   onTalkOffered,
   onTalking,
+  taskRuns,
+  tasksGo = false,
   voice,
   voicePending,
   onVoiceSettings,
@@ -794,6 +797,9 @@ export const ChatScreen = ({
   onTalkOffered?: () => void
   /** A conversation holds the microphone. */
   onTalking?: (talking: boolean) => void
+  /** Where the runs of its background tasks are told, and whether one goes. */
+  taskRuns: TaskRuns
+  tasksGo?: boolean
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
   /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
@@ -1169,7 +1175,9 @@ export const ChatScreen = ({
   }
   // A conversation by voice: its code is loaded once it is switched on, so that the button is
   // there only when a tap can start it at once.
-  const loadTalk = talk?.on ? host.voiceConversation?.load : undefined
+  // Switched off, it stays for the list of what still goes on.
+  const talks = Boolean(talk && (talk.on || tasksGo))
+  const loadTalk = talks ? host.voiceConversation?.load : undefined
   const [Talk, setTalk] = useState<typeof Conversation>()
   useEffect(() => {
     let live = true
@@ -1196,7 +1204,7 @@ export const ChatScreen = ({
   const chatController = agent.agentController
   const chat = (
     <AgentChat
-      {...(talk?.on && talkVoice ? { voice: talkVoice } : {})}
+      {...(talks && talkVoice ? { voice: talkVoice } : {})}
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
@@ -1590,15 +1598,16 @@ export const ChatScreen = ({
   return (
     <>
       {chat}
-      {talk?.on && Talk && chatController && (
+      {talk && talks && Talk && chatController && (
         <Talk
           controller={chatController}
           run={tracked}
+          taskRuns={taskRuns}
           talk={talk}
           mode={agent.approvalMode}
           labels={labels}
           questions={agent.pendingQuestions.length + elicitations.length}
-          disabled={!agent.isReady || keeping}
+          disabled={!talk.on || !agent.isReady || keeping}
           covered={covered}
           offer={offerTalk}
           onOffered={talkOffered}

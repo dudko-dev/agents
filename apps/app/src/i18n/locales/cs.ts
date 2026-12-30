@@ -550,6 +550,14 @@ const cs: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „ano“ je třeba číslo',
   'talk.strictHint': 'Chcete-li akci povolit hlasem, řekněte „ano“ a číslo, které uslyšíte.',
+  'talk.tasks': 'Více věcí najednou',
+  'talk.tasksHint':
+    'Během rozhovoru pracují na pozadí až 3 úlohy. Každá se zeptá, než něco změní; můžete se zeptat, jak to jde, nebo ji zastavit. Vypnuto: jedna věc po druhé.',
+  'talk.taskTokens': 'Rozpočet tokenů úloh',
+  'talk.taskTokensHint':
+    'Pro všechny úlohy jednoho rozhovoru dohromady. Až se vyčerpá, budete dotázáni, zda pokračovat.',
+  'talk.tokens': '{tokens} tokenů',
+  'talk.tokensNone': 'Bez omezení',
   'talk.autopilot': 'Autopilot v rozhovorech',
   'talk.autopilotHint':
     'Akce běží bez dotazů, nevratné se předem ohlásí. Varování se zobrazí jednou.',
@@ -588,6 +596,10 @@ const cs: Catalog = {
   'talk.sayOnScreen': 'Odpovězte prosím na obrazovce.',
   'talk.sayQuestion': '{question} Možnosti jsou: {options}.',
   'talk.sayChoose': 'Vyberte prosím jednu z možností: {options}.',
+  'talk.sayBudget':
+    'Rozpočet tokenů úloh na pozadí je vyčerpán, proto skončily dříve. Pokračovat s novým?',
+  'talk.sayYes': 'Ano',
+  'talk.sayNo': 'Ne',
   'talk.stopPhrases': 'stop, zastav, zrušit, zruš to',
   'talk.askPhrases': 'ptej se mě, vypni autopilota',
   'set.title': 'Nastavení',

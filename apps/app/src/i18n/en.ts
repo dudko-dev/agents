@@ -562,6 +562,14 @@ export const en = {
   'talk.minutes': '{count} min',
   'talk.strict': 'A spoken yes needs a number too',
   'talk.strictHint': 'To allow an action by voice, you say yes and the number you hear.',
+  'talk.tasks': 'Several things at once',
+  'talk.tasksHint':
+    'Up to 3 tasks work in the background while you talk. Each asks before it changes something, and you can ask how it is going or stop it. Off: one thing at a time.',
+  'talk.taskTokens': 'Token budget of the tasks',
+  'talk.taskTokensHint':
+    'For all tasks of one conversation together. When it is used up, you are asked whether to go on.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'No limit',
   'talk.autopilot': 'Autopilot in conversations',
   'talk.autopilotHint':
     'Actions run without questions; ones that cannot be undone are announced first. A warning is shown once.',
@@ -600,6 +608,10 @@ export const en = {
   'talk.sayOnScreen': 'Please answer on the screen.',
   'talk.sayQuestion': '{question} The options are: {options}.',
   'talk.sayChoose': 'Please choose one of: {options}.',
+  'talk.sayBudget':
+    'The token budget of the background tasks is used up, so they ended early. Go on with a new one?',
+  'talk.sayYes': 'Yes',
+  'talk.sayNo': 'No',
   'talk.stopPhrases': 'stop, stop it, cancel, cancel it',
   'talk.askPhrases': 'ask me, ask me first, autopilot off, turn off autopilot',
 

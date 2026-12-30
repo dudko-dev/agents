@@ -557,6 +557,14 @@ const pl: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Do „tak” na głos potrzebna liczba',
   'talk.strictHint': 'Aby zezwolić na działanie głosem, powiedz „tak” i usłyszaną liczbę.',
+  'talk.tasks': 'Kilka rzeczy naraz',
+  'talk.tasksHint':
+    'Do 3 zadań działa w tle podczas rozmowy. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać. Wyłączone: jedna rzecz naraz.',
+  'talk.taskTokens': 'Budżet tokenów zadań',
+  'talk.taskTokensHint':
+    'Na wszystkie zadania jednej rozmowy razem. Gdy się wyczerpie, pojawi się pytanie, czy kontynuować.',
+  'talk.tokens': '{tokens} tokenów',
+  'talk.tokensNone': 'Bez limitu',
   'talk.autopilot': 'Autopilot w rozmowach',
   'talk.autopilotHint':
     'Działania są wykonywane bez pytań, a nieodwracalne najpierw zapowiadane. Ostrzeżenie pojawia się raz.',
@@ -597,6 +605,10 @@ const pl: Catalog = {
   'talk.sayOnScreen': 'Odpowiedz na ekranie.',
   'talk.sayQuestion': '{question} Możliwości: {options}.',
   'talk.sayChoose': 'Wybierz jedną z opcji: {options}.',
+  'talk.sayBudget':
+    'Budżet tokenów zadań w tle się wyczerpał, więc zakończyły się wcześniej. Kontynuować z nowym?',
+  'talk.sayYes': 'Tak',
+  'talk.sayNo': 'Nie',
   'talk.stopPhrases': 'stop, przestań, anuluj, przerwij',
   'talk.askPhrases': 'pytaj mnie, wyłącz autopilota, autopilot wyłącz',
   'set.title': 'Ustawienia',

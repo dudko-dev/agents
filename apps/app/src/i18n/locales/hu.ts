@@ -549,6 +549,14 @@ const hu: Catalog = {
   'talk.minutes': '{count} perc',
   'talk.strict': 'A kimondott igenhez szám is kell',
   'talk.strictHint': 'Művelet hanggal való engedélyezéséhez mondja: „igen”, és a hallott számot.',
+  'talk.tasks': 'Több dolog egyszerre',
+  'talk.tasksHint':
+    'Beszélgetés közben legfeljebb 3 feladat dolgozik a háttérben. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja. Kikapcsolva: egyszerre egy dolog.',
+  'talk.taskTokens': 'A feladatok tokenkerete',
+  'talk.taskTokensHint':
+    'Egy beszélgetés összes feladatára együtt. Ha elfogyott, megkérdezzük, folytassuk-e.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Nincs korlát',
   'talk.autopilot': 'Robotpilóta a beszélgetésekben',
   'talk.autopilotHint':
     'A műveletek kérdés nélkül futnak; a visszavonhatatlanokat előre bejelenti. Egyszer figyelmeztetés jelenik meg.',
@@ -590,6 +598,10 @@ const hu: Catalog = {
   'talk.sayOnScreen': 'Kérem, a képernyőn válaszoljon.',
   'talk.sayQuestion': '{question} A lehetőségek: {options}.',
   'talk.sayChoose': 'Válasszon ezek közül: {options}.',
+  'talk.sayBudget':
+    'A háttérfeladatok tokenkerete elfogyott, ezért korábban befejeződtek. Folytassam egy újjal?',
+  'talk.sayYes': 'Igen',
+  'talk.sayNo': 'Nem',
   'talk.stopPhrases': 'stop, állj, mégse, vesd el',
   'talk.askPhrases': 'kérdezz meg, robotpilóta ki, kapcsold ki a robotpilótát',
   'set.title': 'Beállítások',

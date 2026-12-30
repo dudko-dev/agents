@@ -557,6 +557,14 @@ const ca: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Un «sí» parlat també necessita un número',
   'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
+  'talk.tasks': 'Diverses coses alhora',
+  'talk.tasksHint':
+    'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',
+  'talk.taskTokens': 'Pressupost de tokens de les tasques',
+  'talk.taskTokensHint':
+    'Per a totes les tasques d’una conversa juntes. Quan s’esgota, se us pregunta si cal continuar.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Sense límit',
   'talk.autopilot': 'Pilot automàtic a les converses',
   'talk.autopilotHint':
     'Les accions s’executen sense preguntes; les irreversibles s’anuncien abans. Es mostra un avís una vegada.',
@@ -594,6 +602,10 @@ const ca: Catalog = {
   'talk.sayOnScreen': 'Responeu a la pantalla, si us plau.',
   'talk.sayQuestion': '{question} Les opcions són: {options}.',
   'talk.sayChoose': 'Trieu-ne una: {options}.',
+  'talk.sayBudget':
+    'El pressupost de tokens de les tasques en segon pla s’ha esgotat i han acabat abans d’hora. Voleu continuar amb un de nou?',
+  'talk.sayYes': 'Sí',
+  'talk.sayNo': 'No',
   'talk.stopPhrases': 'para, atura, cancel·la, cancel·lar',
   'talk.askPhrases': 'pregunteu-m’ho, pregunta-m’ho, desactiva el pilot automàtic',
   'set.title': 'Configuració',

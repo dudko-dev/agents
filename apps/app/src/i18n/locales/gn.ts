@@ -540,6 +540,14 @@ const gn: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Peteĩ “héẽ” ñe’ẽme oikotevẽ avei peteĩ papapy',
   'talk.strictHint': 'Emoneĩ hag̃ua tembiapo ne ñe’ẽme, ere “héẽ” ha papapy rehendúva.',
+  'talk.tasks': 'Heta mbaʼe oñondive',
+  'talk.tasksHint':
+    '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',
+  'talk.taskTokens': 'Token presupuesto tembiapo peg̃uarã',
+  'talk.taskTokensHint':
+    'Opaite tembiapo peteĩ ñemongeta pegua oñondive. Opávo, oñeporandúta ndéve oñemotenondépa.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Límite ỹre',
   'talk.autopilot': 'Piloto automático ñemongetápe',
   'talk.autopilotHint':
     'Tembiapo ojapo porandu’ỹre; ndaikatúiva ojevy oñemombe’u raẽ. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
@@ -577,6 +585,10 @@ const gn: Catalog = {
   'talk.sayOnScreen': 'Embohovái mba’erechahápe, ikatúramo.',
   'talk.sayQuestion': '{question} Ikatúva: {options}.',
   'talk.sayChoose': 'Eiporavo peteĩ: {options}.',
+  'talk.sayBudget':
+    'Opáma token presupuesto tembiapo tapykuegua peg̃uarã, upévare opa voi. Amotenondépa peteĩ pyahúre?',
+  'talk.sayYes': 'Héẽ',
+  'talk.sayNo': 'Nahániri',
   'talk.stopPhrases': 'epyta, ejoko, anive, eheja',
   'talk.askPhrases': 'eporandu chéve, embogue piloto automático',
   'set.title': 'Ñemboheko',

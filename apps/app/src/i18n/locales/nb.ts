@@ -542,6 +542,14 @@ const nb: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Et muntlig ja trenger også et tall',
   'talk.strictHint': 'For å tillate en handling med stemmen sier du «ja» og tallet du hører.',
+  'talk.tasks': 'Flere ting på én gang',
+  'talk.tasksHint':
+    'Opptil 3 oppgaver arbeider i bakgrunnen mens du snakker. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den. Av: én ting om gangen.',
+  'talk.taskTokens': 'Tokenbudsjett for oppgavene',
+  'talk.taskTokensHint':
+    'For alle oppgavene i en samtale til sammen. Når det er brukt opp, blir du spurt om det skal fortsette.',
+  'talk.tokens': '{tokens} tokener',
+  'talk.tokensNone': 'Ingen grense',
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kjøres uten spørsmål; de som ikke kan angres, varsles først. En advarsel vises én gang.',
@@ -581,6 +589,10 @@ const nb: Catalog = {
   'talk.sayOnScreen': 'Svar på skjermen, takk.',
   'talk.sayQuestion': '{question} Alternativene er: {options}.',
   'talk.sayChoose': 'Velg ett av: {options}.',
+  'talk.sayBudget':
+    'Tokenbudsjettet for bakgrunnsoppgavene er brukt opp, så de ble avsluttet før tiden. Skal jeg fortsette med et nytt?',
+  'talk.sayYes': 'Ja',
+  'talk.sayNo': 'Nei',
   'talk.stopPhrases': 'stopp, slutt, avbryt, avbryt det',
   'talk.askPhrases': 'spør meg, slå av autopiloten, autopilot av',
   'set.title': 'Innstillinger',

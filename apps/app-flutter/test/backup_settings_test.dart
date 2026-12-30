@@ -197,6 +197,8 @@ const Map<String, String> _notCarried = {
   'voiceChatAutopilot': 'what runs without questions in one',
   'voiceChatAutopilotSeen': 'its warning was seen there',
   'voiceChatConsent': 'who was agreed to get its sound',
+  'voiceChatTasks': 'whether one does several things at once',
+  'voiceChatTaskTokens': 'what those may spend',
 };
 
 /// The fields of the web app's `agentPrefs`.

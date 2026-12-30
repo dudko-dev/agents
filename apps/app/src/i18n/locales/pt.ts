@@ -558,6 +558,14 @@ const pt: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Um «sim» falado precisa também de um número',
   'talk.strictHint': 'Para permitir uma ação por voz, diga «sim» e o número que ouvir.',
+  'talk.tasks': 'Várias coisas ao mesmo tempo',
+  'talk.tasksHint':
+    'Até 3 tarefas trabalham em segundo plano enquanto fala. Cada uma pergunta antes de alterar algo, e pode perguntar como está a correr ou pará-la. Desativado: uma coisa de cada vez.',
+  'talk.taskTokens': 'Orçamento de tokens das tarefas',
+  'talk.taskTokensHint':
+    'Para todas as tarefas de uma conversa em conjunto. Quando se esgota, é-lhe perguntado se é para continuar.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Sem limite',
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
     'As ações correm sem perguntas; as irreversíveis são anunciadas antes. É mostrado um aviso uma vez.',
@@ -598,6 +606,10 @@ const pt: Catalog = {
   'talk.sayOnScreen': 'Responda no ecrã, por favor.',
   'talk.sayQuestion': '{question} As opções são: {options}.',
   'talk.sayChoose': 'Escolha uma destas: {options}.',
+  'talk.sayBudget':
+    'O orçamento de tokens das tarefas em segundo plano esgotou-se e elas terminaram mais cedo. Continuar com um novo?',
+  'talk.sayYes': 'Sim',
+  'talk.sayNo': 'Não',
   'talk.stopPhrases': 'para, pare, cancela, cancelar',
   'talk.askPhrases': 'pergunta-me, desativa o piloto automático',
   'set.title': 'Definições',

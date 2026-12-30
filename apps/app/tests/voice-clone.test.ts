@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createAppRuns } from '../src/agent/runs.ts'
 import { describe, test } from 'node:test'
 import type { SpeakText, SpeechPlayback } from '@dudko.dev/agent-web-react'
 import { VoiceServerUnreached, isServerUnreached, withReadFallback } from '../src/agent/voice.ts'
@@ -53,6 +54,7 @@ const formOf = (init?: RequestInit) => init?.body as FormData
 /** A tool result's call: `make_voice`'s execute, with the deps given. */
 const makeVoice = (deps: Partial<VoiceToolDeps> & Pick<VoiceToolDeps, 'clips'>) => {
   const tools = createVoiceTools({
+    chatOf: createAppRuns().chatOf,
     read: async () => undefined,
     server: async () => ({ id: 'main', credential: { baseUrl: BASE } }),
     api: () => 'vllm',
@@ -102,6 +104,37 @@ describe("make_voice: only the person's own recording of this chat, at their req
     assert.equal(added[0].cloned, true)
     assert.equal(added[0].kept, false)
     assert.deepEqual(madeVoiceOf(out), out)
+  })
+  test('guard: a background task has the recordings of its own chat, and of no other', async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
+    const runs = createAppRuns()
+    const start = (runId: string, sessionId: string) =>
+      runs.observe({ type: 'run.start', goal: 'x', runId } as never, { runId, sessionId }, () => [])
+    start('one', 'chat-1')
+    start('two', 'chat-2')
+    let made = 0
+    const tools = createVoiceTools({
+      chatOf: runs.chatOf,
+      clips,
+      read,
+      server: async () => ({ id: 'main', credential: { baseUrl: BASE } }),
+      api: () => 'vllm',
+      voices: () => [],
+      add: () => {},
+      create: async () => void made++,
+    }) as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>
+    // A task runs in a session of its own.
+    const call = (runId: string) =>
+      tools[MAKE_VOICE_TOOL].execute(
+        { path: '/attachments/voice-1.webm', name: 'Me' },
+        { toolCallId: 't', messages: [], agentRun: { runId, sessionId: `task-${runId}` } },
+      )
+    await assert.rejects(call('two'), /only a voice message or an audio file the user/)
+    await assert.rejects(call('unknown'), /only a voice message or an audio file the user/)
+    assert.equal(made, 0)
+    await call('one')
+    assert.equal(made, 1)
   })
   test("anything else is refused before anything is sent: a tool's file, another chat's, a changed one", async () => {
     const clips = new PersonClips()

@@ -19,6 +19,10 @@ const on = <T extends boolean>(stored: T, chosen: T): T => (chosen === true ? ch
 /** A number of which the lower is the stricter. */
 const lower = <T extends number>(stored: T, chosen: T): T => (chosen < stored ? chosen : stored)
 
+/** A budget: the lower is the stricter, and 0 is none at all. */
+const budget: Tighten<number> = (stored, chosen) =>
+  chosen > 0 && (stored === 0 || chosen < stored) ? chosen : stored
+
 /** A list of what is agreed to: the fewer, the stricter. */
 const fewer = <T>(stored: T[], chosen: T[]): T[] => {
   const kept = stored.filter((one) => chosen.includes(one))
@@ -143,6 +147,9 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   voiceChatAutopilot: off,
   voiceChatAutopilotSeen: off,
   voiceChatConsent: fewer,
+  // Several runs at once spend more than one.
+  voiceChatTasks: off,
+  voiceChatTaskTokens: budget,
   // More switched off is stricter.
   skillsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

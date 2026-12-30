@@ -543,6 +543,14 @@ const fi: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Puhuttu kyllä vaatii myös luvun',
   'talk.strictHint': 'Salli toiminto äänellä sanomalla ”kyllä” ja kuulemasi luku.',
+  'talk.tasks': 'Useita asioita yhtä aikaa',
+  'talk.tasksHint':
+    'Enintään 3 tehtävää toimii taustalla, kun puhut. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen. Pois: yksi asia kerrallaan.',
+  'talk.taskTokens': 'Tehtävien tokenibudjetti',
+  'talk.taskTokensHint':
+    'Yhden keskustelun kaikille tehtäville yhteensä. Kun se on käytetty, sinulta kysytään, jatketaanko.',
+  'talk.tokens': '{tokens} tokenia',
+  'talk.tokensNone': 'Ei rajaa',
   'talk.autopilot': 'Autopilotti keskusteluissa',
   'talk.autopilotHint':
     'Toiminnot tehdään kysymättä; peruuttamattomat ilmoitetaan ensin. Varoitus näytetään kerran.',
@@ -582,6 +590,10 @@ const fi: Catalog = {
   'talk.sayOnScreen': 'Vastaa näytöllä.',
   'talk.sayQuestion': '{question} Vaihtoehdot ovat: {options}.',
   'talk.sayChoose': 'Valitse jokin näistä: {options}.',
+  'talk.sayBudget':
+    'Taustatehtävien tokenibudjetti on käytetty, joten ne päättyivät ennen aikojaan. Jatketaanko uudella?',
+  'talk.sayYes': 'Kyllä',
+  'talk.sayNo': 'Ei',
   'talk.stopPhrases': 'seis, lopeta, peruuta, keskeytä',
   'talk.askPhrases': 'kysy minulta, autopilotti pois',
   'set.title': 'Asetukset',

@@ -27,6 +27,7 @@ import {
   restartKept,
   watchKeeping,
 } from '../state/other-tabs.ts'
+import { voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
@@ -226,6 +227,7 @@ export default function ChatRoute(props: {
     buildOne,
     overhead,
     runs,
+    taskRuns,
     helpers,
     siteNotSaved,
     dismissSiteNotSaved,
@@ -273,7 +275,12 @@ export default function ChatRoute(props: {
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
   // A conversation by voice is work going on, as a run is: no update loads the page under it.
   const [talking, setTalking] = useState(false)
-  useEffect(() => onRunning(agent.isRunning || talking), [agent.isRunning, talking, onRunning])
+  // Nor under what it started in the background, which goes on without it.
+  const working = useSyncExternalStore(watchVoiceTasks, voiceTasksGo)
+  useEffect(
+    () => onRunning(agent.isRunning || talking || working),
+    [agent.isRunning, talking, working, onRunning],
+  )
   useEffect(() => () => onRunning(false), [onRunning])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
@@ -537,6 +544,8 @@ export default function ChatRoute(props: {
         offerTalk={props.offerTalk}
         onTalkOffered={props.onTalkOffered}
         onTalking={setTalking}
+        taskRuns={taskRuns}
+        tasksGo={working}
         voice={props.voice}
         voicePending={props.voicePending}
         onVoiceSettings={props.onVoiceSettings}

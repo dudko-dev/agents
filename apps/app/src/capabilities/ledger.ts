@@ -5,6 +5,10 @@
  * `user.question-asked` for the option's words). Nothing the model writes reaches it - a step's
  * text that says "you chose X" is not a choice. A helper's events (wrapped in `subagent.event`)
  * are not the run's. The policy (`policy.ts`) reads it.
+ *
+ * A background task's goal and messages are NOT the person's words: they quote other tasks and the
+ * exchange before, where a page may have been read out. Its ledger is given those words (`said`)
+ * and reads none from the events.
  */
 
 interface AskedOption {
@@ -36,7 +40,7 @@ export interface RunLedger {
   choices: () => readonly string[]
 }
 
-export const createRunLedger = (): RunLedger => {
+export const createRunLedger = (said?: () => readonly string[]): RunLedger => {
   let goal = ''
   let later: string[] = []
   let asked = new Map<string, AskedOption[]>()
@@ -70,8 +74,8 @@ export const createRunLedger = (): RunLedger => {
         }
       }
     },
-    goal: () => goal,
-    said: () => (goal ? [goal, ...later] : later),
+    goal: () => (said ? (said()[0] ?? '') : goal),
+    said: () => said?.() ?? (goal ? [goal, ...later] : later),
     choices: () => picked,
   }
 }

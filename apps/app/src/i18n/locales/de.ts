@@ -560,6 +560,14 @@ const de: Catalog = {
   'talk.strict': 'Ein gesprochenes Ja braucht auch eine Zahl',
   'talk.strictHint':
     'Um eine Aktion per Stimme zu erlauben, sagen Sie „ja“ und die Zahl, die Sie hören.',
+  'talk.tasks': 'Mehreres gleichzeitig',
+  'talk.tasksHint':
+    'Bis zu 3 Aufgaben arbeiten im Hintergrund, während Sie sprechen. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen. Aus: eines nach dem anderen.',
+  'talk.taskTokens': 'Token-Budget der Aufgaben',
+  'talk.taskTokensHint':
+    'Für alle Aufgaben eines Gesprächs zusammen. Ist es aufgebraucht, werden Sie gefragt, ob es weitergehen soll.',
+  'talk.tokens': '{tokens} Tokens',
+  'talk.tokensNone': 'Keine Grenze',
   'talk.autopilot': 'Autopilot in Gesprächen',
   'talk.autopilotHint':
     'Aktionen laufen ohne Rückfragen; unumkehrbare werden vorher angesagt. Ein Hinweis erscheint einmal.',
@@ -601,6 +609,10 @@ const de: Catalog = {
   'talk.sayOnScreen': 'Bitte antworten Sie auf dem Bildschirm.',
   'talk.sayQuestion': '{question} Zur Wahl stehen: {options}.',
   'talk.sayChoose': 'Bitte wählen Sie: {options}.',
+  'talk.sayBudget':
+    'Das Token-Budget der Hintergrundaufgaben ist aufgebraucht, deshalb endeten sie vorzeitig. Mit einem neuen weitermachen?',
+  'talk.sayYes': 'Ja',
+  'talk.sayNo': 'Nein',
   'talk.stopPhrases': 'stopp, halt, abbrechen, brich ab',
   'talk.askPhrases': 'frag mich, autopilot aus, autopilot ausschalten',
   'set.title': 'Einstellungen',

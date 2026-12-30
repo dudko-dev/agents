@@ -539,6 +539,14 @@ const da: Catalog = {
   'talk.strict': 'Et mundtligt ja kræver også et tal',
   'talk.strictHint':
     'For at tillade en handling med stemmen skal du sige „ja“ og tallet, du hører.',
+  'talk.tasks': 'Flere ting på én gang',
+  'talk.tasksHint':
+    'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',
+  'talk.taskTokens': 'Token-budget for opgaverne',
+  'talk.taskTokensHint':
+    'For alle opgaver i en samtale tilsammen. Når det er brugt op, bliver du spurgt, om der skal fortsættes.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Ingen grænse',
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kører uden spørgsmål; uigenkaldelige annonceres først. En advarsel vises én gang.',
@@ -578,6 +586,10 @@ const da: Catalog = {
   'talk.sayOnScreen': 'Svar venligst på skærmen.',
   'talk.sayQuestion': '{question} Mulighederne er: {options}.',
   'talk.sayChoose': 'Vælg en af: {options}.',
+  'talk.sayBudget':
+    'Token-budgettet for baggrundsopgaverne er brugt op, så de sluttede før tid. Skal jeg fortsætte med et nyt?',
+  'talk.sayYes': 'Ja',
+  'talk.sayNo': 'Nej',
   'talk.stopPhrases': 'stop, hold op, annuller, afbryd',
   'talk.askPhrases': 'spørg mig, slå autopiloten fra, autopilot fra',
   'set.title': 'Indstillinger',

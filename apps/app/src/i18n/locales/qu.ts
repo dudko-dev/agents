@@ -554,6 +554,14 @@ const qu: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Rimasqa “arí” nisqaqa yupaytapas munan',
   'talk.strictHint': 'Kunkaykiwan ruwayta saqillanaykipaq, “arí” nispa uyarisqayki yupayta niy.',
+  'talk.tasks': 'Achka ruwaykuna kuska',
+  'talk.tasksHint':
+    '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',
+  'talk.taskTokens': 'Ruwaykunapa token qullqin',
+  'talk.taskTokensHint':
+    'Huk rimanakuypa tukuy ruwayninkunapaq kuska. Tukukuptinqa tapusunki qatinachu manachu.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Mana saywayuq',
   'talk.autopilot': 'Rimanakuypi piloto automático',
   'talk.autopilotHint':
     'Ruwaykunaqa mana tapuspa purin; mana kutichiy atiqkunaqa ñawpaqta willakun. Huk kutilla yuyampay rikurin.',
@@ -592,6 +600,10 @@ const qu: Catalog = {
   'talk.sayOnScreen': 'Ama hina kaspa pantallapi kutichiy.',
   'talk.sayQuestion': '{question} Akllanakuna: {options}.',
   'talk.sayChoose': 'Hukta akllay: {options}.',
+  'talk.sayBudget':
+    'Qhipapi ruwaykunapa token qullqin tukurqunña, chayrayku ñawpaqraq tukurqanku. Musuqwanchu qatisaq?',
+  'talk.sayYes': 'Arí',
+  'talk.sayNo': 'Manam',
   'talk.stopPhrases': 'sayay, sayachiy, saqiy, ama',
   'talk.askPhrases': 'tapuway, piloto automático wichqay',
   'set.title': 'Kamachinakuna',

@@ -549,6 +549,14 @@ const nl: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
   'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.tasks': 'Meerdere dingen tegelijk',
+  'talk.tasksHint':
+    'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',
+  'talk.taskTokens': 'Tokenbudget van de taken',
+  'talk.taskTokensHint':
+    'Voor alle taken van een gesprek samen. Als het op is, wordt u gevraagd of het verder moet.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Geen limiet',
   'talk.autopilot': 'Automatische piloot in gesprekken',
   'talk.autopilotHint':
     'Acties lopen zonder vragen; onomkeerbare worden eerst aangekondigd. Eenmaal verschijnt een waarschuwing.',
@@ -591,6 +599,10 @@ const nl: Catalog = {
   'talk.sayOnScreen': 'Antwoord op het scherm, alstublieft.',
   'talk.sayQuestion': '{question} De keuzes zijn: {options}.',
   'talk.sayChoose': 'Kies een van deze: {options}.',
+  'talk.sayBudget':
+    'Het tokenbudget van de achtergrondtaken is op, dus ze zijn eerder gestopt. Doorgaan met een nieuw budget?',
+  'talk.sayYes': 'Ja',
+  'talk.sayNo': 'Nee',
   'talk.stopPhrases': 'stop, hou op, annuleer, annuleren',
   'talk.askPhrases': 'vraag het me, automatische piloot uit',
   'set.title': 'Instellingen',

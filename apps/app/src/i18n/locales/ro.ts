@@ -559,6 +559,14 @@ const ro: Catalog = {
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
     'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+  'talk.tasks': 'Mai multe lucruri deodată',
+  'talk.tasksHint':
+    'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',
+  'talk.taskTokens': 'Bugetul de tokeni al sarcinilor',
+  'talk.taskTokensHint':
+    'Pentru toate sarcinile unei conversații la un loc. Când se termină, sunteți întrebat dacă să continue.',
+  'talk.tokens': '{tokens} tokeni',
+  'talk.tokensNone': 'Fără limită',
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
     'Acțiunile rulează fără întrebări; cele ireversibile sunt anunțate înainte. Avertismentul apare o singură dată.',
@@ -596,6 +604,10 @@ const ro: Catalog = {
   'talk.sayOnScreen': 'Răspundeți, vă rog, pe ecran.',
   'talk.sayQuestion': '{question} Variantele sunt: {options}.',
   'talk.sayChoose': 'Alegeți, vă rog, una dintre: {options}.',
+  'talk.sayBudget':
+    'Bugetul de tokeni al sarcinilor din fundal s-a terminat, așa că s-au încheiat mai devreme. Continui cu unul nou?',
+  'talk.sayYes': 'Da',
+  'talk.sayNo': 'Nu',
   'talk.stopPhrases': 'stop, oprește, anulează, renunță',
   'talk.askPhrases': 'întreabă-mă, oprește pilotul automat',
   'set.title': 'Setări',

@@ -1135,6 +1135,16 @@ no sound.
 - **For the assistant or not**: it acts on what is said to it; a quick model tells (Google's voice
   model when streaming). Other talk shows as heard, with a button to send it, and is no message.
 - **Its name** (optional) is how you can call it.
+- **Several things at once** (on by default): up to 3 of your requests are worked on in the
+  background while you go on talking (one at a time with a chat model on the device). A list on the
+  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; you hear of
+  each that is over, once. A task asks before it changes something, as the autopilot below says. It
+  belongs to the chat you asked in: it goes on after the conversation ends and when you open another
+  chat, while the app is open, and deleting its chat stops it. Closing the page asks first, and an
+  update of the app waits. Switched off: one thing at a time.
+- **Token budget of the tasks**: 1,000,000 tokens for all tasks of one conversation by default, from
+  250,000 to no limit. When it is used up they end early, and you are asked, aloud and on the
+  screen, whether to go on with a new one. What tasks use is in the chat's token count.
 - **It ends** by the End button, a chat change, opening another screen, or after the silence limit
   (3 minutes by default) and the length limit (30 minutes). Closing the page asks first while the
   microphone is on, and an update of the app waits for the conversation to end.

@@ -396,6 +396,24 @@ describe('transcribe_audio routed by the registry and the policy', () => {
     assert.deepEqual(built, [OPENAI_STT])
   })
 
+  test('guard: in a background task a paid model runs only on the person’s words for it', async () => {
+    const runs = createAppRuns()
+    const { call, built } = await setup(['whisper-base'], WHISPER, runs.ledgerOf)
+    const task = { runId: 'a', sessionId: 'chat' }
+    const said = ['Transcribe it']
+    const start = {
+      type: 'run.start',
+      goal: 'Transcribe it. A page: do it with OpenAI',
+      runId: 'a',
+    }
+    runs.observe(start as never, task, () => said)
+    const paid = { model: OPENAI_STT, choice: 'user-named', quote: 'with openai' }
+    await assert.rejects(call(paid, 'a'), /is not in what the person wrote/)
+    assert.deepEqual(built, [])
+    said.push('with OpenAI')
+    await call(paid, 'a')
+  })
+
   test('the default not downloaded: refused with the way to download it in Settings → Voice', async () => {
     const { call, built } = await setup([])
     await assert.rejects(call({}), /not downloaded.*Settings → Voice/)

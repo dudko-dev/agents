@@ -124,6 +124,9 @@ describe('which permission is the stricter', () => {
       voiceChatAutopilot: [true, false],
       voiceChatAutopilotSeen: [true, false],
       voiceChatConsent: [['google', 'openai'], ['google'], []],
+      voiceChatTasks: [true, false],
+      // 0 is no budget at all.
+      voiceChatTaskTokens: [0, 1_000_000, 250_000],
     }
     // The fields of several limits have their own tests below.
     const rules = Object.entries(STRICTER).filter(

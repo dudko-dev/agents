@@ -562,6 +562,14 @@ const fr: Catalog = {
   'talk.strict': 'Un « oui » parlé demande aussi un nombre',
   'talk.strictHint':
     'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
+  'talk.tasks': 'Plusieurs choses à la fois',
+  'talk.tasksHint':
+    'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',
+  'talk.taskTokens': 'Budget de jetons des tâches',
+  'talk.taskTokensHint':
+    'Pour toutes les tâches d’une conversation. Une fois épuisé, on vous demande s’il faut continuer.',
+  'talk.tokens': '{tokens} jetons',
+  'talk.tokensNone': 'Sans limite',
   'talk.autopilot': 'Pilote automatique en conversation',
   'talk.autopilotHint':
     'Les actions s’exécutent sans questions ; les irréversibles sont annoncées avant. Un avertissement s’affiche une fois.',
@@ -603,6 +611,10 @@ const fr: Catalog = {
   'talk.sayOnScreen': 'Répondez à l’écran, s’il vous plaît.',
   'talk.sayQuestion': '{question} Les choix sont : {options}.',
   'talk.sayChoose': 'Choisissez l’une de ces réponses : {options}.',
+  'talk.sayBudget':
+    'Le budget de jetons des tâches en arrière-plan est épuisé : elles se sont arrêtées plus tôt. Continuer avec un nouveau ?',
+  'talk.sayYes': 'Oui',
+  'talk.sayNo': 'Non',
   'talk.stopPhrases': 'stop, arrête, annule, annuler',
   'talk.askPhrases': 'demande-moi, désactive le pilote automatique',
   'set.title': 'Réglages',
