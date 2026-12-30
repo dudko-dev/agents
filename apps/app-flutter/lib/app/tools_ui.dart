@@ -319,12 +319,20 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
           Padding(
             key: ValueKey('site-$site'),
             padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
+            // The button goes under a name it would squeeze (a narrow screen, large text), and a
+            // name longer than the line breaks after a dot, never inside a part.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
               children: [
-                Expanded(
-                  child: Text(site, textDirection: TextDirection.ltr, style: bodyText(look)),
+                Text(
+                  site.replaceAll('.', '.\u200b'),
+                  semanticsLabel: site,
+                  textDirection: TextDirection.ltr,
+                  style: bodyText(look),
                 ),
-                const SizedBox(width: 12),
                 AppButton(
                   key: ValueKey('site-remove-$site'),
                   small: true,

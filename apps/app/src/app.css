@@ -1859,15 +1859,20 @@ button.inuse__head {
 }
 .sites__row {
   display: flex;
+  /* The button goes under a name it would squeeze (a narrow screen, large text). */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   min-height: 56px;
   border-top: 1px solid var(--c-border);
 }
 .sites__host {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.sites__row .btn {
+  margin-inline-start: auto;
 }
 .sites__input {
   flex: 1;

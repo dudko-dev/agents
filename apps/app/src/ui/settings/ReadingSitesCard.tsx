@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type RefObject } from 'react'
+import { Fragment, useId, useState, type FormEvent, type RefObject } from 'react'
 import {
   addSite,
   DEFAULT_EGRESS_ALLOW,
@@ -18,6 +18,19 @@ const SAID: Record<SiteRefusal | 'last', MessageKey> = {
   full: 'set.hostsFull',
   last: 'set.hostLast',
 }
+
+/** A host's name with a place to break after each dot, so that a name is never cut inside a part. */
+const breakable = (host: string) =>
+  host.split('.').map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && (
+        <>
+          .<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ))
 
 /**
  * Settings → Tools: reading sites (`agent/egress.ts`) - the switch, the choice between the listed
@@ -99,7 +112,7 @@ export const ReadingSitesCard = ({
                 {sites.map((site, at) => (
                   <li key={`${at} ${site}`} className="sites__row">
                     <span className="sites__host" dir="ltr">
-                      {site}
+                      {breakable(site)}
                     </span>
                     <button
                       type="button"
