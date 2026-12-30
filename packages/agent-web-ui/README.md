@@ -116,7 +116,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -429,8 +429,9 @@ attribute are this controller.
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
 speaks, the agent answers aloud, the person may speak over it, and it listens again. It draws
 nothing and imports nothing. How it hears and speaks is a transport: `createChainedTransport`, with
-your own speech-to-text, answer, text-to-speech and voice activity detector, or
-[`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's.
+your own speech-to-text, answer, text-to-speech and voice activity detector,
+[`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's, or
+[`createOpenAIRealtimeTransport`](#the-openai-realtime-transport), with one of OpenAI's.
 
 ```ts
 import {
@@ -663,6 +664,94 @@ is dropped from the model's memory. When the conversation cannot be continued th
 phone call for example: the microphone is never shown as open while nothing is heard.
 
 It has been tried in Chromium; Safari, iOS and Firefox are untested.
+
+### The OpenAI Realtime transport
+
+`createOpenAIRealtimeTransport` holds the conversation with one of OpenAI's Realtime models, which
+hears, thinks and speaks itself. The page connects straight to OpenAI over a WebSocket.
+
+```ts
+import {
+  createOpenAIRealtimeTransport,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createOpenAIRealtimeTransport({
+    credentials: async () => ({ apiKey: await readKey() }), // or { token }
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: [
+      {
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: { type: 'object', properties: { title: { type: 'string' } } },
+      },
+    ],
+  }),
+  onEvent: (event) => {
+    if (event.type === 'function-call')
+      void runTask(event).then((result) => voice.sendFunctionResult(event.id, result))
+  },
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }` or `{ token }`. Called for every connection: the first and each reconnection |
+| `lang` | - | the language of the conversation (`ru-RU`): what the transcription listens for |
+| `model` | built in | the Realtime model, `gpt-realtime-2.1` when you name none |
+| `voice` | `marin` | one of OpenAI's voices |
+| `instructions` | - | the system instruction. Name the language the model should speak |
+| `functions` | none | what the model may ask you to run (below). `parameters` is a JSON Schema |
+| `reasoningEffort` | `low` | `minimal`, `low`, `medium`, `high`, `xhigh`. More of it makes the person wait longer |
+| `turnDetection` | by silence | when a turn begins and ends: `{ threshold, silenceMs, prefixMs }`, or `{ type: 'semantic_vad', eagerness }` to judge by what was said |
+| `transcriptionModel` | `gpt-transcribe` | what writes down the person's words. `gpt-live-transcribe` and `gpt-realtime-whisper` are refused: they work without turn detection |
+| `noiseReduction` | none | `near_field` for a headset, `far_field` for a laptop's microphone |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it the model reads them |
+| `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `workletUrl` | a `blob:` URL | where your page serves `OPENAI_REALTIME_CAPTURE_WORKLET` (below) |
+| `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
+
+**Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+page to OpenAI, with the key you give and under OpenAI's terms for that key: tell the person. The
+transport asks for the key when it connects, does not store it, and keeps it out of every event and
+error. A browser can only send it as a subprotocol of the socket, though, so anybody who can open
+the developer tools of the page can read it. Give the person's own key, never yours. To pay for
+your visitors, make a short-lived client secret on your server for each call of `credentials`
+(`POST https://api.openai.com/v1/realtime/client_secrets`) and return `{ token }`.
+
+**A Content-Security-Policy** needs `connect-src wss://api.openai.com` and `script-src blob:` for
+the audio worklet. Without `blob:`, serve the text of `OPENAI_REALTIME_CAPTURE_WORKLET` as a script
+of your own and give its address in `workletUrl`.
+
+**Functions.** The conversation goes on while a function runs. `scheduling` says what happens with
+the result: `WHEN_IDLE` (the default) has the model tell it in the next pause, `INTERRUPT` at once,
+`SILENT` keeps it for the next question. It may be a function of the result. With the `behavior`
+`BLOCKING` the answer waits for the result; when the person goes on without it, the session sends
+`function-call-cancelled` and a result that comes later is not sent. What the model calls while the
+person is speaking waits for their words: they may take the request back. The model decides to call
+a function by itself: ask for approval in your code before anything that matters.
+
+**Approvals.** Only `requestApproval` decides. OpenAI's automatic answers are off: the model is
+asked to answer only words the session released to it. The reply to a question for approval is not
+released. It is deleted from the model's memory, and the model is asked nothing until it is. The
+model reads the question outside the conversation, and nothing of it is heard before the whole
+transcript is the same as your text; a wrong reading is tried again, three times in all, and after
+that it is a "no" (`not-spoken`). For questions with numbers give `synthesize`: the transcript may
+have "twelve" for "12".
+
+**Long conversations.** OpenAI ends a session after 60 minutes, and a session cannot be continued
+on another connection. The transport makes a new one, in a pause when it can, and also when the
+connection is lost, and tells the model the conversation so far as text: about the last 60,000
+characters of it. What the person was saying at that moment is sent again, up to a minute of it, and
+a function called while they spoke waits until it was heard. `reconnecting` is `true` meanwhile.
+After several failed attempts the session ends with `error`. So it does when the browser or the
+system stops the sound for more than 5 seconds.
+
+This transport is written from OpenAI's documentation and tested against a stand-in of its server.
+It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.
 
 ### Approvals by voice
 
@@ -1213,8 +1302,9 @@ Six parts of this package are security boundaries.
   [Markdown](#markdown).
 - **Approvals by voice** (`./voice-session`): which spoken "yes" is accepted - see
   [Approvals by voice](#approvals-by-voice).
-- **The key of the Gemini Live transport** (`./voice-session`): in no event, error or log line - see
-  [The Gemini Live transport](#the-gemini-live-transport).
+- **The key of a realtime transport** (`./voice-session`): in no event, error or log line - see
+  [The Gemini Live transport](#the-gemini-live-transport) and
+  [The OpenAI Realtime transport](#the-openai-realtime-transport).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page

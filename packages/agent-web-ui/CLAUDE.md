@@ -280,10 +280,21 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   socket; the credential, below), `gemini-live-audio.ts` (`createGeminiLiveAudio`: the microphone
   through a worklet at 16 kHz, the voice at 24 kHz; a seam), `gemini-live-reader.ts` (a text read
   on a connection of its own, its transcript held to the text), `gemini-live-transport.ts` (what is
-  PLAYED, turns kept until `respond`, resumption). `tests/voice-gemini-live.test.ts` plays Google's
-  messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
-  needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
-  stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
+  PLAYED, turns kept until `respond`, resumption). The OpenAI Realtime transport:
+  `openai-realtime-connection.ts` (one socket; the credential, below; `credential.ts` checks its
+  shape), `openai-realtime-audio.ts` (24 kHz both ways) over `realtime-audio.ts` (the microphone,
+  the worklet, the loudspeaker), `clip-player.ts` (one clip at a time, how much of it was HEARD),
+  `host-speech.ts` (`say` / `ask`), `read-aloud.ts` (a reading held to its text) - these four know
+  nothing of OpenAI and are written so that the Gemini transport, which has the same logic inside
+  its own files, can move onto them - and `openai-realtime-transport.ts` (utterances by OpenAI's
+  item, one response at a time and only when asked, truncation at what was heard, a new session told
+  the history). `tests/voice-openai-realtime.test.ts` runs it against
+  `tests/helpers/openai-realtime.ts`, a server that keeps the conversation and refuses what OpenAI
+  refuses, written from the docs: NOBODY HAS RUN IT WITH OPENAI YET.
+  `tests/voice-gemini-live.test.ts` plays Google's messages in the order the API was seen to send
+  them (`tests/helpers/gemini-live.ts`); no test needs a key. Of the browser's audio only the
+  worklet and a suspended context are tested, on stand-ins: try it in Chromium after a change
+  (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
@@ -469,6 +480,20 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   utterance whose words may be missing is `incomplete`. Speech
   is dated back by 300 ms at least. A question is said only while its transcript is the text's,
   one with a number not before all of it is.
+  The OpenAI Realtime transport's half (`voice-openai-realtime.test.ts`): `create_response` is off,
+  a session that says otherwise is not used, and an answer nobody asked for is cancelled. Words the
+  session did not take with `respond` inside `onTranscript` are deleted from the conversation;
+  nothing is asked while an utterance is open or unsettled (`goOn`), and an answer that began with
+  such words (`committed` before `response.created`) is thrown away and asked for again. A call
+  made while the person speaks waits for their words. Speech is dated back by 300 ms, by the piece
+  of sound it is in and the fastest delivery since (`heardAt`: a busy page), an unannounced one to
+  the end of the last. After a reconnection it is dated as it was said, and is `incomplete` when
+  its beginning was not kept, or when it is in sound that is sent again from a cut (a connection
+  that hangs tells of no speech, and 10 s are kept: what was said before them is lost, so none of
+  it is a yes). A call that waited for words waits for them there too.
+- **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
+  a subprotocol, so the constructor's error and the socket never leave that file, and every text of
+  OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).
 - **The credential of the Gemini Live transport** (`src/voice/gemini-live-connection.ts`): it is in
   the socket's address, so the socket, its events and the constructor's error never leave that
   file, and a close reason goes through `scrub` (whole, encoded, cut short, `key=` / `token=`).
