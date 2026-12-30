@@ -34,6 +34,7 @@ const liveChat = async (
     },
     now: clock.now,
     setTimer: clock.setTimer,
+    tasks: false,
     ...over,
   })
   await voice.start()

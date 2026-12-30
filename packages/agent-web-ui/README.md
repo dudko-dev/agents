@@ -837,7 +837,8 @@ It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.
 const voice = createVoiceSession({
   transport,
   approvals: {
-    // Your call to a model: what does the reply mean? Answer 'allow', 'deny' or 'unclear'.
+    // Your call to a model: what does the reply mean? Answer 'allow', 'deny', 'unclear', or 'none'
+    // for words said to somebody else. Over a chat controller: read: createApprovalReader(chat).
     read: async ({ question, reply }, { signal }) => classify(question, reply, signal),
   },
 })
@@ -869,7 +870,9 @@ accepted only when all of this holds:
 A "no" of the owner is accepted at any time, over the question too. Silence is a "no". An unclear
 reply has the question asked again, up to `maxAsks` times, and then it is a "no". So is a question
 that could not be said to its end, and the end of the session. If `read` throws or answers anything
-but the three words, the reply is unclear.
+but these words, the reply is unclear. After `none` the question goes on waiting, to its
+`timeoutMs`: the microphone hears everybody near it, and the model that reads has to be told so
+(`createApprovalReader` does, with the question of `approvalReplyQuestion`).
 
 `requestApproval` always resolves, with `decision` (`allow`, `deny`), `reason` (`spoken`, `button`,
 `timeout`, `unclear`, `not-spoken`, `cancelled`, `closed`) and the `reply`. While a request is asked
@@ -917,19 +920,21 @@ button.onclick = () => voice.start() // from the tap
 
 The snapshot: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0 to 1, for a
 wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `waiting` with
-`waitMs`, or `asking`), `closed` (why: a session's reason, `left` or `replaced`), `overheard`
-(`id`, `text`: the last words not taken as said to the assistant) and `assistantName`. The methods:
-`start`, `stop`, `interrupt`, `setAutopilot`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
+`waitMs`, or `asking`; `taskId` when a background task asks), `tasks` (the background tasks),
+`closed` (why: a session's reason, `left` or `replaced`), `overheard` (`id`, `text`: the last words
+not taken as said to the assistant) and `assistantName`. The methods: `start`, `stop`, `interrupt`,
+`setAutopilot`, `stopTask(id)`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
 
 | Option | Default | What |
 | --- | --- | --- |
 | `chat`, `transport` | - | the controller, and `chain` or `gemini-live` with the transport's options |
 | `autopilot` | `true` | see below |
 | `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
-| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`) |
+| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`). Show it: people have to know it. A rare, clear one is recognized best |
 | `announceMs` | 4000 | the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
+| `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
 | `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
@@ -941,13 +946,20 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
   speech still pauses an announced action, and being spoken to approves nothing.
   - Chain: before each utterance one short question goes to a small model (`controller.decide`,
-    counted in the chat's usage), except while the assistant waits for an answer. No clear yes
-    within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
-    overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
+    counted in the chat's usage), with the last lines not said to the assistant beside it. When it
+    says neither yes nor no in 5 s (`VOICE_ADDRESSED_MS`), or fails, the words count as said to the
+    assistant if its name is in them, or if the talk with it was within a minute and nobody has
+    spoken to somebody else since; other words are overheard. With background tasks a question
+    that was read out does not change that: only an option's own words answer it unasked, words
+    judged as its answer reach the question alone, and without a judgement only the name counts.
+    With one run at a time whatever is said to a question is its answer. An agent on a server, or a core without `agent.decide`, gives no answer: use
     `listenFor: 'everything'` there.
   - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
     `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
     Words the model did nothing with are not kept.
+
+Without background tasks (`tasks: false`, or an agent on a server):
+
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
   stops the voice, never the run.
@@ -956,6 +968,9 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
   and the model is told to add nothing. What the model answers by itself is added to the chat, and
   to memory marked as said with no tool.
+
+With them and without:
+
 - **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
   `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
   workspace keeps no previous version of a file, so a host that wants writes announced gives its
@@ -976,6 +991,98 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
 - **With `backgroundRuns`** ([several chats at once](#several-chats-at-once)) opening another chat
   ends the conversation too; its run goes on in its own chat, still asking about its writes, and
   what the conversation has yet to record lands there. No other chat's run is touched.
+
+### Several tasks at once, by voice
+
+With an agent in the page, each request becomes a background task (the core's `createTaskBoard` and
+`createTaskDispatcher`), so the person can ask for several things, ask how each is going, correct
+one and stop another. The conversation tells by itself of a task that finished, failed or asks
+something: once, never over the person, several ends in one message.
+
+It is on by default. There is one run at a time with `tasks: false`, with
+`createRemoteAgentController`, with a core that has no board, while the agent is not ready when the
+conversation starts, and with the chain on a model that runs on the device and no `tasks.fast`.
+
+| `tasks` | Default | What |
+| --- | --- | --- |
+| `board` | one of its own | your own board, over this chat's agent |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
+| `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |
+
+```ts
+voice.getSnapshot().tasks
+// [{ id, title, state, createdAt, startedAt?, finishedAt?, waiting, approvals, progress, trouble, sessionId? }]
+```
+
+`state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `failed` or
+`stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
+`chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
+
+- **Words that were not said to it** (`listenFor`, above) start no task and go to none. So do
+  words the model answers with nothing: they are `overheard`, and nothing is played.
+  `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
+  own, or the answer to a question read out.
+- **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
+  or picks which.
+- **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
+  take back only what the person asked just before: a request that is not handled yet or was kept,
+  and the one task started from it when they spoke before its answer was over. Another task goes
+  on. With nothing to take back they are words like any others: the model may take them as a wish
+  to stop something. A Gemini Live model always decides that itself. While a task's question waits,
+  the words of an option are its answer, "leave it" and "stop" too.
+- **What a task is asked** are the person's own words: all they said at once is the order. When
+  that is several requests, each task also gets a note of which part is its own, and the notes of
+  the tasks started with it as "done by others". The model that talks picks the part, but the note
+  holds nothing except words the person said: an address, a link, a number or a name that a page
+  wrote cannot get in. A model that names none of their words is told once to use them; after that
+  the task gets all that no other task has. One part starts one task; nothing new said starts
+  nothing. With Gemini Live, where the model judges what is said to it,
+  the order begins at the utterance the model quotes, or the one with the assistant's name, else
+  the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
+  silence), which may quote a page: a change that uses an address, a link or a long number from
+  there that the person did not say is asked about, never only announced. They are compared however
+  they are written (`mailto:`, percent-encoded, a link's path, the spaces of a number), but not in
+  base64 and not spelled out ("user (at) host"): a guard for what a model copies, not a proof.
+  Dates, times, the workspace's file names and what can be undone are not asked for that. The
+  task's title is the model's: for the screen, the voice and the list of tasks, never a part of the
+  order.
+- **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind"
+  and `interrupt()` take them back.
+- **The chain's answer to a request** that only started tasks is the app's own sentence
+  (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has
+  just begun. A question the model asks back is said after it. A Gemini Live model speaks for
+  itself.
+- **A chain's model that is slow:** after 12 seconds the voice says that it is still thinking
+  (`words.stillThinking`), after 40 it gives up and says so (`words.gaveUp`). A request nothing was
+  done of is kept for a minute, and tried again when the person next speaks to the assistant.
+- **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
+  the autopilot above decide. Requests of several tasks are read out one at a time, each with its
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes
+  that cannot be undone are announced one after another, each with a wait of its own; when somebody
+  speaks in one, what the other tasks already wanted to do is asked too. While words of the person
+  are still with a model, a change is asked about and not announced: they may forbid it. A looser `approvalMode`
+  chosen for the chat does not loosen a task.
+- **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
+  screen. A question of an MCP server is answered on the screen only.
+- **Stopping** needs words of the person that no task has and no answer has used up, in any
+  wording. The words that named what was stopped do not start it again. The same function stops a
+  run the person started by typing.
+- **What is told of a task that is over** begins with its state and with what did not work; its own
+  answer comes last, as its own words. With trouble the answer is not said aloud: a task may write
+  "sent" beside a call that failed.
+- **In the chat** such a task leaves one message in the chat it came from, with that and its answer,
+  and a line for the agent about what it did: the next run knows of it.
+- **When the conversation ends** tasks go on, and a message names them. Nothing is approved
+  without the person then: a change waits as the chat's card, also in another chat, and is refused
+  after the core's approval timeout. A task whose chat is cleared or deleted is stopped, and
+  nothing of it is kept. `chat.dispose()` stops every task; `voice.dispose()` those of its own
+  board (yours goes on).
+- **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
+  connections and the provider's rate limits. Each has its own conversation memory. The tokens of
+  tasks and of the `fast` model are not in the chat's `totalUsage`: `tasks.limits` bounds the
+  tasks'. The chat's `onEvent` does not hear a task: use `tasks.runOptions`.
 
 ### The speech detector
 

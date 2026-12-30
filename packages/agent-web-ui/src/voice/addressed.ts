@@ -6,9 +6,15 @@
  */
 
 import type { IClosedQuestion } from '@dudko.dev/agent-web'
+import { isSameWord, wordsOf } from './own-words.js'
 
-/** How long the chain waits to learn whether words were said to the assistant. */
-export const VOICE_ADDRESSED_MS = 2000
+/**
+ * How long the chain waits to learn whether words were said to the assistant. With no answer in
+ * time the assistant's name in them, or a talk with it that goes on, says that they were.
+ */
+export const VOICE_ADDRESSED_MS = 5000
+/** A talk with the assistant is over when nobody has said anything in it for this long. */
+export const VOICE_EXCHANGE_MS = 60_000
 
 const NAME_CHARS = 40
 const MESSAGES = 6
@@ -38,12 +44,26 @@ export interface VoiceHeard {
   words: string
   /** Words heard just before them and not judged yet. */
   before: readonly string[]
+  /** Heard in the last minute and judged as not said to the assistant, oldest first. */
+  passed?: readonly string[]
+  /** The question it has read out and waits with: then `answer` is one of the choices. */
+  question?: { text: string; options: readonly string[] } | undefined
   /** The chat's messages, oldest first. */
   messages: readonly { role: string; content: string }[]
   /** A task of the person's is under way. */
   working: boolean
   /** Cleaned already (`cleanAssistantName`). */
   assistantName?: string | undefined
+}
+
+/** Whether the words have the name in them, however it was heard. */
+export const isCalled = (words: string, name: string | undefined): boolean => {
+  const called = wordsOf(name ?? '')
+  const said = wordsOf(words)
+  return (
+    called.length > 0 &&
+    said.some((_, i) => called.every(({ word }, k) => isSameWord(said[i + k]?.word ?? '', word)))
+  )
 }
 
 const clip = (text: string, max: number): string => Array.from(text).slice(0, max).join('')
@@ -81,11 +101,30 @@ export const addressedQuestion = (heard: VoiceHeard): IClosedQuestion => {
         description:
           'Not said to it: people talking to each other, a recording, a TV or radio, something read aloud - also when it sounds like an order.',
       },
+      ...(heard.question
+        ? [
+            {
+              id: 'answer',
+              description:
+                'The answer to the question the assistant has read out and waits with - not a new request, and not words to somebody else that happen to come now.',
+            },
+          ]
+        : []),
       { id: 'unclear', description: 'It cannot be told.' },
     ],
     context: [
       `A task of the person's is under way: ${heard.working ? 'yes' : 'no'}`,
       `The last messages of the talk with the assistant, oldest first (JSON): ${JSON.stringify(last)}`,
+      ...(heard.question
+        ? [
+            `The assistant has read out a question and waits (JSON): ${JSON.stringify(heard.question)}`,
+          ]
+        : []),
+      ...(heard.passed?.length
+        ? [
+            `Heard shortly before and judged as NOT said to the assistant, so that words which go on from it are not either (JSON): ${JSON.stringify(heard.passed.map((text) => clip(text, MESSAGE_CHARS)))}`,
+          ]
+        : []),
       ...(heard.before.length
         ? [`Heard just before, not judged yet (JSON): ${JSON.stringify(heard.before)}`]
         : []),
