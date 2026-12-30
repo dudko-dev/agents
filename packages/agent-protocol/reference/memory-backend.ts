@@ -48,7 +48,8 @@ import {
   type ITurnInput,
   type TurnOutcome,
   type WaitResult,
-} from 'swarm-shared'
+  // By path, not by name: a private sibling must not be in this package's manifest.
+} from '../../../examples/swarm-shared/dist/index.js'
 
 // turn.started sorts before every attempt of its turn, turn.ended after all of them.
 export const TURN_START_ATTEMPT = 0

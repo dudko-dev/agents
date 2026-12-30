@@ -1,11 +1,75 @@
 {
   "name": "@dudko.dev/agent-protocol",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "A language-neutral contract for agent backends, chat clients and storage backends: an OpenAPI 3.1 document and the event stream's JSON Schema, a storage model and its ports, conformance scenarios with runners for any gateway, store or agent core, and client traces.",
   "type": "module",
-  "description": "The swarm gateway's HTTP + SSE API as a language-neutral, versioned contract: an OpenAPI 3.1 document, the event stream's JSON Schema, a Node reference backend, conformance scenarios with a runner for any gateway, and client traces for any client. Not published yet.",
-  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "agent-protocol": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./storage": {
+      "import": {
+        "types": "./dist/storage.d.ts",
+        "default": "./dist/storage.js"
+      },
+      "require": {
+        "types": "./dist/storage.d.cts",
+        "default": "./dist/storage.cjs"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "require": {
+        "types": "./dist/core.d.cts",
+        "default": "./dist/core.cjs"
+      }
+    },
+    "./spec/*": "./spec/*",
+    "./conformance/scenarios/*": "./conformance/scenarios/*",
+    "./conformance/client-traces/*": "./conformance/client-traces/*",
+    "./conformance/reducer-traces/*": "./conformance/reducer-traces/*",
+    "./conformance/core/scenarios/*": "./conformance/core/scenarios/*",
+    "./storage/spec/*": "./storage/spec/*",
+    "./storage/scenarios/*": "./storage/scenarios/*",
+    "./storage/fixtures/*": "./storage/fixtures/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "spec",
+    "storage/spec",
+    "storage/scenarios",
+    "storage/fixtures",
+    "storage/README.md",
+    "conformance/scenarios",
+    "conformance/client-traces",
+    "conformance/reducer-traces",
+    "conformance/core/scenarios",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=1 --test-timeout=180000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts storage/tests/*.test.ts",
     "conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning conformance/server-runner.ts",
@@ -27,32 +91,78 @@
     "targets": {
       "test": {
         "dependsOn": [
-          "^build"
+          "build"
         ],
         "inputs": [
           "default",
           "^production",
           "{workspaceRoot}/apps/app/src/knowledge/**/*",
           "{workspaceRoot}/apps/app-flutter/test/fixtures/web_backup/**/*",
-          "{workspaceRoot}/apps/app/tests/fixtures/flutter-backup/**/*"
+          "{workspaceRoot}/apps/app/tests/fixtures/flutter-backup/**/*",
+          "{workspaceRoot}/.github/scripts/packed-package.mjs"
         ]
       }
     }
+  },
+  "keywords": [
+    "agent",
+    "ai-agent",
+    "protocol",
+    "conformance",
+    "openapi",
+    "json-schema",
+    "sse",
+    "storage",
+    "testing"
+  ],
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-protocol"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "funding": [
+    {
+      "type": "individual",
+      "url": "https://dudko.dev/donate"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/dudko.dev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/dudkodev"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/dudko_dev"
+    }
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@dudko.dev/agent": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
-    "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
     "ai": "^7.1.20",
-    "ajv": "^8.20.0",
     "prettier": "^3.10.3",
-    "swarm-shared": "workspace:*",
-    "typescript": "^6.0.3",
-    "yaml": "^2.9.1"
-  },
-  "engines": {
-    "node": ">=22.6.0"
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3"
   }
 }

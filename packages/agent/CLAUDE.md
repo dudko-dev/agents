@@ -675,8 +675,8 @@
     transaction per call, the rules every operation shares), `ops-*.ts`, `driver.ts` (the only
     place that asks for `node:sqlite`, by `process.getBuiltinModule` - never an `import`), and
     copies of the contract's: `ports.ts` (held to the contract and to the IndexedDB package's copy
-    by a test - `@dudko.dev/agent-store-indexeddb` is private, a published package cannot depend
-    on it), `merge.ts` (the reference's chat merge), `args-schema.gen.ts` (GENERATED:
+    by a test - the Node package takes no dependency on the browser's store,
+    `@dudko.dev/agent-store-indexeddb`), `merge.ts` (the reference's chat merge), `args-schema.gen.ts` (GENERATED:
     `node --experimental-strip-types scripts/store-schema.ts`; a test holds it current) and
     `validate.ts`. Rules, each with a test and a mutation check: every write is `BEGIN IMMEDIATE`;
     the connection's busy timeout is 0, always (a taken lock is retried from a timer for

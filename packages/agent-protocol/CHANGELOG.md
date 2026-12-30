@@ -1,0 +1,5 @@
+# 0.1.0 / 2026-12-29
+
+### :tada: Enhancements
+- First release on npm: protocol version `1` - the OpenAPI 3.1 document of the gateway's HTTP + SSE API and the event stream's JSON Schema, the gateway and core conformance scenarios, the client and reducer traces, the storage contract (model, ports, scenarios, fixtures) with its reference backend in memory, and the runners as the `agent-protocol` command (`gateway`, `storage`, `core`) and as a library
+- `tool.approval-requested` describes `change`: what a call would change in the app itself (the agent's self-configuration)

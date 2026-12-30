@@ -1,6 +1,6 @@
 // The copy of the port types (src/store-sqlite/ports.ts) says what the contract says, and what the
-// other TypeScript backend's copy says (packages/agent-store-indexeddb, private: a published
-// package cannot depend on it).
+// other TypeScript backend's copy says (packages/agent-store-indexeddb: the Node package takes no
+// dependency on the browser's store).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'

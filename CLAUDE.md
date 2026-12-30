@@ -1,7 +1,7 @@
 # agents — instructions for Claude
 
-Monorepo (pnpm workspaces + Nx) of five published packages, one private test
-package, six private apps and private examples (with their shared package):
+Monorepo (pnpm workspaces + Nx) of ten published npm packages, one private test package, the Dart
+packages and the Rust crate, private apps and private examples (with their shared package):
 
 - `packages/agent` — `@dudko.dev/agent`, the Node / server agent. Its `./store-sqlite` entry is
   the storage contract (below) on the built-in `node:sqlite` (Node ≥22.13; the main entry never
@@ -60,7 +60,7 @@ package, six private apps and private examples (with their shared package):
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
   only. Not in `.github/scripts/release-plan.mjs`'s list, and must stay out of it.
-- `packages/agent-protocol` — `@dudko.dev/agent-protocol` (private, not published yet; not in
+- `packages/agent-protocol` — `@dudko.dev/agent-protocol` (published; in
   `.github/scripts/release-plan.mjs`): the swarm gateway's HTTP + SSE API and the cores' behaviour
   as a language-neutral, versioned contract (protocol `1`) for the Go / Rust / Flutter work -
   `spec/openapi.yaml`, `spec/events.schema.json`, gateway conformance scenarios with a runner for
@@ -73,9 +73,10 @@ package, six private apps and private examples (with their shared package):
   order of results) from the app's own `apps/app/src/knowledge`, the backup format - one ZIP for
   every app, a reader of the two old formats, export and import over the ports, archives that
   break each guard of the reader - and a reference implementation in memory; stage 0 of the new
-  storage layer - no app or core uses it yet). TypeScript run directly by Node, no build. A new
-  gateway route, error code or event is documented there in the same pull request. Its own
-  `CLAUDE.md` has the rules.
+  storage layer - no app or core uses it yet). The repository runs its TypeScript directly with
+  Node; the published package is built with tsup, with the runners as the `agent-protocol` command,
+  and nothing in it names a private package (`tests/packed.test.ts`). A new gateway route, error
+  code or event is documented there in the same pull request. Its own `CLAUDE.md` has the rules.
 - `packages/agent-dart` — `agent-dart` (the Dart package `dudko_agent`, pure Dart, no Flutter; no
   `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml`
   only, on a `dudko_agent-v<version>` tag - its `PUBLISHING.md`): the 1:1 port of the browser core `@dudko.dev/agent-web` to Dart - the same config
@@ -207,8 +208,9 @@ package, six private apps and private examples (with their shared package):
   (`tool/two_tabs.mjs`: no run lost), and its engine tests run in Chrome as JavaScript and WebAssembly. A rule has
   a test and a mutation check - its own `CLAUDE.md` lists them. Its nx targets are `dart:*` (and
   `dart:test-wasm`); its checks run in `ci.yml` (job "Dart storage on IndexedDB").
-- `packages/agent-store-indexeddb` — `@dudko.dev/agent-store-indexeddb` (private, never on npm, not in
-  `release-plan.mjs`; one dependency, `idb`): the same IndexedDB backend of the storage contract in TypeScript,
+- `packages/agent-store-indexeddb` — `@dudko.dev/agent-store-indexeddb` (published; in
+  `release-plan.mjs`; one dependency, `idb`, the core an optional peer of `./vfs`; the contract's
+  schema is inside its build, `tests/packed.test.ts`): the same IndexedDB backend of the storage contract in TypeScript,
   for the web app and the Chrome extension - the 68 ports over one database with the SAME layout as
   `agent-store-indexeddb-dart` (one schema; the apps keep separate databases and exchange data through the
   backup): ONE transaction per call, a chat two tabs
@@ -540,7 +542,7 @@ package, six private apps and private examples (with their shared package):
   Noncommercial 1.0.0 + Free Trial, NOT MIT - parts of the app (and the demo's PDFs) under their
   own terms, used by an exception from their author ONLY at https://agent.dudko.dev/app/ (the
   address, not the project: it does not pass to copies or forks served elsewhere; the demo uses
-  pdf-to-md-core under its noncommercial licence, no exception), not resold; the three published packages must never depend on them; a new dependency
+  pdf-to-md-core under its noncommercial licence, no exception), not resold; the published packages must never depend on them; a new dependency
   under a non-MIT licence goes on that page too);
   `TERMS_UPDATED` in `src/data/site.ts` is its date (change it with the text). `DONATE` there is
   the list of donation links (the same as `.github/FUNDING.yml` and the packages' `funding`), shown
@@ -900,6 +902,8 @@ never on a screen. `/terms/` is a legal text and names what it must.
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in Playwright shards); `codeql.yml` (CodeQL's advanced setup: JavaScript/TypeScript, Actions, Rust, C/C++ and Python, all `build-mode: none` - CodeQL has no Dart, and Swift / Kotlin need a full build; on a pull request only the languages whose files it changes, all of them on `main`, weekly and when the analysis itself changes (`.github/scripts/codeql.mjs`, tested); what it scans is `.github/codeql/codeql-config.yml` - the shipped sources and `.github/scripts`, not tests, e2e, build scripts, fixtures or `third_party` (C results from an `#include`d vendored file are filtered out of the SARIF before upload); where input enters the Rust crate is told to CodeQL by the model pack in `.github/codeql/extensions/`, each line proven with a planted flaw - a new way input comes in needs a line there; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, or by hand on a commit that is on `main` - any other is refused -, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
+NAME npm does not have yet is held back with a warning - its first version is published by the
+owner by hand, and its Trusted Publisher set -; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
   with a warning until that dependency is - `release-deps.mjs`, tested in `ci.yml`: the React
   package and the element wait for `agent-web-ui` -, and so is one whose dependency IS on npm at

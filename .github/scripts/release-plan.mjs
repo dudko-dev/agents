@@ -2,11 +2,12 @@
 //   matrix=[{dir,name,version,tag}]  any=true|false  agent=true|false
 // Run with --human for a readable list. The order is the publish order: the browser core before
 // the UI logic that peers on it, before the React bindings that depend on both, before the web
-// component that bundles them.
+// component that bundles them. A package whose NAME npm does not have yet is held back with a
+// warning: its first version is published by hand (`release-deps.mjs`, `withKnownNames`).
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { withPublishedDeps } from './release-deps.mjs'
+import { withKnownNames, withPublishedDeps } from './release-deps.mjs'
 import { sourceCurrent } from './release-source.mjs'
 
 const DIRS = [
@@ -18,23 +19,29 @@ const DIRS = [
   'agent-web-svelte',
   'agent-web-react',
   'agent-web-element',
+  'agent-protocol',
+  'agent-store-indexeddb',
 ]
 
-const isPublished = (name, version) => {
+/** What `npm view <spec> <field>` prints; `''` when npm does not have it. */
+const npmView = (spec, field) => {
   try {
-    const out = execFileSync('npm', ['view', `${name}@${version}`, 'version'], {
+    const out = execFileSync('npm', ['view', spec, field], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    return out.trim() === version
+    return out.trim()
   } catch (err) {
     // E404 = this version (or the package) is not on npm. Anything else - the registry is down,
     // the network failed - must NOT be read as "not published": stop instead of guessing.
     const text = `${err.stdout ?? ''}${err.stderr ?? ''}`
-    if (/E404|404 Not Found|is not in this registry/.test(text)) return false
-    throw new Error(`npm view ${name}@${version} failed: ${text.trim() || err.message}`)
+    if (/E404|404 Not Found|is not in this registry/.test(text)) return ''
+    throw new Error(`npm view ${spec} failed: ${text.trim() || err.message}`)
   }
 }
+
+const isPublished = (name, version) => npmView(`${name}@${version}`, 'version') === version
+const isOnNpm = (name) => npmView(name, 'name') === name
 
 const packages = DIRS.map((dir) => {
   const pkg = JSON.parse(
@@ -66,21 +73,32 @@ for (const entry of readdirSync(new URL('../../packages/', import.meta.url), {
 }
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const isCurrent = (name, version) => sourceCurrent({ cwd: root, dir: dirOf.get(name), version })
-const { publish: todo, held } = withPublishedDeps(unpublished, workspace, isPublished, isCurrent)
+const { publish: known, unborn } = withKnownNames(unpublished, isOnNpm)
+const { publish: todo, held } = withPublishedDeps(known, workspace, isPublished, isCurrent)
+/** A warning, not a failure, on stderr: stdout is the step's `$GITHUB_OUTPUT`. */
+const warn = (text) =>
+  console.error(process.argv.includes('--human') ? `HELD     ${text}` : `::warning::${text}`)
+for (const pkg of unborn) {
+  warn(
+    `not publishing ${pkg.name}@${pkg.version}: npm has no package of that name yet. Publish its first version by hand and set its Trusted Publisher (release.yml, environment release); later versions go out here.`,
+  )
+}
 for (const { pkg, missing, stale } of held) {
-  // A warning, not a failure: what can go, goes; this one goes in a later release run. On
-  // stderr: stdout is the step's `$GITHUB_OUTPUT`.
+  // What can go, goes; this one goes in a later release run.
   const why = [
-    missing.length ? `it depends on ${missing.join(', ')}, which is not on npm - publish that first` : '',
+    missing.length
+      ? `it depends on ${missing.join(', ')}, which is not on npm - publish that first`
+      : '',
     stale.length ? `it depends on ${stale.join(', ')}` : '',
   ].filter(Boolean)
-  const text = `not publishing ${pkg.name}@${pkg.version} yet: ${why.join('; ')}. Then run the release again.`
-  console.error(process.argv.includes('--human') ? `HELD     ${text}` : `::warning::${text}`)
+  warn(
+    `not publishing ${pkg.name}@${pkg.version} yet: ${why.join('; ')}. Then run the release again.`,
+  )
 }
 
 if (process.argv.includes('--human')) {
   for (const p of packages) {
-    if (held.some((h) => h.pkg === p)) continue
+    if (unborn.includes(p) || held.some((h) => h.pkg === p)) continue
     console.log(`${todo.includes(p) ? 'PUBLISH' : 'on npm '}  ${p.name}@${p.version}  (${p.tag})`)
   }
 } else {

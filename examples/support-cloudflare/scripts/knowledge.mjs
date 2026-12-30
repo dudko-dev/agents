@@ -59,6 +59,16 @@ export const SOURCES = [
     '@dudko.dev/agent-web: model providers in the browser',
   ],
   [
+    'packages/agent-store-indexeddb/README.md',
+    'agent-store-indexeddb',
+    '@dudko.dev/agent-store-indexeddb: the agent’s storage in IndexedDB, in the browser',
+  ],
+  [
+    'packages/agent-protocol/README.md',
+    'agent-protocol',
+    '@dudko.dev/agent-protocol: the HTTP + SSE API of an agent backend, with conformance runners',
+  ],
+  [
     'packages/agent-web-ui/README.md',
     'agent-web-ui',
     '@dudko.dev/agent-web-ui: framework-free UI logic, the remote controller',

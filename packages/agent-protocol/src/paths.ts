@@ -1,10 +1,10 @@
 // Where the package's data lives, and the loaders for it.
 import { readdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import type { IScenario } from './conformance.ts'
+import { PACKAGE_ROOT } from './package-root.ts'
 
-export const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+export { PACKAGE_ROOT }
 export const SPEC_DIR = join(PACKAGE_ROOT, 'spec')
 export const OPENAPI_PATH = join(SPEC_DIR, 'openapi.yaml')
 export const EVENTS_SCHEMA_PATH = join(SPEC_DIR, 'events.schema.json')
