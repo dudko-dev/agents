@@ -347,6 +347,41 @@ test('without autopilot an action is asked about once, and only the person’s t
   await expect.poll(() => live(page)).toBe(0)
 })
 
+test('on a phone a request no voice could answer brings the chat with its card, and the screen comes back after', async ({
+  page,
+}) => {
+  test.slow()
+  let words = 'Write a note that says hi.'
+  await mockGemini(page, script({ name: 'fs_write', args: { path: 'notes.md', content: 'hi' } }), {
+    transcribe: () => words,
+  })
+  await open(page)
+  await turnOn(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await begin(page, 'Start without autopilot')
+  const screen = page.locator('.awr-voicescreen')
+  await expect(page.locator('.awr-voiceask')).toBeVisible({ timeout: 30_000 })
+  await expect(screen).toBeVisible()
+  // Never a clear answer: the voice asks again, then gives up.
+  words = 'The weather is nice today.'
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(' ')), {
+      timeout: 90_000,
+    })
+    .toContain('Please answer on the screen.')
+  words = ''
+  // The chat's own card.
+  const allow = page.getByRole('button', { name: 'Allow once', exact: true })
+  await expect(allow).toHaveCount(1)
+  await expect(allow).toBeInViewport({ ratio: 1 })
+  await expect(screen).toHaveCount(0)
+  await allow.click()
+  await expect(page.locator('.awr-msg--assistant').last()).toContainText(ANSWER)
+  await expect(screen).toBeVisible()
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+})
+
 test('on autopilot an action that cannot be undone is announced first, and Stop holds it', async ({
   page,
 }) => {
