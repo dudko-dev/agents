@@ -1379,7 +1379,9 @@ tool-calling round, by the task's helpers and graph nodes too, with what the oth
 flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
 writes its answer from what was done; a task still waiting becomes `failed` without starting.
 `board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
-soft: calls already sent may take it past the number. The agent's own `limits` cap each task as they
+soft: calls already sent may take it past the number. An agent of yours mounted with
+`createSubagentTool` does not ask it: what it spends is counted, but only its own `limits` stop it
+midway. The agent's own `limits` cap each task as they
 cap any run. In Orchestrator mode a limit of the agent's own stops the nodes, not the run itself: such
 a task may have failed steps and has no `budgetExceeded` (the shared budget sets it there too);
 compare its `usage` with your limit.
