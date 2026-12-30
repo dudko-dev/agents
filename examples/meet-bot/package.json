@@ -1,0 +1,22 @@
+{
+  "name": "meet-bot",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A self-hosted agent that joins a Google Meet call by its link, hears it and speaks in it. An example, never published.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-timeout=60000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
