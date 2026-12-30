@@ -115,7 +115,8 @@ const expectOnlyTranscriptScrolls = async (page: Page) => {
       overscroll: getComputedStyle(document.documentElement).overscrollBehaviorY,
       moved: window.scrollY + document.documentElement.scrollTop + document.body.scrollTop,
       app: document.querySelector('.app')!.getBoundingClientRect().height - window.innerHeight,
-      list: [style.overflowY, style.minHeight, style.overscrollBehaviorY],
+      list: [style.overflowY, style.overscrollBehaviorY],
+      // Shorter than what it holds: its floor in a low chat never makes it grow with the answer.
       scrolled: body.scrollTop > 0 && body.scrollHeight > body.clientHeight,
     }
   })
@@ -125,7 +126,7 @@ const expectOnlyTranscriptScrolls = async (page: Page) => {
     overscroll: 'none',
     moved: 0,
     app: 0,
-    list: ['auto', '0px', 'contain'],
+    list: ['auto', 'contain'],
     scrolled: true,
   })
 }

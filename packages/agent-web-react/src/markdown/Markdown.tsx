@@ -105,7 +105,7 @@ const block = (b: MarkdownBlock, key: string, allow: LinkPolicy = undefined): Re
     }
     case 'code':
       return (
-        <pre key={key} data-lang={b.lang || undefined}>
+        <pre key={key} dir="ltr" data-lang={b.lang || undefined}>
           <code>{b.v}</code>
         </pre>
       )
@@ -200,7 +200,8 @@ export const Markdown = memo(
     else if (parse.current.done) parse.current = emptyMarkdownStream()
     const blocks = streaming ? parse.current.blocks : parseMarkdownCached(text)
     return (
-      <div className={className ? `awr-md ${className}` : 'awr-md'}>
+      // The answer takes the direction of its own text (Arabic, Hebrew); code stays left to right.
+      <div className={className ? `awr-md ${className}` : 'awr-md'} dir="auto">
         {blocks.map((b, i) => (
           <BlockView key={`b${i}`} b={b} k={`b${i}`} allow={linkAllowed} />
         ))}
