@@ -82,6 +82,7 @@ import {
 import { generate } from '../llm/generate.js'
 import { createLearning } from '../learning.js'
 import { createEgressTools } from '../tools/egress.js'
+import { createSiteRun } from '../tools/site-consent.js'
 import { createSearchTools } from '../tools/web-search.js'
 import { createMedia } from '../tools/media.js'
 import { createGeneratedPictures, GENERATE_IMAGE_TOOL } from '../tools/media-shared.js'
@@ -1222,6 +1223,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // One count of the questions MCP servers ask the user per run the HOST started: a helper's
     // and a subagent's calls count on it too.
     const elicitations = seed?.elicitations ?? caller?.elicitations ?? { count: 0 }
+    // One set of answers about sites (`egress.ask`) per run the HOST started, the same way.
+    const sites = caller?.sites ?? createSiteRun()
     // What the run's subagents run under: its callers' locks and its own.
     const sessionLocks: readonly string[] = hold
       ? [...sessionLocksOf(given), hold.name]
@@ -1452,6 +1455,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               holdForTurn,
               runKey,
               elicitations,
+              sites,
               root: modelRun,
             },
           })
@@ -1517,6 +1521,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ...(spawnRun ? { spawn: spawnRun } : {}),
         ...(seed ? { subagent: seed.subagent } : {}),
         elicitations,
+        sites,
         runId,
         modelRun,
         sessionId: toolSessionId,

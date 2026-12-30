@@ -1,3 +1,4 @@
+import type { SiteRun } from './site-consent.js'
 import type { ModelRunContext } from '../model-run.js'
 
 /**
@@ -19,6 +20,8 @@ export interface RunCaller {
   runKey?: object
   /** That run's one count of the questions MCP servers asked the user (`elicitation.maxPerRun`). */
   elicitations?: { count: number }
+  /** That run's answers about sites (`egress.ask`): a "No" holds for everything under it. */
+  sites?: SiteRun
   /** That run, for what this run's calls say of theirs (`modelRunContextOf`). */
   root?: Pick<ModelRunContext, 'rootRunId' | 'sessionId'>
 }

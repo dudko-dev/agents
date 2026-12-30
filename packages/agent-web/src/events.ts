@@ -16,6 +16,7 @@ import type { PipelineDefinition, PipelineEvent } from './pipeline/engine.js'
 import type { GraphEditTrigger, IGraphEditOp, IGraphPlan } from './agent/orchestrator-shared.js'
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp, ToolChangeView } from './tools/approval.js'
+import type { EgressSite } from './tools/site-consent.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
 import type { IReferenceUse } from './tools/media-shared.js'
 
@@ -289,6 +290,11 @@ type AgentEventBody =
        * `ToolApprovalRequest.change`). Asked every time.
        */
       change?: ToolChangeView
+      /**
+       * The question is whether `web_fetch` may read this site, which is not on the allow list
+       * (`egress.ask`, `ToolApprovalRequest.site`): show the host and the address, not `input`.
+       */
+      site?: EgressSite
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {
