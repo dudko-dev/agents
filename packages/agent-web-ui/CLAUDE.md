@@ -513,7 +513,8 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   Live connections for questions and `say` have it in their address, as below); the token in this
   socket's address, so the socket and every constructor's or `fetch`'s error stay in that file, and
   Google's texts go through `scrub`, with every secret of the conversation (`secrets`: a resumed
-  connection knows them too, and the part of a token Google calls it by). Nothing more is asked with the key after `close`.
+  connection knows them too, and the part of a token Google calls it by). Nothing more is asked with
+  the key after `close`.
 - **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
   a subprotocol, so the constructor's error and the socket never leave that file, and every text of
   OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).
