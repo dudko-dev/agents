@@ -8,6 +8,8 @@
   voice; `GeminiLiveTransport` holds the conversation with Google's Live API. The microphone and the
   loudspeaker are the host's (`GeminiLiveAudio`). `Endpointer` and `SentenceSegmenter` work on
   their own. The web's chained transport is not included yet. New dependency: `unorm_dart` (MIT).
+- `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while
+  it records.
 - `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
   run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
   end, however it ended, before a follow-up begins.

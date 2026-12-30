@@ -495,6 +495,8 @@ const appWordKeys = <String>[
   'prov.openrouter',
   'prov.qwen',
   'prov.webllmName',
+  'pwa.reload',
+  'pwa.updateReady',
   'reason.across',
   'reason.cheapest',
   'reason.middle',
