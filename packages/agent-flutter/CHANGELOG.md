@@ -7,7 +7,7 @@
   release that has it). The chat list opens any chat and marks the ones answering, waiting for
   you, with a new answer or failed; drafts, attachments, the place in the transcript and the run
   time are kept per chat; at most 3 answer at once, one of them with a model on the device.
-  `AgentChat` saves the chats that are not shown, so it has to stay mounted while they answer.
+  `AgentChat` saves the chats that are not shown, those that ended while it was not mounted too.
 - Opening the chat that is on screen, before its last save is over, no longer loads the older copy
   over the answer; a chat left with a save under way opens as it was left.
 - `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while

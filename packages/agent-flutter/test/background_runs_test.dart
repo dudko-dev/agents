@@ -717,6 +717,78 @@ void main() {
       expect(c.value.isRunning, isFalse);
     });
 
+    test('a run that ends with nobody following is kept for the next follower, once', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()));
+      final runA = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      final runB = _ask(c, 'b');
+      await _until(() => model.writing('b'), 'the answer of b');
+      // One is over unseen, one on the screen.
+      model
+        ..push('a', 'for a')
+        ..push('b', 'for b')
+        ..end('a')
+        ..end('b');
+      await runA;
+      await runB;
+      final first = _Follower(c);
+      expect(_lastAnswer(first.views['a']!), 'for a');
+      expect(_lastAnswer(first.views['b']!), 'for b');
+      expect(first.released, containsAll(['a', 'b']));
+      expect(_Follower(c).told, isEmpty, reason: 'given once');
+    });
+
+    test('a run that was followed is not told again', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()));
+      final watching = _Follower(c);
+      final runA = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      _open(c, 'b');
+      final runB = c.run('[b] go');
+      await _until(() => model.writing('b'), 'the answer of b');
+      // One unseen, one on the screen.
+      model
+        ..end('a')
+        ..end('b');
+      await runA;
+      await runB;
+      watching.off();
+      expect(_Follower(c).told, isEmpty);
+    });
+
+    test('without background runs nothing is kept', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()), backgroundRuns: null);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      model.end('a');
+      await run;
+      expect(_Follower(c).told, isEmpty);
+    });
+
+    test('a chat deleted or cleared is not kept', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()));
+      final runA = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      final runB = _ask(c, 'b');
+      await _until(() => model.writing('b'), 'the answer of b');
+      model.end('a');
+      await runA;
+      await c.forgetSession('a');
+      model.end('b');
+      await runB;
+      c.reset();
+      // Deleted on the screen while it is answered.
+      final runC = _ask(c, 'c');
+      await _until(() => model.writing('c'), 'the answer of c');
+      await c.stopSession('c');
+      await runC;
+      expect(_Follower(c).told, isEmpty);
+    });
+
     test('while a follow-up waits at the gate, nothing more can be sent', () async {
       final model = TaggedModel(streamed: true);
       final c = GatedController(_config(model, HeldNotes()));

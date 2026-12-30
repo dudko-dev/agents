@@ -124,8 +124,8 @@ one chosen later reaches it too) and the page it was asked about.
   attachments, place and run time, saves the hidden ones, asks before it deletes a chat that is
   answering, and says in the composer why a message cannot go. Leaving a chat stops reading
   aloud, dictation and a recording; the words heard and the recording stay with that chat.
-- The chat widget is what saves: keep `AgentChat` mounted while chats may be answering, or call
-  `stopAll()` before it goes. A run that ends with no chat widget mounted is not saved.
+- The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
+  controller, in memory only, and saved when one is mounted with a history again.
 - A host with a composer or a list of its own has the same parts: `AgentComposer(chat:, drafts:,
   runStartedAt:, lastRunMs:, refusalOf:)` with a `ComposerDrafts`, `ChatHistoryList(marks:)`,
   `MessageList(place:, onPlace:)`, and `followHiddenChats` to save hidden chats.

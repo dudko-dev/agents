@@ -698,7 +698,7 @@ class LocalAgentController extends AgentController {
         }
       }
       if (next != null) _followUp(lane, next, run);
-      if (lane != _shown && !lane.busy) _retire(lane, failed: run.failed);
+      if (!run.dropped) _over(lane, failed: run.failed);
     }
   }
 
@@ -741,7 +741,15 @@ class LocalAgentController extends AgentController {
     if (lane.pending == follow) lane.pending = null;
     if (disposed || follow.dropped) return;
     _owe(lane.sessionId, [follow.text]);
-    if (lane != _shown && !lane.busy) _retire(lane, failed: false);
+    _over(lane, failed: false);
+  }
+
+  /// [lane] may have no run left: then one not shown is retired. Either way, with nobody following
+  /// to save it, its chat is kept for whoever follows next.
+  void _over(_Lane lane, {required bool failed}) {
+    if (lane.busy) return;
+    if (lane != _shown) return _retire(lane, failed: failed);
+    if (_background && !_feed.followed) _feed.keep(_viewOf(lane));
   }
 
   /// A chat that is not shown has no run left: its mark says how that ended.
@@ -749,7 +757,7 @@ class LocalAgentController extends AgentController {
     if (!_lanes.remove(lane)) return;
     if (!lane.detached) {
       _unseen[lane.sessionId] = failed ? ChatActivity.failed : ChatActivity.unseen;
-      _feed.release(lane.sessionId);
+      _feed.followed ? _feed.release(lane.sessionId) : _feed.keep(_viewOf(lane));
     }
     if (_syncMarks()) changed();
   }
@@ -992,6 +1000,7 @@ class LocalAgentController extends AgentController {
       lane.pending?.dropped = true;
     }
     _owed.remove(session);
+    _feed.forget(session);
     _cleared[session] = (_cleared[session] ?? 0) + 1;
     if (_shown.busy) _halt(_shown, 'stopped by the user');
     _shown.detached = true;
@@ -1012,7 +1021,7 @@ class LocalAgentController extends AgentController {
       lane.pending = null;
       if (lane != _shown && !lane.busy) _lanes.remove(lane);
     }
-    _feed.release(session);
+    _feed.forget(session);
     _owed.remove(session);
     _unseen.remove(session);
     if (_syncMarks()) changed();

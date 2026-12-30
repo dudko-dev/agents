@@ -798,6 +798,51 @@ void main() {
     await rig.close();
   });
 
+  testWidgets('runs that end with the chat widget gone are saved by the next one', (tester) async {
+    final rig = await _rig(tester);
+    final a = await rig.ask('a');
+    await rig.newChat();
+    final b = await rig.ask('b');
+    await tester.pumpWidget(const SizedBox());
+    await rig.settle();
+    rig.model.push('a', 'closed on a');
+    rig.model.push('b', 'closed on b');
+    await rig.finish('a');
+    await rig.finish('b');
+    await rig.until(() => !rig.c.value.isRunning, 'b over');
+    await rig.until(() => rig.c.value.chats[a] == ChatActivity.unseen, 'a over');
+    expect(await rig.stored(a), isNot(contains('closed on a')));
+    expect(await rig.stored(b), isNot(contains('closed on b')));
+    await tester.pumpWidget(rig.app());
+    await rig.settle();
+    expect(await rig.stored(a), contains('closed on a'));
+    expect(await rig.stored(b), contains('closed on b'));
+    await rig.close();
+  });
+
+  testWidgets('a chat widget with no history takes nothing from one that has it', (tester) async {
+    var saving = true;
+    final rig = await _rig(
+      tester,
+      build: (rig) => AgentChat(controller: rig.c, history: saving ? rig.store : null),
+    );
+    final a = await rig.ask('a');
+    await rig.newChat();
+    await tester.pumpWidget(const SizedBox());
+    await rig.settle();
+    rig.model.push('a', 'closed on a');
+    await rig.finish('a');
+    await rig.until(() => rig.c.value.chats[a] == ChatActivity.unseen, 'a over');
+    saving = false;
+    await tester.pumpWidget(rig.app());
+    await rig.settle();
+    saving = true;
+    await tester.pumpWidget(rig.app());
+    await rig.settle();
+    expect(await rig.stored(a), contains('closed on a'));
+    await rig.close();
+  });
+
   testWidgets('another controller: the hidden chats of the one left are written first', (
     tester,
   ) async {

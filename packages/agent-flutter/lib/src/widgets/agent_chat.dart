@@ -1050,12 +1050,19 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       changed: _unsavedChanged,
     )..start();
     widget.controller.addListener(_onChange);
-    _unfollow = widget.controller.followHiddenChats(_saver);
+    _follow();
     widget.mcpApps?.addListener(_bound);
     _watchHistory();
     _bind();
     // After this frame: a controller told during a build would tell its host during it too.
     WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
+  }
+
+  /// The hidden chats are followed while there is somewhere to save them: a run that ended unseen
+  /// is handed to one follower, once.
+  void _follow() {
+    _unfollow?.call();
+    _unfollow = widget.history == null ? null : widget.controller.followHiddenChats(_saver);
   }
 
   bool get _begun {
@@ -1205,11 +1212,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         unawaited(_saver.saveFollowed());
       }
       _unfollow?.call();
+      _unfollow = null;
       // The chat left with its controller: what its run did so far is saved.
       if (old.controller.value.isRunning) unawaited(_saver.leave(old.controller.value));
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
-      _unfollow = widget.controller.followHiddenChats(_saver);
       WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
     }
     if (old.mcpApps != widget.mcpApps) {
@@ -1226,6 +1233,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _ownContext = null;
     }
     _saver.use(widget.history);
+    // (Once the saver has its history.)
+    if (old.controller != widget.controller || (old.history == null) != (widget.history == null)) {
+      _follow();
+    }
     // Compared by value: a new store over the same database is the same history.
     if (old.history != widget.history) {
       // Other chats: nothing typed for the ones before is kept among them.

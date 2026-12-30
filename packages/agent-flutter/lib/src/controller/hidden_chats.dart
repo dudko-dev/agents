@@ -21,7 +21,8 @@ abstract interface class HiddenChatFollower {
   /// when its answer is in and when its run is over, and every few seconds while it is answered.
   void update(AgentSnapshot view);
 
-  /// It is not hidden any more: shown again, over, or deleted.
+  /// It is not hidden any more: shown again, over, or deleted. A run that ended while nobody
+  /// followed is told to the next follower, [update] and then this.
   void release(String id);
 }
 
@@ -87,6 +88,8 @@ class HiddenFeed {
   final int Function() _now;
   final _followers = <HiddenChatFollower>{};
   final _told = <String, _Told>{};
+  // Over while nobody followed: kept until a follower has been given them.
+  final _ended = <String, AgentSnapshot>{};
 
   /// Someone listens: a hidden chat's view is worth making.
   bool get followed => _followers.isNotEmpty;
@@ -141,10 +144,25 @@ class HiddenFeed {
     }
   }
 
-  /// [hidden]: the chats answering unseen now, which the new follower is told at once. Returns what
-  /// ends it.
+  /// The run of the chat [view] is over and nobody is there to hear it.
+  void keep(AgentSnapshot view) => _ended[view.sessionId] = view;
+
+  /// The chat [id] was cleared or deleted: nothing of it is told from here on.
+  void forget(String id) {
+    _ended.remove(id);
+    release(id);
+  }
+
+  /// [hidden]: the chats answering unseen now, which the new follower is told at once, after those
+  /// that ended while nobody followed. Returns what ends it.
   void Function() follow(HiddenChatFollower follower, List<AgentSnapshot> hidden) {
     _followers.add(follower);
+    final ended = [..._ended.values];
+    _ended.clear();
+    for (final view in ended) {
+      _guarded(() => follower.update(view));
+      _guarded(() => follower.release(view.sessionId));
+    }
     for (final view in hidden) {
       // (One another follower hears of keeps its timer: two would tell it an old view late.)
       final entry = _told[view.sessionId];
