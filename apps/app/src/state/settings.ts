@@ -392,7 +392,7 @@ export interface AppSettings {
   // ── The hands-free voice conversation (Settings → Voice → Conversation; `voice-chat/`) ──
   // All added without a version: a record without them reads as the defaults. None of them is
   // declared to the assistant (`agent/self-settings.ts`): only the person changes them.
-  /** Offered in the chat. OFF unless the person turns it on. */
+  /** Offered in the chat, unless the person turns it off. It starts only by a tap, and asks first. */
   voiceChat: boolean
   /** How it hears and speaks; absent: streaming with a Google key, else the chain. */
   voiceChatWay?: VoiceWay
@@ -476,7 +476,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   semanticSearch: false,
   semanticEngine: 'provider',
   appearance: 'standard',
-  voiceChat: false,
+  voiceChat: true,
   voiceChatName: '',
   voiceChatSilenceMinutes: 3,
   voiceChatMaxMinutes: 30,
@@ -783,7 +783,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
           50,
         )
       : [],
-    voiceChat: value.voiceChat === true,
+    voiceChat: value.voiceChat !== false,
     ...(value.voiceChatWay === 'gemini-live' || value.voiceChatWay === 'chain'
       ? { voiceChatWay: value.voiceChatWay }
       : {}),

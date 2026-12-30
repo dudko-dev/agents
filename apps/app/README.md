@@ -62,7 +62,7 @@ a model of your own - and ask.
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
   Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
   the one in Settings, it uses it only when you named it or picked it in its question.
-  A **conversation by voice** (off until you turn it on) lets you talk to the chat hands-free; see
+  A **conversation by voice** (on unless you turn it off) lets you talk to the chat hands-free; see
   "A conversation by voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
@@ -993,8 +993,8 @@ declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 
-Settings → Voice: three switches, each on by default, and a conversation by voice, off by default;
-what each sends where.
+Settings → Voice: three switches and a conversation by voice, each on by default; what each sends
+where.
 
 - **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
   first time), speak, tap again: the recording goes to the provider that turns speech into text,
@@ -1113,7 +1113,8 @@ voices by name only.
 
 ### A conversation by voice
 
-Settings → Voice → **Conversation**, off by default: the chat gets a **Voice conversation** button.
+Settings → Voice → **Conversation**, on by default: the chat has a **Voice conversation** button
+wherever a way below can work.
 You talk, the assistant answers aloud, and what you ask for becomes ordinary messages of the chat.
 Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-session`,
 `@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
