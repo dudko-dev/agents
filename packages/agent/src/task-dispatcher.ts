@@ -10,6 +10,22 @@ import {
   TASK_STEER_DESCRIPTION,
   TASK_STOP_DESCRIPTION,
 } from './prompts.ts'
+import {
+  SCHEDULE_CANCEL_DESCRIPTION,
+  SCHEDULE_CANCEL_SCHEMA,
+  SCHEDULE_CANCEL_TOOL,
+  SCHEDULE_LIST_DESCRIPTION,
+  SCHEDULE_LIST_SCHEMA,
+  SCHEDULE_LIST_TOOL,
+  SCHEDULE_PROMPT,
+  SCHEDULE_SET_DESCRIPTION,
+  SCHEDULE_SET_SCHEMA,
+  SCHEDULE_SET_TOOL,
+  SCHEDULE_TOOLS,
+  type ScheduleError,
+  type ScheduleToolResult,
+} from './schedules-shared.ts'
+import type { ScheduleCaller, Schedules } from './schedules.ts'
 import type { TaskBoard, TaskInfo, TaskStartOptions } from './tasks.ts'
 import {
   isBuiltInTool,
@@ -80,6 +96,32 @@ export interface TaskDispatcherOptions {
    * than a timer can hold, 2^31 - 1).
    */
   stopWaitMs?: number
+  /**
+   * Give the model `schedule_set`, `schedule_list` and `schedule_cancel` too. None by default: they
+   * are then neither declared nor carried out.
+   */
+  schedules?: TaskDispatcherSchedules
+}
+
+export interface TaskDispatcherSchedules {
+  /** What `createSchedules` made. */
+  schedules: Schedules
+  /**
+   * The turn the call belongs to, asked at each call. `words`: what the PERSON said in it, as the
+   * host heard it - without them nothing is set or cancelled; `foreign`: the host gave the model
+   * other text in it; `turn` names it: after a `task_result` in the same turn the person is asked.
+   */
+  caller: () => ScheduleCaller & { turn: string | number }
+  /**
+   * Whether the call may be carried out, asked of each that sets, changes or cancels. `required`:
+   * a person must say so, whatever the chat's mode; otherwise the mode decides (autopilot: `true`).
+   * `summary` is the card. What throws, or is not `true`, is a no.
+   */
+  approve: (request: {
+    tool: string
+    summary: string
+    required: boolean
+  }) => boolean | Promise<boolean>
 }
 
 export interface TaskCallCounts {
@@ -168,6 +210,7 @@ export type TaskDispatcherError =
   | 'not-finished'
   | 'cancelled'
   | 'failed'
+  | ScheduleError
 
 /** What a tool answers: hand it to the model as it is. */
 export interface TaskDispatcherResult {
@@ -190,6 +233,12 @@ export interface TaskDispatcherResult {
   result?: string
   truncated?: boolean
   failure?: string
+  /** `schedule_set`, `schedule_list`, `schedule_cancel`: see `ScheduleToolResult`. */
+  now?: string
+  timeZone?: string
+  schedule?: ScheduleToolResult['schedule']
+  schedules?: ScheduleToolResult['schedules']
+  cancelled?: number
 }
 
 /** A change of a task that is worth saying aloud. */
@@ -255,6 +304,7 @@ const FAILED_FIRST = 'It failed before the stop took effect.'
 const STOPPING =
   'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.'
 const NOTHING_GOING = 'No task was running or waiting.'
+const NOT_ALLOWED = 'The person did not allow it: nothing was done.'
 const NO_TEXT = 'The task left no answer.'
 const GOING_ON = 'The task is not finished: there is no result yet.'
 const WHICH_TASK = 'Give either the id of one task or "all": true.'
@@ -477,6 +527,25 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       description: TASK_RESULT_DESCRIPTION,
       parameters: object({ id: string(idOf) }, ['id']),
     },
+    ...(options.schedules
+      ? [
+          {
+            name: SCHEDULE_SET_TOOL,
+            description: SCHEDULE_SET_DESCRIPTION,
+            parameters: SCHEDULE_SET_SCHEMA,
+          },
+          {
+            name: SCHEDULE_LIST_TOOL,
+            description: SCHEDULE_LIST_DESCRIPTION,
+            parameters: SCHEDULE_LIST_SCHEMA,
+          },
+          {
+            name: SCHEDULE_CANCEL_TOOL,
+            description: SCHEDULE_CANCEL_DESCRIPTION,
+            parameters: SCHEDULE_CANCEL_SCHEMA,
+          },
+        ]
+      : []),
   ]
 
   // ── what the model reads ──
@@ -750,6 +819,27 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     }
   }
 
+  // The turn in which the model last read what a task wrote.
+  let resultRead: string | number | undefined
+
+  const schedule = async (
+    { schedules, caller, approve }: TaskDispatcherSchedules,
+    tool: string,
+    args: unknown,
+    signal?: AbortSignal,
+  ): Promise<TaskDispatcherResult> => {
+    const { turn, ...given } = caller()
+    const by = { ...given, foreign: given.foreign === true || resultRead === turn }
+    const asked = await schedules.prepare(tool, args, by)
+    if ('answer' in asked) return asked.answer
+    if (tool !== SCHEDULE_LIST_TOOL) {
+      const yes = await approve({ tool, summary: asked.summary ?? '', required: asked.ask })
+      if (yes !== true) return refusal('refused', NOT_ALLOWED)
+    }
+    if (signal?.aborted) return refusal('cancelled', CANCELLED)
+    return schedules.call(tool, args, by)
+  }
+
   // ── what the host hears ──
 
   const listeners = new Set<(event: TaskDispatcherEvent) => void>()
@@ -802,10 +892,11 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
   }
 
   return {
-    prompt:
-      name === '?'
-        ? TASK_DISPATCHER_PROMPT
-        : `${TASK_DISPATCHER_NAME.replace('{name}', () => name)}\n${TASK_DISPATCHER_PROMPT}`,
+    prompt: [
+      ...(name === '?' ? [] : [TASK_DISPATCHER_NAME.replace('{name}', () => name)]),
+      TASK_DISPATCHER_PROMPT,
+      ...(options.schedules ? [SCHEDULE_PROMPT] : []),
+    ].join('\n'),
     tools,
     async execute(name, args, given) {
       const signal = given?.signal
@@ -817,6 +908,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       }
       if (signal?.aborted) return refusal('cancelled', CANCELLED)
       try {
+        if (options.schedules && SCHEDULE_TOOLS.includes(name)) {
+          return await schedule(options.schedules, name, args, signal)
+        }
         const input = read(name, args)
         switch (name) {
           case 'task_start':
@@ -828,6 +922,8 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
           case 'task_stop':
             return await stop(input, signal)
           default:
+            // What a task wrote may quote anybody.
+            resultRead = options.schedules?.caller().turn
             return result(input)
         }
       } catch (err) {

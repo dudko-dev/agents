@@ -2683,6 +2683,10 @@
             "rule": {
               "type": "string"
             },
+            "beyondGrant": {
+              "description": "The run has a list of tools it may use without the person (a scheduled run) and this one is not on it: asked in every mode, every time, without a time limit. A client offers no \"always allow\" on it; one that does not know the field shows the call as any other.",
+              "const": true
+            },
             "summary": {
               "type": "string"
             },

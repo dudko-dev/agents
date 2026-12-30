@@ -1,3 +1,4 @@
+import type { Schedules } from './schedules.ts'
 import type { FetchLike, OAuthClientProvider } from '@modelcontextprotocol/client'
 import type { LanguageModel, ToolSet } from 'ai'
 import type { RunControl } from './control.ts'
@@ -307,6 +308,9 @@ export interface IToolApprovalRequest {
   // request is asked EVERY time - no remembered "always allow" answers a rule - so a UI should not
   // offer "always allow" on it.
   rule?: string
+  // The call is outside the run's `toolGrant`: a run nobody watches wants more than it was given.
+  // Asked every time and without a time limit; a UI offers no "always allow" on it.
+  beyondGrant?: true
   // The model's id of the call (the AI SDK's `toolCallId`, as the tool's execute gets it): ties an
   // answer to the call that then runs.
   toolCallId?: string
@@ -608,6 +612,10 @@ export interface IAgentConfig {
   // network, no files, no process and no host modules. A run is a write for tool approval.
   // See src/sandbox.ts.
   sandbox?: boolean | ISandboxConfig
+  // Let the agent set schedules for the person (`schedule_set`, `schedule_list`, `schedule_cancel`):
+  // what `createSchedules` made, which also carries them out. Off unless set. The tools follow the
+  // approval mode and the rules as any other; they work only in a run with `personWords`.
+  schedules?: Schedules
   // Image generation, speech and transcription, each as a tool that exists only when its model
   // is set: `imageModel` -> generate_image, `speechModel` -> generate_speech,
   // `transcriptionModel` -> transcribe_audio and audio attachments (`run({ files })`, transcribed
@@ -1114,6 +1122,8 @@ type AgentEventBody =
       skill?: McpSkillConsentView
       // See IToolApprovalRequest.rule: an explicit 'ask' rule asked (its name or pattern).
       rule?: string
+      // See IToolApprovalRequest.beyondGrant.
+      beyondGrant?: true
       // See IToolApprovalRequest.summary: the tool's own words about the call, for the card.
       summary?: string
     }
@@ -1315,6 +1325,19 @@ export interface IAgentRunOptions {
   signal?: AbortSignal
   onEvent?: EventHandler
   onStepStart?: (info: IStepStartInfo) => void
+  // What the PERSON said that began this run, word for word: their message, never text of a page, a
+  // file, a task or a schedule. Only a run with it may set, change or cancel a schedule
+  // (`config.schedules`). When it is not the whole input, or text of others reaches the model
+  // (a tool's result, a page context, an attachment), the person is asked first. Not kept: give it
+  // again on a resume.
+  personWords?: string
+  // The tools this run may use without the person, by name. It never widens anything: a call must
+  // pass the mode, the rules and the catalogue as they are now, and one outside this list is asked in
+  // EVERY mode, whatever a rule or an "always allow" says (the request has `beyondGrant`), without a
+  // time limit. Its helpers share it; a subagent the host defined keeps its own config - the call to
+  // it is what is judged. Kept in the snapshot: a resume cannot lose it. For runs nobody watches (a
+  // schedule's).
+  toolGrant?: readonly string[]
   // Resume a previously persisted run. Requires config.persistence.loadRun
   // to be implemented and the snapshot to be in a non-terminal state (i.e.
   // not 'complete'). The runner re-uses the saved runId, plan, trace, and
@@ -1473,6 +1496,8 @@ export interface IRunSnapshot {
   activeSkills?: string[]
   // Tool calls made so far (counts against maxToolCalls on resume).
   toolCallCount?: number
+  // IAgentRunOptions.toolGrant, if the run had one: it wins over the option of the resume.
+  toolGrant?: string[]
   // What the user said while the run was going (RunControl.send), in order, and whether the
   // replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
   // correction the user had already made. The last ones may still be waiting for the graph editor

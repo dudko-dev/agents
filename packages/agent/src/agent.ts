@@ -16,6 +16,7 @@ import { checkJournal } from './journal.ts'
 import { createLearning } from './learning.ts'
 import { MODEL_TIERS, resolveEscalation } from './tiers.ts'
 import { createSandboxTools, RUN_JS_TOOL } from './sandbox.ts'
+import { createScheduleTools } from './schedule-tools.ts'
 import { createDynamicSubagentTool } from './subagent-dynamic.ts'
 import { resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
 import {
@@ -320,6 +321,8 @@ export const createAgent = async (
   const egressTools = createEgressTools(config.egress)
   // What config.sandbox switches on (run_js). Off = nothing is created: no tool, no engine, no worker.
   const sandboxTools = createSandboxTools(config.sandbox)
+  // What config.schedules switches on (schedule_set / _list / _cancel).
+  const scheduleTools = createScheduleTools(config.schedules)
   // What config.search switches on (web_search): its own request is pinned to the search API.
   const searchTools = createSearchTools(config.search, config.egress)
   // What config.subagents.dynamic switches on (spawn_subagent). Off = nothing is created.
@@ -344,11 +347,18 @@ export const createAgent = async (
   // the tools whose model is configured; nothing at all without one.
   const media = await createMedia(config)
   const nativeTools: ToolSet | undefined =
-    egressTools || searchTools || learning || sandboxTools || media || subagentTools
+    egressTools ||
+    searchTools ||
+    learning ||
+    sandboxTools ||
+    scheduleTools ||
+    media ||
+    subagentTools
       ? {
           ...egressTools,
           ...searchTools,
           ...sandboxTools,
+          ...scheduleTools,
           ...media?.tools,
           ...learning?.tools,
           ...subagentTools,

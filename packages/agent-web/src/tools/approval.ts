@@ -11,10 +11,15 @@ import type { EgressSite, SiteDecision } from './site-consent.js'
 export {
   consentEveryTimeOf,
   markMainRunOnly,
+  preflightOf,
+  toolGrantOf,
   withConsentEveryTime,
+  withPreflight,
   withoutMainRunTools,
   type ConsentEveryTime,
   type ConsentPrepared,
+  type PersonTurn,
+  type Preflight,
   type ToolChangeValue,
   type ToolChangeView,
 } from './consent-mark.js'
@@ -82,6 +87,11 @@ export interface ToolApprovalRequest {
    * not offer "Always allow" on it (the React package's card does not, by default).
    */
   rule?: string
+  /**
+   * The call is outside the run's `toolGrant`: a run nobody watches wants more than it was given.
+   * Asked every time and without a time limit; a UI offers no "always allow" on it.
+   */
+  beyondGrant?: true
   /**
    * The model's id of the call (the AI SDK's `toolCallId`, as the tool's `execute` gets it): ties
    * an answer to the call that then runs.
@@ -302,7 +312,8 @@ export const matchRule = (
  * 3. a remembered "always allow" (the model's for the agent's life, an app's by `appGrantKey`);
  * 4. the mode's default.
  *
- * Then two rules that only ever tighten: a tool that changes the app itself (`everyTime`, the
+ * Then three rules that only ever tighten: a call outside the run's `toolGrant` (`beyondGrant`), a
+ * tool that changes the app itself (`everyTime`, the
  * tools of `createHostSettings`), and a call that runs code (`codeExecution`) while the run acts
  * on an MCP server's skill (`mcpSkills`), are asked when they would have been allowed - by the
  * mode, a rule or an "always allow" alike. A deny stays a deny. The same order for the model's
@@ -317,10 +328,14 @@ export const decideToolPermission = (opts: {
   codeExecution?: boolean
   mcpSkills?: readonly string[]
   everyTime?: boolean
+  /** The call is outside the run's `toolGrant`. */
+  beyondGrant?: boolean
 }): ToolPermission => {
   const permission = decideByPolicy(opts)
   if (permission !== 'allow') return permission
-  return opts.everyTime || (opts.codeExecution && opts.mcpSkills?.length) ? 'ask' : permission
+  return opts.everyTime || opts.beyondGrant || (opts.codeExecution && opts.mcpSkills?.length)
+    ? 'ask'
+    : permission
 }
 
 const decideByPolicy = (opts: {
@@ -376,6 +391,8 @@ export interface ApprovalState {
   readonly remembered: Set<string>
   /** What a person allowed of MCP servers' skills for the agent's life (helpers share it). */
   readonly mcpSkillGrants: McpSkillGrants
+  /** A run's: the tools it may use without the person (`RunOptions.toolGrant`). */
+  readonly grant?: ReadonlySet<string> | undefined
 }
 
 /** The mode one call is judged by. */
@@ -409,6 +426,10 @@ export interface ApprovalEvents {
   wait?: () => () => void
 }
 
+/** The run may use this tool only when a person says so (`RunOptions.toolGrant`). */
+export const isBeyondGrant = (state: ApprovalState, toolName: string): boolean =>
+  state.grant !== undefined && !state.grant.has(toolName)
+
 /**
  * Run the gate for one call. Resolves when the call may proceed; throws
  * {@link ToolDeniedError} otherwise. `alwaysAllow` short-circuits (built-ins).
@@ -439,6 +460,7 @@ export const gateToolCall = async (
   signal?: AbortSignal,
 ): Promise<void> => {
   const { codeExecution, mcpSkills: acting, summarize, everyTime, ...shown } = call
+  const beyondGrant = isBeyondGrant(state, call.toolName)
   const mode = approvalModeOf(state, call.readOnly)
   const permission = decideToolPermission({
     toolName: call.toolName,
@@ -449,6 +471,7 @@ export const gateToolCall = async (
     ...(codeExecution ? { codeExecution } : {}),
     ...(acting?.length ? { mcpSkills: acting } : {}),
     ...(everyTime ? { everyTime } : {}),
+    ...(beyondGrant ? { beyondGrant } : {}),
   })
   if (permission === 'allow') return
   // Asked only because the run acts on an MCP server's skill: the request says which.
@@ -494,6 +517,7 @@ export const gateToolCall = async (
     ...shown,
     ...(bySkill ? { mcpSkills: acting } : {}),
     ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
+    ...(beyondGrant ? { beyondGrant } : {}),
     ...(summary ? { summary } : {}),
   }
   events.requested(req)
@@ -508,7 +532,8 @@ export const gateToolCall = async (
     decision = normalizeDecision(
       await withDeadline(
         Promise.resolve(onRequest(req, { signal: asked.signal })),
-        state.timeoutMs,
+        // Nobody watches such a run: it stands still until the person comes back.
+        beyondGrant ? 0 : state.timeoutMs,
         signal,
       ),
     )
@@ -602,7 +627,9 @@ const askPerson = async (
     events.resolved({ id, name, approved: false, reason, automatic: true })
     return { approved: false, reason, by: 'no-handler' }
   }
-  const req: ToolApprovalRequest = { id, ...call }
+  // A site for a run nobody watches, by a tool it was not given: it waits as the call would.
+  const beyondGrant = !call.skill && isBeyondGrant(state, name)
+  const req: ToolApprovalRequest = { id, ...call, ...(beyondGrant ? { beyondGrant } : {}) }
   events.requested(req)
   const asked = new AbortController()
   const resume = events.wait?.()
@@ -611,7 +638,7 @@ const askPerson = async (
     decision = normalizeDecision(
       await withDeadline(
         Promise.resolve(onRequest(req, { signal: asked.signal })),
-        state.timeoutMs,
+        beyondGrant ? 0 : state.timeoutMs,
         signal,
       ),
     )

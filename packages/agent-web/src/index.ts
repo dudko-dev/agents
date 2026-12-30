@@ -50,10 +50,51 @@ export type {
   TaskDispatcherEvent,
   TaskDispatcherOptions,
   TaskDispatcherResult,
+  TaskDispatcherSchedules,
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
 } from './agent/task-dispatcher.js'
+// Schedules: what the person asked for later, again, or when a task is over.
+export {
+  createMemoryScheduleStore,
+  createSchedules,
+  SCHEDULE_GRACE_MS,
+  SCHEDULE_LEASE_MS,
+  SCHEDULE_MAX_ACTIVE,
+  SCHEDULE_TOKENS_PER_RUN,
+  SCHEDULE_TOKENS_TOTAL,
+} from './agent/schedules.js'
+export type {
+  ScheduleBoard,
+  ScheduleCaller,
+  ScheduleClock,
+  ScheduleEndReason,
+  ScheduleEvent,
+  SchedulePrepared,
+  ScheduleReport,
+  Schedules,
+  SchedulesOptions,
+  ScheduleStore,
+  ScheduleTask,
+} from './agent/schedules.js'
+export {
+  readScheduleRecord,
+  SCHEDULE_CANCEL_TOOL,
+  SCHEDULE_DEFAULT_LIFE_MS,
+  SCHEDULE_LIST_TOOL,
+  SCHEDULE_MIN_STEP_MS,
+  SCHEDULE_SET_TOOL,
+} from './agent/schedules-shared.js'
+export type {
+  ScheduleAction,
+  ScheduleError,
+  ScheduleOutcome,
+  ScheduleRecord,
+  ScheduleToolResult,
+  ScheduleView,
+} from './agent/schedules-shared.js'
+export type { ScheduleWhen } from './agent/schedule-time-shared.js'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,

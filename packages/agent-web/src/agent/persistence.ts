@@ -65,6 +65,8 @@ export interface RunSnapshot {
   revisions: number
   /** Successful tool calls so far (`maxToolCalls`). */
   toolCalls: number
+  /** `RunOptions.toolGrant`, if the run had one: it wins over the option of the resume. */
+  toolGrant?: string[]
   /** Tool calls that went through: `RunResult.applied`. */
   applied: number
   /** Skills whose instructions are active. */

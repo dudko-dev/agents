@@ -1,6 +1,6 @@
 import type { CleanPageContext } from './page-context-shared.ts'
 import type { LanguageModel, ToolSet } from 'ai'
-import type { IApprovalController } from './approval.ts'
+import type { IApprovalController, PersonTurn } from './approval.ts'
 import type { IAskUserChannel } from './ask-user.ts'
 import type { QueuedMessage, RunControlPort } from './control.ts'
 import type { ISharedRunBudget } from './limits.ts'
@@ -64,6 +64,10 @@ export interface IRunState {
   thinking?: ThinkingSetting
   // Tool calls made so far (maxToolCalls).
   toolCalls: number
+  // Whose turn it is (personWords), and whether text of others has reached the model in it.
+  turn?: PersonTurn
+  // IAgentRunOptions.toolGrant: a helper's is its caller's (approval.ts walks up).
+  toolGrant?: ReadonlySet<string>
   strategy: EffectiveToolStrategy
   // Tools find_tools activated, oldest first (search strategy).
   discovered: string[]

@@ -3,6 +3,7 @@ import { ASK_USER_TOOL } from './ask-user-shared.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { GENERATE_IMAGE_TOOL, GENERATE_SPEECH_TOOL, TRANSCRIBE_AUDIO_TOOL } from './media-shared.ts'
 import { RUN_JS_TOOL } from './sandbox-engine.ts'
+import { SCHEDULE_TOOLS } from './schedules-shared.ts'
 import { LOAD_SKILL_TOOL, READ_SKILL_FILE_TOOL } from './skills.ts'
 import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import { FIND_TOOLS_TOOL } from './tool-search.ts'
@@ -163,6 +164,7 @@ const BUILT_IN: readonly string[] = [
   READ_SKILL_FILE_TOOL,
   RUN_JS_TOOL,
   SAVE_SKILL_TOOL,
+  ...SCHEDULE_TOOLS,
   SPAWN_SUBAGENT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
   WEB_FETCH_TOOL,
