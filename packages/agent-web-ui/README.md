@@ -846,7 +846,14 @@ voice.getSnapshot().tasks
   words the model answers with nothing: they are `overheard`, and nothing is played.
   `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
   own, or the answer to a question read out.
-- **"Stop"** stops the one thing that goes at once. Of several the model asks or picks which.
+- **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
+  or picks which.
+- **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
+  take back only what the person asked just before: a request that is not handled yet or was kept,
+  and the one task started from it when they spoke before its answer was over. Another task goes
+  on. With nothing to take back they are words like any others: the model may take them as a wish
+  to stop something. A Gemini Live model always decides that itself. While a task's question waits,
+  the words of an option are its answer, "leave it" and "stop" too.
 - **What a task is asked** are the person's own words: all they said at once is the order. When
   that is several requests, each task also gets a note of which part is its own, and the notes of
   the tasks started with it as "done by others". The model that talks picks the part, but the note
@@ -857,11 +864,15 @@ voice.getSnapshot().tasks
   the order begins at the utterance the model quotes, or the one with the assistant's name, else
   the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
   silence), which may quote a page: a change that uses an address, a link or a long number from
-  there that the person did not say is asked about, never only announced. The task's title is the
-  model's: for the screen, the voice and the list of tasks, never a part of the order.
+  there that the person did not say is asked about, never only announced. They are compared however
+  they are written (`mailto:`, percent-encoded, a link's path, the spaces of a number), but not in
+  base64 and not spelled out ("user (at) host"): a guard for what a model copies, not a proof.
+  Dates, times, the workspace's file names and what can be undone are not asked for that. The
+  task's title is the model's: for the screen, the voice and the list of tasks, never a part of the
+  order.
 - **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
-  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind" and their
-  like (`words.stopPhrases`), and `interrupt()`, take them back.
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind"
+  and `interrupt()` take them back.
 - **The chain's answer to a request** that only started tasks is the app's own sentence
   (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has
   just begun. A question the model asks back is said after it. A Gemini Live model speaks for

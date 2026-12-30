@@ -294,7 +294,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   the chat's run answers it. A security boundary: a task's order is the person's words; the model's
   text only picks which part is that task's, held synchronously (`take`) so one part never goes to
   two, and the note is made of the person's words (`claim`), never of the model's; the exchange may
-  quote a page, so a change with an address from it is asked (`fromOthers`); what the app says by
+  quote a page, so a change with an address from it is asked (`fromOthers`;
+  `addresses.ts` compares them however written, base64 and spelled-out ones not); "never mind"
+  (`takeBackPhrases`) stops only the task just started from the words before it (`begun`), an
+  option's own words are matched before it and "stop"; what the app says by
   itself opens no talk (`talkedAt`); `interrupt()` takes a request back; `task_stop` needs words of theirs, and what it stopped is not started from them; words
   while a question waits are judged like any other; a request cut before it was handled is taken up
   again (`carried`), never doubled; a change is asked about, not announced, while words are with a
