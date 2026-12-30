@@ -518,7 +518,7 @@ export const createOpenAIRealtimeTransport = (
       leaveIfQuiet()
       // Words that may never be released are in its memory while they are not settled.
       if (!live || active || utterances.length) return
-      let turn = turns.find((t) => !t.asked && !t.finished && !t.calls.length && !t.blocking.size)
+      let turn = turns.find((t) => !t.asked && !t.calls.length && !t.blocking.size)
       if (!turn) {
         if (!owed || held || player.clip || turns.length || host.clips().length) return
         turn = newTurn(true)
@@ -568,7 +568,7 @@ export const createOpenAIRealtimeTransport = (
     }
     /** Nobody speaks, and nothing they said is waited for: what waited for that goes on. */
     const callWaiting = () => {
-      if (utterances.length) return
+      if (utterances.length || hearingAgain) return
       for (const turn of [...turns]) {
         callFunctions(turn)
         if (closed) return
@@ -695,6 +695,8 @@ export const createOpenAIRealtimeTransport = (
     /** The connection ends soon: leave it in the next quiet moment. */
     let leaving = false
     let stopLeaving: (() => void) | undefined
+    /** What was said when the connection was lost may still be told of. */
+    let hearingAgain = false
     let stopHearingAgain: (() => void) | undefined
     let opening: { resolve: () => void; reject: (err: unknown) => void } | undefined
     /** When the sound sent on this connection was heard: `endMs` of it at `at`. */
@@ -761,9 +763,11 @@ export const createOpenAIRealtimeTransport = (
             if (closed) return
             const pieces = kept.filter(({ at }) => at >= resendFrom)
             const cut = resendCut || (pieces.length > 0 && pieces[0].at - resendFrom > 500)
-            cutUntil = pieces.length && cut ? pieces[0].at + 1000 : -Infinity
+            // What was lost may have been a refusal: no word of all this is a yes.
+            cutUntil = pieces.length && cut ? now() : -Infinity
             for (const { pcm, at } of pieces) sendAudio(pcm, at)
             stopHearingAgain = timer(() => {
+              hearingAgain = false
               callWaiting()
               goOn()
             }, HEARD_AGAIN_MS)
@@ -802,7 +806,8 @@ export const createOpenAIRealtimeTransport = (
         const from = Math.max(over, now() - UNNOTICED_MS)
         resendFrom = wanted ? wanted.start : from
         // A connection that hangs before it is lost tells of no speech: it may be under way here.
-        resendCut = !wanted && from > over
+        resendCut = wanted ? wanted.incomplete : from > over
+        hearingAgain = true
         handlers.onReconnecting(true)
         for (const u of open) {
           u.stopWaiting?.()
@@ -962,7 +967,7 @@ export const createOpenAIRealtimeTransport = (
       if (!id || !call_id || !name || (status && status !== 'completed')) return
       turn.calls.push({ item: id, id: call_id, name, args: args ?? '' })
       // While somebody speaks it waits: "delete it... no, wait".
-      if (utterances.length === 0) callFunctions(turn)
+      if (utterances.length === 0 && !hearingAgain) callFunctions(turn)
     }
 
     // ── the host's own words ──

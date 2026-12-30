@@ -1678,6 +1678,18 @@ test('it can be started again', async () => {
 
 // ── the credential ──
 
+test('guard: a credential of another shape is refused, and not quoted', async () => {
+  for (const wrong of ['SECRET-by-itself', undefined, { apiKey: undefined }]) {
+    const t = setup({ credentials: async () => wrong as never })
+    await assert.rejects(t.session.start(), (err) => {
+      assert.match(String(err), /credentials must give \{ apiKey \} or \{ token \}/)
+      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
+      return true
+    })
+    assert.equal(t.live.sockets.length, 0)
+  }
+})
+
 test('guard: the credential is in no event, error, snapshot or log', async () => {
   const secret = 'AIzaSy/secret+value'
   const logged: unknown[] = []

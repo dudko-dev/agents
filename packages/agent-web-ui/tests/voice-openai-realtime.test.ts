@@ -10,6 +10,7 @@ import {
   type VoiceApprovalResult,
   type VoiceSessionEvent,
   type VoiceSessionOptions,
+  type VoiceTransportHandlers,
 } from '../dist/voice-session.js'
 import { fakeRealtime } from './helpers/openai-realtime.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
@@ -918,6 +919,69 @@ test('guard: a call waits for words the connection was lost in', async () => {
   }
 })
 
+test('guard: a call made at once on a new connection waits for what is heard again', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Удали это')
+  t.socket().start()
+  await t.live.hear(200)
+  t.socket().drop(1006)
+  await t.live.hear(200)
+  // Asked again, and it calls before OpenAI tells of the speech.
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  assert.equal(t.of('function-call').length, 0)
+  t.socket().start(400)
+  t.socket().end('Нет, стой!')
+  await t.live.hear(4000)
+  assert.equal(t.of('function-call').length, 0)
+  assert.deepEqual(t.live.errors, [])
+  t.session.dispose()
+})
+
+test('guard: every lost connection has its own wait for what is heard again', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Удали это')
+  t.socket().start()
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  await t.live.hear(400)
+  for (let i = 0; i < 2; i++) {
+    t.socket().drop(1006)
+    await t.live.hear(2600)
+    assert.equal(t.of('function-call').length, 0)
+  }
+  await t.live.hear(1500)
+  assert.equal(t.of('function-call').length, 1)
+  t.session.dispose()
+})
+
+test('two blocking calls, one answered at once: the answer goes on with both results', async () => {
+  const t = setup(wait)
+  await t.start()
+  await t.ask('Сколько?')
+  t.socket().start()
+  t.socket().call('w1', 'wait')
+  t.socket().call('w2', 'wait')
+  t.socket().done()
+  const push = t.events.push.bind(t.events)
+  t.events.push = (...e) => {
+    const length = push(...e)
+    if (e[0].type === 'function-call' && e[0].id === 'w1') t.session.sendFunctionResult('w1', 1)
+    return length
+  }
+  t.socket().end('')
+  await t.clock.advance(1000)
+  assert.equal(t.of('function-call').length, 2)
+  assert.equal(t.socket().of('response.create').length, 1)
+  t.session.sendFunctionResult('w2', 2)
+  await settled()
+  assert.equal(t.socket().answering!.context.filter((i) => i.output).length, 2)
+  assert.deepEqual(t.live.errors, [])
+  t.session.dispose()
+})
+
 // ── the host's own words ──
 
 const QUESTION = 'Отправить отчёт Ивану?'
@@ -1337,11 +1401,9 @@ test('guard: a reply the connection was lost in is dated as it was said', async 
   t.session.dispose()
 })
 
-test('guard: speech a hanging connection never told of can only refuse if it is cut', async () => {
-  for (const [spokeMs, decision] of [
-    [12_000, undefined],
-    [4000, 'allow'],
-  ] as const) {
+test('guard: speech a hanging connection never told of is heard again, and can only refuse', async () => {
+  // Longer than is kept, all of it kept, and a reply of its own after a pause.
+  for (const spokeMs of [12_000, 4000, 8000]) {
     const t = setup({}, yes)
     await t.start()
     const result = await approve(t)
@@ -1354,9 +1416,47 @@ test('guard: speech a hanging connection never told of can only refuse if it is 
     t.socket().start(Math.min(spokeMs, t.socket().audioMs))
     t.socket().end('отправляй')
     await t.clock.advance(900)
-    assert.equal(result()?.decision, decision)
+    assert.equal(result()?.decision, undefined)
     t.session.dispose()
   }
+})
+
+test('guard: speech that is not whole is not whole after a second loss either', async () => {
+  const clock = fakeClock()
+  const live = fakeRealtime(clock)
+  const transport = createOpenAIRealtimeTransport({
+    credentials: async () => ({ apiKey: 'the-key' }),
+    lang: 'ru-RU',
+    WebSocket: live.WebSocket,
+    createAudio: live.createAudio,
+    now: clock.now,
+    setTimer: clock.setTimer,
+  })
+  const heard: [string, boolean | undefined][] = []
+  await transport.open(
+    new Proxy({} as VoiceTransportHandlers, {
+      get: (_, name) =>
+        name === 'onTranscript'
+          ? (_id: string, text: string, context?: { incomplete?: boolean }) =>
+              void heard.push([text, context?.incomplete])
+          : () => {},
+    }),
+    { echoGuardMs: 250 },
+  )
+  await live.hear(15_000)
+  live.sockets.at(-1)!.drop(1006)
+  await clock.advance(10)
+  live.sockets.at(-1)!.start(5000)
+  await live.hear(200)
+  live.sockets.at(-1)!.drop(1006)
+  await clock.advance(600)
+  live.sockets.at(-1)!.start(live.sockets.at(-1)!.audioMs)
+  live.sockets.at(-1)!.end('отправляй')
+  assert.deepEqual(heard, [
+    ['', true],
+    ['отправляй', true],
+  ])
+  transport.close()
 })
 
 test('guard: speech that lost its beginning can only refuse', async () => {
@@ -1601,6 +1701,18 @@ test('it can be started again, as a new conversation', async () => {
 })
 
 // ── the credential ──
+
+test('guard: a credential of another shape is refused, and not quoted', async () => {
+  for (const wrong of ['SECRET-by-itself', undefined, { apiKey: undefined }]) {
+    const t = setup({ credentials: async () => wrong as never })
+    await assert.rejects(t.session.start(), (err) => {
+      assert.match(String(err), /credentials must give \{ apiKey \} or \{ token \}/)
+      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
+      return true
+    })
+    assert.equal(t.live.sockets.length, 0)
+  }
+})
 
 test('guard: the credential is in no event, error, snapshot or log', async () => {
   const logged: unknown[] = []

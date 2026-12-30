@@ -1,3 +1,5 @@
+import { credentialOf } from './credential.js'
+
 /**
  * One WebSocket to OpenAI's Realtime API: how it is opened, its setup, its events, its end. Written
  * against https://developers.openai.com/api/docs/guides/voice-websockets and the API reference
@@ -190,14 +192,14 @@ export const connectOpenAIRealtime = (
   }
 
   void (async () => {
-    let credential: OpenAIRealtimeCredential
+    let given: string
     try {
-      credential = await deps.credentials()
+      given = credentialOf(await deps.credentials(), 'OpenAI Realtime').secret
     } catch (err) {
       return fail(err)
     }
     if (over) return
-    secret = 'token' in credential ? credential.token : credential.apiKey
+    secret = given
     try {
       // A key and a client secret go the same way.
       socket = new deps.WebSocket(URL_OF + encodeURIComponent(model), [
