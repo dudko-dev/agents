@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '« {text} »',
   please: 's’il te plaît, s’il vous plaît',
   stopPhrases:
-    'stop, arrête, arrêtez, arrête-toi, arrêtez-vous, arrête ça, arrêtez ça, annule, annulez, annuler, annule ça, arrête la tâche, annule la tâche, ça suffit, arrête tout, arrête maintenant',
+    'stop, arrête, arrêtez, arrête-toi, arrêtez-vous, arrête ça, arrêtez ça, annule, annulez, annuler, annule ça, arrête la tâche, annule la tâche, arrête tout, arrête maintenant',
   takeBackPhrases:
     'laisse tomber, laissez tomber, oublie, oubliez, oublie ça, oubliez ça, ce n’est plus la peine',
   taskDone: 'La tâche {title} est terminée.',

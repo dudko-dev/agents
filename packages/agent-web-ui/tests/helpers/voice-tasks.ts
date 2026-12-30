@@ -83,7 +83,7 @@ export const taskChat = async (
                     ? ['Leave it', 'Stop', 'Keep it']
                     : ['Paris', 'London']
                   ).map((label) => ({ label })),
-                  allowOther: false,
+                  allowOther: /\bfreely\b/.test(goal),
                 },
               },
             ],

@@ -11,14 +11,19 @@ const bare = (text: string): string =>
     .replace(/ (?:please|the)(?= )/g, '')
     .trim()
 
+const itself = (words: string): string => words
+
+/** "ё" is mostly written "е". */
+const withoutYo = (words: string): string => words.replace(/ё/g, 'е')
+
 /**
  * Without the accents a recognizer may leave out. In other scripts a mark makes another letter
- * ("мой" is not "мои") or a vowel: there only "ё" is written both ways.
+ * ("мой" is not "мои") or a vowel.
  */
 const unaccented = (words: string): string =>
   words
     .normalize('NFD')
-    .replace(/([\p{sc=Latn}\p{sc=Grek}е])[\u0300-\u036f]+/gu, '$1')
+    .replace(/([\p{sc=Latn}\p{sc=Grek}])[\u0300-\u036f]+/gu, '$1')
     .normalize('NFC')
     .replace(/[øłđħıßæ]/g, (letter) => PLAIN[letter])
 
@@ -39,9 +44,12 @@ const matching = <T>(
 ): T[] => {
   const said = bare(utterance)
   if (!said) return []
-  const exact = items.filter((item) => says(said, bare(phraseOf(item))))
-  if (exact.length || unaccented(said) !== said) return exact
-  return items.filter((item) => says(said, unaccented(bare(phraseOf(item)))))
+  const plain = unaccented(said) === said
+  for (const as of [itself, withoutYo, ...(plain ? [unaccented] : [])]) {
+    const found = items.filter((item) => says(as(said), as(bare(phraseOf(item)))))
+    if (found.length) return found
+  }
+  return []
 }
 
 const same = (said: string, phrase: string): boolean =>
@@ -71,8 +79,6 @@ export const optionsSaid = <T extends { label: string }>(
     ({ text }) => text,
     same,
   ).flatMap(({ option }) => (option ? [option] : []))
-
-const itself = (phrase: string): string => phrase
 
 /** Whether all of an utterance is one of the phrases. */
 export const isVoicePhrase = (utterance: string, phrases: readonly string[]): boolean =>
