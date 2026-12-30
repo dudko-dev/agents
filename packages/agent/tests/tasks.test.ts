@@ -1217,6 +1217,16 @@ test('board: a stopped task has nothing in flight any more', async () => {
   })
 })
 
+test('board: the budget is the one the board was made with', async () => {
+  await withAgent(working(2), {}, async (agent) => {
+    const limits = { maxTotalTokens: 30 }
+    const board = createTaskBoard({ agent, limits })
+    limits.maxTotalTokens = 1_000_000
+    const { id } = board.start('a', { title: 'a' })
+    assert.equal((await board.wait(id))?.budgetExceeded?.cap, 30)
+  })
+})
+
 test('board: without shared limits nothing is said of a budget', async () => {
   await withAgent(working(2), {}, async (agent) => {
     const board = createTaskBoard({ agent, limits: undefined })
