@@ -31,6 +31,7 @@ import {
   type TaskDispatcherUndo,
   type TaskUndoJournal,
   type TaskUndoReport,
+  type UndoableChange,
   type UndoOutcome,
 } from '../src/task-undo-shared.ts'
 import { config, stageOf, withLlm } from './helpers/loop.ts'
@@ -60,6 +61,11 @@ const change = (
 })
 const names = (items: { name: string }[]) => items.map((i) => i.name)
 
+/** The person's words of one turn. */
+const says =
+  (words: string, turn: string | number = 1) =>
+  () => ({ words, turn })
+
 test('the undo journal is the same file as the browser sibling', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   assert.equal(
@@ -86,14 +92,94 @@ test('guard: changes are put back in the reverse order, and a failure does not h
   assert.deepEqual(desk.undoneOf('t'), { undone: 2, left: 2 })
 })
 
-test('guard: one thing partly put back is reported by the worst that came of it', async () => {
+test('guard: a thing put back only in part is said to be, never called untouched', async () => {
   const desk = createUndoDesk()
   const call = desk.open('t').begin('w', true)
   call.record(change('a', 1, 'changed'))
   call.record(change('a', 1, 'undone'))
+  call.record(change('b', 1, 'changed'))
+  call.record(change('b', 1, 'already'))
   call.end('done')
   const report = await desk.undo('t', label)
-  assert.deepEqual([names(report.undone), names(report.changed)], [[], ['a']])
+  assert.deepEqual(
+    [names(report.undone), names(report.partly), names(report.changed)],
+    [[], ['a'], ['b']],
+  )
+  const words = renderTaskUndo(report)
+  assert.doesNotMatch(words, /Nothing was put back/)
+  assert.match(words, /Put back only in part, so not as it was before the task .*: 1 thing\./)
+})
+
+test('guard: a thing with a version that is not kept is not taken back to another one', async () => {
+  const desk = createUndoDesk({ maxTaskChars: 10 })
+  const done: string[] = []
+  const step = (name: string, size: number, step: string): UndoableChange => ({
+    kind: 'file',
+    name,
+    size,
+    undo: () => (done.push(step), 'undone'),
+  })
+  const call = desk.open('t').begin('w', true)
+  call.record(step('first lost', 100, 'x1'))
+  call.record(step('first lost', 1, 'x2'))
+  call.record(step('later lost', 1, 'y1'))
+  call.record(step('later lost', 100, 'y2'))
+  call.record(step('kept', 1, 'z'))
+  call.end('done')
+  const report = await desk.undo('t', label)
+  assert.deepEqual(done, ['z'])
+  assert.deepEqual(
+    [names(report.undone), names(report.partly), names(report.lost)],
+    [['kept'], [], ['first lost', 'later lost']],
+  )
+})
+
+test('guard: a thing lost past the ones named is not touched either', async () => {
+  const desk = createUndoDesk({ maxTaskChars: 10 })
+  const done: string[] = []
+  const call = desk.open('t').begin('w', true)
+  for (let i = 0; i < 201; i++) call.record(change(`f${i}`, 100))
+  call.record({ kind: 'file', name: 'f200', size: 1, undo: () => (done.push('f200'), 'undone') })
+  call.end('done')
+  await desk.undo('t', label)
+  assert.deepEqual(done, [])
+})
+
+test('guard: what was written after the plan was read is left, with the older versions of it', async () => {
+  const desk = createUndoDesk()
+  const journal = desk.open('t')
+  const done: string[] = []
+  const step = (name: string, step: string): UndoableChange => ({
+    kind: 'file',
+    name,
+    size: 1,
+    undo: () => (done.push(step), 'undone'),
+  })
+  const call = journal.begin('w', true)
+  call.record(step('a', 'a1'))
+  call.record(step('b', 'b1'))
+  const plan = desk.plan('t', label)
+  call.record(step('a', 'a2'))
+  call.record(step('late', 'late'))
+  call.end('done')
+  const report = await desk.undo('t', label, plan.upTo)
+  assert.deepEqual(done, ['b1'])
+  assert.deepEqual([names(report.undone), names(report.busy)], [['b'], ['a', 'late']])
+  // Another undo, asked about what there is by then, takes the rest back.
+  await desk.undo('t', label, desk.plan('t', label).upTo)
+  assert.deepEqual(done, ['b1', 'late', 'a2', 'a1'])
+})
+
+test('guard: what was as before already is not counted as put back', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  call.record(change('a', 1, 'already'))
+  call.end('done')
+  assert.deepEqual(names((await desk.undo('t', label)).already), ['a'])
+  assert.equal(desk.undoneOf('t'), undefined)
+  const again = await desk.undo('t', label)
+  assert.equal(again.before, 0)
+  assert.equal(renderTaskUndo(again), 'Nothing was put back: there is nothing to put back.')
 })
 
 test('guard: once an undo began the task records and begins nothing more', async () => {
@@ -249,7 +335,11 @@ test('guard: a saved version let go of while an undo goes is not put back and no
   call.end('done')
   const report = await desk.undo('t', label)
   assert.deepEqual(done, [])
-  assert.deepEqual([names(report.failed), names(report.lost)], [[], ['a', 'b']])
+  // The one that was on its way is told of as put back, not as lost.
+  assert.deepEqual(
+    [names(report.failed), names(report.undone), names(report.partly), names(report.lost)],
+    [[], ['b'], [], ['a']],
+  )
 })
 
 test('guard: an undo needs the consent of the tool a change was made under, too', () => {
@@ -259,36 +349,60 @@ test('guard: an undo needs the consent of the tool a change was made under, too'
   assert.deepEqual(desk.plan('t', label).tools, ['run_js', 'fs_write'])
 })
 
-test('guard: words that took back one task take back no other, unless they ask for several', async (t) => {
+test('guard: the words of one turn take back one task, unless they ask for several', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   let said = 'undo it'
+  let turn: string | number = 1
   let answer = 'undo'
   const contexts: string[] = []
   const asks = createUndoAsk({
-    said: () => said,
+    said: () => ({ words: said, turn }),
     decide: async (q) => (contexts.push(q.context), answer),
     mode: () => 'autopilot',
   })
   assert.equal(await asks('1', 'One', []), true)
   assert.equal(await asks('2', 'Two', ['One']), false)
+  // However long after, and whatever more was said: still the same turn.
+  t.mock.timers.tick(3_600_000)
+  said = 'undo it, please'
+  assert.equal(await asks('2', 'Two', []), false)
+  // The task these words undid stays in front of the judge.
+  assert.match(contexts.at(-1)!, /Other tasks that changed something, newest first: \["One"\]/)
   assert.equal(await asks('1', 'One', []), true, 'the same task again')
-  said = 'undo the second one'
-  assert.equal(await asks('2', 'Two', []), true)
-  t.mock.timers.tick(60_000)
-  said = 'undo the second one'
-  assert.equal(await asks('1', 'One', []), true, 'much later the words are said anew')
-  answer = 'several'
-  said = 'undo all of that'
-  assert.equal(await asks('1', 'One', []), true)
-  assert.equal(await asks('2', 'Two', []), true)
+  turn = 2
+  said = 'undo it'
+  assert.equal(await asks('2', 'Two', []), true, 'a new turn')
+  assert.doesNotMatch(contexts.at(-1)!, /Other tasks/)
+  turn = 'three'
   answer = 'no'
   assert.equal(await asks('3', 'Three', []), false)
   answer = 'undo'
+  assert.equal(await asks('4', 'Four', []), true, 'a no spends nothing')
+  turn = 5
+  answer = 'several'
+  assert.equal(await asks('1', 'One', []), true)
+  assert.equal(await asks('2', 'Two', []), true)
+  answer = 'undo'
+  assert.equal(await asks('3', 'Three', []), false)
+  // Two calls of one turn at once: one of them.
+  turn = 6
+  const both = await Promise.all([asks('1', 'One', []), asks('2', 'Two', [])])
+  assert.deepEqual(both, [true, false])
+  turn = 7
   const judged = contexts.length
+  said = '   '
+  assert.equal(await asks('4', 'Four', []), false, 'no words')
   said = 'undo '.repeat(1000)
   assert.equal(await asks('4', 'Four', []), false, 'judged whole or not at all')
+  for (const unnamed of [{ words: 'undo it' }, 'undo it']) {
+    const none = createUndoAsk({
+      said: () => unnamed as never,
+      decide: async (q) => (contexts.push(q.context), 'undo'),
+      mode: () => 'autopilot',
+    })
+    assert.equal(await none('4', 'Four', []), false, 'words without a turn')
+  }
   assert.equal(contexts.length, judged)
-  assert.match(contexts[1], /Other tasks that changed something, newest first: \["One"\]/)
   assert.doesNotMatch(contexts[0], /Other tasks/)
 })
 
@@ -322,6 +436,7 @@ test('the words of an undo come from its counts', () => {
   const none: TaskUndoReport = {
     undone: [],
     already: [],
+    partly: [],
     changed: [],
     unavailable: [],
     failed: [],
@@ -331,14 +446,14 @@ test('the words of an undo come from its counts', () => {
     before: 0,
   }
   const file = { kind: 'file', name: 'SECRET NAME' } as const
-  assert.equal(renderTaskUndo(none), 'Nothing was put back: the task changed nothing.')
+  assert.equal(renderTaskUndo(none), 'Nothing was put back: there is nothing to put back.')
   assert.equal(
     renderTaskUndo({ ...none, undone: [file, file], changed: [file] }),
     'Put back as before the task: 2 things. Not put back, because it is not as the task left it (changed since, or its write failed): 1 thing, left as it is now.',
   )
   assert.equal(
     renderTaskUndo({ ...none, busy: [file] }),
-    'Nothing was put back. Still being written, so not put back yet: 1 thing. Ask again in a moment.',
+    'Nothing was put back. Still being written, or written just now, so not put back yet: 1 thing. Ask again in a moment.',
   )
   assert.equal(
     renderTaskUndo({
@@ -351,7 +466,7 @@ test('the words of an undo come from its counts', () => {
         { calls: 1, unsure: 0 },
       ],
     }),
-    'Nothing was put back. Could not be put back, an error: 1 thing. Could not be put back, its place is gone: 1 thing. Cannot be put back, no earlier version is kept: 1 thing. Cannot be undone: 3 calls (mail and more), of which 1 failed or never answered and may have taken effect.',
+    'Nothing was put back. Could not be put back, an error: 1 thing. Could not be put back, its place is gone or takes the earlier value no longer: 1 thing. Cannot be put back, no earlier version is kept: 1 thing. Cannot be undone: 3 calls (mail and more), of which 1 failed or never answered and may have taken effect.',
   )
   assert.equal(
     renderTaskUndo({ ...none, before: 2 }),
@@ -377,7 +492,7 @@ test('guard: no answer in time, from the judge or the person, is a no', async (t
     return new Promise<never>(() => {})
   }
   const undo: TaskDispatcherUndo = {
-    said: () => 'undo it',
+    said: says('undo it'),
     decide: never,
     approve: never,
     mode: () => 'ask-all',
@@ -565,7 +680,11 @@ test('task_undo: the words, the consent and the answer', async () => {
   const dispatcher = createTaskDispatcher({
     board,
     tools: () => [],
-    undo: { said: () => said, decide: async () => 'undo', mode: () => mode },
+    undo: {
+      said: () => (said === undefined ? undefined : { words: said, turn: 1 }),
+      decide: async () => 'undo',
+      mode: () => mode,
+    },
   })
   const call = () => dispatcher.execute('task_undo', { id })
   assert.equal((await call()).error, 'not-allowed')
@@ -573,7 +692,7 @@ test('task_undo: the words, the consent and the answer', async () => {
   assert.equal((await call()).error, 'not-asked')
   said = 'Undo the report'
   // Nothing to put back: nobody is asked, and it is said.
-  assert.equal((await call()).message, 'Nothing was put back: the task changed nothing.')
+  assert.equal((await call()).message, 'Nothing was put back: there is nothing to put back.')
   assert.equal(board.get(id)?.undone, undefined)
 })
 
@@ -683,7 +802,13 @@ test('guard: a built-in tool is no action that cannot be undone', async () => {
     [['ask_user', { question: 'Which one?', options: [{ label: 'A' }, { label: 'B' }] }]],
     { askUser: { onQuestion: async () => ({ choice: ['A'] }) } },
     async ({ board, id }) => {
-      assert.deepEqual(board.undoable(id), { items: [], tools: [], irreversible: [], lost: [] })
+      assert.deepEqual(board.undoable(id), {
+        items: [],
+        tools: [],
+        irreversible: [],
+        lost: [],
+        upTo: 0,
+      })
     },
   )
 })
@@ -857,7 +982,7 @@ test('guard: with forgetUndo nothing is put back any more, and it is said', asyn
 
 test('task_undo: needs a board that keeps what it takes; one utterance, one task; settings are asked', async () => {
   const plain = createTaskBoard({ agent: { listTools: () => [], run: async () => ({}) as never } })
-  const undoOf = { said: () => 'undo it', decide: async () => 'undo', mode: () => 'autopilot' }
+  const undoOf = { said: says('undo it'), decide: async () => 'undo', mode: () => 'autopilot' }
   assert.throws(
     () =>
       createTaskDispatcher({ board: plain, tools: () => [], undo: undoOf as TaskDispatcherUndo }),
@@ -884,7 +1009,7 @@ test('task_undo: needs a board that keeps what it takes; one utterance, one task
     board,
     tools: () => [],
     undo: {
-      said: () => 'undo it',
+      said: says('undo it'),
       decide: async (q) => (contexts.push(q.context), 'undo'),
       approve: async (r) => (cards.push(r.title), true),
       mode: () => 'autopilot',
@@ -986,7 +1111,7 @@ test('guard: what a task is still changing is named in the answer of task_undo',
   const dispatcher = createTaskDispatcher({
     board,
     tools: () => [],
-    undo: { said: () => 'undo it', decide: async () => 'undo', mode: () => 'autopilot' },
+    undo: { said: says('undo it'), decide: async () => 'undo', mode: () => 'autopilot' },
   })
   const answer = await dispatcher.execute('task_undo', { id })
   assert.deepEqual(answer.undo, { busy: ['| file a'] })
@@ -996,7 +1121,7 @@ test('guard: only a clear true from the card allows an undo', async () => {
   const request = { id: '1', title: 'x', plan: {} as never }
   const undo = (approve: () => unknown) =>
     ({
-      said: () => 'undo',
+      said: says('undo'),
       decide: async () => 'undo',
       mode: () => 'ask-all',
       approve,
@@ -1030,4 +1155,148 @@ test('guard: two undos at once put each thing back once', async () => {
   const [one, two] = await Promise.all(both)
   assert.equal(times, 1)
   assert.deepEqual(names(one.undone), names(two.undone))
+})
+
+test('guard: a streaming tool that breaks off may have taken effect', () =>
+  withTask(
+    [['broken', {}]],
+    {
+      tools: {
+        broken: tool({
+          description: 'b',
+          inputSchema: none,
+          async *execute() {
+            yield 'half'
+            throw new Error('cut')
+          },
+        }),
+      },
+    },
+    async ({ board, id }) => {
+      const report = await board.undo(id)
+      assert.deepEqual(
+        report?.irreversible.map((x) => [x.tool, x.calls, x.unsure]),
+        [['broken', 1, 1]],
+      )
+    },
+  ))
+
+test('guard: a lesson is called undoable only with room for the one before and the one after', async () => {
+  for (const [maxTaskChars, undoable] of [
+    [1500, undefined],
+    [2000, true],
+  ] as const) {
+    const asked: IToolApprovalRequest[] = []
+    await withLlm(
+      inTurn([['save_skill', { name: 'one', description: 'By the task', instructions: LESSON }]]),
+      async ({ llm, open }) => {
+        const agent = await open(
+          config(llm.baseURL, {
+            planning: false,
+            learning: { store: new MemorySkillStore(), maxSkillChars: 1000 },
+            toolApproval: { mode: 'ask-writes', onRequest: async (r) => (asked.push(r), true) },
+          }),
+        )
+        const board = createTaskBoard({ agent, undo: { maxTaskChars } })
+        await board.wait(board.start('Do it', { title: 'Do it' }).id)
+      },
+    )
+    assert.deepEqual([asked[0].toolName, asked[0].undoable], ['save_skill', undoable])
+  }
+})
+
+test('guard: a call taken back while the card was open undoes nothing', async () => {
+  const done: string[] = []
+  const board = standIn((_, journal) => did(journal, 'a', () => (done.push('a'), 'undone')))
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  const taken = new AbortController()
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: {
+      said: says('undo it'),
+      decide: async () => 'undo',
+      // The yes is in, and then the call is taken back.
+      approve: () => (queueMicrotask(() => taken.abort()), true),
+      mode: () => 'ask-all',
+    },
+  })
+  const answer = await dispatcher.execute('task_undo', { id }, { signal: taken.signal })
+  assert.deepEqual([answer.error, done], ['cancelled', []])
+})
+
+test('guard: a rule for task_undo itself is heard, after the task is looked at too', async () => {
+  const done: string[] = []
+  const board = standIn((_, journal) => did(journal, 'a', () => (done.push('a'), 'undone')))
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  const asked: string[] = []
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: {
+      said: says('undo it'),
+      decide: async () => 'undo',
+      approve: (r) => (asked.push(r.title), false),
+      mode: () => 'autopilot',
+      rules: { task_undo: 'ask' },
+    },
+  })
+  const answer = await dispatcher.execute('task_undo', { id })
+  assert.deepEqual([answer.error, asked, done], ['not-allowed', ['Do it'], []])
+})
+
+test('guard: a thing whose older version is dropped while it is put back is put back in part', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  call.record(change('a', 1, 'undone', done))
+  call.record({ ...change('a'), undo: async () => (desk.forget('t'), 'undone' as const) })
+  call.end('done')
+  const report = await desk.undo('t', label)
+  assert.deepEqual(done, [])
+  assert.deepEqual([names(report.partly), names(report.undone)], [['a'], []])
+})
+
+test('guard: the dispatcher takes back only what the card held', async () => {
+  const done: string[] = []
+  let kept: TaskUndoJournal | undefined
+  const late = (name: string) => () => (done.push(name), 'undone' as const)
+  const board = standIn((_, journal) => {
+    kept = journal
+    did(journal, 'a', late('a'))
+  })
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: {
+      said: says('undo it'),
+      decide: async () => 'undo',
+      // A tool that did not heed the stop writes while the person reads the card.
+      approve: () => (did(kept!, 'b', late('b')), true),
+      mode: () => 'ask-all',
+    },
+  })
+  const answer = await dispatcher.execute('task_undo', { id })
+  assert.deepEqual(done, ['a'])
+  assert.deepEqual(answer.undo, { undone: ['| other a'], busy: ['| other b'] })
+})
+
+test('guard: the answer of task_undo names what was put back only in part', async () => {
+  const board = standIn((_, journal) => {
+    did(journal, 'a', () => 'changed')
+    did(journal, 'a')
+  })
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: { said: says('undo it'), decide: async () => 'undo', mode: () => 'autopilot' },
+  })
+  const answer = await dispatcher.execute('task_undo', { id })
+  assert.deepEqual(answer.undo, { partly: ['| other a'] })
 })

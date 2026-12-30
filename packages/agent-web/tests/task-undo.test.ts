@@ -581,6 +581,11 @@ test('undo: a setting changed by a task goes back through the host settings; one
 
 // ── the dispatcher's task_undo ──────────────────────────────────────────────
 
+/** The person's words of one turn. */
+const says =
+  (words: string, turn: string | number = 1) =>
+  () => ({ words, turn })
+
 const dispatcherOf = (
   t: Awaited<ReturnType<typeof setUp>>,
   undo: Partial<TaskDispatcherUndo> = {},
@@ -593,7 +598,7 @@ const dispatcherOf = (
     tools: () => t.agent.listTools(),
     ...options,
     undo: {
-      said: () => 'Put the report back as it was',
+      said: says('Put the report back as it was'),
       decide: async (q) => {
         judged.push(q)
         return 'undo'
@@ -649,8 +654,9 @@ test('guard: only the words of the person, judged on their own, start an undo', 
     return d
   }
   assert.equal((await is({ said: () => undefined })).judged.length, 0)
-  assert.equal((await is({ said: () => '  ' })).judged.length, 0)
-  assert.equal((await is({ said: () => 'undo '.repeat(1000) })).judged.length, 0)
+  assert.equal((await is({ said: says('  ') })).judged.length, 0)
+  assert.equal((await is({ said: says('undo '.repeat(1000)) })).judged.length, 0)
+  assert.equal((await is({ said: () => ({ words: 'undo it' }) as never })).judged.length, 0)
   await is({ decide: async () => 'no' })
   await is({ decide: async () => undefined })
   await is({
@@ -1177,4 +1183,256 @@ test('guard: a write to a site is named as one that cannot be undone, a read of 
     report.irreversible.map((x) => [x.tool, x.calls]),
     [['web_fetch', 1]],
   )
+})
+
+// ── two tasks, one setting ──────────────────────────────────────────────────
+
+const themed = () => {
+  const app = { theme: 'light' }
+  let fail: ((value: string) => boolean) | undefined
+  const settings = createHostSettings({
+    settings: [
+      {
+        id: 'theme',
+        label: 'Theme',
+        description: 'theme',
+        type: 'choice',
+        choices: ['light', 'dark', 'blue'].map((value) => ({ value, label: value })),
+        read: () => app.theme,
+        write: (value) => {
+          if (fail?.(value)) throw new Error('refused')
+          app.theme = value
+        },
+      },
+    ],
+  })
+  const set = (value: string): Call => ['set_app_setting', { setting: 'theme', value }]
+  const start = () => setUp({ tools: settings.tools, toolApproval: asking().toolApproval })
+  return { app, set, start, failWhen: (when: typeof fail) => (fail = when) }
+}
+
+test('guard: a setting another task has set since is not taken back, even to the same value', async () => {
+  const { app, set, start } = themed()
+  const t = await start()
+  const first = await t.run(set('dark'))
+  // The person goes back in the app itself, then another task picks the same as the first did.
+  app.theme = 'light'
+  const second = await t.run(set('dark'))
+  assert.deepEqual(names((await t.undone(first)).changed), ['Theme'])
+  assert.equal(app.theme, 'dark')
+  assert.deepEqual(names((await t.undone(second)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+  assert.deepEqual(names((await t.undone(first)).already), ['Theme'])
+})
+
+test('undo: a setting changed twice goes back to before the task, also when the person undid the last', async () => {
+  const { app, set, start } = themed()
+  const t = await start()
+  const whole = await t.run(set('dark'), set('blue'))
+  assert.deepEqual(names((await t.undone(whole)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+  const part = await t.run(set('dark'), set('blue'))
+  // The person puts the last step back in the app.
+  app.theme = 'dark'
+  const report = await t.undone(part)
+  assert.deepEqual(report.changed, [])
+  assert.equal(app.theme, 'light')
+})
+
+test('guard: a write of a setting that changed nothing leaves the one before it in force', async () => {
+  const { app, set, start, failWhen } = themed()
+  const t = await start()
+  const first = await t.run(set('dark'))
+  failWhen((value) => value === 'blue')
+  await t.run(set('blue'))
+  failWhen(undefined)
+  assert.deepEqual(names((await t.undone(first)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+})
+
+test('guard: a write of a setting that threw but took effect is the task’s own', async () => {
+  const { app, set, start, failWhen } = themed()
+  const t = await start()
+  let once = true
+  failWhen((value) => {
+    if (value !== 'blue' || !once) return false
+    once = false
+    app.theme = value
+    return true
+  })
+  const id = await t.run(set('dark'), set('blue'))
+  assert.equal(app.theme, 'blue')
+  assert.deepEqual(names((await t.undone(id)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+})
+
+// ── the card and the turn ───────────────────────────────────────────────────
+
+test('guard: what a tool writes while the card is open is left, and said', async () => {
+  const done: string[] = []
+  const item = (name: string) => ({
+    kind: 'other' as const,
+    name,
+    size: 1,
+    undo: () => (done.push(name), 'undone' as const),
+  })
+  let kept: ReturnType<typeof toolUndoOf>
+  const t = await setUp({
+    tools: {
+      late: withUndo(
+        defineTool({
+          description: 'l',
+          inputSchema: z.object({}),
+          execute: async (_, options) => {
+            kept = toolUndoOf(options)
+            kept?.record(item('one'))
+            return 'ok'
+          },
+        }),
+        () => true,
+      ),
+    },
+  })
+  const id = await t.run(['late', {}])
+  const d = dispatcherOf(t, { approve: () => (kept?.record(item('two')), true) })
+  const answer = await d.call(id)
+  assert.deepEqual(done, ['one'])
+  assert.match(answer.message ?? '', /written just now, so not put back yet: 1 thing/)
+  assert.deepEqual(names((await t.undone(id)).undone), ['two'])
+})
+
+test('guard: a refusal after the task was stopped for the undo says so', async () => {
+  const t = await setUp({
+    tools: {
+      hang: defineTool({
+        description: 'h',
+        inputSchema: z.object({}),
+        execute: (_, { abortSignal }) =>
+          new Promise<string>((resolve) => {
+            began()
+            abortSignal?.addEventListener('abort', () => resolve('stopped'))
+          }),
+      }),
+    },
+  })
+  let began = (): void => {}
+  const beginning = new Promise<void>((resolve) => (began = resolve))
+  await t.vfs.write('/a.md', 'old')
+  const { id } = t.tasks.start(goalOf(write('/a.md', 'new'), ['hang', {}]), { title: 'The report' })
+  await beginning
+  const answer = await dispatcherOf(t, { approve: () => false }).call(id)
+  assert.equal(
+    answer.message,
+    'Nothing was undone: it was not allowed. The task itself was stopped.',
+  )
+  assert.equal(t.tasks.get(id)?.state, 'stopped')
+  // A second try finds it over already: nothing was stopped by it.
+  const again = await dispatcherOf(t, { approve: () => false }).call(id)
+  assert.equal(again.message, 'Nothing was undone: it was not allowed.')
+})
+
+test('guard: the judge is told only of tasks with something to put back', async () => {
+  const t = await setUp({ tools: { mail: mail() } })
+  await t.run(['mail', {}])
+  const id = await t.run(write('/a.md', 'a'))
+  const d = dispatcherOf(t)
+  await d.call(id)
+  assert.doesNotMatch((d.judged[0] as { context: string }).context, /Other tasks/)
+})
+
+// ── guards of the file and of the consent ───────────────────────────────────
+
+test('guard: a file that cannot be read before a write is said to be one that cannot be put back', async () => {
+  const t = await setUp()
+  const read = t.vfs.read.bind(t.vfs)
+  t.vfs.read = async () => {
+    throw new Error('no read')
+  }
+  const id = await t.run(write('/a.md', 'a'))
+  t.vfs.read = read
+  assert.equal(await t.text('/a.md'), 'a')
+  assert.deepEqual(names((await t.undone(id)).lost), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'a')
+})
+
+test('guard: a file the person deleted after a task overwrote it is not as it was', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  await t.vfs.delete('/a.md')
+  const report = await t.undone(id)
+  assert.deepEqual([names(report.changed), report.already], [['/a.md'], []])
+})
+
+test('guard: a deletion of a file too large to keep is not called undoable', async () => {
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ toolApproval }, { maxTaskChars: 5 })
+  await t.vfs.write('/a.md', 'x'.repeat(10))
+  await t.run(['fs_delete', { path: '/a.md' }])
+  assert.deepEqual([asked[0].toolName, asked[0].undoable], ['fs_delete', undefined])
+})
+
+test('guard: only a clear yes of a tool calls its call undoable', async () => {
+  const { asked, toolApproval } = asking()
+  const vague = withUndo(
+    defineTool({ description: 'v', inputSchema: z.object({}), execute: async () => 'ok' }),
+    () => 'yes' as never,
+  )
+  const t = await setUp({ toolApproval, tools: { vague } })
+  await t.run(['vague', {}])
+  assert.deepEqual([asked.length, asked[0].undoable], [1, undefined])
+})
+
+test('guard: an action of the app that breaks after it began may have taken effect', async () => {
+  const settings = createHostSettings({
+    settings: [],
+    actions: [{ id: 'send', label: 'Send', description: 's', run: () => undefined as never }],
+  })
+  const t = await setUp({ tools: settings.tools, toolApproval: asking().toolApproval })
+  const id = await t.run(['run_app_action', { action: 'send' }])
+  const report = await t.undone(id)
+  assert.deepEqual(
+    report.irreversible.map((x) => [x.calls, x.unsure]),
+    [[1, 1]],
+  )
+})
+
+for (const [what, changed] of [
+  ['time', { at: 2 }],
+  ['revision', { revision: 7 }],
+  ['run', { runId: 'another' }],
+] as const) {
+  test(`guard: a lesson with another ${what} is not the one the task wrote`, async () => {
+    const store = new MemorySkillStore()
+    const t = await setUp({ learning: { store } })
+    const id = await t.run(lesson('one'))
+    const [mine] = await store.list()
+    const origin = mine.origin!
+    await store.save({
+      ...mine,
+      origin: { ...origin, ...changed, ...('at' in changed ? { at: origin.at + 1 } : {}) },
+    })
+    assert.deepEqual(names((await t.undone(id)).changed), ['one'])
+    assert.equal((await store.list()).length, 1)
+  })
+}
+
+test('guard: a file the person edited between two writes of the task is said to be put back in part', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const edit = t.vfs.write.bind(t.vfs)
+  // The person writes between the first write of the task and its second.
+  let writes = 0
+  t.vfs.write = async (...args) => {
+    const first = ++writes === 1
+    const out = await edit(...args)
+    if (first) await edit('/a.md', 'by the person')
+    return out
+  }
+  const id = await t.run(write('/a.md', 'one'), write('/a.md', 'two'))
+  t.vfs.write = edit
+  const answer = await dispatcherOf(t).call(id)
+  assert.deepEqual(answer.undo, { partly: ['| file /a.md'] })
+  assert.doesNotMatch(answer.message ?? '', /Nothing was put back/)
+  assert.equal(await t.text('/a.md'), 'by the person')
 })

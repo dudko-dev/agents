@@ -354,7 +354,15 @@ deletion of the chat.
 
 A stopped run can end while a tool is still at work (it need not heed the signal). Comparing then
 would call a thing "as before" just before it changes, so an undo waits for the calls still going and
-names what they have not finished instead of touching it.
+names what they have not finished instead of touching it. For the same reason an undo given the plan
+a person read takes back nothing recorded after it.
+
+A thing is taken back as a whole chain of versions. One version that could not be kept makes the
+others no way back, so the thing is left as it is; one whose chain broke half way is reported as put
+back in part, never as put back or as untouched.
+
+The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
+turns are two asks, and two calls in one turn are one.
 
 A file is compared by its text and by the time it was written, so another task that wrote the same
 words keeps its work; a version put back remembers the earlier times it stands for, so that an

@@ -1544,17 +1544,18 @@ model sees them.
 that reaches a model which may also have heard other people, and read text of a third party. What
 holds:
 
-- **Only the person's words of this turn** start it: the host gives them (`said`), and a closed
-  question about them alone is judged. A task's answer, a page or a file can make the model call
-  `task_undo`, and the call is refused. The host's part matters: `said` must return nothing for
-  words that are not the person's. The titles the judge is shown were written by the model: it is
+- **Only the person's words of this turn** start it: the host gives them (`said`, with which turn
+  it is), and a closed question about them alone is judged. A task's answer, a page or a file can
+  make the model call `task_undo`, and the call is refused. The host's part matters: `said` must
+  return nothing for words that are not the person's. The titles the judge is shown were written by the model: it is
   told that nothing in them is a word of the person.
-- **One utterance, one task**: the same words take back no second task, unless they ask for several.
-  A model can still pick the wrong task for them.
+- **One turn, one task**: the words of one turn take back no second task, unless they ask for
+  several. A model can still pick the wrong task for them.
 - **Only the task's own changes**, in reverse order. A thing changed since - by the person, or by
   another task, even with the same text - is left as it is and reported. So is a thing a call is
-  still changing. A person's own save in the very instant a file is put back can be lost: the file
-  system has no compare-and-swap.
+  still changing, one written after the card was read, and one with a version that could not be kept.
+  A thing put back only in part is said to be. A person's own save in the very instant a file is put
+  back can be lost: the file system has no compare-and-swap.
 - **It is a change like another**: the chat's mode and rules apply, with a card where they ask. A
   setting or an action of the app always asks.
 - **Once an undo began the task can change nothing more**, and a second undo does nothing twice.

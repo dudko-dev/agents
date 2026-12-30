@@ -446,16 +446,37 @@ export const createHostSettings = (
     tools[GET_APP_SETTINGS] = markMainRunOnly(look)
   }
 
-  /** A change about to be made, for the undo journal of the task it belongs to. */
-  const backOf = (change: HostChange) => ({
+  // The writes of each setting that are in force, oldest first: the value alone does not tell whose
+  // it is when two tasks set the same one.
+  const inForce = new Map<string, number[]>()
+  let writes = 0
+  const writesOf = (id: string): number[] => {
+    const held = inForce.get(id) ?? []
+    inForce.set(id, held)
+    return held
+  }
+
+  /**
+   * A change about to be made, for the undo journal of the task it belongs to. `write` is the
+   * number of its write of a setting, once it is made.
+   */
+  const backOf = (change: HostChange, mine: { write?: number } = {}) => ({
     kind: change.kind,
     name: change.label,
     size: JSON.stringify(change).length,
     ...(change.undoable
       ? {
           undo: async (): Promise<UndoOutcome> => {
-            if ((await changeState(change)) === 'undone') return 'already'
+            const held = change.kind === 'setting' ? writesOf(change.id) : []
+            const latest = held[held.length - 1] === mine.write
+            if ((await changeState(change)) === 'undone') {
+              if (latest) held.pop()
+              return 'already'
+            }
+            // Written again since, perhaps with the same value: not this change's to take back.
+            if (change.kind === 'setting' && !latest) return 'changed'
             const how = await undo(change)
+            if (how === 'undone') held.pop()
             return how === 'refused' ? 'unavailable' : how
           },
         }
@@ -485,6 +506,7 @@ export const createHostSettings = (
       applies: s.applies ?? 'now',
       undoable: true,
     }
+    const mine: { write?: number } = {}
     return {
       change: {
         kind: 'setting',
@@ -505,14 +527,19 @@ export const createHostSettings = (
         if ('problem' in again || (await checked(s, wanted.value)))
           return unchanged('that value can no longer be set')
         doing()
+        mine.write = ++writes
+        const held = writesOf(s.id)
+        held.push(mine.write)
         try {
           await write(s, wanted.value)
         } catch {
+          // Where nothing was written, the write before this one is still the one in force.
+          if (Object.is(await s.read(), current)) held.splice(held.indexOf(mine.write), 1)
           return unchanged('the app could not change it')
         }
         return made
       },
-      back: backOf(made),
+      back: backOf(made, mine),
     }
   }
 

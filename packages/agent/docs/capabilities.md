@@ -1630,18 +1630,20 @@ the nodes of the Orchestrator mode change belongs to the task like the rest.
 `IToolApprovalRequest.undoable` (and the `tool.approval-requested` event) is `true` when the call a
 person is asked about can be undone; absent: take it as one that cannot be. Saved versions are in
 memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
-report names what was put back, what was changed since and left, what a call is still changing
-(`busy`: its tool does not heed the stop; an undo waits `waitMs`, 10 seconds, and leaves it), what
-failed and what cannot be undone (`renderTaskUndo` says it in words). `board.undo` asks nobody: ask
-the person first.
+report names what was put back, what was put back only in part (`partly`), what was changed since
+and left, what a call is still changing (`busy`: its tool does not heed the stop; an undo waits
+`waitMs`, 10 seconds, and leaves it), what failed and what cannot be undone (`renderTaskUndo` says it
+in words). A thing with a version that could not be kept is left as it is. `board.undo` asks nobody:
+ask the person first, and give it the plan you showed (`board.undo(id, board.undoable(id))`), so that
+nothing written after that is taken back unseen.
 
 The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, undo })`:
-`said` (the person's own words of this turn), `decide` (a closed question about those words only:
-a small model of yours; `'undo'`, or `'several'` for words that ask for more than one task, anything
-else is a no), `mode`, `rules` and `approve`. It stops the task first, and refuses without the
-person's words, in `read-only` mode or against a `deny` rule. The same words take back one task
-unless they ask for several. A change recorded as `kind: 'setting'` or `'action'` is asked about
-every time.
+`said` (`{ words, turn }`: the person's own words of this turn, and a value that tells one turn from
+the next), `decide` (a closed question about those words only: a small model of yours; `'undo'`, or
+`'several'` for words that ask for more than one task, anything else is a no), `mode`, `rules` and
+`approve`. It stops the task first, and refuses without the person's words and the turn, in
+`read-only` mode or against a `deny` rule. The words of one turn take back one task unless they ask
+for several. A change recorded as `kind: 'setting'` or `'action'` is asked about every time.
 
 ## Page context: what the user is looking at
 

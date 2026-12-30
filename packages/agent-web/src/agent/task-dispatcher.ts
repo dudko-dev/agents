@@ -210,7 +210,10 @@ export interface TaskDispatcherResult {
 
 /** The parts of a `TaskUndoReport` that hold something: "| file /report.md". */
 export type TaskUndoAnswer = Partial<
-  Record<'undone' | 'already' | 'changed' | 'unavailable' | 'failed' | 'busy' | 'lost', string[]>
+  Record<
+    'undone' | 'already' | 'partly' | 'changed' | 'unavailable' | 'failed' | 'busy' | 'lost',
+    string[]
+  >
 >
 
 /** A change of a task that is worth saying aloud. */
@@ -281,6 +284,7 @@ const NOT_ASKED =
   'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.'
 const NOT_ALLOWED = 'Nothing was undone: it was not allowed.'
 const UNDO_TAKEN_BACK = 'Nothing was undone: the call was taken back.'
+const UNDO_STOPPED = 'The task itself was stopped.'
 const UNDO_LATER =
   'Nothing was undone: the task was told to stop but has not ended yet. Say so, and try again when it has.'
 const NO_TEXT = 'The task left no answer.'
@@ -295,7 +299,16 @@ const undoAnswerOf = (report: TaskUndoReport): TaskUndoAnswer => {
     items
       .slice(0, UNDO_NAMED)
       .map(({ kind, name }) => `| ${kind} ${cleanActionText(name, UNDO_NAME_CHARS)}`)
-  const kinds = ['undone', 'already', 'changed', 'unavailable', 'failed', 'busy', 'lost'] as const
+  const kinds = [
+    'undone',
+    'already',
+    'partly',
+    'changed',
+    'unavailable',
+    'failed',
+    'busy',
+    'lost',
+  ] as const
   return Object.fromEntries(
     kinds.flatMap((kind) => (report[kind].length ? [[kind, named(report[kind])]] : [])),
   )
@@ -804,11 +817,14 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       return signal?.aborted ? refusal('cancelled', CANCELLED) : refusal('not-asked', NOT_ASKED)
     }
     if (signal?.aborted) return refusal('cancelled', CANCELLED)
+    // A refusal after this says that the task was stopped for the undo.
+    let stopped = ''
     if (!isOver(taskOf(id).state)) {
       const [task] = await stopAndWait([id], signal)
       if (!isOver(task.state)) {
         return { ...refusal('not-finished', UNDO_LATER), note: TASK_DISPATCHER_NOTE, task }
       }
+      stopped = ` ${UNDO_STOPPED}`
     }
     const plan = board.undoable(id)
     if (!plan) return refusal('unknown-task', NO_SUCH_TASK)
@@ -818,10 +834,11 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       const allowed =
         needs === 'allow' ||
         (needs === 'ask' && (await personAllowsUndo(undo, { id, title, plan }, signal)))
-      if (!allowed) return refusal('not-allowed', NOT_ALLOWED)
+      if (!allowed) return refusal('not-allowed', NOT_ALLOWED + stopped)
     }
-    if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK)
-    const report = await board.undo(id)
+    if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK + stopped)
+    // Only what was asked about: a tool still writing while the card was open is left for later.
+    const report = await board.undo(id, plan)
     if (!report) return refusal('unknown-task', NO_SUCH_TASK)
     return {
       ok: true,
