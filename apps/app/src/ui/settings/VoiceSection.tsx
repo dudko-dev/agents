@@ -25,6 +25,7 @@ import { CapabilityPicker } from '../CapabilityPicker.tsx'
 import { useDeviceModelsSource } from './device-source.tsx'
 import { DeviceVoices } from './DeviceVoices.tsx'
 import { OwnVoices } from './OwnVoices.tsx'
+import { ConversationBlock, type TalkSettings } from './ConversationBlock.tsx'
 import { voicesOn } from '../../voice-clone/own.ts'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
@@ -79,9 +80,12 @@ const ModelSelect = ({
 export default function VoiceSection({
   connected,
   voice,
+  talk,
 }: {
   connected: ProviderId[]
   voice: VoiceSettings
+  /** The conversation by voice, where the host offers it. */
+  talk?: TalkSettings
 }) {
   const { t, locale } = useI18n()
   const voices = useSpeechVoices()
@@ -466,6 +470,7 @@ export default function VoiceSection({
         onApi={voice.onVoiceApi}
       />
       <DeviceVoices voice={voice} />
+      {talk && <ConversationBlock talk={talk} />}
     </section>
   )
 }

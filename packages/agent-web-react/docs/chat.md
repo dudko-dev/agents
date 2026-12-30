@@ -49,6 +49,7 @@ function Assistant() {
 
 - [Transcript](#transcript)
 - [Composer](#composer)
+- [A conversation by voice](#a-conversation-by-voice)
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
 - [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
@@ -63,6 +64,7 @@ function Assistant() {
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
   - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
+- [Several chats at once](#several-chats-at-once)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Search over chats and files](#search-over-chats-and-files)
 - [Tool consent](#tool-consent)
@@ -502,6 +504,66 @@ own (`SpeechOutputError`) as `readAloudFailed`. `useReadAloud(speak, lang)` is t
 logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedAudio`:
 `{ blob, mediaType, durationMs }`), with `pickRecordingType`, `audioTypeOf`, `audioExtensionOf`,
 `micProblemOf`, `micProblemText`.
+
+## A conversation by voice
+
+The screen of a hands-free conversation: a headphones button in the header, a bar in the message
+box's place, a screen on a narrow or low chat and a dialog before a start. It is its own entry,
+`@dudko.dev/agent-web-react/voice`, and off unless you pass it: nothing of it is in the main entry.
+
+The components draw a state and report taps. They open no microphone, play no sound and run no
+agent: your store does, e.g. over `createVoiceSession` of `@dudko.dev/agent-web-ui/voice-session`.
+
+```tsx
+import { useVoiceChat, voiceViewStateOf } from '@dudko.dev/agent-web-react/voice'
+
+const voice = useVoiceChat({
+  state: voiceViewStateOf(snapshot, { elapsedSeconds, heard, said, level, autopilot }),
+  onStart: ({ way, autopilot }) => store.start(way, autopilot), // inside the tap
+  onEnd: () => store.stop(),
+  onAnswer: (id, decision) => approvals.answer(id, decision),
+  onAutopilotOff: () => store.setAutopilot(false),
+  ways: [{ id: 'live', title: 'Gemini Live', price: '≈ $0.02 / min' }],
+  limits: { silenceMinutes: 3, maxMinutes: 30 },
+  warnAutopilot: true,
+})
+
+<AgentChat voice={voice} />
+```
+
+| Option | What it does |
+| --- | --- |
+| `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`) |
+| `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
+| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval |
+| `onMute`, `onAutopilotOff` | Without them there is no such control |
+| `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
+| `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
+| `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text |
+| `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
+| `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
+| `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
+| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
+| `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
+| `renderTasks` | `(place) => node`, your list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `disabled`, `labels` | The entry off; your words |
+
+The assistant is named by the state and before the words it says (`state.assistantName`, else the
+`voice.assistantName` label), so the person knows what to call it.
+
+What it keeps:
+
+- While `state.microphone` is not `off` the header shows the indicator with the running time, and
+  over a side panel a second one floats. It cannot be hidden.
+- A conversation starts from a tap alone. Escape closes the dialog and nothing else.
+- "Text" brings the message box back while the conversation goes on, the draft kept; the message
+  box's own dictation and voice message are stopped and put away.
+- A screen reader is told the state and a request for approval, not the words heard or said.
+- `motion="reduced"`, `motion="none"` and `prefers-reduced-motion` stop what moves.
+
+A custom `header` slot keeps the button and the indicator on a row of their own. A layout of your
+own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
+`VoiceApproval`, `VoiceTimer`, `VoiceAutopilot`.
 
 ## Talking to the agent while it works
 
@@ -1992,6 +2054,69 @@ has the id reaches the session, so keep its session ids out of addresses.
 `intend('pick', id)` / `intend('new')` / `intend('delete', id)` just before the person's move so the
 change is reported with that cause. Without React: `createChatBinding` of `@dudko.dev/agent-web-ui`.
 
+## Several chats at once
+
+With `backgroundRuns` (`true`, or `{ maxRuns }`; off by default) a chat goes on answering after
+the person opens another one:
+
+```tsx
+<AgentProvider config={config} backgroundRuns>
+  <AgentChat history />
+</AgentProvider>
+```
+
+- **The list stays in use while an answer comes**, and marks each chat: answering, waiting for you
+  (a consent or a question), a new answer, or failed. Each mark has its own shape, not only a
+  colour, and words for a screen reader; its place is kept with and without it, so nothing moves.
+  While the list is closed and a chat that is not on screen waits for the person, the button that
+  opens the list carries the mark and says so.
+- **What asks you something is shown with its own chat.** A consent, a question, an app's request
+  and an elicitation appear when their chat is on screen, with the chat's name over them, so no
+  click meant for one chat answers another's. A hidden chat's consent waits as long as any other
+  (`toolApproval.timeoutMs`, five minutes by default).
+- **A limit refuses a run; nothing is queued.** At most `maxRuns` chats are answered at once
+  (default 3; one that waits for you counts), and only one of them by a model on this device. The
+  message and its attachments stay in the box, and a notice says why and which chats are
+  answering, each a button that opens it. "Send now" is refused the same way. Compacting is not a
+  run: `/compact` and the context meter's "Compact" are refused only while another chat is answered
+  by the model on this device; an MCP App's sampling on that model is then refused as rate-limited.
+- **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
+  clock of its run. Dictated words go to the chat the dictation was started in, and a file still
+  being read lands in the chat it was added to. Read aloud stops, the graph window closes and a
+  voice recording ends when another chat is shown; the recording is kept in its own chat.
+- **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
+  stops every one.
+- **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted. The
+  open chat cannot be deleted while its answer is written in another tab
+  (`useChatHistory().answeredElsewhere`).
+- **Going back to a chat that is answering** shows the answer as far as it has come.
+
+What the host can hide, replace or ask its own way:
+
+| `<AgentChat>` prop | |
+| --- | --- |
+| `showChatActivity` | the marks in the list and on its button (default true) |
+| `renderChatActivity(activity, chat)` | your own shape in a mark's reserved place (18 px; what is larger is cut) |
+| `confirmDeleteAnswering(chat)` | your own question before a chat being answered is deleted; `false` keeps it (default `window.confirm` with `labels.deleteAnsweringChat`) |
+| `showCardChat` | the chat's name over the cards (default true) |
+| `showStopAll` | "Stop all" (default true) |
+| `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
+
+A page in a sandboxed `<iframe>` without `allow-modals` gets `false` from `window.confirm` with
+nothing shown, so there the delete of an answering chat does nothing: pass `confirmDeleteAnswering`
+with a question of your own.
+
+`<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
+too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
+`showRunRefusal` and `renderRunRefusal`. The minimal `<Composer>` keeps the text when its
+`onSubmit` returns `false`.
+
+In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'working'`, `'waiting'`,
+`'unseen'`, `'failed'`), `runRefusal()` (ask it before you take the text from the person; `run`'s
+`onRefused` says the same), `stopChat(sessionId)`, `stopAll()` and `followHiddenChats(follower)`;
+`useChatHistory` saves the hidden chats by itself and gives `activity`. An agent on a server
+(`useRemoteAgent`) has no hidden chats: leaving one closes its stream, and the server goes on.
+
 ## Workspace (virtual file system)
 
 `files` takes the core's `VirtualFileSystem` (IndexedDB, browser only — in Node
@@ -2168,6 +2293,28 @@ with `showSiteNote={false}` (or an empty `siteAlwaysNote` label). `allowRemember
 carries the helper mark. The row in the activity names the host. Text of your own about a waiting
 request - a notification, what a voice session asks aloud - should name `approval.site.host` too,
 not `input`. Labels: `siteLead`, `siteOnce`, `siteAlways`, `siteNo`, `siteAlwaysNote`.
+
+**A change to a site with access set up.** With the core's `egress.siteHeaders`, a `web_fetch`
+that writes to a site you gave keys for (`write: true`) is put to the person as the chat's consent
+rules say ([the core's rules](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#a-sites-own-headers-keys-the-model-never-sees)):
+a request with `approval.siteWrite`, `{ method, url, host, body?, contentType?, headers }`. Its
+card says what is done in plain words with the method beside it, then the host, the whole
+address, the body (JSON laid out on lines; a long one scrolls in its box, whole) and "With your
+key:" with the names of the headers added - never a value - and:
+
+| Button | Sends | What the core does |
+| --- | --- | --- |
+| **Allow once** | `approve(id)` | this request |
+| **Always on `<host>`** | `approve(id, { remember: true })` | the writes to exactly this host, for the agent's life. It never records "always allow" for `web_fetch` |
+| **No** | `deny(id)` | nothing is sent |
+
+A `DELETE` is drawn as a warning. Nothing on the card comes from the call's `input` or `summary`,
+and the library stores nothing for "Always", so no line speaks of settings. `allowRemember={false}`
+leaves "Allow once" and "No", and an agent on a server, which keeps no "Always", offers none. A
+helper's question carries the helper mark. The row in the activity names the host and the method,
+and the call's own row reads as `POST host/path`. Labels: `siteWritePost`, `siteWritePut`,
+`siteWritePatch`, `siteWriteDelete`, `siteWriteBody` (names the body's box), `siteWriteKeys`,
+`siteWriteAlways`, with `approve` and `siteNo`.
 
 **A request nobody answers** is denied by the core after `toolApproval.timeoutMs` (default five
 minutes; `0` or `Infinity`: it waits until the run is stopped). Its card turns into a denial (the
@@ -3004,6 +3151,16 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `audioDuration` *(fn: clock - a recording's length beside its player, `formatClock`)*,
   `readAloud`, `readAloudPause`, `readAloudResume`, `readAloudStop`, `readAloudLoading`,
   `readAloudCode` (said in place of a code block; `''` skips it silently), `readAloudFailed`.
+- **A conversation by voice** ([above](#a-conversation-by-voice)): `microphone` and the `voice` group:
+  `title`, `lead`, `ways`, `endsBoth` *(fn: silence, time)*, `endsOne` *(fn: when)*, `afterSilence`
+  *(fn: minutes)*, `afterTime` *(fn: minutes)*, `bothInSettings`, `oneInSettings`, `headphones`,
+  `autopilotWarning`, `autopilotWarningNote` *(fn: mode)*, `begin`, `beginAsking`, `cancel`,
+  `conversation`, `opening`, `listening`, `thinking`, `speaking`, `working`, `waiting`,
+  `reconnecting`, `muted`, `closing`, `closingSilence`, `closingTime`, `hintOpening`,
+  `hintListening`, `hintThinking`, `hintSpeaking`, `hintReconnecting`, `text`, `backToVoice`, `end`,
+  `ended`, `autopilot`, `autopilotOff`, `showScreen`, `showChat`, `errorPermission`,
+  `errorMicrophone`, `errorLost`, `errorNetwork`, `errorUnknown`, `networkHint`, `retry`,
+  `allowTitle`, `allow`, `sayYesOrNo`, `say` *(fn: allow, deny)*, `sayCode`, `buttonOnly`.
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
@@ -3013,10 +3170,10 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
   tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
   that tab answers), `fromAnotherTab`.
-- **Several chats at once** (why a controller with `backgroundRuns` refused a run; no component
-  here reads them): `tooManyChatsAnswering` *(fn: the limit)*, `deviceModelBusy`, `chatNewAnswer`
-  (the mark of an answer not looked at yet), `deleteAnsweringChat` (asked before a chat still being
-  answered is deleted).
+- **Several chats at once** (`backgroundRuns`): `tooManyChatsAnswering` *(fn: the limit)* and
+  `deviceModelBusy` (why a run was not started), `chatNewAnswer` (the mark of an answer not looked
+  at yet), `deleteAnsweringChat` (asked before a chat still being answered is deleted), `stopAll`
+  (beside Send while more than one chat is answered).
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).

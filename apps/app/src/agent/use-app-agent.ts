@@ -78,6 +78,7 @@ import {
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
 import { searchConfig, type SearchChoice } from './search.ts'
+import { onlyAdded } from './egress.ts'
 import { webRun } from './web-run.ts'
 import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
@@ -270,10 +271,13 @@ export const useAppAgent = (options: {
    */
   features?: ToolFeatures
   /**
-   * The hosts `web_fetch` may read (Settings → Tools, `egress.ts`); empty: any public https
-   * host. Absent: the switch is off. Never given in a run whose window is compact.
+   * The hosts `web_fetch` reads without asking (Settings → Tools, `egress.ts`), another public
+   * https site asked about in the chat; empty: any public https host. Absent: the switch is off.
+   * Never given in a run whose window is compact.
    */
   egress?: readonly string[]
+  /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
+  onAllowSite?: (host: string) => string | undefined
   /**
    * Questions to the person (Settings → Tools): the core's `ask_user`. Off, the model is not
    * given it, and neither the instruction nor a tool of the app names it. Absent: on.
@@ -649,12 +653,36 @@ export const useAppAgent = (options: {
   const compact = facts?.window !== undefined && facts.window <= COMPACT_WINDOW
   // `web_fetch` costs its definition on every call, and a page it reads is thousands of tokens:
   // none in a small window, like the lessons.
-  const readHosts = compact ? undefined : options.egress
-  const readKey = readHosts ? `read:${readHosts.join(' ')}` : ''
+  // "Always" on a site adds it to the list while the run that asked goes on - in this tab or in
+  // another. A list that only grew is the next agent's, once no run goes: the agent going is not
+  // made again under its run. Any other change of the list is taken at once - also a site
+  // "Always" saved that the person takes off again, which the agent going still reads.
+  const wantedHosts = compact ? undefined : options.egress
+  const saved = useRef(new Set<string>())
+  const [builtHosts, setBuiltHosts] = useState(wantedHosts)
+  const held = onlyAdded(builtHosts, wantedHosts)
+  const readHosts = held ? builtHosts : wantedHosts
+  const takenBack = wantedHosts?.length
+    ? [...saved.current].filter((host) => !wantedHosts.includes(host))
+    : []
+  const readKey = readHosts
+    ? `read:${readHosts.join(' ')}${takenBack.length ? ` not:${takenBack.join(' ')}` : ''}`
+    : ''
   const denyKey = hosted?.denyHosts?.join(' ') ?? ''
+  const allowSiteRef = useRef(options.onAllowSite)
+  allowSiteRef.current = options.onAllowSite
+  /** A site "Always" could not add to the list: said in the chat until dismissed. */
+  const [siteNotSaved, setSiteNotSaved] = useState<{ host: string; full: boolean }>()
+  const onAllowHost = useCallback((host: string) => {
+    saved.current.add(host)
+    const refused = allowSiteRef.current?.(host)
+    if (!refused) return
+    saved.current.delete(host)
+    setSiteNotSaved({ host, full: refused === 'full' })
+  }, [])
   // What the run gets of the web: `web_search` and `web_fetch` (`egress.ts`).
   const web = useMemo(
-    () => webRun({ hosts: readHosts, deny: hosted?.denyHosts, searching }),
+    () => webRun({ hosts: readHosts, deny: hosted?.denyHosts, searching, onAllowHost }),
     // `readKey` and `denyKey` stand for the lists.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searching, readKey, denyKey],
@@ -1011,6 +1039,8 @@ export const useAppAgent = (options: {
       extrasKey(extras),
       instruction,
       searchKey,
+      // The sites `web_fetch` reads are the agent's policy, whatever the instruction says.
+      readKey,
       decisionKey,
       options.ownServer ?? '',
       tuneKey,
@@ -1038,6 +1068,10 @@ export const useAppAgent = (options: {
     // `pending` stands for `wanted`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, agent.isRunning, runsOver])
+  useEffect(() => {
+    if (builtHosts === wantedHosts) return
+    if (!held || (!agent.isRunning && appRuns.idle())) setBuiltHosts(wantedHosts)
+  }, [builtHosts, wantedHosts, held, agent.isRunning, runsOver])
 
   // What a run found gone goes to the listings once no run goes: the picks move on then, and
   // never under a run.
@@ -1088,6 +1122,8 @@ export const useAppAgent = (options: {
     window: facts?.window,
     /** The helpers' profiles in use (for their model's name in the chat). */
     helpers: ready?.helpers.map((h) => h.profile) ?? [],
+    siteNotSaved,
+    dismissSiteNotSaved: () => setSiteNotSaved(undefined),
     ready: Boolean(ready),
     building: Boolean(key) && !ready,
   }

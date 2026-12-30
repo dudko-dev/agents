@@ -21,6 +21,7 @@ import {
   type AgentMotion,
   type AgentSkin,
   type ChatPanelSide,
+  chatTitle,
   type ChatPresetId,
 } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
@@ -37,6 +38,9 @@ import {
 import type { McpAppSandboxOptions } from '@dudko.dev/agent-web-ui/mcp-app'
 import type { AppView, ChatMessage, GraphView, HostSettingsHandle } from '@dudko.dev/agent-web-ui'
 import { AppRequestPrompt } from './AppRequestPrompt.js'
+import { ChatActivityMark } from './ChatActivityMark.js'
+import { ChatCards, elicitationsOfChat, hiddenChatsOf, WaitingElsewhere } from './chat-lanes.js'
+import { RunRefusalNotice } from './RunRefusalNotice.js'
 import { McpAppFrame, McpAppLine } from './McpAppFrame.js'
 import {
   AgentLabelsProvider,
@@ -106,6 +110,31 @@ export interface AgentChatClassNames {
   files?: string
   /** The shade beside an open side panel on a narrow chat (a tap on it closes the panel). */
   scrim?: string
+}
+
+/** What `voice` of `<AgentChat>` takes: `useVoiceChat` of the `./voice` entry makes it. */
+export interface AgentChatVoice {
+  parts: (shape: AgentChatVoiceShape) => AgentChatVoiceParts
+}
+
+export interface AgentChatVoiceShape {
+  /** A narrow or low chat: a conversation takes its whole column. */
+  compact: boolean
+}
+
+export interface AgentChatVoiceParts {
+  /** The microphone of a conversation is on: the message box's own are put away. */
+  active: boolean
+  /** The request the view itself asks about: the transcript leaves its card out. */
+  approvalId?: string
+  /** In the header: the way in, or the indicator. */
+  header: ReactNode
+  /** Over the transcript and the footer. */
+  screen: ReactNode
+  /** Right before the message box. */
+  dock: ReactNode
+  /** Beside the column: the dialog, what screen readers are told, the host's tasks. */
+  extra: ReactNode
 }
 
 export interface AgentChatProps {
@@ -181,6 +210,25 @@ export interface AgentChatProps {
   showStatus?: boolean
   /** Consent-mode chip in the composer — "⚡ Auto" (default true). */
   showApprovalMode?: boolean
+  // ── chats answered at once (`useAgent(config, { backgroundRuns: true })`) ──
+  /**
+   * In the list, what goes on in each chat (answering, waiting for you, a new answer, failed), and
+   * on the list's button while a chat that is not shown waits for you (default true;
+   * `<ChatHistoryList showChatActivity>`).
+   */
+  showChatActivity?: boolean
+  /** Your own shape in a mark's place (`<ChatHistoryList renderChatActivity>`). */
+  renderChatActivity?: ChatHistoryListProps['renderChatActivity']
+  /** Your own question before a chat that is still being answered is deleted. */
+  confirmDeleteAnswering?: ChatHistoryListProps['confirmDeleteAnswering']
+  /** The chat's name over the cards that ask you something (default true). */
+  showCardChat?: boolean
+  /** "Stop all" beside Send while more than one chat is answered (default true). */
+  showStopAll?: boolean
+  /** Why a run was not started, when a limit of chats answered at once refuses it (default true). */
+  showRunRefusal?: boolean
+  /** Draw that notice yourself (`<AgentComposer renderRunRefusal>`). */
+  renderRunRefusal?: AgentComposerProps['renderRunRefusal']
   /**
    * Context meter (tokens by kind, budget bar, Compact) above the composer
    * (default false). A number draws the bar against that budget.
@@ -389,6 +437,8 @@ export interface AgentChatProps {
   /** A question of the agent's (gets the built-in card as `fallback`, and `answer`). */
   renderQuestion?: QuestionPromptProps['renderQuestion']
   slots?: AgentChatSlots
+  /** A conversation by voice (off by default): `useVoiceChat` of the `./voice` entry. */
+  voice?: AgentChatVoice
   /**
    * How a picture in the transcript opens: in the image viewer over the chat (default true),
    * or - `false` - as a link in a new tab, as it used to.
@@ -670,6 +720,13 @@ const AgentChatInner = ({
   showStatus = true,
   showApprovalMode = true,
   showContext = false,
+  showChatActivity = true,
+  renderChatActivity,
+  confirmDeleteAnswering,
+  showCardChat = true,
+  showStopAll = true,
+  showRunRefusal = true,
+  renderRunRefusal,
   activityOpen = false,
   showElicitation = true,
   showQuestions = true,
@@ -710,6 +767,7 @@ const AgentChatInner = ({
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
+  voice,
   showThinking = false,
   renderContent,
   renderMessage,
@@ -1058,6 +1116,7 @@ const AgentChatInner = ({
     agent.messages.filter((m) => m.role === 'user').length,
     arriving,
     openedRef.current.count,
+    agent.backgroundRuns ? agent.sessionId : undefined,
   )
   // A message the chats' search found: brought into view once its chat is the one shown.
   const reveal = useRevealMessage(bodyRef, chats?.currentId, agent.messages, followScroll.release)
@@ -1147,11 +1206,46 @@ const AgentChatInner = ({
       />
     ) : null
 
-  const [compacting, setCompacting] = useState(false)
+  // Each chat's own: another may be answering, or being compacted, meanwhile.
+  const [compacting, setCompacting] = useState<ReadonlySet<string>>(() => new Set())
+  const [compactRefused, setCompactRefused] = useState<string | undefined>()
+  // Asked again at each render: the notice goes once a run could start.
+  const compactRefusal =
+    compactRefused === agent.sessionId ? agent.runRefusal?.('compact') : undefined
+  useEffect(() => {
+    if (compactRefused !== undefined && !compactRefusal) setCompactRefused(undefined)
+  }, [compactRefused, compactRefusal])
   const compact = () => {
-    setCompacting(true)
-    void agent.compact().finally(() => setCompacting(false))
+    const chat = agent.sessionId
+    if (agent.runRefusal?.('compact')) return setCompactRefused(chat)
+    const mark = (on: boolean) =>
+      setCompacting((was) => {
+        const next = new Set(was)
+        if (on) next.add(chat)
+        else next.delete(chat)
+        return next
+      })
+    mark(true)
+    void agent.compact().finally(() => mark(false))
   }
+
+  // Chats answered at once: the others' names, and the list opened at one of them.
+  const lanes = agent.backgroundRuns === true
+  const chatName = (id: string): string => chats?.chats.find((c) => c.id === id)?.title ?? ''
+  const elsewhere = lanes ? hiddenChatsOf(agent, chatName) : { answering: [], waiting: [] }
+  const openChat = chats
+    ? async (id: string) => {
+        if (id !== chats.currentId) {
+          bound.intend('pick', id)
+          setPicks((n) => n + 1)
+        }
+        return chats.select(id)
+      }
+    : undefined
+  // An answer's graph is one chat's: message ids repeat across chats.
+  useEffect(() => {
+    if (lanes) setGraphTarget(undefined)
+  }, [lanes, agent.sessionId])
 
   // A side panel's ×, on a narrow chat only: in its header row (`headerEnd`). A host's own panel
   // (`components.HistoryList` / `FilesPanel`) that does not draw `headerEnd` gets it in the
@@ -1234,6 +1328,85 @@ const AgentChatInner = ({
       </>
     ) : undefined
 
+  // A conversation by voice: its own entry draws it, these are the places.
+  const talk = voice?.parts({ compact: narrow === true || low !== undefined })
+
+  // Asked of the user, in this order: tool calls (the agent's and an app's), the model's own
+  // questions, what an app asks besides (a link, a message), then a server's questions.
+  // Not the request a conversation by voice asks about on its own card.
+  const cardApprovals =
+    awayApprovalIds.size > 0 || talk?.approvalId !== undefined
+      ? agent.pendingApprovals.filter(
+          (a) => !awayApprovalIds.has(a.id) && a.id !== talk?.approvalId,
+        )
+      : agent.pendingApprovals
+  const cardRequests =
+    awayAppIds.size > 0
+      ? appHost.requests.filter((r) => !awayAppIds.has(r.appId))
+      : appHost.requests
+  const cardElicitations =
+    elicitations && (lanes ? elicitationsOfChat(elicitations, agent) : elicitations)
+  const asked =
+    cardApprovals.length > 0 ||
+    (showQuestions && (agent.pendingQuestions?.length ?? 0) > 0) ||
+    (appsOn && cardRequests.length > 0) ||
+    (showElicitation && onElicitationAnswer && (cardElicitations?.length ?? 0) > 0)
+  const cardList = (
+    <>
+      <Approvals
+        approvals={cardApprovals}
+        onApprove={agent.approve}
+        onDeny={agent.deny}
+        showSkillPreview={showSkillPreview}
+        showSiteNote={showSiteNote}
+        {...(allowRemember !== undefined ? { allowRemember } : {})}
+        renderApproval={renderApproval}
+      />
+      {showQuestions && (
+        <Questions
+          questions={agent.pendingQuestions ?? []}
+          onAnswer={(id, answer) => agent.answerQuestion?.(id, answer)}
+          outcomes={agent.questions}
+          renderQuestion={renderQuestion}
+        />
+      )}
+      {appsOn && (
+        <AppRequestPrompt
+          requests={cardRequests}
+          onAnswer={appHost.answer}
+          renderRequest={renderAppRequest}
+          className="awr-chat__appprompts"
+        />
+      )}
+      {showElicitation && cardElicitations && onElicitationAnswer && (
+        <Elicitations
+          elicitations={cardElicitations}
+          onAnswer={onElicitationAnswer}
+          outcomes={agent.elicitations}
+          renderElicitation={renderElicitation}
+        />
+      )}
+    </>
+  )
+  const cards = lanes ? (
+    <ChatCards
+      chat={agent.sessionId}
+      {...(showCardChat && asked
+        ? {
+            title:
+              chatName(agent.sessionId) ||
+              chatTitle(agent.messages, { voiceMessage: L.voiceMessage }),
+          }
+        : {})}
+    >
+      {cardList}
+    </ChatCards>
+  ) : (
+    cardList
+  )
+
+  // A chat that waits for the person, while the list that would say so is closed.
+  const waitsBehind = showChatActivity && lanes && !historyOpen && elsewhere.waiting.length > 0
   const header =
     slots.header === false ? null : slots.header !== undefined ? (
       slots.header
@@ -1242,14 +1415,20 @@ const AgentChatInner = ({
         {chats && (
           <button
             type="button"
-            className={cx('awr-iconbtn', historyOpen && 'is-on')}
-            aria-label={L.showHistory}
-            title={L.showHistory}
+            className={cx('awr-iconbtn', historyOpen && 'is-on', lanes && 'awr-chatbtn')}
+            aria-label={waitsBehind ? `${L.showHistory}, ${L.appWaiting}` : L.showHistory}
+            title={waitsBehind ? `${L.showHistory}, ${L.appWaiting}` : L.showHistory}
             aria-pressed={historyOpen}
             onClick={toggleHistory}
           >
             <HistoryIcon size={16} />
+            {lanes && showChatActivity && (
+              <ChatActivityMark activity={waitsBehind ? 'waiting' : undefined} labels={L} />
+            )}
           </button>
+        )}
+        {chats && lanes && showChatActivity && (
+          <WaitingElsewhere waiting={elsewhere.waiting} labels={L} />
         )}
         {slots.headerStart}
         <div className="awr-chat__title">{title}</div>
@@ -1264,6 +1443,7 @@ const AgentChatInner = ({
             <UsageBadge usage={agent.totalUsage} compact={narrow !== false} />
           </span>
         )}
+        {talk?.header}
         {panelFiles && (
           <button
             type="button"
@@ -1319,11 +1499,7 @@ const AgentChatInner = ({
               ...chats,
               // Picking a chat on a narrow panel closes the overlay.
               select: async (id) => {
-                if (id !== chats.currentId) {
-                  bound.intend('pick', id)
-                  setPicks((n) => n + 1)
-                }
-                const opened = await chats.select(id)
+                const opened = await openChat!(id)
                 if (narrow) setHistoryOpen(false)
                 return opened
               },
@@ -1336,7 +1512,10 @@ const AgentChatInner = ({
                 return chats.remove(id)
               },
             }}
-            disabled={agent.isRunning}
+            disabled={agent.isRunning && !lanes}
+            {...(showChatActivity ? {} : { showChatActivity })}
+            {...(renderChatActivity ? { renderChatActivity } : {})}
+            {...(confirmDeleteAnswering ? { confirmDeleteAnswering } : {})}
             headerEnd={closeHistory}
             showChatSearch={showChatSearch}
             chatSearch={chatSearch}
@@ -1368,6 +1547,9 @@ const AgentChatInner = ({
 
       <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
         {header}
+        {/* A header of the host's own, or none: the indicator still has its row. */}
+        {slots.header !== undefined && talk?.header}
+        {talk?.screen}
 
         <div
           className={cx('awr-chat__body', restored && 'is-restored', classNames.body)}
@@ -1399,6 +1581,8 @@ const AgentChatInner = ({
             </div>
           ) : (
             <Messages
+              // Another chat is another transcript: nothing of the one left stays, or reads on.
+              {...(lanes ? { key: agent.sessionId } : {})}
               messages={agent.messages}
               {...(graphButtons
                 ? {
@@ -1444,50 +1628,7 @@ const AgentChatInner = ({
               renderImageViewer={renderImageViewer}
             />
           )}
-          <Approvals
-            approvals={
-              awayApprovalIds.size > 0
-                ? agent.pendingApprovals.filter((a) => !awayApprovalIds.has(a.id))
-                : agent.pendingApprovals
-            }
-            onApprove={agent.approve}
-            onDeny={agent.deny}
-            showSkillPreview={showSkillPreview}
-            showSiteNote={showSiteNote}
-            {...(allowRemember !== undefined ? { allowRemember } : {})}
-            renderApproval={renderApproval}
-          />
-          {/* Asked of the user, in this order: tool calls (the agent's and an app's), the
-              model's own questions, what an app asks besides (a link, a message), then a
-              server's questions. */}
-          {showQuestions && (
-            <Questions
-              questions={agent.pendingQuestions ?? []}
-              onAnswer={(id, answer) => agent.answerQuestion?.(id, answer)}
-              outcomes={agent.questions}
-              renderQuestion={renderQuestion}
-            />
-          )}
-          {appsOn && (
-            <AppRequestPrompt
-              requests={
-                awayAppIds.size > 0
-                  ? appHost.requests.filter((r) => !awayAppIds.has(r.appId))
-                  : appHost.requests
-              }
-              onAnswer={appHost.answer}
-              renderRequest={renderAppRequest}
-              className="awr-chat__appprompts"
-            />
-          )}
-          {showElicitation && elicitations && onElicitationAnswer && (
-            <Elicitations
-              elicitations={elicitations}
-              onAnswer={onElicitationAnswer}
-              outcomes={agent.elicitations}
-              renderElicitation={renderElicitation}
-            />
-          )}
+          {cards}
           {agent.modelLoad && loading && <ModelLoadBar load={agent.modelLoad} />}
           {slots.afterMessages}
         </div>
@@ -1506,6 +1647,22 @@ const AgentChatInner = ({
           {showUnsaved && chats && (
             <UnsavedChatNotice history={chats} messages={agent.messages} labels={L} />
           )}
+          {compactRefusal && showRunRefusal && (
+            <div className="awr-notices">
+              {(() => {
+                const built = (
+                  <RunRefusalNotice
+                    refusal={compactRefusal}
+                    answering={elsewhere.answering}
+                    onOpenChat={openChat && ((id) => void openChat(id))}
+                    onDismiss={() => setCompactRefused(undefined)}
+                    labels={L}
+                  />
+                )
+                return renderRunRefusal ? renderRunRefusal(compactRefusal, built) : built
+              })()}
+            </div>
+          )}
           {showContext !== false && (
             <ContextMeter
               usage={agent.usage}
@@ -1513,9 +1670,10 @@ const AgentChatInner = ({
               budget={agent.budget}
               compactions={agent.compactions}
               onCompact={agent.isRunning ? undefined : compact}
-              compacting={compacting}
+              compacting={compacting.has(agent.sessionId)}
             />
           )}
+          {talk?.dock}
           {composer === false ? (
             agent.error &&
             agent.status === 'error' && (
@@ -1538,7 +1696,17 @@ const AgentChatInner = ({
               {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
               {...(chatOpening !== undefined ? { chatOpening } : {})}
               {...(startNewChat ? { onNewChat: startNewChat } : {})}
+              {...(lanes
+                ? {
+                    answering: elsewhere.answering,
+                    ...(openChat ? { onOpenChat: (id: string) => void openChat(id) } : {}),
+                    ...(showStopAll ? {} : { showStopAll }),
+                    ...(showRunRefusal ? {} : { showRunRefusal }),
+                    ...(renderRunRefusal ? { renderRunRefusal } : {}),
+                  }
+                : {})}
               {...composer}
+              {...(talk?.active ? { speech: false, voiceMessage: false } : {})}
             />
           )}
         </div>
@@ -1639,6 +1807,7 @@ const AgentChatInner = ({
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}
         </aside>
       )}
+      {talk?.extra}
     </div>
   )
 }

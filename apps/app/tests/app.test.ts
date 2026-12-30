@@ -207,6 +207,14 @@ describe('stored state', () => {
         appearance: 'standard',
         selfSettings: true,
         selfSettingsOff: [],
+        voiceChat: false,
+        voiceChatName: '',
+        voiceChatSilenceMinutes: 3,
+        voiceChatMaxMinutes: 30,
+        voiceChatStrict: false,
+        voiceChatAutopilot: true,
+        voiceChatAutopilotSeen: false,
+        voiceChatConsent: [],
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -299,6 +307,14 @@ describe('stored state', () => {
         appearance: 'standard',
         selfSettings: true,
         selfSettingsOff: [],
+        voiceChat: false,
+        voiceChatName: '',
+        voiceChatSilenceMinutes: 3,
+        voiceChatMaxMinutes: 30,
+        voiceChatStrict: false,
+        voiceChatAutopilot: true,
+        voiceChatAutopilotSeen: false,
+        voiceChatConsent: [],
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 5, roles: {} })

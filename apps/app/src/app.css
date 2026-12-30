@@ -1851,6 +1851,23 @@ button.inuse__head {
   flex-wrap: wrap;
   column-gap: 20px;
 }
+/* A way of talking (Settings → Voice): its name, price and where the sound goes, one under
+   another. */
+.talk__ways {
+  flex-direction: column;
+}
+.talk__ways .choice__option {
+  align-items: flex-start;
+  padding: 6px 0;
+}
+.talk__way {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.talk__price {
+  font-size: 0.875em;
+}
 /* The sites `web_fetch` reads (Settings → Tools): a row each, then the field that adds one. */
 .sites {
   list-style: none;
@@ -1866,10 +1883,19 @@ button.inuse__head {
   min-height: 56px;
   border-top: 1px solid var(--c-border);
 }
-.sites__host {
+.sites__name {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
+  padding-block: 6px;
+}
+.sites__host {
   overflow-wrap: anywhere;
+}
+.sites__from {
+  color: var(--c-text-muted);
+  font-size: 0.8125rem;
 }
 .sites__row .btn {
   margin-inline-start: auto;

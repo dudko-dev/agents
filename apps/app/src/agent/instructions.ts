@@ -28,15 +28,24 @@ const SEARCH_FAILED =
 export const WEB_SEARCH_LINE = `${SEARCH_WHEN} - you cannot open the pages, so say what a result says, not more. ${SEARCH_FAILED} Never put private details of the user into a query.`
 
 /**
+ * Under a list of sites: another one is asked about (`egress.ask`), so the model is to try it.
+ * The words are the same whatever the list holds, for the prompt's cache.
+ */
+const askLine = (hosts: readonly string[]): string =>
+  hosts.length
+    ? ' For another public https site the user is asked first and may refuse: when the task needs one, call web_fetch for it instead of giving up.'
+    : ''
+
+/**
  * With `web_fetch` (Settings → Tools) and no search: what it reads, and where.
  * `hosts` are the person's; empty: any public site.
  */
 export const readWebLine = (hosts: readonly string[]): string =>
-  `You cannot search the web, but you can read a page or an API answer with web_fetch (https, ${readableFrom(hosts)}). A site that does not let a browser read it does not answer. For anything recent you cannot read there, say how dated your knowledge may be. Never put private details of the user into an address.`
+  `You cannot search the web, but you can read a page or an API answer with web_fetch (https, ${readableFrom(hosts)}).${askLine(hosts)} A site that does not let a browser read it does not answer. For anything recent you cannot read there, say how dated your knowledge may be. Never put private details of the user into an address.`
 
 /** With both: the search finds, `web_fetch` reads what it may. */
 export const searchAndReadLine = (hosts: readonly string[]): string =>
-  `${SEARCH_WHEN}: web_fetch reads a page (https, ${readableFrom(hosts)}); when it cannot open a result's page, say what the result says, not more. ${SEARCH_FAILED} Never put private details of the user into a query or an address.`
+  `${SEARCH_WHEN}: web_fetch reads a page (https, ${readableFrom(hosts)}); when it cannot open a result's page, say what the result says, not more.${askLine(hosts)} ${SEARCH_FAILED} Never put private details of the user into a query or an address.`
 
 /** The sentence about the web, by what the run has of it. */
 const webLine = (search: boolean, hosts: readonly string[] | undefined): string => {
