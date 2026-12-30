@@ -931,7 +931,7 @@ test('guard: a model that does not answer is given up, and the request is kept f
     const { c, h, wait, asked } = await slow(how === 'button while it says so')
     if (how === 'later') await wait(61)
     else if (how === 'button') h.voice.interrupt()
-    else await h.say(how)
+    else if (how === 'never mind') await h.say(how)
     await wait(1)
     await h.say('write notes')
     await wait(4)
