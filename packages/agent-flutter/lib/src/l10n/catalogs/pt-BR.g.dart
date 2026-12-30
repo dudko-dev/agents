@@ -274,6 +274,7 @@ const Map<String, Object> catalogPtBR = {
       'O modelo deste dispositivo está respondendo em outro chat. Aguarde terminar ou pare-o.',
   'chatNewAnswer': 'nova resposta',
   'deleteAnsweringChat': 'Este chat ainda está sendo respondido. Excluí-lo interrompe a resposta.',
+  'stopAll': 'Parar tudo',
   'fromAnotherTab': 'de outra aba',
   'failed': 'falhou',
   'toolUnfinished': 'não concluído',

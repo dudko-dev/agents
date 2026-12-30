@@ -255,6 +255,7 @@ const Map<String, Object> catalogDa = {
       'Modellen på denne enhed svarer i en anden chat. Vent, til den er færdig, eller stop den.',
   'chatNewAnswer': 'nyt svar',
   'deleteAnsweringChat': 'Der svares stadig i denne chat. Hvis du sletter den, stopper svaret.',
+  'stopAll': 'Stop alle',
   'fromAnotherTab': 'fra en anden fane',
   'failed': 'mislykkedes',
   'toolUnfinished': 'ikke afsluttet',

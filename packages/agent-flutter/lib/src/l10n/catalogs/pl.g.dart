@@ -286,6 +286,7 @@ const Map<String, Object> catalogPl = {
       'Model na tym urządzeniu odpowiada w innym czacie. Poczekaj, aż skończy, albo go zatrzymaj.',
   'chatNewAnswer': 'nowa odpowiedź',
   'deleteAnsweringChat': 'W tym czacie wciąż powstaje odpowiedź. Usunięcie czatu ją zatrzyma.',
+  'stopAll': 'Zatrzymaj wszystkie',
   'fromAnotherTab': 'z innej karty',
   'failed': 'błąd',
   'toolUnfinished': 'nieukończone',

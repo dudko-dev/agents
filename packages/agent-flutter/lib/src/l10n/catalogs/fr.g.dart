@@ -280,6 +280,7 @@ const Map<String, Object> catalogFr = {
   'chatNewAnswer': 'nouvelle réponse',
   'deleteAnsweringChat':
       'Une réponse est encore en cours dans cette discussion. La supprimer arrête la réponse.',
+  'stopAll': 'Tout arrêter',
   'fromAnotherTab': 'depuis un autre onglet',
   'failed': 'échec',
   'toolUnfinished': 'inachevé',

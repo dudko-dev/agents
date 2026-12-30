@@ -274,6 +274,7 @@ export const catalog: AgentLabelCatalog = {
   chatNewAnswer: 'resposta nova',
   deleteAnsweringChat:
     'Aquest xat encara s’està responent. Si el suprimeixes, la resposta s’atura.',
+  stopAll: 'Atura-ho tot',
   fromAnotherTab: 'des d’una altra pestanya',
   failed: 'error',
   toolUnfinished: 'sense acabar',

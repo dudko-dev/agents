@@ -391,6 +391,8 @@ export interface AgentLabels {
   chatNewAnswer: string
   /** Asked before a chat that is still being answered is deleted. */
   deleteAnsweringChat: string
+  /** Stops every chat being answered at once (shown while more than one is). */
+  stopAll: string
 
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
@@ -1235,6 +1237,7 @@ export const defaultLabels: AgentLabels = {
     'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
   chatNewAnswer: 'new answer',
   deleteAnsweringChat: 'This chat is still being answered. Deleting it stops the answer.',
+  stopAll: 'Stop all',
 
   failed: 'failed',
   toolUnfinished: 'not finished',

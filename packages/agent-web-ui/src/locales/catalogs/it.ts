@@ -273,6 +273,7 @@ export const catalog: AgentLabelCatalog = {
   chatNewAnswer: 'nuova risposta',
   deleteAnsweringChat:
     'In questa chat la risposta è ancora in corso. Eliminandola, la risposta si interrompe.',
+  stopAll: 'Interrompi tutto',
   fromAnotherTab: 'da un’altra scheda',
   failed: 'non riuscita',
   toolUnfinished: 'non completata',

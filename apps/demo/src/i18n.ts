@@ -378,6 +378,7 @@ export const ES_LABELS: AgentLabels = {
   chatNewAnswer: 'respuesta nueva',
   deleteAnsweringChat:
     'Esta conversación todavía se está respondiendo. Si la elimina, la respuesta se detiene.',
+  stopAll: 'Detener todo',
   fromAnotherTab: 'desde otra pestaña',
 
   failed: 'error',
@@ -1122,6 +1123,7 @@ export const DE_LABELS: AgentLabels = {
   chatNewAnswer: 'neue Antwort',
   deleteAnsweringChat:
     'In dieser Unterhaltung wird noch geantwortet. Wenn Sie sie löschen, wird die Antwort angehalten.',
+  stopAll: 'Alle anhalten',
   fromAnotherTab: 'aus einem anderen Tab',
 
   failed: 'fehlgeschlagen',

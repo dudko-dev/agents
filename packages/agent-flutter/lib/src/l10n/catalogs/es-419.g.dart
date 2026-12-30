@@ -275,6 +275,7 @@ const Map<String, Object> catalogEs419 = {
   'chatNewAnswer': 'respuesta nueva',
   'deleteAnsweringChat':
       'Este chat todavía se está respondiendo. Al eliminarlo, la respuesta se detiene.',
+  'stopAll': 'Detener todo',
   'fromAnotherTab': 'desde otra pestaña',
   'failed': 'error',
   'toolUnfinished': 'sin terminar',

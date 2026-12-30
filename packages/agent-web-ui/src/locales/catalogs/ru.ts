@@ -276,6 +276,7 @@ export const catalog: AgentLabelCatalog = {
     'Модель на этом устройстве отвечает в другом чате. Дождитесь окончания или остановите его.',
   chatNewAnswer: 'новый ответ',
   deleteAnsweringChat: 'В этом чате ассистент ещё отвечает. Удаление остановит ответ.',
+  stopAll: 'Остановить все',
   fromAnotherTab: 'из другой вкладки',
   failed: 'ошибка',
   toolUnfinished: 'не завершено',

@@ -254,6 +254,7 @@ const Map<String, Object> catalogGn = {
   'deviceModelBusy': 'Ko mba’e’oka modelo ombohovái ambue chat-pe. Eha’arõ opa peve térã ejoko.',
   'chatNewAnswer': 'ñembohovái pyahu',
   'deleteAnsweringChat': 'Ko chat-pe oñembohovái gueteri. Emboguérõ, pe ñembohovái ojejoko.',
+  'stopAll': 'Ejoko opaite',
   'fromAnotherTab': 'ambue tendágui',
   'failed': 'ojavy',
   'toolUnfinished': 'noñemohu’ãi',

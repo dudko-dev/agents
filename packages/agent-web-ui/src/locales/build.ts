@@ -434,6 +434,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     deviceModelBusy: t('deviceModelBusy'),
     chatNewAnswer: t('chatNewAnswer'),
     deleteAnsweringChat: t('deleteAnsweringChat'),
+    stopAll: t('stopAll'),
     fromAnotherTab: t('fromAnotherTab'),
     failed: t('failed'),
     toolUnfinished: t('toolUnfinished'),

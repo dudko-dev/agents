@@ -271,6 +271,7 @@ const Map<String, Object> catalogSrLatn = {
       'Model na ovom uređaju odgovara u drugom razgovoru. Sačekajte da završi ili ga zaustavite.',
   'chatNewAnswer': 'novi odgovor',
   'deleteAnsweringChat': 'U ovom razgovoru odgovor još traje. Brisanje zaustavlja odgovor.',
+  'stopAll': 'Zaustavi sve',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspelo',
   'toolUnfinished': 'nije završeno',

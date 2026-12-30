@@ -263,6 +263,7 @@ const Map<String, Object> catalogQu = {
       'Kay aparatopi modeloqa huk chatpim kutichichkan. Tukunankama suyay utaq sayachiy.',
   'chatNewAnswer': 'musuq kutichiy',
   'deleteAnsweringChat': 'Kay chatqa kutichichkanraqmi. Pichaptiykiqa kutichiyqa sayanqa.',
+  'stopAll': 'Llapanta sayachiy',
   'fromAnotherTab': 'huk pestañamanta',
   'failed': 'pantasqa',
   'toolUnfinished': 'mana tukusqa',
