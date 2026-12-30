@@ -66,6 +66,7 @@ export const decideReplan = async (
       mode,
       activeSkills: active.length ? renderActiveSkills(active) : undefined,
       ...(updates?.length ? { updates, newUpdates } : {}),
+      ...(ctx.updatesShared ? { updatesShared: true } : {}),
       ...(answered ? { answered: true } : {}),
       // The page context in force: a message delivered with a new one is weighed with it.
       ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),

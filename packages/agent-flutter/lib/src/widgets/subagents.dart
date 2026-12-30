@@ -494,7 +494,10 @@ class AgentsChip extends StatelessWidget {
               ),
             ),
           AwrIcon(AwrIcons.bot, size: 14),
-          if (!compact) Text(l.n('agents', running)) else if (running > 0) Text('$running'),
+          if (!compact)
+            ChipWords(l.n('agents', running))
+          else if (running > 0)
+            ChipWords('$running'),
         ],
       ),
       // `.awr-agentsmenu`: 10 / 12 px inside (the menu's own 4 px are part of it).

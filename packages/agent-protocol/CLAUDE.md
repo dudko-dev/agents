@@ -8,8 +8,29 @@
 
 The swarm gateway's HTTP + SSE API (and the agent cores' behaviour) as a language-neutral,
 versioned CONTRACT - the seam the Go / Rust backends and the Flutter clients (and the ports of the
-core) are held to. **Private** (`"private": true`), NOT in `.github/scripts/release-plan.mjs`;
-keep it out until the owner decides to publish. Not synced to the site's docs.
+core) are held to. **Published on npm** (`.github/scripts/release-plan.mjs` lists it); the site's
+page is generated from its README.
+
+## The published package
+
+- `build` is tsup: entries `.` (`src/index.ts`, the gateway side), `./storage`
+  (`storage/src/index.ts`), `./core` (`src/core.ts`), and the command `agent-protocol`
+  (`src/cli.ts`; its `gateway` / `storage` / `core` subcommands are `src/commands.ts`, which the
+  repository's runner scripts call too). `tsconfig.build.json` emits; `tsconfig.json` only checks.
+- **Shipped**: `dist`, `spec`, `conformance/{scenarios,client-traces,reducer-traces,core/scenarios}`,
+  `storage/{spec,scenarios,fixtures,README.md}`, `README.md`, `LICENSE`. Data is found from the
+  package's root (`src/package-root.ts`), from the sources and from `dist` alike. **Not shipped**:
+  `reference/`, the harnesses, the generators (`scripts/`, `storage/scripts/`), tests,
+  `storage/MAINTAINERS.md`, `docs/`.
+- **Nothing published names a private package.** `swarm-shared` and `test-servers` are used by the
+  reference backend and the tests only, imported BY PATH, and declared for nx in `project.json`
+  (`implicitDependencies`) - never in `package.json`. `tests/packed.test.ts` holds it
+  (`.github/scripts/packed-package.mjs`): every file of the data is in the tarball, nothing in it
+  names a private package or links outside it, and the command runs from its files.
+- The core runner ships no MCP server: the scenarios with `mcp` are skipped by the command, and run
+  here through `conformance/core-runner.ts` with `conformance/core/test-mcp.ts`.
+- **Versions**: `version` in `package.json` is the npm package's; the wire's is `PROTOCOL_VERSION`.
+  An addition an old client ignores keeps the wire version. A release is its own pull request.
 
 - `spec/openapi.yaml` (OpenAPI 3.1) and `spec/events.schema.json` (JSON Schema 2020-12; edit the
   JSON itself): what IS on the wire today.
@@ -110,13 +131,14 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   (`src/zip-cases.ts`).
   **Chat merge**: "saved since" is the store's `changeSeq` in the base, never a clock; a case where
   the contract differs from the web function is marked `origin: "contract"` in `merge-fixtures.ts`.
-- Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
-  you import.
+- Imports with `.ts` extensions: the repository runs the sources with Node's type stripping, and
+  the build rewrites them. pnpm does not hoist: declare what you import (the two private siblings
+  excepted, above).
 
 ## Tests
 
-`tests/*.test.ts` (`test`, needs the agent, agent-web, agent-web-ui and swarm-shared built - nx
-does it): `spec` (documents vs the gateway's code), `traffic` (every scenario in process, every
+`tests/*.test.ts` (`test`, needs the agent, agent-web, agent-web-ui, swarm-shared and this package
+built - nx does it): `packed` (the tarball), `spec` (documents vs the gateway's code), `traffic` (every scenario in process, every
 answer and frame validated, two mutation checks), `conformance` (the runner over a socket against
 the reference; a forgetful and a careless gateway fail), `client-traces` (up to date),
 `core-conformance` (both cores' harnesses pass; a broken harness fails), `reducer-traces` (up to

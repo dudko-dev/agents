@@ -28,6 +28,44 @@ export interface ICoreScenarioResult {
   error?: string
   stages: string[]
   stderr: string
+  // Why the scenario was not run (`ok` then says nothing about the core).
+  skipped?: string
+}
+
+export interface ICoreMcpServerHandle {
+  url: string
+  sseUrl?: string
+  sseFaults?: Record<string, unknown>
+  close: () => Promise<void>
+}
+
+export interface ICoreMcpEnterpriseHandle {
+  info: {
+    idp: {
+      tokenEndpoint: string
+      idTokenEndpoint: string
+      issuer: string
+      clientId: string
+      clientSecret: string
+    }
+    as: { issuer: string; clientId: string; clientSecret: string }
+    mcp: { url: string }
+  }
+  close: () => Promise<void>
+}
+
+// The MCP servers a scenario with `mcp` asks for. This package ships no MCP server: a caller that
+// has them gives them here, else such a scenario is skipped.
+export interface ICoreMcpStarters {
+  server: (o: {
+    protocol: 'legacy' | 'modern'
+    instructions?: string
+    sse?: boolean
+    skills?: boolean
+  }) => Promise<ICoreMcpServerHandle>
+  // An identity provider, an authorization server that takes only the jwt-bearer grant and the MCP
+  // server behind it (enterprise-managed authorization).
+  enterprise: (protocol: 'legacy' | 'modern') => Promise<ICoreMcpEnterpriseHandle>
 }
 
 export interface ICoreRunOptions {
@@ -36,50 +74,7 @@ export interface ICoreRunOptions {
   // The harness's bound (default 60 s).
   timeoutMs?: number
   cwd?: string
-}
-
-// The test MCP server (`packages/test-servers`), loaded only for a scenario that has `mcp`. By a
-// specifier the compiler does not follow: that package's source is checked by its own tsconfig.
-interface ILocalMcpServerLike {
-  url: string
-  sseUrl?: string
-  sseFaults?: Record<string, unknown>
-  close: () => Promise<void>
-}
-const TEST_SERVERS: string = '@dudko.dev/test-servers'
-const startMcpServer = async (opts: {
-  protocol: 'legacy' | 'modern'
-  instructions?: string
-  sse?: boolean
-  skills?: boolean
-}): Promise<ILocalMcpServerLike> => {
-  const mod = (await import(TEST_SERVERS)) as {
-    startLocalMcpServer: (o: typeof opts) => Promise<ILocalMcpServerLike>
-  }
-  return mod.startLocalMcpServer(opts)
-}
-
-// The IdP, the enterprise authorization server and the MCP server behind it (the test servers'
-// CLI setup: client secrets on both hops).
-interface IEnterpriseInfoLike {
-  idp: { tokenEndpoint: string; issuer: string; clientId: string; clientSecret: string }
-  as: { issuer: string; clientId: string; clientSecret: string }
-  mcp: { url: string }
-}
-const startEnterprise = async (
-  protocol: 'legacy' | 'modern',
-): Promise<{
-  info: IEnterpriseInfoLike & { idp: { idTokenEndpoint: string } }
-  close: () => Promise<void>
-}> => {
-  const mod = (await import(`${TEST_SERVERS}/cli`)) as {
-    parseCliArgs: (argv: string[]) => unknown
-    startFromCli: (args: unknown) => Promise<{
-      info: IEnterpriseInfoLike & { idp: { idTokenEndpoint: string } }
-      close: () => Promise<void>
-    }>
-  }
-  return mod.startFromCli(mod.parseCliArgs(['--idp', '--as', '--mcp', '--protocol', protocol]))
+  mcp?: ICoreMcpStarters
 }
 
 const runHarness = (
@@ -188,6 +183,18 @@ export const runCoreScenario = async (
     )
     return { name: scenario.name, ok: false, failures, events, stages: [], stderr: '' }
   }
+  const starters = o.mcp
+  if (scenario.mcp && !starters) {
+    return {
+      name: scenario.name,
+      ok: true,
+      failures,
+      events,
+      stages: [],
+      stderr: '',
+      skipped: 'it needs MCP servers, which this package does not ship',
+    }
+  }
   o.model.use(scenario.model)
   // The scenario's MCP servers: started for this run only, closed after it.
   const started: { close: () => Promise<void> }[] = []
@@ -196,7 +203,7 @@ export const runCoreScenario = async (
   try {
     for (const [name, server] of Object.entries(scenario.mcp?.servers ?? {})) {
       if (server.auth === 'enterprise') {
-        const ent = await startEnterprise(server.protocol ?? 'legacy')
+        const ent = await starters!.enterprise(server.protocol ?? 'legacy')
         started.push(ent)
         const { idp, as, mcp } = ent.info
         mcpServers[name] = {
@@ -215,20 +222,20 @@ export const runCoreScenario = async (
         }
         continue
       }
-      const mcp = await startMcpServer({
+      const local = await starters!.server({
         protocol: server.protocol ?? 'legacy',
         ...(server.instructions ? { instructions: server.instructions } : {}),
         ...(server.transport === 'sse' ? { sse: true } : {}),
         ...(server.skills ? { skills: true } : {}),
       })
-      started.push(mcp)
-      if (server.transport === 'sse' && !mcp.sseUrl) throw new Error('no HTTP+SSE endpoint')
-      if (server.sseFaults) Object.assign(mcp.sseFaults ?? {}, server.sseFaults)
+      started.push(local)
+      if (server.transport === 'sse' && !local.sseUrl) throw new Error('no HTTP+SSE endpoint')
+      if (server.sseFaults) Object.assign(local.sseFaults ?? {}, server.sseFaults)
       mcpServers[name] =
         server.transport === 'sse'
-          ? { url: mcp.sseUrl!, protocol: 'legacy', transport: 'sse' }
+          ? { url: local.sseUrl!, protocol: 'legacy', transport: 'sse' }
           : {
-              url: mcp.url,
+              url: local.url,
               protocol: server.protocol ?? 'legacy',
               ...(server.skills ? { skills: true } : {}),
             }

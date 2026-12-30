@@ -254,6 +254,19 @@ void main() {
       expect(cleanActionText('a\n\tb  c'), 'a b c');
       expect(cleanActionText('\u200b\u202e'), '?');
       expect(cleanActionText(null), '?');
+      // Nothing a reader cannot see: every Default_Ignorable_Code_Point, tags and the variation
+      // selectors outside the BMP among them.
+      final ignorable = RegExp(r'\p{Default_Ignorable_Code_Point}', unicode: true);
+      var ignorables = 0;
+      for (var c = 0; c <= 0x10ffff; c += 1) {
+        if (c >= 0xd800 && c <= 0xdfff) continue;
+        final char = String.fromCharCode(c);
+        if (!ignorable.hasMatch(char)) continue;
+        ignorables += 1;
+        expect(cleanActionText('a${char}b'), 'ab', reason: c.toRadixString(16));
+      }
+      expect(ignorables, greaterThan(4000));
+      expect(cleanActionText('😀 é 漢字 한글'), '😀 é 漢字 한글');
       // A pair of surrogates is never cut in half.
       final clipped = cleanActionText('😀' * 80);
       expect(

@@ -4,21 +4,25 @@
 // throws is listed, every scenario speaks this version and only the runner's steps.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import type { ToolChangeView } from '@dudko.dev/agent-web/host-settings'
 import {
   matchRoute,
   PROTOCOL_VERSION as GATEWAY_PROTOCOL_VERSION,
   PROTOCOL_VERSION_HEADER as GATEWAY_PROTOCOL_VERSION_HEADER,
-} from 'swarm-shared'
+} from '../../../examples/swarm-shared/dist/index.js'
 import { PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER } from '../src/conformance.ts'
 import { loadScenarios } from '../src/paths.ts'
 import { createContract, loadSpec } from '../src/validate.ts'
 
 const spec = loadSpec()
-// swarm-shared's sources (its `exports` name the built `dist/index.js`).
-const sharedSrc = join(dirname(createRequire(import.meta.url).resolve('swarm-shared')), '..', 'src')
+// swarm-shared's sources (the gateway whose routes and error codes the document is held to).
+const sharedSrc = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../examples/swarm-shared/src',
+)
 const gatewaySource = readFileSync(join(sharedSrc, 'gateway.ts'), 'utf8')
 
 const operations = (): { path: string; method: string }[] =>
@@ -64,6 +68,49 @@ test('the version on the wire: the gateway sends this protocol version, the docu
       assert.ok(r.headers?.[PROTOCOL_VERSION_HEADER], `${method} ${path} ${status}`)
     }
   }
+})
+
+// A call that changes the app itself (the core's `hostSettings`) carries `change`, the core's
+// `ToolChangeView`. `Required` makes a field the core adds a type error here, so that it reaches
+// the schema in the same change.
+const CHANGE: Required<ToolChangeView> = {
+  kind: 'setting',
+  id: 'theme',
+  label: 'Theme',
+  from: { value: 'light', text: 'Light' },
+  to: { value: 'dark', text: 'Dark' },
+  lines: [{ label: 'Model', value: 'fast' }],
+  url: 'https://example.com/',
+  note: 'This costs money.',
+}
+
+test("an approval request's `change` is in the events schema, field for field, and optional", () => {
+  const contract = createContract(spec)
+  const view = (spec.events as { $defs: Record<string, { properties: Record<string, unknown> }> })
+    .$defs.ToolChangeView!
+  assert.deepEqual(Object.keys(view.properties).sort(), Object.keys(CHANGE).sort())
+  const frame = (change?: unknown): string[] =>
+    contract.frame({
+      cursor: '1:1:4',
+      turn: 1,
+      event: {
+        type: 'tool.approval-requested',
+        id: 'a1',
+        name: 'set_app_settings',
+        input: {},
+        readOnly: false,
+        runId: 'r',
+        seq: 4,
+        attempt: 1,
+        ...(change === undefined ? {} : { change }),
+      },
+    })
+  assert.deepEqual(frame(), [])
+  assert.deepEqual(frame(CHANGE), [])
+  assert.deepEqual(frame({ kind: 'action', id: 'export', label: 'Export' }), [])
+  assert.notDeepEqual(frame({ ...CHANGE, kind: 'other' }), [])
+  assert.notDeepEqual(frame({ ...CHANGE, label: undefined }), [])
+  assert.notDeepEqual(frame({ ...CHANGE, to: { text: 'Dark' } }), [])
 })
 
 test('both documents compile (every $ref resolves, the events schema is valid 2020-12)', () => {

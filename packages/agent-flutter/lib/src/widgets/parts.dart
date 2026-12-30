@@ -239,10 +239,14 @@ class ChatButton extends StatelessWidget {
     this.padding,
     this.fontSize = 13,
     this.autofocus = false,
+    this.maxLines,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool autofocus;
+
+  /// The lines the words may take; null is one, cut with an ellipsis.
+  final int? maxLines;
   final bool filled;
   final bool danger;
   final bool ghost;
@@ -302,6 +306,8 @@ class ChatButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
+                  maxLines: maxLines,
+                  textAlign: maxLines == null ? null : TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: t.text(size: fontSize, color: fg),
                 ),
@@ -603,7 +609,8 @@ class ToolbarChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final height = ChatPointerScope.coarseOf(context) ? 34.0 : 28.0;
+    final coarse = ChatPointerScope.coarseOf(context);
+    final height = coarse ? 34.0 : 28.0;
     Widget face(ChatPressState state) {
       final lit = onPressed != null && (state.hovered || open == true);
       final fg = color ?? (lit ? t.fg : t.muted);
@@ -629,7 +636,7 @@ class ToolbarChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
+                  if (i > 0 && children[i] is! ChipWords) const SizedBox(width: 4),
                   children[i],
                 ],
               ],
@@ -653,9 +660,84 @@ class ToolbarChip extends StatelessWidget {
       semanticLabel: semanticLabel,
       excludeSemantics: semanticLabel != null,
       expanded: open,
-      builder: (context, state) => face(state),
+      // Under a finger the chip takes a press on [minTarget] each way.
+      builder: (context, state) => coarse
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: minTarget, minHeight: minTarget),
+              child: Center(widthFactor: 1, heightFactor: 1, child: face(state)),
+            )
+          : face(state),
     );
   }
+}
+
+/// A chip's words after its icon: all of them, or none where the chip has no room for them.
+class ChipWords extends StatelessWidget {
+  const ChipWords(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Flexible(
+    child: _Whole(
+      gap: 4,
+      rtl: Directionality.of(context) == TextDirection.rtl,
+      child: Text(text, softWrap: false, overflow: TextOverflow.visible),
+    ),
+  );
+}
+
+/// [gap] and the child at its own width, or nothing where that does not fit.
+class _Whole extends SingleChildRenderObjectWidget {
+  const _Whole({required this.gap, required this.rtl, required super.child});
+  final double gap;
+  final bool rtl;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWhole(gap, rtl);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderWhole renderObject) => renderObject
+    ..gap = gap
+    ..rtl = rtl;
+}
+
+class _RenderWhole extends RenderShiftedBox {
+  _RenderWhole(this._gap, this._rtl) : super(null);
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  bool _rtl;
+  set rtl(bool v) {
+    if (v == _rtl) return;
+    _rtl = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = child!;
+    c.layout(BoxConstraints(maxHeight: constraints.maxHeight), parentUsesSize: true);
+    final width = c.size.width + _gap;
+    if (width > constraints.maxWidth + 0.5) {
+      size = constraints.constrain(Size.zero);
+      return;
+    }
+    (c.parentData! as BoxParentData).offset = Offset(_rtl ? 0 : _gap, 0);
+    size = constraints.constrain(Size(width, c.size.height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (size.width > 0) super.paint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      size.width > 0 && super.hitTestChildren(result, position: position);
 }
 
 /// Which edge of its anchor a menu keeps (`useMenuPlacement`'s `align`).
@@ -776,6 +858,12 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
       overlayChildBuilder: (overlayContext) {
         final rect = _rect = _measure() ?? _rect;
         _follow();
+        // The notch, the bars and the keyboard, as the window has them: a `SafeArea` around the
+        // anchor has taken them out of its own `MediaQuery`.
+        final view = View.of(context);
+        final ratio = view.devicePixelRatio;
+        final bars = EdgeInsets.fromViewPadding(view.viewPadding, ratio);
+        final keyboard = EdgeInsets.fromViewPadding(view.viewInsets, ratio);
         final rows = SingleChildScrollView(
           primary: false,
           padding: const EdgeInsets.all(4),
@@ -837,6 +925,7 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
                 maxWidth: widget.maxWidth,
                 maxHeight: widget.maxHeight,
                 shrinks: _shrinks,
+                safe: bars.copyWith(bottom: math.max(bars.bottom, keyboard.bottom)),
               ),
               child: menu,
             ),
@@ -855,8 +944,12 @@ class _MenuLayout extends SingleChildLayoutDelegate {
     this.maxWidth,
     required this.maxHeight,
     this.shrinks = false,
+    this.safe = EdgeInsets.zero,
   });
   final Rect? anchor;
+
+  /// What of the window a menu keeps clear of.
+  final EdgeInsets safe;
   final ChatMenuAlign align;
   final double? maxWidth;
   final double maxHeight;
@@ -877,8 +970,8 @@ class _MenuLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final size = constraints.biggest;
-    final r = anchor ?? Offset.zero & size;
+    final size = safe.deflateSize(constraints.biggest);
+    final r = anchor?.shift(-safe.topLeft) ?? Offset.zero & size;
     final side = _side(size, r);
     var widest = math.max(0.0, math.min(maxWidth ?? double.infinity, size.width - 16));
     if (shrinks) {
@@ -899,8 +992,9 @@ class _MenuLayout extends SingleChildLayoutDelegate {
   }
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final r = anchor ?? Offset.zero & size;
+  Offset getPositionForChild(Size window, Size childSize) {
+    final size = safe.deflateSize(window);
+    final r = anchor?.shift(-safe.topLeft) ?? Offset.zero & size;
     final side = _side(size, r);
     final double left = switch (align) {
       ChatMenuAlign.stretch => math.max(8, r.left),
@@ -909,12 +1003,13 @@ class _MenuLayout extends SingleChildLayoutDelegate {
     };
     final x = math.max(8.0, math.min(left, size.width - 8 - childSize.width));
     final y = side.up ? r.top - 6 - childSize.height : r.bottom + 6;
-    return Offset(x, math.max(8, y));
+    return Offset(x, math.max(8, y)) + safe.topLeft;
   }
 
   @override
   bool shouldRelayout(_MenuLayout oldDelegate) =>
       anchor != oldDelegate.anchor ||
+      safe != oldDelegate.safe ||
       align != oldDelegate.align ||
       maxWidth != oldDelegate.maxWidth ||
       maxHeight != oldDelegate.maxHeight ||

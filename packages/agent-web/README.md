@@ -50,8 +50,9 @@ across a session (`agent.usage`), **steering** a run while it goes (`RunControl`
 <!-- family -->
 ## The family
 
-One planning loop: two agents, and the layers that put its chat on a page. Every package has its
-page at [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+One planning loop: two agents, the layers that put its chat on a page, and the storage and server
+contract behind them. Every package has its page at
+[agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
 [live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
 on them.
 
@@ -65,6 +66,8 @@ on them.
 | [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
 | [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
 | [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+| [`@dudko.dev/agent-store-indexeddb`](https://agent.dudko.dev/docs/store-indexeddb/) | The agent's storage in a browser: chats, runs, files and settings in one IndexedDB database |
+| [`@dudko.dev/agent-protocol`](https://agent.dudko.dev/docs/protocol/) | The HTTP + SSE API of an agent backend and the storage contract, with conformance runners |
 <!-- /family -->
 
 ## A chat UI for it
@@ -939,7 +942,9 @@ retry finds the same run: refused together with `resumeFromRunId`, and refused w
 already has that run (resume it instead - a run on record is never written over); see
 [Resuming](docs/capabilities.md#resuming-an-interrupted-run). `createRunControl()` steers a run that is going: `send()`
 puts a message in front of the model at the next boundary (the replanner re-checks the plan
-against it), `stopSubagent(id)` stops one subagent. `egress` (off by default) gives the model one safe `web_fetch` tool with allow / deny lists. `search` (off by default) adds `web_search` over a function of yours (any search API — recipes for Tavily, Brave and SearXNG are in the docs) or the built-in Google Search through Gemini grounding, which needs only a Gemini key and spends its tokens — the key stays in the credential store. `sandbox` (off by default) gives the model `run_js`: the code it wrote runs in QuickJS-in-WebAssembly inside a Web Worker that is killed at the deadline, so "I ran it" is a tool call you can see. `media` (off by default) mounts `generate_image`, `generate_speech` and `transcribe_audio` — each only when you configure its model — writes what they make into the virtual file system instead of the context, and turns attached audio into text for a model that cannot listen. `learning` (off by default) lets the agent write down what it figured out as skills of its own — in memory, or in the file system across sessions. `askUser` (off by default) lets the model ask the person one closed question with 2-6 options (`ask_user`) instead of guessing — your `onQuestion` shows the buttons and answers, at most 3 per run. Details, defaults and events:
+against it), `stopSubagent(id)` stops one subagent. `createTaskBoard({ agent })` keeps several runs
+going in the background - listed with their progress without asking a model, steered and stopped by
+id, under one shared budget; see [Background tasks](docs/capabilities.md#background-tasks-a-board-of-runs). `egress` (off by default) gives the model one safe `web_fetch` tool with allow / deny lists. `search` (off by default) adds `web_search` over a function of yours (any search API — recipes for Tavily, Brave and SearXNG are in the docs) or the built-in Google Search through Gemini grounding, which needs only a Gemini key and spends its tokens — the key stays in the credential store. `sandbox` (off by default) gives the model `run_js`: the code it wrote runs in QuickJS-in-WebAssembly inside a Web Worker that is killed at the deadline, so "I ran it" is a tool call you can see. `media` (off by default) mounts `generate_image`, `generate_speech` and `transcribe_audio` — each only when you configure its model — writes what they make into the virtual file system instead of the context, and turns attached audio into text for a model that cannot listen. `learning` (off by default) lets the agent write down what it figured out as skills of its own — in memory, or in the file system across sessions. `askUser` (off by default) lets the model ask the person one closed question with 2-6 options (`ask_user`) instead of guessing — your `onQuestion` shows the buttons and answers, at most 3 per run. Details, defaults and events:
 **[docs/capabilities.md](docs/capabilities.md)**.
 
 With several runs going on one model, `modelRunContextOf(params)` in a middleware of yours says
@@ -1398,7 +1403,7 @@ instructions are fixed.
 | `clientName` | — | sent as the openai-compatible provider name and the MCP client name |
 | `logLevel` / `logger` | `'warn'` / `console` | verbosity (`'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'`) and the console-like sink the logs go to |
 | `mode` | `'plan'` | `'orchestrator'`: the work is laid out as a graph of agents over this agent's workers, tools, MCP servers and skills and run on the pipeline engine; `'auto'`: the triage picks one direct step, a plan or a graph (the decision model first when there is one); `agent.chooseMode({ input })` asks the same question without a run, for a host that runs the stages itself. `run(goal, { mode })` overrides it for one run. See [Orchestrator mode](docs/capabilities.md#orchestrator-mode-the-agent-lays-out-its-own-pipeline) |
-| `orchestrator` | see below | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`), `reviseOn` (`['failure', 'review', 'message']`) |
+| `orchestrator` | see below | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`), `reviseOn` (`['failure', 'review', 'message']`), `steerNodes` (`false`; `true`: a message sent to the run also reaches the nodes at work) |
 | `planning` | `true` | `'auto'`: a short triage call decides per request whether to plan (the decision model when there is one, else a language model; nobody could decide = planned; event `triage.decided`) - see [capabilities](docs/capabilities.md#deciding-per-request-planning-auto). `false`: no planner call - the run starts on one `direct` step that is the whole goal, with every tool, asked for the answer itself (`plan.created` still fires); gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers. `run(goal, { planning })` overrides it for one run. See [Running without a planner](docs/capabilities.md#running-without-a-planner) |
 | `replan` / `synthesize` | `true` | toggle phases; `synthesize: 'auto'` skips the answering call only for a run that was one direct step that said something (`planning: false`, or `'auto'` that decided so) |
 | `replanAfter` | `'failure'` | replan trigger: `'failure'` \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` |

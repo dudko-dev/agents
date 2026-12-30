@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
+  variation selectors and tags outside the BMP too.
+
 ## 0.6.0
 
 _2026-12-28_

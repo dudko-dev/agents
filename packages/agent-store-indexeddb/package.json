@@ -1,18 +1,65 @@
 {
   "name": "@dudko.dev/agent-store-indexeddb",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "description": "The agent's storage in a browser, on IndexedDB: chats, runs, files, blobs, settings and the search index as the call(op, args) ports of the dudko.dev storage contract. One transaction per call, a chat two tabs save is merged, blobs in parts, change notices between tabs.",
   "type": "module",
-  "description": "The storage contract (packages/agent-protocol/storage) on IndexedDB for the browser: the ports as call(op, args), one transaction per call, blobs in parts, chat merge between tabs, Web Locks. The backend of the web app and the Chrome extension. Not published.",
-  "license": "MIT",
   "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./conformance": "./src/conformance.ts",
-    "./move": "./src/move/index.ts",
-    "./vfs": "./src/vfs.ts"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./move": {
+      "import": {
+        "types": "./dist/move.d.ts",
+        "default": "./dist/move.js"
+      },
+      "require": {
+        "types": "./dist/move.d.cts",
+        "default": "./dist/move.cjs"
+      }
+    },
+    "./vfs": {
+      "import": {
+        "types": "./dist/vfs.d.ts",
+        "default": "./dist/vfs.js"
+      },
+      "require": {
+        "types": "./dist/vfs.d.cts",
+        "default": "./dist/vfs.cjs"
+      }
+    },
+    "./conformance": {
+      "import": {
+        "types": "./dist/conformance.d.ts",
+        "default": "./dist/conformance.js"
+      },
+      "require": {
+        "types": "./dist/conformance.d.cts",
+        "default": "./dist/conformance.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
+    "build": "tsup",
     "typecheck": "tsc --noEmit",
     "schema": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts",
     "schema:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts --check",
@@ -31,7 +78,8 @@
           "default",
           "^production",
           "{workspaceRoot}/packages/agent-protocol/storage/**/*",
-          "{workspaceRoot}/apps/app/src/**/*"
+          "{workspaceRoot}/apps/app/src/**/*",
+          "{workspaceRoot}/.github/scripts/packed-package.mjs"
         ]
       },
       "test:e2e": {
@@ -61,18 +109,73 @@
       "@dudko.dev/agent-web-ui"
     ]
   },
+  "keywords": [
+    "agent",
+    "ai-agent",
+    "llm",
+    "browser",
+    "indexeddb",
+    "storage",
+    "offline",
+    "chat-history",
+    "vector-search",
+    "chrome-extension",
+    "typescript"
+  ],
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-store-indexeddb"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "funding": [
+    {
+      "type": "individual",
+      "url": "https://dudko.dev/donate"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/dudko.dev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/dudkodev"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/dudko_dev"
+    }
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "@dudko.dev/agent-web": "workspace:*",
     "idb": "^8.0.4"
   },
+  "peerDependencies": {
+    "@dudko.dev/agent-web": ">=1.10.0"
+  },
+  "peerDependenciesMeta": {
+    "@dudko.dev/agent-web": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@dudko.dev/agent-web": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.9.0",
     "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
+    "tsup": "^9.0.0",
     "typescript": "^6.0.3"
-  },
-  "engines": {
-    "node": ">=22.6.0"
   }
 }

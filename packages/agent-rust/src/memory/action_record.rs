@@ -44,7 +44,7 @@ static CONTROL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[\x{0000}-\x{001f}\x{007f}-\x{009f}]").unwrap());
 static INVISIBLE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"[\x{00ad}\x{034f}\x{061c}\x{115f}\x{1160}\x{17b4}\x{17b5}\x{180b}-\x{180f}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{206f}\x{3164}\x{fe00}-\x{fe0f}\x{feff}\x{ffa0}\x{fff0}-\x{fffb}\x{e0000}-\x{e007f}]",
+        r"[\x{00ad}\x{034f}\x{061c}\x{115f}\x{1160}\x{17b4}\x{17b5}\x{180b}-\x{180f}\x{200b}-\x{200f}\x{2028}-\x{202e}\x{2060}-\x{206f}\x{3164}\x{fe00}-\x{fe0f}\x{feff}\x{ffa0}\x{fff0}-\x{fffb}\x{1bca0}-\x{1bca3}\x{1d173}-\x{1d17a}\x{e0000}-\x{e0fff}]",
     )
     .unwrap()
 });
@@ -699,6 +699,14 @@ mod tests {
         assert!(len16(&clean_action_text(&"x".repeat(500), 60)) <= 60);
         assert_eq!(clean_action_text("a\n\tb  c", 60), "a b c");
         assert_eq!(clean_action_text("\u{200b}\u{202e}", 60), "?");
+        // Nothing a reader cannot see: every Default_Ignorable_Code_Point.
+        let ignorable = Regex::new(r"^\p{Default_Ignorable_Code_Point}$").unwrap();
+        let mut ignorables = 0;
+        for c in ('\0'..=char::MAX).filter(|c| ignorable.is_match(c.encode_utf8(&mut [0; 4]))) {
+            ignorables += 1;
+            assert_eq!(clean_action_text(&format!("a{c}b"), 60), "ab", "{c:?}");
+        }
+        assert!(ignorables > 4000);
     }
 
     #[test]

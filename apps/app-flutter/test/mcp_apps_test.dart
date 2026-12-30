@@ -30,18 +30,10 @@ bool _switchOn(WidgetTester tester, Finder row) => (tester.widget(row) as dynami
 /// Settings → MCP servers, its "Add a server" form open.
 Future<void> _openAddForm(WidgetTester tester) async {
   await openSettings(tester, 'mcp');
-  final list = find.descendant(of: find.byType(McpServersPanel), matching: find.byType(Scrollable));
-  await tester.scrollUntilVisible(
-    find.byKey(const ValueKey('mcp-add-open')),
-    200,
-    scrollable: list.first,
-  );
   await tap(tester, find.byKey(const ValueKey('mcp-add-open')));
-  await tester.scrollUntilVisible(
-    find.byKey(const ValueKey('mcp-save')),
-    200,
-    scrollable: list.first,
-  );
+  // The panel is part of the screen's one scroll view.
+  await tester.ensureVisible(find.byKey(const ValueKey('mcp-save')));
+  await tester.pump();
 }
 
 /// A model nothing reaches here.

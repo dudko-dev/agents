@@ -78,6 +78,18 @@ export const PAGES = [
     'The architecture of the in-browser agent and the reasoning behind each decision: one model seam, two tool modes, a vault and optional peers.',
   ],
   [
+    'packages/agent-store-indexeddb/README.md',
+    'store-indexeddb/index',
+    'Storage on IndexedDB',
+    '@dudko.dev/agent-store-indexeddb: chats, runs, files, settings and the search index in one IndexedDB database, and a chat two tabs save is merged.',
+  ],
+  [
+    'packages/agent-protocol/README.md',
+    'protocol/index',
+    'Agent protocol',
+    '@dudko.dev/agent-protocol: the HTTP + SSE API between an agent backend and its chat UIs and the storage contract, with conformance runners for yours.',
+  ],
+  [
     'packages/agent-dart/README.md',
     'dart/index',
     'Dart agent',

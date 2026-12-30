@@ -1418,6 +1418,31 @@ somebody else wrote. So it is treated as untrusted input.
   injection that lands in one node travels on. The usual rules apply to every
   node.
 
+## Background tasks: what a dispatcher may read
+
+A [task board](capabilities.md#background-tasks-a-board-of-runs) reports how a run is going to a
+model that can start, steer and stop runs. A tool's result, a page or an MCP server that could write
+into that report would be giving that model orders. So `TaskInfo` (`progress`, `pending`, `summary`)
+is built from the run's events under these guards, each with a test (`tests/tasks.test.ts`,
+`guard: ...`) and a mutation check:
+
+- Only counts, the first plan's step titles and catalogue names get in. Tool arguments and results,
+  a subagent's task, role and answer, questions, requests, errors, reasons and node ids never do.
+- Titles come from the first plan or graph only: a later one was written by a model that had read
+  tool results. A run without a planner shows none (its one step is the goal, which may hold a
+  transcript).
+- A title is one line of at most 80 characters, without control or invisible characters (every
+  Unicode default-ignorable one, tags and variation selectors too), brackets or double quotes.
+- A tool is named only when it is in the agent's catalogue; an MCP server's by the label the host
+  gave the server; a WebMCP tool never (the page chose its name).
+- `actions(id)` names tools by the same rule, and a call's id only when it is a plain id (letters,
+  digits, `_ . : -`, at most 128); arguments and results are never kept.
+
+What is left: a first plan's titles are still the planner's words, and the planner reads the goal,
+the conversation, a page context and the servers' instructions and tool descriptions. Hand the
+summary to a model as data. `title` is the caller's own text; `outcome(id)` and `requests(id)` are
+unfiltered and are not for a model that acts on them.
+
 ## Host settings: the agent changes its own app
 
 `@dudko.dev/agent-web/host-settings` (`createHostSettings`) lets a model change the app it runs

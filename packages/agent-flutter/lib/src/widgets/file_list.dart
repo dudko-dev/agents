@@ -322,6 +322,10 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   var _padTop = 0.0;
   var _padBottom = 0.0;
   var _row = 30.0;
+
+  /// The widest a row's indent gets: folders deep inside others still leave room for a name.
+  var _deepest = double.infinity;
+  double _indentOf(int depth) => math.min(depth * _indent, _deepest);
   var _moves = const ChatMotion(move: Duration.zero, fade: Duration.zero, curve: Curves.linear);
 
   @override
@@ -912,6 +916,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     return LayoutBuilder(
       builder: (context, box) {
         _viewport = box.maxHeight;
+        _deepest = math.max(3 * _indent, box.maxWidth - 240);
         // The heights of other rows depend on the width they have.
         final measure = (_rows, box.maxWidth, _row);
         if (_results && measure != _measuredFor) {
@@ -1033,7 +1038,12 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
                 whole: _loaded.contains(path),
                 onHeight: (h, whole) => _measure(path, h, whole),
                 child: Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(2 + item.depth * _indent, 2, 2, _gap + 4),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    2 + _indentOf(item.depth),
+                    2,
+                    2,
+                    _gap + 4,
+                  ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: t.bg,
@@ -1068,7 +1078,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
             folder: folder,
             open: open,
             turn: _openOf(folder.path),
-            indent: item.depth * _indent,
+            indent: _indentOf(item.depth),
             height: _row,
             onPressed: () => _toggleFolder(folder),
             onSet: (v) {
@@ -1094,7 +1104,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
                 name: widget.folders ? name : f.path,
                 flat: !widget.folders,
                 size: formatBytes(f.size),
-                indent: item.depth * _indent,
+                indent: _indentOf(item.depth),
                 height: _row,
                 button: button,
                 space: bar ? 8 : 2,
@@ -1440,21 +1450,28 @@ class _FileRowState extends State<_FileRow> {
                       height: widget.height,
                       foregroundDecoration: chatFocusRing(t, state.focused, 8),
                       padding: EdgeInsetsDirectional.only(start: 8 + widget.indent, end: 8),
-                      child: Row(
-                        children: [
-                          AwrIcon(AwrIcons.file, size: 14, color: t.fg),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: MiddleEllipsis(
-                              widget.name,
-                              label: widget.path,
-                              // A name in the tree; a flat list shows paths, in the code's font.
-                              style: widget.flat ? t.text(size: 12, mono: true) : t.text(size: 13),
+                      child: LayoutBuilder(
+                        builder: (context, box) => Row(
+                          children: [
+                            AwrIcon(AwrIcons.file, size: 14, color: t.fg),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: MiddleEllipsis(
+                                widget.name,
+                                label: widget.path,
+                                // A name in the tree; a flat list shows paths, in the code's font.
+                                style: widget.flat
+                                    ? t.text(size: 12, mono: true)
+                                    : t.text(size: 13),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(widget.size, style: t.text(size: 11, color: t.muted)),
-                        ],
+                            // Where the two cannot both be read, the name stays.
+                            if (box.maxWidth >= MediaQuery.textScalerOf(context).scale(80)) ...[
+                              const SizedBox(width: 6),
+                              Text(widget.size, style: t.text(size: 11, color: t.muted)),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

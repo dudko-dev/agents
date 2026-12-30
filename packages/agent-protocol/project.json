@@ -1,0 +1,5 @@
+{
+  "name": "@dudko.dev/agent-protocol",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "implicitDependencies": ["swarm-shared", "@dudko.dev/test-servers"]
+}

@@ -277,6 +277,45 @@ was already being written) comes back as `undelivered`, to be sent as the next
 run — nothing the user typed is dropped silently. `stopSubagent(id)` ends one of
 several parallel subagents without ending the run.
 
+In the Orchestrator mode the wave's boundary may be minutes away, so with `orchestrator.steerNodes`
+(off by default, see below) a node at work also reads the message, at its own next round. It **peeks**: the run's queue is left as it is, each node remembers
+what it was told, and the boundary drains the queue as before - the graph editor's `'message'`
+trigger, the run's `message.delivered` do not change; only a message no
+node read is `undelivered`. The node gets the text only
+(not a new page context), and it does not make the node's replanner look again: the editor weighs
+the message for the whole graph.
+
+## Background tasks: a board outside the agent
+
+`createTaskBoard` is a function next to the agent, not a field of its config: a host rebuilds its
+agent when a model changes and its tasks must outlive that, and an agent without a board needs no
+switch to stay as it was. A task is a plain run with a `RunControl` of the board's; the one thing the
+board needs inside the loop is the shared budget, which travels on that control's port, so helpers
+and graph nodes - which already hold the root run's control - check it with no plumbing of their own.
+A run's usage is charged at the end of a step; what is spent inside a step is only an estimate the
+loop hands to its limit check. The board keeps that estimate per run until it is charged, or several
+tasks in long steps would each believe the budget untouched.
+
+The summary is a template over events, not a model call: it is asked for often, it must cost nothing
+and it must not be a way for a tool's text to reach the model that reads it
+([security.md](security.md#background-tasks-what-a-dispatcher-may-read)). `TaskInfo` therefore has
+no field for an error or an answer; those are behind `outcome`.
+
+`actions` is the record of what a task did, kept with a stopped task too. It is not an undo: it holds
+no arguments, only the call's id, which a tool is also given (`toolCallId`). A tool that can take a
+change back keeps what that needs under that id, on its own side of the boundary. A call without a
+result stays without one: after a stop nobody knows whether it took effect.
+
+A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
+over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
+the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
+editor is told who read the message (`QueuedMessage.told`) and which tools that change something they
+called since (`QueuedMessage.acted`, names only): one reader owns new work. Words do not hold every
+model to it. Tried on gemini-3.1-flash-lite, two nodes that only write a summary and hold a mail tool,
+told "and send the report to Ivan too": 4 of 8 mailed Ivan themselves, over two wordings. A person
+who runs on autopilot sees no card between them and the second mail, so `steerNodes` is off by
+default; a correction then waits for the wave to end.
+
 ## Page context: in the user prompt, flat, off by default
 
 A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {

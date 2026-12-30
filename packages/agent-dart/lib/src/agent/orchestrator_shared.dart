@@ -42,6 +42,7 @@ class OrchestratorConfig {
     this.defaultTools,
     this.nodePlanning,
     this.reviseOn,
+    this.steerNodes = false,
   });
 
   /// Nodes of the graph the planner lays out (default 16).
@@ -75,6 +76,14 @@ class OrchestratorConfig {
   /// When the graph editor is asked, at a pause between waves (default failure, review, message).
   /// `[]`: the graph never changes while it runs.
   final List<Object?>? reviseOn;
+
+  /// A message sent to the run (`RunControl.send`) also reaches the nodes AT WORK, each at its own
+  /// next tool-calling round (default false). The graph editor weighs it at the wave's boundary
+  /// either way ([reviseOn]). OFF because several models then read one message: each is told to
+  /// change only its own task and leave new work to the editor, but a small model may still do what
+  /// it asks, so "send it to Ivan too" can be sent more than once. Turn it on where the nodes' tools
+  /// are safe to run twice, or are asked.
+  final bool steerNodes;
 }
 
 /// The effective settings (`IResolvedOrchestrator`).

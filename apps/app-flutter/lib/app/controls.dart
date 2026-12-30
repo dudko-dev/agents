@@ -430,6 +430,7 @@ class AppBadge extends StatelessWidget {
       child: Text(
         text,
         maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: look.text(size: 12, color: accent ? look.accentStrong : look.muted),
       ),
     );
@@ -632,7 +633,9 @@ class ScreenHead extends StatelessWidget {
                     header: true,
                     child: Text(
                       title,
-                      maxLines: 1,
+                      // A long name of several words takes a second line before it is cut; a
+                      // single word is never split over two.
+                      maxLines: title.contains(' ') ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: bodyText(look, size: 20, weight: FontWeight.w600),
                     ),
@@ -895,73 +898,77 @@ Future<bool> confirmDialog(
     barrierColor: const Color(0xb8020409),
     pageBuilder: (dialogContext, _, _) => DemoLookScope(
       look: look,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Shortcuts(
-              shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
-              child: Actions(
-                actions: {
-                  DismissIntent: CallbackAction<DismissIntent>(
-                    onInvoke: (_) => Navigator.of(dialogContext).pop(false),
-                  ),
-                },
-                child: Semantics(
-                  scopesRoute: true,
-                  namesRoute: true,
-                  explicitChildNodes: true,
-                  label: title,
-                  child: Container(
-                    key: const ValueKey('confirm-dialog'),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: look.panel,
-                      border: Border.all(color: look.borderStrong),
-                      borderRadius: BorderRadius.circular(16),
+      child: SafeArea(
+        // Taller than the screen (large text, a phone on its side), it scrolls, so that its
+        // buttons can be reached.
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Shortcuts(
+                shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
+                child: Actions(
+                  actions: {
+                    DismissIntent: CallbackAction<DismissIntent>(
+                      onInvoke: (_) => Navigator.of(dialogContext).pop(false),
                     ),
-                    child: Gapped(
-                      gap: 14,
-                      children: [
-                        Text(title, style: bodyText(look, size: 18, weight: FontWeight.w600)),
-                        Text(text, style: bodyText(look, size: 15, color: look.muted)),
-                        // More than a sentence (a licence and its link): under it.
-                        ...?extra?.call(dialogContext),
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            // A way out before the answer ("Back up first"): the dialog closes,
-                            // then it runs.
-                            if (first case final f?)
+                  },
+                  child: Semantics(
+                    scopesRoute: true,
+                    namesRoute: true,
+                    explicitChildNodes: true,
+                    label: title,
+                    child: Container(
+                      key: const ValueKey('confirm-dialog'),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: look.panel,
+                        border: Border.all(color: look.borderStrong),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Gapped(
+                        gap: 14,
+                        children: [
+                          Text(title, style: bodyText(look, size: 18, weight: FontWeight.w600)),
+                          Text(text, style: bodyText(look, size: 15, color: look.muted)),
+                          // More than a sentence (a licence and its link): under it.
+                          ...?extra?.call(dialogContext),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              // A way out before the answer ("Back up first"): the dialog closes,
+                              // then it runs.
+                              if (first case final f?)
+                                AppButton(
+                                  key: const ValueKey('confirm-first'),
+                                  label: f.label,
+                                  small: true,
+                                  primary: true,
+                                  onPressed: () {
+                                    Navigator.of(dialogContext).pop(false);
+                                    f.onPressed();
+                                  },
+                                ),
                               AppButton(
-                                key: const ValueKey('confirm-first'),
-                                label: f.label,
+                                label: cancelLabel,
                                 small: true,
-                                primary: true,
-                                onPressed: () {
-                                  Navigator.of(dialogContext).pop(false);
-                                  f.onPressed();
-                                },
+                                onPressed: () => Navigator.of(dialogContext).pop(false),
                               ),
-                            AppButton(
-                              label: cancelLabel,
-                              small: true,
-                              onPressed: () => Navigator.of(dialogContext).pop(false),
-                            ),
-                            AppButton(
-                              key: const ValueKey('confirm-yes'),
-                              label: confirm,
-                              small: true,
-                              primary: !danger,
-                              danger: danger,
-                              onPressed: () => Navigator.of(dialogContext).pop(true),
-                            ),
-                          ],
-                        ),
-                      ],
+                              AppButton(
+                                key: const ValueKey('confirm-yes'),
+                                label: confirm,
+                                small: true,
+                                primary: !danger,
+                                danger: danger,
+                                onPressed: () => Navigator.of(dialogContext).pop(true),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

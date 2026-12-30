@@ -65,11 +65,25 @@ class TokenLimits {
 typedef LimitKind = String;
 
 class LimitBreach {
-  const LimitBreach({required this.kind, required this.tokens, required this.cap});
+  const LimitBreach({required this.kind, required this.tokens, required this.cap, this.scope});
   final LimitKind kind;
   final int tokens;
   final int cap;
-  Map<String, Object?> toJson() => {'kind': kind, 'tokens': tokens, 'cap': cap};
+
+  /// 'tasks' when it is the budget the tasks of a board share (`createTaskBoard`), not the run's
+  /// own.
+  final String? scope;
+  Map<String, Object?> toJson() => {'kind': kind, 'tokens': tokens, 'cap': cap, 'scope': ?scope};
+}
+
+/// A budget several runs share, asked by each of them wherever it checks its own limits. `run`
+/// tells the runs apart (an object per run); `extra` is what the run has spent inside the model
+/// call it is in, not charged to anybody yet.
+abstract interface class SharedRunBudget {
+  LimitBreach? breach(Object run, [Usage? extra]);
+
+  /// What [run] had in flight is charged now (its `usage` event follows), or the run is over.
+  void settle(Object run);
 }
 
 bool _over(int value, int? cap) => cap != null && cap > 0 && value >= cap;

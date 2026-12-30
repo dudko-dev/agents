@@ -268,11 +268,8 @@ a:hover {
     min-height: 100dvh;
     padding: var(--svc-bar-top) var(--svc-bar-inset);
   }
-  /* The bar (brand and links) as on a wide screen; the views on a row of their own under it. */
   .app__top > .app__tabs {
-    grid-area: 2 / 1;
     justify-self: stretch;
-    margin-top: 10px;
   }
   .app__tab {
     flex: 1 0 auto;
@@ -306,6 +303,39 @@ a:hover {
   /* Notes: you talk first and look at the board after. */
   .app__main--notes .app__right {
     order: 3;
+  }
+}
+
+/* The bar (brand and links) as on a wide screen; the views on a row of their own under it, where
+   the bar has no room for them in its middle. */
+@media (max-width: 1000px) {
+  .app__top > .app__tabs {
+    grid-area: 2 / 1;
+    margin-top: 10px;
+  }
+}
+
+/* A wide but low window (a phone on its side, a short tablet or window): one screen would leave
+   the settings - the model, its key - no height at all. The page scrolls instead, and the chat
+   is about a screen of it. */
+@media (min-width: 901px) and (max-height: 599px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .app__main {
+    flex: none;
+  }
+  .app__setup {
+    max-height: none;
+    overflow: visible;
+  }
+  .app__chat {
+    flex: none;
+    height: max(420px, calc(100dvh - 24px));
+  }
+  .app__right {
+    overflow: visible;
   }
 }
 
@@ -1267,24 +1297,37 @@ a:hover {
   }
 }
 
-/* The narrowest phones (320 px): the brand's badge steps aside and the links come closer, so the
- * header's first row fits - it took the page 6 px sideways. */
+/* The narrowest phones (320 px): the brand's badge steps aside, the name and the links are a size
+ * smaller and closer, so the header's first row holds all of them whole. */
 @media (max-width: 360px) {
   .app__badge {
     display: none;
   }
-  /* Fonts differ between devices (CI's took it 7 px over): the row's gap shrinks too, and the
-   * links can never push the header past the screen. */
+  /* Fonts differ between devices: the row's gap shrinks too. */
   .app__header {
-    gap: 8px;
+    gap: 6px;
+    padding-right: 6px;
     min-width: 0;
   }
-  .app__links {
+  .app__brand {
+    gap: 6px;
+    min-width: 0;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  /* Where the device's font is wide the name gives way, never a link. */
+  .app__name {
     min-width: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app__links {
+    flex: none;
+    gap: 0;
+    font-size: 13px;
   }
   .app__links a {
-    padding: 7px 6px;
+    padding: 7px 5px;
   }
   .app__tabs {
     min-width: 0;

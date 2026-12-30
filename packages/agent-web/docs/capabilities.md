@@ -22,6 +22,7 @@ implements the same features with the same field and event names.
 - [Virtual file system](#virtual-file-system)
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
+- [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2469,6 +2470,21 @@ write); the message waits for the next boundary and is then shown to the model:
 - Prompted mode (small local models) gets the message in the same turn as the tool
   results, before the "continue this step" contract; native mode adds it as a user turn
   after the tool results, which is the order Anthropic, OpenAI and Gemini all accept.
+- In the Orchestrator mode a message waits for the end of the wave, where the graph editor weighs it
+  (`reviseOn`). With `orchestrator.steerNodes: true` (**off** by default) it also reaches the
+  **nodes at work**, each at its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
+  a correction does not wait for a wave to end. The wave's boundary is unchanged: the run's own
+  `message.delivered` comes there, and the graph editor weighs the message (`reviseOn`). A node past
+  its last tool round, or a subagent worker, does not see it. Because several nodes read one message,
+  they are told to apply only what changes their own task and to start no new work for it; the graph
+  editor is told which nodes read it, which tools that change something each of them called since,
+  and that new work is its to add, once. **"At most once" across nodes is an instruction to the
+  models, not a guarantee**: tried with a small real model, about half of the nodes that held a mail
+  tool mailed their own result to the person a message named. That is why it is off. Before turning
+  it on, put a tool that must not run twice behind an approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody
+  adds the new work, and the answer is written knowing the message. A message a node
+  read is not in `undelivered`: when the run is stopped before the boundary it is in no list, even if
+  nobody acted on it.
 - Use one control per run. A hand-made object in its place is refused: only the ones
   `createRunControl()` makes are read.
 
@@ -2481,6 +2497,105 @@ individually stoppable — stopping the child stops them with it; helpers the mo
 ([dynamic subagents](#dynamic-subagents-helpers-the-model-starts-itself)) register in the
 run's control at every depth. The log of what each
 child does is the `subagent.event` stream, the same events the parent emits.
+
+## Background tasks: a board of runs
+
+A person who asks for something long should be able to go on talking: ask how it goes, correct it,
+start another, stop one. `createTaskBoard` keeps an agent's runs going in the background and
+answers those questions **without a model call**. Nothing of it exists until you make a board: an
+agent without one sends and does exactly what it did.
+
+```ts
+import { createTaskBoard } from '@dudko.dev/agent-web'
+
+const board = createTaskBoard({ agent, maxConcurrent: 3, limits: { maxTotalTokens: 500_000 } })
+
+const task = board.start('Compare the three quotes in /inbox', { title: 'Compare the quotes' })
+board.get(task.id)?.summary
+// 'Working: 1 of 3 steps done; now: "Read the second quote"; last tool: fs_read.'
+board.send(task.id, 'Leave the delivery cost out') // RunControl.send to that run
+board.stop(task.id)
+const done = await board.wait(task.id)
+board.outcome(task.id)?.result?.final // the answer, kept to be reported later
+```
+
+A task **is** an `agent.run()`: the same consent gate, limits, events and persistence. Its `id` is
+the run's `runId`, so `agent.setToolApprovalMode(mode, { runId: task.id })` works. `start(goal,
+{ title, ... })` takes the options of `run` (`onEvent`, `signal`, `mode`, `images`,
+`toolApprovalMode`, ...) but `control`, `runId` and `resumeFromRunId`, which are the board's. It
+runs in a memory session of its own (`task-<id>`) unless you name a `sessionId`: runs of one session
+take turns, so a task in the conversation's session would hold the conversation up.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `agent` | required | the agent, or a function that answers with one, asked at every start (a host that rebuilds its agent keeps the board) |
+| `maxConcurrent` | 3 | tasks running at once; the others wait in order. A task that waits for a person keeps its place |
+| `maxQueued` | 20 | tasks waiting at once; `start` throws beyond it |
+| `limits` | none | `maxInputTokens`, `maxOutputTokens`, `maxReasoningTokens`, `maxTotalTokens` for **all tasks together**, on top of each run's own `limits` |
+| `keepFinished` | 20 | finished tasks kept with their results, the newest |
+
+`list()` and `get(id)` answer with snapshots (`TaskInfo`): `id`, `title`, `state`, `createdAt` /
+`startedAt` / `finishedAt`, `usage` so far (subagents included), `progress`, `pending`,
+`budgetExceeded`, `undelivered`, `summary`. The states: `queued`, `running`, `waiting-for-approval`,
+`waiting-for-answer` (`ask_user`, or an MCP server's question), `done`, `failed`, `stopped`.
+`subscribe(listener)` hears every change; `subagents(id)` / `stopSubagent(id, subagentId)` are the
+run's; `stopAll()` ends everything. `requests(id)` gives the pending consent requests and questions
+whole, for your screen; they are answered where they always are (`toolApproval.onRequest`,
+`askUser.onQuestion`). Tasks live in memory: a reload ends them.
+
+**Failed steps** are not counted as done: `progress.failed` has the steps that ended blocked or in an
+error (a graph's nodes whose last visit failed). A run writes an answer after them too, so a task in
+which some steps failed is `done` with the summary "Finished with failures: 1 of 2 steps done, 1
+failed."; one in which steps failed and **none** was done is `failed`, its answer kept in `outcome`.
+A run that ended by its own choice (the replanner or the graph editor said `finish`, as when the goal
+was met already) is `done`, its failures still counted.
+
+A failure is never forgotten. When the plan is revised after a failed step and a step of the new plan
+is done, the failed one leaves `failed` and `planned` (a graph's node leaves `failed` only when a
+later visit of it succeeds), but `progress.failedEver` keeps every one and the summary says it:
+"Finished: 1 of 1 steps done; 1 step failed earlier." Whether the new plan did that work or dropped it
+is not known to the board - ask `outcome` before telling the person that all is well.
+
+**A message that came too late.** `send` answering `true` means accepted, not read: a message sent
+while the task writes its answer reaches no model. The finished task then has `undelivered` (how
+many), the summary says so, and the texts are in `outcome(id).undelivered` - start a new task with
+them, or tell the person.
+
+**The shared budget** is checked wherever a run checks its own - between steps and at every
+tool-calling round, by the task's helpers and graph nodes too, with what the other tasks have in
+flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
+writes its answer from what was done; a task still waiting becomes `failed` without starting.
+`board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
+soft: calls already sent may take it past the number.
+
+**Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once: no
+further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
+task is `stopped` when `wait(id)` answers. Its `usage` stays, `outcome(id)` holds the steps that were
+done (`result.trace`), and nothing is undone. `actions(id)` lists the task's tool calls and its
+subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
+(`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). `ok: false` is a call that failed
+or was refused; **no `ok`** is a call that never answered - after a stop it may have taken effect all
+the same, so say "not known", not "not done". `callId` is the id the tool was called with
+(`toolCallId`; none in the prompted tool mode). Arguments and results are not in the list.
+
+**What the summary can say.** `progress`, `pending` and `summary` are meant to be read by a model
+(a dispatcher that talks to the person), so they are built from the run's own events under fixed
+rules, and nothing a tool, a page or a server returned is in them:
+
+- numbers counted by the core: steps done, failed, planned and running, messages not delivered, subagents at work, tool calls;
+- step titles of the run's **first** plan or graph only, written before any tool was called: one
+  cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
+  counted, not named; neither is the single step of a run without a planner (it is the goal);
+- names of tools and subagents that are in the agent's own catalogue. An MCP tool shows as its
+  **server's label** (your word, not the server's); a page's WebMCP tool, a name the model made up
+  and a helper the model started are counted, not named.
+
+`actions(id)` follows the same rules, so it may be read by that model too.
+
+The answer, errors and the text of requests are in `outcome(id)` and `requests(id)` only: treat them
+as data. `renderTaskSummary` is the English template; for another language, build the sentence from
+`state`, `progress` and `pending`. See
+[security.md](security.md#background-tasks-what-a-dispatcher-may-read).
 
 ## Several tabs
 
@@ -3820,7 +3935,8 @@ const agent = await createAgent({
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
   direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
-  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited), `steerNodes` (`false`;
+  `true`: a message sent to the run also reaches the nodes at work, at their next round). A bad value throws at
   `createAgent`.
 
 ## Running without a planner
@@ -3965,7 +4081,7 @@ neither.
 | `step.escalated` | `step, from, to, model, reason: 'blocked' \| 'empty-result' \| 'tool-arguments' \| 'output-cut' \| 'error'` - the step failed on tier `from` and is retried on the stronger tier `to` ([escalation](#model-tiers-and-escalation)) |
 | `step.text-delta` | `step, delta` |
 | `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking)) |
-| `step.tool-call` / `step.tool-result` | `step, name, input` / `step, name, output, ok` |
+| `step.tool-call` / `step.tool-result` | `step, name, input, callId?` / `step, name, output, ok, callId?` - `callId`: the id the tool was called with, the same in both; absent in the prompted tool mode |
 | `step.complete` | `step, result` - with tiers the result carries `tier`, `model` and `escalations` |
 | `triage.decided` | `planning, reason, by: 'decision-model' \| 'model' \| 'fallback'` — [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts (`planning: false` = one direct step); before `plan.created`, not on a resume |
 | `orchestrator.graph` | `version, graph, definition, thought` — [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph; before `plan.created` (the nodes as steps), again on a resume |
@@ -3986,7 +4102,7 @@ neither.
 | --- | --- |
 | `decision` | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead |
 | `usage` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
-| `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap` |
+| `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap, scope?: 'tasks'` — `scope: 'tasks'`: the budget the tasks of a [board](#background-tasks-a-board-of-runs) share |
 | `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens` |
 
 **Tools, skills and consent**

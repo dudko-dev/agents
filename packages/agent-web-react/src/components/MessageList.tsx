@@ -643,7 +643,7 @@ const MessageColumn = memo(
           </div>
         ) : null}
         {(m.content || m.pending || !m.attachments?.length) && (
-          <div className="awr-msg__bubble">
+          <div className="awr-msg__bubble" dir="auto">
             {m.content ? (
               renderContent ? (
                 renderContent(m)

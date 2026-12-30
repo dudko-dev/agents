@@ -1,4 +1,6 @@
 import agent from '../../../../packages/agent/package.json'
+import agentProtocol from '../../../../packages/agent-protocol/package.json'
+import agentStoreIndexeddb from '../../../../packages/agent-store-indexeddb/package.json'
 import agentWeb from '../../../../packages/agent-web/package.json'
 import agentWebAngular from '../../../../packages/agent-web-angular/package.json'
 import agentWebElement from '../../../../packages/agent-web-element/package.json'
@@ -209,6 +211,26 @@ export const PACKAGES = [
       'What the chat shows, worked out with no framework: the state, a controller, labels in 33 languages, Markdown as a tree and never as HTML. The others are built on it.',
     install: `npm install ${agentWebUi.name} ${agentWeb.name}`,
     docs: '/docs/ui/',
+  },
+  {
+    name: agentStoreIndexeddb.name,
+    version: agentStoreIndexeddb.version,
+    group: 'data',
+    where: 'Browser storage',
+    summary:
+      'Chats, runs, files, settings and the search index in one IndexedDB database: one transaction per call, and a chat two tabs save is merged.',
+    install: `npm install ${agentStoreIndexeddb.name}`,
+    docs: '/docs/store-indexeddb/',
+  },
+  {
+    name: agentProtocol.name,
+    version: agentProtocol.version,
+    group: 'data',
+    where: 'Your own server',
+    summary:
+      'The HTTP + SSE API between an agent backend and its chat UIs, and the storage contract, with conformance runners for a server in any language.',
+    install: `npm install --save-dev ${agentProtocol.name}`,
+    docs: '/docs/protocol/',
   },
 ] as const
 

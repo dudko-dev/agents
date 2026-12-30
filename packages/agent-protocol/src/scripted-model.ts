@@ -8,6 +8,7 @@
 // releases it (a call still open while the test acts: a steering message, a stop).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { trimSlashes } from './trim-slashes.ts'
 
 // Which stage of a planning agent a request is, by the role its system prompt gives the model
 // (the cores' own markers, case-insensitive): "You are the Planner / Executor / Replanner /
@@ -212,7 +213,7 @@ export const startScriptedModel = async (
   let released = false
   let held: (() => void)[] = []
   let waiters: { n: number; done: () => void }[] = []
-  const basePath = (o.basePath ?? '/v1').replace(/\/+$/, '')
+  const basePath = trimSlashes(o.basePath ?? '/v1')
 
   const answer = (res: ServerResponse, req: IChatRequest, reply: IModelReply): void => {
     if (res.destroyed) return
