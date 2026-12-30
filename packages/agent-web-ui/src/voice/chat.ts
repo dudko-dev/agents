@@ -602,8 +602,15 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     }
   }
 
+  /** Nobody speaks, or has just spoken, and nothing is being asked: a task may have its say. */
+  const quiet = (t: Talk): boolean => {
+    const s = session.getSnapshot()
+    return listening() && !unheard(s) && s.status === 'listening' && !t.current && !s.approval
+  }
+
   const questionsStep = (t: Talk) => {
-    if (talk !== t || !listening()) return
+    // Over the person's words those would be its answer. Asked again on every change of the session.
+    if (talk !== t || !listening() || (t.tasks && !quiet(t))) return
     const question = chat.getSnapshot().pendingQuestions[0]
     if (!question || t.asked.has(question.id)) return
     t.asked.add(question.id)
@@ -613,6 +620,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     later(
       t,
       async () => {
+        if (t.tasks && !quiet(t)) return void t.asked.delete(question.id)
         const said = await say(words.question(asked, labels))
         if (talk !== t || !t.tasks) return
         // Words answer it only once it was heard.
@@ -631,10 +639,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     later(
       t,
       async () => {
-        const s = session.getSnapshot()
-        const free =
-          listening() && !unheard(s) && s.status === 'listening' && !t.current && !s.approval
-        const news = free ? t.tasks!.news() : undefined
+        const news = quiet(t) ? t.tasks!.news() : undefined
         if (news) {
           const said = await say(news.text)
           if (talk === t && !said.completed && !said.spoken) news.back()
@@ -1359,6 +1364,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     wasHearing = s.hearing
     if (t) {
       hush(t)
+      if (t.tasks) questionsStep(t)
       newsStep(t)
     }
     publish()

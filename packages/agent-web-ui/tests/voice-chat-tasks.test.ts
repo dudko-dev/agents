@@ -161,8 +161,11 @@ test('a task gets the chat before it as data, and works in a memory of its own',
 
 test('guard: words not said to the agent start nothing, get no answer and are kept nowhere', async () => {
   const c = await taskChat()
-  const h = await liveTasks(c, { tasks: { name: 'Aster' } })
-  assert.match(h.socket().setup.systemInstruction.parts[0].text, /by your name, "Aster"/)
+  const h = await liveTasks(c, { tasks: { agentName: 'Aster' } })
+  assert.match(
+    h.socket().setup.systemInstruction.parts[0].text,
+    /Your name in this conversation is "Aster"/,
+  )
   await h.says('we should mail Eve the prices')
   h.socket().call('c1', 'not_for_me')
   // A model that changes its mind has no words to go by.
@@ -252,7 +255,7 @@ test('guard: words the model let pass are not joined to a later request', async 
 test('guard: “stop” is for the agent, with no name and whatever the model thinks', async () => {
   const c = await taskChat()
   c.hold('notes')
-  const h = await liveTasks(c, { tasks: { name: 'Aster' } })
+  const h = await liveTasks(c, { tasks: { agentName: 'Aster' } })
   await h.says('Aster, write notes')
   const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
@@ -717,6 +720,21 @@ test('guard: a question is answered by words said after it was read out, and onl
   end(c, h)
 })
 
+test('guard: words said before a question was read out do not answer it', async () => {
+  const c = await taskChat(undefined, { askUser: true })
+  const h = await liveTasks(c)
+  await h.says('choose Paris or London')
+  h.socket().call('c1', 'task_start', { title: 'Trip', instructions: 'choose' })
+  // They speak on, so the question of the task waits.
+  await h.begins()
+  await h.until(() => h.task('Trip')?.state === 'waiting-for-answer', 'the question')
+  await h.ends('London')
+  assert.equal((await h.call('c2', 'answer_question')).error, 'no-words')
+  assert.deepEqual(h.synthesized, [])
+  assert.equal(h.task('Trip')!.state, 'waiting-for-answer')
+  end(c, h)
+})
+
 // ── the end of a conversation ──
 
 test('the conversation ends, the tasks go on: said in the chat, and a change waits for the card', async () => {
@@ -925,7 +943,7 @@ test('guard: the chain: people who talk to each other get no task and no answer'
       ? { text: 'On it.' }
       : { toolCalls: [{ name: 'task_start', args: { title: goal, instructions: goal } }] }
   })
-  const h = chained(c.chat, { tasks: { name: 'Aster' } })
+  const h = chained(c.chat, { tasks: { agentName: 'Aster' } })
   await h.voice.start()
   const calls = () => judged.length
   await h.say('write notes')

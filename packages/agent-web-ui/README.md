@@ -795,7 +795,7 @@ conversation starts, and with the chain on a model that runs on the device and n
 | `tasks` | Default | What |
 | --- | --- | --- |
 | `board` | one of its own | your own board, over this chat's agent |
-| `name` | - | what people call the agent |
+| `agentName` | - | what people call the agent |
 | `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
 | `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
 | `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |
@@ -810,7 +810,7 @@ voice.getSnapshot().tasks
 `chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
 
 - **The agent is a participant**, not an executor of all it hears. It acts and answers when it is
-  spoken to: by `name`, by a request plainly for it, or in an exchange that goes on. The model
+  spoken to: by `agentName`, by a request plainly for it, or in an exchange that goes on. The model
   judges that. Words it says were not for it (its function `not_for_me`) get no answer, are not
   written into the chat and reach no task. "Stop" needs no name, and any speech, for the agent or
   not, stops an announced change.
