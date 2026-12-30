@@ -19,6 +19,7 @@ import type { ModelInput, StageInput } from './providers/types.js'
 import type { Prompts } from './prompts.js'
 import type { CredentialStore } from './secrets/store.js'
 import type { LearningConfig } from './learning.js'
+import type { Schedules } from './agent/schedules.js'
 import type { SandboxConfig } from './sandbox/index.js'
 import type { ISubagentsConfig } from './subagent/dynamic-shared.js'
 import type { Skill } from './skills.js'
@@ -159,6 +160,12 @@ export interface BrowserAgentConfig {
    * consent rules (`files: false` switches that off). A run is a write for tool approval.
    */
   sandbox?: boolean | SandboxConfig
+  /**
+   * Let the agent set schedules for the person (`schedule_set`, `schedule_list`, `schedule_cancel`):
+   * what `createSchedules` made, which also carries them out. Off unless set. The tools follow the
+   * approval mode and the rules as any other; they work only in a run with `personWords`.
+   */
+  schedules?: Schedules
   /**
    * Subagents the MODEL starts itself. `dynamic: true` (or an object of limits) mounts the
    * `spawn_subagent` tool: the model gives a sub-task, an optional role and optionally a subset of

@@ -71,6 +71,43 @@ export const consentEveryTimeOf = (tool: unknown): ConsentEveryTime | undefined 
   return typeof c?.prepare === 'function' ? c : undefined
 }
 
+/** Whose turn a tool is called in, as the host stated it (`personWords`). */
+export interface PersonTurn {
+  /** The chat (session) of the run. */
+  chat: string
+  /** What the person said that began the turn; only in the run the host started, never a helper's. */
+  words?: string
+  /** Text the person did not write has reached the model in this run. */
+  foreign: boolean
+}
+
+/**
+ * What a tool says of a call before the consent gate: the answer (nothing is asked, nothing runs),
+ * or whether a person must be asked even where the mode or a rule would let it through, and the
+ * words of the card. It never loosens anything: a refusal of the gate stays one.
+ */
+export type Preflight = (
+  input: unknown,
+  turn: PersonTurn,
+) => Promise<{ answer: unknown } | { ask: boolean; summary?: string }>
+export const withPreflight = <T extends object>(tool: T, preflight: Preflight): T => {
+  ;(tool as { preflight?: Preflight }).preflight = preflight
+  return tool
+}
+export const preflightOf = (tool: unknown): Preflight | undefined => {
+  const f = (tool as { preflight?: unknown } | undefined)?.preflight
+  return typeof f === 'function' ? (f as Preflight) : undefined
+}
+
+/** `toolGrant` as a set; a value that is no list of names is a mistake, said at once. */
+export const toolGrantOf = (value: unknown): ReadonlySet<string> | undefined => {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) {
+    throw new Error('toolGrant must be a list of tool names')
+  }
+  return new Set(value as string[])
+}
+
 /**
  * The tools a helper, a subagent, a graph's node or a page (WebMCP) may get: all but the app's
  * own (`markMainRunOnly`) and those asked every time. Only the run the person talks to reads and

@@ -78,10 +78,15 @@ export interface TaskBoardOptions {
 /** What a task is started with: a title, and the options of its run. */
 export interface TaskStartOptions extends Omit<
   IAgentRunOptions,
-  'input' | 'control' | 'runId' | 'resumeFromRunId' | 'answers'
+  'input' | 'control' | 'runId' | 'resumeFromRunId' | 'answers' | 'personWords'
 > {
   /** What the person calls it: one line, at most 120 characters of it are kept. */
   title: string
+  /**
+   * A budget of this task alone, its subagents included, on top of the board's and of the run's
+   * own `limits`. Reached, it ends the task as the board's does. None by default.
+   */
+  limits?: TaskBoardLimits
 }
 
 /**
@@ -221,11 +226,19 @@ interface Task {
   usage: IUsage
   /** Spent inside model calls still going, by run (the task's and its helpers'). */
   inFlight: Map<object, IUsage>
+  /** Its own budget. */
+  limits?: TaskBoardLimits
   tracker: TaskTracker
   budgetExceeded?: TaskInfo['budgetExceeded']
   outcome: TaskOutcome
   settled: Promise<void>
   settle: () => void
+}
+
+const checkNames = (limits: TaskBoardLimits | undefined): void => {
+  for (const name of LIMIT_NAMES) {
+    if (limits?.[name] !== undefined) whole(limits[name], 0, 1, `limits.${name}`)
+  }
 }
 
 /** Make a task board: see `TaskBoard`. */
@@ -239,9 +252,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   const maxQueued = whole(options.maxQueued, DEFAULT_MAX_QUEUED_TASKS, 0, 'maxQueued')
   const keepFinished = whole(options.keepFinished, DEFAULT_KEEP_FINISHED_TASKS, 0, 'keepFinished')
   const limits = options.limits ? { ...options.limits } : undefined
-  for (const name of LIMIT_NAMES) {
-    if (limits?.[name] !== undefined) whole(limits[name], 0, 1, `limits.${name}`)
-  }
+  checkNames(limits)
 
   const tasks = new Map<string, Task>()
   const queue: Task[] = []
@@ -258,11 +269,18 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     const breach = checkLimits(total, limits)
     return breach ? { ...breach, scope: 'tasks' } : undefined
   }
+  const ownBreach = (task: Task): ReturnType<typeof breachNow> => {
+    if (!task.limits) return undefined
+    let total = task.usage
+    for (const u of task.inFlight.values()) total = addUsage(total, u)
+    const breach = checkLimits(total, task.limits)
+    return breach ? { ...breach, scope: 'tasks' } : undefined
+  }
   const budgetOf = (task: Task): ISharedRunBudget => ({
     breach: (run, extra) => {
       if (extra) task.inFlight.set(run, extra)
       else task.inFlight.delete(run)
-      return breachNow()
+      return breachNow() ?? ownBreach(task)
     },
     settle: (run) => {
       task.inFlight.delete(run)
@@ -424,13 +442,21 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     start(goal, given) {
       const text = typeof goal === 'string' ? goal.trim() : ''
       if (!text) throw new Error('a task needs a goal')
-      const { title, ...runOptions } = given
+      const { title, limits: own, ...runOptions } = given
       const name = typeof title === 'string' && title.trim() ? title : ''
       if (!name) throw new Error('a task needs a title')
-      for (const field of ['input', 'control', 'runId', 'resumeFromRunId', 'answers'] as const) {
+      for (const field of [
+        'input',
+        'control',
+        'runId',
+        'resumeFromRunId',
+        'answers',
+        'personWords',
+      ] as const) {
         if ((runOptions as Partial<IAgentRunOptions>)[field] !== undefined)
           throw new Error(`${field} is the board's own: a task cannot be started with it`)
       }
+      checkNames(own)
       if (active >= maxConcurrent && queue.length >= maxQueued) {
         throw new Error(`too many tasks are waiting (maxQueued: ${maxQueued})`)
       }
@@ -448,13 +474,14 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         createdAt: Date.now(),
         usage: emptyUsage(),
         inFlight: new Map(),
+        ...(own ? { limits: { ...own } } : {}),
         tracker: createTaskTracker(new Map()),
         outcome: {},
         settled,
         settle,
       }
       const port = portOf(t.control)
-      if (port && limits) port.budget = budgetOf(t)
+      if (port && (limits || own)) port.budget = budgetOf(t)
       tasks.set(t.id, t)
       queue.push(t)
       const signal = runOptions.signal

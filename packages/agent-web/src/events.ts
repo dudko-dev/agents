@@ -286,6 +286,8 @@ type AgentEventBody =
        * `ToolApprovalRequest.rule`). No remembered "always allow" answers it.
        */
       rule?: string
+      /** The call is outside the run's `toolGrant` (see `ToolApprovalRequest.beyondGrant`). */
+      beyondGrant?: true
       /** The tool's own words about the call, for the card (see `ToolApprovalRequest.summary`). */
       summary?: string
       /**

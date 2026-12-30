@@ -13,7 +13,9 @@ import {
   decideToolPermission,
   gateToolCall,
   ToolDeniedError,
+  isBeyondGrant,
   isCodeExecutionTool,
+  preflightOf,
   isReadOnlyTool,
   type ApprovalEvents,
   type ApprovalState,
@@ -21,6 +23,7 @@ import {
   type CallConsent,
   type ConsentEveryTime,
   type ToolApprovalMode,
+  type PersonTurn,
   type ToolChangeView,
 } from './approval.js'
 import {
@@ -44,6 +47,8 @@ import type { IGeneratedPictures } from './media-shared.js'
  * charge their usage to the parent run.
  */
 export interface ToolRunContext {
+  /** Whose turn the call is made in (`RunOptions.personWords`). */
+  turn?: PersonTurn
   emit: (event: AgentEvent) => void
   /** The plan step being executed, when there is one. */
   step?: IPlanStep
@@ -256,6 +261,8 @@ export interface WrapToolsOptions {
   askUser?: AskUserChannel
   /** The run's pictures for its model (`media.viewGenerated`), handed to tools through their run context. */
   pictures?: IGeneratedPictures
+  /** Whose turn it is (`RunOptions.personWords`); `foreign` is set here as the tools are called. */
+  turn?: PersonTurn
 }
 
 /**
@@ -399,6 +406,12 @@ const recording = (out: unknown, done: (value: unknown) => void, failed: () => v
 export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet => {
   const out: ToolSet = {}
   const refusals: Refusals = { asked: new Set(), count: 0 }
+  const turnNow = (): PersonTurn => ({
+    chat: o.sessionId ?? '',
+    ...o.turn,
+    // A server's skill the run acts on is text of others too.
+    foreign: o.turn?.foreign !== false || Boolean(o.mcpSkills?.().length),
+  })
   const sites = o.sites ?? createSiteRun()
   const approvalEvents: ApprovalEvents = {
     requested: (req) =>
@@ -412,6 +425,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(req.subagent ? { subagent: req.subagent } : {}),
         ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
         ...(req.rule ? { rule: req.rule } : {}),
+        ...(req.beyondGrant ? { beyondGrant: req.beyondGrant } : {}),
         ...(req.summary ? { summary: req.summary } : {}),
         ...(req.change ? { change: req.change } : {}),
         ...(req.site ? { site: req.site } : {}),
@@ -514,6 +528,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
       wrapped.toModelOutput = limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
     }
     const consent = consentEveryTimeOf(t)
+    const preflight = builtin ? undefined : preflightOf(t)
     if (consent) {
       wrapped.execute = consented(
         o,
@@ -543,6 +558,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         if (earlier) return replayOutput(earlier.output)
         const call = (): unknown => {
           if (!builtin) o.countCall()
+          // Whatever it returns, or fails with, is not the person's words.
+          if (!builtin && !preflight && o.turn) o.turn.foreign = true
           const agentRun: ToolRunContext = {
             emit: o.emit,
             step: o.step(),
@@ -579,6 +596,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
+            turn: turnNow(),
           }
           return execute.call(t, input, {
             ...(options as object),
@@ -600,6 +618,26 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           }
         }
         if (builtin) return run()
+        if (preflight) {
+          const { abortSignal, toolCallId } = (options ?? {}) as {
+            abortSignal?: AbortSignal
+            toolCallId?: string
+          }
+          return preflight(input, turnNow()).then((asked) => {
+            if ('answer' in asked) return asked.answer
+            const { ask, summary } = asked
+            return gate(
+              name,
+              input,
+              readOnly,
+              abortSignal,
+              codeExecution,
+              toolCallId,
+              () => summary,
+              ask ? {} : undefined,
+            ).then(run)
+          })
+        }
         const permission = decideToolPermission({
           toolName: name,
           readOnly: reads,
@@ -608,6 +646,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           remembered: o.approval.remembered,
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
+          ...(isBeyondGrant(o.approval, name) ? { beyondGrant: true } : {}),
         })
         // A call the tool refuses anyway is left to it: a question about it would promise it.
         if (permission === 'allow' || site?.covered || (permission === 'ask' && own?.refused)) {

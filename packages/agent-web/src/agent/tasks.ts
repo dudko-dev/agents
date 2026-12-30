@@ -67,10 +67,15 @@ export interface TaskBoardOptions {
 /** What a task is started with: a title, and the options of its run. */
 export interface TaskStartOptions extends Omit<
   RunOptions,
-  'control' | 'runId' | 'resumeFromRunId'
+  'control' | 'runId' | 'resumeFromRunId' | 'personWords'
 > {
   /** What the person calls it: one line, at most 120 characters of it are kept. */
   title: string
+  /**
+   * A budget of this task alone, its subagents included, on top of the board's and of the run's
+   * own `limits`. Reached, it ends the task as the board's does. None by default.
+   */
+  limits?: TaskBoardLimits
 }
 
 /**
@@ -206,6 +211,8 @@ interface Task {
   usage: IUsage
   /** Spent inside model calls still going, by run (the task's and its helpers'). */
   inFlight: Map<object, IUsage>
+  /** Its own budget. */
+  limits?: TaskBoardLimits
   tracker: TaskTracker
   budgetExceeded?: LimitBreach
   outcome: TaskOutcome
@@ -254,11 +261,18 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     const breach = checkLimits(total, limits)
     return breach ? { ...breach, scope: 'tasks' } : undefined
   }
+  const ownBreach = (task: Task): ReturnType<typeof breachNow> => {
+    if (!task.limits) return undefined
+    let total = task.usage
+    for (const u of task.inFlight.values()) total = addUsage(total, u)
+    const breach = checkLimits(total, task.limits)
+    return breach ? { ...breach, scope: 'tasks' } : undefined
+  }
   const budgetOf = (task: Task): SharedRunBudget => ({
     breach: (run, extra) => {
       if (extra) task.inFlight.set(run, extra)
       else task.inFlight.delete(run)
-      return breachNow()
+      return breachNow() ?? ownBreach(task)
     },
     settle: (run) => {
       task.inFlight.delete(run)
@@ -417,13 +431,14 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     start(goal, given) {
       const text = typeof goal === 'string' ? goal.trim() : ''
       if (!text) throw new Error('a task needs a goal')
-      const { title, ...runOptions } = given
+      const { title, limits: own, ...runOptions } = given
       const name = typeof title === 'string' && title.trim() ? title : ''
       if (!name) throw new Error('a task needs a title')
-      for (const field of ['control', 'runId', 'resumeFromRunId'] as const) {
+      for (const field of ['control', 'runId', 'resumeFromRunId', 'personWords'] as const) {
         if ((runOptions as RunOptions)[field] !== undefined)
           throw new Error(`${field} is the board's own: a task cannot be started with it`)
       }
+      const ownLimits = limitsOf(own)
       if (active >= maxConcurrent && queue.length >= maxQueued) {
         throw new Error(`too many tasks are waiting (maxQueued: ${maxQueued})`)
       }
@@ -441,6 +456,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         createdAt: Date.now(),
         usage: emptyUsage(),
         inFlight: new Map(),
+        ...(ownLimits ? { limits: ownLimits } : {}),
         tracker: createTaskTracker(new Map()),
         outcome: {},
         settled,

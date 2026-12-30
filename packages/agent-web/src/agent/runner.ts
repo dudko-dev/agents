@@ -75,6 +75,8 @@ import {
   createApprovalState,
   gateToolCall,
   isReadOnlyCall,
+  type PersonTurn,
+  toolGrantOf,
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
   withDeadline,
@@ -91,6 +93,7 @@ import {
 } from '../app-sampling.js'
 import { generate } from '../llm/generate.js'
 import { decideClosed, type IClosedQuestion, type IDecideOptions } from './decide.js'
+import { createScheduleTools } from './schedule-tools.js'
 import { createLearning } from '../learning.js'
 import { createEgressTools } from '../tools/egress.js'
 import { createSiteRun } from '../tools/site-consent.js'
@@ -347,6 +350,23 @@ export interface RunOptions {
    * on resume too (it is not part of the checkpoint).
    */
   toolApprovalMode?: ToolApprovalMode
+  /**
+   * What the PERSON said that began this run, word for word: their message, never text of a page, a
+   * file, a task or a schedule. Only a run with it may set, change or cancel a schedule
+   * (`config.schedules`). When it is not the whole input, or text of others reaches the model
+   * (a tool's result, a page context, an attachment), the person is asked first. Not kept: give it
+   * again on a resume.
+   */
+  personWords?: string
+  /**
+   * The tools this run may use without the person, by name. It never widens anything: a call must
+   * pass the mode, the rules and the catalogue as they are now, and one outside this list is asked in
+   * EVERY mode, whatever a rule or an "always allow" says (the request has `beyondGrant`), without a
+   * time limit. Its helpers share it; a subagent the host defined keeps its own config - the call to
+   * it is what is judged. Kept in the snapshot: a resume cannot lose it. For runs nobody watches (a
+   * schedule's).
+   */
+  toolGrant?: readonly string[]
 }
 
 export interface RunResult {
@@ -893,6 +913,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       ...createSearchTools(config.search, config.egress, config.credentials),
       ...media?.tools,
       ...learning?.tools,
+      // What `schedules` switches on (schedule_set / _list / _cancel).
+      ...createScheduleTools(config.schedules),
       // What `subagents.dynamic` switches on. A helper has it only below the depth limit.
       ...(dynamicSubagents && (!seed || seed.maySpawn)
         ? {
@@ -1265,6 +1287,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // From here the run is one of those going: what a mode chosen now does to it is its own.
     consent?.start(runId, opts.signal)
     const runApproval = consent?.state ?? approval
+    const toolGrant = toolGrantOf(resumed?.toolGrant ?? opts.toolGrant)
+    consent?.limit(toolGrant)
     // A run another one started (a helper, a subagent's) tells its tools the session of the run
     // the HOST started, not its own.
     const caller = seed?.caller ?? callerOf(given)
@@ -1566,6 +1590,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // media.viewGenerated: the pictures generate_image makes in this run, for its model.
     const pictureDesk =
       media?.pictures && baseTools[GENERATE_IMAGE_TOOL] ? createGeneratedPictures() : undefined
+    const turn: PersonTurn = {
+      chat: toolSessionId,
+      // A helper, and a subagent of a run, was asked by a model.
+      ...(opts.personWords === undefined || seed || caller ? {} : { words: opts.personWords }),
+      // What a resumed run read before, what stands around the words, what came with them.
+      foreign:
+        resumed !== undefined ||
+        goal.trim() !== opts.personWords?.trim() ||
+        opts.context !== undefined ||
+        Boolean(opts.images?.length || opts.files?.length),
+    }
     const tools = wrapToolsForRun(
       { ...baseTools, ...builtins },
       {
@@ -1595,6 +1630,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         sessionLocks: () => sessionLocks,
         ...(askChannel ? { askUser: askChannel } : {}),
         ...(pictureDesk ? { pictures: pictureDesk } : {}),
+        turn,
       },
     )
     // A message of the user goes into the run's record (a resume keeps it); returns what says so.
@@ -1606,7 +1642,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       userUpdates.push({ text: m.text, reconciled })
       // A context sent with the message replaces the run's: only the latest one is shown.
       const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
-      if (sent) pageContext = sent
+      if (sent) {
+        pageContext = sent
+        turn.foreign = true
+      }
       return () => {
         emit({
           type: 'message.delivered',
@@ -2113,6 +2152,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         iterations: inFlight ? iter - 1 : iter,
         revisions,
         toolCalls: counter.calls,
+        ...(toolGrant ? { toolGrant: [...toolGrant] } : {}),
         applied: result.applied,
         skills: [...activeSkillNames],
         discovered: [...discovered],

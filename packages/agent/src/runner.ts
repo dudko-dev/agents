@@ -34,7 +34,7 @@ import {
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { createRunControl, portOf, type QueuedMessage, type RunControlPort } from './control.ts'
-import { isReadOnlyCall } from './approval.ts'
+import { isReadOnlyCall, toolGrantOf } from './approval.ts'
 import { runContext } from './context.ts'
 import { createSiteRun } from './site-consent.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
@@ -702,9 +702,21 @@ const runAgentLoopInner = async (
 
   // Per-run state shared with the stages and (through the run context) with
   // the tool wrappers.
+  const toolGrant = toolGrantOf(resumed?.toolGrant ?? options.toolGrant)
   const state: IRunState = {
     usage: totalUsage,
     toolCalls: resumed?.toolCallCount ?? 0,
+    turn: {
+      chat: resumed?.sessionId ?? options.sessionId ?? ctx.config.sessionId ?? DEFAULT_SESSION_ID,
+      ...(options.personWords === undefined ? {} : { words: options.personWords }),
+      // What a resumed run read before, what stands around the words, what came with them.
+      foreign:
+        resumed !== undefined ||
+        options.input.trim() !== options.personWords?.trim() ||
+        options.context !== undefined ||
+        Boolean(options.files?.length),
+    },
+    ...(toolGrant ? { toolGrant } : {}),
     strategy: runToolStrategy(ctx),
     discovered: [],
     activeSkills: [...(resumed?.activeSkills ?? [])],
@@ -814,6 +826,7 @@ const runAgentLoopInner = async (
     const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
     if (pageContext) {
       state.pageContext = pageContext
+      if (state.turn) state.turn.foreign = true
     }
     return () => {
       proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at })
@@ -1281,6 +1294,7 @@ const runAgentLoopInner = async (
       : {}),
     ...(state.activeSkills.length ? { activeSkills: [...state.activeSkills] } : {}),
     ...(state.toolCalls ? { toolCallCount: state.toolCalls } : {}),
+    ...(state.toolGrant ? { toolGrant: [...state.toolGrant] } : {}),
     ...(state.userUpdates.length ? { userUpdates: state.userUpdates.map((u) => ({ ...u })) } : {}),
     ...(state.pageContext ? { pageContext: state.pageContext } : {}),
     ...(state.escalations ? { escalations: state.escalations } : {}),
