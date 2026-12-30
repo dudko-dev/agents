@@ -131,6 +131,7 @@ export const wrapTool = (
     input: unknown,
     options: ToolExecutionOptions<unknown>,
     asked?: { ask: boolean; summary?: string },
+    approvedByPerson?: () => void,
   ): Promise<ToolExecutionOptions<unknown>> => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
@@ -155,6 +156,7 @@ export const wrapTool = (
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
           ...(asked?.summary ? { summarize: () => asked.summary } : summarize ? { summarize } : {}),
           ...(asked?.ask ? { everyTime: true } : {}),
+          ...(approvedByPerson ? { approvedByPerson } : {}),
         })
       }
       if (!sites) {
@@ -300,11 +302,25 @@ export const wrapTool = (
             if (asked && 'answer' in asked) {
               return asked.answer
             }
-            const asRun = await before(input, options, asked)
+            let byPerson = false
+            const asRun = await before(
+              input,
+              options,
+              asked,
+              preflight
+                ? () => {
+                    byPerson = true
+                  }
+                : undefined,
+            )
             const settle = beginWrite(step, name, input)
             let output: unknown
             try {
-              output = await inner(input, asRun)
+              // Told to a tool with a preflight only: it may hold the person to their yes.
+              output = await inner(
+                input,
+                byPerson ? ({ ...asRun, approvedByPerson: true } as typeof asRun) : asRun,
+              )
             } catch (err) {
               settle(undefined, options?.abortSignal?.aborted)
               throw err

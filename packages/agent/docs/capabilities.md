@@ -1659,16 +1659,29 @@ and a daily one moves with them to another zone. "In an hour" and "at 18:00 toda
 
 **What a run may do without asking** is chosen when it is set (`tools`), and said on the card, in the
 list and by the model. It is no wider than the chat: the names come from `tools(chat)`, and when the time
-comes what the chat no longer has is left out (`fired.unavailable`), while the consent mode and rules
-still hold. A call of any other tool waits for the person, in every mode and without a time limit; the
-request carries `beyondGrant: true`. This is the run option `toolGrant`, and you may use it for runs of
-your own: it only ever narrows.
+comes what the chat no longer has is left out (`fired.unavailable`). A call of any other tool waits for
+the person, in every mode; the request carries `beyondGrant: true`. Whatever a run of a schedule asks, it
+waits without a time limit.
+
+**The yes on the card counts.** When the person read the card and said yes (a mode that asks), the run is
+not asked about those tools again. A rule that asks or forbids, `read-only`, code run under an MCP
+server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
+yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
+of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
+and said yes, so give it only then. It is not kept for a resume.
 
 **Setting one is an ordinary call** for the chat's consent mode: `ask-writes` shows a card, `autopilot`
-sets it and you hear `schedule.created`. Two cases are asked in every mode: when a tool's answer, a page
+sets it and you hear `schedule.created`. Some are asked in every mode: when a tool's answer, a page
 context, a file or anything else the person did not write has reached the model in that turn,
 and when the model's own title or note names an address, a link or a number the person did not say. The
 record keeps the person's words (`words`); what the model added (`note`) is marked as such everywhere.
+
+With earlier turns of the chat in front of the model (their answers may repeat a page or a tool), a run,
+a change of a schedule and a cancel are asked about too; a new report is not.
+
+**Changing one** (`schedule_set` with its `id`) keeps the first words, stops the run that goes and follows
+the new terms from there. A paused one stays paused and keeps the tokens it spent. One that runs for its
+only time is not changed: let it finish, or cancel it.
 
 **Events** (`subscribe`), each with the record: `schedule.created` (`changed` for a change), `fired`
 (`report`, or `task`: its id on the board), `skipped` (`still-running`, `busy`, `late`), `missed`,
@@ -1681,14 +1694,16 @@ record keeps the person's words (`words`); what the model added (`note`) is mark
 - **Skipped.** A time that comes while the run before still goes is left out.
 - **Tokens.** A run has at most `tokens.perRun`, all runs of one schedule `tokens.total`. Used up is a pause;
   `resume(id)` starts the count anew. The board's `limits` hold on top.
-- **`cancel`, `pause`, `stop`** also end the run that is going. Changing a schedule does too.
+- **`cancel`, `pause`, `stop`** also end the run that is going, in another process too (at its next look).
+  Changing a schedule does the same. A single one paused in the middle of its run has not happened: on
+  `resume` the person is asked whether to carry it out.
 - **A deleted chat** takes its schedules along: call `removeChat(chat)`, or give `chatExists`.
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `board` | required | the task board, or a function giving a chat's |
 | `tools` | required | the tools that chat has now |
-| `runOptions` | none | more options for a schedule's run (`toolApprovalMode`, the model). `toolGrant`, the title and the budget are not yours to set there |
+| `runOptions` | none | more options for a schedule's run (`sessionId`, `mode`, `context`). The grant, the title and the budget are not yours to set there |
 | `store` | in memory | where the records are kept: `list()` and `update(id, change)` |
 | `clock` | the system's | `now()`, `setTimer(run, ms)`, `timeZone()` |
 | `chatExists` | it does | asked before anything is done for a chat |
@@ -1712,13 +1727,15 @@ createTaskDispatcher({
   schedules: {
     schedules,
     caller: () => ({ chat: chatId, turn: turnId, words: whatThePersonSaid }),
-    // `required`: ask whatever the chat's mode is
-    approve: ({ summary, required }) => (required || asks ? askThePerson(summary) : true),
+    // `required`: ask whatever the chat's mode is. 'person': the person read the card and said yes
+    approve: async ({ summary, required }) =>
+      required || asks ? ((await askThePerson(summary)) ? 'person' : false) : true,
   },
 })
 ```
 
-After `task_result` in the same turn the person is always asked: a task's answer may be anybody's text.
+After `task_result` the person is always asked in that turn, and about runs and changes in the turns
+after it: a task's answer may be anybody's text.
 
 **Limits.** Helpers and graph nodes cannot set schedules. A subagent with a config of its own is judged
 when it is called, not call by call. `control.send` during a run does not count as the person's words.

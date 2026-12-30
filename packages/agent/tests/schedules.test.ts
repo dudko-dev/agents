@@ -710,6 +710,8 @@ test('guard: ten at once, and a paused one does not come back over that', async 
   await p.schedules.pause(ids[0])
   assert.equal((await p.set('every 5 minutes', every5)).ok, true)
   assert.equal(await p.schedules.resume(ids[0]), false)
+  // A change of the paused one is no eleventh: it stays paused.
+  assert.equal((await p.set('call it mail', { id: ids[0], title: 'Mail' })).ok, true)
 })
 
 test('guard: a chat reads and touches its own schedules only, and takes them with it', async () => {
@@ -823,4 +825,327 @@ test('guard: a store that keeps nothing it is given does not make the page spin'
   await clock.pass(5 * MIN + 1000)
   assert.ok(looks < 200, `${looks}`)
   await p.schedules.dispose()
+})
+
+// ── guards: changes, pauses and other pages ──
+
+const every5run = { action: 'run', every_minutes: 5, tools: ['look'] }
+
+/** A store whose first write waits for something else to happen. */
+const after = (store: ScheduleStore, first: () => Promise<unknown>): ScheduleStore => {
+  let then: (() => Promise<unknown>) | undefined = first
+  return {
+    list: store.list,
+    update: async (id, change) => {
+      const now = then
+      then = undefined
+      await now?.()
+      await store.update(id, change)
+    },
+  }
+}
+
+test('guard: a change written after another page claimed does not take the claim back', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock, store })
+  const id = idOf(await a.set('look every 5 minutes', every5run))
+  // Read before the claim, written after it.
+  const b = page({ clock, store: after(store, () => clock.pass(5 * MIN)) })
+  const answer = await b.set('call it mail', { id, title: 'Mail' })
+  assert.equal(answer.ok, true)
+  assert.equal(a.runs.length, 1)
+  const [record] = await a.schedules.list()
+  assert.deepEqual([record.title, record.fired, record.running?.stop], ['Mail', 1, true])
+  assert.ok((record.nextAt as number) > clock.now())
+  // The run was granted what may hold no longer: the page that has it stops it.
+  await a.schedules.refresh()
+  await settle()
+  assert.equal(a.runs[0].options.signal?.aborted, true)
+  await clock.pass(MIN)
+  assert.equal(a.runs.length + b.runs.length, 1)
+})
+
+test('guard: a change stops the run that was granted what it was before', async () => {
+  const p = page()
+  const id = idOf(await p.set('look every 5 minutes', every5run))
+  await p.clock.pass(5 * MIN)
+  assert.equal(p.runs[0].options.signal?.aborted, false)
+  await p.set('do not look', { id, tools: [] })
+  await settle()
+  assert.equal(p.runs[0].options.signal?.aborted, true)
+  await p.clock.pass(5 * MIN)
+  assert.deepEqual(p.runs[1].options.toolGrant, [])
+})
+
+test('guard: a change does not bring back one cancelled while it was made', async () => {
+  const store = createMemoryScheduleStore()
+  const p = page({ store })
+  const id = idOf(await p.set('every 5 minutes', every5))
+  const q = page({ store: after(store, () => p.schedules.cancel(id)) })
+  const answer = await q.set('every 10 minutes', { id, every_minutes: 10 })
+  assert.equal(answer.error, 'unknown-schedule')
+  assert.deepEqual(await store.list(), [])
+})
+
+test('guard: a change from another page leaves it with the page that has its tasks', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock, store })
+  a.board.start('a', { title: 'A' })
+  await settle()
+  const id = idOf(await a.set('tell me when you are done', { action: 'report', when: 'finished' }))
+  const b = page({ clock, store })
+  assert.equal((await b.set('call it mail', { id, title: 'Mail' })).ok, true)
+  await clock.pass(MIN)
+  assert.deepEqual([a.types(), b.types()], [['created'], ['created']])
+  a.runs[0].end()
+  await clock.pass(0)
+  assert.deepEqual(a.types(), ['created', 'fired', 'ended'])
+
+  // The page that has the task goes away: elsewhere it is gone, not done.
+  a.board.start('c', { title: 'C' })
+  await settle()
+  const other = idOf(await a.set('and when this is done', { action: 'report', when: 'finished' }))
+  await b.set('call it post', { id: other, title: 'Post' })
+  await a.schedules.dispose()
+  await clock.pass(10 * MIN)
+  assert.equal(b.types().includes('fired'), false)
+  assert.ok(b.events.some((e) => e.type === 'schedule.ended' && e.reason === 'tasks-gone'))
+})
+
+test('a change keeps a paused one paused, and gives no tokens back', async () => {
+  const p = page({ tokens: { perRun: 1000, total: 1500 } })
+  const id = idOf(await p.set('look every 5 minutes', every5run))
+  await p.clock.pass(5 * MIN)
+  p.runs[0].spend(400)
+  p.runs[0].end()
+  await settle()
+  await p.schedules.pause(id)
+  const card = await p.schedules.prepare(
+    'schedule_set',
+    { id, title: 'Mail' },
+    p.said('call it mail'),
+  )
+  assert.ok('ask' in card && /It is paused, and stays paused/.test(card.summary ?? ''))
+  const answer = await p.set('call it mail', { id, title: 'Mail' })
+  assert.match(answer.message ?? '', /paused and stays so/)
+  const [record] = await p.schedules.list()
+  assert.deepEqual([record.state, record.paused, record.tokens.spent], ['paused', 'person', 400])
+  await p.clock.pass(HOUR)
+  assert.equal(p.runs.length, 1)
+})
+
+test('guard: one that runs for the only time is not changed under its run', async () => {
+  const p = page()
+  const id = idOf(await p.set('look in 10 minutes', work))
+  await p.clock.pass(10 * MIN)
+  const answer = await p.set('call it mail', { id, title: 'Mail' })
+  assert.equal(answer.error, 'refused')
+  assert.match(answer.message ?? '', /running now and does not come again/)
+  assert.equal(p.runs[0].options.signal?.aborted, false)
+  // With a new time it comes again, and the run that was is stopped.
+  assert.equal((await p.set('again in an hour', { id, in_minutes: 60 })).ok, true)
+})
+
+test('a single one paused while it runs has not happened: the person says again', async () => {
+  const p = page()
+  const id = idOf(await p.set('look in 10 minutes', work))
+  await p.clock.pass(10 * MIN)
+  await p.schedules.pause(id)
+  await settle()
+  assert.equal(p.runs[0].options.signal?.aborted, true)
+  assert.equal(await p.schedules.resume(id), true)
+  await p.clock.pass(0)
+  const [record] = await p.schedules.list()
+  assert.equal(record.missed?.count, 1)
+  assert.equal(p.types().includes('ended'), false)
+})
+
+test('a "when finished" one that used up its run’s tokens is over, not paused', async () => {
+  const p = page({ tokens: { perRun: 100 } })
+  p.board.start('a', { title: 'A' })
+  await settle()
+  await p.set('when you are done look', { action: 'run', when: 'finished', tools: ['look'] })
+  p.runs[0].end()
+  await p.clock.pass(0)
+  p.runs[1].spend(100)
+  p.runs[1].end()
+  await settle()
+  assert.deepEqual(await p.schedules.list(), [])
+  assert.equal(p.types().includes('paused'), false)
+})
+
+test('guard: what was missed is not lost when the person’s zone changed meanwhile', async () => {
+  const clock = makeClock('Europe/Belgrade')
+  const p = page({ clock, lifeMs: 40 * 24 * HOUR })
+  await p.set('every day at nine', { action: 'report', daily_at: '09:00' })
+  await clock.pass(0)
+  clock.zone = 'America/New_York'
+  await clock.sleep(30 * HOUR)
+  await clock.pass(0)
+  const [record] = await p.schedules.list()
+  assert.equal(record.missed?.count, 1)
+  assert.ok(record.when.kind === 'daily')
+  assert.equal(record.when.zone, 'America/New_York', 'and it goes with them from here')
+})
+
+test('guard: a board that is full leaves what was missed waiting', async () => {
+  const p = page({ boardOptions: { maxConcurrent: 1, maxQueued: 0 } })
+  const id = idOf(
+    await p.set('look every 5 minutes', { action: 'run', every_minutes: 5, tools: ['look'] }),
+  )
+  await p.clock.sleep(16 * MIN)
+  await p.clock.pass(0)
+  p.board.start('a', { title: 'A' })
+  await settle()
+  const answer = await p.schedules.call('schedule_set', { id, missed: 'run' }, p.said('once'))
+  assert.equal(answer.ok, false)
+  assert.match(answer.message ?? '', /still waits/)
+  assert.equal(await p.schedules.settleMissed(id, 'run'), false)
+  const [record] = await p.schedules.list()
+  assert.deepEqual([record.missed?.count, record.running], [3, undefined])
+  p.runs[0].end()
+  await settle()
+  assert.equal(await p.schedules.settleMissed(id, 'run'), true)
+})
+
+test('guard: an end that passed while its run goes does not make the page spin', async () => {
+  const clock = makeClock()
+  let timers = 0
+  const set = clock.setTimer
+  clock.setTimer = (run, ms) => {
+    timers += 1
+    return set(run, ms)
+  }
+  const p = page({ clock })
+  await p.set('look every 5 minutes until 9:07', { ...every5run, until: '09:07' })
+  await clock.pass(5 * MIN)
+  assert.equal(p.runs.length, 1)
+  timers = 0
+  await clock.pass(10 * MIN)
+  assert.ok(timers < 60, `${timers} looks in ten minutes`)
+})
+
+test('stop asked in another page reaches the run', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock, store })
+  const b = page({ clock, store })
+  const id = idOf(await a.set('look every 5 minutes', every5run))
+  assert.equal(await b.schedules.stop(id), false, 'nothing runs')
+  await clock.pass(5 * MIN)
+  assert.equal(await b.schedules.stop(id), true)
+  await a.schedules.refresh()
+  await settle()
+  assert.equal(a.runs[0].options.signal?.aborted, true)
+  assert.equal((await a.schedules.list())[0].last?.outcome, 'stopped')
+})
+
+test('guard: a pause the store did not take does not hold it for good', async () => {
+  const store = createMemoryScheduleStore()
+  let broken = false
+  const p = page({
+    store: {
+      list: store.list,
+      update: async (id, change) => {
+        if (broken) throw new Error('no store')
+        await store.update(id, change)
+      },
+    },
+  })
+  const id = idOf(await p.set('every 5 minutes', every5))
+  broken = true
+  await assert.rejects(p.schedules.pause(id))
+  broken = false
+  await p.schedules.resume(id)
+  await p.clock.pass(5 * MIN)
+  assert.equal(p.types().includes('fired'), true)
+})
+
+test('guard: the person’s yes is on the record, and goes with its runs only', async () => {
+  const p = page()
+  await p.set('mail Bob in ten minutes', { ...work, tools: ['mail'] }, { approved: true })
+  await p.set('mail Ann in ten minutes', { ...work, tools: ['mail'] })
+  await p.clock.pass(10 * MIN)
+  assert.deepEqual(
+    p.runs.map((r) => r.options.toolGrantApproved),
+    [true, false],
+  )
+})
+
+test('guard: a change the person did not say yes to drops the yes of before', async () => {
+  const p = page()
+  const id = idOf(await p.set('look every 5 minutes', every5run, { approved: true }))
+  await p.set('mail too', { id, tools: ['look', 'mail'] })
+  await p.clock.pass(5 * MIN)
+  assert.equal(p.runs[0].options.toolGrantApproved, false)
+})
+
+test('guard: earlier turns of the chat make a run or a change ask, a new report not', async () => {
+  const p = page()
+  const ask = async (args: object) => {
+    const asked = await p.schedules.prepare(
+      'schedule_set',
+      { title: 'It', ...args },
+      p.said('x', { earlier: true }),
+    )
+    assert.ok('ask' in asked)
+    return asked.ask
+  }
+  assert.equal(await ask(every5), false)
+  assert.equal(await ask(work), true)
+  const id = idOf(await p.set('every 5 minutes', every5))
+  assert.equal(await ask({ id, every_minutes: 1 }), true)
+  const cancel = await p.schedules.prepare(
+    'schedule_cancel',
+    { id },
+    p.said('x', { earlier: true }),
+  )
+  assert.ok('ask' in cancel && cancel.ask)
+})
+
+test('guard: the tokens of a run that was interrupted are spent', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock, store })
+  await a.set('look every 5 minutes', every5run)
+  await clock.pass(5 * MIN)
+  a.runs[0].spend(321)
+  await clock.pass(2 * MIN)
+  const b = page({ clock: Object.assign(makeClock(), { now: clock.now }), store })
+  await clock.sleep(10 * MIN)
+  await b.schedules.refresh()
+  const [record] = await b.schedules.list()
+  assert.equal(record.tokens.spent, 321)
+})
+
+test('guard: the person’s words are kept without characters nobody sees', async () => {
+  const p = page()
+  await p.set('every\u200b 5 \u202eminutes', every5)
+  const [record] = await p.schedules.list()
+  assert.deepEqual(record.words, ['every 5 minutes'])
+})
+
+test('guard: a running, owner, time or note of the wrong shape is no record', async () => {
+  const store = createMemoryScheduleStore()
+  const maker = page({ store })
+  await maker.set('look every 5 minutes', every5run)
+  const [good] = (await store.list()) as ScheduleRecord[]
+  await maker.schedules.dispose()
+  const bad: object[] = [
+    { running: { at: 'x', tokens: 0 } },
+    { running: { at: START, tokens: -1 } },
+    { running: { at: START, tokens: 0, stop: 'yes' } },
+    { owner: { by: 7, until: START } },
+    { nextAt: -1 },
+    { note: 'x'.repeat(5000) },
+    { approved: 'yes' },
+  ].map((change) => ({ ...good, ...change }))
+  for (const record of bad) {
+    const own = createMemoryScheduleStore()
+    await own.update(good.id, () => record as ScheduleRecord)
+    const p = page({ store: own })
+    assert.deepEqual(await p.schedules.list(), [], JSON.stringify(record).slice(-60))
+  }
 })

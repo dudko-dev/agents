@@ -79,6 +79,10 @@ export interface PersonTurn {
   words?: string
   /** Text the person did not write has reached the model in this run. */
   foreign: boolean
+  /** The model has earlier turns of the chat in front of it. */
+  earlier?: boolean
+  /** The person read the card of the call being made and said yes. */
+  approved?: boolean
 }
 
 /**

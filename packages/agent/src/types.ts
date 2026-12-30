@@ -1361,6 +1361,12 @@ export interface IAgentRunOptions {
   // it is what is judged. Kept in the snapshot: a resume cannot lose it. For runs nobody watches (a
   // schedule's).
   toolGrant?: readonly string[]
+  /**
+   * The person said yes to this `toolGrant`: the approval mode's own question is not asked for its
+   * tools. Rules (`ask`, `deny`), `read-only` and what is asked every time still hold. Not kept
+   * for a resume.
+   */
+  toolGrantApproved?: boolean
   // Resume a previously persisted run. Requires config.persistence.loadRun
   // to be implemented and the snapshot to be in a non-terminal state (i.e.
   // not 'complete'). The runner re-uses the saved runId, plan, trace, and
