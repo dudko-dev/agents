@@ -111,6 +111,11 @@ test('with the microphone off there is the way in and nothing else', () => {
   }
 })
 
+test('a host can put the way in off', () => {
+  assert.match(draw(off, false, { disabled: true }).header, /awr-voiceentry[^>]*disabled=""/)
+  assert.doesNotMatch(draw(off, false).header, /disabled/)
+})
+
 test('a narrow or low chat takes the screen, a wide one the bar in the message box’s place', () => {
   const narrow = draw(on, true)
   assert.match(narrow.screen, /awr-voicescreen is-listening/)

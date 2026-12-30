@@ -24,7 +24,7 @@ interface Spot {
   x: number
   y: number
   size: number
-  card: boolean
+  tall: boolean
 }
 
 /** The whole conversation on a phone, and on a phone on its side. */
@@ -39,7 +39,10 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
     const approval =
       onAnswer && !failed && phase !== 'closing' ? state.approval : (undefined as undefined)
     const card = Boolean(approval)
-    const caption = voiceCaption(state)
+    // A failure says how to put it right where the words stand: it is read whole.
+    const caption = failed ? { text: voiceHintText(state, L), interim: '' } : voiceCaption(state)
+    // Words or a card that take what they need leave the circle less room.
+    const tall = card || failed
 
     // The newest words are the ones shown; what can be scrolled can be reached by keyboard.
     const captionRef = useRef<HTMLDivElement>(null)
@@ -50,6 +53,19 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
       el.tabIndex = el.scrollHeight > el.clientHeight + 1 ? 0 : -1
     }, [caption.text, caption.interim, card])
 
+    // A new request on a screen that scrolls: its buttons come into reach, its title stays.
+    const inRef = useRef<HTMLDivElement>(null)
+    useIsoLayoutEffect(() => {
+      const view = inRef.current?.parentElement
+      const ask = view?.querySelector('.awr-voiceask')
+      const under = view?.querySelector('.awr-voicescreen__controls')
+      if (!view || !ask || !under || !approval) return
+      const box = ask.getBoundingClientRect()
+      const over = box.bottom + 8 - under.getBoundingClientRect().top
+      const room = box.top - view.getBoundingClientRect().top
+      if (over > 0 && room > 0) view.scrollTop += Math.min(over, room)
+    }, [approval?.id])
+
     // The card takes room from the circle: it moves to its new place and size.
     const orbRef = useRef<HTMLDivElement>(null)
     const spot = useRef<Spot>(undefined)
@@ -57,10 +73,10 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
       const el = orbRef.current
       if (!el) return
       const size = el.offsetWidth
-      const now = { x: el.offsetLeft + size / 2, y: el.offsetTop + el.offsetHeight / 2, size, card }
+      const now = { x: el.offsetLeft + size / 2, y: el.offsetTop + el.offsetHeight / 2, size, tall }
       const was = spot.current
       spot.current = now
-      if (!was || was.card === card || !size) return
+      if (!was || was.tall === tall || !size) return
       const motion = motionOf(el)
       if (!motion.move) return
       el.animate?.(
@@ -91,7 +107,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
         aria-label={L.voice.title}
         tabIndex={-1}
       >
-        <div className="awr-voicescreen__in">
+        <div className="awr-voicescreen__in" ref={inRef}>
           <div className="awr-voicescreen__stage">
             <div className="awr-voicescreen__orb" ref={orbRef}>
               <VoiceOrb mode={orbModeOf(state)} level={state.level} levels={levels} />
@@ -115,7 +131,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
           {approval && <VoiceApproval approval={approval} onAnswer={onAnswer!} labels={labels} />}
           <Reserved
             className="awr-voicescreen__hint"
-            text={voiceHintText(state, L)}
+            text={failed ? '' : voiceHintText(state, L)}
             all={[
               L.voice.hintOpening,
               L.voice.hintListening,

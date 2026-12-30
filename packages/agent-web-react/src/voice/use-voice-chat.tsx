@@ -136,6 +136,8 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
   if (on) {
     if (!wasOn) setWasOn(true)
     if (closed !== undefined) setClosed(undefined)
+    // Begun by other means: the dialog does not come back when this one ends.
+    if (dialog) setDialog(false)
   } else if (phase === 'off' && (text || chat)) {
     setText(false)
     setChat(false)
