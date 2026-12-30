@@ -3035,7 +3035,10 @@
    fill (`is-scrollable`, set when it does not fit) say there is more. */
 .awr-site__url {
   margin: 0;
-  max-height: 8.25em;
+  /* Five and a half lines of 1.5 in sight once it has the padding below (`is-scrollable`): the
+     foot's 6px show text too. Unpadded, up to five whole lines. */
+  box-sizing: content-box;
+  max-height: calc(8.25em - 6px);
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 12px;
