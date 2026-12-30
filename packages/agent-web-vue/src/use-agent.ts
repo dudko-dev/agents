@@ -24,7 +24,7 @@ import {
   createAgentController,
   createInitialAgentSnapshot,
   type AgentController,
-  type AgentControllerActions,
+  type AgentControllerMethods,
   type AgentControllerOptions,
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
@@ -37,10 +37,11 @@ const noPageContext = createPageContextCollector(() => undefined)
 export type UseAgentOptions = AgentControllerOptions
 
 /** What `useAgent` returns: the agent's state as refs, and the controller's methods. */
-export interface UseAgentReturn extends AgentControllerActions {
+export interface UseAgentReturn extends AgentControllerMethods {
   /**
    * Everything a view renders (the controller's snapshot: `AgentUiState` plus `isRunning`,
-   * `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`). Read-only; a
+   * `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`; with
+   * `backgroundRuns`, `chats` says what goes on in the chats not shown). Read-only; a
    * new frozen object on every change, the same object (and no update) while nothing changes.
    */
   state: Readonly<ShallowRef<AgentControllerSnapshot>>
@@ -84,7 +85,8 @@ const noPage = (): boolean => typeof window === 'undefined'
  *   agent (the transcript stays); the same object never does. Keep it stable: a `shallowRef` you
  *   replace, a `computed`, or a constant.
  * - `options` - a value, a `Ref` or a getter: a new value is handed over live, without a rebuild
- *   (a changed `autoStart` rebuilds).
+ *   (a changed `autoStart` rebuilds). With `backgroundRuns` a chat goes on answering after
+ *   another is opened: `state.chats` marks it, `runRefusal` asks whether a run may start.
  *
  * The controller is created in `onBeforeMount` in a component (Vue never runs it on the server)
  * and at once in an `effectScope` (only where there is a `window`); until then the state is
@@ -160,9 +162,24 @@ export const useAgent = (
   const notReady = (): never => {
     throw new Error('The agent is not ready')
   }
-  const actions: AgentControllerActions = {
+  const actions: AgentControllerMethods = {
     run: async (goal, runOptions) => c()?.run(goal, runOptions),
     stop: () => c()?.stop(),
+    stopAll: () => c()?.stopAll(),
+    stopChat: (sessionId) => c()?.stopChat(sessionId),
+    runRefusal: (of) => c()?.runRefusal(of),
+    // Before there is a controller: followed once it is made.
+    followHiddenChats: (follower) => {
+      let off: (() => void) | undefined
+      let left = false
+      later((made) => {
+        if (!left) off = made.followHiddenChats(follower)
+      })
+      return () => {
+        left = true
+        off?.()
+      }
+    },
     stopRemote: () => c()?.stopRemote(),
     send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
     previewPageContext: () => c()?.previewPageContext(),

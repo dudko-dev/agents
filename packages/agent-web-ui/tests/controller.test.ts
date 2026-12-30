@@ -777,6 +777,33 @@ test('controller: every event and the end of a run say which run they are of', a
   c.dispose()
 })
 
+test('controller: the end of a run says how it ended: done, stopped, failed', async () => {
+  const outcomes: unknown[] = []
+  const onRunEnd = (_: AgentRunInfo, outcome: unknown) => outcomes.push(outcome)
+
+  const done = await heldRun({ onRunEnd })
+  done.note.release()
+  await done.done
+  const stopped = await heldRun({ onRunEnd })
+  stopped.c.stop()
+  stopped.note.release()
+  await stopped.done
+  const broken = scriptedModel(() => {
+    throw new Error('the provider is gone')
+  })
+  const failed = createAgentController(base(broken.model, { maxRetries: 0 }), { onRunEnd })
+  await ready(failed)
+  await failed.run('Say')
+
+  assert.deepEqual(outcomes.slice(0, 2), [{ stopped: false }, { stopped: true }])
+  const last = outcomes[2] as { stopped: boolean; error?: string }
+  assert.equal(last.stopped, false)
+  assert.match(last.error!, /the provider is gone/)
+  done.c.dispose()
+  stopped.c.dispose()
+  failed.dispose()
+})
+
 test('controller: a run is over for the host before its follow-up begins', async () => {
   const log: string[] = []
   let c: AgentController | undefined

@@ -274,6 +274,7 @@ const Map<String, Object> catalogHr = {
       'Model na ovom uređaju odgovara u drugom razgovoru. Pričekajte da završi ili ga zaustavite.',
   'chatNewAnswer': 'novi odgovor',
   'deleteAnsweringChat': 'U ovom razgovoru odgovor još traje. Brisanjem se odgovor zaustavlja.',
+  'stopAll': 'Zaustavi sve',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspjelo',
   'toolUnfinished': 'nije dovršeno',

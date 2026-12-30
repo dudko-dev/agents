@@ -260,6 +260,7 @@ export const catalog: AgentLabelCatalog = {
     'Το μοντέλο σε αυτή τη συσκευή απαντά σε άλλη συνομιλία. Περιμένετε να ολοκληρωθεί ή σταματήστε την.',
   chatNewAnswer: 'νέα απάντηση',
   deleteAnsweringChat: 'Αυτή η συνομιλία απαντάται ακόμη. Η διαγραφή της σταματά την απάντηση.',
+  stopAll: 'Διακοπή όλων',
   fromAnotherTab: 'από άλλη καρτέλα',
   failed: 'απέτυχε',
   toolUnfinished: 'δεν ολοκληρώθηκε',

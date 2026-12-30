@@ -264,6 +264,7 @@ export const catalog: AgentLabelCatalog = {
   chatNewAnswer: 'neue Antwort',
   deleteAnsweringChat:
     'In diesem Chat wird noch geantwortet. Wenn Sie ihn löschen, wird die Antwort angehalten.',
+  stopAll: 'Alle anhalten',
   fromAnotherTab: 'aus einem anderen Tab',
   failed: 'fehlgeschlagen',
   toolUnfinished: 'nicht abgeschlossen',

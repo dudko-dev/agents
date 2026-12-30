@@ -1786,6 +1786,29 @@ test('a chat asked for and passed over is not read', async (t) => {
   await given(t, 4000)
 })
 
+test('a chat the store does not have is told as missing; one passed over is not', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  store.chats.set('a', record('a', user('1', 'one')))
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const missing: string[] = []
+  const open = (id: string) => at.saver.open(id, { onMissing: () => missing.push(id) })
+  assert.equal(await open('gone'), false)
+  const first = open('never')
+  const second = open('a')
+  assert.deepEqual(await Promise.all([first, second]), [false, true])
+  assert.deepEqual(missing, ['gone'])
+  // One that answers late, with nothing.
+  let answer!: () => void
+  store.get = () => new Promise((resolve) => (answer = () => resolve(undefined)))
+  const late = open('slow')
+  await given(t, 4000)
+  answer()
+  assert.equal(await late, false)
+  assert.deepEqual(missing, ['gone', 'slow'])
+})
+
 test('a chat deleted under a run and there again keeps what is said here and there', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new OwnStore()

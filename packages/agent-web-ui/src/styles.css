@@ -945,6 +945,7 @@
   outline: none;
 }
 .awr-composer__input:focus {
+  outline: none;
   border-color: var(--awr-accent);
 }
 .awr-composer__input:disabled {
@@ -1454,6 +1455,15 @@
 }
 .awr-composer2:focus-within {
   border-color: color-mix(in srgb, var(--awr-accent) 55%, var(--awr-border));
+}
+/* The box shows the focus of the text in it, never a ring inside the box - also on a page whose own
+   `:focus-visible` rule would draw one. */
+.awr-composer2__input:focus {
+  outline: none;
+}
+.awr-composer2:has(.awr-composer2__input:focus-visible) {
+  border-color: var(--awr-focus, var(--awr-accent));
+  box-shadow: 0 0 0 1px var(--awr-focus, var(--awr-accent));
 }
 .awr-composer2.is-dragging {
   border-style: dashed;
@@ -2099,6 +2109,98 @@
   font-size: 11px;
   color: var(--awr-muted);
 }
+/* A chat's mark while several are answered: its place at the end of the row is kept whether it
+   shows or not, so nothing moves as it comes and goes. The states differ in shape, not only in
+   colour. */
+.awr-history__item > .awr-history__open.has-mark {
+  position: relative;
+  padding-inline-end: 30px;
+}
+.awr-chatmark {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: calc(50% - 9px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  /* The place is all a shape gets: a host's own, if larger, never covers the row's buttons. */
+  overflow: hidden;
+  color: var(--awr-muted);
+  opacity: 0;
+  transition:
+    opacity var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
+    color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-chatmark[data-activity] {
+  opacity: 1;
+}
+.awr-chatmark > [aria-hidden] {
+  display: grid;
+  place-items: center;
+}
+.awr-chatmark[data-shape='waiting'] {
+  color: var(--awr-warn);
+}
+.awr-chatmark[data-shape='unseen'] {
+  color: var(--awr-accent);
+}
+.awr-chatmark[data-shape='failed'] {
+  color: var(--awr-danger);
+}
+.awr-chatmark__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* On the button that opens the list: a corner of it, over nothing that moves. */
+.awr-iconbtn.awr-chatbtn {
+  position: relative;
+}
+.awr-iconbtn > .awr-chatmark {
+  inset-inline-end: -3px;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--awr-bg);
+}
+.awr-iconbtn > .awr-chatmark svg {
+  width: 12px;
+  height: 12px;
+}
+/* The cards that ask, as one chat's: they lay out as they would by themselves. */
+.awr-cards {
+  display: contents;
+}
+.awr-cards__chat {
+  flex: none;
+  overflow: hidden;
+  margin-bottom: calc(-6px * var(--awr-density, 1));
+  color: var(--awr-muted);
+  font-size: 0.85em;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A mark that has gone does not turn on unseen. */
+.awr-chatmark:not([data-activity]) .awr-spin {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-chatmark {
+    transition: none;
+  }
+  .awr-chatmark .awr-spin {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .awr-chatmark__dot {
+    background: CanvasText;
+  }
+}
 .awr-filelist__open {
   align-items: center;
   gap: 6px;
@@ -2429,6 +2531,11 @@
   font-size: 13px;
   appearance: none;
   text-overflow: ellipsis;
+}
+/* The field around it shows the focus. Said again for the focused input: a page's own
+   `:focus-visible` rule is as strong as the class alone and would draw a second ring inside. */
+.awr-find__input:focus {
+  outline: none;
 }
 .awr-find__input::placeholder {
   color: var(--awr-muted);
@@ -5842,6 +5949,12 @@ button.awr-frame__state:focus-visible {
     backwards;
 }
 
+/* Another chat drawn in the place of the one shown: what it holds already is simply there. */
+.awr-chat__body[data-awr-switched]
+  :is(.awr-approval, .awr-question, .awr-elicit, .awr-msg.is-pending *) {
+  animation-duration: 0s !important;
+}
+
 /* An MCP App's consent arms itself only once it is shown, uncovered and still (`ArmedButton`):
  * it arrives with a fade alone - it never travels. */
 .awr-approval--app,
@@ -6246,6 +6359,10 @@ button.awr-graphvisits__row:hover {
 .awr-composer2 > .awr-notices > * {
   flex: none;
 }
+/* A refused message names every chat that is answering, each a button: three have their room. */
+.awr-composer2 > .awr-notices:has(> .awr-refusal) {
+  max-height: min(180px, 35dvh);
+}
 .awr-composer2 > .awr-files {
   align-content: flex-start;
   max-height: min(160px, 30dvh);
@@ -6321,12 +6438,14 @@ button.awr-graphvisits__row:hover {
   width: 22px;
   height: 22px;
 }
-.awr-chat--short .awr-chat__body > :is(.awr-approvals, .awr-questions, .awr-elicits) {
+.awr-chat--short .awr-chat__body > :is(.awr-approvals, .awr-questions, .awr-elicits),
+.awr-chat--short .awr-chat__body > .awr-cards > :is(.awr-approvals, .awr-questions, .awr-elicits) {
   flex: none;
   /* Never under the height of the buttons, however low the transcript is. */
   max-height: max(100%, 60px);
 }
-.awr-chat--short .awr-chat__body > * > :is(.awr-approval, .awr-question, .awr-elicit) {
+.awr-chat--short .awr-chat__body > * > :is(.awr-approval, .awr-question, .awr-elicit),
+.awr-chat--short .awr-chat__body > .awr-cards > * > :is(.awr-approval, .awr-question, .awr-elicit) {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;

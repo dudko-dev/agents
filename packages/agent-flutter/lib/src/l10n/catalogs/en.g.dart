@@ -253,6 +253,7 @@ const Map<String, Object> catalogEn = {
       'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
   'chatNewAnswer': 'new answer',
   'deleteAnsweringChat': 'This chat is still being answered. Deleting it stops the answer.',
+  'stopAll': 'Stop all',
   'fromAnotherTab': 'from another tab',
   'failed': 'failed',
   'toolUnfinished': 'not finished',
