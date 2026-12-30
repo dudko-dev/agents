@@ -380,6 +380,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Fatto',
   changeSince: 'Modificata di nuovo da allora',
   changeNextMessage: 'Vale dal tuo prossimo messaggio',
+  siteLead: 'L’assistente vuole leggere un sito',
+  siteOnce: 'Una volta',
+  siteAlways: 'Sempre',
+  siteNo: 'No',
+  siteAlwaysNote: '«Sempre» aggiunge il sito all’elenco nelle impostazioni.',
   hostSettingsTitle: 'Impostazioni dell’app',
   hostSettingsBuiltIn: 'Integrato',
   hostSettingsLead:

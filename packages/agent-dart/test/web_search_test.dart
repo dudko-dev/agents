@@ -514,6 +514,33 @@ void main() {
       expect(open.containsKey('filtered'), isFalse);
     });
 
+    test(
+      'guard: with `egress.ask` the links a yes would open are kept, and none a yes would not',
+      () async {
+        const found = [
+          {'title': 'A', 'url': 'https://docs.example.com/a', 'snippet': 'a'},
+          {'title': 'B', 'url': 'https://other.example.org/b', 'snippet': 'b'},
+          {'title': 'C', 'url': 'http://other.example.org/plain', 'snippet': 'c'},
+          {'title': 'D', 'url': 'https://127.0.0.1/admin', 'snippet': 'd'},
+          {'title': 'E', 'url': 'https://denied.example.net/e', 'snippet': 'e'},
+        ];
+        const asking = EgressPolicy(
+          allow: ['docs.example.com'],
+          ask: true,
+          deny: ['*.example.net'],
+        );
+        final out = await call(SearchConfig(engine: (_, _) async => found), {
+          'query': 'q',
+        }, egress: asking);
+        expect(resultsOf(out).map((r) => r['title']), ['A', 'B']);
+        // A grounded result's redirect link stays dropped: a yes for its host would not reach the
+        // site.
+        await search();
+        final grounded = await call(local(srv), {'query': 'q'}, egress: asking);
+        expect(grounded['results'], isEmpty);
+      },
+    );
+
     test('guard: a redirect link is judged by its own host; a site on the deny list is dropped by '
         'the name the API gives it; a name never lets a link through', () async {
       await search();

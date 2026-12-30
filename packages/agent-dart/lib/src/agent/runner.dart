@@ -49,6 +49,7 @@ import '../tools/approval.dart';
 import '../tools/consent_mark.dart';
 import '../tools/run_approval.dart';
 import '../tools/run_caller.dart';
+import '../tools/site_consent.dart' show SiteRun;
 import '../tools/ask_user.dart';
 import '../tools/mode.dart';
 import '../tools/egress.dart';
@@ -1115,6 +1116,8 @@ class Agent implements HelperAgent, TaskAgent {
     // One count of the questions MCP servers ask the user per run the HOST started: a helper's
     // and a subagent's calls count on it too.
     final elicitations = this.seed?.elicitations ?? caller?.elicitations ?? AskedCount(0);
+    // One set of answers about sites per run the HOST started, too.
+    final sites = caller?.sites ?? SiteRun();
     // What the run's subagents run under: its callers' locks and its own.
     final sessionLocks = <String>[...?caller?.sessionLocks, ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
@@ -1298,6 +1301,7 @@ class Agent implements HelperAgent, TaskAgent {
               holdForTurn: holdForTurn,
               runKey: runKey,
               elicitations: elicitations,
+              sites: sites,
             ),
           )
         : null;
@@ -1436,6 +1440,7 @@ class Agent implements HelperAgent, TaskAgent {
         subagent: seed?.subagent,
         delegated: caller?.delegated,
         elicitations: elicitations,
+        sites: sites,
       ),
     );
 

@@ -6,6 +6,7 @@ import {
   type McpSkillGrants,
 } from '../mcp/skills.js'
 import type { ToolChangeView } from './consent-mark.js'
+import type { EgressSite, SiteDecision } from './site-consent.js'
 
 export {
   consentEveryTimeOf,
@@ -98,6 +99,16 @@ export interface ToolApprovalRequest {
    * the mode, a rule or `remember` say, so your handler must put it to a person.
    */
   change?: ToolChangeView
+  /**
+   * Set when the question is whether `web_fetch` may read a site that is not on the allow list
+   * (`egress.ask`): the host and the full address, from the validated URL - never the model's
+   * words; show these, not the input. Approve for this one call, approve with `remember: true`
+   * for "Always" (this host, exactly, for the agent's life; `egress.onAllowHost` is told), or deny
+   * (not asked again for this host in this run). Asked whatever the approval mode, a rule or an
+   * "always allow" of `web_fetch` say, so your handler must put it to a person; one answer also
+   * covers the consent the call itself needs.
+   */
+  site?: EgressSite
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -538,29 +549,60 @@ export const askMcpSkillConsent = async (
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
-): Promise<{
-  approved: boolean
-  remember?: boolean
-  reason?: string
-  by: 'person' | 'no-handler' | 'no-answer'
-}> => {
+): Promise<SiteDecision> =>
+  askPerson(
+    state,
+    {
+      toolName: 'load_skill',
+      input: call.input,
+      readOnly: true,
+      ...(call.step ? { step: call.step } : {}),
+      ...(call.subagent ? { subagent: call.subagent } : {}),
+      skill: call.skill,
+    },
+    events,
+    signal,
+  )
+
+/**
+ * Ask the person whether `web_fetch` may read a site that is not on the allow list
+ * (`egress.ask`): the same `onRequest`, `timeoutMs` and events as a tool call, the request
+ * carrying `site`, but no mode, no rule and no "always allow" of the tools' answers it - a yes
+ * with `remember` is "Always" for that host, kept by the caller. Whether a rule or the mode
+ * refuses the call at all is the caller's to check first. Resolves with the answer; throws only
+ * when the run was stopped.
+ */
+export const askSiteConsent = async (
+  state: ApprovalState,
+  call: {
+    toolName: string
+    input: unknown
+    readOnly: boolean
+    step?: IPlanStep
+    subagent?: { id: string; depth: number }
+    toolCallId?: string
+    site: EgressSite
+  },
+  events: ApprovalEvents,
+  signal?: AbortSignal,
+): Promise<SiteDecision> => askPerson(state, call, events, signal)
+
+// A question no policy answers: it goes to the person or to nobody.
+const askPerson = async (
+  state: ApprovalState,
+  call: Omit<ToolApprovalRequest, 'id'>,
+  events: ApprovalEvents,
+  signal: AbortSignal | undefined,
+): Promise<SiteDecision> => {
   const id = `approval-${Date.now().toString(36)}-${(seq += 1)}`
-  const name = 'load_skill'
+  const name = call.toolName
   const onRequest = state.config.onRequest
   if (!onRequest) {
     const reason = 'no approval handler configured'
     events.resolved({ id, name, approved: false, reason, automatic: true })
     return { approved: false, reason, by: 'no-handler' }
   }
-  const req: ToolApprovalRequest = {
-    id,
-    toolName: name,
-    input: call.input,
-    readOnly: true,
-    ...(call.step ? { step: call.step } : {}),
-    ...(call.subagent ? { subagent: call.subagent } : {}),
-    skill: call.skill,
-  }
+  const req: ToolApprovalRequest = { id, ...call }
   events.requested(req)
   const asked = new AbortController()
   const resume = events.wait?.()

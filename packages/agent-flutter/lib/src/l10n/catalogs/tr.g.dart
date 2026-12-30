@@ -348,6 +348,11 @@ const Map<String, Object> catalogTr = {
   'changeDone': 'Tamamlandı',
   'changeSince': 'O zamandan beri yeniden değiştirildi',
   'changeNextMessage': 'Sonraki mesajınızdan itibaren geçerli',
+  'siteLead': 'Asistan bir siteyi okumak istiyor',
+  'siteOnce': 'Bir kez',
+  'siteAlways': 'Her zaman',
+  'siteNo': 'Hayır',
+  'siteAlwaysNote': '“Her zaman” siteyi ayarlardaki listeye ekler.',
   'hostSettingsTitle': 'Uygulama ayarları',
   'hostSettingsBuiltIn': 'Yerleşik',
   'hostSettingsLead':

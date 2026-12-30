@@ -8,6 +8,7 @@ import {
   createGuardedFetch,
   EgressError,
   resolveEgressPolicy,
+  siteToAsk,
   type GuardedFetch,
   type IEgressPolicy,
 } from './egress.js'
@@ -208,7 +209,9 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
         try {
           checkEgressUrl(url, modelPolicy, 'GET')
         } catch {
-          return false
+          // With `egress.ask` a site off the allow list can still be read, after a yes. Not a
+          // grounded result's redirect link: a yes for its host would not reach the site.
+          if (provider || !siteToAsk(url.href, modelPolicy)) return false
         }
         // The site a grounded result names: a host on the deny list is dropped by name too.
         const site = provider ? searchSiteUrl(title) : undefined
@@ -231,6 +234,7 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
     Boolean(modelPolicy) &&
     (!provider ||
       (modelPolicy?.followRedirects === true &&
+        !modelPolicy.ask &&
         typeof egress === 'object' &&
         typeof egress.fetch === 'function'))
   const model = provider ? searchModel(search.model) : undefined
