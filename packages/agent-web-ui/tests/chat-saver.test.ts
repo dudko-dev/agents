@@ -1112,6 +1112,28 @@ test('a write given up that lands over a newer one is followed by the newer one'
   assert.deepEqual(contents(store.chats.get('x')), ['one', 'two'])
 })
 
+test('the newer one is held when the store does not say what the late one left', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OverwriteStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  const [one, more] = two()
+  store.hold()
+  at.show(view('x', [one!]))
+  await breathe()
+  store.pass()
+  at.show(view('x', [one!, more!]))
+  await given(t, 4000)
+  store.get = () => new Promise(() => {})
+  store.release()
+  await given(t, 4000)
+  const [held] = unsavedChatsOf(store).list()
+  assert.deepEqual(
+    held?.messages.map((m) => m.content),
+    ['one', 'two'],
+  )
+})
+
 test('a write given up is not made once a newer one was begun', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new TestStore({ dbName: freshDb() })
@@ -1530,4 +1552,291 @@ test('a chat deleted while it is answered is not written again by a draft', asyn
   await sleep(30)
   await at.idle()
   assert.equal(await store.get('x'), undefined)
+})
+
+test('a delete that lands late takes nothing said in the chat since, also once it was left', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', () => {})
+  for (const goes of ['lands first', 'stays', 'leaves', 'forgets'] as const) {
+    const store = new OwnStore()
+    let land!: () => void
+    const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 1 }) }))
+    at.saver.update()
+    at.show(running('x'))
+    await breathe()
+    assert.deepEqual(contents(store.chats.get('x')), ['ask x', ''])
+    // The message is taken back before its run began; the store does not answer the delete.
+    const remove = store.delete.bind(store)
+    store.delete = async (id) => {
+      await new Promise<void>((resolve) => (land = resolve))
+      return remove(id)
+    }
+    at.show(view('x', []))
+    await given(t, 4000)
+    store.delete = remove
+    if (goes === 'lands first') {
+      land()
+      await given(t, 10)
+      assert.equal(store.chats.has('x'), false)
+    }
+    at.show(view('x', [user('n1', 'more', 'r9'), answer('n2', 'done', 'r9')]))
+    await breathe()
+    assert.deepEqual(contents(store.chats.get('x')), ['more', 'done'])
+    if (goes === 'leaves' || goes === 'forgets') {
+      void at.saver.leave()
+      at.show(view('y', [user('y1', 'elsewhere')]))
+      await given(t, 10)
+    }
+    if (goes === 'forgets') await at.saver.forget('x')
+    land()
+    await given(t, 10)
+    const left = goes === 'forgets' ? undefined : ['more', 'done']
+    assert.deepEqual(contents(store.chats.get('x')), left, goes)
+    assert.deepEqual(unsavedChatsOf(store).ids(), [])
+  }
+})
+
+test('a message taken back whose record is not read holds up no later save', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', () => {})
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 1 }) }))
+  at.saver.update()
+  at.show(running('x'))
+  await breathe()
+  store.hold('get')
+  at.show(view('x', []))
+  await breathe()
+  store.pass()
+  await given(t, 4000)
+  at.show(view('x', [user('n1', 'more', 'r9'), answer('n2', 'done', 'r9')]))
+  await breathe()
+  assert.deepEqual(contents(store.chats.get('x')), ['more', 'done'])
+})
+
+test('a chat slow to open is not shown once something else happened', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  // One transcript for every empty chat, as a host may have.
+  const empty: ChatMessage[] = []
+  const cases: Record<
+    string,
+    (at: ReturnType<typeof screenOf>, store: OwnStore) => void | Promise<unknown>
+  > = {
+    'nothing happened': () => {},
+    'a message sent before the limit': (at) => at.show(view('x', [user('1', 'one')])),
+    'a run going on': (at) => at.set(view('x', empty, { isRunning: true })),
+    'a new chat': (at) => at.show(view('new', empty)),
+    'another store': (at) => at.saver.use(new OwnStore()),
+    'the view gone': (at) => at.saver.stop(),
+    'the chat deleted': (at) => at.saver.forget('old'),
+  }
+  // Before the open was given up for the time being, and after.
+  for (const [name, happens] of Object.entries(cases))
+    for (const when of [1000, 5000]) {
+      const store = new OwnStore()
+      store.chats.set('old', record('old', user('o', 'long ago')))
+      const loaded: string[] = []
+      const at = started(
+        t,
+        screenOf(store, view('x', empty), { load: (chat) => void loaded.push(chat.sessionId) }),
+      )
+      at.saver.update()
+      // (Read before the delete, answered after it.)
+      let answer!: () => void
+      const old = store.chats.get('old')
+      store.get = () => new Promise((resolve) => (answer = () => resolve(old)))
+      const opening = at.saver.open('old')
+      await given(t, when)
+      const over = happens(at, store)
+      await given(t, 4000)
+      answer()
+      await over
+      assert.equal(await opening, name === 'nothing happened', name)
+      assert.deepEqual(loaded, name === 'nothing happened' ? ['old'] : [], name)
+    }
+})
+
+test('of chats asked for one after another the last one is shown', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  // How long after the first the second is asked for and how long that one waits, which is
+  // answered first, and whether the screen follows `load` at once (or later, as a React one does).
+  for (const [waits, late] of [
+    [0, 0],
+    [4000, 0],
+    [4000, 4000],
+  ] as const) {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      for (const follows of [true, false]) {
+        for (const next of ['b', 'a new chat']) {
+          const store = new OwnStore()
+          const answers: (() => void)[] = []
+          const read = store.get.bind(store)
+          store.get = (id) =>
+            id === 'x'
+              ? read(id)
+              : new Promise((resolve) =>
+                  answers.push(() => resolve(record(id, user(`${id}-1`, id)))),
+                )
+          const loaded: string[] = []
+          const at = started(
+            t,
+            screenOf(store, view('x', []), {
+              load: (chat) => {
+                loaded.push(chat.sessionId)
+                if (follows) at.show(view(chat.sessionId, chat.messages))
+              },
+            }),
+          )
+          at.saver.update()
+          const first = at.saver.open('a')
+          await given(t, waits)
+          if (next === 'b') void at.saver.open('b')
+          else {
+            void at.saver.leave()
+            at.show(view('new', []))
+          }
+          await breathe()
+          await given(t, late)
+          for (const i of order) {
+            answers[i]?.()
+            await given(t, 10)
+          }
+          // (The second is read once the first is out of its way.)
+          answers.at(-1)!()
+          await given(t, 10)
+          assert.equal(await first, false)
+          assert.deepEqual(loaded, next === 'b' ? ['b'] : [], `${waits} ${order} ${next}`)
+        }
+      }
+    }
+  }
+})
+
+test('a chat asked for and passed over is not read', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const asked: string[] = []
+  store.get = (id) => {
+    asked.push(id)
+    return new Promise(() => {})
+  }
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  for (const id of ['a', 'b', 'c']) void at.saver.open(id)
+  await given(t, 4000)
+  assert.deepEqual(asked, ['c'])
+  await given(t, 4000)
+})
+
+test('a chat deleted under a run and there again keeps what is said here and there', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 1 }) }))
+  at.saver.update()
+  at.show(running('x'))
+  await breathe()
+  store.chats.delete('x')
+  at.show(answered('x'))
+  await given(t, 10)
+  assert.equal(store.chats.has('x'), false, 'the end of its run does not bring it back')
+  store.chats.set('x', record('x', user('9', 'theirs')))
+  at.show(view('x', [...at.screen.messages, user('8', 'more')]))
+  await given(t, 10)
+  const said = contents(store.chats.get('x'))!
+  for (const text of ['ask x', 'theirs', 'more']) assert.ok(said.includes(text), `${text}: ${said}`)
+})
+
+test('another tab’s save the store did not hand over is read at the next change', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', [])))
+  at.saver.update()
+  at.show(view('x', [user('1', 'one', 'r')]))
+  await given(t, 10)
+  store.chats.set('x', { ...record('x', user('1', 'one', 'r'), user('2', 'theirs', 'r2')) })
+  store.hold('get')
+  void at.saver.reread('x')
+  await breathe()
+  store.pass()
+  await given(t, 4000)
+  assert.deepEqual(
+    at.screen.messages.map((m) => m.content),
+    ['one'],
+  )
+  at.show({ ...at.screen, messages: [...at.screen.messages] })
+  await given(t, 10)
+  assert.deepEqual(
+    at.screen.messages.map((m) => m.content),
+    ['one', 'theirs'],
+  )
+})
+
+test('a store used again and again gets all that was said under the other', async (t) => {
+  for (const how of ['saved', 'a draft', 'failed, then tried again']) {
+    const { a, b, at } = swapped(t, { drafts: () => ({ intervalMs: 1 }) })
+    t.mock.method(console, 'warn', () => {})
+    const use = async (store: TestStore) => {
+      at.saver.use(store)
+      at.saver.update()
+      await at.idle()
+    }
+    at.show(view('x', [user('1', 'one')]))
+    await at.idle()
+    await use(b)
+    at.show(view('x', [...at.screen.messages, user('2', 'two')]))
+    await at.idle()
+    for (const store of [a, b, a]) await use(store)
+    if (how === 'a draft') {
+      at.show(running('x', ...at.screen.messages))
+      await at.idle()
+      assert.deepEqual(contents(await a.get('x')), ['one', 'two', 'ask x', ''])
+      continue
+    }
+    a.fail = how !== 'saved'
+    at.show(view('x', [...at.screen.messages, user('3', 'three')]))
+    await at.idle()
+    await at.saver.leave()
+    at.show(view('y', []))
+    await at.idle()
+    a.fail = false
+    await at.saver.retryAll()
+    assert.deepEqual(contents(await a.get('x')), ['one', 'two', 'three'], how)
+  }
+})
+
+test('a chat deleted while its last draft is not answered is not held', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', () => {})
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 3000 }) }))
+  at.saver.update()
+  store.hold()
+  at.set(running('x'))
+  void at.saver.leave()
+  at.show(view('y', []))
+  await breathe()
+  // Another view of the same store deletes it.
+  unsavedChatsOf(store).deleting('x', 4000)(true)
+  await given(t, 4000)
+  assert.deepEqual([unsavedChatsOf(store).ids(), at.failures], [[], []])
+})
+
+test('an older draft that lands does not end what is held of a newer one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', () => {})
+  const store = new OwnStore()
+  const at = started(t, screenOf(store, view('x', []), { drafts: () => ({ intervalMs: 1 }) }))
+  at.saver.update()
+  store.hold()
+  at.show(running('x'))
+  await given(t, 4000)
+  // What was asked first lands while the newer one, held, was refused.
+  const held = record('x', ...running('x').messages, user('9', 'newer', 'r9'))
+  unsavedChatsOf(store).hold({ view: held, base: undefined, saved: false, error: new Error('no') })
+  store.release()
+  await given(t, 10)
+  assert.deepEqual(unsavedChatsOf(store).ids(), ['x'])
 })

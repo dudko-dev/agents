@@ -424,7 +424,17 @@ export const useChatHistory = (
     void (async () => {
       // A save under way from a view that was left ends first.
       await kept.waited(undefined, WAIT_MS)
-      const list = await store.list().catch(() => [] as ChatSummary[])
+      // A store that does not answer holds up nothing: it is asked again once it does.
+      let list: ChatSummary[] = []
+      let late = false
+      await within(
+        store.list().then((all) => {
+          if (!late) list = all
+          else if (active) void refresh()
+        }),
+        WAIT_MS,
+      )
+      late = true
       if (!active) return
       listed(list)
       // A message sent while the list was read: that conversation is the open chat now. Opening

@@ -125,6 +125,11 @@ interface Ask {
   drafts: boolean
 }
 
+interface Deleting {
+  store: ChatRecordStore
+  last?: { view: ChatRecord; at: number }
+}
+
 interface ChatState {
   base?: Base
   /** The transcript a write was last asked with, and the store it was first asked of. */
@@ -497,6 +502,10 @@ export class ChatSaver {
   private readonly missed = new Map<string, ChatView>()
   /** The bases of each store used before, as it was left: what it has, should it be used again. */
   private readonly bases = new WeakMap<ChatRecordStore, Map<string, Base>>()
+  /** Chats a store has not answered a delete of (`withdraw`), with what was written since. */
+  private readonly deleting = new Map<string, Deleting>()
+  /** How many times a chat, or a new one, was asked for: only the last one asked is shown. */
+  private opens = 0
   private started = false
   private stopped = false
   private unfollow: (() => void) | undefined
@@ -528,10 +537,13 @@ export class ChatSaver {
     if (store === this.current) return
     this.stopTimers()
     // The writes asked of the one before go on from what that one has.
-    this.into.bases = new Map(
-      [...this.chats].flatMap(([id, { base }]) => (base ? [[id, base] as const] : [])),
-    )
-    this.bases.set(this.current, this.into.bases)
+    // (A chat only the other store took since keeps the base it had of this one.)
+    const bases = this.bases.get(this.current) ?? new Map<string, Base>()
+    for (const [id, { base }] of this.chats) {
+      if (base && (!base.store || base.store === this.current)) bases.set(id, base)
+    }
+    this.bases.set(this.current, bases)
+    this.into.bases = bases
     this.into = { store, kept: unsavedChatsOf(store) }
     // What was not written while frozen was for the one before.
     this.missed.clear()
@@ -840,6 +852,11 @@ export class ChatSaver {
    * now. Resolves once that write is over (a new chat has its row then).
    */
   leave(): Promise<void> {
+    this.opens += 1
+    return this.writeOnLeaving()
+  }
+
+  private writeOnLeaving(): Promise<void> {
     const view = this.host.screen()
     const id = view.sessionId
     const state = this.chats.get(id)
@@ -988,7 +1005,7 @@ export class ChatSaver {
    */
   show(record: ChatRecord, mark: ChatMark | undefined): void {
     const screen = this.host.screen()
-    if (screen.sessionId !== record.id) void this.leave()
+    if (screen.sessionId !== record.id) void this.writeOnLeaving()
     const state = this.state(record.id)
     state.shown += 1
     state.createdAt = record.createdAt
@@ -1025,7 +1042,7 @@ export class ChatSaver {
    */
   showHeld({ view, base, saved }: HeldSave): void {
     const screen = this.host.screen()
-    if (screen.sessionId !== view.id) void this.leave()
+    if (screen.sessionId !== view.id) void this.writeOnLeaving()
     const state = this.state(view.id)
     state.shown += 1
     state.createdAt = view.createdAt
@@ -1042,7 +1059,7 @@ export class ChatSaver {
   /** Show a chat not written while frozen as it was then: what is stored of it is older. */
   private showMissed({ sessionId: id, messages: then, totalUsage }: ChatView): void {
     const screen = this.host.screen()
-    void this.leave()
+    void this.writeOnLeaving()
     const messages = then.map(asLoaded)
     const state = this.state(id, messages)
     state.shown += 1
@@ -1082,9 +1099,13 @@ export class ChatSaver {
   async open(id: string): Promise<boolean> {
     const { into } = this
     const asked = into.kept.now()
+    const mine = ++this.opens
+    // Another chat, or a new one, was asked for since: that one is shown.
+    const passedOver = () => mine !== this.opens
+    const from = this.host.screen()
     let late: ReturnType<typeof readChat> | undefined
-    let before: ChatView | undefined
     const opened = await this.serially(async () => {
+      if (passedOver()) return false
       // (A store used since: its chats are not put on the screen - checked after each wait.)
       const { store, kept } = into
       const missed = this.missed.get(id)
@@ -1100,7 +1121,7 @@ export class ChatSaver {
           kept.turn(id, () => this.retryHeld(ask)),
           WAIT_MS,
         )
-        if (into !== this.into) return false
+        if (into !== this.into || passedOver()) return false
         const held = kept.get(id)
         if (held) {
           this.showHeld(held)
@@ -1111,10 +1132,9 @@ export class ChatSaver {
       await kept.waited(id, WAIT_MS)
       const reading = readChat(store, id)
       const record = await answerWithin(reading, WAIT_MS)
-      if (into !== this.into) return false
+      if (into !== this.into || passedOver()) return false
       if (record === UNANSWERED) {
         late = reading
-        before = this.host.screen()
         return false
       }
       if (record) this.show(record, record.mark)
@@ -1125,11 +1145,11 @@ export class ChatSaver {
     // comes, unless the person has gone on meanwhile.
     const record = await late
     return this.serially(async () => {
+      if (into !== this.into || this.stopped || this.host.enabled?.() === false) return false
+      if (!record || passedOver() || !into.kept.stands(id, asked)) return false
       const screen = this.host.screen()
-      if (into !== this.into || !record || !into.kept.stands(id, asked)) return false
-      if (screen.sessionId !== before!.sessionId || screen.messages !== before!.messages) {
-        return false
-      }
+      if (screen.isRunning) return false
+      if (screen.sessionId !== from.sessionId || screen.messages !== from.messages) return false
       this.show(record, record.mark)
       return true
     })
@@ -1202,6 +1222,7 @@ export class ChatSaver {
     this.chats.delete(id)
     this.shelved.delete(id)
     this.missed.delete(id)
+    this.deleting.delete(id)
     this.deleted.set(id, undefined)
   }
 
@@ -1295,6 +1316,26 @@ export class ChatSaver {
 
   // ── the writes ─────────────────────────────────────────────────────────────
 
+  private wroteUnderDelete({ store }: Into, view: ChatRecord, at: number): void {
+    const since = this.deleting.get(view.id)
+    if (since?.store === store) since.last = { view, at }
+  }
+
+  /** A delete the store had not answered is done: what was written of the chat since went with it. */
+  private async deletedLate(into: Into, id: string, since: Deleting): Promise<void> {
+    const { kept } = into
+    const { last } = since
+    if (!last || !kept.stands(id, last.at)) return
+    kept.hold({
+      view: kept.get(id)?.view ?? last.view,
+      base: undefined,
+      saved: false,
+      error: noAnswer(),
+    })
+    // (Of a store no longer used: held, and tried when it is back.)
+    if (into === this.into) await this.retry(id)
+  }
+
   /** This window's view of `id` holds messages of its own that are in no saved record yet. */
   private unsavedHere(messages: ChatMessage[], id: string): boolean {
     if (this.host.screen().sessionId === id && this.isHandingOver()) return false
@@ -1327,10 +1368,8 @@ export class ChatSaver {
    * used before what that one has - not what another one took since.
    */
   private sinceIn(store: ChatRecordStore, id: string, base: Base | undefined): Base | undefined {
-    if (!base || base.gone) return undefined
-    if (!base.store || base.store === store) return base
-    const own = this.bases.get(store)?.get(id)
-    return own && !own.gone ? own : base
+    const own = !base?.store || base.store === store ? base : this.bases.get(store)?.get(id)
+    return own?.gone ? undefined : own
   }
 
   private stopRetry(id: string): void {
@@ -1384,15 +1423,17 @@ export class ChatSaver {
       }
       const deleting = store.delete(id)
       if ((await answerWithin(deleting, WAIT_MS)) === UNANSWERED) {
-        // What was said in the chat since went with it, should it be deleted after all.
+        // It may land at any time: the next save is of a chat that may be there or not.
+        const state = this.chats.get(id)
+        if (state?.base === base) state.base = { ...base, store: undefined }
+        const since: Deleting = { store }
+        this.deleting.set(id, since)
+        const over = () => {
+          if (this.deleting.get(id) === since) this.deleting.delete(id)
+        }
         void deleting
-          .then(() => {
-            const state = this.chats.get(id)
-            if (into !== this.into || !state) return
-            state.base = state.handed = state.written = undefined
-            const ask = this.ask(id)
-            return this.ordered(id, () => this.saveStep(ask))
-          })
+          .finally(over)
+          .then(() => this.deletedLate(into, id, since))
           .catch(() => {})
         throw noAnswer()
       }
@@ -1458,6 +1499,7 @@ export class ChatSaver {
       const gone = into !== this.into
       // What was held of the chat is in what was written of it now.
       if (kept.get(id)?.view.messages.every((m) => messages.includes(m))) kept.drop(id)
+      this.wroteUnderDelete(into, view, at)
       if (!gone && state!.shown !== shown) return
       const ids = storedIds(record, drafts)
       const next: Base = {
@@ -1575,6 +1617,7 @@ export class ChatSaver {
     const withdrawal = drafted && !messages.some((m) => !m.remote && !base!.known.has(m))
     const shown = state?.shown
     const wrote = async ({ record, merged, mark }: Written): Promise<void> => {
+      this.wroteUnderDelete(into, view, at)
       if (into !== this.into) {
         this.replaceBase(into, id, base, {
           store,
@@ -1619,11 +1662,11 @@ export class ChatSaver {
     }
     // Another tab may have saved this chat since (it ran a turn while this one waited).
     let out: Awaited<ReturnType<typeof writeChat>>
+    const since = this.sinceIn(store, id, base)
     try {
       // Saved as it was answered, then deleted elsewhere: the end of that run is not a change
       // the person made since, so it does not bring the chat back.
       const stays = (again || drafted) && existed
-      const since = this.sinceIn(store, id, base)
       const texts = this.host.texts?.()
       out = await writeChat(store, kept, view, since, texts, at, stays, this.halt, (late) => {
         if (kept.stands(id, at)) return wrote(late)
@@ -1631,8 +1674,8 @@ export class ChatSaver {
         if (into === this.into) return this.listed(store, id, late.record)
       })
     } catch (error) {
-      if (kept.stands(id, at)) this.failed(ask, { view, base, saved: existed, error }, again)
-      else kept.skipped({ view, base, saved: existed, error }, at)
+      if (kept.stands(id, at)) this.failed(ask, { view, base: since, saved: existed, error }, again)
+      else kept.skipped({ view, base: since, saved: existed, error }, at)
       return
     }
     if (out === FROZEN) {
@@ -1640,7 +1683,7 @@ export class ChatSaver {
       return
     }
     if (out === SKIPPED) {
-      return kept.skipped({ view, base, saved: existed, error: overtaken() }, at)
+      return kept.skipped({ view, base: since, saved: existed, error: overtaken() }, at)
     }
     // Deleted in another tab: the chat stays on screen, and its next change saves it again.
     if (out === GONE) {
@@ -1701,6 +1744,7 @@ export class ChatSaver {
     const wrote = async ({ record, mark }: Written): Promise<void> => {
       if (into !== this.into) return kept.drop(id)
       this.saved(kept, id, true)
+      this.wroteUnderDelete(into, held.view, at)
       await this.listed(store, id, record)
       const screen = this.host.screen()
       if (into !== this.into) return

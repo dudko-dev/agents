@@ -32,6 +32,9 @@ class _SessionController extends FakeController {
     session = sessionId;
     apply(LoadAction(messages ?? const []));
   }
+
+  /// The open chat now shows [messages].
+  void shown(List<Json> messages) => apply(LoadAction(messages));
 }
 
 /// A store whose reads of one chat wait while [gate] is open.
@@ -44,6 +47,28 @@ class _Gated extends PortChatStore {
     final record = await super.get(id);
     await gate?.future;
     return record;
+  }
+}
+
+/// A [_Gated] store that refuses what it is given while [failing], once [trying] is over.
+class _Failing extends _Gated {
+  _Failing(super.backend);
+  bool failing = false;
+  Completer<void>? trying;
+
+  @override
+  Future<ChatRecord> save(
+    String id,
+    List<Json> messages, {
+    Json? totalUsage,
+    String? source,
+    int Function()? now,
+  }) async {
+    if (!failing) {
+      return super.save(id, messages, totalUsage: totalUsage, source: source, now: now);
+    }
+    await trying?.future;
+    throw StateError('full');
   }
 }
 
@@ -194,6 +219,93 @@ void main() {
     await settle(tester);
     expect(c.session, b, reason: 'opening the other chat would stop the run');
     expect(c.calls, isNot(contains('load:$a')));
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: of chats read slowly the last one asked for is shown', (tester) async {
+    await storeWith(tester);
+    final store = _Gated(backend);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    expect(c.session, b);
+    // Picked, and then a new conversation was begun; picked, and more was said in the open one.
+    for (final then in <Future<void> Function()>[
+      () => tester.tap(find.text('New chat').first),
+      () async => c.shown([
+        {'id': 'n', 'role': 'user', 'content': 'more'},
+      ]),
+    ]) {
+      final gate = store.gate = Completer<void>();
+      await tester.tap(find.text('older topic'));
+      await settle(tester);
+      await then();
+      await settle(tester);
+      final shown = c.session;
+      gate.complete();
+      await settle(tester);
+      expect(c.session, shown);
+      expect(c.calls, isNot(contains('load:$a')));
+    }
+    // One picked, then the other: the first one's answer does not take the second one's place.
+    final first = store.gate = Completer<void>();
+    await tester.tap(find.text('older topic'));
+    await settle(tester);
+    final second = store.gate = Completer<void>();
+    await tester.tap(find.text('newer topic').first);
+    await settle(tester);
+    first.complete();
+    await settle(tester);
+    expect(c.calls, isNot(contains('load:$a')));
+    second.complete();
+    await settle(tester);
+    expect(c.session, b);
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: a chat that could not be saved and is tried again does not take the '
+      'place of one picked after it', (tester) async {
+    await storeWith(tester);
+    final store = _Failing(backend);
+    // (Each refused save is reported.)
+    final reported = <FlutterErrorDetails>[];
+    final report = FlutterError.onError;
+    FlutterError.onError = reported.add;
+    addTearDown(() => FlutterError.onError = report);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    // Not saved: held, and listed.
+    await tester.tap(find.text('New chat').first);
+    await settle(tester);
+    final held = c.session;
+    store.failing = true;
+    c.events([
+      {'type': 'run.start', 'goal': 'held topic'},
+      {'type': 'final', 'text': 'Done'},
+    ]);
+    c.status('idle');
+    await settle(tester);
+    await tester.tap(find.text('newer topic').first);
+    await settle(tester);
+    expect(c.session, b);
+    // Picked: its save is tried again, and meanwhile another one is picked.
+    final trying = store.trying = Completer<void>();
+    final reading = store.gate = Completer<void>();
+    await tester.tap(find.byKey(ValueKey('history-$held')));
+    await settle(tester);
+    await tester.tap(find.text('older topic'));
+    await settle(tester);
+    trying.complete();
+    await settle(tester);
+    expect(c.session, b);
+    reading.complete();
+    await settle(tester);
+    expect(c.session, a);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    FlutterError.onError = report;
+    expect(reported.map((e) => '${e.exception}').toSet(), {'Bad state: full'});
     c.dispose();
   });
 

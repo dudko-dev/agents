@@ -813,6 +813,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // How many chats were shown ([_open]): a read that was asked for before another chat (or the
   // merged one, by a save) was shown does not show its own over it.
   int _opened = 0;
+  // How many times a chat that has to be read first was asked for: only the last one is shown.
+  int _asked = 0;
   // The chat being shown by [_open].
   String? _opening;
   // The list was read at least once (the binding decides nothing before).
@@ -971,11 +973,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// Show a chat from a listing that did not read its messages (`ChatRecord.loaded`): read them
   /// first. A chat that is gone by then, or - with [whenEmpty] false - has none, is not shown;
+  /// neither is one when another one was asked for meanwhile ([_asked]);
   /// neither is one when a message was sent while it was read (opening it would stop that run),
   /// nor, with [whenEmpty] false, when the person began another conversation meanwhile.
   Future<void> _openRead(ChatRecord header, {bool whenEmpty = true}) async {
     final store = widget.history;
     if (store == null) return;
+    final mine = ++_asked;
+    final from = widget.controller.value;
     final ChatRecord? full;
     try {
       full = await store.get(header.id);
@@ -984,7 +989,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       return;
     }
     if (full == null || !mounted || widget.history != store) return;
-    if (widget.controller.value.isRunning) return;
+    // Something else was asked for since, or the person went on in the chat on screen.
+    final now = widget.controller.value;
+    if (mine != _asked || now.isRunning) return;
+    if (now.sessionId != from.sessionId || now.messages.length != from.messages.length) return;
     // The first listing opens the latest chat unless it has no messages, or a message was sent
     // while it was read: that conversation is the open one.
     if (!whenEmpty && (full.messages.isEmpty || _begun)) return;
@@ -1273,8 +1281,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   Future<void> _openHeld(ChatRecord row) async {
     final store = widget.history;
     final from = widget.controller.value.sessionId;
+    final mine = ++_asked;
     await _saver.tryAgain(row.id);
-    if (!mounted || widget.history != store) return;
+    if (!mounted || widget.history != store || mine != _asked) return;
     // The person went elsewhere meanwhile, or sent a message.
     final v = widget.controller.value;
     if (v.sessionId != from || v.isRunning) return;
