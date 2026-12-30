@@ -222,7 +222,12 @@ export function OwnVoices({
 
   const server = serverId ? PROVIDERS[serverId].label : PROVIDERS.local.label
   return (
-    <div className="ownvoices" data-testid="own-voices">
+    <div
+      className="ownvoices"
+      data-testid="own-voices"
+      // A clip being recorded or held, or a voice being made: a reload would lose it.
+      data-unsaved={recording || clip || busy ? '' : undefined}
+    >
       <h3 className="subsection-title">{t('own.title')}</h3>
       {!localConnected ? (
         <p className="note">{t('own.needServer', { server })}</p>

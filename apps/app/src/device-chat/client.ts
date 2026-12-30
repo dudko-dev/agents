@@ -1,4 +1,5 @@
 import { host } from '#app-host'
+import { holdReload } from '../state/reload-safety.ts'
 import { STORAGE } from '../storage.ts'
 import { markDownloaded, pageCaches } from './cache.ts'
 import { syncChatRuntimeOffline } from './offline.ts'
@@ -94,8 +95,10 @@ export const downloadModel = (
   onProgress: (progress: number) => void,
   /** The window chosen for this device (`windowFor`): loaded with it, and recorded. */
   window?: number,
-): Promise<void> =>
-  new Promise((resolve, reject) => {
+): Promise<void> => {
+  // A reload would end it (`state/reload-safety.ts`).
+  const release = holdReload(() => true)
+  return new Promise<void>((resolve, reject) => {
     request(
       (id) => ({ t: 'load', id, modelId, download: true, ...(window ? { window } : {}) }),
       (m, done) => {
@@ -114,4 +117,5 @@ export const downloadModel = (
         }
       },
     )
-  })
+  }).finally(release)
+}

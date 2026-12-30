@@ -46,6 +46,7 @@ import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
 import 'update/platform.dart';
+import 'update/web_build.dart';
 import 'device_models.dart';
 import 'distribution.dart';
 import 'mcp_address.dart';
@@ -208,6 +209,8 @@ Future<void> runAgentApp({
     // A newer version from the site, for a release build on a computer that did not come from a
     // store (`Distribution.selfUpdates`).
     updater: platformUpdateInstaller(),
+    // The web build looks for a newer deployment of the site by itself.
+    webBuild: platformWebBuild(),
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackupFile,
     pickBackup: pickBackupFile,
