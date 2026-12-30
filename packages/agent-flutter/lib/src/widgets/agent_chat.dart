@@ -1191,8 +1191,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       widget.actions?._chat = this;
     }
     if (old.controller != widget.controller) {
-      // What its hidden chats still had to tell is heard before they are left.
-      old.controller.flushHiddenChats();
+      // Its hidden chats are written whole before they are left: what they still had to tell is
+      // heard, and then saved without waiting for the next step of their runs.
+      if (old.controller.backgroundRuns != null) {
+        old.controller.flushHiddenChats();
+        unawaited(_saver.saveNow());
+      }
       _unfollow?.call();
       // The chat left with its controller: what its run did so far is saved.
       if (old.controller.value.isRunning) unawaited(_saver.leave(old.controller.value));

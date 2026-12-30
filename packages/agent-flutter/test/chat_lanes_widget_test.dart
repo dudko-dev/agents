@@ -743,11 +743,16 @@ void main() {
     final a = await rig.ask('a');
     await rig.newChat();
     rig.model.push('a', 'so far in a');
+    await tester.pump(const Duration(seconds: 4));
+    await rig.settle();
+    expect(await rig.stored(a), contains('so far in a'));
+    // Only words since that write: nothing that is written at once.
+    rig.model.push('a', ', and the latest');
     await rig.settle(2);
     swapped = true;
     await tester.pumpWidget(rig.app());
     await rig.settle();
-    expect(await rig.stored(a), contains('so far in a'));
+    expect(await rig.stored(a), contains('and the latest'));
     await rig.close();
   });
 
