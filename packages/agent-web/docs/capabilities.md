@@ -2573,9 +2573,14 @@ soft: calls already sent may take it past the number.
 further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
 task is `stopped` when `wait(id)` answers. Its `usage` stays, `outcome(id)` holds the steps that were
 done (`result.trace`), and nothing is undone. `actions(id)` lists the task's tool calls and its
-subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
-(`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). `ok: false` is a call that failed
-or was refused; **no `ok`** is a call that never answered - after a stop it may have taken effect all
+subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok?, failure? }`, at most
+200 (`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). Beyond that the oldest that
+succeeded go first, then the oldest that answered, those without an answer last; `progress.dropped`
+(`{ succeeded, failed, unanswered }`) counts them. `ok: false` is a call that failed or was refused.
+Its `failure` says when that does not simply stand: `'refused'` (the person said no), `'not-run'`
+(wrong arguments, or no such tool: nothing was called) or `'recovered'` (a later call of the same tool
+succeeded, or the failed step was planned again and went well - not that it did the same work).
+**No `ok`** is a call that never answered - after a stop it may have taken effect all
 the same, so say "not known", not "not done". `callId` is the id the tool was called with
 (`toolCallId`; none in the prompted tool mode). Arguments and results are not in the list.
 
@@ -2583,7 +2588,8 @@ the same, so say "not known", not "not done". `callId` is the id the tool was ca
 (a dispatcher that talks to the person), so they are built from the run's own events under fixed
 rules, and nothing a tool, a page or a server returned is in them:
 
-- numbers counted by the core: steps done, failed, planned and running, messages not delivered, subagents at work, tool calls;
+- numbers counted by the core: steps done, failed, planned and running, messages not delivered, questions
+  that ran out of time (`progress.timedOutQuestions`), subagents at work, tool calls;
 - step titles of the run's **first** plan or graph only, written before any tool was called: one
   cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
   counted, not named; neither is the single step of a run without a planner (it is the goal);
@@ -2621,28 +2627,41 @@ await dispatcher.execute('task_status', {}) // the result for the model, never a
 | `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
 | `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
 | `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
-| `task_stop` | `id`, or `all: true` | how each task ended and what it had already done. Still winding down after `stopWaitMs`: it says so |
+| `task_stop` | `id`, or `all: true` | how each task ended - stopped, or by itself before that - and what it had already done. Still winding down after `stopWaitMs`: it says so |
 | `task_result` | `id` | the answer as text, `truncated` when it was cut, and the task as in `task_status` |
 
 **"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
 the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
 those of tools not marked read-only, `calls.reads` the others, `calls.other` calls that have no name
-in the catalogue; each has `succeeded`, `failed` (or refused) and `unanswered`. Whatever did not work
-is in `trouble` (`failed-steps`, `failed-calls`, `unanswered-calls`, `uncounted-calls`, `undelivered`,
-`budget`), and the summary of a finished task then begins with "Not everything worked.":
+in the catalogue; each has `succeeded`, `failed` and `unanswered`. What still stands when the task is
+over is in `trouble` (`failed-steps`, `failed-calls`, `failed-lookups`, `unanswered-calls`,
+`undelivered`, `budget`), and the summary of a finished task then begins with "Not everything worked.":
 
 ```
-| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 succeeded
-(mail), 1 failed or refused (mail).
+| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 failed
+(mail), 1 succeeded (mail).
 ```
 
-A failed lookup alone is not trouble: the summary mentions it. An MCP server counts as read-only only
-when every tool of it is.
+Agents correct themselves, and that is no trouble. It is counted and said, in softer words:
+
+- a call that failed and a later one of the same tool that succeeded, or a failed step that was
+  planned again: `recovered`, "1 call failed on the way (mail)". Nobody checks that the later call did
+  the same work: a failed mail to Bob and a good one to Ann look like this too. Calls made at the same
+  time do not make up for each other;
+- a call the person refused: `refused`, "The person refused 1 call (mail)". What a rule, a mode or a
+  time limit refused is a failure;
+- a call that never ran, because the arguments were wrong or there is no such tool: `calls.notRun`;
+- one failed lookup of several. When all of them failed it is `failed-lookups`.
+
+An MCP server counts as read-only only when every tool of it is. `calls.uncounted` are earlier calls
+that succeeded and that the board no longer lists; failed and unanswered ones it drops are in
+`calls.other`.
 
 | Option | Default | What it does |
 | --- | --- | --- |
 | `board` | required | the tasks |
 | `tools` | required | the catalogue of the agent the tasks run on: `() => agent.listTools()` |
+| `agentName` | none | what the person calls the agent, said in the prompt: the model is to act only when it is addressed |
 | `runOptions` | none | a function that answers with the options of every task it starts (`toolApprovalMode`, `mode`, ...). The model sets none of them |
 | `maxTitleChars` | 120 | a longer title is cut |
 | `maxInstructionsChars`, `maxMessageChars` | 8000, 2000 | longer ones are refused (`too-long`), never cut: the lost end could be "but do not send it" |
@@ -2653,7 +2672,7 @@ when every tool of it is.
 **News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
 `needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
 `task` is what `task_status` gives, so the event may be handed to the model. `asked: true` means that
-`task_stop` ended it and its answer has said so already. What was so before you subscribed is not told.
+`task_stop` ended it and its answer says so. A `task_start` that was refused is no event. What was so before you subscribed is not told.
 
 **Approvals stay yours.** No tool approves a call or answers a question: the model can only say that
 the app is asking. Show the request where you always do (`toolApproval.onRequest`,
