@@ -444,8 +444,7 @@ const sq: Catalog = {
   'voice.sttModel': 'Modeli zë në tekst',
   'voice.sttSends':
     'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
-  'voice.sttCostOpenai':
-    'OpenAI faturon sipas minutës së audios: rreth $0.003 (gpt-4o-mini-transcribe) deri në $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI faturon sipas minutës së audios: rreth $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google e faturon audion si tokena hyrjeje të modelit (rreth 25 në sekondë); një çelës falas ka kufi ditor.',
   'voice.sttCostOpenrouter':
@@ -504,6 +503,8 @@ const sq: Catalog = {
   'voice.ttsCostLocal': 'Falas: lexon serveri juaj.',
   'voice.readFallback':
     'Serveri juaj nuk u përgjigj, ndaj kjo përgjigje lexohet me zërin e kësaj pajisjeje.',
+  'voice.readReplaced':
+    '{provider} nuk ka tani asnjë zë në dispozicion, ndaj kjo përgjigje lexohet me një zë tjetër.',
   'voice.readFailed': 'Leximi me zë nuk funksionoi: {reason}',
   'voice.notTranscript':
     'Modeli nuk u përgjigj me transkriptimin e asaj që u tha: zgjidhni një model tjetër zë-në-tekst te Cilësimet → Zëri.',

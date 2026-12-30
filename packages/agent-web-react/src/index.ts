@@ -129,6 +129,18 @@ export {
   isChatId,
 } from '@dudko.dev/agent-web-ui'
 export { isChatRecordStore, isDraft, CHAT_DRAFT_NOTICE } from '@dudko.dev/agent-web-ui'
+// Search over the saved chats and the workspace (the panels' fields; a search of your own).
+export { searchChats, searchFiles, SearchUnreadError } from '@dudko.dev/agent-web-ui'
+export type {
+  ChatSearchHit,
+  ChatSearchProvider,
+  ChatSearchStore,
+  FileSearchHit,
+  FileSearchProvider,
+  FileSearchSource,
+  SearchSnippet,
+  TextRange,
+} from '@dudko.dev/agent-web-ui'
 export type {
   AttachmentTexts,
   ChatBinding,
@@ -391,6 +403,7 @@ export type {
 } from './components/ImageViewer.js'
 // The transcript's scroll position while an answer arrives (what <AgentChat> does).
 export { useFollowScroll } from './hooks/use-follow-scroll.js'
+export type { FollowScroll } from './hooks/use-follow-scroll.js'
 export {
   followsAfterResize,
   followsAfterScroll,

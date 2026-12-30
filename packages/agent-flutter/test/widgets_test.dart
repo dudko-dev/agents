@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/widgets/parts.dart' show UsagePart;
 import 'package:sembast/sembast_memory.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -444,6 +445,116 @@ void main() {
     c.dispose();
   });
 
+  // Every kind of usage at once, on phones on their side, tablets and computers, with the panels
+  // closed and open: what has no room goes whole, from the end of the line, and the status, the
+  // tokens and the buttons stay.
+  for (final size in const [
+    Size(320, 568),
+    Size(390, 844),
+    Size(568, 320),
+    Size(667, 375),
+    Size(844, 390),
+    Size(932, 430),
+    Size(768, 1024),
+    Size(1024, 768),
+    Size(1440, 900),
+  ]) {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('the header has room for every kind of usage at ${size.width.round()} x '
+          '${size.height.round()}, text x$scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+        final c = FakeController()..events(conversation());
+        c.loaded(const LoadAction([], _everyUsage));
+        await pumpChat(
+          tester,
+          AgentChat(
+            controller: c,
+            title: '',
+            history: ChatStore(db!),
+            files: VirtualFileSystem(),
+            showTotalUsage: true,
+            headerStart: const _Brand(),
+            headerEnd: const SizedBox(key: ValueKey('gear'), width: 44, height: 44),
+          ),
+          size: size,
+        );
+        void check(String when) {
+          final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+          final onScreen = <Rect>[
+            for (final e in find.byType(StatusDot).hitTestable().evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+            for (final key in ['history-toggle', 'files-open', 'gear'])
+              tester.getRect(find.byKey(ValueKey(key))),
+          ];
+          for (final r in onScreen) {
+            expect(r.left, greaterThanOrEqualTo(header.left - 0.5), reason: when);
+            expect(r.right, lessThanOrEqualTo(header.right + 0.5), reason: when);
+          }
+          // The parts that are drawn, in their order: each at its own width, none over the next.
+          final drawn = <Rect>[
+            for (final f in [find.byType(UsageBadge), find.byType(UsagePart)])
+              for (final e in f.evaluate())
+                if ((e.renderObject! as RenderBox).size.width > 0)
+                  tester.getRect(find.byWidget(e.widget)),
+          ];
+          final files = tester.getRect(find.byKey(const ValueKey('files-open')));
+          for (var i = 0; i < drawn.length; i++) {
+            final next = i + 1 < drawn.length ? drawn[i + 1] : files;
+            expect(drawn[i].right, lessThanOrEqualTo(next.left + 0.5), reason: when);
+          }
+        }
+
+        expect(tester.takeException(), isNull);
+        check('as opened');
+        // Large text in a low window with a panel open is the composer's matter, not the header's.
+        if (size.width >= 760 && (scale == 1 || size.height >= 600)) {
+          await tester.tap(find.byKey(const ValueKey('files-open')));
+          await tester.pump(const Duration(seconds: 1));
+          expect(tester.takeException(), isNull);
+          check('the files panel open');
+        }
+        await tester.pumpWidget(const SizedBox());
+        c.dispose();
+        await tester.runAsync(db.close);
+      });
+    }
+  }
+
+  testWidgets('the usage line leaves out its last parts first, and says it all in its tooltip', (
+    tester,
+  ) async {
+    final c = FakeController()..events(conversation());
+    c.loaded(const LoadAction([], _everyUsage));
+    Future<List<String>> partsAt(double width) async {
+      await pumpChat(
+        tester,
+        AgentChat(controller: c, title: '', showTotalUsage: true, files: VirtualFileSystem()),
+        size: Size(width, 430),
+      );
+      return [
+        for (final e in find.byType(UsagePart).evaluate())
+          if ((e.renderObject! as RenderBox).size.width > 0)
+            tester
+                .widget<Text>(
+                  find.descendant(of: find.byWidget(e.widget), matching: find.byType(Text)),
+                )
+                .data!,
+      ];
+    }
+
+    final all = await partsAt(1600);
+    expect(all, [' · 8.7k think', ' · 245k cached', ' · Pictures made: 2', ' · Decision calls: 7']);
+    final some = await partsAt(800);
+    expect(some.length, inInclusiveRange(1, 3));
+    expect(some, all.take(some.length));
+    final badge = find.byType(UsageBadge);
+    final tip = tester.widget<Tooltip>(find.descendant(of: badge, matching: find.byType(Tooltip)));
+    expect(tip.message, contains('Decision calls: 7'));
+    c.dispose();
+  });
+
   testWidgets('glass: a pill of the host is its own pane, no strip across the width', (
     tester,
   ) async {
@@ -657,6 +768,17 @@ void main() {
 }
 
 /// A host's brand in the header: the mark and a word that may be cut (the demo's `AppBrand`).
+const _everyUsage = <String, Object?>{
+  'inputTokens': 683000,
+  'outputTokens': 33000,
+  'totalTokens': 716000,
+  'reasoningTokens': 8700,
+  'cachedInputTokens': 245000,
+  'mediaCalls': 2,
+  'imagesGenerated': 2,
+  'decisionCalls': 7,
+};
+
 class _Brand extends StatelessWidget {
   const _Brand();
   @override

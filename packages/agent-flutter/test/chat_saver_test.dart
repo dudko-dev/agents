@@ -1025,6 +1025,23 @@ void main() {
     expect(s.saver.held(a), isNull);
   });
 
+  test('a chat missed while frozen is dated once, not each time it is asked for', () async {
+    final s = _Screen(store)..show(view(a, [two.first]));
+    await pumpEventQueue();
+    final thaw = s.saver.freeze();
+    s.show(view(a, two));
+    unawaited(s.saver.leave());
+    s.show(view(b, const []));
+    await pumpEventQueue();
+    // The list's row of it, and the search's stamp of what it read, must not move by themselves.
+    final first = s.saver.held(a)!.updatedAt;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(s.saver.held(a)!.updatedAt, first);
+    thaw();
+    await pumpEventQueue();
+    s.saver.stop();
+  });
+
   // ── what is kept of chats ──────────────────────────────────────────────────
 
   test('a chat that was left and is saved is let go', () async {
@@ -1108,10 +1125,12 @@ void main() {
 
   // ── a chat that could not be saved ─────────────────────────────────────────
 
-  for (final byId in [false, true]) {
+  // A search result opens its chat as the row does: the chat left is written first, and one that
+  // could not be saved is tried again and shown as this app has it, not as it is stored.
+  for (final way in ['row', 'id', 'search']) {
     for (final saved in [false, true]) {
       testWidgets('AgentChat: a ${saved ? 'saved' : 'new'} chat that could not be saved is reached '
-          'once left, and opening it ${byId ? 'by its id ' : ''}tries again', (tester) async {
+          'once left, and opening it by its $way tries again', (tester) async {
         tester.view.physicalSize = const Size(1280, 800) * 2;
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
@@ -1143,13 +1162,24 @@ void main() {
         expect(c.session, isNot(id));
         expect(find.byKey(ValueKey('history-$id')), findsOneWidget);
         failing = false;
-        if (byId) {
-          await tester.pumpWidget(chat(id));
-        } else {
-          await tester.tap(find.byKey(ValueKey('history-$id')));
+        switch (way) {
+          case 'id':
+            await tester.pumpWidget(chat(id));
+          case 'search':
+            // The stored chat is found by its title: the search reads the history.
+            final field = find.byKey(const ValueKey('chat-search'));
+            await tester.tap(field);
+            await tester.enterText(field, saved ? 'Saved first' : 'Kept only');
+            for (var i = 0; i < 4; i++) {
+              await settle(tester);
+            }
+            await tester.tap(find.byKey(ValueKey('chat-result-$id')));
+          default:
+            await tester.tap(find.byKey(ValueKey('history-$id')));
         }
         await settle(tester);
         expect(c.session, id);
+        expect(jsonEncode(c.value.json['messages']), contains('Kept only here'));
         expect(await stored(tester, id), contains('Kept only here'));
         await tester.pumpWidget(const SizedBox());
         await settle(tester);

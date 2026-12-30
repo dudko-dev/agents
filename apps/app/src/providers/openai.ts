@@ -18,12 +18,18 @@ const OPENAI_NOT_SEARCH =
  * Speech to text and text to speech (developers.openai.com/api/docs/guides/speech-to-text and
  * text-to-speech, read 2026-11-29; CORS: `POST /v1/audio/transcriptions` and `/v1/audio/speech`
  * answer a browser's preflight with the page's origin, checked with curl that day): the
- * `*-transcribe` models and `whisper-1` (not the diarizing one: it answers speaker turns, not a
- * text); the `*-tts` models and `tts-1` / `tts-1-hd`.
+ * `*-transcribe` models and `whisper-1`; the `*-tts` models and `tts-1` / `tts-1-hd`. Not the
+ * diarizing one (it answers speaker turns, not a text) and not a live or realtime one (a
+ * streaming session, which the file endpoint does not serve). OpenAI retires these models: only
+ * what the key's list has is used, and a call that is refused moves to the next
+ * (`agent/voice.ts`).
  */
 const OPENAI_TRANSCRIBES = (id: string): boolean =>
-  (/^gpt-[\w.-]*transcribe(?:-\d{4}-\d{2}-\d{2})?$/.test(id) && !/diarize/.test(id)) ||
+  (/^gpt-[\w.-]*transcribe(?:-\d{4}-\d{2}-\d{2})?$/.test(id) &&
+    !/diarize|live|realtime/.test(id)) ||
   id === 'whisper-1'
+/** The file model the others give way to (`response_format` json only, $0.0045 a minute). */
+const OPENAI_TRANSCRIBE_FIRST = /^gpt-transcribe(?:-\d{4}-\d{2}-\d{2})?$/
 const OPENAI_SPEAKS = (id: string): boolean =>
   /^gpt-[\w.-]*-tts(?:-\d{4}-\d{2}-\d{2})?$/.test(id) || /^tts-1(?:-hd)?$/.test(id)
 /** The voices every OpenAI speech model takes (`tts-1` has fewer than the gpt ones). */
@@ -102,8 +108,11 @@ export const openai: ProviderDef = {
   // The audio API (multipart upload of the recording; a JSON request for speech).
   transcription: {
     is: (m) => OPENAI_TRANSCRIBES(m.id),
-    // A mini first (half the price), a gpt model before whisper-1; then the newest.
-    rank: (m) => [/mini/.test(m.id) ? 1 : 0, m.id.startsWith('gpt-') ? 1 : 0, ...versionOfId(m.id)],
+    // `gpt-transcribe` first; then a mini (the cheapest), a gpt model before whisper-1, the newest.
+    rank: (m) =>
+      OPENAI_TRANSCRIBE_FIRST.test(m.id)
+        ? [1]
+        : [0, /mini/.test(m.id) ? 1 : 0, m.id.startsWith('gpt-') ? 1 : 0, ...versionOfId(m.id)],
     build: async (modelId, credential) => {
       const { createOpenAI } = await import('@ai-sdk/openai')
       return createOpenAI({ apiKey: credential.apiKey, fetch: providerFetch }).transcription(

@@ -447,8 +447,7 @@ const sv: Catalog = {
   'voice.sttModel': 'Tal-till-text-modell',
   'voice.sttSends':
     'En inspelning går till {provider} med din nyckel, bara när du använder mikrofonen. Den sparas inte på enheten om du inte skickar den som röstmeddelande.',
-  'voice.sttCostOpenai':
-    'OpenAI debiterar per minut ljud: cirka $0.003 (gpt-4o-mini-transcribe) till $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI debiterar per minut ljud: cirka $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
   'voice.sttCostOpenrouter':
@@ -506,6 +505,8 @@ const sv: Catalog = {
   'voice.failed': 'Tal till text fungerade inte: {reason}',
   'voice.ttsCostLocal': 'Gratis: din egen server läser upp.',
   'voice.readFallback': 'Din server svarade inte, så det här svaret läses upp med enhetens röst.',
+  'voice.readReplaced':
+    '{provider} har ingen röst tillgänglig just nu, så det här svaret läses upp med en annan röst.',
   'voice.readFailed': 'Uppläsningen fungerade inte: {reason}',
   'voice.notTranscript':
     'Modellen svarade inte med en transkription av det som sades: välj en annan tal-till-text-modell under Inställningar → Röst.',

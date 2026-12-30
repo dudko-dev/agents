@@ -1,6 +1,11 @@
 import type { ProviderSpeech, ProviderTranscription } from '../providers/def.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
+import {
+  isOwnEndpoint,
+  isServerProvider,
+  type ModelInfo,
+  type ProviderId,
+} from '../providers/types.ts'
 
 /**
  * Voice (Settings: Voice): which connected provider turns speech into text (dictation, voice
@@ -14,34 +19,67 @@ const defOf = (provider: ProviderId, kind: VoiceKind) =>
   (kind === 'transcription' ? PROVIDERS[provider].transcription : PROVIDERS[provider].speech) as
     ProviderTranscription | ProviderSpeech | undefined
 
-/** Whether a provider can transcribe speech here at all. */
-export const canTranscribe = (provider: ProviderId): boolean =>
-  PROVIDERS[provider].capabilities.transcription === true && !!PROVIDERS[provider].transcription
-
 /** The listings the app has read, by provider (`useListings`' `listings`). */
 export type ListingsOf = readonly { provider: ProviderId; models: readonly ModelInfo[] }[]
 
-/**
- * Whether a provider can read text aloud here at all. One that reads only with a listed speech
- * model (`ProviderSpeech.onlyListed`: the local server) can when `listings` has one.
- */
-export const canSpeak = (provider: ProviderId, listings?: ListingsOf): boolean => {
-  const speech = PROVIDERS[provider].speech
-  if (PROVIDERS[provider].capabilities.speech !== true || !speech) return false
-  if (!speech.onlyListed) return true
-  const models = listings?.find((l) => l.provider === provider)?.models ?? []
-  return models.some((m) => speech.is(m))
-}
-
-/** The models of a listing of that kind (none for a provider without it). */
+/** The models of a listing of that kind that are not gone (none for a provider without it). */
 export const voiceModels = (
   kind: VoiceKind,
   provider: ProviderId,
   models: readonly ModelInfo[],
 ): ModelInfo[] => {
   const def = defOf(provider, kind)
-  return def ? models.filter((m) => def.is(m)) : []
+  return def ? models.filter((m) => !m.gone && def.is(m)) : []
 }
+
+/**
+ * Whether the provider's list has a model of the kind; `unread` when the list is not among
+ * `listings` (not read yet).
+ */
+const hasListed = (
+  kind: VoiceKind,
+  provider: ProviderId,
+  listings: ListingsOf | undefined,
+  unread: boolean,
+): boolean => {
+  const listed = listings?.find((l) => l.provider === provider)
+  return listed ? voiceModels(kind, provider, listed.models).length > 0 : unread
+}
+
+/** Whether a provider can transcribe speech here: a list that was read has a model for it. */
+export const canTranscribe = (provider: ProviderId, listings?: ListingsOf): boolean =>
+  PROVIDERS[provider].capabilities.transcription === true &&
+  !!PROVIDERS[provider].transcription &&
+  hasListed('transcription', provider, listings, true)
+
+/**
+ * Whether a provider can read text aloud here: a list that was read has a speech model. Before it
+ * is read, one that reads only with a listed model (`ProviderSpeech.onlyListed`: the local
+ * server) cannot.
+ */
+export const canSpeak = (provider: ProviderId, listings?: ListingsOf): boolean => {
+  const speech = PROVIDERS[provider].speech
+  if (PROVIDERS[provider].capabilities.speech !== true || !speech) return false
+  return hasListed('speech', provider, listings, !speech.onlyListed)
+}
+
+/**
+ * The provider the person chose to read by when its list, read, has no speech model for them:
+ * another voice reads, and the person is told. Not one of their own servers, nor their gateway.
+ */
+export const voicelessProvider = (
+  chosen: ProviderId | undefined,
+  connected: readonly ProviderId[],
+  listings: ListingsOf,
+): ProviderId | undefined =>
+  chosen &&
+  !isOwnEndpoint(chosen) &&
+  connected.includes(chosen) &&
+  PROVIDERS[chosen].speech &&
+  listings.some((l) => l.provider === chosen) &&
+  !canSpeak(chosen, listings)
+    ? chosen
+    : undefined
 
 const compare = (a: number[], b: number[]): number => {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -57,9 +95,22 @@ export interface VoicePick {
   chosen: boolean
 }
 
+/** The models of a kind a provider lists, the app's best first (`rank`). */
+export const rankedVoiceModels = (
+  kind: VoiceKind,
+  provider: ProviderId,
+  models: readonly ModelInfo[],
+): ModelInfo[] => {
+  const def = defOf(provider, kind)
+  if (!def) return []
+  return voiceModels(kind, provider, models).sort(
+    (a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id),
+  )
+}
+
 /**
  * The model of a kind a provider uses: the person's choice while the listing has it, else the
- * provider's best default (`rank`). Undefined when the provider has none here or lists none.
+ * provider's best default. Undefined when the provider has none here or lists none.
  */
 export const pickVoiceModel = (
   kind: VoiceKind,
@@ -67,15 +118,10 @@ export const pickVoiceModel = (
   models: readonly ModelInfo[],
   override?: string,
 ): VoicePick | undefined => {
-  const def = defOf(provider, kind)
-  if (!def) return undefined
-  const candidates = voiceModels(kind, provider, models)
-  const chosen = override ? candidates.find((m) => m.id === override) : undefined
+  const ranked = rankedVoiceModels(kind, provider, models)
+  const chosen = override ? ranked.find((m) => m.id === override) : undefined
   if (chosen) return { model: chosen, chosen: true }
-  const best = [...candidates].sort(
-    (a, b) => compare(def.rank(a), def.rank(b)) || a.id.localeCompare(b.id),
-  )[0]
-  return best ? { model: best, chosen: false } : undefined
+  return ranked[0] ? { model: ranked[0], chosen: false } : undefined
 }
 
 /**
@@ -88,11 +134,13 @@ export const resolveVoiceProvider = (input: {
   chosen: ProviderId | undefined
   operator: ProviderId | undefined
   connected: readonly ProviderId[]
-  /** The connected providers' listings (a provider that reads only with a listed model). */
+  /** The connected providers' listings: a provider whose list has no model of the kind cannot. */
   listings?: ListingsOf
 }): ProviderId | undefined => {
   const able = input.connected.filter((id) =>
-    input.kind === 'transcription' ? canTranscribe(id) : canSpeak(id, input.listings),
+    input.kind === 'transcription'
+      ? canTranscribe(id, input.listings)
+      : canSpeak(id, input.listings),
   )
   if (input.chosen && able.includes(input.chosen)) return input.chosen
   if (input.operator && able.includes(input.operator)) return input.operator

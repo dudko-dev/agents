@@ -443,8 +443,7 @@ const gn: Catalog = {
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSends':
     "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
-  'voice.sttCostOpenai':
-    "OpenAI ohepyme'ẽka audio minuto rehe: $0.003 rupi (gpt-4o-mini-transcribe) $0.006 peve (gpt-4o-transcribe, whisper-1).",
+  'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe: $0.0045 rupi (gpt-transcribe).",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
   'voice.sttCostOpenrouter':
@@ -501,6 +500,8 @@ const gn: Catalog = {
   'voice.ttsCostLocal': 'Hepyme’ẽ’ỹ: nde servidor voi omoñe’ẽ.',
   'voice.readFallback':
     'Nde servidor ndombohováiri, upévare ko mbohovái oñemoñe’ẽ ko mba’e’oka ñe’ẽme.',
+  'voice.readReplaced':
+    '{provider} ndorekói ñe’ẽ ko’ág̃a, upévare ko mbohovái oñemoñe’ẽ ambue ñe’ẽme.',
   'voice.readFailed': "Moñe'ẽ hatã ndoikói: {reason}",
   'voice.notTranscript':
     "Pe modelo ndombohováiri oje'éva jehaípe: eiporavo ambue modelo ñe'ẽ jehai Ñemboheko → Ñe'ẽ-pe.",

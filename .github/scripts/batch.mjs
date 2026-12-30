@@ -359,6 +359,14 @@ const main = (argv) => {
     const head = fetch(`refs/pull/${number}/head`)
     if (reviewed && !head.startsWith(reviewed))
       throw new Error(`#${number} moved since it was reviewed: it is at ${head}, not ${reviewed}`)
+    // The gate below is not all of CI (no Flutter tests, no browsers): what it leaves out has to
+    // have passed in the pull request, on this very commit. A cancelled run is not a pass.
+    const checks = api(`/commits/${head}/check-runs?check_name=CI%20result&per_page=100`)
+    const verdicts = checks.check_runs.map((run) => run.conclusion ?? run.status)
+    if (!verdicts.includes('success'))
+      throw new Error(
+        `#${number} has no green CI at ${head}: "CI result" is ${verdicts.join(', ') || 'missing'}`,
+      )
     const base = pr.base.ref === defaultBranch ? onto : fetch(`refs/heads/${pr.base.ref}`)
     return {
       number: Number(number),

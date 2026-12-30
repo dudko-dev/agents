@@ -320,7 +320,7 @@ are agent-web-ui's `./canvas` (`geometry.dart`: viewports, fitting, hit testing,
 names - public, for a canvas of your own.
 
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
-`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showMic`
+`showHistory`, `showChatSearch`, `showFileSearch` (below), `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showMic`
 (the composer's dictation button, where there is a recognizer), `showContext`
 (a budget: the context meter), `showThinking` (off by default: the composer's thinking chip from
 the controller's own level - below), `transcript: TranscriptOptions(showActivity, showToolCalls,
@@ -564,6 +564,52 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   `SpeechAudioPlayer`. **No speech or audio plugin here either** (the Flutter app's `lib/engines/`).
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
   the buttons alone.
+
+### Search in the panels
+
+The saved chats' panel has a **Search chats** field and the files' panel a **Search files** one.
+They are two separate settings, both on by default, on `AgentChat` and on the panels used on their
+own (`ChatHistoryList`, `FilesPanel`, `showFilesPanel`):
+
+```dart
+AgentChat(
+  controller: controller,
+  history: PortChatStore(storage),
+  files: vfs,
+  showChatSearch: true, // false: no field, no room for it, no keys taken, no chat read
+  showFileSearch: false, // the same for the files
+);
+```
+
+- **Chats**: "In the title · N", then "In messages · N" - the title, a line around the first match
+  with what was found marked, the date and the number of matches. A result opens its chat and
+  scrolls to the message, which is lit for a moment.
+- **Files**: "By name · N" (the name, its folder, download and delete), then "In the text · N" (a
+  line around the match). Only text is read (Markdown, text, code, JSON, CSV, HTML, SVG), up to
+  1 MiB a file (`fileSearchMaxBytes`); other files and longer ones are found by their name. A press
+  on a result opens the file's preview under its row, as in the tree, one at a time. Clearing the
+  field gives the tree back with its folders open or closed as they were, at the same place; "Show
+  in Files" clears it and goes to the file. A file the agent writes while the results show is
+  listed under them all, past a line, and moves none of them.
+- Plain substring search, not the agent's semantic one, on the device and nothing sent: any case,
+  any accents and full- or half-width form (`ß` is found by `SS`), several words all of which must
+  be there. Of a message, what a person sees of it: what they wrote and the answer's text - not the
+  model's thoughts, tool calls or their results.
+- A search starts 150 ms after the typing pauses, stops the one before, reads one chat or file at a
+  time and shows results as they come; "Searching" only past 200 ms. A chat or file that changes or
+  goes while results show is followed. Esc clears the field; the arrows and Tab walk the results,
+  Enter in the field opens the first; a screen reader is told how many there are.
+- Results move rather than jump, as the rest of the chat does (`motion`, the design tokens'
+  `--awr-motion-*`): rows that come and go open and close their place and the others move with
+  them, and the row under the pointer, the keyboard or an open preview stays where it is. The list
+  and the results cross-fade. With `AgentMotion.reduced` or `none`, and where the device asks for
+  less motion, nothing travels.
+- **A search of your own** (a server's index): `chatSearch: (query) => Stream<ChatSearchResults>`,
+  `fileSearch: (query) => Stream<FileSearchResults>` - each event is all that is found so far, the
+  last one `done`. The built-in ones are public (`SavedChatSearch` over a `ChatHistory`,
+  `WorkspaceFileSearch` over a workspace), as are the matching functions (`foldForSearch`,
+  `searchWords`, `findAll`, `snippetOf`). A store that reads a chat without taking it as the one
+  being written (`ChatPeek.peek`, as `PortChatStore`) is read that way.
 
 ### Files: the workspace
 

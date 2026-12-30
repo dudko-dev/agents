@@ -453,8 +453,7 @@ const cs: Catalog = {
   'voice.sttModel': 'Model řeči na text',
   'voice.sttSends':
     'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
-  'voice.sttCostOpenai':
-    'OpenAI účtuje za minutu zvuku: asi $0.003 (gpt-4o-mini-transcribe) až $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI účtuje za minutu zvuku: asi $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google účtuje zvuk jako vstupní tokeny modelu (asi 25 za sekundu); bezplatný klíč má denní limit.',
   'voice.sttCostOpenrouter':
@@ -511,6 +510,8 @@ const cs: Catalog = {
   'voice.failed': 'Převod řeči na text nefungoval: {reason}',
   'voice.ttsCostLocal': 'Zdarma: čte váš vlastní server.',
   'voice.readFallback': 'Váš server neodpověděl, proto se tato odpověď čte hlasem tohoto zařízení.',
+  'voice.readReplaced':
+    '{provider} teď nemá k dispozici žádný hlas, proto se tato odpověď čte jiným hlasem.',
   'voice.readFailed': 'Předčítání nefungovalo: {reason}',
   'voice.notTranscript':
     'Model neodpověděl přepisem toho, co zaznělo: zvolte jiný model řeči na text v Nastavení → Hlas.',

@@ -170,6 +170,9 @@ class ChatSaver {
   /// Chats a write was not made of while frozen, as they then were.
   final _missed = <String, AgentSnapshot>{};
 
+  // When a missed view was first asked for as a record: its date, the same from then on.
+  final _missedAt = Expando<int>();
+
   /// The chat that was on screen at the last [update].
   String? _shown;
   int _seq = 0;
@@ -601,7 +604,9 @@ class ChatSaver {
     final view = missed ?? write?.view;
     if (view == null) return null;
     final messages = [for (final m in view.messages) m.json];
-    final at = write?.askedAt ?? DateTime.now().millisecondsSinceEpoch;
+    final at = missed == null
+        ? write!.askedAt
+        : _missedAt[missed] ??= DateTime.now().millisecondsSinceEpoch;
     return ChatRecord(
       id: id,
       title: chatTitle(messages),
