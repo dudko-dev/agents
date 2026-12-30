@@ -218,6 +218,8 @@ export const SCHEDULE_GRACE_MS = 180_000
 export const SCHEDULE_LEASE_MS = 150_000
 /** The store is looked at this often: another page may have changed it. */
 const LOOK_MS = 30_000
+/** Looks in a row without a pause; what is due needs one or two for each schedule. */
+const HASTY_LOOKS = 100
 const REPORT_TASKS = 10
 
 const NOT_ASKED =
@@ -452,7 +454,9 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     const now = clock.now()
     const run = record.action === 'run'
     let claimed: ScheduleRecord | undefined
+    let before = record
     await mine(record.id, (r) => {
+      before = r
       const next = r.state === 'active' && !r.running ? claim(r) : undefined
       claimed = next && {
         ...next,
@@ -464,10 +468,10 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       return claimed ?? r
     })
     if (!claimed) return false
-    // Cancelled or paused while the claim was written: nothing begins.
+    // Cancelled or paused while the claim was written: nothing begins, and it is as it was.
     if (halted.has(record.id) || disposed) {
-      if (run) await settle(record.id, undefined)
-      return true
+      await mine(record.id, () => before)
+      return false
     }
     if (!run) {
       const report = reportOf(record)
@@ -757,9 +761,13 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       next = clock.now() + LOOK_MS
     }
     if (next !== undefined && !disposed) {
-      cancelTimer = clock.setTimer(wake, Math.max(0, next - clock.now()))
+      const wait = Math.max(0, next - clock.now())
+      hasty = wait ? 0 : hasty + 1
+      // A store that does not keep what it is given must not make the page spin.
+      cancelTimer = clock.setTimer(wake, hasty > HASTY_LOOKS ? LOOK_MS : wait)
     }
   }
+  let hasty = 0
   let waking = false
   const wake = (): void => {
     if (waking || disposed) return

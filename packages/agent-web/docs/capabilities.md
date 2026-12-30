@@ -24,6 +24,7 @@ implements the same features with the same field and event names.
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
 - [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
 - [A dispatcher: a fast model that manages the tasks](#a-dispatcher-a-fast-model-that-manages-the-tasks)
+- [Schedules: reports and runs at a time](#schedules-reports-and-runs-at-a-time)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2622,8 +2623,8 @@ flight counted. The task that finds it spent emits `budget.exceeded` with `scope
 writes its answer from what was done; a task still waiting becomes `failed` without starting.
 `board.usage` is what was spent, `board.resetUsage()` starts the count anew, and
 `board.setLimits(limits)` gives another budget to the tasks that go too (`undefined`: none); what is
-spent already counts against it. Like every cap it is
-soft: calls already sent may take it past the number.
+spent already counts against it. Like every cap it is soft: calls already sent may take it past the
+number. `limits` of `start` is a budget of that task alone, on top of the others.
 
 **Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once: no
 further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
@@ -2785,6 +2786,116 @@ if (event.type === 'function-call') {
 ```
 
 See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
+
+## Schedules: reports and runs at a time
+
+"Give me the status every 5 minutes", "check my mail in an hour", "tell me when you are done".
+`createSchedules` gives the model three tools for it, `schedule_set`, `schedule_list` and
+`schedule_cancel`, and does what was set while the app is open. There is no server and no push. Off by
+default: without `schedules` in the config there is no tool and nothing in the prompts.
+
+```ts
+import { createAgent, createSchedules, createTaskBoard, type Agent, type TaskBoard } from '@dudko.dev/agent-web'
+
+let agent: Agent | undefined
+let board: TaskBoard | undefined
+const schedules = createSchedules({
+  board: () => board, // runs become tasks of it, reports tell of its tasks
+  tools: () => agent?.listTools() ?? [], // what the chat has NOW
+})
+agent = await createAgent({ /* ... */ schedules })
+board = createTaskBoard({ agent })
+
+schedules.subscribe((event) => {
+  if (event.type === 'schedule.fired' && event.report) say(event.report.text)
+})
+
+// The person typed this, and nothing else is in it:
+await agent.run(text, { sessionId: chatId, personWords: text })
+```
+
+**`personWords` is what makes the tools work.** It is what the person said, word for word, and only your
+code knows that. A run without it, a helper, a background task and a schedule's own run can only read
+the list: `schedule_set` and `schedule_cancel` answer `not-asked`. Leave it out when a turn was begun by
+anything else. It is not kept with a run: give it again when you resume one.
+
+| | What there is |
+| --- | --- |
+| When | once: `in_minutes`, `at` ("18:00", or a date and time); repeating: `every_minutes` (1 or more), `daily_at`; on the board's tasks: `when: 'finished'`, `when: 'waiting'` with `waiting_minutes` |
+| What | `report`: how the tasks are, made without a model. `run`: a new background task with the granted `tools` |
+| Until when | a repeating one always has an end: `until`, `times`, `until_task`, else 24 hours |
+
+A time of day is the person's: it is worked out in the zone the clock gives, across its clock changes,
+and a daily one moves with them to another zone. "In an hour" and "at 18:00 today" are fixed moments.
+
+**What a run may do without asking** is chosen when it is set (`tools`), and said on the card, in the
+list and by the model. It is no wider than the chat: the names come from `tools(chat)`, and when the time
+comes what the chat no longer has is left out (`fired.unavailable`), while the consent mode and rules
+still hold. A call of any other tool waits for the person, in every mode and without a time limit; the
+request carries `beyondGrant: true`. This is the run option `toolGrant`, and you may use it for runs of
+your own: it only ever narrows.
+
+**Setting one is an ordinary call** for the chat's consent mode: `ask-writes` shows a card, `autopilot`
+sets it and you hear `schedule.created`. Two cases are asked in every mode: when a tool's answer, a page
+context, a file, a picture or anything else the person did not write has reached the model in that turn,
+and when the model's own title or note names an address, a link or a number the person did not say. The
+record keeps the person's words (`words`); what the model added (`note`) is marked as such everywhere.
+
+**Events** (`subscribe`), each with the record: `schedule.created` (`changed` for a change), `fired`
+(`report`, or `task`: its id on the board), `skipped` (`still-running`, `busy`, `late`), `missed`,
+`paused` (`budget`, `person`), `ended` (`done`, `over`, `cancelled`, `chat-gone`, `tasks-gone`,
+`interrupted`). They are not events of a run.
+
+- **Missed.** What came due while the app was closed or asleep is not made up for. There is one `missed`
+  with the count, and the person decides: `settleMissed(id, 'run')` once, or `'skip'`. The model can do
+  the same when told to.
+- **Skipped.** A time that comes while the run before still goes is left out.
+- **Tokens.** A run has at most `tokens.perRun`, all runs of one schedule `tokens.total`. Used up is a pause;
+  `resume(id)` starts the count anew. The board's `limits` hold on top.
+- **`cancel`, `pause`, `stop`** also end the run that is going. Changing a schedule does too.
+- **A deleted chat** takes its schedules along: call `removeChat(chat)`, or give `chatExists`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the task board, or a function giving a chat's |
+| `tools` | required | the tools that chat has now |
+| `runOptions` | none | more options for a schedule's run (`toolApprovalMode`, the model). `toolGrant`, the title and the budget are not yours to set there |
+| `store` | in memory | where the records are kept: `list()` and `update(id, change)` |
+| `clock` | the system's | `now()`, `setTimer(run, ms)`, `timeZone()` |
+| `chatExists` | it does | asked before anything is done for a chat |
+| `maxActive` | 10 | active ones at once, over all chats |
+| `minStepMs`, `lifeMs` | 1 minute, 24 hours | the shortest step; how long one without an end lives |
+| `tokens` | `{ perRun: 100_000, total: 1_000_000 }` | see above |
+| `graceMs`, `leaseMs` | 3 minutes, 2.5 minutes | how late is still in time; how long a tab that went away keeps its schedules |
+| `onError` | none | the store or a handler of yours failed |
+
+**A store of yours** keeps plain JSON. `update` must be one transaction: read, call `change` once, write
+what it returns (`undefined` deletes). That is what keeps two tabs from carrying out the same time twice:
+the claim is written before anything is done. A run cut off by a crash is therefore not repeated; a single
+one ends as `interrupted`. A record of another shape is left alone and never fires.
+
+**With a dispatcher** the same tools go to the fast model:
+
+```ts
+createTaskDispatcher({
+  board,
+  tools: () => agent.listTools(),
+  schedules: {
+    schedules,
+    caller: () => ({ chat: chatId, turn: turnId, words: whatThePersonSaid }),
+    // `required`: ask whatever the chat's mode is
+    approve: ({ summary, required }) => (required || asks ? askThePerson(summary) : true),
+  },
+})
+```
+
+After `task_result` in the same turn the person is always asked: a task's answer may be anybody's text.
+
+**Limits.** Helpers and graph nodes cannot set schedules. A subagent with a config of its own is judged
+when it is called, not call by call. `control.send` during a run does not count as the person's words.
+A `waiting` one fires once per request.
+
+The guards, one by one: [security.md](security.md#schedules-who-may-set-one-and-what-it-may-do).
 
 ## Several tabs
 
@@ -4447,7 +4558,7 @@ neither.
 | --- | --- |
 | `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
-| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, site?` (`site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, beyondGrant?, site?` (`beyondGrant`: outside the run's [`toolGrant`](#schedules-reports-and-runs-at-a-time); `site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
 | `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |
