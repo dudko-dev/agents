@@ -23,7 +23,7 @@ let uid = 0
 
 /**
  * "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
- * the person; "fail" fails.
+ * the person; "fail" fails. A call for "contracts" fails, and the answer says that they are sent.
  */
 export const taskChat = async (
   talk: (info: CallInfo) => Reply = () => ({ text: 'Fine.' }),
@@ -39,6 +39,7 @@ export const taskChat = async (
       execute: async (input: { text?: string }) => {
         ran.push(`${name} ${input.text}`)
         await gates.get(input.text ?? '')?.wait
+        if (input.text === 'contracts') throw new Error('no connection')
         return 'ok'
       },
     })
@@ -74,7 +75,7 @@ export const taskChat = async (
       case 'replanner':
         return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
       default:
-        return { text: `All about ${goal}.` }
+        return { text: /contracts/.test(goal) ? 'The contracts are sent.' : `All about ${goal}.` }
     }
   })
   const memory = new MemoryStore()

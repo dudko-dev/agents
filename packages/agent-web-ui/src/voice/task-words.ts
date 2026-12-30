@@ -1,9 +1,13 @@
-/** What a voice conversation says of its background tasks, and what the transcript keeps of them. */
+/**
+ * What a voice conversation says of its background tasks, and what the transcript keeps of them.
+ * A task's own answer may say "sent" beside a call that failed: its state and what did not work come
+ * first, its answer last and as its own words.
+ */
 
 export interface VoiceTaskNews {
   title: string
   state: 'done' | 'failed'
-  /** The beginning of its answer, in plain words; '' when it has none, or failed. */
+  /** The beginning of its answer, in plain words; '' when it has none, failed or had trouble. */
   answer: string
   /** Not everything in it worked, though it finished. */
   trouble: boolean
@@ -37,7 +41,7 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
       const [{ title, state, answer, trouble }] = tasks
       if (state === 'failed') return `The task "${title}" failed. The details are in the chat.`
       const how = trouble ? 'has finished, but not everything in it worked' : 'is finished'
-      return `The task "${title}" ${how}.${answer ? ` ${answer}` : ''}`
+      return `The task "${title}" ${how}.${trouble ? ' The details are in the chat.' : answer ? ` It answers: ${answer}` : ''}`
     }
     const of = (some: readonly VoiceTaskNews[], end: string) =>
       some.length ? [`${end}: ${quoted(some.map((t) => t.title))}.`] : []
@@ -68,7 +72,11 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
         : state === 'failed'
           ? 'failed'
           : 'stopped'
-    return `Background task "${title}": ${how}.${text ? `\n\n${text}` : ''}`
+    const own =
+      state === 'failed'
+        ? ''
+        : `The task's own words${trouble ? ', which may leave that out' : ''}:\n\n`
+    return `Background task "${title}": ${how}.${text ? `\n\n${own}${text}` : ''}`
   },
   tasksGoOn: (titles) =>
     `Still working in the background: ${quoted(titles)}. A change that needs your approval waits for it on the screen.`,

@@ -290,6 +290,8 @@ interface Talk {
   asking?: string
   /** What was heard last was not said to the agent: it says nothing until somebody speaks again. */
   silent?: boolean
+  /** The chain's model called a function in this turn. */
+  called?: boolean
   heardAt?: number
   newsDue?: boolean
 }
@@ -755,7 +757,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (picked && 'choice' in picked && of.answer().ok) return
     if (!chat.taskHost?.current()) return yield words.notReady
     try {
+      t.called = false
       const said = await talkOf!.reply(text, signal)
+      // Nothing done and nothing said: the model let it pass.
+      if (!said.trim() && !t.called && talk === t) overheard(t, of)
       if (said && !t.silent) yield said
     } catch (err) {
       if (signal.aborted) return
@@ -999,6 +1004,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** A function of a conversation with background tasks, called by either model. */
   const taskCall = async (name: string, args: unknown, signal: AbortSignal) => {
+    if (talk) talk.called = true
     if (name === 'autopilot_off') return autopilotOff()
     if (name === NOT_FOR_ME && talk?.tasks) return overheard(talk, talk.tasks)
     return tasks!.execute(name, args, signal)

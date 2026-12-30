@@ -815,7 +815,8 @@ voice.getSnapshot().tasks
 
 - **The agent is a participant**, not an executor of all it hears. It acts and answers when it is
   spoken to: by `agentName`, by a request plainly for it, or in an exchange that goes on. The model
-  judges that. Words it says were not for it (its function `not_for_me`) get no answer, are not
+  judges that. Words it says were not for it (its function `not_for_me`), or answers with nothing,
+  get no answer, are not
   written into the chat and reach no task. "Stop" needs no name, and any speech, for the agent or
   not, stops an announced change.
 - **What a task is asked** are the person's own words. The model that talks picks which part of
@@ -833,7 +834,10 @@ voice.getSnapshot().tasks
   screen. A question of an MCP server is answered on the screen only.
 - **Stopping** needs words of the person said since the last thing done. The same function stops a
   run the person started by typing.
-- **In the chat** a task that is over leaves one message in the chat it came from, with its answer,
+- **What is told of a task that is over** begins with its state and with what did not work; its own
+  answer comes last, as its own words. With trouble the answer is not said aloud: a task may write
+  "sent" beside a call that failed.
+- **In the chat** such a task leaves one message in the chat it came from, with that and its answer,
   and a line for the agent about what it did: the next run knows of it.
 - **When the conversation ends** tasks go on, and a message names them. Nothing is approved
   without the person then: a change waits as the chat's card, also in another chat, and is refused

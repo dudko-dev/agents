@@ -12,9 +12,11 @@ import type { VoiceTasks, VoiceTasksOptions } from './tasks.js'
 /** What it is shown of the chat. */
 const MESSAGES = 16
 const MESSAGE_CHARS = 1500
+/** What the core writes for a step in which the model said nothing. */
+const WORDLESS = /^(Executed \d+ tool call\(s\)\.|Step produced no output\.)/
 
 export interface TaskTalk {
-  /** What to say to `text`. */
+  /** What to say to `text`; '' when the model said nothing. */
   reply: (text: string, signal: AbortSignal) => Promise<string>
 }
 
@@ -43,7 +45,7 @@ export const createTaskTalk = (deps: {
       ...(toolMode ? { toolMode } : {}),
       ...(thinking === undefined ? {} : { thinking }),
       planning: false,
-      synthesize: 'auto',
+      synthesize: false,
       systemPrompt: tasks.prompt,
       memory: {
         load: async () =>
@@ -88,8 +90,11 @@ export const createTaskTalk = (deps: {
   return {
     async reply(text, signal) {
       const agent = await agentOf()
-      const { final } = await agent.run(`${text}\n\n[The app: ${tasks.addressing()}]`, { signal })
-      return final
+      const { final, trace } = await agent.run(`${text}\n\n[The app: ${tasks.addressing()}]`, {
+        signal,
+      })
+      // The core has a sentence of its own for a run without words ("the changes have been applied").
+      return trace.some(({ summary }) => summary.trim() && !WORDLESS.test(summary)) ? final : ''
     },
   }
 }

@@ -278,7 +278,7 @@ test('the talk and what became of a task are messages of the chat, and in its me
   assert.deepEqual(c.said(), [
     'user: write notes',
     'assistant: I am on it.',
-    'assistant: Background task "Notes": finished.\n\nAll about write notes.',
+    'assistant: Background task "Notes": finished.\n\nThe task\'s own words:\n\nAll about write notes.',
   ])
   await until(() => c.chat.getSnapshot().messages.length === 3, 'the record')
   await h.quiet(400)
@@ -313,7 +313,7 @@ test('news: said once, by itself, several at once in one message', async () => {
   await h.until(() => h.synthesized.length > 1, 'the news of one')
   await h.quiet(4000)
   assert.deepEqual(h.synthesized.slice(1), [
-    'The task "Weather" is finished. All about look weather up.',
+    'The task "Weather" is finished. It answers: All about look weather up.',
   ])
   end(c, h)
 })
@@ -334,6 +334,35 @@ test('guard: a task that ends while the person speaks is told of after them', as
   await h.answers('Yes?')
   await h.until(() => h.synthesized.length > 0, 'the news')
   assert.match(h.synthesized[0], /"Notes" is finished/)
+  end(c, h)
+})
+
+test('guard: a task with a failed call is told of as that first, and its “sent” is not said', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('write contracts')
+  await h.call('c1', 'task_start', { title: 'Contracts', instructions: 'write contracts' })
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length > 0, 'the news')
+  assert.equal(h.task('Contracts')!.trouble, true)
+  assert.match(h.synthesized[0], /"Contracts" has finished, but not everything in it worked/)
+  assert.doesNotMatch(h.synthesized[0], /sent/)
+  assert.equal(
+    c.said().find((m) => m.includes('Background task')),
+    'assistant: Background task "Contracts": finished, but not everything in it worked.\n\n' +
+      "The task's own words, which may leave that out:\n\nThe contracts are sent.",
+  )
+  end(c, h)
+})
+
+test('guard: an empty answer of the live model is silence, and keeps nothing', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('did you call Eve')
+  h.socket().done()
+  await h.quiet(3000)
+  assert.equal(h.live.audio.sounding(), false)
+  assert.deepEqual([h.synthesized, c.said(), await c.remembered()], [[], [], []])
   end(c, h)
 })
 
@@ -1021,6 +1050,38 @@ test('guard: the chain: people who talk to each other get no task and no answer'
   await until(() => c.ran.length === 2, 'the follow-up')
   assert.deepEqual(c.ran, ['fs_write notes', 'look prices'])
   assert.ok(!c.said().includes('user: write notes'))
+  end(c, h)
+})
+
+test('guard: the chain: an empty answer is silence, and keeps nothing', async () => {
+  let asked = 0
+  const c = await taskChat(() => {
+    asked += 1
+    return { text: '' }
+  })
+  const h = chained(c.chat, { tasks: {} })
+  await h.voice.start()
+  await h.say('mail Eve the prices')
+  await until(() => asked > 0, 'the model')
+  await h.tick(3000)
+  assert.deepEqual([h.spoken, c.said(), c.ran], [[], [], []])
+  end(c, h)
+})
+
+test('guard: the chain: a task started without a word is not told of as done', async () => {
+  const c = await taskChat((info) =>
+    info.results.length
+      ? { text: '' }
+      : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: '' } }] },
+  )
+  c.hold('notes')
+  const h = chained(c.chat, { tasks: {} })
+  await h.voice.start()
+  await h.say('write notes')
+  await until(() => c.ran.length > 0, 'the task')
+  await h.tick(3000)
+  assert.deepEqual(h.spoken, [])
+  assert.equal(h.snapshot().tasks[0].state, 'running')
   end(c, h)
 })
 

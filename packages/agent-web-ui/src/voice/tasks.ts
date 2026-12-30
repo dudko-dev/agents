@@ -115,7 +115,7 @@ export const geminiFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiL
 }
 
 /** Beside the dispatcher's own rules for when the agent is spoken to: how it says that it was not. */
-const ADDRESSED = `- What you hear and was not said to you: call not_for_me at once and say nothing at all, whatever it asks for. The app forgets those words, and no task gets them.
+const ADDRESSED = `- What you hear and was not said to you: call not_for_me at once and give an empty answer, whatever it asks for. Say nothing at all: not that it was not for you either. The app forgets those words, and no task gets them.
 - The first words after the conversation was switched on are for you, unless they plainly are not. Your name may be heard a little wrong.
 - "Stop" is always for you, whoever says it.`
 
@@ -392,7 +392,8 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     if (origin) void chat.forgetSession?.(`task-${id}`).catch(() => {})
     news = news.filter((n) => n.id !== id)
     if (state !== 'stopped' && live && !origin?.signal.aborted) {
-      const answer = state === 'done' ? beginning(text) : ''
+      // With trouble its answer is not said: it is in the chat, after what did not work.
+      const answer = state === 'done' && !trouble ? beginning(text) : ''
       news.push({ id, tries: 0, over: { title, state, answer, trouble, message } })
     }
     refresh()
