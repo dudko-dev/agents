@@ -20,15 +20,26 @@
 //!    and the size of what is read AFTER decompression (a small gzip cannot unpack into the
 //!    whole heap).
 //!
+//! Two options the operator switches on. `site_headers`: access set up for one exact host, sent
+//! with a request to it over https, never after a redirect, and hidden in an answer that repeats
+//! it (`site_keys`). `ask`: a public https site off the allow list may be put to a person; this
+//! module says which addresses are a question (`site_to_ask`) - the asking is the tool's.
+//!
 //! What it does not do: it is not a sandbox for what the fetched TEXT says - that is still data
 //! the model reads. A host that is allowed is trusted to be reached.
 
+use crate::tools::site_consent::EgressSite;
+use crate::tools::site_keys::{
+    EgressSiteHeaders, SITE_WRITE_METHODS, SITE_WRITE_UNKNOWN, SiteKeys, SiteMaskStream,
+    SiteMasker, SiteRead, SiteSecret, create_site_masker, resolve_site_keys, site_secrets,
+};
 use futures::future::BoxFuture;
+use regex::Regex;
 use std::collections::HashSet;
 use std::io::Write;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -51,6 +62,12 @@ pub enum EgressErrorCode {
     TooManyRedirects,
     TooLarge,
     Timeout,
+    /// A call that cannot be made as asked (`method`, `body`, `contentType`).
+    BadRequest,
+    /// A site's headers could not be read, or `site_headers` cannot work as configured.
+    SiteHeaders,
+    /// A request with a site's headers failed on the way: nothing the transport said is kept.
+    Network,
 }
 
 impl EgressErrorCode {
@@ -71,6 +88,9 @@ impl EgressErrorCode {
             EgressErrorCode::TooManyRedirects => "too-many-redirects",
             EgressErrorCode::TooLarge => "too-large",
             EgressErrorCode::Timeout => "timeout",
+            EgressErrorCode::BadRequest => "bad-request",
+            EgressErrorCode::SiteHeaders => "site-headers",
+            EgressErrorCode::Network => "network",
         }
     }
 }
@@ -198,6 +218,16 @@ pub struct EgressPolicy {
     pub ca: Vec<String>,
     /// The resolver; default the system's (all addresses).
     pub lookup: Option<EgressLookup>,
+    /// Access set up for a site: headers the library sends to one exact public host, over https
+    /// on port 443, and the model never sees (`siteHeaders`). The host is allowed by it, and
+    /// written to (POST, PUT, PATCH, DELETE) only with `write`.
+    pub site_headers: Vec<EgressSiteHeaders>,
+    /// Put a public https site off `allow` to the person instead of refusing it (`ask`): the
+    /// question is `ToolApprovalRequest::site`. Only with a non-empty `allow`.
+    pub ask: bool,
+    /// Told the host of a site a person answered "Always" for (`onAllowHost`). It is allowed for
+    /// the life of the agent's tool; keeping it longer is the app's.
+    pub on_allow_host: Option<Arc<dyn Fn(&str) + Send + Sync>>,
 }
 
 impl std::fmt::Debug for EgressPolicy {
@@ -214,6 +244,9 @@ impl std::fmt::Debug for EgressPolicy {
             .field("timeout_ms", &self.timeout_ms)
             .field("ca", &self.ca.len())
             .field("lookup", &self.lookup.is_some())
+            .field("site_headers", &self.site_headers)
+            .field("ask", &self.ask)
+            .field("on_allow_host", &self.on_allow_host.is_some())
             .finish()
     }
 }
@@ -232,6 +265,11 @@ pub struct ResolvedEgressPolicy {
     pub timeout_ms: u64,
     pub ca: Vec<String>,
     pub lookup: EgressLookup,
+    /// `ask` with a non-empty `allow`.
+    pub ask: bool,
+    pub(crate) sites: Vec<SiteKeys>,
+    /// Why the policy cannot work as configured: every request is refused with it.
+    pub(crate) invalid: Option<String>,
 }
 
 impl std::fmt::Debug for ResolvedEgressPolicy {
@@ -246,6 +284,11 @@ impl std::fmt::Debug for ResolvedEgressPolicy {
             .field("max_redirects", &self.max_redirects)
             .field("max_response_bytes", &self.max_response_bytes)
             .field("timeout_ms", &self.timeout_ms)
+            .field("ask", &self.ask)
+            .field(
+                "sites",
+                &self.sites.iter().map(|s| &s.host).collect::<Vec<_>>(),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -296,13 +339,29 @@ pub fn resolve_egress_policy(policy: &EgressPolicy) -> ResolvedEgressPolicy {
     } else {
         policy.methods.clone()
     };
+    let allow: Vec<String> = policy
+        .allow
+        .iter()
+        .map(|p| normalize_pattern(p))
+        .filter(|p| !p.is_empty())
+        .collect();
+    let (sites, invalid) = match resolve_site_keys(&policy.site_headers) {
+        Ok(sites) if !sites.is_empty()
+            && !(protocols.contains(&EgressProtocol::Https) && ports.contains(&443)) =>
+        {
+            (
+                vec![],
+                Some("egress.siteHeaders needs https on port 443, which the `protocols` or `ports` of the policy leave out".to_string()),
+            )
+        }
+        Ok(sites) => (sites, None),
+        Err(why) => (vec![], Some(why)),
+    };
     ResolvedEgressPolicy {
-        allow: policy
-            .allow
-            .iter()
-            .map(|p| normalize_pattern(p))
-            .filter(|p| !p.is_empty())
-            .collect(),
+        ask: policy.ask && !allow.is_empty(),
+        sites,
+        invalid,
+        allow,
         deny: policy
             .deny
             .iter()
@@ -322,6 +381,24 @@ pub fn resolve_egress_policy(policy: &EgressPolicy) -> ResolvedEgressPolicy {
         ca: policy.ca.clone(),
         lookup: policy.lookup.clone().unwrap_or_else(system_lookup),
     }
+}
+
+/// Fails when the policy cannot work as configured (`site_headers`): what the cores' resolving
+/// throws.
+pub(crate) fn check_egress_policy(policy: &EgressPolicy) -> Result<(), String> {
+    resolve_egress_policy(policy).invalid.map_or(Ok(()), Err)
+}
+
+/// The site whose headers a request to `url` carries: https, port 443, that very host.
+pub(crate) fn site_keys_of<'a>(
+    url: &Url,
+    policy: &'a ResolvedEgressPolicy,
+) -> Option<&'a SiteKeys> {
+    if url.scheme() != "https" || url.port().is_some() {
+        return None;
+    }
+    let host = normalize_host(url.host_str()?);
+    policy.sites.iter().find(|s| s.host == host)
 }
 
 // ── addresses ────────────────────────────────────────────────────────────────
@@ -629,7 +706,15 @@ pub fn check_egress_url(
     policy: &ResolvedEgressPolicy,
     method: &str,
 ) -> Result<(), EgressError> {
-    if !policy.methods.contains(&method.to_uppercase()) {
+    // A site set up with headers is allowed by that, and is written to only when it says so,
+    // whatever `methods` holds.
+    let site = site_keys_of(url, policy);
+    let asked = method.to_uppercase();
+    let permitted = match site {
+        Some(site) if SITE_WRITE_METHODS.contains(&asked.as_str()) => site.write,
+        _ => policy.methods.contains(&asked),
+    };
+    if !permitted {
         return Err(denied(
             EgressErrorCode::BadMethod,
             format!("egress denied: method {method} is not allowed"),
@@ -691,7 +776,10 @@ pub fn check_egress_url(
             ));
         }
     }
-    if !policy.allow.is_empty() && !policy.allow.iter().any(|p| host_matches(&host, p)) {
+    if site.is_none()
+        && !policy.allow.is_empty()
+        && !policy.allow.iter().any(|p| host_matches(&host, p))
+    {
         return Err(denied(
             EgressErrorCode::NotAllowedHost,
             format!("egress denied: {host} is not on the allow list"),
@@ -707,6 +795,64 @@ pub fn check_egress_url(
         ));
     }
     Ok(())
+}
+
+// A name of plain letters, digits, hyphens, underscores and dots, with at least one dot: what a
+// person can read and judge.
+static PLAIN_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9_-]+(\.[a-z0-9_-]+)+$").unwrap());
+// Names of hosts inside a network, whatever they resolve to.
+static INTERNAL_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\.(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$").unwrap()
+});
+// The longest name DNS carries.
+const NAME_MAX_CHARS: usize = 253;
+
+/// The question `ask` puts for `input`, or `None` when there is none: a host that is allowed
+/// already, or an address that is refused whatever a person says - not https, credentials in it,
+/// a port or method the policy does not permit, a denied host, a private, loopback, link-local or
+/// metadata address or an internal name (also where private networks are allowed). Nothing is
+/// looked up before the yes: a name that turns out to resolve to a non-public address is refused
+/// at the connection.
+pub(crate) fn site_to_ask(input: &str, policy: &ResolvedEgressPolicy) -> Option<EgressSite> {
+    if !policy.ask {
+        return None;
+    }
+    let mut url = Url::parse(input).ok()?;
+    let host = normalize_host(url.host_str().unwrap_or(""));
+    if url.scheme() != "https" || policy.allow.iter().any(|p| host_matches(&host, p)) {
+        return None;
+    }
+    // A site with access set up is never a question: the configuration has answered it.
+    if policy.sites.iter().any(|s| s.host == host) {
+        return None;
+    }
+    let strict = ResolvedEgressPolicy {
+        allow: vec![],
+        allow_private_network: false,
+        ..policy.clone()
+    };
+    check_egress_url(&url, &strict, "GET").ok()?;
+    if parse_ip(&host).is_none()
+        && (host.len() > NAME_MAX_CHARS
+            || !PLAIN_NAME.is_match(&host)
+            || INTERNAL_NAME.is_match(&host))
+    {
+        return None;
+    }
+    url.set_fragment(None);
+    Some(EgressSite {
+        host,
+        url: url.to_string(),
+    })
+}
+
+/// With `ask`: a redirect that stopped at a host off the allow list - where it led, and how many
+/// hops it took to get there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OffList {
+    pub(crate) url: String,
+    pub(crate) hops: u32,
 }
 
 /// A redirect may move between hosts (each hop is checked again) but never from https to http.
@@ -732,6 +878,12 @@ enum Judged {
     Failed(String),
 }
 
+// The tests' way to a TLS server on loopback: a site is a public name on port 443, so what the
+// lookup says is judged as ever, and then the connection of that name goes here instead.
+#[cfg(test)]
+pub(crate) static TEST_DIAL: LazyLock<Mutex<std::collections::HashMap<String, SocketAddr>>> =
+    LazyLock::new(Mutex::default);
+
 // The lookup and the judgement of every address it gave.
 async fn judge_name(policy: &ResolvedEgressPolicy, host: &str) -> Result<Vec<SocketAddr>, Judged> {
     let found = (policy.lookup)(host.to_string())
@@ -746,6 +898,10 @@ async fn judge_name(policy: &ResolvedEgressPolicy, host: &str) -> Result<Vec<Soc
     // Fail closed: one bad address condemns the name.
     for a in &found {
         assert_address(&a.address, policy, host).map_err(Judged::Refused)?;
+    }
+    #[cfg(test)]
+    if let Some(dial) = TEST_DIAL.lock().unwrap().get(host) {
+        return Ok(vec![*dial]);
     }
     // Every address passed `parse_ip`, so each is an `IpAddr` too.
     Ok(found
@@ -914,6 +1070,17 @@ pub struct SafeResponse {
     deadline: Instant,
     timeout_ms: u64,
     cancel: Option<CancellationToken>,
+    /// Set on an answer to a request that carried a site's headers.
+    masked: Option<Box<Masked>>,
+}
+
+// Whatever repeats a value of the site's keys is hidden before anyone reads it.
+struct Masked {
+    masker: Option<SiteMasker>,
+    stream: Option<SiteMaskStream>,
+    content_type: String,
+    /// What ends the error of a write whose answer is lost.
+    unsure: &'static str,
 }
 
 impl std::fmt::Debug for SafeResponse {
@@ -956,6 +1123,7 @@ impl SafeResponse {
             deadline: Instant::now() + Duration::from_secs(24 * 3600),
             timeout_ms: 0,
             cancel: None,
+            masked: None,
         }
     }
 
@@ -999,6 +1167,35 @@ impl SafeResponse {
         std::mem::take(&mut self.sink.0.lock().unwrap().out)
     }
 
+    /// Of a masked answer, for `web_fetch` alone: the masker, for what it derives from the
+    /// answer, and the type as the server said it - what the answer is does not depend on what
+    /// was hidden in it.
+    pub(crate) fn masked_answer(&self) -> Option<(Option<SiteMasker>, String)> {
+        self.masked
+            .as_ref()
+            .map(|m| (m.masker.clone(), m.content_type.clone()))
+    }
+
+    // A body that breaks off says nothing the transport said.
+    fn failure(&self, e: FetchError) -> FetchError {
+        let Some(masked) = &self.masked else { return e };
+        let unsure = masked.unsure;
+        let (code, message) = match e {
+            FetchError::Aborted => return FetchError::Aborted,
+            FetchError::Egress(e) if e.code == EgressErrorCode::Timeout => {
+                (e.code, format!("{}{unsure}", e.message))
+            }
+            FetchError::Egress(e) if e.code == EgressErrorCode::TooLarge => {
+                (e.code, format!("{}{unsure}", e.message))
+            }
+            _ => (
+                EgressErrorCode::Network,
+                format!("egress failed: the answer broke off{unsure}"),
+            ),
+        };
+        FetchError::Egress(denied(code, message))
+    }
+
     fn decode_error(&self, e: std::io::Error) -> FetchError {
         if self.sink.0.lock().unwrap().over {
             FetchError::Egress(denied(
@@ -1015,6 +1212,31 @@ impl SafeResponse {
 
     /// The next piece of the decoded body; `None` at its end.
     pub async fn chunk(&mut self) -> Result<Option<Vec<u8>>, FetchError> {
+        loop {
+            let settled = match self.decoded_chunk().await {
+                Ok(settled) => settled,
+                Err(e) => return Err(self.failure(e)),
+            };
+            let Some(stream) = self.masked.as_mut().and_then(|m| m.stream.as_mut()) else {
+                return Ok(settled);
+            };
+            let out = match &settled {
+                Some(bytes) => stream.push(bytes),
+                None => stream.end(),
+            };
+            if settled.is_none() {
+                self.masked.as_mut().unwrap().stream = None;
+            }
+            if !out.is_empty() {
+                return Ok(Some(out));
+            }
+            if settled.is_none() {
+                return Ok(None);
+            }
+        }
+    }
+
+    async fn decoded_chunk(&mut self) -> Result<Option<Vec<u8>>, FetchError> {
         loop {
             if self.finished {
                 return Ok(None);
@@ -1083,6 +1305,10 @@ impl SafeResponse {
     pub fn close(&mut self) {
         self.inner = None;
         self.finished = true;
+        // What is held back may be the start of a value: it is never given out after a stop.
+        if let Some(masked) = &mut self.masked {
+            masked.stream = None;
+        }
     }
 }
 
@@ -1161,7 +1387,32 @@ impl SafeFetch {
 
     /// Fetch `input` under the policy.
     pub async fn fetch(&self, input: &str, init: FetchInit) -> Result<SafeResponse, FetchError> {
+        self.fetch_hop(input, init).await.map_err(|(e, _)| e)
+    }
+
+    /// [`SafeFetch::fetch`], saying with `ask` where a redirect off the allow list stopped.
+    pub(crate) async fn fetch_hop(
+        &self,
+        input: &str,
+        init: FetchInit,
+    ) -> Result<SafeResponse, (FetchError, Option<OffList>)> {
+        let mut off = None;
+        match self.run(input, init, &mut off).await {
+            Ok(res) => Ok(res),
+            Err(e) => Err((e, off)),
+        }
+    }
+
+    async fn run(
+        &self,
+        input: &str,
+        init: FetchInit,
+        off: &mut Option<OffList>,
+    ) -> Result<SafeResponse, FetchError> {
         let p = self.policy.clone();
+        if let Some(why) = &p.invalid {
+            return Err(denied(EgressErrorCode::SiteHeaders, why.clone()).into());
+        }
         let mut url = Url::parse(input).map_err(|_| {
             let shown: String = input.chars().take(80).collect();
             denied(
@@ -1182,8 +1433,64 @@ impl SafeFetch {
         let client = self.client(&refusal)?;
         let mut hop: u32 = 0;
         loop {
-            check_egress_url(&url, &p, &method)?;
-            let res = self
+            if let Err(e) = check_egress_url(&url, &p, &method) {
+                if p.ask && hop > 0 && e.code == EgressErrorCode::NotAllowedHost {
+                    *off = Some(OffList {
+                        url: url.to_string(),
+                        hops: hop,
+                    });
+                }
+                return Err(e.into());
+            }
+            // The site whose headers this request carries: that of the address asked for, never
+            // of one a redirect led to. They are read after every check of the address, for this
+            // one request; what the name resolves to is judged by the lookup, before a byte of
+            // them is written.
+            let site = (hop == 0).then(|| site_keys_of(&url, &p)).flatten();
+            let mut secrets = vec![];
+            // A write whose answer is lost may have been made: the error says so.
+            let mut unsure = "";
+            if let Some(site) = site {
+                if SITE_WRITE_METHODS.contains(&method.as_str()) {
+                    unsure = SITE_WRITE_UNKNOWN;
+                }
+                let list = tokio::select! {
+                    biased;
+                    list = site.read(cancel.as_ref()) => list,
+                    _ = tokio::time::sleep_until(deadline) => {
+                        return Err(denied(
+                            EgressErrorCode::Timeout,
+                            format!(
+                                "egress failed: the access headers set up for {} were not ready within {} ms",
+                                site.host, p.timeout_ms
+                            ),
+                        )
+                        .into());
+                    }
+                };
+                let list = match list {
+                    Ok(list) => list,
+                    Err(SiteRead::Aborted) => return Err(FetchError::Aborted),
+                    Err(SiteRead::Unreadable(why)) => {
+                        return Err(denied(
+                            EgressErrorCode::SiteHeaders,
+                            format!("egress failed: {why}"),
+                        )
+                        .into());
+                    }
+                };
+                for (name, value) in &list {
+                    let name = name.to_lowercase();
+                    headers.retain(|(k, _)| *k != name);
+                    headers.push((name, value.clone()));
+                }
+                // Said for every method: without it a DELETE's body has no end the server can see.
+                if let Some(body) = &body {
+                    headers.push(("content-length".into(), body.len().to_string()));
+                }
+                secrets = site_secrets(&list);
+            }
+            let sent = self
                 .send_once(
                     &client,
                     &url,
@@ -1194,8 +1501,58 @@ impl SafeFetch {
                     cancel.as_ref(),
                     &refusal,
                 )
-                .await?;
+                .await;
+            let res = match sent {
+                Ok(res) => res,
+                Err(FetchError::Egress(e)) if e.code == EgressErrorCode::Timeout => {
+                    return Err(denied(e.code, format!("{}{unsure}", e.message)).into());
+                }
+                // With a site's headers in the request, nothing the transport says comes back.
+                Err(FetchError::Transport(_)) if site.is_some() => {
+                    return Err(denied(
+                        EgressErrorCode::Network,
+                        format!("egress failed: the request did not complete{unsure}"),
+                    )
+                    .into());
+                }
+                Err(e) => return Err(e),
+            };
             let status = res.status().as_u16();
+            if let Some(site) = site {
+                if (300..400).contains(&status) && status != 304 {
+                    return Err(denied(
+                        EgressErrorCode::BadRedirect,
+                        format!(
+                            "egress denied: {} redirected, and a request that carries a site's access headers is never followed - use the final URL directly{unsure}",
+                            site.host
+                        ),
+                    )
+                    .into());
+                }
+                let encoding = res
+                    .headers()
+                    .get_all(reqwest::header::CONTENT_ENCODING)
+                    .iter()
+                    .map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if !READABLE_ENCODINGS.contains(&encoding.as_str()) {
+                    return Err(denied(
+                        EgressErrorCode::Network,
+                        format!(
+                            "egress failed: the answer is encoded in a way that cannot be searched for the site's keys{unsure}"
+                        ),
+                    )
+                    .into());
+                }
+                return match to_response(res, &method, &url, &p, deadline, cancel) {
+                    Ok(res) => Ok(masked(res, &secrets, unsure)),
+                    Err(FetchError::Egress(e)) => {
+                        Err(denied(e.code, format!("{}{unsure}", e.message)).into())
+                    }
+                    Err(e) => Err(e),
+                };
+            }
             let location = res
                 .headers()
                 .get(reqwest::header::LOCATION)
@@ -1287,6 +1644,43 @@ impl SafeFetch {
     }
 }
 
+// What `Decoder::of` can undo. An answer encoded any other way cannot be searched for a value.
+const READABLE_ENCODINGS: [&str; 6] = ["", "identity", "gzip", "x-gzip", "deflate", "br"];
+
+// An answer to a request that carried a site's headers. Whatever repeats a value is hidden before
+// anyone reads it - body and headers - and a body that breaks off says nothing the transport
+// said. The status text is the code's standard phrase (`to_response`), never the server's words.
+fn masked(mut res: SafeResponse, secrets: &[SiteSecret], unsure: &'static str) -> SafeResponse {
+    let masker = create_site_masker(secrets);
+    let hide = |value: &str| {
+        masker
+            .as_ref()
+            .map_or_else(|| value.to_string(), |m| m.text(value))
+    };
+    let content_type = res.header("content-type").unwrap_or_default();
+    // A header's name comes lower-cased: one that spells a value is left out.
+    let spells = |name: &str| {
+        secrets.iter().any(|s| {
+            let low = s.bytes.to_ascii_lowercase();
+            name.as_bytes().windows(low.len()).any(|w| w == low)
+        })
+    };
+    res.headers = res
+        .headers
+        .iter()
+        .filter(|(name, _)| !spells(name))
+        .map(|(name, value)| (name.clone(), hide(value)))
+        .collect();
+    let stream = masker.as_ref().map(SiteMasker::stream);
+    res.masked = Some(Box::new(Masked {
+        stream,
+        masker,
+        content_type,
+        unsure,
+    }));
+    res
+}
+
 fn to_response(
     res: reqwest::Response,
     method: &str,
@@ -1350,5 +1744,6 @@ fn to_response(
         deadline,
         timeout_ms: policy.timeout_ms,
         cancel,
+        masked: None,
     })
 }

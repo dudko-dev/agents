@@ -25,6 +25,24 @@
   gets `thinking` on with an effort of `low`, `high` or `max`, or `thinking` off for `none`.
   `none` reaches an `openai-compatible` endpoint as `reasoning_effort: "none"` (it was left out),
   so one that honours it stops thinking. New: `providers::reasoning::resolve_deepseek_reasoning`.
+- **A site off the allow list can be put to the person** (`EgressPolicy.ask`, off by default):
+  `ToolApprovalRequest.site` and `tool.approval-requested` carry `{ host, url }`; a yes is for that
+  call and address, "Always" for that host for the agent's life (`on_allow_host` is told), a no is
+  kept for the run. A redirect to another host off the list is asked about the same way; private,
+  internal and otherwise refused addresses are never asked about (README, "Asking about a site, and
+  a site's own headers").
+- **A site's own headers** (`EgressPolicy.site_headers`, off by default): headers that `web_fetch`
+  adds to its requests to one exact host over https and the model never sees. An echoed value is
+  masked and no redirect is followed; `write: true` permits POST, PUT, PATCH and DELETE to that
+  host, asked as a write (`ToolApprovalRequest.site_write`, header names only). A write that a
+  lent `web_fetch` makes for a subagent is put to the calling run's approval too. Where `web_fetch`
+  can write to no site, a call with another method or a body is refused with nothing sent and
+  nobody asked, with or without `site_headers`.
+- For code that builds or matches these public types field by field: `EgressPolicy` gains
+  `site_headers`, `ask` and `on_allow_host`, `ResolvedEgressPolicy` gains `ask` and private fields
+  (it cannot be built outside the crate), `ToolApprovalRequest` and
+  `AgentEvent::ToolApprovalRequested` gain `site` and `site_write` (boxed in the event), and
+  `EgressErrorCode` gains `BadRequest`, `SiteHeaders` and `Network`.
 - A message can reach the graph's nodes at work: `OrchestratorConfig.steer_nodes: Some(true)` (off
   by default) lets the running nodes of the Orchestrator mode read `RunControl::send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
