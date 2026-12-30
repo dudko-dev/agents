@@ -224,6 +224,68 @@ void main() {
     _servers.clear();
   });
 
+  test(
+    'a site the person refused is no failed lookup of a task, one nobody answered for is',
+    () async {
+      Future<List<Object?>> told(List<List<String>> rounds, Answer answer, {int? timeoutMs}) async {
+        final s = await setup(rounds: rounds, answer: answer, timeoutMs: timeoutMs);
+        final board = createTaskBoard(agent: () => s.agent);
+        final dispatcher = createTaskDispatcher(board: board, tools: s.agent.listTools);
+        final started = await dispatcher.execute('task_start', {
+          'title': 'Read',
+          'instructions': 'Read.',
+        });
+        final id = started['id']! as String;
+        await board.wait(id);
+        final task = (await dispatcher.execute('task_status', {'id': id}))['task']! as Map;
+        final reads = (task['calls'] as Map)['reads'] as Map;
+        return [task['trouble'], reads['refused'], reads['failed']];
+      }
+
+      const a = 'https://a.example/1';
+      expect(
+        await told([
+          [a],
+        ], no),
+        [null, 1, 0],
+      );
+      // Another address of the site, at once and later: refused with it, without a question.
+      expect(
+        await told([
+          [a, 'https://a.example/2'],
+          ['https://a.example/3'],
+        ], no),
+        [null, 3, 0],
+      );
+      // What the policy refuses by itself is not the person's.
+      expect(
+        await told([
+          [a],
+          ['http://b.example/'],
+        ], no),
+        [
+          ['failed-lookups'],
+          1,
+          1,
+        ],
+      );
+      expect(
+        await told(
+          [
+            [a],
+          ],
+          (_, _, _) => Completer<ToolApprovalDecision>().future,
+          timeoutMs: 50,
+        ),
+        [
+          ['failed-lookups'],
+          null,
+          1,
+        ],
+      );
+    },
+  );
+
   group('off unless asked for', () {
     test('guard: without `ask` an unlisted host is refused as ever and nobody is asked', () async {
       final (s, calls) = await read(

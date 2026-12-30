@@ -579,6 +579,59 @@ void main() {
     }
     // Arguments that are not known are other arguments.
     expect((await after(null, [null]))['trouble'], ['failed-calls']);
+    // What JSON cannot show is not known either.
+    for (final (a, b) in <(Object, Object)>[
+      ({'bob'}, {'ann'}),
+      (RegExp('bob'), RegExp('ann')),
+      (() => 'bob', () => 'ann'),
+      (double.nan, double.nan),
+      (double.infinity, double.infinity),
+      ({RegExp('bob'): 1}, {RegExp('bob'): 1}),
+    ]) {
+      final task = await after(
+        {
+          'to': [a],
+        },
+        [
+          {
+            'to': [b],
+          },
+        ],
+      );
+      expect(task['trouble'], ['failed-calls'], reason: '$a');
+    }
+  });
+
+  test('digest: an answer is of the call with its id and its name', () async {
+    final s = _SetUp();
+    const made = {
+      'type': 'step.tool-call',
+      'step': _step,
+      'name': 'mail',
+      'input': {'to': 'x'},
+    };
+    const found = {
+      'type': 'step.tool-result',
+      'step': _step,
+      'name': 'look',
+      'output': 'x',
+      'ok': true,
+    };
+    final task = await s.played(
+      (run) => run
+        ..json({...made, 'callId': 'x'})
+        ..json({...found, 'callId': 'x'}),
+    );
+    expect(task['trouble'], ['unanswered-calls']);
+    // Also of a call the board no longer lists.
+    final next = await s.start();
+    for (var i = 0; i < 201; i += 1) {
+      s.runs[1].json({...made, 'callId': 'm$i'});
+    }
+    s.runs[1].json({...found, 'callId': 'm0'});
+    expect(s.board.get(next)!.progress.dropped, (succeeded: 0, failed: 0, unanswered: 1));
+    s.runs[1].json({...found, 'name': 'mail', 'callId': 'm0'});
+    expect(s.board.get(next)!.progress.dropped, (succeeded: 1, failed: 0, unanswered: 0));
   });
 
   test('digest: a lookup is made good by any later one of the tool', () async {
@@ -868,6 +921,45 @@ void main() {
     // The words alone, without the gate's event, are an error like any other.
     final words = await s.played((run) => run.use('mail', false, {'output': denied}));
     expect(words['trouble'], ['failed-calls']);
+  });
+
+  test("digest: a site the person kept out is theirs, by the gate's own event", () async {
+    final s = _SetUp(
+      catalog: const [
+        ToolCatalogEntry(name: 'web_fetch', readOnly: true),
+        ToolCatalogEntry(name: 'wiki', readOnly: true),
+      ],
+    );
+    const input = {'url': 'https://a.example/1'};
+    const site = {
+      'site': {'host': 'a.example', 'url': 'https://a.example/1'},
+    };
+    const again = 'egress denied: the person already declined a.example in this run.';
+    Future<_Json> read(bool automatic, String name, String output, [_Json asked = site]) =>
+        s.played(
+          (run) => run
+            ..json({..._ask('s', 'web_fetch'), 'input': input, ...asked})
+            ..json({
+              'type': 'tool.approval-resolved',
+              'id': 's',
+              'name': 'web_fetch',
+              'approved': false,
+              'automatic': automatic,
+            })
+            ..use(name, false, {'input': input, 'output': output}),
+        );
+    final theirs = await read(false, 'web_fetch', again);
+    expect(theirs['trouble'], isNull);
+    expect(theirs['summary'], '| Finished. The person refused 1 call (web_fetch).');
+    // Nobody said no; another tool's words; another failure; another question than a site's.
+    for (final task in [
+      await read(true, 'web_fetch', again),
+      await read(false, 'wiki', again),
+      await read(false, 'web_fetch', 'The page said: $again'),
+      await read(false, 'web_fetch', again, const {}),
+    ]) {
+      expect(task['trouble'], ['failed-lookups']);
+    }
   });
 
   test('digest: a refusal is of its own call, not of a later one', () async {

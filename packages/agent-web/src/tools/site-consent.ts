@@ -37,7 +37,8 @@ export const siteConsentOf = (tool: unknown): SiteConsent | undefined => {
 }
 
 /** What was answered for one call, handed to its `execute` as `options.egressSite`. */
-export type SiteVerdict = { granted: EgressSite } | { refused: string }
+/** `declined`: a person said no, now or earlier in the run. */
+export type SiteVerdict = { granted: EgressSite } | { refused: string; declined?: true }
 
 /** How an open question ended. */
 type SiteAnswer =
@@ -109,11 +110,15 @@ export const settleSite = async (opts: {
     const site = consent.question(input)
     if (!site) return { asked: false }
     const { host } = site
-    const refuse = (refused: string, asked: boolean) => ({ verdict: { refused }, asked })
+    const refuse = (refused: string, asked: boolean, declined?: true) => ({
+      verdict: { refused, ...(declined ? { declined } : {}) },
+      asked,
+    })
     if (run.refused.has(host)) {
       return refuse(
         `egress denied: the person already declined ${host} in this run. Do not retry it. ${CARRY_ON}`,
         false,
+        true,
       )
     }
     // One question per site at a time: the calls of the same address share its answer, a call of
@@ -156,6 +161,7 @@ export const settleSite = async (opts: {
         answer = { by: 'no' }
         return refuse(
           `egress denied: the person declined ${host}${why}. Do not retry this address in this run. ${CARRY_ON}`,
+          true,
           true,
         )
       }

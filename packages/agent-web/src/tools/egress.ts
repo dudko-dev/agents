@@ -45,6 +45,8 @@ export type EgressErrorCode =
 // Thrown for every refusal, with a message the model can read and act on.
 export class EgressError extends Error {
   readonly code: EgressErrorCode
+  /** A person said no to the site (`IEgressPolicy.ask`), now or earlier in the run. */
+  declined?: true
   constructor(code: EgressErrorCode, message: string) {
     super(message)
     this.name = 'EgressError'
@@ -55,6 +57,15 @@ export class EgressError extends Error {
     return this.message
   }
 }
+
+/**
+ * Internal: `web_fetch` failed with this because a person said no to the site. The prompted tool mode
+ * has the error's text only.
+ */
+export const isDeclinedSite = (output: unknown): boolean =>
+  typeof output === 'string'
+    ? /^egress denied: the person (already )?declined /.test(output)
+    : output instanceof EgressError && output.declined === true
 
 export interface IEgressPolicy {
   /** Hosts the agent may reach; empty/absent = any host that passes the other checks. "example.com" (that host only), "*.example.com" (its subdomains, not the apex), an IP or a CIDR for IP-literal URLs. */
@@ -808,7 +819,9 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
     const site = asking ? siteToAsk(input, policy) : undefined
     if (!site) return [doFetch, input]
     if (verdict && 'refused' in verdict) {
-      throw new EgressError('not-allowed-host', verdict.refused)
+      const error = new EgressError('not-allowed-host', verdict.refused)
+      if (verdict.declined) error.declined = true
+      throw error
     }
     if (allowed.has(site.host) || verdict?.granted.url === site.url) {
       return [fetchSite(site.host), site.url]
