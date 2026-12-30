@@ -907,6 +907,24 @@ void main() {
       s.session.stop();
     }
   });
+  test('guard: what fails to open is told, not what fails to close after it', () async {
+    final mic = FakeMic()
+      ..refuse = StateError('no microphone')
+      ..failStop = StateError('no detector');
+    final sound = FakeSound();
+    final transport = ChainedTransport(
+      inputs: [mic.input],
+      transcribe: (recorded, {required lang, required signal}) async => '',
+      respondTo: (text, {required source, required signal}) => const Stream.empty(),
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: sound.create,
+    );
+    final failed = <Object>[];
+    final session = VoiceSession(transport: transport);
+    addTearDown(session.dispose);
+    await session.start().catchError((Object e) => failed.add(e));
+    expect('${session.value.error ?? failed.firstOrNull}', contains('no microphone'));
+  });
 }
 
 class _NotingDetector extends VoiceActivityDetector {

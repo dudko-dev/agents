@@ -290,6 +290,7 @@ void main() {
     );
     await until(() => chat.value.isReady, 'the agent');
     final run = chat.run('the secret of the first');
+    expect(chat.send('and this too'), isTrue);
     chat.loadChat('other', messages: const []);
     expect(await run, isNull);
     await _turns();
@@ -297,7 +298,7 @@ void main() {
       expect(await memory.load(session), isEmpty, reason: session);
     }
     chat.loadChat('first', messages: const []);
-    expect(chat.value.undelivered, ['the secret of the first']);
+    expect(chat.value.undelivered, ['the secret of the first', 'and this too']);
     // With the chat closed meanwhile, nothing begins.
     final last = chat.run('never');
     chat.dispose();
@@ -336,6 +337,16 @@ void main() {
     await until(() => chat.value.isReady, 'the agent');
     expect(await chat.decide(_question, timeoutMs: 50), isNull);
   }, timeout: const Timeout(Duration(seconds: 10)));
+
+  test('guard: decide is charged to the chat shown, also after another was opened', () async {
+    final c = await TestChat.open(answer: (_) => 'not');
+    c.chat.judge = null;
+    final agent = c.chat.agent!;
+    c.chat.loadChat('another', messages: const []);
+    expect(await c.chat.decide(_question), 'not');
+    expect(agent.sessionUsage('another').totalTokens, greaterThan(0));
+    expect(agent.sessionUsage(c.sessionId).totalTokens, 0);
+  });
 }
 
 /// A model that says nothing until it is stopped.

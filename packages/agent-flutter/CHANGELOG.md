@@ -18,7 +18,8 @@
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
   `RunOptions.toolApprovalMode` and `agent.decide`.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
-  still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too.
+  still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
+  works once the server has given the chat a session.
 - `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while
   it records.
 - `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a

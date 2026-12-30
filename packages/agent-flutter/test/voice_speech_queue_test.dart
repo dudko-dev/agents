@@ -1,4 +1,6 @@
 // The queue of what the agent says: agent-web-ui's `tests/voice-speech-queue.test.ts`, case by case.
+import 'dart:async';
+
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -255,5 +257,22 @@ void main() {
     sound.refuse = StateError('the player is gone');
     final queue = queueOf()..unlock();
     expect(queue.dispose, returnsNormally);
+  });
+
+  test('guard: a voice that cannot be stopped still ends, and what waits is dropped', () async {
+    final done = Completer<void>();
+    final queue = queueOf(
+      speak: (text, {required onState, lang}) {
+        onState(ReadAloudState.playing);
+        return _Playback(done.future, () => throw StateError('no voice'));
+      },
+    );
+    final first = queue.enqueue('One.');
+    final second = queue.enqueue('Two.');
+    await settled();
+    expect(queue.interrupt, returnsNormally);
+    expect([first.status.name, second.status.name], ['cut', 'dropped']);
+    expect(queue.speaking, isFalse);
+    done.complete();
   });
 }

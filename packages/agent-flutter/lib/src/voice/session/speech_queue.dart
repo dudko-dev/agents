@@ -337,6 +337,10 @@ class SpeechQueue {
     _playback = null;
     _player = null;
     item.settle(SpeechItemStatus.cut, _heardOf(item.text, part));
-    playback?.stop();
+    try {
+      playback?.stop();
+    } catch (_) {
+      // A host's voice that cannot be stopped: what waits is dropped all the same.
+    }
   }
 }

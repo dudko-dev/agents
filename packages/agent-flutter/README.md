@@ -666,7 +666,7 @@ final voice = VoiceChat(
     createPlayer: MyPlayer.new,
   ),
   // or VoiceChatGeminiLive(credentials: ..., lang: 'en-US', createAudio: MyAudio.new)
-  listenFor: VoiceListenFor.everything, // the chain needs it for now, see below
+  // listenFor: VoiceListenFor.everything, // only for the chain with an agent on a server, see below
   approvals: VoiceApprovalOptions(read: classify),
 );
 

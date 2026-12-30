@@ -405,8 +405,11 @@ class LocalAgentController extends AgentController {
       if (resumeFromRunId == null) {
         final got = pageContextFor(context);
         pageCtx = got is Future ? await got : got;
-        // Another chat, or none, meanwhile: the goal goes back to its own.
-        if (disposed || view != _view) return null;
+        // Another chat, or none, meanwhile: the goal goes back to its own, and what [send] took since.
+        if (disposed || view != _view) {
+          left = control.pending();
+          return null;
+        }
       }
       final result = await current.run(
         goal,
