@@ -226,7 +226,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `mode`, `planning`, `reason`, `by`, `usage`, `events`).
 - **One closed question, outside a run**: `agent.decide(ClosedQuestion(question:, options:, context:),
   signal:, timeoutMs:, sessionId:, onEvent:)` answers one of the options' ids, or null when there is
-  no clear answer; it never throws. For a host that has to judge something before it acts (were
+  no clear answer, the call failed, was stopped or ran out of time (`timeoutMs`, by default
+  `chatTimeoutMs`; 0 = no limit); it never throws. For a host that has to judge something before it acts (were
   these words meant for the assistant?). The decision model first, else the light tier or the
   planner's model. `context` is data: say what is quoted in it, never put it into `question`.
   Nothing is read from or written to memory; the cost is in `usage` / `sessionUsage` (event `usage`,

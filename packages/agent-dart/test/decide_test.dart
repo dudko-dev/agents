@@ -24,6 +24,8 @@ Future<({Agent agent, LocalOpenAI server})> _make(
   DecisionModel? decisionModel,
   StageInput? light,
   MemoryStore? memory,
+  DecisionConfig? decision,
+  int? chatTimeoutMs,
 }) async {
   final server = await startLocalOpenAI((_) => reply());
   addTearDown(server.close);
@@ -34,6 +36,8 @@ Future<({Agent agent, LocalOpenAI server})> _make(
       logLevel: 'silent',
       memory: memory,
       decisionModel: decisionModel,
+      decision: decision,
+      chatTimeoutMs: chatTimeoutMs,
       executorTiers: light == null ? null : {ModelTier.light: light},
     ),
   );
@@ -159,6 +163,14 @@ void main() {
     expect(unsure.agent.usage.decisionCalls, 1);
     expect(unsure.agent.usage.inputTokens, 17);
 
+    // The host's own threshold.
+    final trusting = await _make(
+      reply,
+      decisionModel: decider(0.3),
+      decision: const DecisionConfig(confidenceThreshold: 0.2),
+    );
+    expect(await trusting.agent.decide(_question), 'not');
+
     // Sure of something that is no option.
     final other = await _make(reply, decisionModel: decider(0.99, 'maybe'));
     expect(await other.agent.decide(_question), 'addressed');
@@ -167,8 +179,9 @@ void main() {
   test('its timer goes with the answer; the caller’s own signal is left as it was', () async {
     final (:agent, server: _) = await _make(() => const ScriptedReply(text: 'not'));
     final timers = <Timer>[];
+    final long = AbortController();
     await runZoned(
-      () => agent.decide(_question, timeoutMs: 54321),
+      () => agent.decide(_question, timeoutMs: 54321, signal: long.signal),
       zoneSpecification: ZoneSpecification(
         createTimer: (self, parent, zone, duration, run) {
           final timer = parent.createTimer(zone, duration, run);
@@ -185,4 +198,42 @@ void main() {
     stop.abort();
     expect(own.aborted, isTrue);
   });
+
+  test('a model that never answers or throws: the limits, a stop, no answer', () async {
+    final hold = Completer<void>();
+    addTearDown(hold.complete);
+    // The limit of the agent's calls, when none is given.
+    final slow = await _make(
+      () => ScriptedReply(text: 'addressed', after: hold.future),
+      chatTimeoutMs: 100,
+    );
+    final watch = Stopwatch()..start();
+    expect(await slow.agent.decide(_question), isNull);
+
+    // A decision model that hangs is stopped too, and nothing is asked after it.
+    final hanging = await _make(
+      () => const ScriptedReply(text: 'addressed'),
+      decisionModel: FunctionDecisionModel((_, _) async {
+        await hold.future;
+        return const DecisionAnswer(choice: 'not', confidence: 1);
+      }, name: 'hanging'),
+      decision: const DecisionConfig(timeoutMs: 0),
+    );
+    expect(await hanging.agent.decide(_question, timeoutMs: 100), isNull);
+    expect(hanging.server.requests, isEmpty);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 4)));
+
+    final broken = await createAgent(AgentConfig(model: _Broken(), logLevel: 'silent'));
+    expect(await broken.decide(_question), isNull);
+  });
+}
+
+/// A model of the host's own with a mistake in it.
+class _Broken extends LanguageModel {
+  @override
+  String get provider => 'test';
+  @override
+  String get modelId => 'broken';
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) => throw StateError('a mistake');
 }
