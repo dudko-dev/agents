@@ -189,13 +189,31 @@ class TestChat {
   Future<List<String>> remembered() async => [
     for (final m in await memory.load(sessionId)) '${m.role}: ${m.content}',
   ];
+  List<String> get users => [
+    for (final m in said)
+      if (m.startsWith('user: ')) m,
+  ];
   List<ApprovalView> get pending => chat.value.pendingApprovals;
 }
 
-/// Counts what is let go of the hold.
+/// The words a question whether they were for the assistant is about.
+String judgedWords(ClosedQuestion question) =>
+    jsonDecode(RegExp(r'The new words \(JSON\): (.*)$').firstMatch(question.context)![1]!)
+        as String;
+
+/// Counts what is let go of the hold, and answers what the agent would (`Agent.decide`).
 class CountingChat extends LocalAgentController {
   CountingChat(super.config);
   var releases = 0;
+
+  /// Every question whether words were for the assistant, and what answers it.
+  final judged = <ClosedQuestion>[];
+  FutureOr<String?> Function(ClosedQuestion question) judge = (_) => 'addressed';
+  @override
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, num? timeoutMs}) async {
+    judged.add(question);
+    return judge(question);
+  }
 
   /// As an agent on a server answers: it cannot be made to ask.
   var remote = false;
@@ -223,12 +241,22 @@ class Chained {
     num maxDurationMs = voiceMaxDurationMs,
     num goodbyeMs = 10000,
     VoiceChatWords words = const VoiceChatWords(),
+    VoiceListenFor listenFor = VoiceListenFor.addressed,
+    String? assistantName,
   }) {
     sound.auto = true;
     voice = VoiceChat(
       chat: chat,
       transport: VoiceChatChain(
-        inputs: call ? [mic.input, other.input] : [VoiceInput(detector: mic, record: mic.record)],
+        inputs: call
+            ? [mic.input, other.input]
+            : [
+                VoiceInput(
+                  detector: mic,
+                  record: mic.record,
+                  partials: (onWords) => mic.partial = onWords,
+                ),
+              ],
         transcribe: (recorded, {required lang, required signal}) async {
           await hearing;
           final text = wordsOf(recorded);
@@ -250,6 +278,8 @@ class Chained {
       maxDurationMs: maxDurationMs,
       goodbyeMs: goodbyeMs,
       words: words,
+      listenFor: listenFor,
+      assistantName: assistantName,
       approvals: reads
           ? VoiceApprovalOptions(
               read: ({required question, required reply, required signal}) async =>
@@ -370,6 +400,10 @@ class NotingChat extends FakeController {
     calls.add('record $user | $assistant');
     return true;
   }
+
+  @override
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, num? timeoutMs}) async =>
+      'addressed';
 
   @override
   void Function()? askAboutWrites() => () {};

@@ -20,7 +20,7 @@ import 'transport.dart';
 
 /// One microphone (or a call's sound) the transport listens to.
 class VoiceInput {
-  const VoiceInput({required this.detector, required this.record, this.source});
+  const VoiceInput({required this.detector, required this.record, this.source, this.partials});
 
   /// Whose voice comes through it. Only the owner stops the agent and answers a request for
   /// approval. The owner's when it is the only input; with several, each must say.
@@ -32,6 +32,11 @@ class VoiceInput {
   /// Called every two seconds, and two run side by side for a moment: record from ONE open
   /// microphone, and let it go in the detector's `stop`.
   final Future<Recording> Function() record;
+
+  /// Words recognized while they are spoken, for the screen alone: they reach `onPartial` while an
+  /// utterance is open, and `transcribe` gives the words that count. Called once, as the transport
+  /// opens; what is told between utterances or after the end is ignored.
+  final void Function(void Function(String text) onWords)? partials;
 }
 
 /// The answer to an utterance, as it is written. A stream with nothing stays silent (somebody else
@@ -527,6 +532,9 @@ class _Channel {
   void forget(num until) => clean = math.max(clean, until);
 
   Future<void> open() async {
+    input.partials?.call((text) {
+      if (utterance case final u? when !l.closed) l.handlers.onPartialTranscript(u.id, text);
+    });
     // The detector first: a `record` of its own stream needs it running.
     final listening = Future<void>.value(
       input.detector.start(push, (error) {

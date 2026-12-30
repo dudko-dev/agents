@@ -176,12 +176,14 @@ avoided goes in the README.
   one, the Unicode normalization is `unorm_dart`'s. NOT ported: the browser's sound of
   `gemini-live-audio.ts` and the browser's detector of `detector.ts` (its worklet).
   The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
-  `createVoiceChat`), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
+  `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
   `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
   `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
-  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`. Their
+  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (null
+  until the Dart core has the browser core's `agent.decide`: `LocalAgentController` asks it then,
+  and the README's `VoiceListenFor.everything` for the chain goes). Their
   TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
-  `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`,
+  `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
   `controller_voice` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
   scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: several chats at once
   (`backgroundRuns`: this controller has one run), a run of another tab, `forgetSession`, a core with no mode per run. `onPartial` is in
@@ -481,11 +483,14 @@ held or opened before `start()`; what runs by itself, is announced or is asked -
 `voiceAutopilotStep`, a server agent's requests always asked; a held run asking to its end and in
 its follow-up; no announced call after anybody spoke, may have spoken unheard, the card
 answered, autopilot went off or the conversation is closing; autopilot switched on by the button
-only; only the owner drives, stops or approves; a server's skill on the card only; the live model's
+only; only the owner drives, stops or approves; the chain starting nothing without a clear "addressed"
+in time, words acting in the order said, a "stop" or the end dropping what is judged, overheard words
+sent once and by the person only, the name cleaned; a server's skill on the card only; the live model's
 functions carry the person's words, never the model's, and say only what happened; a recording
 never read with older sound, a clipped one never a yes; every end releasing the microphone, the
 timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
-`test/voice_chat_test.dart`, `test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
+`test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
+`test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
 `test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,

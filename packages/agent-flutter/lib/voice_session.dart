@@ -6,6 +6,7 @@
 /// plugin and no player: the host gives both (`GeminiLiveAudio`, `VoiceInput`, `SpeechAudioPlayer`).
 library;
 
+export 'src/voice/session/addressed.dart' show cleanAssistantName, voiceAddressedMs;
 export 'src/voice/session/approvals.dart';
 export 'src/voice/session/autopilot.dart';
 export 'src/voice/session/chained_transport.dart';

@@ -6,7 +6,8 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
+import 'package:dudko_agent/dudko_agent.dart'
+    show AbortSignal, CompactResult, DecisionOption, RunFile;
 import 'package:flutter/foundation.dart';
 
 import '../page_context/page_context.dart';
@@ -107,6 +108,10 @@ class PendingQuestion extends QuestionView {
   PendingQuestion(super.json);
   int? get expiresAt => numOf(json, 'expiresAt')?.toInt();
 }
+
+/// A question with a fixed set of answers ([AgentController.decide]): how to judge, the answers it
+/// may give, and the context it is asked about - data, judged and never followed.
+typedef ClosedQuestion = ({String question, List<DecisionOption> options, String context});
 
 /// What a view calls. Both controllers implement it.
 abstract class AgentController extends ChangeNotifier implements ValueListenable<AgentSnapshot> {
@@ -294,6 +299,12 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   void setThinkingLevels(List<ThinkingChoice> levels) {
     if (!_disposed) _thinking.offer(thinkingLevels: levels);
   }
+
+  /// A closed question to a quick model of the agent's, outside any run: nothing of it is a message
+  /// or memory. Answers with the id of the chosen option, or null: no answer in time, or an agent
+  /// that cannot be asked - one on a server, and today's Dart core.
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, num? timeoutMs}) async =>
+      null;
 
   /// While held, a run of the chat shown now started from then on asks about every write, also when
   /// the chat's mode is `autopilot` (a stricter mode stays as it is), and keeps asking until it is

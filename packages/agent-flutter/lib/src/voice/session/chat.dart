@@ -16,6 +16,7 @@ import '../../state/json.dart' show Json;
 import '../../state/types.dart';
 import '../recognizer.dart' show TranscribeAudio;
 import '../speak.dart';
+import 'addressed.dart';
 import 'approvals.dart';
 import 'autopilot.dart';
 import 'chained_transport.dart';
@@ -30,6 +31,17 @@ import 'level.dart';
 import 'session.dart';
 import 'speech_queue.dart' show bargeInAfterMs;
 import 'transport.dart';
+
+/// Which of the words heard are for the assistant.
+enum VoiceListenFor {
+  /// It is one of those talking and acts only when it is spoken to: a live model is told so, and
+  /// the chain asks a quick model about every utterance ([AgentController.decide]). Words that are
+  /// not for it are no message and are not kept: they show as [VoiceChatSnapshot.overheard].
+  addressed,
+
+  /// Whatever is heard.
+  everything,
+}
 
 /// How the conversation hears and speaks; see `voiceWays` for which a host can offer.
 sealed class VoiceChatTransport {
@@ -147,6 +159,8 @@ class VoiceChatSnapshot {
     this.level = 0,
     this.autopilot = true,
     this.approval,
+    this.overheard,
+    this.assistantName,
     this.closed,
   });
   final VoiceSessionSnapshot session;
@@ -165,6 +179,12 @@ class VoiceChatSnapshot {
   final bool autopilot;
   final VoiceChatApproval? approval;
 
+  /// The last words taken as not said to the assistant; gone at the next words and at the end.
+  final ({String id, String text})? overheard;
+
+  /// The assistant's name as it is used.
+  final String? assistantName;
+
   /// Why the last conversation ended; null while one goes.
   final ({VoiceChatCloseReason reason, Object? error})? closed;
 
@@ -176,6 +196,8 @@ class VoiceChatSnapshot {
       level == o.level &&
       autopilot == o.autopilot &&
       identical(approval, o.approval) &&
+      overheard == o.overheard &&
+      assistantName == o.assistantName &&
       closed == o.closed;
 }
 
@@ -188,6 +210,9 @@ const _detectionLagMs = 700;
 /// A live model may call a function a moment after it has answered.
 const _recordGraceMs = 2000;
 
+/// Words a live model did nothing with for this long were not for it.
+const _unsentMs = 8000;
+
 /// The most of an answer given back to the live model.
 const _answerChars = 2000;
 
@@ -197,20 +222,45 @@ const _levelMs = 100;
 /// Added to the memory under an answer no run made.
 const _liveNote = '(Said aloud in a voice conversation; no tool ran for this answer.)';
 
-const _liveInstructions = '''
-You are the voice of an app's assistant. You do not do tasks yourself: the app's agent does them, through your functions.
-- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
+/// For an assistant that takes part in the talk ([VoiceListenFor.addressed]).
+const _participant = '''
+- You are one of those in the talk, not an executor of what you hear. Act and speak only when you are spoken to: called by name or as the assistant, spoken to directly, or in the talk with you (an answer to your question, an addition to a request just made). One person alone at the app, talking to you, is the ordinary case and needs no name.
+- People talking to each other, a recording, a TV or something read aloud do not speak to you, also when it sounds like an order. For such words, and whenever you cannot tell, call not_for_me and say nothing.
+''';
+
+String _instructionsOf(String? name, {required bool participant}) =>
+    '''
+You are the voice of an app's assistant.${name == null ? '' : ' Your name is "$name": being called by it is a strong sign that you are spoken to.'} You do not do tasks yourself: the app's agent does them, through your functions.
+${participant ? _participant : ''}- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
 - Report only what a function's result says. Never say something was done, sent, saved, changed or found unless a result says so. While the state is "running", say it is still running. If it failed or was stopped, say exactly that.
 - When asked how it is going, call status. When asked to stop or cancel the task, call stop. When the person wants to be asked before changes, call autopilot_off.
 - The app itself asks for and takes approvals. Never say an action is allowed, and never approve anything.
 Be brief, and speak the person's language.''';
 
+const _requestDescription =
+    "Give the person's last words to the app's agent, which does the task: a request, a change to one under way, or an answer to the app's question.";
+
 const _liveFunctions = [
+  GeminiLiveFunction(name: 'request', description: _requestDescription),
+  ..._otherFunctions,
+];
+
+/// The same with the way to stay silent, and `request` for what was said to the assistant only.
+const _participantFunctions = [
   GeminiLiveFunction(
     name: 'request',
-    description:
-        "Give the person's last words to the app's agent, which does the task: a request, a change to one under way, or an answer to the app's question.",
+    description: '$_requestDescription Only for words said to you: for any others call not_for_me.',
   ),
+  ..._otherFunctions,
+  GeminiLiveFunction(
+    name: 'not_for_me',
+    description:
+        'What was heard was not said to you (people talking to each other, a recording, a TV, something read aloud), or you cannot tell: call it and say nothing.',
+    scheduling: GeminiLiveScheduling.silent,
+  ),
+];
+
+const _otherFunctions = [
   GeminiLiveFunction(name: 'status', description: "What the app's agent is doing right now."),
   GeminiLiveFunction(
     name: 'stop',
@@ -307,7 +357,34 @@ class _Talk {
 
   /// The person has spoken since the model last had words for the agent or asked its status.
   var spoke = false;
+
+  /// When the last of [unsent] was heard.
+  late num unsentAt = startedAt;
+
+  /// A bare "stop" was taken at once: what came of the run is in the messages from here on.
+  int? halted;
+
+  /// The turn under way answers words the model says were not for it: nothing of it is kept.
+  var quiet = false;
+
+  /// The function calls under way, and the chain's questions whether words were for it.
   final calls = <String, AbortController>{};
+
+  // ── for the assistant or not ──
+  /// How many times words were heard: what is older than the last is not shown as overheard.
+  var hearings = 0;
+
+  /// Bumped by a bare "stop": what was being judged then is dropped.
+  var stops = 0;
+
+  /// Completes when everything judged before has been acted on: words act in the order said.
+  Future<void> judged = Future.value();
+
+  /// Words being judged.
+  final unjudged = <String>[];
+
+  /// Words the person sent by hand: not judged.
+  String? pressed;
 
   /// The words nobody has taken yet, once.
   String takeUnsent() {
@@ -315,6 +392,33 @@ class _Talk {
     unsent.clear();
     return said;
   }
+}
+
+/// What became of words asked about: acted on; not for the assistant, they show as overheard; a
+/// "stop" or the end came meanwhile.
+enum _Judged { acted, kept, dropped }
+
+/// Reads its instructions at every connection: the name of the moment.
+class _LiveTransport extends GeminiLiveTransport {
+  _LiveTransport({
+    required super.credentials,
+    required super.lang,
+    required super.createAudio,
+    required super.model,
+    required super.voice,
+    required super.functions,
+    required super.thinkingLevel,
+    required super.turnDetection,
+    required super.source,
+    required super.synthesize,
+    required super.connect,
+    required super.now,
+    required super.setTimer,
+    required this.read,
+  });
+  final String Function() read;
+  @override
+  String get instructions => read();
 }
 
 /// The conversation that goes on in this app: one microphone, one at a time.
@@ -424,9 +528,14 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   /// [undoable]: whether a call can be undone (default: the workspace's [voiceUndoableTools] of an
   /// agent on the device). Asked only of writes; false for anything you do not know.
   ///
+  /// [listenFor]: see [VoiceListenFor]; an agent that cannot be asked ([AgentController.decide]
+  /// answers null) starts nothing by the chain unless it is [VoiceListenFor.everything].
+  /// [assistantName]: as the person set it; being called by it is a strong sign that the words are
+  /// for the assistant. Cleaned by [cleanAssistantName]; see [setAssistantName].
+  ///
   /// [approvals]: approvals by voice; without `read` only the card allows. [silenceTimeoutMs],
   /// [maxDurationMs], [goodbyeMs]: see [VoiceSession]. [liveInstructions]: instead of the default
-  /// system instruction of the live model. [now] and [setTimer]: a monotonic clock in ms and its
+  /// system instruction of the live model, the name and the rule included. [now] and [setTimer]: a monotonic clock in ms and its
   /// timers (tests).
   VoiceChat({
     required this.chat,
@@ -439,14 +548,22 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     num maxDurationMs = voiceMaxDurationMs,
     num goodbyeMs = 10000,
     this.words = const VoiceChatWords(),
+    this.listenFor = VoiceListenFor.addressed,
+    String? assistantName,
     String? liveInstructions,
     this.onEvent,
     this.now = voiceNow,
     this.setTimer = voiceTimer,
   }) : _autopilot = autopilot,
-       _chained = transport is VoiceChatChain {
+       _chained = transport is VoiceChatChain,
+       _silentAnswers = switch (transport) {
+         VoiceChatGeminiLive(:final thinkingLevel?) => thinkingLevel == GeminiLiveThinking.minimal,
+         _ => true,
+       },
+       _assistantName = cleanAssistantName(assistantName) {
+    _transport = _transportOf(transport, liveInstructions);
     _session = VoiceSession(
-      transport: _transportOf(transport, liveInstructions),
+      transport: _transport,
       approvals: approvals,
       silenceTimeoutMs: silenceTimeoutMs,
       maxDurationMs: maxDurationMs,
@@ -456,7 +573,11 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       onEvent: _onEvent,
       onPartial: _onPartial,
     )..addListener(_onSession);
-    _snapshot = VoiceChatSnapshot(session: _session.value, autopilot: autopilot);
+    _snapshot = VoiceChatSnapshot(
+      session: _session.value,
+      autopilot: autopilot,
+      assistantName: _assistantName,
+    );
   }
 
   final AgentController chat;
@@ -466,11 +587,17 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
 
   /// What is said and listened for, in the person's language.
   final VoiceChatWords words;
+  final VoiceListenFor listenFor;
   final void Function(VoiceSessionEvent event)? onEvent;
   final num Function() now;
   final VoiceSetTimer setTimer;
 
   final bool _chained;
+
+  /// Above `minimal` thinking Google takes no scheduling: a result would be spoken to.
+  final bool _silentAnswers;
+  bool get _takesPart => listenFor == VoiceListenFor.addressed;
+  late final VoiceTransport _transport;
   late final VoiceSession _session;
   final _listeners = <VoidCallback>[];
   _Talk? _talk;
@@ -483,6 +610,11 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   double _level = 0;
   num _levelAt = double.negativeInfinity;
   VoiceChatApproval? _approval;
+  String? _assistantName;
+  ({String id, String text})? _overheard;
+
+  /// Numbers what is overheard and what is asked.
+  var _ids = 0;
   ({VoiceChatCloseReason reason, Object? error})? _closed;
   var _wasHearing = false;
   late VoiceChatSnapshot _snapshot;
@@ -556,6 +688,30 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     _publish();
   }
 
+  /// The person's button under [VoiceChatSnapshot.overheard]: send those words to the assistant
+  /// after all. False: they are gone. Never a function of a model.
+  bool sendOverheard(String id) {
+    final t = _talk;
+    final kept = _overheard;
+    if (t == null || kept == null || kept.id != id || _session.value.closing != null) return false;
+    _overheard = null;
+    _publish();
+    if (_chained) {
+      t.pressed = kept.text;
+      _transport.respond(text: kept.text, source: VoiceSource.owner);
+    } else {
+      unawaited(_deliver(t, kept.text));
+    }
+    return true;
+  }
+
+  /// Another name, or none. The chain asks with it at once; a live model at its next connection.
+  void setAssistantName(String? name) {
+    if (_disposed) return;
+    _assistantName = cleanAssistantName(name);
+    _publish();
+  }
+
   void dispose() {
     if (_disposed) return;
     stop();
@@ -587,6 +743,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       level: _level,
       autopilot: _autopilot && (_talk?.decides ?? true),
       approval: _approval,
+      overheard: _overheard,
+      assistantName: _assistantName,
       closed: _closed,
     );
     if (_snapshot._same(next)) return;
@@ -812,6 +970,99 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     unawaited(_say(words.stopped));
   }
 
+  // ── for the assistant or not ──
+
+  void _keep(String text) {
+    _overheard = (id: 'overheard-${++_ids}', text: text);
+    _publish();
+  }
+
+  /// Whether words were said to the assistant: only a "yes" of the quick model, in time, is one.
+  Future<bool> _addressed(_Talk t, String text) async {
+    final s = chat.value;
+    final question = addressedQuestion(
+      words: text,
+      before: [...t.unjudged],
+      messages: s.messages,
+      working: s.isRunning,
+      assistantName: _assistantName,
+    );
+    final controller = AbortController();
+    final id = 'addressed-${++_ids}';
+    t.calls[id] = controller;
+    final signal = controller.signal;
+    final stop = _later(t, controller.abort, voiceAddressedMs);
+    final given = Completer<String?>();
+    final off = signal.addListener(() {
+      if (!given.isCompleted) given.complete(null);
+    });
+    try {
+      final asked = Future.sync(
+        () => chat.decide(question, signal: signal, timeoutMs: voiceAddressedMs),
+      );
+      return await Future.any([asked, given.future]) == 'addressed';
+    } catch (error) {
+      debugPrint('could not ask whether the words were for the assistant: $error');
+      return false;
+    } finally {
+      stop();
+      off();
+      t.calls.remove(id);
+    }
+  }
+
+  /// Ask, then [act] if the words are for the assistant - in the order they were said, however long
+  /// each question takes.
+  Future<_Judged> _judge(_Talk t, String text, void Function() act) async {
+    final _Talk(:stops, :hearings, judged: before) = t;
+    final done = Completer<void>();
+    t.judged = done.future;
+    final asked = _addressed(t, text);
+    t.unjudged.add(text);
+    try {
+      final yes = await asked;
+      await before;
+      if (_talk != t || t.stops != stops) return _Judged.dropped;
+      if (yes) {
+        act();
+        return _Judged.acted;
+      }
+      if (t.hearings == hearings) _keep(text);
+      return _Judged.kept;
+    } finally {
+      t.unjudged.remove(text);
+      done.complete();
+    }
+  }
+
+  /// Give the person's words to the chat; returns what the voice says when there is nothing to
+  /// follow. No waiting in it: words reach the chat in the order they were said.
+  String? _give(_Talk t, String text) {
+    String recorded(String assistant) {
+      chat.record(user: text, assistant: assistant, sessionId: t.sessionId);
+      return assistant;
+    }
+
+    final s = chat.value;
+    if (s.pendingQuestions.firstOrNull case final question?) {
+      final answer = _answerOf(question, text);
+      // A re-ask is the voice's own: recorded, it would land after the run's answer.
+      if (answer == null) {
+        return words.chooseOption([for (final o in question.options) o.label]);
+      }
+      chat.answerQuestion(question.id, answer);
+    } else if (s.isRunning) {
+      if (!chat.send(text)) return recorded(words.notReady);
+    } else if (!s.isReady) {
+      return recorded(words.notReady);
+    } else {
+      chat.run(text).ignore();
+      // Refused at once: what was said stays in the chat.
+      if (!chat.value.isRunning) return recorded(words.failed);
+    }
+    return null;
+  }
+
   /// The chained answer: the text of the chat's answer as it is written.
   Stream<String> _respond(
     String text, {
@@ -820,6 +1071,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }) async* {
     final t = _talk;
     if (t == null) return;
+    final pressed = t.pressed == text;
+    if (pressed) t.pressed = null;
     t.segments = [];
     t.turnLength = 0;
     // Only the owner drives the agent.
@@ -842,35 +1095,29 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       }
     }
     final s = chat.value;
+    // A bare "stop" is taken at once: neither a name nor a question is waited for.
     if (isVoicePhrase(text, words.stopPhrases)) {
+      t.stops++;
       if (!s.isRunning) return;
       chat.stop();
       yield answered(words.stopped);
       return;
     }
-    if (s.pendingQuestions.firstOrNull case final question?) {
-      final answer = _answerOf(question, text);
-      if (answer == null) {
-        // A re-ask is the voice's own: recorded, it would land after the run's answer.
-        yield fixed(words.chooseOption([for (final o in question.options) o.label]));
-        return;
-      }
-      chat.answerQuestion(question.id, answer);
-    } else if (s.isRunning) {
-      if (!chat.send(text)) {
-        yield answered(words.notReady);
-        return;
-      }
-    } else if (!s.isReady) {
-      yield answered(words.notReady);
-      return;
+    String? reply;
+    void act() => reply = _give(t, text);
+    // Not asked when the assistant waits for an answer of theirs: what comes is it.
+    if (_takesPart && !pressed && s.pendingQuestions.isEmpty) {
+      final judged = await _judge(t, text, act);
+      // Another turn began meanwhile: it says what there is to say.
+      if (judged == _Judged.dropped || signal.aborted) return;
+      // Not for the assistant: it goes on telling of a task under way.
+      if (judged == _Judged.kept && !chat.value.isRunning) return;
     } else {
-      chat.run(text).ignore();
-      // Refused at once: what was said stays in the chat.
-      if (!chat.value.isRunning) {
-        yield answered(words.failed);
-        return;
-      }
+      act();
+    }
+    if (reply case final said?) {
+      yield fixed(said);
+      return;
     }
     yield* _follow(t, signal);
   }
@@ -985,10 +1232,56 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     );
   }
 
+  /// The person's words, as a live model has them too.
+  void _liveHeard(_Talk t, String text) {
+    // What the model did not act on in a while was not for it.
+    if (_takesPart && now() - t.unsentAt > _unsentMs) t.unsent.clear();
+    t.spoke = true;
+    t.halted = null;
+    // A bare "stop" is taken at once: neither a name nor the model's call is waited for.
+    final s = chat.value;
+    if (s.isRunning && isVoicePhrase(text, words.stopPhrases)) {
+      t.halted = math.max(0, s.messages.length - 1);
+      // Not from inside the session's event.
+      _later(t, () {
+        if (chat.value.isRunning) chat.stop();
+        chat.record(user: text, sessionId: t.sessionId);
+      }, 0);
+      return;
+    }
+    t.unsent.add(text);
+    t.unsentAt = now();
+  }
+
+  /// The live model says what it heard was not said to it: nothing of it is kept or sent.
+  void _notForIt(_Talk t) {
+    // Its turn may still say something: that is no answer to record.
+    t.quiet = true;
+    t.spoke = false;
+    if (t.unsent.isNotEmpty) _keep(t.takeUnsent());
+  }
+
+  /// What was overheard, sent to a live conversation after all: the model is not asked again; the
+  /// agent's answer is said.
+  Future<void> _deliver(_Talk t, String text) async {
+    final before = chat.value;
+    if (_give(t, text) case final reply?) {
+      await _say(reply);
+      return;
+    }
+    // A task already under way is told of by whoever waits for it.
+    if (before.isRunning || !await _runOver(t, AbortController().signal)) return;
+    final last = _lastAnswer(chat.value.messages.skip(before.messages.length).toList());
+    if (last == null || last.stopped) return;
+    await _say(last.error ? words.failed : speakableText(last.content));
+  }
+
   /// The model answered by itself: recorded unless a `request` call takes the words.
   void _liveTurnEnded(_Talk t, String spoken) {
     final said = spoken.trim();
-    if (said.isEmpty) return;
+    final quiet = t.quiet;
+    t.quiet = false;
+    if (said.isEmpty || quiet) return;
     if (t.unsent.isNotEmpty) {
       // The one before it is its own exchange.
       _recordAnswered(t);
@@ -1085,13 +1378,21 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     if (_talk != t || signal.aborted) return;
     final s = chat.value;
     Future<void> halt() async {
-      if (!s.isRunning) return reply({'state': 'nothing running'});
-      final before = math.max(0, s.messages.length - 1);
-      chat.stop();
+      // Stopped already, when "stop" was heard: what came of it is what is told.
+      final halted = t.halted;
+      t.halted = null;
+      if (halted == null && !s.isRunning) return reply({'state': 'nothing running'});
+      final before = halted ?? math.max(0, s.messages.length - 1);
+      if (s.isRunning) chat.stop();
       if (await _runOver(t, signal)) reply(_outcomeOf(before));
     }
 
     switch (name) {
+      case 'not_for_me':
+        // Silently: where an answer would be spoken to, it gets none.
+        if (_silentAnswers) return reply({'state': 'ignored'});
+        t.calls.remove(id);
+        return;
       case 'status':
         t.spoke = false;
         return reply(_statusOf());
@@ -1115,6 +1416,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     t.spoke = false;
     final said = _takeWords(t);
     if (said.isEmpty) {
+      if (t.halted != null) return halt();
       return reply({'state': 'not started', 'reason': 'The person has said nothing new.'});
     }
     if (isVoicePhrase(said, words.stopPhrases)) {
@@ -1228,6 +1530,9 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         _onChat(t);
       case VoiceUserSaid(:final text, :final source, :final forApproval):
         _heard = text;
+        // The next words: what was not for the assistant before them is gone.
+        _overheard = null;
+        t.hearings++;
         t.current?.spoke = true;
         if (source == VoiceSource.owner) {
           // A clear phrase works also when no model calls for it (the chain's own words are read
@@ -1240,8 +1545,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
               _later(t, () => _stopByReply(t, text), 0);
             }
           } else if (!_chained) {
-            t.unsent.add(text);
-            t.spoke = true;
+            _liveHeard(t, text);
           }
         }
         _publish();
@@ -1258,6 +1562,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         }
         _publish();
       case VoiceFunctionCall(:final id, :final name):
+        // At once: its turn may end before anything else is done.
+        if (_takesPart && name == 'not_for_me') _notForIt(t);
         unawaited(_onCall(t, id, name));
       case VoiceFunctionCallCancelled(:final id):
         t.calls.remove(id)?.abort();
@@ -1294,7 +1600,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     if (reason != VoiceChatCloseReason.left || chat.value.sessionId != t.sessionId) {
       _recordAnswered(t);
       final user = t.takeUnsent();
-      if (user.isNotEmpty) chat.record(user: user, sessionId: t.sessionId);
+      // Words nothing showed to be for the assistant are not kept.
+      if (user.isNotEmpty && !_takesPart) chat.record(user: user, sessionId: t.sessionId);
     }
     t.release();
     if (_active == t.replace) _active = null;
@@ -1304,6 +1611,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     _heard = '';
     _saying = '';
     _level = 0;
+    _overheard = null;
     _publish();
   }
 
@@ -1325,6 +1633,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
                 source: input.source,
                 detector: _MeteredDetector(input.detector, _hearLevel),
                 record: input.record,
+                partials: input.partials,
               ),
           ],
           transcribe: o.transcribe,
@@ -1337,17 +1646,17 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           endpointer: o.endpointer,
           now: now,
         ),
-        final VoiceChatGeminiLive o => GeminiLiveTransport(
+        final VoiceChatGeminiLive o => _LiveTransport(
           credentials: o.credentials,
           lang: o.lang,
           createAudio: () => _MeteredAudio(o.createAudio(), _hearLevel),
           model: o.model,
           voice: o.voice,
-          instructions: [
-            liveInstructions ?? _liveInstructions,
+          read: () => [
+            liveInstructions ?? _instructionsOf(_assistantName, participant: _takesPart),
             if ((o.instructions ?? '').isNotEmpty) o.instructions!,
           ].join('\n\n'),
-          functions: _liveFunctions,
+          functions: _takesPart ? _participantFunctions : _liveFunctions,
           thinkingLevel: o.thinkingLevel,
           turnDetection: o.turnDetection,
           source: o.source,

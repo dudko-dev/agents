@@ -823,4 +823,74 @@ void main() {
     await h.session.start();
     expect(order, [1]);
   });
+
+  test('partial words are handed on while an utterance is open and the transport is', () async {
+    final mic = FakeMic();
+    final clock = FakeClock();
+    final order = <String>[];
+    final shown = <String>[];
+    late void Function(String text) words;
+    final detector = _NotingDetector(mic, () => order.add('detector'));
+    final session = VoiceSession(
+      transport: ChainedTransport(
+        inputs: [
+          VoiceInput(
+            detector: detector,
+            record: mic.record,
+            partials: (onWords) {
+              order.add('partials');
+              words = onWords;
+            },
+          ),
+        ],
+        transcribe: (_, {required lang, required signal}) async => '',
+        respondTo: (_, {required source, required signal}) => const Stream.empty(),
+        createPlayer: FakeSound().create,
+        synthesize: (text, {lang, required signal}) async => soundOf(text),
+        now: clock.now,
+      ),
+      now: clock.now,
+      setTimer: clock.setTimer,
+      onPartial: (p) => shown.add('${p.id} ${p.text}'),
+    );
+    addTearDown(session.dispose);
+    Future<void> feed(bool speech, int ms) async {
+      for (final f in frames(speech, ms)) {
+        await clock.advance(f.ms);
+        mic.frame(f);
+      }
+      await settled();
+    }
+
+    await session.start();
+    expect(order, ['partials', 'detector']);
+    words('before');
+    await feed(true, 400);
+    words('what is');
+    words('what is new');
+    await feed(false, 800);
+    words('between');
+    await feed(true, 400);
+    words('and then');
+    session.stop();
+    words('after the end');
+    expect(shown, ['utterance-1 what is', 'utterance-1 what is new', 'utterance-2 and then']);
+  });
+}
+
+class _NotingDetector extends VoiceActivityDetector {
+  _NotingDetector(this.inner, this.onStart);
+  final VoiceActivityDetector inner;
+  final void Function() onStart;
+  @override
+  FutureOr<void> start(
+    void Function(VoiceFrame frame) onFrame,
+    void Function(Object error) onError,
+  ) {
+    onStart();
+    return inner.start(onFrame, onError);
+  }
+
+  @override
+  void stop() => inner.stop();
 }

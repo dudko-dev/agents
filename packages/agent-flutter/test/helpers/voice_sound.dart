@@ -37,7 +37,15 @@ class FakeMic extends VoiceActivityDetector {
   /// Recorders running now.
   int get recording => _running.length;
 
-  late final input = VoiceInput(source: source, detector: this, record: record);
+  late final input = VoiceInput(
+    source: source,
+    detector: this,
+    record: record,
+    partials: (onWords) => partial = onWords,
+  );
+
+  /// What the transport gave for words while they are spoken.
+  void Function(String text) partial = (_) {};
 
   @override
   void start(void Function(VoiceFrame frame) onFrame, void Function(Object error) onError) {

@@ -666,6 +666,7 @@ final voice = VoiceChat(
     createPlayer: MyPlayer.new,
   ),
   // or VoiceChatGeminiLive(credentials: ..., lang: 'en-US', createAudio: MyAudio.new)
+  listenFor: VoiceListenFor.everything, // the chain needs it for now, see below
   approvals: VoiceApprovalOptions(read: classify),
 );
 
@@ -674,15 +675,28 @@ await voice.start(); // in the tap
 
 It is a `ValueListenable` too: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0
 to 1, for a wave), `autopilot`, `approval` (the call, and whether it is `announcing`, `waiting` or
-`asking`), `closed` (why it ended). Its methods: `start`, `stop`, `interrupt`, `setAutopilot`,
-`dispose`. One conversation at a time: a second one ends the first.
+`asking`), `closed` (why it ended), `overheard` (the last words not taken as said to the assistant,
+with an `id`), `assistantName`. Its methods: `start`, `stop`, `interrupt`, `setAutopilot`,
+`sendOverheard(id)`, `setAssistantName`, `dispose`. One conversation at a time: a second one ends the first.
 
+- **It acts when it is spoken to** (`listenFor: VoiceListenFor.addressed`, the default): by
+  `assistantName`, directly, or as the talk with it goes on. One person alone at the app needs no
+  name. People talking to each other, a TV or text read aloud start nothing, and when it is unclear,
+  nothing starts. Such words are not added to the chat or to memory: `overheard` shows the last ones
+  until the next words or the end, and `sendOverheard(id)` sends them, for a button the person
+  presses. A bare "stop" needs no name, any speech still pauses an announced action, and being spoken
+  to approves nothing.
+  - Gemini Live: the live model judges, and stays silent.
+  - The chain asks the controller (`AgentController.decide`) about each utterance, and no clear yes
+    within two seconds starts nothing. Neither controller of this package answers yet, on the device
+    or on a server: use `VoiceListenFor.everything` with the chain, or give your controller a
+    `decide` of its own.
 - **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
   agent, and the answer is read sentence by sentence as it is written. While a run goes on, an
   utterance steers it, and "stop" stops it. Speaking over the voice stops the voice, never the run.
 - **Gemini Live**: the live model only talks; the agent does the work. Its functions send the
   person's own words to the agent, each once, ask how the run goes, stop it (only when the person
-  has spoken since) and switch autopilot off. What the model answers by itself is added to the
+  has spoken since), switch autopilot off and say that words were not for it. What the model answers by itself is added to the
   chat, and to the agent's memory marked as said with no tool.
 - **Autopilot on** (the default; show it): a write that can be undone runs - the workspace's
   `fs_write` and `fs_delete`, or what your `undoable` says. The workspace keeps no previous version
@@ -712,6 +726,8 @@ What the chain needs of the host:
   behind says so with `lagMs`.
 - `VoiceInput.record` starts a recording of the same microphone. It is called often: for every
   utterance and every two seconds of quiet, and two run side by side for a moment.
+- `VoiceInput.partials`, if your recognizer gives words while they are spoken: they are shown as
+  `heard` and do nothing else; `transcribe` gives the words that count.
 - `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
   much was heard, so that an answer spoken over is cut at the right word. Or `speak`, a voice that
   plays by itself (`createDeviceSpeaker`).

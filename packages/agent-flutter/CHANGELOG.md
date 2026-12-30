@@ -11,9 +11,10 @@
 - **A voice conversation that drives a chat** (`VoiceChat`, same entry): what is said runs the
   chat's agent, its answer is read aloud, both are messages of the chat. By Google's Live API or by
   a chain of speech-to-text, the agent and text-to-speech (`ChainedTransport`, `SpeechQueue`), with
-  the host's microphone and player. On autopilot a write that cannot be undone is announced first
+  the host's microphone and player. It acts only when it is spoken to (`listenFor`,
+  `assistantName`, `sendOverheard`). On autopilot a write that cannot be undone is announced first
   and asked about when somebody speaks; off, every request is asked. With it `EnergyVoiceDetector`,
-  `voiceWays`, and on the controllers `askAboutWrites`, `record` and `showSpoken`
+  `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
   `RunOptions.toolApprovalMode`.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context (the
