@@ -517,6 +517,12 @@ a link to a workspace file opened in the page, linear on any text. The main entr
 it. The parser itself is `@dudko.dev/agent-web-ui/markdown` (re-exported here), for a renderer of
 another front end. See [docs/chat.md](docs/chat.md#markdown-answers).
 
+## A conversation by voice lives in its own subpath
+
+`@dudko.dev/agent-web-react/voice` is the screen of a hands-free conversation: `useVoiceChat` for
+`<AgentChat voice>`, and its parts. It draws the state your store gives it and reports taps; no
+microphone and no agent of its own. See [docs/chat.md](docs/chat.md#a-conversation-by-voice).
+
 ## Pipelines: an editor on a canvas
 
 ![The pipeline editor: four agents on a canvas, a node selected in the inspector](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-react/docs/media/pipeline-light.png)

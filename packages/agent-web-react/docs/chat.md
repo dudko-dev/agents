@@ -49,6 +49,7 @@ function Assistant() {
 
 - [Transcript](#transcript)
 - [Composer](#composer)
+- [A conversation by voice](#a-conversation-by-voice)
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
 - [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
@@ -499,6 +500,61 @@ own (`SpeechOutputError`) as `readAloudFailed`. `useReadAloud(speak, lang)` is t
 logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedAudio`:
 `{ blob, mediaType, durationMs }`), with `pickRecordingType`, `audioTypeOf`, `audioExtensionOf`,
 `micProblemOf`, `micProblemText`.
+
+## A conversation by voice
+
+The screen of a hands-free conversation: a headphones button in the header, a bar in the message
+box's place, a screen on a narrow or low chat and a dialog before a start. It is its own entry,
+`@dudko.dev/agent-web-react/voice`, and off unless you pass it: nothing of it is in the main entry.
+
+The components draw a state and report taps. They open no microphone, play no sound and run no
+agent: your store does, e.g. over `createVoiceSession` of `@dudko.dev/agent-web-ui/voice-session`.
+
+```tsx
+import { useVoiceChat, voiceViewStateOf } from '@dudko.dev/agent-web-react/voice'
+
+const voice = useVoiceChat({
+  state: voiceViewStateOf(snapshot, { elapsedSeconds, heard, said, level, autopilot }),
+  onStart: ({ way, autopilot }) => store.start(way, autopilot), // inside the tap
+  onEnd: () => store.stop(),
+  onAnswer: (id, decision) => approvals.answer(id, decision),
+  onAutopilotOff: () => store.setAutopilot(false),
+  ways: [{ id: 'live', title: 'Gemini Live', price: '≈ $0.02 / min' }],
+  limits: { silenceMinutes: 3, maxMinutes: 30 },
+  warnAutopilot: true,
+})
+
+<AgentChat voice={voice} />
+```
+
+| Option | What it does |
+| --- | --- |
+| `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem` |
+| `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
+| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval |
+| `onMute`, `onAutopilotOff` | Without them there is no such control |
+| `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
+| `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text |
+| `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
+| `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
+| `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
+| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
+| `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
+| `disabled`, `labels` | The entry off; your words |
+
+What it keeps:
+
+- While `state.microphone` is not `off` the header shows the indicator with the running time, and
+  over a side panel a second one floats. It cannot be hidden.
+- A conversation starts from a tap alone. Escape closes the dialog and nothing else.
+- "Text" brings the message box back while the conversation goes on, the draft kept; the message
+  box's own dictation and voice message are stopped and put away.
+- A screen reader is told the state and a request for approval, not the words heard or said.
+- `motion="reduced"`, `motion="none"` and `prefers-reduced-motion` stop what moves.
+
+A custom `header` slot keeps the button and the indicator on a row of their own. A layout of your
+own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
+`VoiceApproval`, `VoiceTimer`, `VoiceAutopilot`.
 
 ## Talking to the agent while it works
 
@@ -2970,6 +3026,16 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `audioDuration` *(fn: clock - a recording's length beside its player, `formatClock`)*,
   `readAloud`, `readAloudPause`, `readAloudResume`, `readAloudStop`, `readAloudLoading`,
   `readAloudCode` (said in place of a code block; `''` skips it silently), `readAloudFailed`.
+- **A conversation by voice** ([above](#a-conversation-by-voice)): `microphone` and the `voice` group:
+  `title`, `lead`, `ways`, `endsBoth` *(fn: silence, time)*, `endsOne` *(fn: when)*, `afterSilence`
+  *(fn: minutes)*, `afterTime` *(fn: minutes)*, `bothInSettings`, `oneInSettings`, `headphones`,
+  `autopilotWarning`, `autopilotWarningNote` *(fn: mode)*, `begin`, `beginAsking`, `cancel`,
+  `conversation`, `opening`, `listening`, `thinking`, `speaking`, `working`, `waiting`,
+  `reconnecting`, `muted`, `closing`, `closingSilence`, `closingTime`, `hintOpening`,
+  `hintListening`, `hintThinking`, `hintSpeaking`, `hintReconnecting`, `text`, `backToVoice`, `end`,
+  `ended`, `autopilot`, `autopilotOff`, `showScreen`, `showChat`, `errorPermission`,
+  `errorMicrophone`, `errorLost`, `errorNetwork`, `errorUnknown`, `networkHint`, `retry`,
+  `allowTitle`, `allow`, `sayYesOrNo`, `say` *(fn: allow, deny)*, `sayCode`, `buttonOnly`.
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.

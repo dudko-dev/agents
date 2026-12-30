@@ -1,6 +1,8 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The screen of a conversation by voice**, `./voice`: `useVoiceChat` for `<AgentChat voice>` (the header's button and indicator, the bar in the message box's place, the screen on a narrow or low chat, the start dialog) and its parts. Off unless passed, and not in the main entry (needs `./voice-session` of the next `@dudko.dev/agent-web-ui`)
+- A message box microphone that is put away (dictation, a voice message) stops
 - `useAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run)` (a run is over, however it ended), for what a page keeps per run; the type `AgentRunInfo` is exported (on the next `@dudko.dev/agent-web-ui`)
 - **The assistant can change the app, with consent every time** (the core's `createHostSettings`): the consent card shows a request's `change` - your name of the setting, "Now" and "Will be", or an action's address with its host marked - with no "Always allow"; `<AgentChat hostSettings>` (and `<HostChangeNote>`) put a line with "Undo" under the answer; `<HostSettingsCard>` is the built-in "App settings" card for a settings page (`showHostChanges`, `allowUndo`)
 
