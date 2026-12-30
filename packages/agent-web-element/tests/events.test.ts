@@ -86,6 +86,29 @@ test('approval: a site question carries its host and address, a helper’s too',
   assert.deepEqual((elementEventsOf(wrapped as never)[1].detail as { site?: unknown }).site, site)
 })
 
+test('approval: a write question carries what will be sent - the names of the headers, a helper’s too', () => {
+  const siteWrite = {
+    method: 'POST',
+    url: 'https://api.example.com/x',
+    host: 'api.example.com',
+    body: '{}',
+    contentType: 'application/json',
+    headers: ['Authorization'],
+  }
+  const ask = {
+    type: 'tool.approval-requested',
+    id: 'a3',
+    name: 'web_fetch',
+    input: { url: 'https://api.example.com/x', method: 'post' },
+    readOnly: false,
+    siteWrite,
+  }
+  const of = (event: unknown) =>
+    (elementEventsOf(event as never)[1].detail as { siteWrite?: unknown }).siteWrite
+  assert.deepEqual(of(ask), siteWrite)
+  assert.deepEqual(of({ type: 'subagent.event', id: 's1', name: 'helper', event: ask }), siteWrite)
+})
+
 test('step.tool-result → tool-result: the tool, its output, ok, and live / the id as told', () => {
   const step = { id: 's1', description: 'open' }
   const event = {

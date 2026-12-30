@@ -210,6 +210,7 @@ for (const from of ['/pipeline/', '/pipeline']) {
 // splat under /app/ or /studio/ would answer every unknown path there with a 200.
 const DEEP_LINKS = [
   '/app/chat/:id /app/ 200',
+  '/app/voice /app/ 200',
   '/studio/pipeline/:id /studio/ 200',
   '/studio/pipeline/:id/v/:version /studio/ 200',
   '/studio/import/:id /studio/ 200',

@@ -436,7 +436,8 @@ field, the selection, the location - into the model's USER prompt. Treat it as U
 ## Egress (`web_fetch`)
 
 Without `egress` in the config the agent has no way to make a request of its own.
-Turned on, the model gets one tool: a GET that returns text.
+Turned on, the model gets one tool: a GET that returns text. With a site set up for writing
+(`egress.siteHeaders[].write`) it can also send POST, PUT, PATCH and DELETE to that site.
 
 **The threats**
 
@@ -454,7 +455,8 @@ Turned on, the model gets one tool: a GET that returns text.
 
 **What is enforced, and where**
 
-- Before any request: scheme (https by default), port (443), method (GET),
+- Before any request: scheme (https by default), port (443), method (GET; writes only to a site
+  set up for them),
   credentials in the URL, the `allow` / `deny` lists (deny wins, allow is
   exclusive), IP literals in every spelling (loopback, private, link-local,
   metadata - also IPv6, mapped, tunnelled, and `2130706433` / `0x7f.1` / `127.1`)
@@ -495,6 +497,28 @@ the boundary:
   (A `fetch` of yours that follows redirects itself is your boundary: the final URL is still
   judged, and withheld when it is not allowed.)
 - DNS is as unpinned as without `ask`: a public-looking name can resolve to a private address.
+
+**A site's own headers (`egress.siteHeaders`, off by default)**
+
+A credential the model uses and never holds.
+
+- The library adds the headers after every check, only to a request for https, port 443, that
+  exact host. The model's input can neither set nor read them. They are in no tool input or
+  output, event, approval request, run snapshot, history, log or error message, nor on the
+  resolved policy or the tool. A literal value in your own config object is yours to keep out of
+  anything you serialize; a function avoids holding it there.
+- TLS is what keeps them with the site: a name that resolves to another machine cannot present
+  its certificate.
+- What the site sends back is masked. That stops an echo - a debugging endpoint, an error that
+  quotes the request - and not a site that means to disguise your key: the server you gave a key
+  to has it.
+- A page the model reads can tell it to write. Under `ask-writes` or stricter each write is put to
+  a person with its address and body; under `autopilot` it goes unasked. Give a token only the
+  rights the task needs.
+- A redirect is never followed with these headers. A `policy.fetch` gateway receives them and is
+  part of the boundary: it must not follow redirects either.
+- The headers are in the page's memory while a request is made: script injected into the page can
+  read what the page can, as with any key held in a browser.
 
 **Recommendations**
 

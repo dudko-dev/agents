@@ -17,6 +17,7 @@ import type { GraphEditTrigger, IGraphEditOp, IGraphPlan } from './agent/orchest
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp, ToolChangeView } from './tools/approval.js'
 import type { EgressSite } from './tools/site-consent.js'
+import type { EgressSiteWrite } from './tools/site-keys.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
 import type { IReferenceUse } from './tools/media-shared.js'
 
@@ -297,6 +298,11 @@ type AgentEventBody =
       site?: EgressSite
       /** The call can be undone (see `ToolApprovalRequest.undoable`). */
       undoable?: true
+      /**
+       * The question is about a write by `web_fetch` to a site with access set up
+       * (`ToolApprovalRequest.siteWrite`): method, address, body and header names.
+       */
+      siteWrite?: EgressSiteWrite
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {

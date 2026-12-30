@@ -464,6 +464,8 @@ export type {
   IWebFetchOptions,
 } from './tools/egress.js'
 export type { EgressSite } from './tools/site-consent.js'
+// A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
+export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './tools/site-keys.js'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the guarded fetch).
 export {
   askDecisionModel,

@@ -25,7 +25,7 @@ import {
   createAgentController,
   createInitialAgentSnapshot,
   type AgentController,
-  type AgentControllerActions,
+  type AgentControllerMethods,
   type AgentControllerOptions,
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
@@ -49,10 +49,11 @@ export interface InjectAgentOptions extends AgentControllerOptions {
  * What `injectAgent` returns: the agent's state as signals, the controller's methods (each keeps
  * its identity) and the controller itself.
  */
-export interface InjectedAgent extends AgentControllerActions {
+export interface InjectedAgent extends AgentControllerMethods {
   /**
    * The whole snapshot (`AgentControllerSnapshot`: the `AgentUiState`, `isRunning`, `isReady`,
-   * `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`). Set from the
+   * `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`; with `backgroundRuns`,
+   * `chats` says what goes on in the chats not shown). Set from the
    * controller's `subscribe`: a new value exactly when the controller has a new snapshot, never
    * the same one twice.
    */
@@ -91,13 +92,17 @@ export interface InjectedAgent extends AgentControllerActions {
 }
 
 /** The methods when there is no controller (the server): what needs an agent answers "none". */
-const inertActions = (): AgentControllerActions => {
+const inertActions = (): AgentControllerMethods => {
   const notReady = async (): Promise<never> => {
     throw new Error('The agent is not ready')
   }
   return {
     run: async () => undefined,
     stop: () => {},
+    stopAll: () => {},
+    stopChat: () => {},
+    runRefusal: () => undefined,
+    followHiddenChats: () => () => {},
     stopRemote: () => {},
     send: () => false,
     previewPageContext: () => undefined,
@@ -124,9 +129,13 @@ const inertActions = (): AgentControllerActions => {
 }
 
 /** The controller's methods, as they are (each keeps its identity for the controller's life). */
-const actionsOf = (c: AgentController): AgentControllerActions => ({
+const actionsOf = (c: AgentController): AgentControllerMethods => ({
   run: c.run,
   stop: c.stop,
+  stopAll: c.stopAll,
+  stopChat: c.stopChat,
+  runRefusal: c.runRefusal,
+  followHiddenChats: c.followHiddenChats,
   stopRemote: c.stopRemote,
   send: c.send,
   previewPageContext: c.previewPageContext,
@@ -162,6 +171,8 @@ const actionsOf = (c: AgentController): AgentControllerActions => ({
  *   signals hold `createInitialAgentSnapshot(config)` and the methods do nothing.
  * - `config` is a value or a `Signal`. A Signal's NEW object rebuilds the agent (the transcript is
  *   kept); the same object never does. Applied by an `effect`, i.e. when Angular runs effects.
+ * - With `backgroundRuns` a chat goes on answering after another is opened: `state().chats`
+ *   marks it, `runRefusal()` asks whether a run may start.
  * - The injector's destruction (the component's) disposes the controller: the run aborted, its
  *   consent requests and questions answered, the other-tab channels closed, the listeners gone.
  *

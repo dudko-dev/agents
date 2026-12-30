@@ -30,7 +30,7 @@ import {
 import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { RunGoalOptions, UseAgentReturn } from '@dudko.dev/agent-web-react'
+import type { RunGoalOptions, RunRefusal, UseAgentReturn } from '@dudko.dev/agent-web-react'
 import {
   linkPolicyOf,
   markdownContent,
@@ -157,7 +157,11 @@ export const OBSERVED_ATTRIBUTES = [
   'page-context',
   'thinking',
   'thinking-levels',
+  'background-runs',
 ] as const
+
+/** `useAgent`'s `backgroundRuns`. */
+export type ElementBackgroundRuns = NonNullable<ElementAgentOptions['backgroundRuns']>
 
 /** A tool call drawn by the page: a DOM node, a string (drawn as TEXT, never as HTML), or nothing. */
 export type RenderToolCard = (call: ToolCallView, message: ChatMessage) => HostContent
@@ -231,6 +235,7 @@ export class AgentChatElement extends Base {
   // The `storage` listener while connected (another tab's change of the kept session).
   #storageListener: ((event: StorageEvent) => void) | undefined
   #textOnly: boolean | undefined
+  #backgroundRuns: ElementBackgroundRuns | undefined
   #thinking: ThinkingChoice | undefined
   #thinkingLevels: ThinkingChoice[] | undefined
   #pageContext: PageContextOptions | undefined
@@ -591,6 +596,21 @@ export class AgentChatElement extends Base {
   }
 
   /**
+   * Let a chat go on answering after another is opened (`useAgent`'s `backgroundRuns`: `true`, or
+   * `{ maxRuns }`, default 3): the list marks each chat, a run over the limit is refused and the
+   * message stays in the box, "Stop all" stops them all. Off by default, and with `backend`. Wins
+   * over the `background-runs` attribute, which wins over `agentOptions`.
+   */
+  get backgroundRuns(): ElementBackgroundRuns {
+    return this.#backgroundRunsInput() ?? this.#agentOptions?.backgroundRuns ?? false
+  }
+  set backgroundRuns(value: ElementBackgroundRuns | undefined) {
+    this.#backgroundRuns =
+      typeof value === 'boolean' || (typeof value === 'object' && value) ? value : undefined
+    this.#update()
+  }
+
+  /**
    * What the person is looking at, read when a message is sent and passed with it (every collector
    * OFF unless switched on: `{ collect: { path: true, title: true }, extra, include, exclude,
    * maxChars }`). Wins over the `page-context` attribute (its simple switches,
@@ -683,9 +703,27 @@ export class AgentChatElement extends Base {
     return this.#controller?.run(goal, options) ?? Promise.resolve(undefined)
   }
 
-  /** Stop the run under way. */
+  /** Stop the run of the chat on screen. */
   stop(): void {
     this.#controller?.stop()
+  }
+
+  /** Stop the run of every chat, shown or not (`backgroundRuns`). */
+  stopAll(): void {
+    this.#controller?.stopAll()
+  }
+
+  /** Stop the run of the chat `sessionId`, shown or not: before you delete it, say. */
+  stopChat(sessionId: string): void {
+    this.#controller?.stopChat(sessionId)
+  }
+
+  /**
+   * Why a limit would refuse a run of the chat on screen now (`backgroundRuns`); `undefined`: no
+   * limit does. Ask before you clear a box of your own.
+   */
+  runRefusal(of?: 'run' | 'compact' | 'sampling'): RunRefusal | undefined {
+    return this.#controller?.runRefusal(of)
   }
 
   /**
@@ -1139,6 +1177,9 @@ export class AgentChatElement extends Base {
         configVersion: this.#configVersion,
         agentOptions: this.#agentOptions,
         ...this.#thinkingInputs(),
+        ...(this.#backgroundRunsInput() !== undefined
+          ? { backgroundRuns: this.#backgroundRunsInput() }
+          : {}),
         labels,
         chatProps: props,
         emptyState: this.#emptyState,
@@ -1159,6 +1200,11 @@ export class AgentChatElement extends Base {
   #offerThinkingLevels(): void {
     const levels = this.#thinkingInputs().thinkingLevels ?? this.#agentOptions?.thinkingLevels
     this.#controller?.setThinkingLevels?.(levels ?? [])
+  }
+
+  // The property over the attribute; neither: `agentOptions` decides.
+  #backgroundRunsInput(): ElementBackgroundRuns | undefined {
+    return this.#backgroundRuns ?? parseSwitch(this.getAttribute('background-runs'))
   }
 
   // The thinking the chat is made with: the properties over the attributes.

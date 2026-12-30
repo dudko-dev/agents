@@ -1148,3 +1148,33 @@ test('guard: a change allowed as one that can be undone is not made once it cann
   await t.tasks.wait(id)
   assert.deepEqual([asked[0]?.undoable, app.on], [true, false])
 })
+
+test('guard: a write to a site is named as one that cannot be undone, a read of it is not', async () => {
+  const { asked, toolApproval } = asking()
+  const sent: string[] = []
+  const t = await setUp({
+    toolApproval,
+    egress: {
+      allow: ['api.example.com'],
+      siteHeaders: [{ host: 'api.example.com', headers: { 'X-Api-Key': 'k' }, write: true }],
+      fetch: (async (_: unknown, init: RequestInit = {}) => {
+        sent.push(init.method ?? 'GET')
+        return new Response('ok', { headers: { 'content-type': 'text/plain' } })
+      }) as typeof fetch,
+    },
+  })
+  const id = await t.run(
+    ['web_fetch', { url: 'https://api.example.com/a' }],
+    ['web_fetch', { url: 'https://api.example.com/a', method: 'POST', body: '{}' }],
+  )
+  assert.deepEqual(sent, ['GET', 'POST'])
+  assert.deepEqual(
+    asked.map((r) => [r.toolName, r.undoable]),
+    [['web_fetch', undefined]],
+  )
+  const report = await t.undone(id)
+  assert.deepEqual(
+    report.irreversible.map((x) => [x.tool, x.calls]),
+    [['web_fetch', 1]],
+  )
+})

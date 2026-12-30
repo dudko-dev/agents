@@ -319,3 +319,15 @@ test('guard chatPropsOf preset: its id, theme and skin; the page’s theme / ski
     assert.equal(props.skin, 'default')
   }
 })
+
+test('the switches of several chats at once are options a page may set', () => {
+  const answer = () => true
+  const set = {
+    showChatActivity: false,
+    showCardChat: false,
+    showStopAll: false,
+    showRunRefusal: false,
+    confirmDeleteAnswering: answer,
+  }
+  assert.deepEqual(pickOptions(set, CHAT_OPTION_KEYS), { picked: set, dropped: [] })
+})

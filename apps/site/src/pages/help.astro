@@ -176,7 +176,10 @@ const SECTIONS: [id: string, title: string][] = [
           <strong>Approvals.</strong> By default the assistant runs tools that only read on its own
           and asks before anything that changes something. Such a request reads “The assistant
           wants to run …” with <strong>Allow once</strong>, <strong>Always allow</strong> and
-          <strong> Deny</strong>. Change the mode in the chat, or in Settings → Tools → Approvals.
+          <strong> Deny</strong>. Change the mode in the chat, or in Settings → Tools → Approvals. A
+          public site that is not on your list of sites is asked about in every mode: “The assistant
+          wants to read a site” with <strong>Once</strong>, <strong>Always</strong> (adds it to the
+          list) and <strong>No</strong>.
         </li>
         <li>
           <strong>Questions.</strong> When only you can decide, the assistant asks one short
@@ -251,6 +254,17 @@ const SECTIONS: [id: string, title: string][] = [
           provider's voice or a voice model downloaded to the device in Settings → Voice →
           <strong> Read by</strong>.
         </li>
+        <li>
+          <strong>Conversation</strong> (the web app). Turn it on in Settings → Voice →
+          <strong> Conversation</strong>, then tap <strong>Voice conversation</strong> in the chat
+          and <strong>Start</strong>. You talk and the assistant answers aloud, and what you ask
+          becomes ordinary messages of the chat. With a Google key it can stream both ways;
+          otherwise it recognises your speech and reads the answers aloud. Actions run without
+          questions unless you switch autopilot off, and those that cannot be undone are announced
+          first: say "stop" to hold one. A conversation ends after a few minutes of silence, at its
+          length limit, or when you tap <strong>End</strong>. The address
+          <code> /app/voice</code> opens the app ready to start one.
+        </li>
       </ul>
 
       <h2 id="settings">Settings</h2>
@@ -280,13 +294,14 @@ const SECTIONS: [id: string, title: string][] = [
         </dd>
         <dt>Voice</dt>
         <dd>
-          Speech to text, dictation, voice messages and read aloud: who does each, and with which
-          voice (see <a href="#voice">Voice</a>).
+          Speech to text, dictation, voice messages, read aloud and conversation: who does each,
+          and with which voice (see <a href="#voice">Voice</a>).
         </dd>
         <dt>Tools</dt>
         <dd>
           What the assistant can do by itself, each with a switch: <strong>Reading sites</strong>
-          (the sites on your list, or any), Run JavaScript, SQL tables, Files and
+          (the sites on your list, and another one when you allow it in the chat; or any), Run
+          JavaScript, SQL tables, Files and
           <strong> Questions to you</strong>; and <strong>Approvals</strong> - when to ask before an
           action.
         </dd>

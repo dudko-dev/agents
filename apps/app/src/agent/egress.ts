@@ -3,10 +3,12 @@ import { findSecret } from '@dudko.dev/agent-web/secrets'
 /**
  * Reading the web (Settings → Tools): the core's `web_fetch` under its egress
  * policy - one https GET of a page or an API answer, from the hosts the person lists, or from any
- * public host when the list is empty (then every request is asked, as a write is). No cookies, no
- * referrer, no redirect followed, and in a browser only a site that allows cross-origin reads
- * answers. The assistant's self-configuration has no setting and no action for either value
- * (`self-settings.ts`). The Flutter app's switch and hosts, with the same defaults and bounds.
+ * public host when the list is empty (then every request is asked, as a write is). With a list,
+ * another public https site is asked about in the chat (`egress.ask`); "Always" there adds its
+ * host to the list (`allowSite`), marked as from a chat. No cookies, no referrer, no redirect
+ * followed, and in a browser only a site that allows cross-origin reads answers. The assistant's
+ * self-configuration has no setting and no action for any of these values (`self-settings.ts`).
+ * The Flutter app's switch and hosts, with the same defaults and bounds.
  *
  * The list only, with nothing of the core: the settings read it, so it is in the main chunk, where
  * the core would come with zod before its `jitless` config (a CSP violation) and with its weight.
@@ -94,12 +96,88 @@ export const removeSite = (stored: string, at: number): string | undefined => {
   return now.length > 1 ? now.filter((_, i) => i !== at).join(', ') : undefined
 }
 
+/** The most marks of a site added from a chat that are kept (a list holds fewer sites). */
+export const CHAT_SITES_MAX = 100
+
+/**
+ * A host as "Always" in a chat stores it: one exact host as `siteOf` writes it - never a
+ * wildcard, a range or a URL.
+ */
+export const isChatSite = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value.length > 253 || /[*/]/.test(value)) return false
+  const read = siteOf(value)
+  return 'site' in read && read.site === value
+}
+
+/** The stored marks of the sites added from a chat, as they may be kept. */
+export const parseChatSites = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter(isChatSite))].slice(-CHAT_SITES_MAX) : []
+
+/** What Settings → Tools keeps of the sites: the list's text, and which hosts a chat added. */
+export interface StoredSites {
+  egressAllow: string
+  egressFromChat?: string[] | undefined
+}
+
+/**
+ * "Always" on a site the chat asked about: the change to the settings that keeps it, by the rules
+ * of a typed site, or why it is not kept. No change where the list already has the host, or is
+ * empty: that is "Any", and one host there would make it the only one read.
+ */
+export const allowSite = (
+  stored: StoredSites,
+  host: string,
+): { patch: Partial<StoredSites>; refused?: Exclude<SiteRefusal, 'duplicate'> } => {
+  const sites = egressHosts(stored.egressAllow)
+  if (sites.length === 0) return { patch: {} }
+  const read = siteOf(host)
+  if ('refused' in read) return { patch: {}, refused: read.refused }
+  // The host as the core asked about it, or nothing: not what a URL or a pattern would be cut to.
+  if (read.site !== same(host) || !isChatSite(read.site)) return { patch: {}, refused: 'bad' }
+  const next = addSite(stored.egressAllow, host)
+  if ('refused' in next)
+    return next.refused === 'duplicate' ? { patch: {} } : { patch: {}, refused: next.refused }
+  const marks = (stored.egressFromChat ?? []).filter((h) => sites.some((s) => same(s) === h))
+  return {
+    patch: {
+      egressAllow: next.hosts,
+      egressFromChat: parseChatSites([...marks, same(host)]),
+    },
+  }
+}
+
+/**
+ * The marks after the person's own change of the list from `before` to `after`: a site they took
+ * away, or typed themselves, is not one a chat added. A change to or from "Any" keeps them, as the
+ * list comes back.
+ */
+export const keptChatSites = (
+  marks: readonly string[] | undefined,
+  before: string,
+  after: string,
+): string[] => {
+  const was = egressHosts(before).map(same)
+  const is = egressHosts(after).map(same)
+  if (!was.length || !is.length) return [...(marks ?? [])]
+  return (marks ?? []).filter((h) => was.includes(h) && is.includes(h))
+}
+
+/**
+ * Whether the list `wanted` is `built` - the one the agent going was made with - and more: no host
+ * taken off, neither of them "Any". The agent going can finish its run with the shorter list (a
+ * host "Always" added it reads already, another it asks about), so it is not made again under it.
+ */
+export const onlyAdded = (
+  built: readonly string[] | undefined,
+  wanted: readonly string[] | undefined,
+): boolean => !!built?.length && !!wanted?.length && built.every((h) => wanted.includes(h))
+
 /**
  * Where `web_fetch` reads, in the instruction's words. An entry that is not shaped like a host is
  * never written into the instruction (the text may come from a backup); the policy keeps it.
  */
 export const readableFrom = (hosts: readonly string[]): string => {
   const named = hosts.filter((host) => HOST_SHAPE.test(host))
-  if (named.length) return `only from these sites: ${named.join(', ')}`
-  return hosts.length ? 'only from the sites the user allowed' : 'from any public site'
+  if (named.length) return `from these sites without asking: ${named.join(', ')}`
+  return hosts.length ? 'from the sites the user allowed' : 'from any public site'
 }

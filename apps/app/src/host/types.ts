@@ -150,6 +150,11 @@ export interface AppHost {
   name: string
   features: AppHostFeatures
   workers: AppHostWorkers
+  /**
+   * The hands-free conversation by voice (`voice-chat/`); none: not offered - no settings block,
+   * no button, and its code is not in the build.
+   */
+  voiceConversation?: { load: () => Promise<typeof import('../voice-chat/index.ts')> }
   /** "Chat on this device" (see `HostDeviceChat`); none: not offered, not in the build. */
   deviceChat?: HostDeviceChat
   /** A React hook: the host's part of the agent (always called, in the agent's hook). */

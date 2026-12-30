@@ -70,7 +70,7 @@ import {
   askMcpSkillConsent,
   createApprovalState,
   gateToolCall,
-  isReadOnlyTool,
+  isReadOnlyCall,
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
   withDeadline,
@@ -2412,7 +2412,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
                 !isReplayed(c) &&
                 (c.name === SPAWN_SUBAGENT_TOOL ||
                   (!builtinTools.has(c.name) &&
-                    !(baseTools[c.name] && isReadOnlyTool(baseTools[c.name])))),
+                    !(baseTools[c.name] && isReadOnlyCall(baseTools[c.name], c.input)))),
             ),
             [...writes.open],
           )
