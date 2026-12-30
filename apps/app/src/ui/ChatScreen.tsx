@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
 import { DEVICE_MODELS } from '../device-models/models.ts'
+import { blockedSite } from '../agent/site-keys.ts'
 import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
   AgentChatVoice,
@@ -55,6 +56,7 @@ import {
 import type { Fact } from '../memory/facts.ts'
 import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
+import { readSettings } from '../state/settings.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import type { TalkSettings } from './settings/ConversationBlock.tsx'
@@ -1347,6 +1349,23 @@ export const ChatScreen = ({
       // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card
       // says it, in the UI's language.)
       renderToolCard={(call) => {
+        // A site with a key that the browser let nothing through of: said in the person's words.
+        const blocked =
+          call.name === 'web_fetch' && call.ok === false
+            ? blockedSite(call, readSettings().siteKeys)
+            : undefined
+        if (blocked)
+          return (
+            <p className="notice site-blocked" role="status" data-testid="site-blocked">
+              <InfoIcon />
+              <span>
+                {t(host.siteAccess ? 'chat.siteBlockedAccess' : 'chat.siteBlocked', {
+                  host: blocked.host,
+                })}
+                {blocked.write ? ` ${t('chat.siteBlockedWrite')}` : ''}
+              </span>
+            </p>
+          )
         // A voice made from the person's recording: the chat keeps the record of it.
         const voiceMade =
           call.name === MAKE_VOICE_TOOL && call.status === 'done' && call.ok !== false

@@ -149,6 +149,8 @@ export const host: AppHost = {
   usePageContext,
   settingsTab: { label: 'Browser', Component: BrowserTab },
   ChatBar: SiteBar,
+  // "Allow on <site>": a site allowed so is reached without the browser's cross-origin rule.
+  siteAccess: true,
   chatLabels: CHAT_LABELS,
   // The move to the new storage says "panel" where the web app says "tab".
   switchTexts: (locale) => import('./switch-texts.ts').then((m) => m.PANEL_SWITCH_TEXTS[locale]),

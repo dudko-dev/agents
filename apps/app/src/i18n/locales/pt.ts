@@ -655,6 +655,52 @@ const pt: Catalog = {
   'set.hostsAsk':
     'Se for preciso um site que não está na lista, o assistente pergunta na conversa.',
   'set.siteFromChat': 'adicionado a partir da conversa',
+  'set.keyAdd': 'Adicionar uma chave',
+  'set.keyAddSite': 'Adicionar um site com chave',
+  'set.keySites': 'Sites com chaves',
+  'set.keyHeaders': 'Chave adicionada: {names}',
+  'set.keyMissing': 'Falta a chave',
+  'set.keyWrites': 'Pode alterar dados',
+  'set.keyListed': 'O site aparece sozinho na lista dos permitidos.',
+  'set.keyHow': 'Como enviar',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Cabeçalho próprio',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Guardado',
+  'set.keyReplace': 'Para o substituir, escreva um novo.',
+  'set.keyPrivate': 'O assistente não vê a chave. Só é enviada para {host}.',
+  'set.keyPrivateSite': 'O assistente não vê a chave. Só é enviada para este site.',
+  'set.keyCors': 'Aqui só funcionam os serviços que aceitam pedidos a partir de um navegador.',
+  'set.keyCorsAccess':
+    'Para um serviço que não aceita pedidos a partir de um navegador, abra o site dele num separador e permita aí a extensão.',
+  'set.keyMoreHeader': 'Adicionar outro cabeçalho',
+  'set.keyRemoveHeader': 'Remover o cabeçalho',
+  'set.keyWrite': 'Permitir alterar dados',
+  'set.keyWriteNote':
+    'Caso contrário, o assistente só pode ler. As alterações são confirmadas pelas regras habituais da conversa.',
+  'set.keyDeleteSite': 'Eliminar site',
+  'set.keyDelete': 'Eliminar chave',
+  'set.keyDeleteAsk': 'Eliminar {host}? A chave também é eliminada.',
+  'set.keyDeleteLast':
+    '{host} é o único site permitido, por isso fica na lista. Só a chave é eliminada.',
+  'set.keyBadHost': 'Escreva um só endereço exato, como api.example.com, sem *.',
+  'set.keyHasOne': '{host} já tem uma chave.',
+  'set.keyTooMany': 'No máximo {max} sites podem ter chaves.',
+  'set.keyNoToken': 'Escreva o token.',
+  'set.keyNoName': 'Escreva o nome do cabeçalho.',
+  'set.keyBadName': '{name} não é um nome de cabeçalho.',
+  'set.keyRefusedName': 'O navegador não permite definir {name}.',
+  'set.keyTwice': '{name} aparece duas vezes.',
+  'set.keyNoValue': 'Escreva o valor do cabeçalho.',
+  'set.keyBadValue': 'Um valor é uma linha de letras latinas, algarismos e sinais.',
+  'set.keyManyHeaders': 'No máximo {max} cabeçalhos por site.',
+  'set.keyNotSaved': 'Não foi possível guardar a chave.',
+  'chat.siteBlocked':
+    '{host} não respondeu ao navegador. Aqui só funcionam os serviços que aceitam pedidos a partir de um navegador; o site também pode estar em baixo.',
+  'chat.siteBlockedAccess':
+    '{host} não respondeu. Se não aceitar pedidos a partir de um navegador, abra-o num separador e permita aí a extensão; o site também pode estar em baixo.',
+  'chat.siteBlockedWrite':
+    'A alteração pode ter sido feita mesmo assim: verifique no site antes de tentar de novo.',
   'set.siteListFull':
     'A lista de sites está cheia, por isso {host} não foi guardado. Por agora o assistente pode lê-lo e volta a perguntar mais tarde.',
   'set.siteNotSaved':

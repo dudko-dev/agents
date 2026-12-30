@@ -659,6 +659,53 @@ const de: Catalog = {
   'set.hostsAsk':
     'Wird eine Website gebraucht, die nicht in der Liste steht, fragt der Assistent im Chat.',
   'set.siteFromChat': 'im Chat hinzugefügt',
+  'set.keyAdd': 'Schlüssel hinzufügen',
+  'set.keyAddSite': 'Website mit Schlüssel hinzufügen',
+  'set.keySites': 'Websites mit Schlüsseln',
+  'set.keyHeaders': 'Schlüssel hinzugefügt: {names}',
+  'set.keyMissing': 'Schlüssel fehlt',
+  'set.keyWrites': 'Darf Daten ändern',
+  'set.keyListed': 'Die Website erscheint von selbst in der Liste der erlaubten.',
+  'set.keyHow': 'Wie er gesendet wird',
+  'set.keyBearer': 'Bearer-Token',
+  'set.keyCustom': 'Eigener Header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Gespeichert',
+  'set.keyReplace': 'Zum Ersetzen geben Sie einen neuen ein.',
+  'set.keyPrivate': 'Der Assistent sieht den Schlüssel nicht. Er wird nur an {host} gesendet.',
+  'set.keyPrivateSite':
+    'Der Assistent sieht den Schlüssel nicht. Er wird nur an diese Website gesendet.',
+  'set.keyCors': 'Hier funktionieren nur Dienste, die Anfragen aus einem Browser annehmen.',
+  'set.keyCorsAccess':
+    'Bei einem Dienst, der keine Anfragen aus einem Browser annimmt, öffnen Sie seine Website in einem Tab und erlauben Sie dort die Erweiterung.',
+  'set.keyMoreHeader': 'Weiteren Header hinzufügen',
+  'set.keyRemoveHeader': 'Header entfernen',
+  'set.keyWrite': 'Ändern von Daten erlauben',
+  'set.keyWriteNote':
+    'Sonst kann der Assistent nur lesen. Änderungen werden nach den üblichen Regeln des Chats bestätigt.',
+  'set.keyDeleteSite': 'Website löschen',
+  'set.keyDelete': 'Schlüssel löschen',
+  'set.keyDeleteAsk': '{host} löschen? Der Schlüssel wird auch gelöscht.',
+  'set.keyDeleteLast':
+    '{host} ist die einzige erlaubte Website und bleibt deshalb in der Liste. Gelöscht wird nur der Schlüssel.',
+  'set.keyBadHost': 'Geben Sie genau eine Adresse ein, etwa api.example.com, ohne *.',
+  'set.keyHasOne': '{host} hat schon einen Schlüssel.',
+  'set.keyTooMany': 'Höchstens {max} Websites können Schlüssel haben.',
+  'set.keyNoToken': 'Geben Sie das Token ein.',
+  'set.keyNoName': 'Geben Sie den Header-Namen ein.',
+  'set.keyBadName': '{name} ist kein Header-Name.',
+  'set.keyRefusedName': 'Ein Browser lässt nicht zu, {name} zu setzen.',
+  'set.keyTwice': '{name} ist doppelt angegeben.',
+  'set.keyNoValue': 'Geben Sie den Wert des Headers ein.',
+  'set.keyBadValue': 'Ein Wert ist eine Zeile aus lateinischen Buchstaben, Ziffern und Zeichen.',
+  'set.keyManyHeaders': 'Höchstens {max} Header für eine Website.',
+  'set.keyNotSaved': 'Der Schlüssel konnte nicht gespeichert werden.',
+  'chat.siteBlocked':
+    '{host} hat dem Browser nicht geantwortet. Hier funktionieren nur Dienste, die Anfragen aus einem Browser annehmen; die Website kann auch nicht erreichbar sein.',
+  'chat.siteBlockedAccess':
+    '{host} hat nicht geantwortet. Falls es keine Anfragen aus einem Browser annimmt, öffnen Sie es in einem Tab und erlauben Sie dort die Erweiterung; die Website kann auch nicht erreichbar sein.',
+  'chat.siteBlockedWrite':
+    'Die Änderung wurde möglicherweise trotzdem vorgenommen: Prüfen Sie es auf der Website, bevor Sie es erneut versuchen.',
   'set.siteListFull':
     'Die Liste der Websites ist voll, daher wurde {host} nicht gespeichert. Der Assistent kann die Website vorerst lesen und fragt später erneut.',
   'set.siteNotSaved':

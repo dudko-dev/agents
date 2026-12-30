@@ -31,6 +31,7 @@ import {
   APPEARANCES,
   APPROVAL_MODES,
   PICTURE_CHOICES,
+  type AppSettings,
   type Appearance,
   type PictureChoice,
 } from '../state/settings.ts'
@@ -662,6 +663,7 @@ const ToolsSection = ({
   egress,
   egressAllow,
   egressFromChat,
+  siteKeys,
   sitesBefore,
   onEgress,
   askUser,
@@ -676,6 +678,7 @@ const ToolsSection = ({
   egress: boolean
   egressAllow: string
   egressFromChat?: string[] | undefined
+  siteKeys?: AppSettings['siteKeys']
   sitesBefore: RefObject<string>
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   askUser: boolean
@@ -699,6 +702,7 @@ const ToolsSection = ({
         on={egress}
         hosts={egressAllow}
         fromChat={egressFromChat}
+        keys={siteKeys}
         before={sitesBefore}
         onChange={onEgress}
       />
@@ -847,6 +851,7 @@ export const SettingsScreen = ({
   egress,
   egressAllow,
   egressFromChat,
+  siteKeys,
   onEgress,
   askUser,
   onAskUser,
@@ -920,6 +925,8 @@ export const SettingsScreen = ({
   egress: boolean
   egressAllow: string
   egressFromChat?: string[] | undefined
+  /** The sites with a key: the card saves and removes them itself (`state/site-keys.ts`). */
+  siteKeys?: AppSettings['siteKeys']
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   /** Questions to the person (`ask_user`): on or off. */
   askUser: boolean
@@ -1094,6 +1101,7 @@ export const SettingsScreen = ({
             egress={egress}
             egressAllow={egressAllow}
             egressFromChat={egressFromChat}
+            siteKeys={siteKeys}
             sitesBefore={sitesBefore}
             onEgress={onEgress}
             askUser={askUser}

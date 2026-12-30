@@ -165,6 +165,12 @@ export interface AppHost {
   /** Drawn above the composer (e.g. "Allow on <site>"). */
   ChatBar?: ComponentType
   /**
+   * The person can allow the app on a site (the extension's page access), and a site allowed so
+   * answers it whether or not it accepts requests from a browser: an extension's own page with the
+   * site's permission is not held to CORS. None: the browser's rule holds everywhere.
+   */
+  siteAccess?: boolean
+  /**
    * The chat's labels the host words otherwise, over the UI language's (every language): what is
    * true only of the host - e.g. how to allow the microphone where the browser shows no prompt.
    */

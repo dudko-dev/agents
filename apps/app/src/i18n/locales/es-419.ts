@@ -87,6 +87,10 @@ const es419: Catalog = {
   'self.toolsWhere':
     'Ves cada cambio antes de que se haga. Se configura en la pestaña «Servidores MCP», en «Configuración de la aplicación».',
   'set.siteFromChat': 'agregado desde el chat',
+  'set.keyAdd': 'Agregar una clave',
+  'set.keyAddSite': 'Agregar un sitio con clave',
+  'set.keyHeaders': 'Clave agregada: {names}',
+  'set.keyMoreHeader': 'Agregar otra cabecera',
   'set.siteListFull':
     'La lista de sitios está llena, así que {host} no se guardó. Por ahora el asistente puede leerlo, y más adelante volverá a preguntar.',
   'set.siteNotSaved':

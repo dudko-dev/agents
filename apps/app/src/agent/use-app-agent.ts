@@ -38,6 +38,8 @@ import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
 import { mediaMakerOf, type MediaMaker } from '../models/maker.ts'
 import { onFreeze } from '../state/other-tabs.ts'
+import { siteHeadersOf, useSiteKeys } from '../state/site-keys.ts'
+import type { SiteKeyRecord } from './site-keys.ts'
 import { getCredential } from '../state/vault.ts'
 import type { Credential } from '../providers/types.ts'
 import { getSessions } from '../state/stores.ts'
@@ -288,6 +290,12 @@ export const useAppAgent = (options: {
   egress?: readonly string[]
   /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
   onAllowSite?: (host: string) => string | undefined
+  /**
+   * The sites with a key (Settings → Tools, `site-keys.ts`): `web_fetch` reads each, listed or
+   * not, with its headers, and changes data on those the person permitted. Nothing of them with
+   * the switch off (`egress` absent).
+   */
+  siteKeys?: readonly SiteKeyRecord[] | undefined
   /**
    * Questions to the person (Settings → Tools): the core's `ask_user`. Off, the model is not
    * given it, and neither the instruction nor a tool of the app names it. Absent: on.
@@ -675,8 +683,15 @@ export const useAppAgent = (options: {
   const takenBack = wantedHosts?.length
     ? [...saved.current].filter((host) => !wantedHosts.includes(host))
     : []
+  // A key whose values are not here is no key: the site is read as any other.
+  const siteKeys = useSiteKeys(compact ? undefined : options.siteKeys).filter((k) => !k.missing)
+  // Which hosts have one, and which may be changed: the rest is read at each request. A run that
+  // goes keeps its agent, which `siteHeadersOf` holds to the settings as they are.
+  const keyed = siteKeys.map((k) => `${k.host}${k.write ? '+write' : ''}`).join(' ')
   const readKey = readHosts
-    ? `read:${readHosts.join(' ')}${takenBack.length ? ` not:${takenBack.join(' ')}` : ''}`
+    ? `read:${readHosts.join(' ')}${takenBack.length ? ` not:${takenBack.join(' ')}` : ''}${
+        keyed ? ` keys:${keyed}` : ''
+      }`
     : ''
   const denyKey = hosted?.denyHosts?.join(' ') ?? ''
   const allowSiteRef = useRef(options.onAllowSite)
@@ -692,7 +707,14 @@ export const useAppAgent = (options: {
   }, [])
   // What the run gets of the web: `web_search` and `web_fetch` (`egress.ts`).
   const web = useMemo(
-    () => webRun({ hosts: readHosts, deny: hosted?.denyHosts, searching, onAllowHost }),
+    () =>
+      webRun({
+        hosts: readHosts,
+        deny: hosted?.denyHosts,
+        searching,
+        onAllowHost,
+        siteHeaders: siteKeys.map(siteHeadersOf),
+      }),
     // `readKey` and `denyKey` stand for the lists.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searching, readKey, denyKey],

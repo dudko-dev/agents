@@ -49,7 +49,7 @@ const IPV4_RANGE = /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/
 export type SiteRefusal = 'secret' | 'bad' | 'duplicate' | 'full'
 
 /** One site as compared with another: the case and a last dot do not matter. */
-const same = (host: string): string => host.toLowerCase().replace(/\.+$/, '')
+export const same = (host: string): string => host.toLowerCase().replace(/\.+$/, '')
 
 /**
  * What a person types or pastes as a site, down to its host: a URL to its host name (lower case,

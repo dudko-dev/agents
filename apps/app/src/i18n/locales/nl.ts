@@ -650,6 +650,52 @@ const nl: Catalog = {
   'set.hostsAsk':
     'Is er een site nodig die niet in de lijst staat, dan vraagt de assistent het in de chat.',
   'set.siteFromChat': 'toegevoegd vanuit de chat',
+  'set.keyAdd': 'Sleutel toevoegen',
+  'set.keyAddSite': 'Site met sleutel toevoegen',
+  'set.keySites': 'Sites met sleutels',
+  'set.keyHeaders': 'Sleutel toegevoegd: {names}',
+  'set.keyMissing': 'Sleutel ontbreekt',
+  'set.keyWrites': 'Mag gegevens wijzigen',
+  'set.keyListed': 'De site verschijnt vanzelf in de lijst met toegestane sites.',
+  'set.keyHow': 'Hoe versturen',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Eigen header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Opgeslagen',
+  'set.keyReplace': 'Typ een nieuwe om hem te vervangen.',
+  'set.keyPrivate': 'De assistent ziet de sleutel niet. Hij gaat alleen naar {host}.',
+  'set.keyPrivateSite': 'De assistent ziet de sleutel niet. Hij gaat alleen naar deze site.',
+  'set.keyCors': 'Hier werken alleen diensten die verzoeken uit een browser aannemen.',
+  'set.keyCorsAccess':
+    'Voor een dienst die geen verzoeken uit een browser aanneemt, open je de site in een tabblad en sta je daar de extensie toe.',
+  'set.keyMoreHeader': 'Nog een header toevoegen',
+  'set.keyRemoveHeader': 'Header verwijderen',
+  'set.keyWrite': 'Wijzigen van gegevens toestaan',
+  'set.keyWriteNote':
+    'Anders kan de assistent alleen lezen. Wijzigingen worden volgens de gewone regels van de chat bevestigd.',
+  'set.keyDeleteSite': 'Site verwijderen',
+  'set.keyDelete': 'Sleutel verwijderen',
+  'set.keyDeleteAsk': '{host} verwijderen? De sleutel wordt ook verwijderd.',
+  'set.keyDeleteLast':
+    '{host} is de enige toegestane site en blijft daarom in de lijst. Alleen de sleutel wordt verwijderd.',
+  'set.keyBadHost': 'Voer één exact adres in, zoals api.example.com, zonder *.',
+  'set.keyHasOne': '{host} heeft al een sleutel.',
+  'set.keyTooMany': 'Niet meer dan {max} sites kunnen een sleutel hebben.',
+  'set.keyNoToken': 'Typ het token.',
+  'set.keyNoName': 'Typ de headernaam.',
+  'set.keyBadName': '{name} is geen headernaam.',
+  'set.keyRefusedName': 'Een browser laat niet toe {name} in te stellen.',
+  'set.keyTwice': '{name} staat er twee keer in.',
+  'set.keyNoValue': 'Typ de waarde van de header.',
+  'set.keyBadValue': 'Een waarde is één regel met Latijnse letters, cijfers en tekens.',
+  'set.keyManyHeaders': 'Niet meer dan {max} headers per site.',
+  'set.keyNotSaved': 'De sleutel kon niet worden opgeslagen.',
+  'chat.siteBlocked':
+    '{host} gaf de browser geen antwoord. Hier werken alleen diensten die verzoeken uit een browser aannemen; de site kan ook onbereikbaar zijn.',
+  'chat.siteBlockedAccess':
+    '{host} gaf geen antwoord. Als het geen verzoeken uit een browser aanneemt, open het dan in een tabblad en sta daar de extensie toe; de site kan ook onbereikbaar zijn.',
+  'chat.siteBlockedWrite':
+    'De wijziging is misschien toch doorgevoerd: controleer het op de site voordat u het opnieuw probeert.',
   'set.siteListFull':
     'De lijst met sites is vol, dus {host} is niet opgeslagen. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
   'set.siteNotSaved':
