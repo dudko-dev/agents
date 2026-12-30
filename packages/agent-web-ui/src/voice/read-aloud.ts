@@ -123,6 +123,8 @@ export const readAloud = (
         if (!whole && wordsOf(said)) flush()
       }),
       sound: live((pcm) => {
+        // An empty piece is no sound: a question nobody heard must not count as said.
+        if (!pcm.length) return
         waiting.push(pcm)
         if (!whole && wordsOf(said)) flush()
       }),

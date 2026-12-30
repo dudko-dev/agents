@@ -867,9 +867,12 @@ test('what the host says ends, though a noise or a question comes before its end
     void t.session.say('Всё готово').then((said) => (first = said))
     const second = t.session.say('Пока')
     await settled()
-    t.socket().speak('Всё готово', 300, t.socket().reading)
+    // The second is read before the first has ended, and waits for it.
+    const [reading, next] = t.socket().responses
+    t.socket().speak('Всё готово', 300, reading)
+    t.socket().speak('Пока', 300, next)
+    t.socket().done(next)
     await t.clock.advance(400)
-    const { reading } = t.socket()
     if (how === 'noise') await t.ask('')
     else {
       void t.session.requestApproval({ id: 'a', question: 'Удалить?' })
@@ -879,14 +882,7 @@ test('what the host says ends, though a noise or a question comes before its end
     t.socket().done(reading)
     await settled()
     assert.deepEqual(first, { completed: true, spoken: 'Всё готово' }, how)
-    t.session.cancelApproval('a')
-    await settled()
-    t.socket().speak(
-      'Пока',
-      300,
-      t.socket().responses.find((r) => !r.over)!,
-    )
-    t.socket().done(t.socket().responses.find((r) => !r.over)!)
+    if (how === 'question') t.session.cancelApproval('a')
     await t.clock.advance(1000)
     assert.deepEqual(await second, { completed: true, spoken: 'Пока' })
     t.session.dispose()
@@ -940,6 +936,14 @@ test('words without a sound of them when the connection is lost are asked for ag
       await settled()
     }
     t.socket().speak('Сорок', 0)
+    // An empty piece is no sound.
+    const { id: response_id, item } = t.socket().answering!
+    t.socket().say({
+      type: 'response.output_audio.delta',
+      response_id,
+      item_id: item!.id,
+      delta: '',
+    })
     t.socket().drop(1006)
     await settled()
     assert.deepEqual(t.said(), result ? [['Минуту.', false]] : [])
@@ -1476,6 +1480,36 @@ test('guard: words of speech OpenAI did not announce are as old as they can be',
   await t.clock.advance(900)
   assert.equal(result(), undefined)
   t.session.dispose()
+})
+
+test('guard: a question of which only empty sound came was not said: a yes to it is none', async () => {
+  let replies = 0
+  const read = async () => (replies++ ? 'allow' : 'unclear') as 'allow' | 'unclear'
+  const t = setup({}, { approvals: { read } })
+  await t.start()
+  // The first asking is heard, and its reply is unclear.
+  const result = await approve(t)
+  await t.live.hear(1840)
+  await t.reply('Ну...')
+  const given = t.live.audio.given.length
+  for (let i = 0; i < 3; i++) {
+    const { reading } = t.socket()
+    assert.ok(reading, 'it is read again')
+    t.socket().speak(QUESTION, 0, reading)
+    t.socket().say({
+      type: 'response.output_audio.delta',
+      response_id: reading.id,
+      item_id: reading.item!.id,
+      delta: '',
+    })
+    t.socket().done(reading)
+    await settled()
+  }
+  await t.live.hear(1000)
+  await t.reply('Да')
+  await t.clock.advance(60_000)
+  assert.equal(t.live.audio.given.length, given)
+  assert.equal(result()?.decision, 'deny')
 })
 
 test('guard: a question read otherwise than written is not heard, and refused', async () => {
