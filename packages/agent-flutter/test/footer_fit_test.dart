@@ -54,4 +54,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
+
+  testWidgets('a phone held upright: the header keeps its height when the keyboard opens', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 700);
+    addTearDown(tester.view.reset);
+    final controller = FakeController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: controller, title: 'The chat'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    final before = tester.getRect(find.text('The chat'));
+    // 364 px stay: low, but not a phone on its side.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getRect(find.text('The chat')), before);
+    expect(tester.takeException(), isNull);
+  });
 }

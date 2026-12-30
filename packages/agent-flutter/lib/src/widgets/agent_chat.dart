@@ -1967,8 +1967,21 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, box) {
         final low = box.maxHeight <= lowChat;
+        // On a phone held upright the header stays as it is when the keyboard opens.
+        final lowHeader = low && box.maxWidth >= 500;
         final header = widget.showHeader
-            ? _header(context, t, l, s, remote, history, narrow, historyOpen, filesOpen, low: low)
+            ? _header(
+                context,
+                t,
+                l,
+                s,
+                remote,
+                history,
+                narrow,
+                historyOpen,
+                filesOpen,
+                low: lowHeader,
+              )
             : null;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
