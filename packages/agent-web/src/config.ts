@@ -553,9 +553,11 @@ export const stageOutputCap = (
   }
   const thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking))
   if ((thinking.reasoning && thinking.reasoning !== 'none') || stageReasons(c, stage)) {
-    return c.limits?.whenThinking === 'ceiling'
-      ? { tokens: BUDGET_SHARES[stage].max, derived: false, thinking: true }
-      : { derived: false }
+    if (c.limits?.whenThinking !== 'ceiling') return { derived: false }
+    // Never more than half the window, as in the Node sibling: a server refuses a request that
+    // cannot fit its context.
+    const tokens = Math.min(BUDGET_SHARES[stage].max, Math.floor(contextWindowTokens / 2))
+    return { tokens, derived: false, thinking: true }
   }
   return { tokens: share(contextWindowTokens, BUDGET_SHARES[stage]), derived: true }
 }
