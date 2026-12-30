@@ -635,7 +635,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       // A pause that crossed the end of its only run asks nothing of the person any more.
       const { missed, ...rest } = stored
       finished = outcome !== 'stopped' && !comesAgain(stored)
-      const r = { ...rest, ...(missed && !(run && finished) ? { missed } : {}) }
+      const r = { ...rest, ...(missed && !(run && finished && missed.cut) ? { missed } : {}) }
       if (!run) return r
       const spent = r.tokens.spent + (task?.usage.totalTokens ?? 0)
       paused =
@@ -653,7 +653,8 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     })
     if (!after) return
     if (paused) emit(after, { type: 'schedule.paused', reason: 'budget' })
-    else if (isDone(after) || (finished && after.state === 'paused')) await end(id, 'done')
+    else if (isDone(after) || (finished && after.state === 'paused' && !after.missed))
+      await end(id, 'done')
   }
 
   // ── what is due ──
@@ -768,6 +769,18 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       return there ? now : later
     }
 
+    // The end the person set holds whatever else is open: a notice waits, a run still goes.
+    const allOver = (ids: readonly string[]) => ids.every((t) => isOver(board?.get(t)))
+    const reached =
+      firedOut(record) ||
+      (record.end.tasks !== undefined && allOver(record.end.tasks)) ||
+      (when.kind === 'waiting' && named.length > 0 && allOver(named))
+    // Nothing more is to come; what the person has not decided stays theirs.
+    if (reached && record.missed && record.nextAt !== undefined) {
+      const left = await mine(id, (r) => (r.nextAt === undefined ? r : withoutNext(r)))
+      return left ? now : later
+    }
+
     // `finished` and `waiting` first: the end of the tasks is also when it is over.
     if (when.kind === 'finished') {
       if (record.fired === 0 && when.tasks.every((t) => isOver(board?.get(t)))) {
@@ -787,7 +800,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       for (const key of open) if (!seen.has(key)) seen.set(key, { since: now, told: false })
       const untold = [...seen.values()].filter((w) => !w.told)
       const due = untold.filter((w) => now - w.since >= when.after)
-      if (due.length && !firedOut(record)) {
+      if (due.length && !reached) {
         for (const w of due) w.told = true
         if (record.running) {
           emit(record, { type: 'schedule.skipped', reason: 'still-running', count: 1 })
@@ -798,7 +811,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     }
 
     const limit = Math.min(now, record.end.at ?? now)
-    if (isTimed(when) && record.nextAt !== undefined && record.nextAt <= limit) {
+    if (!reached && isTimed(when) && record.nextAt !== undefined && record.nextAt <= limit) {
       const due = record.nextAt
       const { count, last } = dueTimes(when, due, limit)
       if (now - due > graceMs) {
@@ -906,6 +919,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     args: Record<string, unknown>,
     caller: ScheduleCaller,
     due?: number,
+    ends?: number,
   ): Promise<{ record: ScheduleRecord; setting: ScheduleSetting; before?: ScheduleRecord }> => {
     const all = await records()
     const before =
@@ -927,6 +941,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       now: clock.now(),
       zone: zoneNow(),
       ...(due === undefined ? {} : { due }),
+      ...(ends === undefined ? {} : { ends }),
       tools: new Set(catalog(caller.chat).keys()),
       tasks: (boardOf(caller.chat)?.list() ?? []).filter((t) => !isOver(t)).map((t) => t.id),
       tokens,
@@ -1024,6 +1039,7 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
           ...(record.when.kind === 'once' && record.when !== before?.when
             ? { due: record.when.at }
             : {}),
+          ...(given.until === undefined ? {} : { ends: record.end.at }),
           reads: record.tools.filter((t) => readOnly.get(t) === true),
         } satisfies ScheduleCard),
       }
@@ -1046,10 +1062,11 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
     caller: ScheduleCaller,
   ): Promise<ScheduleToolResult> => {
     const card = caller.approved === undefined ? undefined : readScheduleCard(caller.approved)
-    if (card?.due !== undefined && card.due <= clock.now()) {
+    const passed = (at: number | undefined) => at !== undefined && at <= clock.now()
+    if (passed(card?.due) || passed(card?.ends)) {
       throw new ScheduleRefused('refused', TIME_PASSED)
     }
-    const { record, setting, before } = await planned(given, caller, card?.due)
+    const { record, setting, before } = await planned(given, caller, card?.due, card?.ends)
     let written: ScheduleRecord | undefined
     let refused: unknown
     await store.update(record.id, (stored) => {
@@ -1226,7 +1243,10 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
               paused: 'person',
               // For its page, should it be resumed before that one has looked.
               ...(r.running ? { running: { ...r.running, stop: true as const } } : {}),
-              ...(cut ? { missed: { count: 1, first: at, last: at } } : {}),
+              // An earlier notice already asks the person, and says of what.
+              ...(cut && !r.missed
+                ? { missed: { count: 1, first: at, last: at, cut: true as const } }
+                : {}),
             }
           })
           if (after && done) emit(after, { type: 'schedule.paused', reason: 'person' })

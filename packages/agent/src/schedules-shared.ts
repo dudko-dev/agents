@@ -92,8 +92,9 @@ export interface ScheduleRecord {
   approved?: true
   /** The granted tools that card called only reading: the yes ends if one can write by then. */
   reads?: string[]
-  /** What came due while nobody was there to carry it out: the person decides. */
-  missed?: { count: number; first: number; last: number }
+  /** What came due while nobody was there to carry it out: the person decides.
+   *  `cut`: a pause made this notice for the run it stopped. */
+  missed?: { count: number; first: number; last: number; cut?: true }
   /** How the latest firing ended. */
   last?: { at: number; outcome: ScheduleOutcome }
   /** Which page or process carries it out, and until when that holds unless it is renewed. */
@@ -462,6 +463,8 @@ export interface ScheduleSetting {
   zone: string
   /** The moment the card gave a single one (ScheduleCard.due). */
   due?: number
+  /** The end the card gave for `until` (ScheduleCard.ends). */
+  ends?: number
   /** The names of the chat's tools now. */
   tools: ReadonlySet<string>
   /** The background tasks of the chat that go now. */
@@ -580,7 +583,7 @@ const endOf = (
   }
   const at =
     args.until !== undefined
-      ? momentOf(args.until, 'until', s)
+      ? (s.ends ?? momentOf(args.until, 'until', s))
       : // So many firings may take longer than a day: they still end.
         s.now + (times === undefined || tasks ? s.lifeMs : SCHEDULE_MAX_AHEAD_MS)
   return { at, ...(times === undefined ? {} : { times }), ...(tasks ? { tasks } : {}) }
@@ -753,6 +756,8 @@ export interface ScheduleCard {
   reads: string[]
   /** The moment the card gave a single one. */
   due?: number
+  /** The same for the end `until` names: a time of day would be the next day's after it. */
+  ends?: number
 }
 
 export const readScheduleCard = (shown: string): ScheduleCard | undefined => {
@@ -761,6 +766,7 @@ export const readScheduleCard = (shown: string): ScheduleCard | undefined => {
     if (!isObject(card) || !isIds(card.reads)) return undefined
     if (card.was !== undefined && typeof card.was !== 'string') return undefined
     if (card.due !== undefined && !isCount(card.due)) return undefined
+    if (card.ends !== undefined && !isCount(card.ends)) return undefined
     return card as unknown as ScheduleCard
   } catch {
     return undefined
