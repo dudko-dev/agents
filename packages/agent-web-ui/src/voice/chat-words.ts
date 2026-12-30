@@ -33,6 +33,12 @@ export interface VoiceChatWords extends VoiceTaskWords {
   describe: (call: ApprovalView) => string
   /** An utterance that is exactly one of these stops the run. */
   stopPhrases: readonly string[]
+  /**
+   * With background tasks, an utterance that is exactly one of these takes back what the person
+   * asked just before and nobody has done yet, or the one task just started from it; no other task
+   * is stopped by it. With nothing to take back it is for the model, like any words.
+   */
+  takeBackPhrases: readonly string[]
   /** An utterance with one of these in it switches autopilot off. */
   autopilotOffPhrases: readonly string[]
 }
@@ -112,6 +118,8 @@ export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
     'cancel it',
     'cancel that',
     'cancel the task',
+  ],
+  takeBackPhrases: [
     'never mind',
     'nevermind',
     'forget it',

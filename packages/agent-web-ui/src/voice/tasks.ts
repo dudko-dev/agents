@@ -20,6 +20,7 @@ import type { ChatTaskHost } from '../controller.js'
 import type { PendingQuestion } from '../questions.js'
 import type { ApprovalView, ChatMessage } from '../types.js'
 import type { VoiceChatController } from './chat.js'
+import { addressesOthers } from './addresses.js'
 import { isVoicePhrase, hasVoicePhrase, type VoiceChatWords } from './chat-words.js'
 import { isCalled, VOICE_EXCHANGE_MS } from './addressed.js'
 import type { GeminiLiveFunction } from './gemini-live-transport.js'
@@ -211,23 +212,6 @@ const goalOf = ({ text, before, pointer, part, others }: TakenWords, context: st
     .join('\n\n')
 }
 
-/** What a text addresses: mail addresses, links, hosts, long numbers. */
-const addressesIn = (input: unknown): string[] => {
-  const texts: string[] = []
-  JSON.stringify(input, (_, value) => {
-    if (typeof value !== 'object') texts.push(String(value))
-    return value
-  })
-  return (
-    texts
-      .join(' ')
-      .toLowerCase()
-      .match(/[^\s"'`<>()[\]{}|,;\\]+/g) ?? []
-  )
-    .map((word) => word.replace(/^[.:!?]+|[.:!?]+$/g, ''))
-    .filter((word) => /@|:\/\/|[\p{L}\p{N}]\.\p{L}{2}|\p{N}(?:[^\p{L}]?\p{N}){4}/u.test(word))
-}
-
 /** The calls of one answer come one after another, a moment apart. */
 const sameAnswer = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve()
@@ -308,6 +292,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   const parts = new Map<string, string>()
   /** What a task was given beside the person's words, and those words. */
   const beside = new Map<string, { others: string; said: string }>()
+  /** The names of the workspace's files: "report.md" is no host. Not known yet: it may be one. */
+  const files = new Set<string>()
+  const watched = new Set<object>()
   let news: { id: string; tries: number; over?: VoiceTaskNews & { message: string } }[] = []
   let question: { id: string; mark: number } | undefined
   /** What the person and the agent said to each other just now. Nothing overheard is in it. */
@@ -490,6 +477,21 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     exchangedAt = deps.now()
   }
 
+  /** The file systems of the mounted file tools. */
+  const learnFiles = () => {
+    for (const tool of Object.values(host.current()?.config.tools ?? {})) {
+      const vfs = core.fileToolBindingOf?.(tool)?.vfs
+      if (!vfs || watched.has(vfs)) continue
+      watched.add(vfs)
+      const add = (path: string) => files.add(path.slice(path.lastIndexOf('/') + 1).toLowerCase())
+      unsubscribe.push(vfs.onChange(({ path }) => add(path)))
+      vfs.list().then(
+        (all) => all.forEach(({ path }) => add(path)),
+        () => {},
+      )
+    }
+  }
+
   // ── the functions ──
 
   const refuse = (error: string, message: string) => ({ ok: false, error, message })
@@ -532,8 +534,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
 
   const start = async (args: Record<string, unknown>, signal: AbortSignal) => {
     if (!host.current()) return refuse('not-ready', 'The agent is not ready yet.')
-    if (isVoicePhrase(own.latest(), words.stopPhrases))
+    if (isVoicePhrase(own.latest(), [...words.stopPhrases, ...words.takeBackPhrases]))
       return refuse('not-started', 'The person said to stop: that is task_stop.')
+    learnFiles()
     // Held at once: the next call of the same answer finds that part taken.
     const taken = own.take(args.instructions)
     if ('refused' in taken) return noWords(taken)
@@ -561,8 +564,8 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       taken.given(result.id)
       parts.set(result.id, partOf(taken.part))
       beside.set(result.id, {
-        others: [...spokenBy(false), taken.before ?? ''].join('\n').toLowerCase(),
-        said: [...spokenBy(true), taken.text].join('\n').toLowerCase(),
+        others: [...spokenBy(false), taken.before ?? ''].join('\n'),
+        said: [...spokenBy(true), taken.text].join('\n'),
       })
     } else taken.back()
     return result
@@ -730,16 +733,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     /**
      * A task wants to use an address, a link or a number that it has from what was told before - a
      * page may have written it - and not from the person: that is asked, never only announced.
+     * (A look at how it is written, no proof: base64 or "user (at) host" is not seen.)
      */
     fromOthers(request: ApprovalView): boolean {
       const held = holds.get(request.id)
       const given = held && beside.get(held.task)
-      return (
-        !!given &&
-        addressesIn(request.input).some(
-          (word) => given.others.includes(word) && !given.said.includes(word),
-        )
-      )
+      return !!given && addressesOthers(request.input, given.others, given.said, files)
     },
     stop: (id: string): boolean => board.stop(id),
     stopAll: (): void => {

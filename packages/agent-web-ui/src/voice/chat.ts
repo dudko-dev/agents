@@ -387,6 +387,10 @@ interface Talk {
   acted: number
   /** What was asked of the tasks started since, in the person's words. */
   started: string[]
+  /** The tasks of the last turn, if its answer was cut or they spoke during it. */
+  begun: string[]
+  /** Somebody spoke while the turn was under way. */
+  over?: boolean
   /** The chain's model did something else too. */
   besides?: boolean
   /** The last start it asked for was refused: that is for it to tell. */
@@ -601,7 +605,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       mode: chat.getSnapshot().approvalMode,
       undoable: undoable(request),
       // (That is: ask.)
-      earlier: t.earlier.has(request.id) || !!tasks?.fromOthers(request),
+      earlier: t.earlier.has(request.id) || (!undoable(request) && !!tasks?.fromOthers(request)),
     })
 
   /** What a request is said to do, and for which task. */
@@ -706,6 +710,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       if (!still()) return
     }
     if (!listening()) return
+    // Something was said that is still being made out: it may be about this.
+    if (chained && !t.turning && session.getSnapshot().status === 'thinking') current.spoke = true
     if (current.spoke || !autopilot) {
       // "Wait!" is about all that is to come, not only about the task named first: what other
       // tasks already want to do is asked too.
@@ -791,6 +797,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       async () => {
         const news = quiet(t) ? t.tasks!.news() : undefined
         if (news) {
+          // "Never mind" is about this now.
+          t.begun = []
           const said = await say(news.text)
           if (talk === t && !said.completed && !said.spoken) news.back()
           else news.said()
@@ -952,6 +960,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     // Only the owner drives the agent.
     if (source !== 'owner') return
     t.turning = true
+    t.over = false
     const fixed = (words: string) => {
       t.turnLength += words.length
       return words
@@ -999,7 +1008,17 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   ): AsyncGenerator<string> {
     const s = chat.getSnapshot()
     const { hushed } = t
-    const stop = isVoicePhrase(text, words.stopPhrases)
+    const waits = of.asked()
+    const picked = waits && answerOf(waits, text)
+    // The words of an option are the answer, "leave it" too.
+    const option = !!picked && 'choice' in picked
+    const stop = !option && isVoicePhrase(text, words.stopPhrases)
+    if (!option && isVoicePhrase(text, words.takeBackPhrases) && takenBack(t, of)) {
+      t.asking = text
+      if (t.begun.length) yield words.stopped
+      return
+    }
+    if (text) t.begun = []
     if (stop) {
       t.stops++
       t.carried = []
@@ -1015,8 +1034,6 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         return
       }
     }
-    const waits = of.asked()
-    const picked = waits && answerOf(waits, text)
     let ask: string | undefined
     let more = !text
     // Only now are they words a task may get; those of an answer are for the question only.
@@ -1036,7 +1053,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       of.exchanged(text, ask ?? '')
     }
     // The very words of an option need no judge and no model.
-    if (picked && 'choice' in picked) act('answer')
+    if (option) act('answer')
     else if (text && participant && !pressed && !stop) {
       if ((await judge(t, text, act, waits)) === 'dropped') return
     } else if (text) act('addressed')
@@ -1053,6 +1070,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     t.replied = false
     t.acted = 0
     t.started = []
+    t.begun = []
     t.besides = false
     t.refused = false
     t.aside = ''
@@ -1118,6 +1136,21 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   }
 
   /**
+   * "Never mind", said alone: what they asked just before is not done, and the one task just
+   * started from it is stopped. False: there is nothing of the kind, or it is not clear which.
+   */
+  const takenBack = (t: Talk, of: VoiceTasks): boolean => {
+    const begun = of.going().filter(({ id }) => t.begun.includes(id))
+    t.begun = []
+    const waited = t.carried.length > 0 || t.unjudged.length > 0
+    if (begun.length > 1 || !(begun.length || waited)) return false
+    t.stops++
+    takeBack(t)
+    t.begun = begun.map(({ id }) => id).filter(of.stop)
+    return true
+  }
+
+  /**
    * Words that a turn left - it was cut before they were handled, by a noise too or by another
    * phrase - are taken up as soon as nobody speaks.
    */
@@ -1148,6 +1181,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const conversed = (t: Talk, said: string, interrupted: boolean) => {
     const user = t.asking
     t.asking = undefined
+    if (!interrupted && !t.over) t.begun = []
     if (user === undefined) return
     // "Still thinking" answers nothing.
     const heard = said.trim()
@@ -1306,7 +1340,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     }
     const s = chat.getSnapshot()
     // A bare "stop" takes back what was said before it: a call still on its way starts nothing.
-    if (t.tasks && isVoicePhrase(text, words.stopPhrases)) {
+    const waits = t.tasks?.asked()
+    const picked = waits && answerOf(waits, text)
+    const stop = !(picked && 'choice' in picked) && isVoicePhrase(text, words.stopPhrases)
+    if (t.tasks && (stop || isVoicePhrase(text, words.takeBackPhrases))) {
       t.tasks.own.mark()
       t.tasks.own.forget()
     }
@@ -1317,9 +1354,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (t.tasks) {
       // Which of several is the model's to ask.
       const going = t.tasks.going().length + (s.isRunning ? 1 : 0)
-      if (going === 1 && isVoicePhrase(text, words.stopPhrases))
-        later(t, () => t.tasks!.stopAll(), 0)
-    } else if (s.isRunning && isVoicePhrase(text, words.stopPhrases)) {
+      if (going === 1 && stop) later(t, () => t.tasks!.stopAll(), 0)
+    } else if (s.isRunning && stop) {
       t.halted = Math.max(0, s.messages.length - 1)
       // Not from inside the session's event.
       later(t, () => stopAtOnce(t, text), 0)
@@ -1485,6 +1521,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       t.acted = chained ? 1 : Math.min(had, t.unsent.length)
       const asked = name === 'task_start' && t.tasks?.askedOf(result.id)
       if (asked) t.started.push(asked)
+      if (chained && name === 'task_start' && result.id) t.begun.push(result.id)
     }
     if (t && name !== 'task_start') t.besides = true
     // (That a task has that part already is nothing to tell of.)
@@ -1927,6 +1964,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       t.current.spoke = true
       t.current.wake?.()
     }
+    if (t?.turning && s.hearing) t.over = true
     wasHearing = s.hearing
     if (t) {
       hush(t)
@@ -1983,6 +2021,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         aside: '',
         taken: [],
         started: [],
+        begun: [],
         acted: 0,
         talkedAt: -Infinity,
         passed: [],

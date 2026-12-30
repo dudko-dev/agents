@@ -12,7 +12,7 @@ import { scriptedModel, stageOf, type CallInfo, type Reply } from './scripted-mo
 import { fakeClock, settled } from './voice.ts'
 import { judgedWords, turn, until } from './voice-chat.ts'
 
-const anyObject = {
+export const anyObject = {
   [Symbol.for('vercel.ai.schema')]: true,
   jsonSchema: { type: 'object', properties: { text: { type: 'string' } } },
   validate: async (value: unknown) => ({ success: true, value }),
@@ -65,8 +65,8 @@ export const taskChat = async (
       case 'executor': {
         if (info.results.length) return { text: 'Step done.' }
         const [, verb, word] = /\b(write|mail|look)\s+(\w+)/.exec(goal) ?? []
-        // "mail it" takes the address that it was given somewhere.
-        const text = (word === 'it' && /[\w.]+@[\w.]*\w/.exec(info.user)?.[0]) || word
+        // "mail it" takes the address, or the file, that it was given somewhere.
+        const text = (word === 'it' && /[\w.]+@[\w.]*\w|\w+\.md\b/.exec(info.user)?.[0]) || word
         if (verb) {
           const name = { write: 'fs_write', mail: 'mail__send', look: 'look' }[verb]!
           return { toolCalls: [{ name, args: { text } }] }
@@ -78,7 +78,11 @@ export const taskChat = async (
                 name: 'ask_user',
                 args: {
                   question: 'Which city?',
-                  options: [{ label: 'Paris' }, { label: 'London' }],
+                  // "choose a word": the words that would stop or take back something elsewhere.
+                  options: (/a word/.test(goal)
+                    ? ['Leave it', 'Stop', 'Keep it']
+                    : ['Paris', 'London']
+                  ).map((label) => ({ label })),
                   allowOther: false,
                 },
               },

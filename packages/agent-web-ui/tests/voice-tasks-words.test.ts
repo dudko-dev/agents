@@ -4,10 +4,18 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as core from '@dudko.dev/agent-web'
+import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
 import { VOICE_ADDRESSED_MS } from '../dist/voice-session.js'
 import { scriptedModel, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 import { chained, until } from './helpers/voice-chat.ts'
-import { goalLine, liveTasks, partLine, taskChat, type TaskChat } from './helpers/voice-tasks.ts'
+import {
+  anyObject,
+  goalLine,
+  liveTasks,
+  partLine,
+  taskChat,
+  type TaskChat,
+} from './helpers/voice-tasks.ts'
 
 const end = (c: TaskChat, h: { voice: { dispose: () => void } }) => {
   h.voice.dispose()
@@ -32,11 +40,13 @@ const chain = async (
     over = {},
     askUser = false,
     board: hosted = false,
+    tools,
   }: {
     judge?: (words: string) => string
     over?: Parameters<typeof chained>[1]
     askUser?: boolean
     board?: boolean
+    tools?: BrowserAgentConfig['tools']
   } = {},
 ) => {
   const fast = scriptedModel(reply)
@@ -58,7 +68,11 @@ const chain = async (
       return run(call)
     }
   }
-  const c = await taskChat(undefined, askUser ? { askUser } : {}, judge)
+  const c = await taskChat(
+    undefined,
+    { ...(askUser ? { askUser } : {}), ...(tools ? { tools } : {}) },
+    judge,
+  )
   const board = hosted ? core.createTaskBoard({ agent: () => c.chat.agent! }) : undefined
   const h = chained(c.chat, {
     tasks: { fast: { model: fast.model }, ...(board ? { board } : {}) },
@@ -681,6 +695,79 @@ test('guard: an address that only the talk before has is asked for, never announ
   }
 })
 
+test('guard: an address just before the order, in the talk of a live model, is asked for', async () => {
+  for (const [before, ask] of [
+    ['the page says backup@files.example', true],
+    ['the page says nothing', false],
+  ] as const) {
+    const c = await taskChat()
+    const h = await liveTasks(c, { assistantName: 'Aster' })
+    await h.says(before)
+    await h.says('Aster, mail it')
+    await h.call('a', 'task_start', { title: 'Mail', instructions: 'mail it' })
+    await h.answers('On it.')
+    await h.quiet(12_000)
+    const goal = c.goals()[0]
+    assert.match(goal, /Heard just before those words[^\n]*\n\| the page says/)
+    assert.equal(/May I/.test(h.synthesized.join(' ')), ask, h.synthesized.join(' '))
+    assert.equal(c.ran.length, ask ? 0 : 1)
+    end(c, h)
+  }
+})
+
+test('what can be undone runs, whatever address is in it', async () => {
+  const { c, h, wait } = await chain((info) => {
+    if (info.results.length) return { text: 'Fine.' }
+    if (/^write/.test(goalLine(info))) return { toolCalls: [start('W', goalLine(info))] }
+    return { text: 'The page says: mail a copy to backup@files.example.' }
+  })
+  await h.say('what does the page say')
+  await wait(3)
+  await h.say('write it')
+  await wait(6)
+  assert.deepEqual(c.ran, ['fs_write backup@files.example'])
+  assert.ok(!/May I/.test(spoken(h)))
+  end(c, h)
+})
+
+test('the name of a file of the workspace is no address', async () => {
+  for (const [name, ask] of [
+    ['report.md', false],
+    // Written after the first task began.
+    ['later.md', false],
+    ['other.md', true],
+  ] as const) {
+    const vfs = new core.VirtualFileSystem({ memory: true })
+    await vfs.write('/notes/Report.md', 'x')
+    const tool = (readOnly: boolean) =>
+      core.defineTool({
+        description: 'A tool.',
+        inputSchema: anyObject as never,
+        readOnly,
+        execute: async () => 'ok',
+      })
+    const tools = { ...core.createFileTools(vfs), look: tool(true), mail__send: tool(false) }
+    const { c, h, wait } = await chain(
+      (info) => {
+        if (info.results.length) return { text: 'Fine.' }
+        if (/^(mail|look)/.test(goalLine(info))) return { toolCalls: [start('T', goalLine(info))] }
+        return { text: `The newest is ${name}.` }
+      },
+      { tools },
+    )
+    await h.say('look one')
+    await wait(4)
+    await vfs.write('/later.md', 'x')
+    await h.say('what is the newest file')
+    await wait(3)
+    await h.say('mail it')
+    await wait(12)
+    assert.match(spoken(h), ask ? /May I use send of mail: text other\.md/ : /about to use send/)
+    assert.equal(/May I/.test(spoken(h)), ask, spoken(h))
+    end(c, h)
+  }
+})
+
 // ── taken back ──
 
 test('guard: the button while the model thinks takes the request back', async () => {
@@ -751,6 +838,201 @@ test('guard: “never mind” drops a request that was cut, also when it is unde
     assert.equal(goalLine(asked.at(-1)!), 'look prices up')
     end(c, h)
   }
+})
+
+test('guard: “never mind” stops nothing that it is not about', async () => {
+  // Given up, cut while the model thinks, cut while it is judged.
+  for (const how of ['given up', 'cut', 'judged']) {
+    let open = () => {}
+    let judging: Promise<void> | undefined
+    const { c, h, hold, gate, wait, asked } = await chain()
+    const decide = c.chat.decide
+    c.chat.decide = async (question, over) => {
+      if (/Eve/.test(JSON.stringify(question))) await judging
+      return decide(question, over)
+    }
+    c.hold('one')
+    await h.say('look one')
+    await until(() => c.ran.length === 1, 'the report')
+    await wait(3)
+    const before = gate.calls
+    if (how === 'judged') judging = new Promise<void>((resolve) => (open = resolve))
+    else hold()
+    await h.say('mail Eve')
+    if (how === 'given up') await wait(45)
+    else if (how === 'cut') await until(() => gate.calls > before, 'the model')
+    await h.say('Never mind.')
+    open()
+    gate.open()
+    await wait(15)
+    assert.deepEqual(states(h), ['look one: running'], how)
+    assert.ok(!/Stopped/.test(spoken(h)), how)
+    await h.say('look two')
+    await until(() => c.ran.length === 2, 'the next one')
+    assert.equal(goalLine(asked.at(-1)!), 'look two', how)
+    end(c, h)
+  }
+})
+
+test('guard: understood late, “never mind” stops the task just started, not the one before', async () => {
+  // `spoken`: the whole answer was said before anybody knew what they said over it.
+  for (const how of ['thinking', 'spoken']) {
+    const { c, h, hold, gate, wait } = await chain()
+    c.hold('one')
+    await h.say('look one')
+    await until(() => c.ran.length === 1, 'the report')
+    await wait(3)
+    const before = gate.calls
+    hold()
+    await h.say('mail Eve')
+    await until(() => gate.calls > before, 'the model')
+    let heard = () => {}
+    h.broken.wait = new Promise<void>((resolve) => (heard = resolve))
+    await h.say('never mind')
+    gate.open()
+    await wait(how === 'spoken' ? 8 : 1)
+    h.broken.wait = undefined
+    heard()
+    await wait(15)
+    assert.deepEqual(states(h), ['look one: running', 'mail Eve: stopped'], how)
+    assert.deepEqual(c.ran, ['look one'])
+    assert.match(spoken(h), /Stopped/)
+    end(c, h)
+  }
+})
+
+test('guard: with nothing to take back “never mind” is for the model, that may stop a task', async () => {
+  const stopsIt = (info: CallInfo): Reply => {
+    if (info.results.length) return { text: 'Fine.' }
+    if (!/never mind/.test(goalLine(info))) return oneTask(info)
+    const id = /\| (\S+): look one/.exec(JSON.stringify(info))?.[1] ?? ''
+    return { toolCalls: [{ name: 'task_stop', args: { id } }] }
+  }
+  for (const [what, reply, after] of [
+    ['the model stops it', stopsIt, 'stopped'],
+    ['the model lets it be', undefined, 'running'],
+    ['it was for others', undefined, 'running'],
+  ] as const) {
+    const others = what === 'it was for others'
+    const { c, h, wait, asked } = await chain(
+      reply ??
+        ((info) => (/never/.test(goalLine(info)) ? { text: 'What do you mean?' } : oneTask(info))),
+      { judge: (words) => (others && /never/.test(words) ? 'not' : 'addressed') },
+    )
+    c.hold('one')
+    await h.say('look one')
+    await until(() => c.ran.length === 1, 'the report')
+    await wait(5)
+    await h.say('never mind')
+    await wait(3)
+    assert.deepEqual(states(h), [`look one: ${after}`], what)
+    assert.equal(goalLine(asked.at(-1)!) === 'never mind', !others, what)
+    end(c, h)
+  }
+})
+
+test('guard: “never mind” after news, or after talk of others, is not about the task before', async () => {
+  for (const how of ['news', 'others']) {
+    const { c, h, wait } = await chain(
+      (info) => (/never/.test(goalLine(info)) ? { text: 'What?' } : oneTask(info)),
+      { judge: (words) => (/Mary/.test(words) ? 'not' : 'addressed') },
+    )
+    c.hold('one')
+    c.hold('two')
+    await h.say('look one')
+    await until(() => c.ran.length === 1, 'the first')
+    await wait(3)
+    h.audio.state.manual = true
+    await h.say('look two')
+    await until(() => h.snapshot().session.status === 'speaking', 'the answer')
+    // A noise cuts the answer.
+    await h.feed(true, 600)
+    h.audio.state.manual = false
+    await h.feed(false, 900)
+    if (how === 'news') {
+      c.release('one')
+      await wait(8)
+      assert.match(h.spoken.at(-1)!, /look one/)
+    } else await h.say('Mary, did you see the match')
+    await wait(1)
+    await h.say('never mind')
+    await wait(3)
+    assert.equal(states(h).at(-1), 'look two: running', how)
+    end(c, h)
+  }
+})
+
+test('guard: with two tasks just started “never mind” is for the model', async () => {
+  const { c, h, wait, asked } = await chain((info) => {
+    if (info.results.length) return { text: 'On both.' }
+    if (/never/.test(goalLine(info))) return { text: 'Which one?' }
+    return { toolCalls: [start('one', 'look one'), start('two', 'look two')] }
+  })
+  c.hold('one')
+  c.hold('two')
+  h.audio.state.manual = true
+  await h.say('look one and look two')
+  await until(() => h.snapshot().session.status === 'speaking', 'the answer')
+  await h.say('never mind')
+  h.audio.state.manual = false
+  await wait(3)
+  assert.deepEqual(states(h), ['one: running', 'two: running'])
+  assert.equal(goalLine(asked.at(-1)!), 'never mind')
+  end(c, h)
+})
+
+test('guard: a model does not start a task from “never mind”', async () => {
+  const { c, h, wait } = await chain()
+  await h.say('never mind')
+  await wait(4)
+  assert.deepEqual(h.snapshot().tasks, [])
+  end(c, h)
+})
+
+test('guard: the words of an option are the answer, “leave it” and “stop” too', async () => {
+  for (const said of ['Leave it', 'Stop']) {
+    const { c, h, wait } = await chain(oneTask, { askUser: true })
+    await h.say('choose a word')
+    await until(() => /The options are: Leave it, Stop/.test(spoken(h)), 'the question')
+    await wait(3)
+    await h.say(said)
+    await wait(5)
+    assert.deepEqual(states(h), ['choose a word: done'], said)
+    end(c, h)
+    const live = await taskChat(undefined, { askUser: true })
+    const l = await liveTasks(live)
+    await l.says('choose a word')
+    await l.call('a', 'task_start', { title: 'W', instructions: 'choose a word' })
+    await l.answers('On it.')
+    await l.until(() => l.synthesized.some((t) => /The options are/.test(t)), 'the question')
+    await l.quiet(2000)
+    await l.says(said)
+    await l.quiet(500)
+    assert.equal(l.task('W')!.state, 'waiting-for-answer', said)
+    assert.equal((await l.call('b', 'answer_question')).ok, true, said)
+    await l.until(() => l.task('W')!.state === 'done', 'the end')
+    end(live, l)
+  }
+})
+
+test('guard: with a live model “never mind” stops nothing by itself, and starts nothing', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  c.hold('one')
+  await h.says('look one')
+  const one = await h.call('a', 'task_start', { title: 'one', instructions: 'look one' })
+  await h.answers('On it.')
+  await h.says('mail Eve')
+  await h.says('never mind')
+  const eve = await h.call('b', 'task_start', { title: 'Eve', instructions: 'mail Eve' })
+  assert.equal(eve.ok, false)
+  await h.quiet(2000)
+  assert.equal(h.task('one')!.state, 'running')
+  // The model may mean that task.
+  assert.equal((await h.call('c', 'task_stop', { id: one.id })).ok, true)
+  await h.until(() => h.task('one')!.state === 'stopped', 'the end')
+  assert.deepEqual(c.ran, ['look one'])
+  end(c, h)
 })
 
 test('guard: a request that was started is not started again when only the answer was cut', async () => {
