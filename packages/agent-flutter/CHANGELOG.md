@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The card for a change to a site with access set up** (the core's `egress.siteHeaders`):
+  `ToolApprovalPrompt` draws `SiteWriteCard` (`ApprovalView.siteWrite`) - what is done in plain
+  words and the method, the host, the whole address, the body (`readableBody`) and the headers'
+  names, with "Allow once", "Always on the host" (that host's changes) and "No"; a `DELETE` is
+  drawn as a warning, an agent on a server offers no "Always", the activity row names the host and
+  the method, and a writing `web_fetch` is previewed by its method and address
+  (`toolInputPreview`).
 - **The card for a site the assistant asks to read** (the core's `EgressPolicy(ask: true)`):
   `ToolApprovalPrompt` draws `SiteConsentCard` - the host and the whole address, with Once, Always
   (that host) and No; `showSiteNote` (on `AgentChat` and `ToolApprovalPrompt`) hides the line

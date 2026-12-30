@@ -17,6 +17,7 @@ import '../theme/theme.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'parts.dart';
+import 'site_write.dart';
 import 'subagents.dart';
 
 const _tabular = [FontFeature.tabularFigures()];
@@ -201,7 +202,7 @@ class _ToolCallRowState extends State<ToolCallRow> {
             if ((c.outputTokens ?? 0) > 0) '≈${formatTokens(c.outputTokens!)} ${l.t('tokensOut')}',
             if (c.durationMs != null) formatDuration(c.durationMs!),
           ].join(' · ');
-    final args = previewValue(c.input);
+    final args = toolInputPreview(c.name, c.input);
     final earlier = widget.showTiers && c.attempt != null;
     final marks = <Widget>[
       if (c.calling && widget.live) AwrSpinner(size: 12, color: t.accent),
@@ -683,8 +684,10 @@ class StepList extends StatelessWidget {
         : (a.reason?.isNotEmpty ?? false)
         ? l.t('consentDeniedReason', {'reason': a.reason})
         : l.t('consentDenied');
-    // A site's row names the site, whole, on as many lines as it takes.
-    final host = a.site?.host;
+    // A site's row names the site, whole, on as many lines as it takes; a change to one, the
+    // method too.
+    final write = a.siteWrite;
+    final host = a.site?.host ?? (write == null ? null : '${write.host} · ${write.method}');
     return Semantics(
       label: host == null ? '${a.name}: $words' : '${a.name} $host: $words',
       excludeSemantics: true,
