@@ -284,6 +284,14 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
   needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
   stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
+  ElevenLabs for the chain: `elevenlabs-connection.ts` (every call; the credential, below) and
+  `elevenlabs-speech.ts` (`createElevenLabsSpeech`: `input` wraps the host's detector and cuts
+  recordings out of ONE open microphone - Gemini's, 16 kHz -, a recording is sent from 200 ms of
+  speech on, once it is the only one; the words are taken only when as many segments came back as
+  were ended, so segments are ended before ElevenLabs does it at 36 s, and anything else uploads
+  the whole recording). `tests/voice-elevenlabs.test.ts` on a server that recognizes the very
+  samples it got (`tests/helpers/elevenlabs.ts`), and the React package's
+  `e2e/voice-elevenlabs.spec.ts`. Never tried with the service itself.
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
@@ -474,6 +482,12 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   file, and a close reason goes through `scrub` (whole, encoded, cut short, `key=` / `token=`).
   Asked for at each connection, never kept, no connection after `close`. One guard test over every
   event, error, snapshot and console line, a mutation check per rule.
+- **The credential for ElevenLabs** (`src/voice/elevenlabs-connection.ts`): only to the hosts of
+  `HOSTS` (`region` is a key of it, checked at run time), `redirect: 'error'` (a header of our own
+  would follow one), a key never in an address (a socket gets a single-use token, the voice's the
+  key in its first message). An error carries the service's CODE when it looks like one, never its
+  text, an address or a failed `fetch`'s message. Tests: `guard: the key goes to ElevenLabs only`,
+  `guard: the credential is in no event...`, a mutation check per rule.
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).

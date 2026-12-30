@@ -314,6 +314,7 @@ test('the voice-session entry imports nothing, and the main entry carries none o
     'createVoiceSession',
     'createChainedTransport',
     'createGeminiLiveTransport',
+    'createElevenLabsSpeech',
     'createEndpointer',
     'createSentenceSegmenter',
     'createSpeechQueue',
