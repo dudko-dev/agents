@@ -111,7 +111,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceSession`, `createChainedTransport`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -391,8 +391,9 @@ attribute are this controller.
 
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
 speaks, the agent answers aloud, the person may speak over it, and it listens again. It draws
-nothing, imports nothing and calls no provider: the speech-to-text, the answer, the text-to-speech
-and the voice activity detector are yours.
+nothing and imports nothing. How it hears and speaks is a transport: `createChainedTransport`, with
+your own speech-to-text, answer, text-to-speech and voice activity detector, or
+[`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's.
 
 ```ts
 import {
@@ -502,9 +503,115 @@ The end of an utterance (`endpointer`) is a pause, shorter the longer the person
 | `maxUtteranceMs` | 60000 | an utterance is cut here |
 
 The parts work on their own too: `createEndpointer`, `createSentenceSegmenter`,
-`createSpeechQueue`. For another way to hear and speak (a realtime model over WebRTC or a
-WebSocket) implement `VoiceTransport`; its comment in the types says what that takes. None is
-included yet.
+`createSpeechQueue`. For another way to hear and speak (another realtime model) implement
+`VoiceTransport`; its comment in the types says what that takes.
+
+### The Gemini Live transport
+
+`createGeminiLiveTransport` holds the conversation with one of Google's Live models, which hears,
+thinks and speaks itself. The page connects straight to Google over a WebSocket.
+
+```ts
+import {
+  createGeminiLiveTransport,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createGeminiLiveTransport({
+    credentials: async () => ({ apiKey: await readKey() }), // or { token }
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: [
+      {
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: { type: 'OBJECT', properties: { title: { type: 'STRING' } } },
+      },
+    ],
+  }),
+  onEvent: (event) => {
+    if (event.type === 'function-call')
+      void runTask(event).then((result) => voice.sendFunctionResult(event.id, result))
+  },
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }` or `{ token }`. Called for every connection: the first, each reconnection and each text that Gemini reads out |
+| `lang` | - | the language of the conversation, with a region (`ru-RU`) |
+| `model` | `gemini-live-1` | the Live model |
+| `voice` | the model's | one of Google's prebuilt voices (`Kore`) |
+| `instructions` | - | the system instruction |
+| `functions` | none | what the model may ask you to run (below) |
+| `thinkingLevel` | `minimal` | `low`, `medium`, `high`. Above `minimal` functions never block and `scheduling` has no effect |
+| `turnDetection` | the model's | Google decides when a turn begins and ends: `startSensitivity`, `endSensitivity`, `silenceMs`, `prefixMs` (300: how much sound from before the speech was noticed belongs to it) |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it Gemini reads them |
+| `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `workletUrl` | a `blob:` URL | where your page serves `GEMINI_LIVE_CAPTURE_WORKLET` (below) |
+| `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
+
+**Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+page to Google, with the key you give and under Google's terms for that key: tell the person. The
+transport asks for the key when it connects, does not store it, and keeps it out of every event and
+error. A browser can only put it in the connection's address, though, so anybody who can open the
+developer tools of the page can read it. Give the person's own key, never yours. To pay for your
+visitors, make a short-lived [token](https://aistudio.google.com/docs/live-api/ephemeral-tokens) on your
+server for each call of `credentials` and return `{ token }`.
+
+**A Content-Security-Policy** needs `connect-src wss://generativelanguage.googleapis.com` and
+`script-src blob:` for the audio worklet. Without `blob:`, serve the text of
+`GEMINI_LIVE_CAPTURE_WORKLET` as a script of your own and give its address in `workletUrl`.
+
+**Functions.** The model goes on talking while a function runs, unless its `behavior` is
+`BLOCKING`. `scheduling` says what the model does with the result: `WHEN_IDLE` (the default) tells
+it after what it is saying, `INTERRUPT` tells it at once, `SILENT` keeps it for later. It may be a
+function of the result. When the model takes a call back the session sends
+`function-call-cancelled`, and a result that comes later is not sent. The model decides to call a
+function by itself: ask for approval in your code before anything that matters.
+
+**Approvals.** Only `requestApproval` decides, but the model hears the "yes" as well. What it says
+in answer to such a reply is thrown away and what it calls is refused (the model is told `Not
+run`), until the person's next request. The result of a function sent in between is still told
+aloud, and calls are refused then too: a chain of functions stops there until the person speaks
+again. Gemini reads the question on a connection of its own,
+and what it said is compared with your text. While nothing of a question has been heard a
+wrong reading is tried again, three times in all; after that it is a "no" (`not-spoken`). Numbers are
+the usual reason: the transcript may have "twelve" for "12". For questions with numbers give
+`synthesize`.
+
+Google does not promise in which order a transcript and the rest arrive. So a spoken "yes" is taken
+0.8 s after the end of the speech, in case more words come, and one that follows other speech or a
+noise too closely has the question asked again. The same happens when the connection was lost
+during the reply.
+
+What this cannot prevent:
+
+- words of a reply that arrive later than that ("yes" ... "no, don't") come after the approval;
+- a "yes" said earlier, about something else, may arrive so late that it lands in a later reply and
+  counts as one. It takes a transcript that comes in pieces, the last of them more than 5 s after
+  the end of the speech - more than 1.5 s when that was before the question. Pieces this late have
+  not been seen;
+- the model remembers the "yes". In its answer to the person's NEXT request it may call the function
+  on its strength. A function that matters must ask for its own approval on every call;
+- a model that does not report when speech begins cannot take a spoken approval: use the button.
+  `gemini-live-1` reports it.
+
+**Late words.** Words that arrive when the model has already begun to answer do not cut the answer.
+They come as a `user` event of their own: join it to the one before in your transcript.
+
+**Long conversations.** Google ends a connection from time to time. The transport connects again,
+in a pause when it can, and the conversation goes on where it was; `reconnecting` is `true`
+meanwhile, and what the person says then is sent afterwards. A question the connection was lost in is
+answered too, but Google may send no transcript of it: then there is no `user` event, and the `text`
+of the answer may be empty. The oldest part of a long conversation
+is dropped from the model's memory. When the conversation cannot be continued the session ends with
+`error`. So it does when the browser or the system stops the sound for more than 5 seconds, by a
+phone call for example: the microphone is never shown as open while nothing is heard.
+
+It has been tried in Chromium; Safari, iOS and Firefox are untested.
 
 ### Approvals by voice
 
@@ -925,7 +1032,7 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 
 ## Security boundaries
 
-Five parts of this package are security boundaries.
+Six parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
@@ -944,6 +1051,8 @@ Five parts of this package are security boundaries.
   [Markdown](#markdown).
 - **Approvals by voice** (`./voice-session`): which spoken "yes" is accepted - see
   [Approvals by voice](#approvals-by-voice).
+- **The key of the Gemini Live transport** (`./voice-session`): in no event, error or log line - see
+  [The Gemini Live transport](#the-gemini-live-transport).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page

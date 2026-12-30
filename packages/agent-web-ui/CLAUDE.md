@@ -248,6 +248,14 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   boundary, below), `transport.ts` (`VoiceTransport`: the interface, and what a realtime one needs),
   `chained-transport.ts`, `session.ts` (`createVoiceSession`: a new `Run` per `start`, a late event
   of an old one changes nothing; a host's callback that throws never leaves the microphone open).
+  The Gemini Live transport, a raw WebSocket and Web Audio: `gemini-live-connection.ts` (one
+  socket; the credential, below), `gemini-live-audio.ts` (`createGeminiLiveAudio`: the microphone
+  through a worklet at 16 kHz, the voice at 24 kHz; a seam), `gemini-live-reader.ts` (a text read
+  on a connection of its own, its transcript held to the text), `gemini-live-transport.ts` (what is
+  PLAYED, turns kept until `respond`, resumption). `tests/voice-gemini-live.test.ts` plays Google's
+  messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
+  needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
+  stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
@@ -421,6 +429,23 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   Tests: `tests/voice-approvals.test.ts`, `voice-chained.test.ts`, `voice-session.test.ts` (`guard:
   ...`, with recorders that start slowly too), a mutation check each. The browser's own microphone
   and recorder: the React package's `e2e/voice-session.spec.ts` (Chromium, a fake device).
+  The Gemini Live transport's half (`voice-gemini-live.test.ts`): the model hears the reply too.
+  What it says and CALLS is dropped (the call answered at once with an error, `SILENT`) until a
+  `respond` or a function's result, by the UTTERANCE (`answers`), never by a clock; after a result
+  it may speak, not call. Google promises no order between transcripts and the rest: more words are
+  waited for after an utterance's end, words of no known utterance are as old as the last one's
+  START (`datedAt`), and a doubtful one heard since the question began is dated to that, so it
+  never reaches `respond` either; outside an approval late words are the REST of the last utterance
+  (`isRest`: an event of their own, the answer untouched), an answer older than its words is
+  `parked` for them, and a noise takes no call from the model unless it `overheard` a reply; an
+  utterance whose words may be missing is `incomplete`. Speech
+  is dated back by 300 ms at least. A question is said only while its transcript is the text's,
+  one with a number not before all of it is.
+- **The credential of the Gemini Live transport** (`src/voice/gemini-live-connection.ts`): it is in
+  the socket's address, so the socket, its events and the constructor's error never leave that
+  file, and a close reason goes through `scrub` (whole, encoded, cut short, `key=` / `token=`).
+  Asked for at each connection, never kept, no connection after `close`. One guard test over every
+  event, error, snapshot and console line, a mutation check per rule.
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).
