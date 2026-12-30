@@ -1,3 +1,5 @@
+import { keepRunning } from './audio-context.js'
+
 /**
  * The microphone and the loudspeaker of a realtime transport, as a seam: raw PCM both ways. Every
  * provider here speaks at 24 kHz; what it hears differs, and with it the capture worklet.
@@ -81,9 +83,6 @@ export const captureWorklet = (
 })
 `
 
-/** A context that does not run for this long hears and says nothing: the session must end. */
-const STUCK_MS = 5000
-
 /** Sound given now starts this much later, so that the next piece arrives in time. */
 const LEAD_S = 0.05
 
@@ -108,26 +107,6 @@ export const createRealtimeAudio = (
         autoGainControl: true,
         channelCount: 1,
       },
-    })
-  /**
-   * Keep a context running: a phone call or the system suspends it, and nothing would be heard while
-   * the page shows an open microphone. Settles when it runs, or with an error when it does not.
-   */
-  const run = (context: AudioContext) =>
-    new Promise<void>((resolve, reject) => {
-      const look = () => {
-        if (!closed && context.state !== 'running') return
-        clearTimeout(timer)
-        context.removeEventListener('statechange', look)
-        resolve()
-      }
-      const timer = setTimeout(() => {
-        context.removeEventListener('statechange', look)
-        reject(new Error('The sound was stopped by the browser or the system'))
-      }, STUCK_MS)
-      context.addEventListener('statechange', look)
-      context.resume().then(look, () => {})
-      look()
     })
   const release = () => {
     stream?.getTracks().forEach((track) => track.stop())
@@ -184,21 +163,7 @@ export const createRealtimeAudio = (
         track.addEventListener('ended', () => {
           if (!closed) onLost(new Error('The microphone was lost'))
         })
-      const contexts = [input, output]
-      await Promise.all(contexts.map(run))
-      if (closed) return
-      for (const context of contexts) {
-        let trying = false
-        context.addEventListener('statechange', () => {
-          if (closed || trying || context.state === 'running') return
-          trying = true
-          run(context)
-            .catch((err) => {
-              if (!closed) onLost(err)
-            })
-            .finally(() => (trying = false))
-        })
-      }
+      await keepRunning([input, output], { closed: () => closed, onLost })
     },
     play(pcm) {
       if (closed || !output || !pcm.length) return

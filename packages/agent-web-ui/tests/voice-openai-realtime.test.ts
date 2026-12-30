@@ -81,6 +81,32 @@ const setup = (
 }
 type T = ReturnType<typeof setup>
 
+/** The transport by itself: what it tells, whatever a session would make of it. */
+const bare = () => {
+  const clock = fakeClock()
+  const live = fakeRealtime(clock)
+  const transport = createOpenAIRealtimeTransport({
+    credentials: async () => ({ apiKey: 'the-key' }),
+    lang: 'ru-RU',
+    WebSocket: live.WebSocket,
+    createAudio: live.createAudio,
+    now: clock.now,
+    setTimer: clock.setTimer,
+  })
+  const user: string[] = []
+  const agent: string[] = []
+  const heard: [string, boolean | undefined][] = []
+  const told: Partial<VoiceTransportHandlers> = {
+    onPartialTranscript: (_, text) => void user.push(text),
+    onTurnText: (_, text) => void agent.push(text),
+    onTranscript: (_, text, context) => void heard.push([text, context?.incomplete]),
+  }
+  const handlers = new Proxy(told as VoiceTransportHandlers, {
+    get: (own, name) => Reflect.get(own, name) ?? (() => {}),
+  })
+  return { clock, live, transport, seen: { user, agent, heard, handlers } }
+}
+
 const find = { functions: [{ name: 'find' }] }
 
 // ── opening ──
@@ -732,6 +758,76 @@ test('a blocking function whose answer broke off: its result is told after it', 
   }
 })
 
+test('a connection lost after a blocking function’s result: the result is told all the same', async () => {
+  // Before anything of the answer, its first words heard or not; and right after a second call.
+  for (const [wordsMs, waitMs] of [
+    [200, 500],
+    [3000, 100],
+    [0, 100],
+  ]) {
+    const t = setup(wait)
+    await t.start()
+    await t.ask('Сколько?')
+    if (wordsMs) t.socket().speak('Минуту.', wordsMs)
+    t.socket().call('w', 'wait')
+    t.socket().done()
+    await t.clock.advance(waitMs)
+    t.session.sendFunctionResult('w', 42)
+    await settled()
+    assert.ok(t.socket().answering)
+    t.socket().drop(1006)
+    await t.live.hear(4000)
+    const { answering } = t.socket()
+    assert.ok(answering, `${wordsMs}: it is asked for again`)
+    assert.match(JSON.stringify(answering.context), /"output":"42"/)
+    t.socket().speak('Сорок два.', 300)
+    t.socket().done()
+    await t.clock.advance(1000)
+    assert.deepEqual(t.said(), [...(wordsMs ? [['Минуту.', false]] : []), ['Сорок два.', false]])
+    assert.equal(t.of('function-call').length, 1)
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
+test('a call of an answer the connection was lost in is made once, and not asked for again', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Удали это')
+  t.socket().start()
+  t.socket().call('c1', 'find')
+  t.socket().drop(1006)
+  await t.live.hear(4000)
+  assert.equal(t.of('function-call').length, 1)
+  assert.equal(t.socket().of('response.create').length, 0)
+  t.session.sendFunctionResult('c1', 'x')
+  await settled()
+  assert.equal(t.socket().of('response.create').length, 1)
+  assert.deepEqual(t.live.errors, [])
+  t.session.dispose()
+})
+
+test('guard: a noise that is heard again does not end the wait for the rest', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Удали это')
+  t.socket().start()
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  await t.live.hear(400)
+  t.socket().drop(1006)
+  await t.live.hear(400)
+  t.socket().start(700)
+  t.socket().end('')
+  await settled()
+  assert.equal(t.of('function-call').length, 0)
+  t.socket().start(100)
+  t.socket().end('Нет, стой!')
+  await t.live.hear(4000)
+  assert.equal(t.of('function-call').length, 0)
+  t.session.dispose()
+})
+
 test('an answer to a result that fails before a word is an error, not silence', async () => {
   const t = setup(find)
   await t.start()
@@ -980,6 +1076,55 @@ test('two blocking calls, one answered at once: the answer goes on with both res
   assert.equal(t.socket().answering!.context.filter((i) => i.output).length, 2)
   assert.deepEqual(t.live.errors, [])
   t.session.dispose()
+})
+
+test('the words of both are shown as they come', async () => {
+  const partials: string[] = []
+  const t = setup({}, { onPartial: (p) => partials.push(`${p.from}: ${p.text}`) })
+  await t.start()
+  await t.ask('Почему небо голубое?')
+  t.socket().speak('Из-за ', 200)
+  t.socket().speak('света.', 200)
+  t.socket().done()
+  await t.clock.advance(1000)
+  assert.deepEqual(partials, [
+    'user: Почему',
+    'user: Почему небо',
+    'user: Почему небо голубое?',
+    'agent: Из-за ',
+    'agent: Из-за света.',
+  ])
+  t.session.dispose()
+})
+
+test('words that are not of who is speaking now are not shown', async () => {
+  const { clock, live, transport, seen } = bare()
+  await transport.open(seen.handlers, { echoGuardMs: 250 })
+  await live.hear(1000)
+  const socket = live.sockets.at(-1)!
+  const delta = (item_id: string, text: string) =>
+    socket.say({
+      type: 'conversation.item.input_audio_transcription.delta',
+      item_id,
+      delta: text,
+    })
+  socket.start()
+  await live.hear(400)
+  const item = socket.stop()
+  delta(item, 'раз ')
+  delta(item, '')
+  socket.words(item, 'Раз два.')
+  delta(item, 'ещё')
+  assert.deepEqual(seen.user, ['раз', 'раз Раз', 'раз Раз два.'])
+  transport.respond('Раз два.')
+  await settled()
+  const answer = socket.answering!
+  socket.speak('Три ', 200, answer)
+  transport.interrupt()
+  socket.speak('четыре.', 200, answer)
+  await clock.advance(1000)
+  assert.deepEqual(seen.agent, ['Три '])
+  transport.close()
 })
 
 // ── the host's own words ──
@@ -1422,27 +1567,8 @@ test('guard: speech a hanging connection never told of is heard again, and can o
 })
 
 test('guard: speech that is not whole is not whole after a second loss either', async () => {
-  const clock = fakeClock()
-  const live = fakeRealtime(clock)
-  const transport = createOpenAIRealtimeTransport({
-    credentials: async () => ({ apiKey: 'the-key' }),
-    lang: 'ru-RU',
-    WebSocket: live.WebSocket,
-    createAudio: live.createAudio,
-    now: clock.now,
-    setTimer: clock.setTimer,
-  })
-  const heard: [string, boolean | undefined][] = []
-  await transport.open(
-    new Proxy({} as VoiceTransportHandlers, {
-      get: (_, name) =>
-        name === 'onTranscript'
-          ? (_id: string, text: string, context?: { incomplete?: boolean }) =>
-              void heard.push([text, context?.incomplete])
-          : () => {},
-    }),
-    { echoGuardMs: 250 },
-  )
+  const { clock, live, transport, seen } = bare()
+  await transport.open(seen.handlers, { echoGuardMs: 250 })
   await live.hear(15_000)
   live.sockets.at(-1)!.drop(1006)
   await clock.advance(10)
@@ -1452,7 +1578,7 @@ test('guard: speech that is not whole is not whole after a second loss either', 
   await clock.advance(600)
   live.sockets.at(-1)!.start(live.sockets.at(-1)!.audioMs)
   live.sockets.at(-1)!.end('отправляй')
-  assert.deepEqual(heard, [
+  assert.deepEqual(seen.heard, [
     ['', true],
     ['отправляй', true],
   ])

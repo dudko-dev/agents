@@ -280,18 +280,21 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   socket; the credential, below), `gemini-live-audio.ts` (`createGeminiLiveAudio`: the microphone
   through a worklet at 16 kHz, the voice at 24 kHz; a seam), `gemini-live-reader.ts` (a text read
   on a connection of its own, its transcript held to the text), `gemini-live-transport.ts` (what is
-  PLAYED, turns kept until `respond`, resumption). What it shares with the OpenAI Realtime
-  transport: `realtime-audio.ts` (the microphone, the worklet, the loudspeaker), `clip-player.ts`
-  (one clip at a time, how much of it was HEARD), `host-speech.ts` (`say` / `ask`), `read-aloud.ts`
-  (a reading held to its text). The OpenAI one: `openai-realtime-connection.ts` (one socket; the
-  credential, below), `openai-realtime-audio.ts` (24 kHz both ways), `openai-realtime-transport.ts`
-  (utterances by OpenAI's item, one response at a time and only when asked, truncation at what was
-  heard, a new session told the history). `tests/voice-openai-realtime.test.ts` runs it against
+  PLAYED, turns kept until `respond`, resumption). The OpenAI Realtime transport:
+  `openai-realtime-connection.ts` (one socket; the credential, below; `credential.ts` checks its
+  shape), `openai-realtime-audio.ts` (24 kHz both ways) over `realtime-audio.ts` (the microphone,
+  the worklet, the loudspeaker), `clip-player.ts` (one clip at a time, how much of it was HEARD),
+  `host-speech.ts` (`say` / `ask`), `read-aloud.ts` (a reading held to its text) - these four know
+  nothing of OpenAI and are written so that the Gemini transport, which has the same logic inside
+  its own files, can move onto them - and `openai-realtime-transport.ts` (utterances by OpenAI's
+  item, one response at a time and only when asked, truncation at what was heard, a new session told
+  the history). `tests/voice-openai-realtime.test.ts` runs it against
   `tests/helpers/openai-realtime.ts`, a server that keeps the conversation and refuses what OpenAI
-  refuses, written from the docs: NOBODY HAS RUN IT WITH OPENAI YET. `tests/voice-gemini-live.test.ts` plays Google's
-  messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
-  needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
-  stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
+  refuses, written from the docs: NOBODY HAS RUN IT WITH OPENAI YET.
+  `tests/voice-gemini-live.test.ts` plays Google's messages in the order the API was seen to send
+  them (`tests/helpers/gemini-live.ts`); no test needs a key. Of the browser's audio only the
+  worklet and a suspended context are tested, on stand-ins: try it in Chromium after a change
+  (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height

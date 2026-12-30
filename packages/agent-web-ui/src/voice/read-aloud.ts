@@ -44,8 +44,8 @@ export interface ReadingEvents {
   asked: () => void
   /** It gave a sign. */
   alive: () => void
-  /** More of the transcript of what it says, before the sound that came with it; `last`: all. */
-  words: (text: string, last?: boolean) => void
+  /** More of the transcript of what it says, before the sound that came with it. */
+  words: (text: string) => void
   sound: (pcm: Int16Array) => void
   /** It has finished. */
   done: () => void
@@ -117,9 +117,9 @@ export const readAloud = (
     const mine = attempt({
       asked: live(wait),
       alive: live(wait),
-      words: live((more, last) => {
+      words: live((more) => {
         said += more
-        if (last ? wordsOf(said) !== words : !words.startsWith(wordsOf(said))) return again()
+        if (!words.startsWith(wordsOf(said))) return again()
         if (!whole && wordsOf(said)) flush()
       }),
       sound: live((pcm) => {

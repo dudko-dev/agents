@@ -169,6 +169,8 @@ interface Utterance {
   start: number
   ended: boolean
   endedAt?: number
+  /** Its words so far, for the screen. */
+  partial: string
   /** Its words, when they have come. */
   text?: string
   /** They may lack some. */
@@ -371,7 +373,15 @@ export const createOpenAIRealtimeTransport = (
 
     /** The response being made for the conversation; there is only ever one. */
     let active:
-      | { turn: Turn; event: string; id?: string; cancelled: boolean; stopWaiting?: () => void }
+      | {
+          turn: Turn
+          event: string
+          id?: string
+          /** Something of it has come. */
+          begun: boolean
+          cancelled: boolean
+          stopWaiting?: () => void
+        }
       | undefined
     /** A result was sent that the model has not spoken of. */
     let owed = false
@@ -420,6 +430,7 @@ export const createOpenAIRealtimeTransport = (
       return spoken
     }
 
+    const textOf = (turn: Turn) => turn.said.map((s) => s.text).join('')
     const endTurn = (turn: Turn, interrupted: boolean) => {
       if (turn.over) return
       turn.over = true
@@ -453,7 +464,7 @@ export const createOpenAIRealtimeTransport = (
       }
       handlers.onTurnEnd({
         id: turn.id,
-        text: turn.said.map((s) => s.text).join(''),
+        text: textOf(turn),
         spoken,
         interrupted,
         ...(turn.error === undefined ? {} : { error: turn.error }),
@@ -526,7 +537,12 @@ export const createOpenAIRealtimeTransport = (
       owed = false
       turn.asked = true
       turn.epoch = epoch
-      active = { turn, event: `dd-${turn.id}-${++ids}`, cancelled: false }
+      active = {
+        turn,
+        event: `dd-${turn.id}-${++ids}`,
+        begun: false,
+        cancelled: false,
+      }
       expect(active)
       send({
         type: 'response.create',
@@ -610,6 +626,7 @@ export const createOpenAIRealtimeTransport = (
         // Of one OpenAI did not announce nothing is known: as old as it can be.
         start: at === undefined ? handedOn : at - datedBackMs,
         ended: false,
+        partial: '',
         incomplete: at !== undefined && at <= cutUntil,
         unwanted: false,
       }
@@ -821,8 +838,12 @@ export const createOpenAIRealtimeTransport = (
         response?.stopWaiting?.()
         if (response && !response.turn.over) {
           const { turn } = response
-          if (turn.said.length || turn.calls.length) {
+          if (response.begun) {
             turn.cut = true
+            finishTurn(turn)
+          } else if (turn.said.length) {
+            // It was to go on with a function's result: that is told by itself.
+            owed = true
             finishTurn(turn)
           } else turn.asked = false
         }
@@ -863,6 +884,12 @@ export const createOpenAIRealtimeTransport = (
             if (closed || !active || active.id || active.cancelled) return
             active.turn.asked = false
             cancel()
+          })
+        case 'conversation.item.input_audio_transcription.delta':
+          return withUtterance(event, (u) => {
+            if (!event.delta) return
+            u.partial += event.delta
+            handlers.onPartialTranscript?.(u.id, u.partial.trim())
           })
         case 'conversation.item.input_audio_transcription.completed':
           return withUtterance(event, (u) => hearWords(u, event.transcript ?? ''))
@@ -932,6 +959,7 @@ export const createOpenAIRealtimeTransport = (
         return
       }
       const part = () => {
+        response.begun = true
         let said = turn.said.find((s) => s.id === id)
         if (!said) {
           for (const earlier of turn.said) earlier.done = true
@@ -945,6 +973,7 @@ export const createOpenAIRealtimeTransport = (
       switch (event.type) {
         case 'response.output_audio_transcript.delta':
           part().text += event.delta ?? ''
+          if (turn.told && !turn.over) handlers.onTurnText?.(turn.id, textOf(turn))
           return
         case 'response.output_audio.delta': {
           const said = part()
@@ -955,7 +984,10 @@ export const createOpenAIRealtimeTransport = (
           return
         }
         case 'response.output_item.done':
-          if (event.item?.type === 'function_call') return heedCall(turn, event.item)
+          if (event.item?.type === 'function_call') {
+            response.begun = true
+            return heedCall(turn, event.item)
+          }
           if ((event.item?.status ?? 'completed') === 'completed')
             for (const said of turn.said) if (said.id === id) said.done = true
       }

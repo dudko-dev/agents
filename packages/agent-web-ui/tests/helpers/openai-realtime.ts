@@ -197,7 +197,9 @@ export const fakeRealtime = (clock: ReturnType<typeof fakeClock>) => {
       const item = this.items.find((i) => i.id === item_id)
       if (item) item.text = transcript
       const type = 'conversation.item.input_audio_transcription'
-      this.say({ type: `${type}.delta`, item_id, delta: transcript })
+      // OpenAI's own words come in pieces, and as a whole at the end.
+      for (const delta of transcript.match(/\S+\s*/g) ?? [])
+        this.say({ type: `${type}.delta`, item_id, delta })
       this.say({ type: `${type}.completed`, item_id, transcript })
     }
     end(text: string) {
