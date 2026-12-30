@@ -114,7 +114,7 @@ double? _contentY(RenderBox box) {
 ///   while nothing arrives, a part that grows by itself - an activity the person opened -
 ///   unfolds where it is, and the view stops following, as if they had moved up).
 class FollowScrollController extends ScrollController {
-  FollowScrollController({this.live = true, super.debugLabel});
+  FollowScrollController({this.live = true, super.initialScrollOffset, super.debugLabel});
 
   /// Whether the view follows the end.
   bool get following => _following;

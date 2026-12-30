@@ -263,6 +263,9 @@ const Map<String, Object> catalogDe = {
   },
   'deviceModelBusy':
       'Das Modell auf diesem Gerät antwortet in einem anderen Chat. Warten Sie, bis die Antwort fertig ist, oder halten Sie sie an.',
+  'chatNewAnswer': 'neue Antwort',
+  'deleteAnsweringChat':
+      'In diesem Chat wird noch geantwortet. Wenn Sie ihn löschen, wird die Antwort angehalten.',
   'fromAnotherTab': 'aus einem anderen Tab',
   'failed': 'fehlgeschlagen',
   'toolUnfinished': 'nicht abgeschlossen',

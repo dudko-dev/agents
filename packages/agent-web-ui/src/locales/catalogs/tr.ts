@@ -252,6 +252,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Bu cihazdaki model başka bir sohbette yanıt veriyor. Bitmesini bekleyin ya da durdurun.',
+  chatNewAnswer: 'yeni yanıt',
+  deleteAnsweringChat: 'Bu sohbet hâlâ yanıtlanıyor. Silerseniz yanıt durur.',
   fromAnotherTab: 'başka bir sekmeden',
   failed: 'başarısız',
   toolUnfinished: 'tamamlanmadı',

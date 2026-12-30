@@ -269,6 +269,9 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Le modèle de cet appareil répond dans une autre discussion. Attendez la fin ou arrêtez-la.',
+  chatNewAnswer: 'nouvelle réponse',
+  deleteAnsweringChat:
+    'Une réponse est encore en cours dans cette discussion. La supprimer arrête la réponse.',
   fromAnotherTab: 'depuis un autre onglet',
   failed: 'échec',
   toolUnfinished: 'inachevé',

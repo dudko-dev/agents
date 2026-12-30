@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "Yanapaqqa ⟦qu: 1234⟧ chatkunapim kutichichkan. Hukninpa tukunanta suyay utaq hukninta sayachiy.",
  "tooManyChatsAnswering([1234567])": "Yanapaqqa ⟦qu: 1234567⟧ chatkunapim kutichichkan. Hukninpa tukunanta suyay utaq hukninta sayachiy.",
  "deviceModelBusy": "Kay aparatopi modeloqa huk chatpim kutichichkan. Tukunankama suyay utaq sayachiy.",
+ "chatNewAnswer": "musuq kutichiy",
+ "deleteAnsweringChat": "Kay chatqa kutichichkanraqmi. Pichaptiykiqa kutichiyqa sayanqa.",
  "fromAnotherTab": "huk pestañamanta",
  "failed": "pantasqa",
  "toolUnfinished": "mana tukusqa",

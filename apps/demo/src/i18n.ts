@@ -375,6 +375,9 @@ export const ES_LABELS: AgentLabels = {
     ),
   deviceModelBusy:
     'Otra conversación está respondiendo con el modelo de este dispositivo. Espere a que termine o deténgala.',
+  chatNewAnswer: 'respuesta nueva',
+  deleteAnsweringChat:
+    'Esta conversación todavía se está respondiendo. Si la elimina, la respuesta se detiene.',
   fromAnotherTab: 'desde otra pestaña',
 
   failed: 'error',
@@ -1116,6 +1119,9 @@ export const DE_LABELS: AgentLabels = {
     ),
   deviceModelBusy:
     'Eine andere Unterhaltung antwortet mit dem Modell auf diesem Gerät. Warten Sie, bis sie fertig ist, oder halten Sie sie an.',
+  chatNewAnswer: 'neue Antwort',
+  deleteAnsweringChat:
+    'In dieser Unterhaltung wird noch geantwortet. Wenn Sie sie löschen, wird die Antwort angehalten.',
   fromAnotherTab: 'aus einem anderen Tab',
 
   failed: 'fehlgeschlagen',
