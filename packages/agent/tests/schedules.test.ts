@@ -1669,3 +1669,113 @@ test('guard: a card token with a broken time is no yes', async () => {
   assert.equal(answer.ok, true)
   assert.equal((await p.schedules.list())[0].approved, undefined)
 })
+
+// ── an end holds whatever else is open ──
+
+/** A schedule with a notice the person has not answered: it slept past a firing. */
+const notice = async (args: object) => {
+  const p = page()
+  p.board.start('a', { title: 'A' })
+  await settle()
+  const id = idOf(await p.set('every 5 minutes until then', { ...args, every_minutes: 5 }))
+  await p.clock.sleep(16 * MIN)
+  await p.clock.pass(0)
+  assert.ok(p.types().includes('missed'))
+  return { p, id }
+}
+const look = { action: 'run', tools: ['look'] }
+
+test('guard: an open notice does not let a schedule outlive its task', async () => {
+  const { p } = await notice({ ...look, until_task: 'all' })
+  p.runs[0].end()
+  await settle()
+  await p.clock.pass(2 * HOUR)
+  assert.equal(p.runs.length, 1, 'no run after the task ended')
+  assert.equal((await p.schedules.list())[0]?.nextAt, undefined, 'and no next time is shown')
+})
+
+test('guard: an open notice does not let a schedule fire more times than asked', async () => {
+  const { p } = await notice({ action: 'report', times: 5 })
+  await p.clock.pass(HOUR)
+  const listed = await p.schedules.list()
+  assert.equal(listed[0].fired, 5, 'as many as asked, and no more')
+  assert.ok(listed[0].missed, 'the notice still waits for the person')
+})
+
+test('guard: the last run does not take an older notice with it', async () => {
+  const p = page()
+  const id = idOf(
+    await p.set('look every 5 minutes until 09:35', { ...look, every_minutes: 5, until: '09:35' }),
+  )
+  await p.clock.sleep(16 * MIN)
+  await p.clock.pass(20 * MIN)
+  for (const run of p.runs) run.end()
+  await settle()
+  for (let i = 0; i < 4; i += 1) {
+    await p.clock.pass(5 * MIN)
+    for (const run of p.runs) run.end()
+    await settle()
+  }
+  assert.equal(await p.schedules.settleMissed(id, 'run'), true)
+})
+
+test('guard: a yes after the end on the card has passed sets nothing', async () => {
+  const p = page()
+  const card = await p.card('look every 5 minutes until 09:30', {
+    ...look,
+    every_minutes: 5,
+    until: '09:30',
+  })
+  await p.clock.pass(40 * MIN)
+  const answer = await card.yes()
+  assert.equal(answer.ok, false)
+  assert.match(answer.message ?? '', /time on the card passed/)
+})
+
+test('guard: pausing the last run keeps the older notice', async () => {
+  const { p, id } = await notice({ ...look, times: 2 })
+  await p.clock.pass(5 * MIN)
+  p.runs.at(-1)!.end()
+  await settle()
+  await p.clock.pass(5 * MIN)
+  await p.schedules.pause(id)
+  p.runs.at(-1)!.end()
+  await settle()
+  await p.clock.pass(MIN)
+  assert.equal((await p.schedules.list())[0]?.missed?.count, 2)
+})
+
+test('guard: past its end a schedule says nothing of the times it skips', async () => {
+  const p = page()
+  p.board.start('a', { title: 'A' })
+  await settle()
+  await p.set('look every 5 minutes', { ...look, every_minutes: 5, until_task: 'all' })
+  await p.clock.pass(5 * MIN)
+  assert.equal(p.runs.length, 2)
+  p.runs[0].end()
+  await p.clock.pass(10 * MIN)
+  assert.ok(!p.types().includes('skipped'))
+})
+
+test('guard: a last run that ends as it is paused leaves an older notice to decide', async () => {
+  const { clock, a, b } = await two()
+  const twice = { ...look, every_minutes: 5, times: 2 }
+  const id = idOf(await a.set('look every 5 minutes, twice', twice))
+  await clock.sleep(16 * MIN)
+  await clock.pass(5 * MIN)
+  a.runs.at(-1)!.end()
+  await clock.pass(5 * MIN)
+  await b.schedules.pause(id)
+  a.runs.at(-1)!.end()
+  await clock.pass(MIN)
+  assert.equal((await a.schedules.list())[0]?.missed?.count, 2)
+})
+
+test('guard: the end on the card is the end that is set, wherever the person is by then', async () => {
+  const p = page()
+  const args = { ...look, every_minutes: 5, until: '09:30' }
+  const card = await p.card('look every 5 minutes until 09:30', args)
+  p.clock.zone = 'Europe/Berlin'
+  assert.equal((await card.yes()).ok, true)
+  assert.equal((await p.schedules.list())[0].end.at, START + 30 * MIN)
+})
