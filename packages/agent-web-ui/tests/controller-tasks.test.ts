@@ -103,6 +103,31 @@ test('guard: the signal of a conversation ends with it, and with the controller'
   assert.equal(signal('more').aborted, true)
 })
 
+test('guard: autopilot chosen for the chat, told at the end of its run, loosens no task', async () => {
+  const c = await taskChat(undefined, { toolApproval: { mode: 'ask-writes' } })
+  const board = boardOf(c)
+  // A run that a conversation answers keeps its mode; the agent is told when it is over.
+  c.chat.askAboutWrites()
+  c.hold('prices')
+  const run = c.chat.run('look prices')
+  await until(() => c.ran.length > 0, 'the run')
+  const { id } = board.start('mail Bob', {
+    ...ask,
+    signal: c.chat.taskHost!.signal(c.sessionId),
+  })
+  await until(() => c.chat.getSnapshot().pendingApprovals.length === 1, 'the request')
+  c.chat.setApprovalMode('autopilot')
+  c.release('prices')
+  await run
+  for (let i = 0; i < 20; i++) await turn()
+  assert.equal(board.get(id)!.state, 'waiting-for-approval')
+  const { agent } = c.chat
+  assert.equal(agent!.toolApprovalModeOf(id), 'ask-writes')
+  assert.deepEqual(c.ran, ['look prices'])
+  board.stopAll()
+  c.chat.dispose()
+})
+
 test('guard: dispose refuses what a task still asks', async () => {
   const c = await taskChat()
   const board = boardOf(c)
