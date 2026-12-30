@@ -161,6 +161,36 @@ void main() {
     expect(find.byType(AwrSpinner), findsNothing);
   });
 
+  testWidgets('drafts taken away while a file is read: it lands in the one box', (tester) async {
+    final read = Completer<ConvertedFile?>();
+    var each = true;
+    final host = _Host(
+      tester,
+      (chat, drafts) => AgentComposer(
+        chat: chat,
+        drafts: each ? drafts : null,
+        running: false,
+        onSend: (_, _) => null,
+        attachmentOptions: const ComposerAttachmentOptions(),
+        convert: 'always',
+        convertFile: (_) => read.future,
+      ),
+    );
+    await host.show();
+    await host.type('typed');
+    final added = host.state.addFiles([_file('paper.pdf', 'application/pdf')]);
+    await tester.pump();
+    each = false;
+    await host.go('a');
+    expect(_box, 'typed');
+    expect(find.byType(AwrSpinner), findsOneWidget, reason: 'still being read');
+    read.complete(const ConvertedFile(text: 'the words', name: 'paper.md'));
+    await added;
+    await tester.pump();
+    expect(find.text('paper.md'), findsOneWidget);
+    expect(find.byType(AwrSpinner), findsNothing);
+  });
+
   testWidgets('a file picked after another chat is shown goes to the one it was picked for', (
     tester,
   ) async {

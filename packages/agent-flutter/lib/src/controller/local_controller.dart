@@ -869,6 +869,14 @@ class LocalAgentController extends AgentController {
   void stop() => _halt(_shown, 'stopped by the user');
 
   @override
+  void stopHiddenChats() {
+    for (final lane in [..._lanes]) {
+      if (lane != _shown) _halt(lane, 'stopped by the user');
+    }
+    _feed.flush();
+  }
+
+  @override
   void stopAll() {
     for (final lane in [..._lanes]) {
       _halt(lane, 'stopped by the user');

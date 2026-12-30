@@ -415,6 +415,19 @@ class AgentChatActions {
 
   /// The list's "New chat"; nothing while no chat is shown with these actions.
   void newChat() => _chat?._newChat();
+
+  /// Writes what is not saved yet, of the chat shown and of every chat answering unseen: for a
+  /// host about to quit or to load its page again. False when something is still unsaved.
+  Future<bool> save() => _chat?._save() ?? Future.value(true);
+
+  /// Nothing of the chats is written from now on, until the returned function is called: for a
+  /// host about to restore or erase what they keep. Stop the runs after it
+  /// ([AgentController.stopAll]): what they say on stopping is kept too, and written only if the
+  /// function is called. Nothing while no chat is shown with these actions.
+  void Function() freeze() => _chat?._saver.freeze() ?? () {};
+
+  /// Something is typed or attached, and not sent, in a chat that is not on screen.
+  bool get hiddenDrafts => _chat?._drafts.isNotEmpty ?? false;
 }
 
 class AgentChat extends StatefulWidget {
@@ -1352,6 +1365,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     _adoptPending();
   }
 
+  Future<bool> _save() {
+    widget.controller.flushHiddenChats();
+    return _saver.saveNow();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Leaving the screen (the app switcher, the home screen, a call): the system may end the app
@@ -2038,16 +2056,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           : null,
       showPageContext: widget.showPageContext,
       chat: several ? s.sessionId : null,
-      drafts: several ? _drafts : null,
+      // Without a history no other chat can be opened: the box keeps what is in it across them.
+      drafts: several && widget.history != null ? _drafts : null,
       runStartedAt: several ? _runStartedAt(s) : null,
       lastRunMs: several ? _lastRunMs(s) : null,
       refusalOf: !several
           ? null
-          : (command) => switch (command?.name) {
-              null => _refusal(l),
-              'compact' => _refusal(l, RefusedWork.compact),
-              _ => null,
-            },
+          : (command) => command == null || command.startsRun
+                ? _refusal(l)
+                : command.name == 'compact'
+                ? _refusal(l, RefusedWork.compact)
+                : null,
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)

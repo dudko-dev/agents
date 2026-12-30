@@ -445,6 +445,50 @@ void main() {
     await rig.close();
   });
 
+  testWidgets('without a history one box keeps its text across a new chat', (tester) async {
+    final actions = AgentChatActions();
+    var saved = true;
+    final rig = await _rig(
+      tester,
+      build: (rig) =>
+          AgentChat(controller: rig.c, history: saved ? rig.store : null, actions: actions),
+    );
+    // Something said, so that "New chat" is another one.
+    await rig.ask('a');
+    await rig.finish('a');
+    await tester.enterText(_input, 'typed and not sent');
+    await rig.settle();
+    // Saved chats turned off: what is on the screen stays there.
+    saved = false;
+    await tester.pumpWidget(rig.app());
+    await rig.settle();
+    expect(_box, 'typed and not sent');
+    final before = rig.shown;
+    actions.newChat();
+    await rig.settle();
+    expect(rig.shown, isNot(before));
+    expect(_box, 'typed and not sent');
+    expect(actions.hiddenDrafts, isFalse, reason: 'no chat to go back to holds it');
+    await rig.close();
+  });
+
+  testWidgets('stopHiddenChats() stops the chats not shown, the shown one goes on', (tester) async {
+    final rig = await _rig(tester);
+    final a = await rig.ask('a');
+    await rig.newChat();
+    await rig.ask('b');
+    rig.model.push('a', 'so far in a');
+    await rig.settle();
+    rig.c.stopHiddenChats();
+    rig.c.flushHiddenChats();
+    await rig.until(() => !rig.model.writing('a'), 'a stopped');
+    expect(rig.model.writing('b'), isTrue);
+    expect(rig.c.value.isRunning, isTrue);
+    expect(await rig.stored(a), contains('so far in a'));
+    await rig.finish('b');
+    await rig.close();
+  });
+
   testWidgets('each chat keeps its place: at the end, or where it was being read', (tester) async {
     final rig = await _rig(tester);
     ScrollPosition place() => tester
@@ -783,6 +827,98 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await rig.finish('a');
     await rig.finish('b');
+    await rig.close();
+  });
+
+  testWidgets('a host saves every chat, and stops the writes while it replaces them', (
+    tester,
+  ) async {
+    final actions = AgentChatActions();
+    final rig = await _rig(
+      tester,
+      build: (rig) => AgentChat(controller: rig.c, history: rig.store, actions: actions),
+    );
+    final a = await rig.ask('a');
+    await rig.newChat();
+    final b = await rig.ask('b');
+    rig.model.push('a', 'so far in a');
+    rig.model.push('b', 'so far in b');
+    await rig.settle(2);
+    expect(await tester.runAsync(actions.save), isTrue);
+    expect(await rig.stored(a), contains('so far in a'));
+    expect(await rig.stored(b), contains('so far in b'));
+
+    final thaw = actions.freeze();
+    rig.model.push('a', ' and more');
+    rig.model.push('b', ' and more');
+    await rig.settle(2);
+    rig.c.stopAll();
+    await rig.settle();
+    expect(await rig.stored(a), isNot(contains('and more')));
+    expect(await rig.stored(b), isNot(contains('and more')));
+    expect(await tester.runAsync(actions.save), isFalse);
+    // Nothing was replaced after all: what was said meanwhile is written.
+    thaw();
+    await rig.settle();
+    expect(await rig.stored(a), contains('and more'));
+    expect(await rig.stored(b), contains('and more'));
+    await rig.close();
+  });
+
+  testWidgets('a host is told of words typed in a chat that is not shown', (tester) async {
+    final actions = AgentChatActions();
+    final rig = await _rig(
+      tester,
+      build: (rig) => AgentChat(controller: rig.c, history: rig.store, actions: actions),
+    );
+    final a = await rig.ask('a');
+    await rig.newChat();
+    await rig.ask('b');
+    await tester.enterText(_input, 'later');
+    await tester.pump();
+    expect(actions.hiddenDrafts, isFalse, reason: 'it is on the screen');
+    await rig.open(a);
+    expect(actions.hiddenDrafts, isTrue);
+    await rig.finish('a');
+    await rig.finish('b');
+    await rig.close();
+  });
+
+  testWidgets('a host\'s command that sends is refused as a message is, its words kept', (
+    tester,
+  ) async {
+    final tasks = <String>[];
+    final rig = await _rig(
+      tester,
+      backgroundRuns: const BackgroundRuns(maxRuns: 1),
+      build: (rig) => AgentChat(
+        controller: rig.c,
+        history: rig.store,
+        commands: [
+          SlashCommand(
+            name: 'graph',
+            description: 'Run as a graph',
+            args: 'required',
+            startsRun: true,
+            run: (task) async => tasks.add(task),
+          ),
+          SlashCommand(name: 'note', description: 'A note', run: (_) async => tasks.add('note')),
+        ],
+      ),
+    );
+    await rig.ask('a');
+    await rig.newChat();
+    await rig.say('/graph the whole thing');
+    expect(find.textContaining('1 chat is answering'), findsOneWidget);
+    expect(_box, '/graph the whole thing');
+    expect(tasks, isEmpty);
+    // A command that sends nothing runs.
+    await rig.say('/note');
+    expect(tasks, ['note']);
+    await rig.finish('a');
+    await rig.until(() => rig.c.value.chats.values.contains(ChatActivity.unseen), 'a over');
+    await rig.say('/graph the whole thing');
+    expect(tasks, ['note', 'the whole thing']);
     await rig.close();
   });
 

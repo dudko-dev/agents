@@ -22,6 +22,7 @@ class SlashCommand {
     this.run,
     this.transform,
     this.group,
+    this.startsRun = false,
   });
 
   /// Typed after the slash, e.g. "compact" for "/compact".
@@ -55,6 +56,10 @@ class SlashCommand {
 
   /// Grouping label in the palette ("Commands", "Skills", …).
   final String? group;
+
+  /// For 'action' commands: [run] sends a message to the agent. It is refused where a message is
+  /// ([AgentController.runRefusal]), and the text stays in the box.
+  final bool startsRun;
 }
 
 final _slash = RegExp(r'^\/([\w-]*)(?:\s+([\s\S]*))?$');

@@ -313,6 +313,11 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// Stop every run, those of chats that are not shown included.
   void stopAll() => stop();
 
+  /// Stop the runs of the chats that are not shown; the one shown goes on. What each has answered
+  /// stays its chat's: the followers ([followHiddenChats]) are told of it before this returns, so
+  /// a host may let its history go right after.
+  void stopHiddenChats() {}
+
   /// Whether chats go on answering after another one is opened. Null: leaving a chat stops its
   /// run.
   BackgroundRuns? get backgroundRuns => null;
