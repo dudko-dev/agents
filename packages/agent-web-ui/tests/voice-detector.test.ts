@@ -435,6 +435,19 @@ test('voiceWays: Gemini Live with a Google key, else the chain, with the host’
     ways: [{ way: 'gemini-live' }],
     default: 'gemini-live',
   })
-  for (const has of [{}, { speechToText: true }, { textToSpeech: true }])
+  const all = voiceWays({
+    googleKey: true,
+    openaiKey: true,
+    speechToText: true,
+    textToSpeech: true,
+    duplex: true,
+  })
+  assert.deepEqual(
+    all.ways.map((w) => w.way),
+    ['gemini-live', 'openai-realtime', 'chain', 'gemini-duplex'],
+  )
+  assert.equal(voiceWays({ openaiKey: true, duplex: true }).default, 'openai-realtime')
+  assert.deepEqual(voiceWays({ openaiKey: true, duplex: true }).ways, [{ way: 'openai-realtime' }])
+  for (const has of [{}, { duplex: true }, { speechToText: true }, { textToSpeech: true }])
     assert.deepEqual(voiceWays(has), { ways: [], default: undefined })
 })

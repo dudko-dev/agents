@@ -843,8 +843,7 @@ minute without a connection, or 24 hours), a new one begins with the last 20,000
 old one as text. Functions still running then get `function-call-cancelled`.
 
 This transport is written from Google's documentation and tested against a stand-in of its server.
-It has **not been tried with Google itself**, nor in Safari, iOS or Firefox. `createVoiceChat` does
-not offer it yet: use it with `createVoiceSession`.
+It has **not been tried with Google itself**, nor in Safari, iOS or Firefox.
 
 ### Approvals by voice
 
@@ -923,7 +922,8 @@ const voice = createVoiceChat({
     transcribe: (audio, options) => myStt(audio.blob, options),
     synthesize: (text, options) => myTts(text, options),
   },
-  // or { kind: 'gemini-live', credentials: async () => ({ apiKey }), lang: 'en-US' }
+  // or { kind: 'gemini-live', credentials: async () => ({ apiKey }), lang: 'en-US' },
+  // and the same with 'openai-realtime' or 'gemini-duplex'
   approvals: { read: classify },
 })
 
@@ -938,7 +938,7 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
 
 | Option | Default | What |
 | --- | --- | --- |
-| `chat`, `transport` | - | the controller, and `chain` or `gemini-live` with the transport's options |
+| `chat`, `transport` | - | the controller, and `chain`, `gemini-live`, `openai-realtime` or `gemini-duplex` with the transport's options |
 | `autopilot` | `true` | see below |
 | `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
 | `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`) |
@@ -960,13 +960,14 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
     within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
     overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
     `listenFor: 'everything'` there.
-  - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
-    `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
+  - A live model judges itself and calls `not_for_me`, answered silently. With Gemini Live and a
+    `thinkingLevel` above `minimal`, and with the duplex model, the call gets no answer, as Google
+    takes no silent one then.
     Words the model did nothing with are not kept.
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
   stops the voice, never the run.
-- **Gemini Live:** the live model only talks; the agent does the work. Its functions:
+- **A live model** (Gemini Live, OpenAI Realtime, Gemini duplex) only talks; the agent does the work. Its functions:
   `request` (sends the person's own words, each once), `status`, `stop` (only when the
   person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
   and the model is told to add nothing. What the model answers by itself is added to the chat, and
@@ -1012,9 +1013,11 @@ not cover worklets): serve the text of `VOICE_DETECTOR_WORKLET` as a script of y
 
 ### Which way to talk
 
-`voiceWays({ googleKey, speechToText, textToSpeech, pricePerMinute })` returns the ways that can
-work with what a host has, and the `default`: Gemini Live when there is a Google key, else the
-chain. `pricePerMinute` is passed through for your screen.
+`voiceWays({ googleKey, openaiKey, speechToText, textToSpeech, duplex, pricePerMinute })` returns
+the ways that can work with what a host has, and the `default`: Gemini Live with a Google key, else
+OpenAI Realtime with an OpenAI key, else the chain. `duplex: true` adds the Gemini duplex model as
+the last way; it is never the default. `pricePerMinute` is passed through for your screen: show
+`GEMINI_DUPLEX_PRICE` with that one.
 
 ## The pipeline definition format
 

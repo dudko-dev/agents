@@ -299,6 +299,8 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   "mm-hm" is no turn; questions and `say` through the Live API). `tests/voice-gemini-duplex.test.ts`
   runs it against `tests/helpers/gemini-duplex.ts`, written from the docs: NOBODY HAS RUN IT WITH
   GOOGLE.
+  `createVoiceChat` over the two: `tests/voice-chat-openai.test.ts`, `voice-chat-duplex.test.ts`. Its
+  `instructions` are a getter, read at every connection: never spread the object that has it.
   `tests/voice-gemini-live.test.ts` plays Google's messages in the order the API was seen to send
   them (`tests/helpers/gemini-live.ts`); no test needs a key. Of the browser's audio only the
   worklet and a suspended context are tested, on stand-ins: try it in Chromium after a change

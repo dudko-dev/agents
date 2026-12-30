@@ -35,6 +35,15 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionSnapshot,
 } from './session.js'
+import {
+  createGeminiDuplexTransport,
+  type GeminiDuplexTransportOptions,
+} from './gemini-duplex-transport.js'
+import { createOpenAIRealtimeAudio } from './openai-realtime-audio.js'
+import {
+  createOpenAIRealtimeTransport,
+  type OpenAIRealtimeTransportOptions,
+} from './openai-realtime-transport.js'
 import { speakableText } from './speak.js'
 import type { VoiceTransport } from './transport.js'
 
@@ -63,10 +72,12 @@ export type VoiceChatController = Pick<
 export type VoiceChatTransport =
   | ({ kind: 'chain' } & Omit<ChainedTransportOptions, 'respond'>)
   | ({ kind: 'gemini-live' } & Omit<GeminiLiveTransportOptions, 'functions'>)
+  | ({ kind: 'openai-realtime' } & Omit<OpenAIRealtimeTransportOptions, 'functions'>)
+  | ({ kind: 'gemini-duplex' } & Omit<GeminiDuplexTransportOptions, 'functions'>)
 
 export interface VoiceChatOptions {
   chat: VoiceChatController
-  /** With `gemini-live`, `instructions` are added to the conversation's own. */
+  /** With a live model, `instructions` are added to the conversation's own. */
   transport: VoiceChatTransport
   /**
    * Autopilot in the conversation (default true): a call that can be undone runs, one that cannot
@@ -1294,24 +1305,34 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         respond,
       })
     }
-    const { kind: _, createAudio, instructions, ...live } = options.transport
-    return createGeminiLiveTransport({
+    const { kind, createAudio, instructions, ...live } = options.transport
+    const deviceAudio =
+      kind === 'openai-realtime' ? createOpenAIRealtimeAudio : createGeminiLiveAudio
+    const all = {
       now: options.now,
       setTimer: options.setTimer,
       ...live,
-      createAudio: () => meteredAudio(createAudio ? createAudio() : createGeminiLiveAudio(live)),
+      createAudio: () => meteredAudio(createAudio ? createAudio() : deviceAudio(live)),
       // Read at every connection: the name of the moment.
       get instructions() {
         const own = options.liveInstructions ?? liveInstructions(assistantName, participant)
         return [own, instructions].filter(Boolean).join('\n\n')
       },
       functions: participant ? PARTICIPANT_FUNCTIONS : LIVE_FUNCTIONS,
-    })
+    }
+    // Which options go with which kind is lost above.
+    if (kind === 'openai-realtime')
+      return createOpenAIRealtimeTransport(all as OpenAIRealtimeTransportOptions)
+    if (kind === 'gemini-duplex')
+      return createGeminiDuplexTransport(all as GeminiDuplexTransportOptions)
+    return createGeminiLiveTransport(all as GeminiLiveTransportOptions)
   }
+  const live = options.transport
+  // The duplex model has no scheduling at all.
   const silentAnswers =
-    options.transport.kind !== 'gemini-live' ||
-    !options.transport.thinkingLevel ||
-    options.transport.thinkingLevel === 'minimal'
+    live.kind === 'gemini-live'
+      ? !live.thinkingLevel || live.thinkingLevel === 'minimal'
+      : live.kind !== 'gemini-duplex'
 
   const transport = transportOf()
   const session = createVoiceSession({
