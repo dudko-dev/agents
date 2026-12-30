@@ -12,8 +12,9 @@ mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 yes | "$tools/sdkmanager" --install 'platform-tools' 'emulator' "$image" >/dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name test --package "$image" --device pixel_6
-"$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-snapshot -no-boot-anim \
-  -gpu swiftshader_indirect -no-audio >"$log" 2>&1 &
+# A sound device that plays for nobody: with -no-audio the emulator has none that takes samples.
+QEMU_AUDIO_DRV=none "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-snapshot \
+  -no-boot-anim -gpu swiftshader_indirect >"$log" 2>&1 &
 emulator=$!
 trap 'kill "$emulator" 2>/dev/null || true; tail -20 "$log"' EXIT
 adb="$ANDROID_HOME/platform-tools/adb"
