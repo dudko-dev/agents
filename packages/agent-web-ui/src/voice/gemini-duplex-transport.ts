@@ -681,8 +681,11 @@ export const createGeminiDuplexTransport = (
     let doubtUntil = -Infinity
     const readPerson = (id: string, text: string, type: string | undefined) => {
       if (!text && !writtenIn.has(id)) return
+      const more = !writtenIn.has(id)
       const u = writerOf(id)
       if (closed || u.done) return
+      // The words of another transcript.
+      if (more && u.final && !/\s$/.test(u.final) && !/^\s/.test(text)) u.final += ' '
       if (!u.ended && !textOf(u)) u.spokeAt = Math.max(u.start, now() - WORDS_LAG_MS)
       if (!textOf(u) && now() < doubtUntil) u.doubtful = true
       write(u, text, type)
@@ -958,7 +961,8 @@ export const createGeminiDuplexTransport = (
           live = true
           liveSince = now()
           for (const event of unsent.splice(0)) send(event)
-          for (const pcm of kept.splice(0)) sendAudio(pcm)
+          // Of before a question, but while one is open the model hears nothing.
+          for (const pcm of kept.splice(0)) sendAudio(apart() ? new Int16Array(pcm.length) : pcm)
           if (opened) handlers.onReconnecting(false)
           else {
             handedOn = now()

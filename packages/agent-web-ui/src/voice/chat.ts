@@ -305,6 +305,8 @@ interface Talk {
   spoke: boolean
   /** When the last of `unsent` was heard. */
   unsentAt: number
+  /** The model's answer that is not over yet. */
+  answering?: string
   /** A bare "stop" was taken at once: what came of the run is in the messages from here on. */
   halted?: number
   /** The turn under way answers words the model says were not for it: nothing of it is kept. */
@@ -898,8 +900,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** The person's words, as a live model has them too. */
   const liveHeard = (t: Talk, text: string) => {
-    // What the model did not act on in a while was not for it.
-    if (participant && now() - t.unsentAt > UNSENT_MS) t.unsent.length = 0
+    // What the model did not act on in a while was not for it, unless it is answering just that.
+    if (participant && !t.answering && now() - t.unsentAt > UNSENT_MS) t.unsent.length = 0
     t.spoke = true
     t.halted = undefined
     // A bare "stop" is taken at once: neither a name nor the model's call is waited for.
@@ -1169,6 +1171,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           break
         case 'agent':
           if (event.id === sayingId) saying = ''
+          if (event.id === t.answering) t.answering = undefined
           if (!event.interrupted) heard = ''
           if (chained) turnEnded(t, event)
           else liveTurnEnded(t, event.spoken)
@@ -1349,6 +1352,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       else {
         saying = text
         sayingId = id
+        if (talk) talk.answering = id
       }
       publish()
     },

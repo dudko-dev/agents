@@ -473,6 +473,21 @@ test('the silence the model sends is not played, but for a pause', async () => {
   t.session.dispose()
 })
 
+test('two transcripts of one utterance are not run together', async () => {
+  const t = setup()
+  await t.start()
+  await t.google.speech(400)
+  t.socket().words(t.socket().transcript('user', 'Ok'), 'ay')
+  t.socket().transcript('user', 'stop')
+  t.socket().transcript('user', ' now')
+  await t.google.quiet(2000)
+  assert.deepEqual(
+    t.of('user').map((e) => e.text),
+    ['Okay stop now'],
+  )
+  t.session.dispose()
+})
+
 // ── speaking over ──
 
 test('words over the answer stop it: what was heard is told, the rest never sounds', async () => {
@@ -832,6 +847,23 @@ test('guard: the model hears silence, and all of it, while a question is open', 
   // The quiet after the reply is the conversation's again.
   assert.ok(loudMs - before.loudMs <= 1600, String(loudMs - before.loudMs))
   assert.ok(ears.audioMs >= 2400)
+  t.session.dispose()
+})
+
+test('guard: sound kept over a lost connection is silence too while a question is open', async () => {
+  const t = setup(find, yes)
+  await t.start()
+  t.socket().drop(1006)
+  await t.clock.advance(0)
+  // The second time it waits a little.
+  t.socket().drop(1006)
+  await t.google.speech(200)
+  const made = t.google.sockets.length
+  await approve(t)
+  assert.ok(t.google.sockets.length > made, 'connected again')
+  const { ms, loudMs } = t.socket().heard
+  assert.ok(ms >= 2000, String(ms))
+  assert.equal(loudMs, 0)
   t.session.dispose()
 })
 
