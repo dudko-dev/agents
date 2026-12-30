@@ -584,7 +584,8 @@ addresses only, and is in no event or error: an `ElevenLabsError` has a `code`
 (`quota_exceeded`, an HTTP status, a WebSocket close code), never the service's own text.
 
 **A Content-Security-Policy** needs `connect-src https://api.elevenlabs.io wss://api.elevenlabs.io`
-(or the region's host), `media-src blob:`, and `script-src blob:` or `workletUrl`.
+(or the region's host), `media-src blob:`, and `script-src blob:` or `workletUrl`. The browser's
+detector has a worklet and a `workletUrl` of its own (see [The speech detector](#the-speech-detector)).
 
 **The voice.** The audio of a sentence arrives in pieces, but is played when all of it is there: the
 chain plays whole files, and can then say how much of a sentence was heard. The next sentence is made
