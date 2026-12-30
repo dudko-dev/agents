@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}”',
   please: 'proszę',
   stopPhrases:
-    'stop, zatrzymaj się, zatrzymaj, zatrzymaj to, przestań, przerwij, przerwij to, anuluj, anuluj to, zatrzymaj zadanie, anuluj zadanie',
+    'stop, zatrzymaj się, zatrzymaj, zatrzymaj to, przestań, przerwij, przerwij to, anuluj, anuluj to, zatrzymaj zadanie, anuluj zadanie, stój, dość, dość tego, przestań już',
   takeBackPhrases: 'zapomnij o tym, już nieważne, zapomnij, zostaw to, daj spokój, już nie trzeba',
   taskDone: 'Zadanie {title} jest zakończone.',
   taskAnswer: 'Oto jego odpowiedź: {answer}',

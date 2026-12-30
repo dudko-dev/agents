@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '“{text}”',
   please: 'lütfen',
   stopPhrases:
-    'dur, durdur, durun, durdurun, bunu durdur, onu durdur, iptal, iptal et, iptal edin, bunu iptal et, görevi durdur, görevi iptal et',
+    'dur, durdur, durun, durdurun, bunu durdur, onu durdur, iptal, iptal et, iptal edin, bunu iptal et, görevi durdur, görevi iptal et, yeter, yeter artık, dur artık',
   takeBackPhrases:
     'boş ver, boşver, boş verin, boşverin, vazgeçtim, unut gitsin, unutun gitsin, unut bunu, gerek kalmadı',
   taskDone: '{title} görevi bitti.',

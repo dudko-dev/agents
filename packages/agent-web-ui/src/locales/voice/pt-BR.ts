@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '“{text}”',
   please: 'por favor',
   stopPhrases:
-    'para, pare, para com isso, stop, cancela, cancele, cancelar, cancela isso, interrompe, cancela a tarefa, interrompe a tarefa',
+    'para, pare, para com isso, stop, cancela, cancele, cancelar, cancela isso, interrompe, cancela a tarefa, interrompe a tarefa, chega, já chega, para imediatamente',
   takeBackPhrases:
-    'deixa pra lá, deixa para lá, deixe para lá, esquece, esqueça, esquece isso, esqueça isso, deixa quieto, não importa, não precisa mais',
+    'deixa pra lá, deixa para lá, deixe para lá, esquece, esqueça, esquece isso, esqueça isso, deixa quieto, não precisa mais',
   taskDone: 'A tarefa {title} terminou.',
   taskAnswer: 'Esta é a resposta dela: {answer}',
   taskTrouble: 'A tarefa {title} terminou, mas nem tudo deu certo. Os detalhes estão na conversa.',

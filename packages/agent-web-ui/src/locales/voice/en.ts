@@ -31,7 +31,7 @@ export const catalog = {
   quote: '"{text}"',
   please: 'please',
   stopPhrases:
-    'stop, stop it, stop that, stop the task, stop now, cancel, cancel it, cancel that, cancel the task',
+    'stop, stop it, stop that, stop the task, stop now, cancel, cancel it, cancel that, cancel the task, that’s enough, stop right there',
   takeBackPhrases:
     'never mind, nevermind, forget it, forget that, forget about it, drop it, leave it, scratch that',
   taskDone: 'The task {title} is finished.',

@@ -6,6 +6,8 @@
 import type { ApprovalView } from '../types.js'
 import { DEFAULT_VOICE_TASK_WORDS, type VoiceTaskWords } from './task-words.js'
 
+export { hasVoicePhrase, isVoicePhrase } from './phrases.js'
+
 export interface VoiceChatWords extends VoiceTaskWords {
   /** Said before the conversation closes for silence; '' says nothing. */
   silence: string
@@ -187,51 +189,4 @@ export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
     'stop autopilot',
     'ask me first',
   ],
-}
-
-/** Letters whose plain form is no accent away; the Greek sigma has one more at a word's end. */
-const PLAIN: Record<string, string> = {
-  ø: 'o',
-  ł: 'l',
-  đ: 'd',
-  ħ: 'h',
-  ı: 'i',
-  ß: 'ss',
-  æ: 'ae',
-  ς: 'σ',
-}
-
-/**
- * Words alone, small, without "please" and "the", and without accents: a recognizer leaves them
- * out, or writes them another way.
- */
-const bare = (text: string): string =>
-  ` ${text.normalize('NFKC').toLowerCase()} `
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .replace(/ (?:please|the)(?= )/g, '')
-    .trim()
-    .normalize('NFD')
-    // Only the accents: in other scripts a mark may be a vowel.
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[øłđħıßæς]/g, (letter) => PLAIN[letter])
-
-/** These scripts put no spaces between words. */
-const UNSPACED = /[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}]/u
-const joined = (text: string): string => text.replace(/ /g, '')
-
-/** Whether all of an utterance is one of the phrases. */
-export const isVoicePhrase = (utterance: string, phrases: readonly string[]): boolean => {
-  const said = bare(utterance)
-  const same = UNSPACED.test(said) ? joined : (text: string) => text
-  return !!said && phrases.some((phrase) => same(bare(phrase)) === same(said))
-}
-
-/** Whether one of the phrases is in an utterance, as whole words where the script has them. */
-export const hasVoicePhrase = (utterance: string, phrases: readonly string[]): boolean => {
-  const said = bare(utterance)
-  return phrases.some((phrase) => {
-    const wanted = bare(phrase)
-    if (UNSPACED.test(wanted)) return joined(said).includes(joined(wanted))
-    return !!wanted && ` ${said} `.includes(` ${wanted} `)
-  })
 }

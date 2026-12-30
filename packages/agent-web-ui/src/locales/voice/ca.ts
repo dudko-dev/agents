@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '«{text}»',
   please: 'si us plau, sisplau',
   stopPhrases:
-    'para, pareu, para això, atura, atura’t, atureu-vos, atura-ho, stop, cancel·la, cancella, cancel·la-ho, cancel·lar, cancel·leu, atura la tasca, cancel·la la tasca',
+    'para, pareu, para això, atura, atura’t, atureu-vos, atura-ho, stop, cancel·la, cancella, cancel·la-ho, cancel·lar, cancel·leu, atura la tasca, cancel·la la tasca, prou, ja n’hi ha prou',
   takeBackPhrases:
-    'deixa-ho estar, deixeu-ho estar, deixa-ho córrer, oblida-ho, oblideu-ho, no importa, ja no cal',
+    'deixa-ho estar, deixeu-ho estar, deixa-ho córrer, oblida-ho, oblideu-ho, ja no cal',
   taskDone: 'La tasca {title} ha acabat.',
   taskAnswer: 'Aquesta és la seva resposta: {answer}',
   taskTrouble: 'La tasca {title} ha acabat, però no tot ha funcionat. Els detalls són al xat.',

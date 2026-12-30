@@ -393,6 +393,66 @@ test('a question of the model is said, and the words that follow answer it', asy
   c.chat.dispose()
 })
 
+test('guard: an option is answered by its own words, accents and all', async () => {
+  const words = { stopPhrases: ['stop', 'annule'], takeBackPhrases: ['oublie'] }
+  // [options, said, the answer; none: asked again]
+  const cases: [string[], string, string?][] = [
+    [['Dùng', 'Hủy'], 'Dừng'],
+    [['Läs', 'Radera'], 'Lås'],
+    [['Avó', 'Avô'], 'Avó', 'Avó'],
+    [['Avó', 'Avô'], 'avô.', 'Avô'],
+    [['Drucken', 'Drücken'], 'Drücken', 'Drücken'],
+    [['Drucken', 'Drücken'], 'drucken', 'Drucken'],
+    [['Läs', 'Lås'], 'Läs', 'Läs'],
+    // Written without accents: the one option it can be, or a question again.
+    [['Sí', 'No'], 'si', 'Sí'],
+    [['Avó', 'Avô'], 'avo'],
+    [['是', '取消'], '不是'],
+    // A command as it is written is no option without its accents.
+    [['Annulé', 'Livré'], 'annule'],
+    [['Annulé', 'Livré'], 'annulé', 'Annulé'],
+    [['Oublié', 'Livré'], 'oublie'],
+    [['Oublie', 'Livré'], 'oublie', 'Oublie'],
+    [['Annulé', 'Livré'], 'livre', 'Livré'],
+  ]
+  for (const [labels, said, answer] of cases) {
+    const f = fakeChat()
+    const answers: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void answers.push(given)
+    const h = chained(f.chat, { words })
+    await h.voice.start()
+    const options = labels.map((label) => ({ label }))
+    const question = { id: 'q', question: 'Which?', options, multiple: false, allowOther: false }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(answers, answer ? [{ choice: [answer] }] : [], `${labels}: ${said}`)
+    h.voice.dispose()
+  }
+})
+
+test('guard: of several options said at once, each must be clear', async () => {
+  for (const [said, choice] of [
+    ['avó, pai', ['Avó', 'Pai']],
+    ['avo, pai', undefined],
+  ] as const) {
+    const f = fakeChat()
+    const answers: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void answers.push(given)
+    const h = chained(f.chat)
+    await h.voice.start()
+    const options = ['Avó', 'Avô', 'Pai'].map((label) => ({ label }))
+    const question = { id: 'q', question: 'Who?', options, multiple: true, allowOther: false }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(answers, choice ? [{ choice }] : [], said)
+    h.voice.dispose()
+  }
+})
+
 test('silence closes it with the host’s words; a run under way is not silence', async () => {
   const c = await chatOf()
   const h = chained(c.chat, { silenceTimeoutMs: 5000, words: { silence: 'Bye for now.' } })
