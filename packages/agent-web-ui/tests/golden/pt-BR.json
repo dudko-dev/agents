@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "O assistente está respondendo em ⟦pt-BR: 1234⟧ chats. Aguarde um terminar ou pare um.",
  "tooManyChatsAnswering([1234567])": "O assistente está respondendo em ⟦pt-BR: 1234567⟧ chats. Aguarde um terminar ou pare um.",
  "deviceModelBusy": "O modelo deste dispositivo está respondendo em outro chat. Aguarde terminar ou pare-o.",
+ "chatNewAnswer": "nova resposta",
+ "deleteAnsweringChat": "Este chat ainda está sendo respondido. Excluí-lo interrompe a resposta.",
  "fromAnotherTab": "de outra aba",
  "failed": "falhou",
  "toolUnfinished": "não concluído",
