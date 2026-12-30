@@ -1151,7 +1151,7 @@ describe('helpers get no search; with the switch off there is none at all', () =
     assert.match(src, /\.\.\.\(extras\.localSearch \? knowledgeTools : \{\}\)/)
     assert.match(
       src,
-      /extras\.localSearch,\n\s*imageMaker,\n\s*compact,\n\s*features,\n\s*readHosts,\n\s*\)/,
+      /extras\.localSearch,\n\s*imageMaker,\n\s*compact,\n\s*features,\n\s*readHosts,\n\s*facts\?\.window,\n\s*\)/,
       'the instruction takes the switch from extras',
     )
     assert.doesNotMatch(src, /options\.knowledge\.on \?/)

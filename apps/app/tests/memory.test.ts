@@ -210,7 +210,7 @@ describe("how the notes reach the model: the assistant's own, as data, in a bloc
   test("the instruction passes the run's window to the notes", () => {
     const notes = many(300, (i) => `Note ${i} of what was said`)
     const text = systemInstruction(
-      'auto',
+      'ask',
       undefined,
       false,
       false,
