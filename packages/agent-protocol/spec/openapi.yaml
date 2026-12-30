@@ -4,9 +4,9 @@ info:
   version: '1'
   summary: The seam between an agent backend and its chat clients.
   description: |
-    The API every agent backend of this project serves to its clients, as it IS today: the swarm
-    gateway (`examples/swarm-shared`'s `createGatewayHandler`, served by the swarm on Temporal,
-    Cloudflare, Google Cloud, AWS and the support Worker), and what the web UI's
+    The API every agent backend of this project serves to its clients, as it IS today: the gateway
+    of the reference deployments (https://github.com/dudko-dev/agents/tree/main/examples: on
+    Temporal, Cloudflare, Google Cloud, AWS and the support Worker), and what the web UI's
     `createRemoteAgentController` (`@dudko.dev/agent-web-ui`, `<dd-agent-chat backend>`) speaks.
 
     A SESSION is a conversation. A message starts a TURN (messages that arrive while a turn runs
@@ -760,7 +760,8 @@ components:
     ParkedRequest:
       description: |
         An item the parked turn waits for. `question`: the core's item without `id` / `kind` -
-        an approval's `request` (toolName, input, readOnly, step, ...), or a deferred call's
+        an approval's `request` (toolName, input, readOnly, step, ..., and `change` when the call
+        would change the app itself: `ToolChangeView` of events.schema.json), or a deferred call's
         `toolName`, `input`, `note` (ask_user: `toolName: ask_user`).
       type: object
       required: [requestId, kind, question]
@@ -832,7 +833,7 @@ components:
         id: { $ref: '#/components/schemas/Id' }
         at: { type: number }
     SessionView:
-      description: The session's state (swarm-shared's `view`). Times are the gateway's clock, ms.
+      description: The session's state as the gateway shows it. Times are the gateway's clock, ms.
       type: object
       required: [sessionId, status, turn, queued, dropped, history, turns, protocolVersion]
       properties:

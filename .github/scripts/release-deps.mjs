@@ -18,6 +18,23 @@
 // publish jobs run with `fail-fast: false`, so a failed publish of the dependency would not stop
 // the dependant's.
 
+/**
+ * Holds back a package whose NAME npm does not have yet: npm's Trusted Publisher is set on an
+ * existing package, so a first version is published by hand. Without this the publish job of a new
+ * package would fail in every release run until then.
+ *
+ * @template {{ name: string }} T
+ * @param {T[]} todo the packages whose version is not on npm
+ * @param {(name: string) => boolean} isOnNpm
+ * @returns {{ publish: T[], unborn: T[] }}
+ */
+export const withKnownNames = (todo, isOnNpm) => {
+  const publish = []
+  const unborn = []
+  for (const pkg of todo) (isOnNpm(pkg.name) ? publish : unborn).push(pkg)
+  return { publish, unborn }
+}
+
 /** The run-time dependencies a packed manifest pins to a workspace package's version. */
 const RUNTIME = ['dependencies', 'optionalDependencies']
 
@@ -30,7 +47,8 @@ const RUNTIME = ['dependencies', 'optionalDependencies']
  * @returns {{ publish: typeof todo, held: { pkg: typeof todo[number], missing: string[], stale: string[] }[] }}
  */
 export const withPublishedDeps = (todo, workspace, isPublished, isCurrent) => {
-  if (typeof isCurrent !== 'function') throw new TypeError('withPublishedDeps: isCurrent is required')
+  if (typeof isCurrent !== 'function')
+    throw new TypeError('withPublishedDeps: isCurrent is required')
   const publish = []
   const held = []
   for (const pkg of todo) {

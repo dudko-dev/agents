@@ -12,9 +12,10 @@
 
 Monorepo of the `@dudko.dev` agent packages: one planning loop (plan → execute → replan → answer)
 as an agent for Node and the same agent running fully in the browser, plus the layers that put its
-chat on a page - React, Vue, Angular, Svelte and a web component for any page -, ports of the core
-to Dart (with a Flutter chat) and Rust, the apps and the site built on them, and reference
-deployments of the Node agent as a swarm.
+chat on a page - React, Vue, Angular, Svelte and a web component for any page -, its storage in the
+browser and the HTTP + SSE contract of an agent backend, ports of the core to Dart (with a Flutter
+chat) and Rust, the apps and the site built on them, and reference deployments of the Node agent as
+a swarm.
 
 ## Packages (published to npm)
 
@@ -28,6 +29,8 @@ deployments of the Node agent as a swarm.
 | [`packages/agent-web-vue`](packages/agent-web-vue) | [`@dudko.dev/agent-web-vue`](https://www.npmjs.com/package/@dudko.dev/agent-web-vue)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-vue.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-vue) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-vue.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-vue) | Vue 3: the `useAgent()` composable. [Docs](https://agent.dudko.dev/docs/vue/) |
 | [`packages/agent-web-angular`](packages/agent-web-angular) | [`@dudko.dev/agent-web-angular`](https://www.npmjs.com/package/@dudko.dev/agent-web-angular)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular) | Angular: `injectAgent()`, the chat state as signals. [Docs](https://agent.dudko.dev/docs/angular/) |
 | [`packages/agent-web-svelte`](packages/agent-web-svelte) | [`@dudko.dev/agent-web-svelte`](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) | Svelte 4 and 5: `createAgent()`, the chat state as a store. [Docs](https://agent.dudko.dev/docs/svelte/) |
+| [`packages/agent-store-indexeddb`](packages/agent-store-indexeddb) | [`@dudko.dev/agent-store-indexeddb`](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-store-indexeddb.svg)](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-store-indexeddb.svg)](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb) | The storage contract on IndexedDB: chats and messages, runs, files, blobs, settings and the search index in one browser database, one transaction per call; a chat two tabs save is merged. [Docs](https://agent.dudko.dev/docs/store-indexeddb/) |
+| [`packages/agent-protocol`](packages/agent-protocol) | [`@dudko.dev/agent-protocol`](https://www.npmjs.com/package/@dudko.dev/agent-protocol)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol) | The agent backend's HTTP + SSE API, the cores' behaviour and the storage contract as a language-neutral, versioned contract: OpenAPI, event schemas, conformance scenarios and their runners (`npx @dudko.dev/agent-protocol`), traces, fixtures. [Docs](https://agent.dudko.dev/docs/protocol/) |
 
 Each package keeps its own README, docs, CHANGELOG and version, and is published independently
 (npm Trusted Publishing, with provenance).
@@ -70,7 +73,6 @@ held to them by [`packages/agent-protocol`](packages/agent-protocol)'s conforman
 | [`examples`](examples) | [Deploying the Node agent](https://agent.dudko.dev/docs/deploy/): one process, or a swarm of workers behind one HTTP API on [Temporal + Postgres](examples/swarm), [Cloudflare](examples/swarm-cloudflare), [Google Cloud](examples/swarm-gcp) or [AWS](examples/swarm-aws), sharing [`examples/swarm-shared`](examples/swarm-shared). |
 | [`examples/pipelines`](examples/pipelines) | [The pipelines executor](https://agent.dudko.dev/docs/deploy/pipelines/), a Cloudflare Worker (`agent-pipelines`) each person deploys with their own keys: versioned pipeline definitions, runs on a Durable Object per run and a Workflow per attempt with the core's graph engine, live events, retry of a failed node, cancel. |
 | [`examples/support-cloudflare`](examples/support-cloudflare) | The support chat of agent.dudko.dev, as a Cloudflare Worker (`agent-support`): the Cloudflare swarm's runtime behind the swarm gateway's visitor auth, an agent that answers only about these libraries, sponsoring the project and contacting its author, with Turnstile, a classifier, exact limits and text only. [Docs](https://agent.dudko.dev/docs/deploy/support/) |
-| [`packages/agent-protocol`](packages/agent-protocol) | The agent backend's HTTP + SSE API and the cores' behaviour as a language-neutral, versioned contract: OpenAPI, event schemas, conformance scenarios for gateways and cores, a reference backend. |
 | [`packages/test-servers`](packages/test-servers) | Test servers for the packages' own tests: an enterprise IdP, an MCP authorization server and an MCP server, on loopback. |
 
 ## Working in the repo

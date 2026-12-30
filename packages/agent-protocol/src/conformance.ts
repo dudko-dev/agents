@@ -8,6 +8,7 @@
 import { mismatch, pick, resolveVars, type Vars } from './matchers.ts'
 import type { IModelScript, IScriptedModel } from './scripted-model.ts'
 import { compareCursors, createSseParser, parseCursor, type ISseFrame } from './sse.ts'
+import { trimSlashes } from './trim-slashes.ts'
 
 export const PROTOCOL_VERSION = '1'
 // The header every answer of a gateway names its protocol version in.
@@ -147,7 +148,7 @@ export const runScenario = async (
   o: IRunOptions,
 ): Promise<IScenarioResult> => {
   const doFetch = o.fetch ?? ((input, init) => fetch(input, init))
-  const base = o.gateway.replace(/\/+$/, '')
+  const base = trimSlashes(o.gateway)
   const timeoutMs = o.timeoutMs ?? 20_000
   const failures: string[] = []
   const http: IHttpRecord[] = []

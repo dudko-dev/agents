@@ -2669,10 +2669,92 @@
             },
             "summary": {
               "type": "string"
+            },
+            "change": {
+              "$ref": "#/$defs/ToolChangeView"
             }
           }
         }
       ]
+    },
+    "ToolChangeView": {
+      "description": "What a call would change in the app itself (the agent's self-configuration: a host's declared settings and actions, `hostSettings`), from the host's own data and never the model's words. Every string is plain text. Such a call is asked every time: no rule or remembered answer allows it. Optional - a client that does not know it shows the call by its name and input.",
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "setting",
+            "action"
+          ]
+        },
+        "id": {
+          "description": "The setting's or the action's id.",
+          "type": "string"
+        },
+        "label": {
+          "description": "The host's own name of it.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A setting: what it is now.",
+          "$ref": "#/$defs/ToolChangeValue"
+        },
+        "to": {
+          "description": "A setting: what it would be.",
+          "$ref": "#/$defs/ToolChangeValue"
+        },
+        "lines": {
+          "description": "An action: what it would use, line by line.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "url": {
+          "description": "An address the action would reach, in full.",
+          "type": "string"
+        },
+        "note": {
+          "description": "The host's warning, e.g. that the change costs money.",
+          "type": "string"
+        }
+      }
+    },
+    "ToolChangeValue": {
+      "description": "A setting's value: the value and the host's words for it (absent for a plain on / off).",
+      "type": "object",
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
     },
     "Agent_tool_approval_resolved": {
       "description": "A decision. `parked: true`: NOT a refusal - nobody answered yet, the turn parks on the item (`approved` is false then).",

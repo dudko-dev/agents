@@ -27,6 +27,8 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Node agent](${SITE}/docs/node/): @dudko.dev/agent, for servers and CLIs, over MCP servers.
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
+- [Storage on IndexedDB](${SITE}/docs/store-indexeddb/): @dudko.dev/agent-store-indexeddb, the agent's chats and files in the browser.
+- [Agent protocol](${SITE}/docs/protocol/): @dudko.dev/agent-protocol, the HTTP + SSE API and storage contract, with conformance runners.
 - [Dart agent](${SITE}/docs/dart/) and [Flutter chat](${SITE}/docs/flutter/): dudko_agent and dudko_agent_flutter on pub.dev.
 - Storage in Dart: [dudko_agent_store](${SITE}/docs/dart/store/), the contract, with [dudko_agent_store_sqlite](${SITE}/docs/dart/store-sqlite/) on a device and [dudko_agent_store_indexeddb](${SITE}/docs/dart/store-indexeddb/) in a browser.
 - More for the Dart agent: [dudko_agent_sqlite](${SITE}/docs/dart/sqlite/) (SQL tools), [dudko_agent_quickjs](${SITE}/docs/dart/quickjs/) (run_js on the Dart VM) and [dudko_agent_flutter_llamadart](${SITE}/docs/flutter/llamadart/) (a model on the device).
@@ -122,6 +124,7 @@ export default defineConfig({
             { label: 'Providers', slug: 'docs/browser/providers' },
             { label: 'Security', slug: 'docs/browser/security' },
             { label: 'Design', slug: 'docs/browser/design' },
+            { label: 'Storage on IndexedDB', slug: 'docs/store-indexeddb' },
           ],
         },
         {
@@ -184,6 +187,7 @@ export default defineConfig({
             { label: 'Google Cloud', slug: 'docs/deploy/gcp' },
             { label: 'AWS', slug: 'docs/deploy/aws' },
             { label: 'Pipelines executor', slug: 'docs/deploy/pipelines' },
+            { label: 'The agent protocol', slug: 'docs/protocol' },
             { label: 'A chat on your site', slug: 'docs/deploy/support' },
           ],
         },

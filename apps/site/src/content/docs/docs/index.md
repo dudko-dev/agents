@@ -21,6 +21,8 @@ and the synthesizer writes the answer.
 | A Svelte 4 or 5 app | [`@dudko.dev/agent-web-svelte`](/docs/svelte/) | `createAgent()`: the chat as a Svelte store, SSR-safe |
 | A page on any stack, or none | [`@dudko.dev/agent-web-element`](/docs/element/) | `<dd-agent-chat>`: the whole chat as one web component, in its own Shadow DOM |
 | A chat for another framework | [`@dudko.dev/agent-web-ui`](/docs/ui/) | the chat's logic with no framework: the state, a controller, labels in 33 languages, Markdown |
+| Saved chats and files in a browser app | [`@dudko.dev/agent-store-indexeddb`](/docs/store-indexeddb/) | chats, runs, files, settings and the search index in one IndexedDB database, shared by several tabs |
+| A server the chat UIs can talk to, in any language | [`@dudko.dev/agent-protocol`](/docs/protocol/) | the HTTP + SSE API and the storage contract, with conformance runners for yours |
 | A Flutter app: Android, iOS, desktop or the web | [`dudko_agent_flutter`](/docs/flutter/) | the chat as Flutter widgets, over an agent on the device ([`dudko_agent`](/docs/dart/), the Dart port) or on a server |
 | A Dart program, or an agent in your own Flutter UI | [`dudko_agent`](/docs/dart/) | the planning loop in pure Dart: your own key over HTTP, MCP over HTTP, files, consent, persistence, [storage](/docs/dart/store/) on [SQLite](/docs/dart/store-sqlite/) or [IndexedDB](/docs/dart/store-indexeddb/), [SQL tools](/docs/dart/sqlite/), a [JS sandbox](/docs/dart/quickjs/), [on-device models](/docs/flutter/llamadart/) |
 | A service in Rust | [`dudko-agent`](/docs/rust/) | the planning loop on tokio, MCP, persistence and the call journal, an HTTP + SSE gateway the chat UIs connect to, [storage in SQLite](/docs/rust/#in-a-sqlite-file) or [Postgres](/docs/rust/#in-postgres), [search](/docs/rust/#search) |
@@ -57,6 +59,7 @@ npm install @dudko.dev/agent-web-vue @dudko.dev/agent-web vue     # Vue
 npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web     # Angular
 npm install @dudko.dev/agent-web-svelte @dudko.dev/agent-web      # Svelte
 npm install @dudko.dev/agent-web-element @dudko.dev/agent-web     # a web component
+npm install @dudko.dev/agent-store-indexeddb                      # storage in the browser
 ```
 
 ```bash
@@ -94,7 +97,8 @@ Model providers are optional peer dependencies: install only the ones you use, f
 
 ## Status
 
-The npm packages are at 1.x and follow semantic versioning: a breaking change to a public API
-comes with a new major version. The Dart packages and the Rust crate are at 0.x: their public API
-may still change. All of them are MIT licensed and developed in one repository,
+The agent and chat packages on npm are at 1.x and follow semantic versioning: a breaking change to
+a public API comes with a new major version. `@dudko.dev/agent-store-indexeddb`,
+`@dudko.dev/agent-protocol`, the Dart packages and the Rust crate are at 0.x: their public API may
+still change. All of them are MIT licensed and developed in one repository,
 [`dudko-dev/agents`](https://github.com/dudko-dev/agents).

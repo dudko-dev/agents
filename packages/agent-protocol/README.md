@@ -1,34 +1,149 @@
 # @dudko.dev/agent-protocol
 
-The seam between an agent backend and its clients - and between the agent cores themselves - as a
-language-neutral, versioned contract. **Protocol version `1`.** Private for now (not published).
+[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol)
+[![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol)
+[![license](https://img.shields.io/npm/l/@dudko.dev/agent-protocol.svg)](https://github.com/dudko-dev/agents/blob/main/LICENSE)
+[![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-protocol)](https://github.com/dudko-dev/agents/commits/main/packages/agent-protocol)
+[![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-protocol-v*&label=release)](https://github.com/dudko-dev/agents/releases)
+
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/protocol/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol)
+
+The seam between an agent backend, its chat clients and its storage - and between the agent cores
+themselves - as a language-neutral, versioned contract, with conformance runners.
+**Protocol version `1`.**
 
 It is for people who implement:
 
 - a **backend** (a gateway another app embeds - Go, Rust, anything) that the web UI
   (`<dd-agent-chat backend="...">`, `createRemoteAgentController` of `@dudko.dev/agent-web-ui`)
   and the Flutter UI can talk to;
-- a **client** (the Flutter UI, or any other) of any such backend - the Node ones that exist (the
-  swarm's gateway on every platform, the VS Code extension's local gateway, the support Worker) and
-  the new ones;
+- a **client** of any such backend;
+- a **storage** layer for the agent on some platform;
 - a **core** (a port of the agent itself: planner / executor / replanner / synthesizer, tools,
-  approvals, questions, compaction, limits, events) that must behave like the existing two.
+  approvals, questions, compaction, limits, events) that must behave like the existing ones.
 
 | What | Where |
 | --- | --- |
 | The HTTP + SSE API (OpenAPI 3.1) | [`spec/openapi.yaml`](spec/openapi.yaml) |
 | The event stream's payloads (JSON Schema 2020-12) | [`spec/events.schema.json`](spec/events.schema.json) |
-| Gateway conformance: scenarios + runner | [`conformance/scenarios/`](conformance/scenarios), [`conformance/server-runner.ts`](conformance/server-runner.ts) |
+| Gateway conformance: scenarios, run by `agent-protocol gateway` | [`conformance/scenarios/`](conformance/scenarios) |
 | Client traces (replay and compare your state) | [`conformance/client-traces/`](conformance/client-traces) |
 | Reducer traces (a core's events folded by the web UI) | [`conformance/reducer-traces/`](conformance/reducer-traces) |
-| Core conformance: scenarios + runner + harnesses | [`conformance/core/scenarios/`](conformance/core/scenarios), [`conformance/core-runner.ts`](conformance/core-runner.ts), [`conformance/core/`](conformance/core) |
-| The reference backend (Node, in memory) | [`reference/`](reference) |
-| The storage layer's contract: model, ports, scenarios, reference | [`storage/`](storage) |
-| Why it is built this way | [`docs/design.md`](docs/design.md) |
+| Core conformance: scenarios, run by `agent-protocol core` | [`conformance/core/scenarios/`](conformance/core/scenarios) |
+| The storage contract: model, ports, scenarios, fixtures, run by `agent-protocol storage` | [`storage/`](storage/README.md) |
 
-Everything describes what the code **is** today (`examples/swarm-shared`'s gateway, the ui
-package's remote controller, the two cores). Where they disagree or lean on an undocumented
-detail, it is listed under [Known gaps](#known-gaps).
+Everything describes what the project's own gateways, web UI and cores **do**. Where they disagree
+or lean on an undocumented detail, it is listed under [Known gaps](#known-gaps).
+
+<!-- family -->
+## The family
+
+One planning loop: two agents, the layers that put its chat on a page, and the storage and server
+contract behind them. Every package has its page at
+[agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| [`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+| [`@dudko.dev/agent-store-indexeddb`](https://agent.dudko.dev/docs/store-indexeddb/) | The agent's storage in a browser: chats, runs, files and settings in one IndexedDB database |
+| **[`@dudko.dev/agent-protocol`](https://agent.dudko.dev/docs/protocol/)** (this package) | The HTTP + SSE API of an agent backend and the storage contract, with conformance runners |
+<!-- /family -->
+
+## Install
+
+```bash
+npm install --save-dev @dudko.dev/agent-protocol
+```
+
+Or run the command without installing it: `npx @dudko.dev/agent-protocol --help`. Node 18 or
+newer.
+
+## A complete example
+
+`check.mjs`: check one frame of an event stream against the schema, and run the storage scenarios
+against the reference backend that is in the package.
+
+```js
+import { createContract } from '@dudko.dev/agent-protocol'
+import {
+  createMemoryBackend,
+  loadStorageScenarios,
+  runStorageScenarios,
+} from '@dudko.dev/agent-protocol/storage'
+
+const contract = createContract()
+const problems = contract.frame({
+  cursor: '1:1:4',
+  turn: 1,
+  event: { type: 'final', text: 'Hello.', runId: 'r1', seq: 4, attempt: 1 },
+})
+console.log(problems.length === 0 ? 'the frame conforms' : problems.join('\n'))
+
+const reports = await runStorageScenarios(() => createMemoryBackend(), loadStorageScenarios())
+console.log(`${reports.filter((r) => r.ok).length}/${reports.length} storage scenarios passed`)
+```
+
+```bash
+node check.mjs
+```
+
+## The command line
+
+```bash
+# a gateway (any language) whose agent uses the conformance profile on the model at --model
+npx @dudko.dev/agent-protocol gateway \
+  --gateway http://127.0.0.1:4000 --model http://127.0.0.1:4100/v1
+
+# a storage backend behind a stdio harness (without `-- ...`: the reference, in memory)
+npx @dudko.dev/agent-protocol storage -- ./my-storage-harness
+
+# an agent core behind a harness
+npx @dudko.dev/agent-protocol core --harness "./my-core-harness"
+```
+
+| Command | Options |
+| --- | --- |
+| `gateway` | `--gateway <url>`, `--model <url>` (both required), `--token <bearer>`, `--only a,b`, `--timeout <ms>`, `--json` |
+| `storage` | `--scenario <name>` (may be repeated), `--require-all`, `-- <harness command>` |
+| `core` | `--harness "<command>"` (required), `--only a,b`, `--timeout <ms>`, `--require-all`, `--verbose`, `--json` |
+
+Each command takes `--help`. The exit code is 0 when everything that ran passed, 1 when a scenario
+failed, 2 for a wrong command line. A scenario that cannot run (a storage operation the backend
+does not have, a core scenario that needs MCP servers) is reported as skipped; `--require-all`
+makes a skip fail.
+
+## The library
+
+| Import | What is in it |
+| --- | --- |
+| `@dudko.dev/agent-protocol` | `runConformance` (the gateway runner), `runScenario`, `loadScenarios`, `loadSpec` and `createContract` (the validators of answers and frames), `startScriptedModel`, the SSE parser and cursor helpers, the matchers, `PROTOCOL_VERSION` |
+| `@dudko.dev/agent-protocol/storage` | the contract's types and constants, `loadStorageScenarios`, `runStorageScenarios`, `createProcessBackend` (a harness over stdio), `createMemoryBackend` (the reference), `loadPorts`, `loadModelSchema`, `createStorageContract` |
+| `@dudko.dev/agent-protocol/core` | `runCoreConformance`, `loadCoreScenarios`, the harness contract's types and environment variable names |
+
+The documents, scenarios, fixtures and traces are files of the package, importable by path - for
+example `@dudko.dev/agent-protocol/spec/openapi.yaml` or
+`@dudko.dev/agent-protocol/conformance/scenarios/question.json` (`require.resolve` gives the file's
+location, for a program in another language to read).
+
+## The npm version and the protocol version
+
+The **protocol version** is what is on the wire: every answer carries
+`agent-protocol-version: 1`. The **npm version** of this package is its own.
+
+- An addition that an older client can ignore - a new event type, a new optional field, a new
+  route, a new scenario - keeps the protocol version `1` and comes in a new release of the package.
+- A change that would break an older client or server is a new protocol version.
+- While the package is `0.x`, a release may rename or move files and exports. If you read files by
+  path, pin the version you read.
 
 ## The API in one page
 
@@ -51,8 +166,8 @@ the SAME turn once every item is answered.
 
 **The version is on the wire**: every answer carries `agent-protocol-version: 1` (exposed to a
 listed CORS origin), and `GET /sessions/{id}` says `protocolVersion: "1"`. A client refuses a major
-version it does not know, saying so; a server that names none is one from before the header (1).
-The runner fails a gateway whose answers do not name it.
+version it does not know, saying so; a server that names none is taken as version `1`. The runner
+fails a gateway whose answers do not name it.
 
 Errors are always `{ "error": { "code", "message" } }` (the codes: `ErrorCode` in the OpenAPI
 document). Auth is the operator's choice: none, a shared bearer token, or website visitors (a
@@ -87,18 +202,17 @@ data: {"cursor":"1:2147483647:0","turn":1,"event":{"type":"turn.ended","turn":1,
 - A client ignores an event type it does not know (the stream grows new ones). The known ones are
   in `events.schema.json`: the gateway's markers (`turn.started`, `turn.ended`, the child markers)
   and the agent's events (the core's `AgentEvent` union).
+- A call that would change the app itself (the agent configuring it, through settings and actions
+  the host declares) says so on its `tool.approval-requested` in `change`: what, from which value
+  to which, from the host's own data. It is optional, and asked every time.
 
-## Implementing a backend: the conformance runner
+## Implementing a backend: the gateway scenarios
 
 Serve the API, run your agent with the **conformance profile**, and point the runner at it:
 
 ```bash
-pnpm install --frozen-lockfile
-cd packages/agent-protocol
-
-# your gateway, its agent configured with the model URL below
-node --experimental-strip-types conformance/server-runner.ts \
-  --gateway http://127.0.0.1:4000 --model http://127.0.0.1:4100/v1 [--token <bearer>]
+npx @dudko.dev/agent-protocol gateway \
+  --gateway http://127.0.0.1:4000 --model http://127.0.0.1:4100/v1
 ```
 
 The runner LISTENS at `--model` (a scripted OpenAI-compatible Chat Completions endpoint: no key, no
@@ -106,15 +220,14 @@ network) and plays every scenario of `conformance/scenarios/` against `--gateway
 requests in order, the model's replies per scenario, the expected events as matchers. It also
 checks every answer against `openapi.yaml`, every frame against `events.schema.json`, and the
 stream's cursor rules (nothing twice, a reconnect resumes strictly after its cursor, a replay from
-the start is the same stream). It prints pass / fail per scenario and exits 1 on a failure
-(`--only a,b`, `--json`, `--timeout <ms>`).
+the start is the same stream).
 
 **The conformance profile** - what your gateway's agent must have while the runner drives it:
 
 - its model: the OpenAI-compatible base URL `--model`, model id `conformance`, streaming or not;
-- a plain tool loop (the Node core: `planning: false`, `synthesize: false`). The model answers
-  by the request's shape: a request with `response_format` (JSON mode) gets the scenario's JSON, a
-  conversation with N tool results its N-th reply;
+- a plain tool loop (no planner, no synthesizer). The model answers by the request's shape: a
+  request with `response_format` (JSON mode) gets the scenario's JSON, a conversation with N tool
+  results its N-th reply;
 - a read-only tool `lookup({ query })` returning `{ "result": "found: <query>" }`, run without
   asking;
 - a tool `write_note({ text })` returning `{ "saved": true, "chars": <length> }`, behind an
@@ -122,15 +235,10 @@ the start is the same stream). It prints pass / fail per scenario and exits 1 on
 - the `ask_user` tool (a question with 2-6 options), PARKING the turn until the client answers;
 - auth `none` (or pass `--token`).
 
-`reference/` is that profile on the Node core behind swarm-shared's own handler, in memory
-(`reference/serve.ts --model <url> [--port <n>]`); it passes every scenario
-(`tests/conformance.test.ts`).
-
-A second implementation, not on swarm-shared's handler: the Rust port's gateway
-(`packages/agent-rust/src/gateway/`, the cargo feature `gateway`; the profile is
-`src/bin/gateway.rs`). It passes every scenario too (`pnpm nx run agent-rust:rust:server-conformance`,
-run by CI's "Rust core" job). It is in memory, and a waiting turn there is shown as parked while
-its run stays alive (its README says what else it is not).
+Two implementations pass every scenario and can be read: the reference backend, the project's
+gateway handler on an in-memory platform with the Node agent
+([`reference/`](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/reference)), and the gateway of the Rust crate
+([`src/gateway/`](https://github.com/dudko-dev/agents/tree/main/packages/agent-rust/src/gateway)).
 
 | Scenario | What it pins |
 | --- | --- |
@@ -145,9 +253,9 @@ its run stays alive (its README says what else it is not).
 | `thinking` | a message's `thinking` reaches the turn's model calls (`reasoning_effort`) |
 | `early-answer` | the question answered the moment its event is on the stream (no poll): 202, never a 404; the same turn goes on; the state's `protocolVersion` |
 
-A scenario is JSON (`src/conformance.ts` has its types; `src/matchers.ts` the matchers: subset
-objects, `$present`, `$absent`, `$type`, `$oneOf`, `$contains`, `$var`, `$gte`, `$includes`). A port
-may read the same files and play them itself.
+A scenario is JSON: the steps to take and the expected answers as matchers (subset objects,
+`$present`, `$absent`, `$type`, `$oneOf`, `$contains`, `$var`, `$gte`, `$includes`). A port may read
+the same files and play them itself.
 
 ## Implementing a client: the client traces
 
@@ -158,7 +266,8 @@ state the web UI's remote controller reached (`steps[].state`: `createRemoteAgen
 snapshot - the remote controller folding the stream through `agentStateReducer` - without its raw
 event log). Replay the frames into your client's own state and compare what your UI shows: the
 status, the transcript (`messages`), the steps and their tool calls, the approvals and questions,
-the queue, the answer, the usage.
+the queue, the answer, the usage. Ids are drawn from a counter, clock fields are 0, and the
+controller's clock is the frame's index.
 
 What the web client does, and a client of yours should too:
 
@@ -176,17 +285,6 @@ What the web client does, and a client of yours should too:
   trace's frame `1:2:5`), which is the same card, not a second one;
 - **answers at once**: a request is answerable the moment its event is on the stream.
 
-The traces are generated from a real run (`scripts/client-traces.ts`; ids drawn from a counter,
-clock fields zeroed, the controller's clock the frame's index) and checked in CI:
-
-```bash
-pnpm --filter @dudko.dev/agent-protocol traces          # write them again
-pnpm --filter @dudko.dev/agent-protocol traces:check    # fail when they are stale
-```
-
-A change to the gateway, the core's events or the ui package's reducer that changes them changes
-them in the same pull request.
-
 ### The reducer traces: an agent on the device
 
 `conformance/reducer-traces/<scenario>.json` is for a client that runs the agent itself (the
@@ -199,15 +297,8 @@ deltas, and after a node's steps. Today the Orchestrator mode's scenarios (`orch
 nodes, the edges that fired, each visit's steps and tool calls, the run settled at its end), the
 transcript. Fold the events into your own state and compare at each checkpoint.
 
-```bash
-pnpm --filter @dudko.dev/agent-protocol traces:reducer   # write them again
-```
-
-`tests/reducer-traces.test.ts` fails when they are stale.
-
-The Flutter client (`packages/agent-flutter`) replays every trace into its remote controller and
-compares the whole state after each frame (`test/traces_test.dart`), and plays every gateway
-scenario through that controller against the reference backend (`test/reference_test.dart`).
+The Flutter client ([`agent-flutter`](https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter)) replays every trace
+and compares the whole state after each frame.
 
 ## Core conformance
 
@@ -220,40 +311,35 @@ Replanner / Synthesizer", or a compaction call), and what must happen: the event
 (matchers), events that must not happen, the result, and the stages the model was asked.
 
 ```bash
-node --experimental-strip-types conformance/core-runner.ts --harness "<command>" [--only a,b] [--verbose]
+npx @dudko.dev/agent-protocol core --harness "<command>" [--only a,b] [--verbose]
 ```
 
 The runner serves the scripted model, starts the HARNESS command once per scenario and compares.
-**The harness contract** (`src/core-scenario.ts`):
+**The harness contract** (the types are exported by `@dudko.dev/agent-protocol/core`):
 
 - in: the scenario JSON on stdin; the model's base URL in `AGENT_CONFORMANCE_MODEL_URL`, its id in
-  `AGENT_CONFORMANCE_MODEL`; when the scenario has `mcp.servers`, the runner starts those MCP
-  servers (the test MCP server of `packages/test-servers`: tools `echo`, `secret`, `boom`) for the
-  run and puts `{ "<name>": { "url", "protocol", "transport"? } }` in
-  `AGENT_CONFORMANCE_MCP_SERVERS`: the harness connects them through its core's own MCP client
-  (Streamable HTTP, `protocol` 'legacy' or 'modern'; with `transport: 'sse'` the deprecated
-  HTTP+SSE transport, `url` being its stream; with `enterprise` - `{ idTokenEndpoint, idp, as }`,
-  the client's credentials at the test enterprise IdP and authorization server and where a fresh
-  ID token is fetched - through its core's enterprise-managed provider) and adds their tools, named
-  `<server>__<tool>`; with `skills: true`, the server also serves skills (2026-07-28) and the
-  harness connects with its core's `skills: true`;
+  `AGENT_CONFORMANCE_MODEL`;
 - out, one JSON object per line on stdout: `{"harness": {"core": "<name>", "version": "<x>"}}`
   first, then `{"event": <AgentEvent>}` for every event in order, then
   `{"result": {"text", "steps", "stopped", "usage": {"inputTokens", "outputTokens", "totalTokens"}, "raw"?}}`
   - or `{"error": {"message"}}` when the run throws. An Error inside an event is printed as
   `{"name", "message"}`. Nothing else on stdout; stderr is free; exit 0.
 
-Harnesses exist for both cores: `conformance/core/harness-node.ts` (`@dudko.dev/agent`) and
-`conformance/core/harness-web.ts` (`@dudko.dev/agent-web`, run under Node; the conversation goes in
-through its own memory). Both pass every scenario (`tests/core-conformance.test.ts`). The Dart
-port of the browser core has its own, `packages/agent-dart/bin/conformance_harness.dart` (core
-`dart`; `pnpm nx run agent-dart:dart:conformance`, run by CI's "Dart core" job): it passes every
-scenario too, and where the cores differ it does what the browser core does (each `expect.cores.dart`
-is the `web` entry).
-The Rust port, `packages/agent-rust/src/bin/conformance_harness.rs` (core `rust`;
-`pnpm nx run agent-rust:rust:conformance`, run by CI's "Rust core" job), passes every scenario
-too: the MCP ones go through its own client and the Orchestrator ones through its own engine. It
-behaves as the browser core in the rows below.
+**The scenarios with `mcp`** need MCP servers, which the package does not ship: the command skips
+them and says so. A program that has such servers runs them through `runCoreConformance({ harness,
+mcp })`: the runner then puts `{ "<name>": { "url", "protocol", "transport"? } }` in
+`AGENT_CONFORMANCE_MCP_SERVERS`, and the harness connects them through its core's own MCP client
+(Streamable HTTP, `protocol` 'legacy' or 'modern'; with `transport: 'sse'` the deprecated HTTP+SSE
+transport, `url` being its stream; with `enterprise` - `{ idTokenEndpoint, idp, as }` - through its
+core's enterprise-managed provider) and adds their tools, named `<server>__<tool>`; with
+`skills: true` the server also serves skills and the harness connects with its core's
+`skills: true`. The servers the scenarios expect are the project's test servers
+([`test-servers`](https://github.com/dudko-dev/agents/tree/main/packages/test-servers)).
+
+The project's cores have harnesses to read:
+[Node and browser](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/conformance/core), [Dart](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/bin/conformance_harness.dart),
+[Rust](https://github.com/dudko-dev/agents/blob/main/packages/agent-rust/src/bin/conformance_harness.rs). Each passes every
+scenario.
 
 | Scenario | What it pins |
 | --- | --- |
@@ -272,7 +358,7 @@ behaves as the browser core in the rows below.
 | `tool-search` | `toolSelectionStrategy: 'search'`: `find_tools`, `tools.discovered`, the found tool offered and called |
 | `orchestrator-review-loop` | `mode: 'orchestrator'`: a graph (draft, review, build) the engine runs, each node a helper; the reviewer sends the work back once, the editor keeps the graph, and on its last visit the reviewer's way on is taken - the loop ends in the builder, whose words are the answer |
 | `orchestrator-node-failed` | `mode: 'orchestrator'`: a node whose step says [BLOCKER] in one sentence fails its visit; the editor keeps the graph, so it stops there, the next node never runs and the synthesizer says what failed |
-| `mcp-tool-call` | `mcp`: two MCP servers the runner starts (`packages/test-servers`), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
+| `mcp-tool-call` | `mcp`: two MCP servers the runner starts (test servers), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
 | `mcp-legacy-sse` | `mcp`: one MCP server on the deprecated HTTP+SSE transport (2024-11-05: the stream names where to POST, the answers come back on it); its tool mounted and called |
 | `mcp-legacy-sse-drop` | `mcp`: the same transport, its stream cut when the first call arrives (the call taken, never run): the call in flight fails (`ok: false`) and is never sent again; the core opens a new stream by itself - a new session, initialize again - and the next call, under the same mounted name, is answered |
 | `mcp-enterprise` | `mcp`: one MCP server (2026-07-28) behind enterprise-managed authorization the runner starts with the test enterprise IdP: the core's enterprise provider gets a token with no human step (ID token -> ID-JAG at the IdP -> access token at the authorization server); its tool mounted and called |
@@ -286,29 +372,27 @@ checked for that core only.
 
 ## Known gaps
 
-Found while writing the contract. Numbers are for reference in issues.
+Where the implementations differ from each other or from what a reader would expect.
 
 ### Gateway and client (the wire)
 
-The numbers stay as they were first written (1-5 and 7 are fixed and gone), so an issue that cites
-one still names the same gap.
-
-- **6. `steer` in the 202 is not reliable.** The Temporal backend only signals, so the gateway
+- **`steer` in the 202 is not reliable.** The Temporal backend only signals, so the gateway
   answers `steer: true` even when no turn ran; the Cloudflare backend (and the reference) answer
   what the session decided. The web client does not rely on it: a message it sent waits until the
   stream says where it went (`message.delivered`, or a `turn.started` that takes it).
-- **8. `retry.attempt` means two things.** The core's `retry` event has an `attempt` of its own (the
-  retry's number) and the run's tag of the same name (the run's attempt); the VS Code gateway had
-  to stop using it as the cursor's.
-- **9. `error.error` has two shapes.** Stored by a server it is `{ name, message }`; the browser
+- **`retry.attempt` means two things.** The core's `retry` event has an `attempt` of its own (the
+  retry's number) and the run's tag of the same name (the run's attempt), so a gateway cannot take
+  the cursor's attempt from a `retry` event.
+- **`error.error` has two shapes.** Stored by a server it is `{ name, message }`; the browser
   core's event has a string. The remote controller converts; the schema allows both.
-- **10. Child markers are not shown.** `subagent.*` / `pipeline.call.*` markers and the children's
+- **Child markers are not shown.** `subagent.*` / `pipeline.call.*` markers and the children's
   own streams are on the wire, but the remote controller folds them as unknown events (nothing
   shown) - and so a child's own question or approval is not offered there either.
-- **11. Visitor auth needs owners.** The gateway refuses GatewayAuth `visitor` without
+- **Visitor auth needs owners.** The gateway refuses GatewayAuth `visitor` without
   `ISessionBackend.ownerOf`; the Temporal backend has none (and its `create` ignores `owner`), so
   visitors work on Cloudflare (and the reference), not on the Temporal swarm.
-- **12. The VS Code extension's gateway is its own implementation** (`apps/vscode/src/gateway.ts`),
+- **The VS Code extension's gateway is its own implementation**
+  ([`gateway.ts`](https://github.com/dudko-dev/agents/blob/main/apps/vscode/src/gateway.ts)),
   a subset with differences. It does speak the version (`agent-protocol-version`, `protocolVersion`)
   and steering (`steer: true` into the running turn through the run's control, `messageId` on the
   steering events, `turn.ended.steered`), and the web client's questions and one-card-per-id apply
@@ -320,18 +404,17 @@ one still names the same gap.
   `healthz` / `readyz`; `retry: 1000` (not 2000); no keep-alive; 429 `queue_full` (a code the
   swarm does not have); a malformed message id replaced instead of refused (400 `invalid_id`); the
   cursor's attempt always 1; no CORS (it is reached only over the webview's bridge).
-- **13. SSE frames are not OpenAPI.** OpenAPI 3.1 cannot type an event stream's frames: the
+- **SSE frames are not OpenAPI.** OpenAPI 3.1 cannot type an event stream's frames: the
   document points at `events.schema.json` through the `x-sse-frame` extension.
-- **14. No swarm port asks the person questions.** The wire, the gateway (a question is a `tool`
+- **No swarm port asks the person questions.** The wire, the gateway (a question is a `tool`
   item: `{ output: <answer> }`, checked and held like an approval) and the web client
   (`pendingQuestions`, `answerQuestion`) carry `ask_user` end to end - the reference backend and
-  the `question` / `early-answer` scenarios and traces show it - but no swarm port (Temporal,
-  Cloudflare, Google Cloud, AWS, the support Worker) configures `askUser`, and none is turned on
-  here: it needs a setting of its own on each port, and for a website's VISITORS one more thing
-  first - `answerKinds` names kinds, and allowing `tool` would let a visitor answer ANY deferred
-  tool's item, not only a question; a kind (or a check) for questions alone comes before that.
+  the `question` / `early-answer` scenarios and traces show it - but the swarm deployments
+  (Temporal, Cloudflare, Google Cloud, AWS, the support Worker) do not configure `askUser`. One
+  that did would also need a check of its own for a website's visitors: `answerKinds` names kinds,
+  and allowing `tool` lets a visitor answer any deferred tool's item, not only a question.
 
-### Core (the two cores against the same scenarios)
+### Core (the cores against the same scenarios)
 
 The run's surface differs - Node `agent.run({ input, history })` resolving
 `{ text, iterations, compactedHistory?, ... }`, the browser core `agent.run(goal, opts)` with the
@@ -343,7 +426,7 @@ browser; a replanner decision is `{ mode, reason, newPlan? }` for Node and
 ("You are the Planner" / "You are the PLANNER") and the compaction prompts differ entirely. Per
 scenario (`expect.cores` in the files):
 
-The Dart core (`dart`) behaves as the browser core in every row below.
+The Dart core (`dart`) and the Rust core (`rust`) behave as the browser core in every row below.
 
 | Scenario | Node core | Browser core |
 | --- | --- | --- |
@@ -360,9 +443,17 @@ Events only one core has: Node `log`, `run.parked`, `journal.diverged`, `lease.l
 `mcp.app`, `mcp.call-waiting` / `mcp.call-resumed`, `model.load`, `session.acquired` /
 `session.busy`.
 
-## This package
+## Limits
 
-TypeScript run by Node's type stripping (Node ≥ 22.6), no build. `pnpm nx typecheck`,
-`format:check` and `test` (`tests/`: the documents against the gateway's code, real traffic
-against the documents with two mutation checks, the runner against the reference over a socket,
-the client traces up to date, both cores against the core scenarios).
+- The runners check what the scenarios cover. Passing them is not a proof of the whole documents.
+- The gateway runner needs an agent with the conformance profile: it cannot test a gateway whose
+  agent has other tools or calls another model.
+- `agent-protocol core` skips the five scenarios with `mcp` (see [Core conformance](#core-conformance)).
+- The reference gateway and the harnesses of the project's cores are not in the package; they are
+  in the [repository](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol).
+- The `storage` scenarios' rules are in [`storage/README.md`](storage/README.md); why the contract
+  is built the way it is, in [`docs/design.md`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/docs/design.md).
+
+## License
+
+MIT

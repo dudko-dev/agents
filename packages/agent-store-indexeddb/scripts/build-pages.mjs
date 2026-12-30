@@ -8,9 +8,21 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 mkdirSync(join(root, 'build'), { recursive: true })
+
+// The app's code imports this package by its name, whose `exports` are the build: the pages take the
+// sources instead, so that they test the code of this tree and nothing has to be built first.
+const own = Object.fromEntries(
+  [
+    ['', 'index.ts'],
+    ['/conformance', 'conformance.ts'],
+    ['/move', 'move/index.ts'],
+    ['/vfs', 'vfs.ts'],
+  ].map(([entry, file]) => [`@dudko.dev/agent-store-indexeddb${entry}`, join(root, 'src', file)]),
+)
 await build({
   entryPoints: [join(root, 'web', 'page.ts')],
   outfile: join(root, 'build', 'page.js'),
+  alias: own,
   bundle: true,
   format: 'iife',
   target: 'es2022',
@@ -47,7 +59,7 @@ const bundle = (globalName, outfile, versions) =>
     platform: 'browser',
     legalComments: 'none',
     logLevel: 'warning',
-    alias: { '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts') },
+    alias: { ...own, '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts') },
     define: { __VERSIONS__: JSON.stringify(versions), 'process.env.NODE_ENV': '"production"' },
     plugins: [
       constant(/agent-web[\\/]src[\\/]storage[\\/]db\.ts$/, 'DB_VERSION', versions.core),
@@ -88,6 +100,7 @@ await build({
   legalComments: 'none',
   logLevel: 'warning',
   alias: {
+    ...own,
     '@dudko.dev/agent-web': join(root, 'web', 'adapters', 'core-shim.ts'),
     '@dudko.dev/agent-web-ui/zip': join(root, '..', 'agent-web-ui', 'src', 'zip.ts'),
     '@dudko.dev/agent-web-ui': join(root, '..', 'agent-web-ui', 'src', 'chat-history.ts'),

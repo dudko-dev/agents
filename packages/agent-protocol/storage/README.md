@@ -3,7 +3,7 @@
 One logical data model and one set of scenarios for the agent's storage, in every language and on
 every platform: IndexedDB in the browser, SQLite on devices and in a single container, Postgres on a
 server. The physical storage is each platform's own; **what it must do** is here. **Contract version
-`1`, schema version `1`.** Part of [`@dudko.dev/agent-protocol`](..) (private for now).
+`1`, schema version `1`.** Part of [`@dudko.dev/agent-protocol`](../README.md).
 
 It is for people who write a **backend** (a storage layer for one platform) or an **app / core** that
 calls the ports. A backend is done when every scenario below passes on it.
@@ -12,34 +12,32 @@ calls the ports. A backend is done when every scenario below passes on it.
 | --- | --- |
 | The model: every table's row (JSON Schema 2020-12) | [`spec/model.schema.json`](spec/model.schema.json) |
 | The ports: every operation, its arguments, answer, errors and notice | [`spec/ports.json`](spec/ports.json) |
-| Saved pipelines as rows of `kv`: the rows, the writer's rules as code, the rows some actions leave | ["Pipelines"](#pipelines), [`spec/pipelines.schema.json`](spec/pipelines.schema.json), [`reference/pipelines.ts`](reference/pipelines.ts), [`fixtures/pipelines/rows.json`](fixtures/pipelines/rows.json) |
+| Saved pipelines as rows of `kv`: the rows, the writer's rules as code, the rows some actions leave | ["Pipelines"](#pipelines), [`spec/pipelines.schema.json`](spec/pipelines.schema.json), [`reference/pipelines.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/pipelines.ts), [`fixtures/pipelines/rows.json`](fixtures/pipelines/rows.json) |
 | Scenarios: operations and what they must answer | [`scenarios/*.json`](scenarios) |
-| The runner (in process, or over stdio) | [`src/runner.ts`](src/runner.ts), [`src/process-backend.ts`](src/process-backend.ts), [`src/cli.ts`](src/cli.ts) |
-| The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
-| The ports in pure Dart (`StorageBackend`, the key rule, the merge, the argument check): what a host depends on | [`packages/agent-store-dart`](../../agent-store-dart) |
-| Backends other than the reference: Dart on SQLite (a stdio harness; the contract's own tests of it run in CI) | [`packages/agent-store-sqlite-dart`](../../agent-store-sqlite-dart) |
-| Dart on IndexedDB (a stdio harness over Node and Chromium; the contract's own tests of it run in CI) | [`packages/agent-store-indexeddb-dart`](../../agent-store-indexeddb-dart) |
+| The runner (in process, or over stdio) | [`src/runner.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/runner.ts), [`src/process-backend.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/process-backend.ts), [`src/cli.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/cli.ts) |
+| The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/memory.ts), [`reference/harness.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/harness.ts) |
+| The ports in pure Dart (`StorageBackend`, the key rule, the merge, the argument check): what a host depends on | [`packages/agent-store-dart`](https://github.com/dudko-dev/agents/tree/main/packages/agent-store-dart) |
+| Backends other than the reference: Dart on SQLite (a stdio harness; the contract's own tests of it run in CI) | [`packages/agent-store-sqlite-dart`](https://github.com/dudko-dev/agents/tree/main/packages/agent-store-sqlite-dart) |
+| Dart on IndexedDB (a stdio harness over Node and Chromium; the contract's own tests of it run in CI) | [`packages/agent-store-indexeddb-dart`](https://github.com/dudko-dev/agents/tree/main/packages/agent-store-indexeddb-dart) |
 | A store written by schema version 1, frozen | [`fixtures/schema/v1.json`](fixtures/schema/v1.json) |
 | The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
-| The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |
-| Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
-| Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](scripts/search-fixtures.ts) |
-| The words of a text, written from the rules below (what a port is held to) | [`reference/search-words.ts`](reference/search-words.ts) |
-| The backup: its schema and limits, the reader and writer, the archives (the two old formats, the new one, every refusal) | [`spec/backup.schema.json`](spec/backup.schema.json), [`reference/backup.ts`](reference/backup.ts), [`reference/zip.ts`](reference/zip.ts), [`fixtures/backup`](fixtures/backup) |
-| Export and import over the ports | [`reference/backup-ports.ts`](reference/backup-ports.ts) |
+| The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/merge.ts) |
+| Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/scripts/merge-fixtures.ts) |
+| Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/scripts/search-fixtures.ts) |
+| The words of a text, written from the rules below (what a port is held to) | [`reference/search-words.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/search-words.ts) |
+| The backup: its schema and limits, the reader and writer, the archives (the two old formats, the new one, every refusal) | [`spec/backup.schema.json`](spec/backup.schema.json), [`reference/backup.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/backup.ts), [`reference/zip.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/zip.ts), [`fixtures/backup`](fixtures/backup) |
+| Export and import over the ports | [`reference/backup-ports.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/backup-ports.ts) |
 
 ```bash
-pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
-pnpm --filter @dudko.dev/agent-protocol storage:conformance -- <your harness...>   # yours
-pnpm --filter @dudko.dev/agent-protocol storage:conformance --scenario cursors -- <your harness...>
-pnpm --filter @dudko.dev/agent-protocol storage:conformance --require-all -- <your harness...>   # no skips
-pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/merge/cases.json
-pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
-pnpm --filter @dudko.dev/agent-protocol storage:search         # write fixtures/search/*.json
-pnpm --filter @dudko.dev/agent-protocol storage:search:check   # fail when it is stale
-pnpm --filter @dudko.dev/agent-protocol storage:backup         # write fixtures/backup (the old copies only once)
-pnpm --filter @dudko.dev/agent-protocol storage:backup:check   # fail when it is stale
+npx @dudko.dev/agent-protocol storage                                  # the reference, in memory
+npx @dudko.dev/agent-protocol storage -- <your harness...>             # yours
+npx @dudko.dev/agent-protocol storage --scenario cursors -- <your harness...>
+npx @dudko.dev/agent-protocol storage --require-all -- <your harness...>   # no skips
 ```
+
+The reference backend, the runner and the scripts that write the fixtures are TypeScript in the
+project's repository; the package holds the runner compiled, the specifications, the scenarios and
+the fixtures.
 
 ## The model
 
@@ -196,7 +194,7 @@ refused write at once: it makes room and tries that write once more.
 
 - **Order is by Unicode code point** (the order of the UTF-8 bytes) for every id, path and key.
   IndexedDB's native order is UTF-16, which puts a character above U+FFFF *below* U+E000..U+FFFF;
-  a backend on IndexedDB compares itself (`compareCodePoints` in [`src/contract.ts`](src/contract.ts)).
+  a backend on IndexedDB compares itself (`compareCodePoints` in [`src/contract.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/contract.ts)).
 - **Cursors are places, not counts**: opaque, "strictly after" on the sort key, and bound to the
   operation AND to every argument that selects the rows (the owner, a chat or session id, a
   namespace, a prefix, `fromOrd`, `toOrd`): used with others it is `invalid_cursor` (only `limit`
@@ -238,7 +236,7 @@ refused write at once: it makes room and tries that write once more.
 - **Legacy keys.** A key of an older store that breaks the rules of an id (a control character,
   empty, over 1024 characters) is stored under a deterministic encoding of it, and the original is
   kept in the row's `legacyKey` (chats, messages, runs, files, skills / lessons / facts, settings).
-  The encoding `legacyId(key)` ([`src/contract.ts`](src/contract.ts)): every control character
+  The encoding `legacyId(key)` ([`src/contract.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/contract.ts)): every control character
   (U+0000..U+001F, U+007F) and every `%` becomes `%XX` per UTF-8 byte, upper-case hex; the empty key
   is `%`; a result over 1024 characters is cut to its first 988 characters (never in the middle of
   a `%XX`), followed by `%~` and the first 32 hex digits of the SHA-256 of the key. Everything else
@@ -301,8 +299,7 @@ write moves the header's too). Clocks are not asked: the web app's function comp
 clock that is behind merges at 300 and moves the header back to 300, B saves again holding "500":
 300 is not newer, so B's view overwrites A's turn; two saves in one millisecond do the same. So the
 header's `contentAt` is **the greater of the stored one and the argument's**, on both paths
-(`messages.put` already never lowered it), and **an app must carry `changeSeq` in its base from
-stage 1 on** (`scenarios/25-chat-merge-clocks.json` is that story, in both forms). `base.contentAt`
+(`messages.put` never lowers it either), and **an app must carry `changeSeq` in its base** (`scenarios/25-chat-merge-clocks.json` is that story, in both forms). `base.contentAt`
 stays in the argument, for a window's own comparisons; the rule does not read it.
 
 **Positions** (`ord`) are numbers that take a value between two neighbours, so a turn inserted
@@ -394,7 +391,7 @@ own: every backend holds them already. The rows are
   the next save writes over them.
 
 The store does not hold these rules: **the writer does**, and
-[`reference/pipelines.ts`](reference/pipelines.ts) is them as code.
+[`reference/pipelines.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/pipelines.ts) is them as code.
 
 - **One writer at a time.** A save and a delete (and a sweep) take one exclusive lock that every
   writer of the database and owner takes - in a browser the Web Lock
@@ -422,7 +419,7 @@ does a save in one transaction; it would go over these rows, so none would be mo
 
 The app searches the agent's files and its past chats (`apps/app/src/knowledge`: a tokenizer, a
 chunker, a BM25F ranking, and an optional merge with a ranking by embedding vectors). A port - the
-Rust server, the Flutter app, a Postgres function, Go later - must give the same **words** and the
+Rust server, the Flutter app, a Postgres function, Go - must give the same **words** and the
 same **order of results**, or an index and a query made on two platforms disagree. The contract is
 three files, **written from the app's real code** (`scripts/search-fixtures.ts` runs it;
 `--check` fails when the code changed, and the test runs it):
@@ -484,12 +481,12 @@ of those two.
 ## Backup
 
 One archive format for every app (the web app, the Flutter app, a server's export), a reader that
-takes the two formats the apps wrote before, and export and import that go through the ports. Part 4
-of stage 0. The schema is [`spec/backup.schema.json`](spec/backup.schema.json) (JSON Schema 2020-12;
+takes the two older formats of the web app and the Flutter app, and export and import that go
+through the ports. The schema is [`spec/backup.schema.json`](spec/backup.schema.json) (JSON Schema 2020-12;
 `x-limits`, `x-entries`, `x-readable` and `x-keys` hold what a schema cannot say), the reference reader
-and writer [`reference/backup.ts`](reference/backup.ts) over the container code
-[`reference/zip.ts`](reference/zip.ts), and what moves between a backup and a store
-[`reference/backup-ports.ts`](reference/backup-ports.ts).
+and writer [`reference/backup.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/backup.ts) over the container code
+[`reference/zip.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/zip.ts), and what moves between a backup and a store
+[`reference/backup-ports.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/backup-ports.ts).
 
 **The format.** One ZIP, format `agent.dudko.dev/backup`, version `1`. The entries have the names the
 two old formats had: `manifest.json` (first), `chats/<n>.json` (`n` from 1, no leading zero),
@@ -627,16 +624,16 @@ its part and every other part and section go on:
 an operation a backend may not have: one that answers `invalid_argument` "not implemented: <op>" to it
 has the scenario skipped and named in the summary (`--require-all` turns a skip into a failure). A step is
 `{ op, args?, expect?, error?, capture?, raw?, note? }`. `expect` uses the package's matchers
-([`../src/matchers.ts`](../src/matchers.ts): an object matches when every key it names does, an
+([`../src/matchers.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/src/matchers.ts): an object matches when every key it names does, an
 array must have the same length, `$present`, `$absent`, `$type`, `$oneOf`, `$contains`, `$var`,
 `$gte`, `$includes`); `capture` keeps `{ name: "dotted.path" }` of the answer for a later
 `{ "$var": name }`; `raw` sends arguments the schema forbids, to check they are refused. Three macros
-keep files small ([`src/macros.ts`](src/macros.ts)): `{ "$bytes": { "fill", "length" } }` (base64),
+keep files small ([`src/macros.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/macros.ts)): `{ "$bytes": { "fill", "length" } }` (base64),
 `{ "$repeat": { "text", "times" } }`, `{ "$file": "fixtures/...json#/pointer" }`.
 
 The runner checks more than the steps say: every argument and answer against `spec/ports.json`;
 that a failed step changed nothing; and, on a dump at the end, the invariants no single row shows
-([`src/invariants.ts`](src/invariants.ts): the counter is unique and never above the owner's, a
+([`src/invariants.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/invariants.ts): the counter is unique and never above the owner's, a
 session is 1..n, every reference points at a complete blob and is held by a live record, every live
 file has its reference..., and every tombstone is blank).
 
@@ -671,7 +668,7 @@ A scenario nothing can fail checks nothing. `createMemoryBackend({ faults: [...]
 deliberately wrong reference (no revival of tombstones, a grace that is not renewed, an offset cursor,
 a cursor that ignores its arguments, a commit that skips the size or the gap check, UTF-16 order, a
 counter shared by owners, a non-atomic write, a delete that keeps what was there, a scrub that
-writes a live row or takes a number, a merge that appends where it should place by turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the scenario that
+writes a live row or takes a number, a merge that appends where it should place by turn...); [`tests/mutants.test.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/tests/mutants.test.ts) requires each to fail the scenario that
 guards the rule (the rules of the merge are also held by `tests/merge.test.ts`). A new rule comes
 with a mutant.
 
@@ -679,11 +676,11 @@ with a mutant.
 
 Two ways in; the scenarios are the same.
 
-- **In process** (TypeScript / JavaScript): implement `IStorageBackend` ([`src/contract.ts`](src/contract.ts)):
+- **In process** (TypeScript / JavaScript): implement `IStorageBackend` ([`src/contract.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/contract.ts)):
   `call(op, args)` answers with plain JSON or rejects with a `StorageError(code, message)`. Hand the
   runner a factory (`runStorageScenarios(() => makeBackend(), loadStorageScenarios())`).
 - **A harness over stdio** (Dart, Rust, Go, a page behind a bridge): a program the runner starts once
-  per scenario, with a fresh empty store ([`src/process-backend.ts`](src/process-backend.ts)).
+  per scenario, with a fresh empty store ([`src/process-backend.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/src/process-backend.ts)).
 
   ```text
   out (first, optional):  {"harness": {"backend": "<name>", "version": "<x>"}}
@@ -694,7 +691,7 @@ Two ways in; the scenarios are the same.
 
   Anything else on stdout is a failure; stderr is free; exit when stdin closes. A line ends at `\n`
   only; write U+2028 and U+2029 as `\u2028` / `\u2029` (some line readers end a line there).
-  [`reference/harness.ts`](reference/harness.ts) is 30 lines.
+  [`reference/harness.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/reference/harness.ts) is 30 lines.
 
 Besides the ports, a backend gives the **test hooks** (`spec/ports.json`, the `conformance.*`,
 `clock.*` and `store.*` operations): a controllable clock, `dump` (every row of every table and
@@ -710,14 +707,13 @@ a restart does: everything committed is there and nothing else). A `dump` row is
 refused on opening (`schema_too_new`), and left as it is (and every operation is refused until a
 store this code knows is opened). Version 1 is the first: its fixture
 ([`fixtures/schema/v1.json`](fixtures/schema/v1.json): `{ tables }`, parts of blobs included,
-loadable with `conformance.load`) is **frozen** - [`tests/fixtures.test.ts`](tests/fixtures.test.ts)
+loadable with `conformance.load`) is **frozen** - [`tests/fixtures.test.ts`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/tests/fixtures.test.ts)
 holds its hash. A schema change adds `v2.json` and a scenario that loads the old file, opens it, and
-expects the new shape; it never edits the old one. (Version 1 was rebuilt once, during review, when
-it had never been released: it gained `blob_parts`, `lastTouched` and `legacyKey`.)
+expects the new shape; it never edits the old one.
 
 ## Decisions this contract makes (and what is open)
 
-The specification left these open or ambiguous; the contract fixes them (the owner may reverse any):
+The specification left these open or ambiguous; the contract fixes them:
 
 - **Who sets which time.** The caller gives `contentAt`; the backend sets `updatedAt` from its clock.
 - **The counter lives per owner** in `owner_state` (not in the global `meta`): two owners on one
@@ -747,11 +743,10 @@ The specification left these open or ambiguous; the contract fixes them (the own
   function is accidental (see "Saving a chat"); `startedAt: NaN` / `Infinity` cannot be JSON and
   means "no time" like any other non-number.
 - **Search ties go by the id as UTF-16 text** (see "Search"): that is the app's behaviour and it is
-  what the fixtures hold; by code points an astral character would sort after U+FF5E. Which one the
-  contract wants is the owner's call (change the app's `a.id < b.id` and regenerate).
+  what the fixtures hold; by code points an astral character would sort after U+FF5E.
 - **The word segmenter is out of the contract**: only the base word rule `t1-basic` is, and it
   is the only one a stored index may say it was made with (see "Questions ... answered" below).
-- **The backup format** (part 4; the owner may reverse any of these):
+- **The backup format:**
   - The shared format is `agent.dudko.dev/backup` v1 with the entry names the two old formats
     already had (the apps change least). The apps still write their own formats until they adopt it.
   - `settings.json` and `models.json` are `{ app, data }` (the app's own document, marked): the
@@ -773,30 +768,17 @@ The specification left these open or ambiguous; the contract fixes them (the own
     is the larger of `maxEntryBytes` and `maxFileBytes`.
   - **Not done here:** the web app's undo of one part when it fails half way (all or nothing per part).
     `importBackup` writes what it can, item by item, and reports every item it could not
-    (`skipped`); a store with a transaction around a part makes it atomic (stage 1). A chat's
+    (`skipped`); a store with a transaction around a part makes it atomic. A chat's
     message keys that a row keeps are a second write after the chat's save (not one transaction):
     if it fails the chat stays restored and the report says so.
-- **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
-  contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
-  2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup
-  format. Parts 2-4 are not "later stages": the stage is done when all four are.
-- **Not in stage 0** (later stages): real fault injection against the physical store, the
-  orphan-file sweep of an on-disk blob store, Postgres row-level security, the move from sembast,
-  sync, and the apps and cores calling these ports.
+- **Not covered:** real fault injection against the physical store, the orphan-file sweep of an
+  on-disk blob store, Postgres row-level security and sync.
 
 ### Questions the specification left open, answered
 
 - **`Intl.Segmenter` or an own tokenizer for search?** The deterministic own one: a rule every
   language reproduces from the text of the contract alone (base rule `t1-basic`; part 3). A
-  platform's segmenter differs between versions and engines, so it cannot be a contract; the
-  browser app moves to `t1-basic` when it moves to these ports. (A platform may still use a
+  platform's segmenter differs between versions and engines, so it cannot be a contract. (A platform may still use a
   segmenter for ranking it keeps to itself, but no fixture or stored index depends on it.)
-- **What is the `sembast_web` database called?** Read from the code today: the Flutter app opens
-  IndexedDB `dudko-agent-demo.db` (`runAgentApp(databaseName: ...)` in `apps/app-flutter/lib/main.dart`;
-  the package's own default is `dudko-agent.db`, `openAgentDatabase` in
-  `packages/agent-flutter/lib/src/store/chat_store.dart`), through `databaseFactoryWeb.openDatabase`
-  (`database_web.dart`). The new store gets a database of its own, `dudko-agent-store`, which
-  collides with none of the names in use (`agent-app*`, `dudko-agent-vault`, ...); the one-time move
-  reads the sembast database, writes the new one, and leaves the old until a check passes.
-- **`mergeChatRecord` in Dart?** It is specified by the scenarios of part 2 and by the fixtures
-  made from the real TypeScript code; the Dart port is stage 1 and is done when it passes them.
+- **`mergeChatRecord` in another language?** It is specified by the chat-merge scenarios and by the
+  fixtures made from the real TypeScript code; a port is done when it passes them.
