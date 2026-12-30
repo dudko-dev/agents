@@ -101,8 +101,8 @@ const OVERHEARD = {
     4,
   ),
 }
-/** 40 characters, wide ones: longer than any line meant for it. */
-const LONG_NAME = 'WM'.repeat(20)
+/** 40 characters, wide ones, in words: longer than any line meant for it. */
+const LONG_NAME = 'WMWM '.repeat(7) + 'WMWMW'
 
 const STATES: [string, Patch][] = [
   ['opening', { microphone: 'opening', status: 'idle', heard: '', heardInterim: '' }],
