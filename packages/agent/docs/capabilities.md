@@ -1716,6 +1716,53 @@ const agent = await createAgent({
 
 Without `ask` nothing changes: the same refusals, the same words.
 
+### A site's own headers (keys the model never sees)
+
+`egress.siteHeaders` sets up access to single sites: the library adds the headers to each request to the site, and the model never sees them. Off by default; without it the tool, its schema and its description are as described above.
+
+```ts
+const agent = await createAgent({
+  // ...
+  egress: {
+    allow: ['docs.example.com'],
+    siteHeaders: [
+      {
+        host: 'api.github.com',
+        headers: async () => ({ Authorization: `Bearer ${await readToken()}` }),
+        write: true,
+      },
+      { host: 'api.example.com', headers: { 'X-Api-Key': process.env.EXAMPLE_KEY! } },
+    ],
+  },
+  toolApproval: {
+    mode: 'ask-writes',
+    onRequest: (req) => (req.siteWrite ? showWriteCard(req.siteWrite) : showCard(req)),
+  },
+})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `host` | One exact public host name: https, port 443. A wildcard, an IP or CIDR, an internal name, a URL, a port, a non-ASCII name (write it as `xn--…`) or a host listed twice is refused when the agent is created. |
+| `headers` | `{ name: value }`, or a function that returns it (also async), called for every request, so a key can stay in your vault. 1 to 20 headers, values of printable ASCII. `Authorization` is fine. Headers that change what the request is, or that say who a browser is, are refused: `Cookie`, `Host`, `Origin`, `Referer`, `User-Agent`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`, `Sec-*`, `Proxy-*`, `Access-Control-*`, `X-Forwarded-*`, method overrides and the like. |
+| `write` | `true` permits POST, PUT, PATCH and DELETE to this host (default: reading only). |
+
+- **The site is allowed by this alone**: it needs no `allow` entry, and the permission goes when the entry does. An empty `allow` list stays "any site". `deny` still wins, and `ask` never asks about such a host. Only `https://<host>/` on port 443 counts: `http`, another port or a subdomain is an ordinary address, with no headers. The policy's `protocols` and `ports` have to leave https on 443 open.
+- **The address is judged first.** The headers go onto a request after every check of the URL, and the name is resolved and judged by the same rules as any other (a private or metadata address is refused) before a byte of them is written, over a connection whose certificate is verified.
+- **A redirect is never followed**, whatever `maxRedirects` says: the headers would travel with it. The model reads an error that says so.
+- **An answer that repeats a value is masked** (`[hidden]`) before anything reads it: the body, title, text, headers, status text and errors. Looked for are the value, the value without its `Bearer ` / `Basic ` / `Token ` word, a Basic pair decoded, and their URL-encoded, JSON-escaped, HTML-entity, base64 and UTF-16 forms, also across chunks and at the length cut. A value shorter than 8 characters is sent but not looked for (it would shred the page). An answer compressed with something other than gzip, deflate or br cannot be searched and is refused, and an error of the connection carries its code alone.
+- **A header that is public by its meaning is not looked for**: `Accept`, `Accept-Language`, `Cache-Control`, `Pragma`, `Prefer`, `Range`, `If-*` and names ending in `-version` (`X-GitHub-Api-Version`, `Anthropic-Version`). Every other name is taken to hold a key, so put no key under one of these.
+
+**Writes.** With at least one `write: true` site the tool is `web_fetch({ url, maxChars?, method?, body?, contentType? })`: `body` up to 100 000 bytes, `contentType` one of `json` (default), `text`, `form`. A write to any other host is refused: the `methods` option opens no write on a set-up site, and `write` opens none anywhere else.
+
+- **A write is never read-only**, whatever the `allow` list says: `ask-writes` asks and `read-only` refuses. `autopilot` (the default) runs it without asking, and so does a rule that allows `web_fetch`.
+- `req.siteWrite` (also on `tool.approval-requested`) is `{ method, url, host, body?, contentType?, headers }`, where `headers` are the **names** of the headers that hold a key, never a value. `inputSanitizer` applies to its `url` and `body` as to the input. "Always" (`remember: true`) covers writes to that host and nothing else.
+- As with every tool that writes, a retry of a failed step does not make the write again. Where the answer is lost (a time limit, a network error, a redirect), the error says the request may have taken effect.
+
+**Subagents.** A helper the model starts writes through the same gate and grants; `web_fetch` is not read-only here, so a helper gets it when the model names it in `tools`. A `web_fetch` you lend a subagent in its `tools` is judged by that subagent's `toolApproval`, and each of its writes is put to the calling run's too: its mode, rules, handler and "Always" (such a question cannot be parked; `{ park: true }` refuses the write). Access set up in a subagent's own `config.egress` is judged by that subagent's `toolApproval` alone. A worker's `config` cannot carry `siteHeaders`: lend it the tool, and the request is made on your side. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+
+The model can do with the access whatever the site lets the key do, and a page it reads can tell it to: give the key the least rights that will do, leave `write` off where reading is enough, and keep writes asked (`ask-writes` or stricter). Masking stops an answer that echoes a value, not a site that means to disguise it: the server you give a key to has it. A copy of the key that another of your tools can read (a file, an environment variable) is that tool's to guard.
+
 ## Search: finding the page to fetch
 
 `web_fetch` reads a page the model already knows the address of. `search` is its companion: one tool, `web_search({ query, maxResults?, freshness? })`, that returns a short list of `{ title, url, snippet, date? }`. **Off by default**, and the library ships **no key and no third-party search API**: you pass a search engine of your own (a function - [recipes below](#search-engine-recipes) for Tavily, Brave and SearXNG), or name the one built-in provider, **Google Search through Gemini grounding**, which needs a Gemini API key and nothing else.
