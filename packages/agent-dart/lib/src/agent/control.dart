@@ -121,12 +121,21 @@ class RunControl {
 
   // ── the runner's side (`RunControlPort`) ──
 
-  /// The run starts reading: from now on `send` announces itself.
-  void attach(void Function(AgentEvent event) emit) {
+  /// The run starts reading: from now on `send` announces itself. [restored]: the messages the
+  /// checkpoint of a resumed run still had queued, put before the ones sent since.
+  void attach(
+    void Function(AgentEvent event) emit, [
+    List<({String text, String? origin, Map<String, Object?>? context})> restored = const [],
+  ]) {
     if (_ended) {
       _queue = [];
       _children.clear();
     }
+    _queue = [
+      for (final m in restored)
+        QueuedMessage('msg-${_seq += 1}', m.text, context: m.context, origin: m.origin),
+      ..._queue,
+    ];
     _emit = emit;
     _ended = false;
     for (final m in _queue) {
@@ -145,17 +154,28 @@ class RunControl {
   }
 
   /// The messages still queued, left in the queue: what a node at work is told
-  /// (`SpawnSeed.steer`).
+  /// (`SpawnSeed.steer`), and what the graph editor is asked about (they leave the queue once its
+  /// decision is on record).
   List<QueuedMessage> peek() => List.of(_queue);
 
   /// The budget the run shares with others (a task board's), checked with its own limits.
   SharedRunBudget? budget;
 
-  /// Take every queued message, oldest first.
-  List<QueuedMessage> drain() {
-    final out = _queue;
-    _queue = [];
-    return out;
+  /// Take every queued message, oldest first; with [only], those of them that are still queued.
+  List<QueuedMessage> drain([List<QueuedMessage>? only]) {
+    final all = _queue;
+    if (only == null) {
+      _queue = [];
+      return all;
+    }
+    _queue = [
+      for (final m in all)
+        if (!only.contains(m)) m,
+    ];
+    return [
+      for (final m in all)
+        if (only.contains(m)) m,
+    ];
   }
 
   /// A subagent started under this run; returns what unregisters it.
