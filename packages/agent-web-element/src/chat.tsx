@@ -75,6 +75,8 @@ export interface ElementChatProps {
    */
   thinking?: ThinkingChoice
   thinkingLevels?: ThinkingChoice[]
+  /** The element's `backgroundRuns` property or attribute; over `agentOptions`'. */
+  backgroundRuns?: ElementAgentOptions['backgroundRuns']
   labels?: AgentLabelsOverride
   /** `<AgentChat>`'s data props (`props.ts`'s `chatPropsOf`). */
   chatProps: Record<string, unknown>
@@ -150,6 +152,7 @@ export const ElementChat = (props: ElementChatProps) => {
     <AgentProvider
       {...props.agentOptions}
       {...thinkingOptionsOf(props)}
+      {...(props.backgroundRuns !== undefined ? { backgroundRuns: props.backgroundRuns } : {})}
       config={props.config!}
       deps={[props.configVersion]}
       onEvent={onEvent}
@@ -190,20 +193,30 @@ const ElementChatInner = ({
 
   // Runs this element started (the box, `el.run()`): their end is told with their result. The
   // chat's own runs (its "send now" of what a stopped run never showed the agent) are told when
-  // they stop running (below); `skipEnds` keeps one run from being told twice.
-  const ownRuns = useRef(0)
-  const skipEnds = useRef(0)
+  // they stop running (below); `skipEnds` keeps one run from being told twice. Both are each
+  // chat's own when several may be answered at once (`backgroundRuns`), else one for all: a
+  // gateway may name the session while its first run goes.
+  const ownRuns = useRef(new Map<string, number>())
+  const skipEnds = useRef(new Map<string, number>())
   const wasRunning = useRef(false)
-  const run = agent.run
+  const chatKey = agent.backgroundRuns ? agent.sessionId : ''
+  const shownChat = useRef(chatKey)
+  const count = (of: Map<string, number>, chat: string, by: number) =>
+    of.set(chat, (of.get(chat) ?? 0) + by)
+  const { run, runRefusal, getSnapshot } = agent
   const wrappedRun = useCallback(
     async (goal: string, options?: RunGoalOptions): Promise<RunResult | undefined> => {
+      // Refused by a limit: nothing is sent, so nothing is told (the run says why itself).
+      if (runRefusal?.()) return run(goal, options)
+      const at = getSnapshot?.()
+      const chat = at?.backgroundRuns ? at.sessionId : ''
       const detail: MessageDetail = {
         text: options?.label ?? goal,
         attachments: attachmentNames(options?.attachments),
         steering: false,
       }
       emitRef.current(AGENT_EVENTS.message, detail)
-      ownRuns.current += 1
+      count(ownRuns.current, chat, 1)
       let end: RunEndDetail | undefined
       try {
         const result = await run(goal, options)
@@ -214,15 +227,15 @@ const ElementChatInner = ({
         end = runFailedOf(err)
         throw err
       } finally {
-        ownRuns.current -= 1
+        count(ownRuns.current, chat, -1)
         if (end) {
           // Its end not seen below yet: skip it there.
-          if (wasRunning.current) skipEnds.current += 1
+          if (wasRunning.current && shownChat.current === chat) count(skipEnds.current, chat, 1)
           emitRef.current(AGENT_EVENTS.runEnd, end)
         }
       }
     },
-    [run],
+    [run, runRefusal, getSnapshot],
   )
   const send = agent.send
   const wrappedSend = useCallback(
@@ -258,16 +271,19 @@ const ElementChatInner = ({
   // A run the element did not start: its end is told when it stops running, without a result.
   const running = agent.isRunning && !agent.remote?.running
   useEffect(() => {
-    if (wasRunning.current && !running) {
-      if (skipEnds.current > 0) skipEnds.current -= 1
-      else if (ownRuns.current === 0)
+    // Another chat on screen, and the one left still going: nothing ended.
+    const left = shownChat.current !== chatKey
+    shownChat.current = chatKey
+    if (wasRunning.current && !running && !left) {
+      if ((skipEnds.current.get(chatKey) ?? 0) > 0) count(skipEnds.current, chatKey, -1)
+      else if (!ownRuns.current.get(chatKey))
         emitRef.current(AGENT_EVENTS.runEnd, {
           stopped: Boolean(agent.stopped),
           ...(agent.error ? { error: agent.error } : {}),
         })
     }
     wasRunning.current = running
-  }, [running, agent.stopped, agent.error])
+  }, [running, agent.stopped, agent.error, chatKey])
 
   // Ready: once per agent built - and once for an agent on a server (it has none here).
   const readyFor = useRef<unknown>(undefined)

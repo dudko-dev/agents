@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **Several chats answered at once:** the property `backgroundRuns` and the attribute `background-runs` (off by default), the methods `stopAll`, `stopChat` and `runRefusal`, and the `options` `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal`, `confirmDeleteAnswering`. A run a limit refuses sends no `dd-agent-message`, and `dd-agent-run-end` is told once for each run, also of a chat that is not shown (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 - `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 
 ### :bug: Fixes
