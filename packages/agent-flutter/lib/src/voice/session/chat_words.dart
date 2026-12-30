@@ -112,56 +112,113 @@ String _plain(Object? value) => (value is String ? value : jsStringify(value))
     .replaceAll(_blanks, ' ')
     .trim();
 
-/// What is left out is said to be: an ellipsis is not heard, and a yes would cover it.
-String _clip(String text, int max) => text.length <= max
-    ? text
-    : '${String.fromCharCodes(text.runes.take(max))} and more, on the screen';
+/// The sentences a call is described with ([describeVoiceCall]); English unless a host gives its
+/// own. A `null` side of a setting means it is not known.
+class VoiceCallPhrases {
+  const VoiceCallPhrases({
+    this.skill = _skill,
+    this.setting = _setting,
+    this.action = _action,
+    this.address = _address,
+    this.tool = _tool,
+    this.more = 'and more, on the screen',
+    this.on = 'on',
+    this.off = 'off',
+    this.tools = const {},
+  });
+  final String Function(String name, String server) skill;
+  final String Function(String label, String? from, String? to) setting;
+  final String Function(String label) action;
+  final String Function(String url) address;
 
-String _argumentsOf(Object? input) {
-  if (input == null) return '';
-  if (input is! Map) return _plain(input);
-  return [
-    for (final MapEntry(:key, :value) in input.entries)
-      '${_plain('$key')} ${_clip(_plain(value), _valueChars)}',
-  ].join(', ');
+  /// [server] is the MCP server the tool belongs to.
+  final String Function(String tool, String? server) tool;
+
+  /// Said where a long value is cut.
+  final String more;
+  final String on;
+  final String off;
+
+  /// A sentence of a tool's own, by its name, from the call's string arguments; one that gives
+  /// `null` falls back to [tool].
+  final Map<String, String? Function(Map<String, String> args)> tools;
+
+  static String _skill(String name, String server) =>
+      'read the skill "$name" of the server $server';
+  static String _setting(String label, String? from, String? to) =>
+      'change the setting "$label"'
+      '${from == null ? '' : ' from $from'}${to == null ? '' : ' to $to'}';
+  static String _action(String label) => 'do "$label"';
+  static String _address(String url) => 'at $url';
+  static String _tool(String tool, String? server) =>
+      'use $tool${server == null ? '' : ' of $server'}';
 }
 
-String _settingOf(Map<String, Object?> side) {
-  if (side['text'] case final String text) return text;
-  return switch (side['value']) {
-    final bool on => on ? 'on' : 'off',
-    final String text => text,
-    final value => jsStringify(value),
+/// Says a call aloud: what [VoiceChatWords.describe] is made with.
+String Function(ApprovalView call) describeVoiceCall([
+  VoiceCallPhrases phrases = const VoiceCallPhrases(),
+]) {
+  /// What is left out is said to be: an ellipsis is not heard, and a yes would cover it.
+  String clip(String text, int max) =>
+      text.length <= max ? text : '${String.fromCharCodes(text.runes.take(max))} ${phrases.more}';
+
+  String argumentsOf(Object? input) {
+    if (input == null) return '';
+    if (input is! Map) return _plain(input);
+    return [
+      for (final MapEntry(:key, :value) in input.entries)
+        '${_plain('$key')} ${clip(_plain(value), _valueChars)}',
+    ].join(', ');
+  }
+
+  String? settingOf(Map<String, Object?>? side) {
+    if (side == null) return null;
+    if (side['text'] case final String text) return _plain(text);
+    return _plain(switch (side['value']) {
+      final bool on => on ? phrases.on : phrases.off,
+      final String text => text,
+      final value => jsStringify(value),
+    });
+  }
+
+  return (call) {
+    if (call.skill case final skill?) {
+      return phrases.skill(_plain(skill.name), _plain(skill.server));
+    }
+    if (call.change case final change?) {
+      final label = _plain(change.label);
+      final note = (change.note ?? '').isEmpty ? '' : '. ${_plain(change.note)}';
+      if (change.kind == 'setting') {
+        return '${phrases.setting(label, settingOf(change.from), settingOf(change.to))}$note';
+      }
+      final lines = [
+        for (final line in change.lines) ', ${_plain(line.label)} ${_plain(line.value)}',
+      ].join();
+      final url = (change.url ?? '').isEmpty ? '' : ', ${phrases.address(_plain(change.url))}';
+      return '${phrases.action(label)}$lines$url$note';
+    }
+    final input = call.input;
+    if (phrases.tools[call.name] case final own? when input is Map) {
+      final said = own({
+        for (final MapEntry(:key, :value) in input.entries)
+          if (value is String) '$key': clip(_plain(value), _callChars),
+      });
+      if (said != null && said.isNotEmpty) return said;
+    }
+    // "server__tool" is the tool "tool" of the server "server".
+    final name = call.name;
+    final at = name.indexOf('__');
+    final tool = (at > 0 ? name.substring(at + 2) : name).replaceAll(RegExp('_+'), ' ');
+    final server = at > 0 ? _plain(name.substring(0, at)) : null;
+    final summary = _plain(call.summary ?? '');
+    final what = summary.isEmpty ? argumentsOf(input) : summary;
+    return '${phrases.tool(_plain(tool), server)}'
+        '${what.isEmpty ? '' : ': ${clip(what, _callChars)}'}';
   };
 }
 
-String _describe(ApprovalView call) {
-  if (call.skill case final skill?) {
-    return 'read the skill "${_plain(skill.name)}" of the server ${_plain(skill.server)}';
-  }
-  if (call.change case final change?) {
-    final label = _plain(change.label);
-    final note = (change.note ?? '').isEmpty ? '' : '. ${_plain(change.note)}';
-    if (change.kind == 'setting') {
-      final from = change.from == null ? '' : ' from ${_plain(_settingOf(change.from!))}';
-      final to = change.to == null ? '' : ' to ${_plain(_settingOf(change.to!))}';
-      return 'change the setting "$label"$from$to$note';
-    }
-    final lines = [
-      for (final line in change.lines) ', ${_plain(line.label)} ${_plain(line.value)}',
-    ].join();
-    final url = (change.url ?? '').isEmpty ? '' : ', at ${_plain(change.url)}';
-    return 'do "$label"$lines$url$note';
-  }
-  // "server__tool" is the tool "tool" of the server "server".
-  final name = call.name;
-  final at = name.indexOf('__');
-  final tool = (at > 0 ? name.substring(at + 2) : name).replaceAll(RegExp('_+'), ' ');
-  final server = at > 0 ? ' of ${name.substring(0, at)}' : '';
-  final summary = _plain(call.summary ?? '');
-  final what = summary.isEmpty ? _argumentsOf(call.input) : summary;
-  return 'use ${_plain(tool + server)}${what.isEmpty ? '' : ': ${_clip(what, _callChars)}'}';
-}
+final _describeInEnglish = describeVoiceCall();
+String _describe(ApprovalView call) => _describeInEnglish(call);
 
 final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _filler = RegExp(r' (?:please|the)(?= )');

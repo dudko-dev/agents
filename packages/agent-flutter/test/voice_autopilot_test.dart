@@ -87,6 +87,65 @@ void main() {
 
   const words = VoiceChatWords();
 
+  test('a host\'s phrases: the same cleaning and cutting, and tools it says whole', () {
+    final say = describeVoiceCall(
+      VoiceCallPhrases(
+        skill: (name, server) => 'навык $name ($server)',
+        setting: (label, from, to) => 'настройка $label: $from → $to',
+        action: (label) => 'действие $label',
+        address: (url) => 'на $url',
+        tool: (tool, server) => 'инструмент $tool${server == null ? '' : ' из $server'}',
+        more: 'и ещё на экране',
+        on: 'вкл',
+        off: 'выкл',
+        tools: {
+          'fs_write': (args) => args['path'] == null ? null : 'записать файл ${args['path']}',
+        },
+      ),
+    );
+    String said(Map<String, Object?> over) => say(_call(over));
+    expect(
+      said({
+        'input': {'to': 'bob'},
+      }),
+      'инструмент send из mail: to bob',
+    );
+    expect(
+      said({
+        'name': 'fs_write',
+        'input': {'path': '/a\u202e.md', 'content': 'x'},
+      }),
+      'записать файл /a .md',
+    );
+    // Cut, and said to be; a tool it has no words for, and one that gives none, are said as any.
+    expect(
+      said({
+        'name': 'fs_write',
+        'input': {'path': 'p' * 400},
+      }),
+      endsWith('p и ещё на экране'),
+    );
+    expect(
+      said({
+        'name': 'fs_write',
+        'input': {'content': 'x'},
+      }),
+      'инструмент fs write: content x',
+    );
+    expect(
+      said({
+        'change': {
+          'kind': 'setting',
+          'id': 'x',
+          'label': 'Поиск',
+          'from': {'value': false},
+          'to': {'value': true},
+        },
+      }),
+      'настройка Поиск: выкл → вкл',
+    );
+  });
+
   test('what is said of a call', () {
     String describe(Map<String, Object?> over) => words.describe(_call(over));
     expect(

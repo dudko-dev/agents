@@ -763,7 +763,8 @@ with an `id`), `assistantName`. Its methods: `start`, `stop`, `interrupt`, `setA
 - **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared.
   A run under way goes on in the chat.
 - **The words** (`words: VoiceChatWords(...)`): what is said and listened for, in English unless you
-  give your own.
+  give your own. A call that waits for approval is described by `describeVoiceCall` with your
+  sentences (`VoiceCallPhrases`), and a tool can have a whole sentence of its own (`tools`).
 
 What the chain needs of the host:
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `describeVoiceCall(VoiceCallPhrases(...))` says a call that waits for approval in the person's
+  language: the sentences of a setting, a skill, a tool, and a tool's own where the host has one.
+  It is what `VoiceChatWords(describe:)` takes; without it the call is said in English.
 - **Voice session** (`package:dudko_agent_flutter/voice_session.dart`): the logic of a hands-free
   conversation, as in the web package. `VoiceSession` (a `ValueListenable`) listens only from
   `start()` to its end, closes itself after a silence and at its longest, and asks for approvals by
