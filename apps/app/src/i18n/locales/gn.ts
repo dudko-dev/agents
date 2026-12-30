@@ -744,6 +744,7 @@ const gn: Catalog = {
   'bk.made': 'Ojejapo {date}.',
   'bk.part.chats': 'Chat-kuéra: {count}',
   'bk.part.settings': 'Ñemboheko (nde mba’e oñemyengovéta)',
+  'bk.part.settingsOver': 'Ñemboheko (umi oĩva copia-pe omyengovia nde mba’e)',
   'bk.part.models': 'Modelo poravopyre: {count}',
   'bk.part.skills': 'Katupyrykuéra: {count}',
   'bk.part.mcp': 'Servidor MCP-kuéra: {count}',

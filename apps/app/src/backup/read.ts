@@ -27,7 +27,7 @@ import {
 import { FACT_ID, checkFact, type Fact } from '../memory/facts.ts'
 import { LESSON_LIMITS, checkLesson } from '../memory/lessons.ts'
 import { SKILL_LIMITS, checkSkill, skillMarkdownOf } from '../skills/import.ts'
-import { parseSettings, type AppSettings } from '../state/settings.ts'
+import { migrateSettings, parseSettings, type AppSettings } from '../state/settings.ts'
 import {
   BACKUP_UNZIP_LIMITS,
   BACKUP_VERSION,
@@ -107,6 +107,12 @@ export interface OpenedBackup {
   archive: Uint8Array
   chats?: Part<BackupChat[]>
   settings?: Part<AppSettings>
+  /**
+   * The settings the backup sets, by name (a backup of this app: the file's record, brought to this
+   * version; the Flutter app's: what it maps to). `settings` has a value for every setting - a
+   * restore writes the named ones only. Present with `settings.ok`.
+   */
+  settingsRecord?: Record<string, unknown>
   models?: Part<ModelChoices[]>
   skills?: Part<BackupSkill[]>
   mcp?: Part<McpServerRecord[]>
@@ -611,6 +617,8 @@ export const openBackup = async (
   if (contents.settings) {
     const read = jsonOf(json.get(ENTRY.settings))
     opened.settings = read.ok ? checkSettings(read.value) : fail
+    if (read.ok && opened.settings.ok)
+      opened.settingsRecord = migrateSettings(read.value as Record<string, unknown>)
   }
   if (names.includes(ENTRY.models)) {
     const read = jsonOf(json.get(ENTRY.models))
@@ -743,6 +751,7 @@ const openFlutterBackup = async (
     )
     const mapped = r.ok && models ? flutterSettings(r.value, models, skillNames, notes) : undefined
     opened.settings = mapped ? checkSettings(mapped) : fail
+    if (opened.settings.ok && mapped) opened.settingsRecord = mapped
     if (opened.settings.ok && r.ok) {
       const choices = flutterModels(r.value)
       if (choices.length > 0) {

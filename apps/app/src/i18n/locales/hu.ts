@@ -759,6 +759,7 @@ const hu: Catalog = {
   'bk.made': 'Készült: {date}.',
   'bk.part.chats': 'Csevegések: {count}',
   'bk.part.settings': 'Beállítások (az önéi lecserélődnek)',
+  'bk.part.settingsOver': 'Beállítások (a mentésben lévők felváltják az önéit)',
   'bk.part.models': 'Választott modellek: {count}',
   'bk.part.skills': 'Készségek: {count}',
   'bk.part.mcp': 'MCP-kiszolgálók: {count}',

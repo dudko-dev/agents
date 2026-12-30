@@ -765,6 +765,7 @@ const ro: Catalog = {
   'bk.made': 'Făcută pe {date}.',
   'bk.part.chats': 'Conversații: {count}',
   'bk.part.settings': 'Setări (ale dvs. sunt înlocuite)',
+  'bk.part.settingsOver': 'Setări (cele din copie le înlocuiesc pe ale dvs.)',
   'bk.part.models': 'Modele alese: {count}',
   'bk.part.skills': 'Abilități: {count}',
   'bk.part.mcp': 'Servere MCP: {count}',

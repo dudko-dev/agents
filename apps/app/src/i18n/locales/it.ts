@@ -763,6 +763,7 @@ const it: Catalog = {
   'bk.made': 'Fatto il {date}.',
   'bk.part.chats': 'Chat: {count}',
   'bk.part.settings': 'Impostazioni (le tue vengono sostituite)',
+  'bk.part.settingsOver': 'Impostazioni (quelle nel backup sostituiscono le tue)',
   'bk.part.models': 'Modelli scelti: {count}',
   'bk.part.skills': 'Skill: {count}',
   'bk.part.mcp': 'Server MCP: {count}',

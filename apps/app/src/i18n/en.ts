@@ -767,6 +767,7 @@ export const en = {
   'bk.made': 'Made on {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Settings (yours are replaced)',
+  'bk.part.settingsOver': 'Settings (those in the backup replace yours)',
   'bk.part.models': 'Model choices: {count}',
   'bk.part.skills': 'Skills: {count}',
   'bk.part.mcp': 'MCP servers: {count}',

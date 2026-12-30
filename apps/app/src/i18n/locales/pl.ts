@@ -762,6 +762,7 @@ const pl: Catalog = {
   'bk.made': 'Utworzono {date}.',
   'bk.part.chats': 'Czaty: {count}',
   'bk.part.settings': 'Ustawienia (twoje zostaną zastąpione)',
+  'bk.part.settingsOver': 'Ustawienia (te z kopii zastąpią twoje)',
   'bk.part.models': 'Wybrane modele: {count}',
   'bk.part.skills': 'Umiejętności: {count}',
   'bk.part.mcp': 'Serwery MCP: {count}',

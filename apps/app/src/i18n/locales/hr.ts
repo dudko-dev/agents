@@ -755,6 +755,7 @@ const hr: Catalog = {
   'bk.made': 'Napravljeno {date}.',
   'bk.part.chats': 'Razgovori: {count}',
   'bk.part.settings': 'Postavke (vaše se zamjenjuju)',
+  'bk.part.settingsOver': 'Postavke (one iz kopije zamjenjuju vaše)',
   'bk.part.models': 'Odabrani modeli: {count}',
   'bk.part.skills': 'Vještine: {count}',
   'bk.part.mcp': 'MCP poslužitelji: {count}',

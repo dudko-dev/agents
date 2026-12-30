@@ -772,6 +772,7 @@ const de: Catalog = {
   'bk.made': 'Erstellt am {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Einstellungen (Ihre werden ersetzt)',
+  'bk.part.settingsOver': 'Einstellungen (die aus der Sicherung ersetzen Ihre)',
   'bk.part.models': 'Modellwahlen: {count}',
   'bk.part.skills': 'Skills: {count}',
   'bk.part.mcp': 'MCP-Server: {count}',

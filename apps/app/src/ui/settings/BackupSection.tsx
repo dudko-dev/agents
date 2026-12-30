@@ -286,7 +286,7 @@ const partLine = (
 ): { label: string; ok: boolean; left?: number } | undefined => {
   const p = opened[part]
   if (!p) return undefined
-  if (part === 'settings') return { label: t('bk.part.settings'), ok: p.ok }
+  if (part === 'settings') return { label: t('bk.part.settingsOver'), ok: p.ok }
   // A part that failed its checks is counted as the manifest says (nothing of it is used).
   const count = p.ok ? (p.value as unknown[]).length : (opened.manifest.contents[part] ?? 0)
   const left = p.ok ? (p.left ?? 0) : 0

@@ -755,6 +755,7 @@ const be: Catalog = {
   'bk.made': 'Створана {date}.',
   'bk.part.chats': 'Чаты: {count}',
   'bk.part.settings': 'Налады (вашы будуць заменены)',
+  'bk.part.settingsOver': 'Налады (тыя, што ёсць у копіі, заменяць вашы)',
   'bk.part.models': 'Выбар мадэляў: {count}',
   'bk.part.skills': 'Навыкі: {count}',
   'bk.part.mcp': 'MCP-серверы: {count}',

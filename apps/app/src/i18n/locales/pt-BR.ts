@@ -763,6 +763,7 @@ const ptBR: Catalog = {
   'bk.made': 'Feito em {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Configurações (as suas são substituídas)',
+  'bk.part.settingsOver': 'Configurações (as do backup substituem as suas)',
   'bk.part.models': 'Modelos escolhidos: {count}',
   'bk.part.skills': 'Habilidades: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',

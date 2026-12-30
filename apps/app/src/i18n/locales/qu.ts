@@ -759,6 +759,7 @@ const qu: Catalog = {
   'bk.made': 'Ruwasqa {date}.',
   'bk.part.chats': 'Chatkuna: {count}',
   'bk.part.settings': 'Kamachinakuna (qampaqkuna rantikunqa)',
+  'bk.part.settingsOver': 'Kamachinakuna (copiapi kaqkuna qampaqta rantinqa)',
   'bk.part.models': 'Akllasqa modelokuna: {count}',
   'bk.part.skills': 'Yachaykuna: {count}',
   'bk.part.mcp': 'MCP servidorkuna: {count}',

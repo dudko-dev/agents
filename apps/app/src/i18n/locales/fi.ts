@@ -749,6 +749,7 @@ const fi: Catalog = {
   'bk.made': 'Tehty {date}.',
   'bk.part.chats': 'Keskustelut: {count}',
   'bk.part.settings': 'Asetukset (omasi korvataan)',
+  'bk.part.settingsOver': 'Asetukset (varmuuskopiossa olevat korvaavat omasi)',
   'bk.part.models': 'Valitut mallit: {count}',
   'bk.part.skills': 'Taidot: {count}',
   'bk.part.mcp': 'MCP-palvelimet: {count}',

@@ -749,6 +749,7 @@ const sr: Catalog = {
   'bk.made': 'Направљено {date}.',
   'bk.part.chats': 'Разговори: {count}',
   'bk.part.settings': 'Подешавања (ваша се замењују)',
+  'bk.part.settingsOver': 'Подешавања (она из копије замењују ваша)',
   'bk.part.models': 'Изабрани модели: {count}',
   'bk.part.skills': 'Вештине: {count}',
   'bk.part.mcp': 'MCP сервери: {count}',

@@ -745,6 +745,7 @@ const sq: Catalog = {
   'bk.made': 'Bërë më {date}.',
   'bk.part.chats': 'Biseda: {count}',
   'bk.part.settings': 'Cilësimet (tuajat zëvendësohen)',
+  'bk.part.settingsOver': 'Cilësimet (ato në kopje zëvendësojnë tuajat)',
   'bk.part.models': 'Modele të zgjedhura: {count}',
   'bk.part.skills': 'Aftësi: {count}',
   'bk.part.mcp': 'Serverë MCP: {count}',

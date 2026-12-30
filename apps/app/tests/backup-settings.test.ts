@@ -17,7 +17,9 @@ import { EVERY_SETTING } from './helpers/every-setting.ts'
  * - this app's own backup brings every setting back as it was;
  * - the fixture the Flutter app reads holds every setting (its test says what becomes of each);
  * - a backup of the Flutter app: every one of ITS settings is either carried here (and checked)
- *   or named below with why it is not.
+ *   or named below with why it is not;
+ * - a restore writes what the backup sets and nothing else: every setting a backup says nothing
+ *   of stays as it is on the device.
  */
 const BUILTIN = ['computing-with-run-js', 'computing-with-sql', 'working-with-files-and-documents']
 const ALL: RestoreChoice = {
@@ -294,7 +296,7 @@ describe('a backup of the Flutter app: its settings', () => {
       assert.doesNotThrow(() => check(settings), `${key} did not come back`)
   })
 
-  test('decisions: chosen there, chosen here; the default only where it did something', async () => {
+  test('decisions: chosen there, chosen here; a default there changes nothing here', async () => {
     const google = {
       engine: 'provider',
       model: { provider: 'google', id: 'gemini-decision-1' },
@@ -304,8 +306,8 @@ describe('a backup of the Flutter app: its settings', () => {
       [{ decision: true, decisionBy: 'google' }, undefined, google],
       [{ decision: true }, undefined, google],
       [{ decisionBy: 'device' }, undefined, { engine: 'device' }],
-      // Never chosen: asked there only for a run on Google's models.
-      [{}, 'google', google],
+      // Never chosen there: not said, whatever the run's models are.
+      [{}, 'google', undefined],
       [{}, undefined, undefined],
     ]
     for (const [chosen, chat, expected] of cases) {
@@ -318,7 +320,15 @@ describe('a backup of the Flutter app: its settings', () => {
       })
       const role = (await restored(archive)).decisionRole
       assert.deepStrictEqual(role, expected, JSON.stringify([chosen, chat]))
+      // Over a device that decides on its own model: kept unless chosen there.
+      const over = (await restoredOverEvery(archive)).decisionRole
+      const here = Object.keys(chosen).length ? expected : EVERY_SETTING.decisionRole
+      assert.deepStrictEqual(over, here, JSON.stringify([chosen, chat]))
     }
+    const off = await withSettings((set) => {
+      set.decision = false
+    })
+    assert.equal((await restoredOverEvery(off)).decisionRole, undefined)
   })
 
   test('sites that name none are the default list, never "any"; the empty text stays "any"', async () => {
@@ -349,5 +359,163 @@ describe('a backup of the Flutter app: its settings', () => {
     assert.equal(settings.egressAllow, '')
     // Read with a model of its own and none named: the Flutter app's default one.
     assert.equal(settings.readModel, 'kokoro-82m-en')
+  })
+})
+
+// ── what a backup says nothing of ─────────────────────────────────────────────────────────────
+
+/** A device with every setting changed, after `archive` was restored on it. */
+const restoredOverEvery = async (
+  archive: Uint8Array,
+  here: AppSettings = EVERY_SETTING,
+): Promise<AppSettings> => {
+  const opened = await open(archive)
+  assert.equal(opened.settings?.ok, true)
+  const world = new World()
+  world.settings = structuredClone(here)
+  const result = await restoreBackup(opened, { ...ALL, models: false }, world.target())
+  assert.equal(result.settings?.ok, true)
+  return world.settings
+}
+
+/** What the Flutter app has no setting for: never in a backup of its. */
+const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
+  'v',
+  'pinnedModels',
+  'recentModels',
+  'deviceVoice',
+  'ownVoices',
+  'voiceApi',
+  'deviceVoices',
+  'cloneVoice',
+  'cloneModel',
+  'deviceEmbeddingModel',
+  'siteKeys',
+  'voiceChat',
+  'voiceChatWay',
+  'voiceChatName',
+  'voiceChatSilenceMinutes',
+  'voiceChatMaxMinutes',
+  'voiceChatStrict',
+  'voiceChatAutopilot',
+  'voiceChatAutopilotSeen',
+  'voiceChatConsent',
+]
+
+/** A backup of this app of a device with nothing changed, its settings record edited. */
+const ownRecord = async (edit: (record: Record<string, unknown>) => Record<string, unknown>) => {
+  const world = fullWorld()
+  world.settings = structuredClone(DEFAULT_SETTINGS)
+  const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+  return alter(await bytesOf(backup.parts), (entries) => {
+    const record = asJson(entries.get('settings.json')) as Record<string, unknown>
+    entries.set('settings.json', jsonBytes(edit(record)))
+  })
+}
+
+describe('a setting a backup says nothing of stays as it is on the device', () => {
+  test('a Flutter backup: what that app has no word for', async () => {
+    const opened = await open(fixture(FLUTTER))
+    const named = Object.keys(opened.settingsRecord ?? {})
+    assert.deepEqual(
+      // Why Search by meaning is off goes with it; the gateway's models come with a gateway.
+      [...new Set([...named, ...FLUTTER_SAYS_NOTHING, 'semanticOff', 'modelUse'])].sort(),
+      KEYS,
+      'a new setting: say whether a Flutter backup sets it (`flutter.ts`) or says nothing of it',
+    )
+    for (const key of FLUTTER_SAYS_NOTHING)
+      assert.ok(!named.includes(key) || key === 'v', `${key} is named by the mapping`)
+    const settings = await restoredOverEvery(fixture(FLUTTER))
+    for (const key of FLUTTER_SAYS_NOTHING)
+      assert.deepStrictEqual(settings[key], EVERY_SETTING[key], key)
+  })
+
+  test('guard: a Flutter backup with nothing set changes nothing', async () => {
+    const archive = await alter(fixture(FLUTTER), (entries) => {
+      entries.set('settings.json', jsonBytes({ v: 2, set: {} }))
+      entries.set('models.json', jsonBytes([{ id: 'device' }]))
+    })
+    assert.deepStrictEqual(await restoredOverEvery(archive), EVERY_SETTING)
+    // Nor on a device with nothing changed: the Flutter app's own defaults are not brought.
+    assert.deepStrictEqual(await restoredOverEvery(archive, DEFAULT_SETTINGS), DEFAULT_SETTINGS)
+  })
+
+  test("guard: this app's backup from before a setting existed, setting by setting", async () => {
+    const oldest = await ownRecord(() => ({ v: DEFAULT_SETTINGS.v }))
+    assert.deepStrictEqual(await restoredOverEvery(oldest), EVERY_SETTING)
+    // Each one alone left out of an otherwise full record. (Two go with another: why Search by
+    // meaning is off, and which of the sites a chat added.)
+    const goes = ['v', 'semanticOff', 'egressFromChat']
+    for (const key of KEYS.filter((k) => !goes.includes(k))) {
+      const archive = await ownRecord((record) => {
+        const rest = { ...record }
+        delete rest[key]
+        return rest
+      })
+      const settings = await restoredOverEvery(archive)
+      assert.deepStrictEqual(settings[key], EVERY_SETTING[key], key)
+    }
+  })
+
+  test('a record of several choices keeps the ones the backup does not set', async () => {
+    const flutter = await withSettings((set) => {
+      for (const key of Object.keys(set)) delete set[key]
+      set.maxToolCalls = 12
+      set.autoCompact = true
+      set.enabledSkills = ['trip-planner']
+      set.sttProvider = 'google'
+    })
+    const here: AppSettings = { ...EVERY_SETTING, skillsOff: ['a-built-in', 'trip-planner'] }
+    const settings = await restoredOverEvery(flutter, here)
+    const { compaction: _on, ...prefs } = EVERY_SETTING.agentPrefs!
+    assert.deepStrictEqual(settings.agentPrefs, { ...prefs, maxToolCalls: 12 })
+    assert.equal(settings.roles.transcription, 'google')
+    assert.equal(settings.roles.search, EVERY_SETTING.roles.search)
+    // Its skills: `trip-planner` on there, `notes-helper` off there; the others are this device's.
+    assert.deepStrictEqual(settings.skillsOff, ['a-built-in', 'notes-helper'])
+
+    const own = await ownRecord((record) => ({
+      ...record,
+      roles: { chat: 'google' },
+      agentPrefs: { maxToolCalls: 7 },
+    }))
+    const mine = await restoredOverEvery(own)
+    assert.deepStrictEqual(mine.roles, { ...EVERY_SETTING.roles, chat: 'google' })
+    assert.deepStrictEqual(mine.agentPrefs, { ...EVERY_SETTING.agentPrefs, maxToolCalls: 7 })
+  })
+
+  test('the Flutter defaults of a model its choice needs fill only an empty place', async () => {
+    const archive = await withSettings((set) => {
+      delete set.deviceImageModel
+      delete set.readModel
+    })
+    const kept = await restoredOverEvery(archive)
+    assert.equal(kept.deviceImageModel, EVERY_SETTING.deviceImageModel)
+    assert.equal(kept.readModel, EVERY_SETTING.readModel)
+    const filled = await restoredOverEvery(archive, DEFAULT_SETTINGS)
+    assert.equal(filled.deviceImageModel, 'lcm-dreamshaper-v7')
+    assert.equal(filled.readModel, 'kokoro-82m-en')
+  })
+
+  test('guard: Search by meaning on here keeps its maker unless the backup says on', async () => {
+    const here: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      semanticSearch: true,
+      roles: { embeddings: 'openai' },
+      embeddingModel: { provider: 'openai', id: 'embed-fake-1' },
+    }
+    const maker = (on?: boolean) =>
+      withSettings((set) => {
+        delete set.semanticSearch
+        if (on !== undefined) set.semanticSearch = on
+        set.semanticProvider = 'google'
+      })
+    const kept = await restoredOverEvery(await maker(), here)
+    assert.equal(kept.roles.embeddings, 'openai')
+    assert.deepStrictEqual(kept.embeddingModel, here.embeddingModel)
+    assert.equal(kept.semanticSearch, true)
+    const said = await restoredOverEvery(await maker(true), here)
+    assert.equal(said.roles.embeddings, 'google')
+    assert.equal(said.embeddingModel?.provider, 'google')
   })
 })

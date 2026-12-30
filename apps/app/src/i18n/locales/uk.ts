@@ -755,6 +755,7 @@ const uk: Catalog = {
   'bk.made': 'Створено {date}.',
   'bk.part.chats': 'Чати: {count}',
   'bk.part.settings': 'Налаштування (ваші буде замінено)',
+  'bk.part.settingsOver': 'Налаштування (ті, що є в копії, замінять ваші)',
   'bk.part.models': 'Вибір моделей: {count}',
   'bk.part.skills': 'Навички: {count}',
   'bk.part.mcp': 'MCP-сервери: {count}',

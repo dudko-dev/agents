@@ -28,7 +28,8 @@ import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } fro
  * - a lesson of a name the assistant has here stays as it is here (it may be newer), and when the
  *   notebook is full the rest is left out (counted, and said);
  * - a provider connected here keeps its own key, and so does a site with headers of its own;
- * - the settings and the model choices are the backup's (the dialog says so first);
+ * - a setting the backup sets replaces the one here, one it does not set stays; the model choices
+ *   are the backup's (the dialog says so first);
  * - the models' fine settings are laid over the ones here: a model the backup does not name keeps
  *   its own.
  *
@@ -405,6 +406,74 @@ const restoreKeys = (keys: CheckedKeys, target: RestoreTarget) =>
     return counts
   })
 
+type Fields = Record<string, unknown>
+
+/** `to` with the fields of `from` that `names` lists: one `from` has no value of is unset. */
+const lay = (to: object, from: object, names: Iterable<string>): Fields => {
+  const out: Fields = { ...(to as Fields) }
+  for (const name of names) {
+    if (!Object.hasOwn(to, name) && !Object.hasOwn(from, name)) continue
+    const value = (from as Fields)[name]
+    if (value === undefined) delete out[name]
+    else out[name] = value
+  }
+  return out
+}
+
+/**
+ * The backup's settings over this device's. A setting the backup does not set stays as it is
+ * here - one added after the backup was made, one left out of the file because nothing was
+ * chosen, and every one the Flutter app has no word for - so a restore resets nothing, and makes
+ * nothing looser, that the file says nothing of.
+ */
+const overDevice = (
+  before: AppSettings,
+  settings: AppSettings,
+  opened: OpenedBackup,
+): AppSettings => {
+  const record = opened.settingsRecord ?? {}
+  const flutter = opened.flutter
+  const named = new Set(Object.keys(record))
+  // What goes with another: why Search by meaning is off, which sites a chat added.
+  if (named.has('semanticSearch') || named.has('semanticEngine')) named.add('semanticOff')
+  if (named.has('egressAllow')) named.add('egressFromChat')
+  named.delete('v')
+  for (const name of flutter?.defaulted ?? []) named.delete(name)
+  const out = lay(before, settings, named) as unknown as AppSettings
+
+  // A record of several choices: each as the backup sets it. The Flutter app's role models are
+  // such a record too (a tier on Auto, or of a provider that is not here, is not said).
+  const several = ['roles', 'agentPrefs', ...(flutter ? ['roleModels'] : [])] as const
+  for (const key of several as readonly ('roles' | 'agentPrefs' | 'roleModels')[]) {
+    const inner = record[key]
+    if (!inner || typeof inner !== 'object') continue
+    const laid = lay(before[key] ?? {}, settings[key] ?? {}, Object.keys(inner))
+    if (key === 'roles' || Object.keys(laid).length) Object.assign(out, { [key]: laid })
+    else delete out[key]
+  }
+
+  if (flutter) {
+    for (const name of flutter.defaulted as (keyof AppSettings)[])
+      if (before[name] === undefined) Object.assign(out, { [name]: settings[name] })
+    // Its list says which of ITS skills are off: one it does not know stays as it is here.
+    if (named.has('skillsOff'))
+      out.skillsOff = [
+        ...before.skillsOff.filter((name) => !flutter.skillNames.includes(name)),
+        ...settings.skillsOff,
+      ]
+  }
+
+  // Search by meaning sends the person's text to the model that embeds it: on here, it keeps
+  // that model unless the backup itself says it is on.
+  if (out.semanticSearch && record.semanticSearch !== true) {
+    const kept = ['embeddingModel', 'semanticEngine', 'semanticOff', 'deviceEmbeddingModel']
+    const laid = lay(out, before, kept) as unknown as AppSettings
+    laid.roles = lay(out.roles, before.roles, ['embeddings']) as AppSettings['roles']
+    return laid
+  }
+  return out
+}
+
 /** Write what the person chose of a checked backup. Parts that were not chosen are untouched. */
 export const restoreBackup = async (
   opened: OpenedBackup,
@@ -446,7 +515,7 @@ export const restoreBackup = async (
           ? mergeSites(before.siteKeys ?? [], settings.siteKeys ?? [])
           : undefined
       target.settings.write({
-        ...settings,
+        ...overDevice(before, settings, opened),
         ...(siteKeys ? { siteKeys } : {}),
         ...(Object.keys(modelUse).length ? { modelUse } : {}),
         ...(Object.keys(modelTuning).length ? { modelTuning } : {}),

@@ -751,6 +751,7 @@ const cs: Catalog = {
   'bk.made': 'Vytvořeno {date}.',
   'bk.part.chats': 'Chaty: {count}',
   'bk.part.settings': 'Nastavení (vaše bude nahrazeno)',
+  'bk.part.settingsOver': 'Nastavení (to, co je v záloze, nahradí vaše)',
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Dovednosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',

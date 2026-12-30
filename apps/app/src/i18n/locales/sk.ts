@@ -754,6 +754,7 @@ const sk: Catalog = {
   'bk.made': 'Vytvorené {date}.',
   'bk.part.chats': 'Chaty: {count}',
   'bk.part.settings': 'Nastavenia (vaše budú nahradené)',
+  'bk.part.settingsOver': 'Nastavenia (tie, ktoré sú v zálohe, nahradia vaše)',
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Zručnosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',

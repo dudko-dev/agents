@@ -760,6 +760,7 @@ const nl: Catalog = {
   'bk.made': 'Gemaakt op {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Instellingen (de jouwe worden vervangen)',
+  'bk.part.settingsOver': 'Instellingen (die in de back-up vervangen de jouwe)',
   'bk.part.models': 'Gekozen modellen: {count}',
   'bk.part.skills': 'Vaardigheden: {count}',
   'bk.part.mcp': 'MCP-servers: {count}',
