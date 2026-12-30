@@ -1664,8 +1664,10 @@ the person, in every mode; the request carries `beyondGrant: true`. Whatever a r
 waits without a time limit.
 
 **The yes on the card counts.** When the person read the card and said yes (a mode that asks), the run is
-not asked about those tools again. A rule that asks or forbids, `read-only`, code run under an MCP
-server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
+not asked about those tools again. The yes is to that card: if the record was changed by another call
+or window while the person decided, nothing is done and they are asked about what it is now; and it ends
+when a tool the card called "only reads" can write by then. A rule that asks or forbids, `read-only`, code
+run under an MCP server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
 yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
 of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
 and said yes, so give it only then. It is not kept for a resume.
@@ -1677,7 +1679,8 @@ and when the model's own title or note names an address, a link or a number the 
 record keeps the person's words (`words`); what the model added (`note`) is marked as such everywhere.
 
 With earlier turns of the chat in front of the model (their answers may repeat a page or a tool), a run,
-a change of a schedule and a cancel are asked about too; a new report is not.
+a change of a schedule and a cancel are asked about too; a new report is not. A lesson the agent wrote to
+itself (`learning`), listed or loaded, counts as an earlier turn: it may repeat what a page said.
 
 **Changing one** (`schedule_set` with its `id`) keeps the first words, stops the run that goes and follows
 the new terms from there. A paused one stays paused and keeps the tokens it spent. One that runs for its
@@ -1695,8 +1698,12 @@ only time is not changed: let it finish, or cancel it.
 - **Tokens.** A run has at most `tokens.perRun`, all runs of one schedule `tokens.total`. Used up is a pause;
   `resume(id)` starts the count anew. The board's `limits` hold on top.
 - **`cancel`, `pause`, `stop`** also end the run that is going, in another process too (at its next look).
-  Changing a schedule does the same. A single one paused in the middle of its run has not happened: on
-  `resume` the person is asked whether to carry it out.
+  Changing a schedule does the same. A single one (once, or "when finished") paused in the middle of its
+  run is not done with, and never starts again by itself: it is told as `missed`, and after `resume` the
+  person decides.
+- **Tasks live in the window that started them.** A schedule about tasks stays with that window: resumed
+  elsewhere it goes on there, a missed one is carried out there, and a change from another window moves it
+  only when it names that window's own tasks and nothing of it is running.
 - **A deleted chat** takes its schedules along: call `removeChat(chat)`, or give `chatExists`.
 
 | Option | Default | What it does |
@@ -1736,6 +1743,10 @@ createTaskDispatcher({
 
 After `task_result` the person is always asked in that turn, and about runs and changes in the turns
 after it: a task's answer may be anybody's text.
+
+**Driving the tools yourself** (another front end than a run or the dispatcher): `prepare(name, args,
+caller)` checks a call and gives its card (`summary`), whether it must be asked (`ask`) and `shown`;
+after the person's yes to that card, `call` it with `approved: shown` in the caller.
 
 **Limits.** Helpers and graph nodes cannot set schedules. A subagent with a config of its own is judged
 when it is called, not call by call. `control.send` during a run does not count as the person's words.

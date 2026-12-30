@@ -90,6 +90,8 @@ export interface ScheduleRecord {
   }
   /** The person read the card that named `tools` and said yes: a mode that asks does not ask. */
   approved?: true
+  /** The granted tools that card called only reading: the yes ends if one can write by then. */
+  reads?: string[]
   /** What came due while nobody was there to carry it out: the person decides. */
   missed?: { count: number; first: number; last: number }
   /** How the latest firing ended. */
@@ -650,7 +652,10 @@ export const makeSchedule = (
     action === 'report' ? [] : args.tools === undefined ? (before?.tools ?? []) : toolsOf(args, s)
   const end = endOf(args, when, s, before)
   const moved = when !== before?.when
-  const next = moved || before?.nextAt === undefined ? nextDue(when, s.now) : before.nextAt
+  // The one moment of a single one is never made up again: it has been claimed, or it passed.
+  const next = moved
+    ? nextDue(when, s.now)
+    : (before.nextAt ?? (when.kind === 'once' ? undefined : nextDue(when, s.now)))
   if (
     next === undefined &&
     // One that came due or was missed keeps its time.
@@ -683,7 +688,11 @@ export const makeSchedule = (
     ...(before?.paused ? { paused: before.paused } : {}),
     createdAt: before?.createdAt ?? s.now,
     ...(next === undefined ? {} : { nextAt: next }),
-    fired: before && end === before.end && !moved ? before.fired : 0,
+    // A new end starts the count anew; a single one has its one firing whatever is changed.
+    fired:
+      before && !moved && (end === before.end || when.kind === 'finished' || when.kind === 'once')
+        ? before.fired
+        : 0,
     ...(before?.running ? { running: before.running } : {}),
     ...(before?.missed && !moved ? { missed: before.missed } : {}),
     ...(before?.last ? { last: before.last } : {}),
@@ -724,6 +733,32 @@ const isWhen = (v: unknown): v is ScheduleWhen => {
       return isIds(v.tasks) && isCount(v.after) && v.after >= SCHEDULE_MIN_STEP_MS
     default:
       return false
+  }
+}
+
+/** What a card says of a record that is there already, to compare with what it has become. */
+export const scheduleStamp = (r: ScheduleRecord): string =>
+  JSON.stringify([
+    ...[r.title, r.action, r.words, r.part ?? null, r.note ?? null, r.when, r.end, r.tools],
+    ...[r.tokens.perRun, r.tokens.total, r.state],
+  ])
+
+/** What a yes is to: the card `prepare` showed. */
+export interface ScheduleCard {
+  /** `scheduleStamp` of the record the card was made from, when it changes one. */
+  was?: string
+  /** The tools the card called only reading. */
+  reads: string[]
+}
+
+export const readScheduleCard = (shown: string): ScheduleCard | undefined => {
+  try {
+    const card: unknown = JSON.parse(shown)
+    if (!isObject(card) || !isIds(card.reads)) return undefined
+    if (card.was !== undefined && typeof card.was !== 'string') return undefined
+    return card as unknown as ScheduleCard
+  } catch {
+    return undefined
   }
 }
 
@@ -768,6 +803,7 @@ export const readScheduleRecord = (value: unknown): ScheduleRecord | undefined =
         (running.task === undefined || isText(running.task, 256)) &&
         (running.stop === undefined || running.stop === true))) &&
     (value.approved === undefined || value.approved === true) &&
+    (value.reads === undefined || isIds(value.reads)) &&
     (missed === undefined ||
       (isObject(missed) &&
         isCount(missed.count) &&

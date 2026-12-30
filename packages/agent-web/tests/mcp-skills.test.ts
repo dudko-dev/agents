@@ -1647,3 +1647,29 @@ test('guard: mcp skills (browser): a grant the person said yes to does not run c
     )
   })
 })
+
+test('guard: mcp skills (browser): the question about a skill has no time limit in a run with a grant', async () => {
+  await withRig({ server: { skills: true } }, async (rig) => {
+    const asked: ToolApprovalRequest[] = []
+    const agent = await rig.agent({
+      toolApproval: {
+        mode: 'ask-writes',
+        timeoutMs: 20,
+        onRequest: (req) => {
+          asked.push(req)
+          return new Promise<boolean>((done) => setTimeout(done, 80, true))
+        },
+      },
+    })
+    rig.scenario = { planned: ['docs/git-workflow'], calls: [] }
+    const events: string[] = []
+    await agent.run('run it', {
+      toolGrant: [],
+      onEvent: (e) => {
+        if (e.type === 'skill.activated') events.push(e.name)
+      },
+    })
+    assert.equal(asked.length, 1)
+    assert.deepEqual(events, ['docs/git-workflow'], 'the late yes counts')
+  })
+})
