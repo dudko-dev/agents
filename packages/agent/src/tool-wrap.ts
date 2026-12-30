@@ -17,6 +17,7 @@ import {
   runJournaledToolCall,
   type IJournalToolHooks,
 } from './journal.ts'
+import { type ToolUndo, type ToolUndoCall, undoCheckOf } from './task-undo-shared.ts'
 import { beginWrite, recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
 
 export interface IToolWrapDeps {
@@ -28,6 +29,10 @@ export interface IToolWrapDeps {
   // The input as a request shows it (inputSanitizer; idempotent): for a parked item.
   sanitize?: (name: string, input: unknown) => Promise<unknown>
 }
+
+/** Where a tool marked with `withUndo` records its changes; undefined when nothing is kept. */
+export const toolUndoOf = (options: unknown): ToolUndo | undefined =>
+  (options as { taskUndo?: ToolUndo } | undefined)?.taskUndo
 
 const WRAPPED = Symbol.for('@dudko.dev/agent:wrapped-tool')
 
@@ -113,22 +118,35 @@ export const wrapTool = (
   const builtIn = opts.builtIn === true
   const inner = tool.execute as
     ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
-  const before = async (input: unknown, options: ToolExecutionOptions<unknown>) => {
+  const undoCheck = undoCheckOf(tool)
+  // Consent and budget, and then the call's place in the undo journal of the run's task.
+  const before = async (
+    input: unknown,
+    options: ToolExecutionOptions<unknown>,
+  ): Promise<ToolUndoCall | undefined> => {
+    const journal = readOnly || builtIn ? undefined : runContext.getStore()?.control?.undo
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
-      await deps.approval.gate(name, input, {
+      const { undoable } = await deps.approval.gate(name, input, {
         readOnly,
         builtIn,
         ...(codeExecution ? { codeExecution } : {}),
         signal: options?.abortSignal,
         ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
         ...(summarize ? { summarize } : {}),
+        ...(journal && undoCheck ? { canUndo: () => undoCheck(input, journal) } : {}),
       })
+      return journal?.begin(name, undoCheck !== undefined, undoable)
     } catch (err) {
       release()
       throw err
     }
   }
+  // The call's options, with where it records its changes (`toolUndoOf`).
+  const withKept = (
+    options: ToolExecutionOptions<unknown>,
+    kept: ToolUndoCall | undefined,
+  ): ToolExecutionOptions<unknown> => (kept ? { ...options, taskUndo: kept } : options) as never
   // The writes of the step in flight (undefined outside a step, and then nothing below does
   // anything). A read-only or built-in tool is never held back or recorded.
   const writes = () => (readOnly || builtIn ? undefined : runContext.getStore()?.state?.stepWrites)
@@ -193,17 +211,21 @@ export const wrapTool = (
                 if (earlier) {
                   return replayOutput(earlier.output)
                 }
-                await before(input, options)
+                const kept = await before(input, options)
                 const settle = beginWrite(step, name, input)
                 let last: unknown
                 let over = false
                 try {
-                  for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+                  for await (const value of inner(
+                    input,
+                    withKept(options, kept),
+                  ) as AsyncIterable<unknown>) {
                     last = value
                     values.push(value)
                   }
                   over = true
                 } finally {
+                  kept?.end(over && !isDeferredResult(last) ? 'done' : 'failed')
                   settle(
                     over && !isDeferredResult(last) ? { output: last } : undefined,
                     !over && options?.abortSignal?.aborted,
@@ -225,12 +247,15 @@ export const wrapTool = (
             yield replayOutput(earlier.output)
             return
           }
-          await before(input, options)
+          const kept = await before(input, options)
           const settle = beginWrite(step, name, input)
           let last: unknown
           let over = false
           try {
-            for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+            for await (const value of inner(
+              input,
+              withKept(options, kept),
+            ) as AsyncIterable<unknown>) {
               if (isDeferredResult(value)) {
                 throw new DeferRefusedError(name)
               }
@@ -239,6 +264,7 @@ export const wrapTool = (
             }
             over = true
           } finally {
+            kept?.end(over ? 'done' : 'failed')
             settle(over ? { output: last } : undefined, !over && options?.abortSignal?.aborted)
           }
         }
@@ -249,15 +275,17 @@ export const wrapTool = (
             if (earlier) {
               return replayOutput(earlier.output)
             }
-            await before(input, options)
+            const kept = await before(input, options)
             const settle = beginWrite(step, name, input)
             let output: unknown
             try {
-              output = await inner(input, options)
+              output = await inner(input, withKept(options, kept))
             } catch (err) {
+              kept?.end('failed')
               settle(undefined, options?.abortSignal?.aborted)
               throw err
             }
+            kept?.end(isDeferredResult(output) ? 'failed' : 'done')
             settle(isDeferredResult(output) ? undefined : { output })
             return output
           }

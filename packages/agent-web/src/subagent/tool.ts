@@ -265,7 +265,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
   }
 
   const gatedHostTools = (
-    approve: ((name: string, input: unknown, readOnly: boolean) => Promise<void>) | undefined,
+    approve: ((name: string, input: unknown, readOnly: boolean) => Promise<unknown>) | undefined,
     approveSite: ToolRunContext['approveSite'],
     id: string,
     elicitations: { count: number } | undefined,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { actionRecordOf, cleanActionText } from './action-record.ts'
 import {
   createRunControl,
+  portOf,
   type RunControl,
   type RunControlSendOptions,
   type SubagentInfo,
@@ -17,6 +18,14 @@ import {
   type TaskToolName,
   type TaskTracker,
 } from './task-progress.ts'
+import {
+  createUndoDesk,
+  renderTaskUndone,
+  type TaskUndone,
+  type TaskUndoOptions,
+  type TaskUndoPlan,
+  type TaskUndoReport,
+} from './task-undo-shared.ts'
 import type { AgentEvent, BudgetKind, IAgentRunOptions, IAgentRunResult, IUsage } from './types.ts'
 import { addUsage, emptyUsage } from './utils.ts'
 
@@ -51,6 +60,11 @@ export interface TaskBoardOptions {
   maxQueued?: number
   /** Finished tasks kept, with their results, to be reported later (default 20, the newest). */
   keepFinished?: number
+  /**
+   * Keep what it takes to undo a task (`undo(id)`): `true`, or the limits of what is kept. In
+   * memory only, as long as the board has the task. Off by default.
+   */
+  undo?: boolean | TaskUndoOptions
 }
 
 /** What a task is started with: a title, and the options of its run. */
@@ -86,6 +100,8 @@ export interface TaskInfo {
    * first. Set on a finished task only; the texts are in `outcome(id).undelivered`.
    */
   undelivered?: number
+  /** Set once the task was undone (`TaskBoard.undo`), and then said in `summary` too. */
+  undone?: TaskUndone
   /** `state`, `progress` and `pending` in words (`renderTaskSummary`): no model is asked. */
   summary: string
 }
@@ -149,6 +165,22 @@ export interface TaskBoard {
   stop(id: string): boolean
   /** Stop every task that goes or waits. */
   stopAll(): void
+  /** Whether the board was made with `undo`. */
+  readonly keepsUndo: boolean
+  /** What `undo(id)` would try, for a consent card. Undefined: no such task, or no `undo`. */
+  undoable(id: string): TaskUndoPlan | undefined
+  /**
+   * Put back what the task changed, the last change first; one that still goes is stopped first and
+   * waited for. Only its own changes: what the person or another task changed since is left as it
+   * is and reported. A second undo does nothing twice. Nobody is asked here: ask the person first.
+   * Undefined: no such task, or no `undo`.
+   */
+  undo(id: string): Promise<TaskUndoReport | undefined>
+  /**
+   * Let go of the versions kept to undo a task (every task's, without an id) and keep none for it
+   * from now on: call it when the chat the task belongs to is deleted.
+   */
+  forgetUndo(id?: string): void
   /** The subagents of that task at work now (`RunControl.subagents`). */
   subagents(id: string): SubagentInfo[]
   /** Stop one subagent of that task; the task goes on (`RunControl.stopSubagent`). */
@@ -195,6 +227,8 @@ interface Task {
   budgetExceeded?: TaskInfo['budgetExceeded']
   outcome: TaskOutcome
   settled: Promise<void>
+  /** What its tools may be called (`taskToolLabels`). */
+  labels: ReadonlyMap<string, string>
   settle: () => void
 }
 
@@ -213,6 +247,10 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       'createTaskBoard: a shared budget (limits) is not supported in this package yet; set `limits` on the agent, which caps each run',
     )
   }
+
+  const desk = options.undo ? createUndoDesk(options.undo === true ? {} : options.undo) : undefined
+  // Being undone: their journals outlive their place on the board.
+  const undoing = new Set<string>()
 
   const tasks = new Map<string, Task>()
   const queue: Task[] = []
@@ -234,6 +272,7 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
             ? 'waiting-for-answer'
             : 'running')
     const lost = t.outcome.undelivered?.length
+    const undone = desk?.undoneOf(t.id)
     const seen = {
       state,
       progress: t.tracker.progress(),
@@ -249,7 +288,10 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       ...(t.finishedAt !== undefined ? { finishedAt: t.finishedAt } : {}),
       usage: { ...t.usage },
       ...seen,
-      summary: renderTaskSummary(seen),
+      ...(undone ? { undone } : {}),
+      summary: [renderTaskSummary(seen), undone && renderTaskUndone(undone)]
+        .filter(Boolean)
+        .join(' '),
     }
   }
   const changed = (t: Task): void => {
@@ -274,7 +316,11 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     changed(t)
     t.settle()
     kept.push(t.id)
-    while (kept.length > keepFinished) tasks.delete(kept.shift() as string)
+    while (kept.length > keepFinished) {
+      const id = kept.shift() as string
+      tasks.delete(id)
+      if (!undoing.has(id)) desk?.drop(id)
+    }
   }
 
   const observe = (t: Task, event: AgentEvent): void => {
@@ -297,7 +343,8 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     try {
       const agent = typeof options.agent === 'function' ? await options.agent() : options.agent
       if (t.abort.signal.aborted) return finish(t, 'stopped', {})
-      t.tracker = createTaskTracker(taskToolLabels(agent.listTools()))
+      t.labels = taskToolLabels(agent.listTools())
+      t.tracker = createTaskTracker(t.labels)
       const { onEvent, signal: _signal, sessionId, ...rest } = t.options
       void _signal
       const result = await agent.run({
@@ -389,9 +436,12 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         usage: emptyUsage(),
         tracker: createTaskTracker(new Map()),
         outcome: {},
+        labels: new Map(),
         settled,
         settle,
       }
+      const port = portOf(t.control)
+      if (port && desk) port.undo = desk.open(t.id)
       tasks.set(t.id, t)
       queue.push(t)
       const signal = runOptions.signal
@@ -433,6 +483,27 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
     stopAll: () => {
       for (const t of [...tasks.values()]) stop(t.id)
     },
+    keepsUndo: desk !== undefined,
+    undoable: (id) => {
+      const t = tasks.get(id)
+      return t && desk?.plan(id, (tool) => t.labels.get(tool))
+    },
+    undo: async (id) => {
+      const t = tasks.get(id)
+      if (!t || !desk) return undefined
+      undoing.add(id)
+      try {
+        stop(id)
+        await t.settled
+        const report = await desk.undo(id, (tool) => t.labels.get(tool))
+        changed(t)
+        return report
+      } finally {
+        undoing.delete(id)
+        if (!tasks.has(id)) desk.drop(id)
+      }
+    },
+    forgetUndo: (id) => desk?.forget(id),
     subagents: (id) => going(id)?.control.subagents() ?? [],
     stopSubagent: (id, subagentId) => going(id)?.control.stopSubagent(subagentId) ?? false,
     subscribe: (listener) => {

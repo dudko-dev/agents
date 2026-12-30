@@ -295,6 +295,8 @@ type AgentEventBody =
        * (`egress.ask`, `ToolApprovalRequest.site`): show the host and the address, not `input`.
        */
       site?: EgressSite
+      /** The call can be undone (see `ToolApprovalRequest.undoable`). */
+      undoable?: true
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {

@@ -1,6 +1,8 @@
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import { markReadOnly } from '../tools/approval.js'
-import { toolRunContextOf } from '../tools/wrap.js'
+import { withUndo } from '../agent/task-undo-shared.js'
+import { toolRunContextOf, toolUndoOf } from '../tools/wrap.js'
+import { canUndoFile, changeFile, inFileTurn } from './undo.js'
 import { isTextMime, normalizePath, textContentOf, type VirtualFileSystem } from './vfs.js'
 
 export interface FileToolsOptions {
@@ -151,29 +153,9 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   bind(tools[`${p}list`], { vfs, op: 'list' })
   bind(tools[`${p}read`], { vfs, op: 'read' })
   if (opts.readOnly) return tools
-  // Writes to one path run one after another: an append is a read and then a write, and the AI SDK
-  // runs a round's tool calls at the same time - two appends to one file would each read the same
-  // text and the second write would drop the first part. Keyed by the normalised path.
-  const queues = new Map<string, Promise<unknown>>()
-  const serialised = <T>(path: string, fn: () => Promise<T>): Promise<T> => {
-    let key: string
-    try {
-      key = normalizePath(path)
-    } catch {
-      return fn() // the file system refuses the path itself
-    }
-    const prev = queues.get(key) ?? Promise.resolve()
-    const next = prev.then(fn, fn)
-    const tail = next.then(
-      () => undefined,
-      () => undefined,
-    )
-    queues.set(key, tail)
-    void tail.then(() => {
-      if (queues.get(key) === tail) queues.delete(key)
-    })
-    return next
-  }
+  // Changes of one path run one after another (`inFileTurn`): an append is a read and then a write,
+  // and the AI SDK runs a round's tool calls at the same time - two appends to one file would each
+  // read the same text and the second write would drop the first part.
   tools[`${p}write`] = tool({
     description:
       'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.',
@@ -201,7 +183,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path, content, mimeType, append }, options) => {
-      const info = await serialised(path, async () => {
+      const info = await inFileTurn(vfs, path, async () => {
         let body = content
         if (append === true) {
           const before = await vfs.read(path)
@@ -210,7 +192,9 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           }
           if (before) body = before.content + content
         }
-        return vfs.write(path, body, mimeType ? { mimeType } : {})
+        return changeFile(vfs, path, body, toolUndoOf(options), undefined, () =>
+          vfs.write(path, body, mimeType ? { mimeType } : {}),
+        )
       })
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
@@ -233,7 +217,9 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path }, options) => {
-      const deleted = await vfs.delete(path)
+      const deleted = await inFileTurn(vfs, path, () =>
+        changeFile(vfs, path, undefined, toolUndoOf(options), undefined, () => vfs.delete(path)),
+      )
       const run = toolRunContextOf(options)
       if (deleted) {
         run?.emit({
@@ -247,5 +233,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   })
   bind(tools[`${p}write`], { vfs, op: 'write' })
   bind(tools[`${p}delete`], { vfs, op: 'delete' })
+  withUndo(tools[`${p}write`], (input, room) => canUndoFile(vfs, input, room, 'write'))
+  withUndo(tools[`${p}delete`], (input, room) => canUndoFile(vfs, input, room, 'delete'))
   return tools
 }

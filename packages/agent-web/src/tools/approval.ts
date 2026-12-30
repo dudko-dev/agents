@@ -109,6 +109,12 @@ export interface ToolApprovalRequest {
    * covers the consent the call itself needs.
    */
   site?: EgressSite
+  /**
+   * Set when the call can be undone: the run is a task of a board with `undo`, the tool says so
+   * (`withUndo`) and there is room for what it takes. Absent: take it as one that cannot be. If it
+   * no longer can be once you allowed it, the call fails with nothing done.
+   */
+  undoable?: true
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -434,11 +440,13 @@ export const gateToolCall = async (
     everyTime?: boolean
     /** What the call would change, for the card (with `everyTime`). */
     change?: ToolChangeView
+    /** Can the call be undone? Asked only when a person is. */
+    canUndo?: () => boolean | Promise<boolean>
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
-): Promise<void> => {
-  const { codeExecution, mcpSkills: acting, summarize, everyTime, ...shown } = call
+): Promise<{ undoable?: true }> => {
+  const { codeExecution, mcpSkills: acting, summarize, everyTime, canUndo, ...shown } = call
   const mode = approvalModeOf(state, call.readOnly)
   const permission = decideToolPermission({
     toolName: call.toolName,
@@ -450,7 +458,7 @@ export const gateToolCall = async (
     ...(acting?.length ? { mcpSkills: acting } : {}),
     ...(everyTime ? { everyTime } : {}),
   })
-  if (permission === 'allow') return
+  if (permission === 'allow') return {}
   // Asked only because the run acts on an MCP server's skill: the request says which.
   const bySkill =
     Boolean(codeExecution && acting?.length) &&
@@ -489,9 +497,16 @@ export const gateToolCall = async (
       summary = undefined
     }
   }
+  let undoable = false
+  try {
+    undoable = (await canUndo?.()) === true
+  } catch {
+    /* not known: it cannot be */
+  }
   const req: ToolApprovalRequest = {
     id,
     ...shown,
+    ...(undoable ? { undoable: true as const } : {}),
     ...(bySkill ? { mcpSkills: acting } : {}),
     ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
     ...(summary ? { summary } : {}),
@@ -530,6 +545,7 @@ export const gateToolCall = async (
     automatic: false,
   })
   if (!decision.approved) throw new ToolDeniedError(decision.reason)
+  return undoable ? { undoable: true } : {}
 }
 
 /**

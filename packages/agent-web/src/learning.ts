@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { type ToolUndo, type UndoableChange, withUndo } from './agent/task-undo-shared.js'
 import type { VirtualFileSystem } from './files/vfs.js'
 import { findSecret } from './secrets/scan.js'
 import { postStorageChangeFrom } from './sync/notices.js'
@@ -12,7 +13,7 @@ import {
 } from './skills.js'
 import { defineTool } from './tools/define.js'
 import type { AgentToolSet } from './tools/types.js'
-import { toolRunContextOf } from './tools/wrap.js'
+import { toolRunContextOf, toolUndoOf } from './tools/wrap.js'
 
 // The agent keeps a notebook that outlives a task. The browser sibling of `learning.ts` in
 // @dudko.dev/agent - same names, same guards.
@@ -246,6 +247,38 @@ export const createLearning = async (
     }
   }
 
+  /** The way back of a lesson about to be written (`after`) or forgotten. */
+  const wayBack = (before: Skill | undefined, after: Skill | undefined): UndoableChange => {
+    const same = (a: Skill | undefined, b: Skill | undefined): boolean =>
+      a === b ||
+      (a !== undefined &&
+        b !== undefined &&
+        a.description === b.description &&
+        a.content.trim() === b.content.trim() &&
+        a.origin?.at === b.origin?.at &&
+        a.origin?.revision === b.origin?.revision &&
+        a.origin?.runId === b.origin?.runId)
+    const { name, content } = (after ?? before) as Skill
+    return {
+      kind: 'lesson',
+      name,
+      size: content.length + (after && before ? before.content.length : 0),
+      undo: async () => {
+        const stored = (await store.list()).find((s) => s.name === name)
+        const now = stored && lessonOf(stored)
+        if (!same(now, after)) return same(now, before) ? 'already' : 'changed'
+        const at = skills.findIndex((s) => s.name === name)
+        // The name is a configured skill's by now.
+        if (at >= 0 && skills[at].origin?.kind !== 'learned') return 'changed'
+        if (before) await store.save(before)
+        else await store.remove(name)
+        if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
+        else if (before) skills.push(before)
+        return 'undone'
+      },
+    }
+  }
+
   const learned = (): Skill[] => skills.filter((s) => s.origin?.kind === 'learned')
 
   const reload = async (): Promise<Skill[]> => {
@@ -334,6 +367,7 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
+    toolUndoOf(options)?.record(wayBack(existing, skill))
     await store.save(skill)
     const at = skills.findIndex((s) => s.name === name)
     if (at >= 0) skills[at] = skill
@@ -349,9 +383,14 @@ export const createLearning = async (
     return { saved: true, name, update: Boolean(existing) }
   }
 
-  const forget: Learning['forget'] = async (rawName, emit) => {
+  const forget = async (
+    rawName: string,
+    emit?: (event: { type: 'skill.forgotten'; name: string }) => void,
+    undo?: ToolUndo,
+  ): Promise<boolean> => {
     const at = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
     if (at < 0) return false
+    undo?.record(wayBack(skills[at], undefined))
     await store.remove(rawName)
     skills.splice(at, 1)
     emit?.({ type: 'skill.forgotten', name: rawName })
@@ -393,7 +432,7 @@ export const createLearning = async (
       inputSchema: z.object({ name: z.string().describe('The name of your own skill') }),
       promptHint: '{ name: string }',
       execute: async ({ name }: { name: string }, options: unknown) => {
-        if (!(await forget(name, toolRunContextOf(options)?.emit))) {
+        if (!(await forget(name, toolRunContextOf(options)?.emit, toolUndoOf(options)))) {
           throw new Error(
             `there is no lesson of yours named "${name}" (yours: ${
               learned()
@@ -407,5 +446,10 @@ export const createLearning = async (
     }),
   }
 
-  return { tools, learned, forget, reload }
+  // A lesson is capped (`maxSkillChars`): room for two of them is room for the change.
+  for (const name of [SAVE_SKILL_TOOL, FORGET_SKILL_TOOL]) {
+    withUndo(tools[name], (_input, room) => room.fits(2 * maxChars))
+  }
+
+  return { tools, learned, forget: (name, emit) => forget(name, emit), reload }
 }

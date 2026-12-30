@@ -436,7 +436,26 @@ export type {
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
+  TaskUndoAnswer,
 } from './task-dispatcher.ts'
+// Undoing what a background task did.
+export { renderTaskUndo, TASK_UNDO_WORDS, taskUndoQuestion, withUndo } from './task-undo-shared.ts'
+export type {
+  TaskDispatcherUndo,
+  TaskUndoIrreversible,
+  TaskUndoItem,
+  TaskUndone,
+  TaskUndoOptions,
+  TaskUndoPlan,
+  TaskUndoReport,
+  TaskUndoRequest,
+  ToolUndo,
+  UndoableChange,
+  UndoCheck,
+  UndoOutcome,
+  UndoRoom,
+} from './task-undo-shared.ts'
+export { toolUndoOf } from './tool-wrap.ts'
 export { TASK_DISPATCHER_NOTE, TASK_DISPATCHER_PROMPT } from './prompts.ts'
 export {
   cleanPageContext,

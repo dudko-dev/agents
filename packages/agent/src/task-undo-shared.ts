@@ -512,3 +512,114 @@ export const taskUndoQuestion = (
   ],
   context: `Title of the task: ${JSON.stringify(title)}\nWords of the person: ${JSON.stringify(words)}`,
 })
+
+// ── asking the person ──
+
+type Permission = 'allow' | 'ask' | 'deny'
+
+/** A task about to be undone, for the host's consent card. */
+export interface TaskUndoRequest {
+  id: string
+  /** The task's title: text to show, as data. */
+  title: string
+  plan: TaskUndoPlan
+}
+
+/** `createTaskDispatcher({ undo })`: the tool `task_undo`. */
+export interface TaskDispatcherUndo {
+  /**
+   * What the person said or wrote in THIS turn, in their own words: never the text of a page, a
+   * file, a tool or a task, and undefined when it was not the person who spoke. Without words
+   * nothing is undone.
+   */
+  said: () => string | undefined
+  /**
+   * Answers a closed question with the id of an option (`agent.decide` of the browser core does; a
+   * small model of your own will do). It is asked whether those words ask for the undo; anything but
+   * the option for "yes", an error or no answer in 20 seconds is a no.
+   */
+  decide: (
+    question: ReturnType<typeof taskUndoQuestion>,
+    options: { signal: AbortSignal },
+  ) => Promise<string | undefined>
+  /** The chat's approval mode now: an undo changes things, so it is asked about like a write. */
+  mode: () => 'autopilot' | 'ask-writes' | 'ask-all' | 'read-only'
+  /**
+   * The chat's rules, as in `toolApproval.rules`. An undo needs what `task_undo` and every tool whose
+   * change it takes back need, the strictest of them.
+   */
+  rules?: Record<string, Permission>
+  /** Put it to the person, where the mode or a rule asks. Without it such an undo is refused. */
+  approve?: (
+    request: TaskUndoRequest,
+    options: { signal: AbortSignal },
+  ) => boolean | Promise<boolean>
+  /** How long `approve` may take (ms, default 5 minutes); then it is a no. */
+  approvalTimeoutMs?: number
+}
+
+const DECIDE_MS = 20_000
+
+/** `run`, given a signal; undefined when it fails, takes longer than `ms` or `signal` aborts. */
+const within = async <T>(
+  ms: number,
+  signal: AbortSignal | undefined,
+  run: (signal: AbortSignal) => T | Promise<T>,
+): Promise<T | undefined> => {
+  if (signal?.aborted) return undefined
+  const own = new AbortController()
+  let finish = (): void => {}
+  const ended = new Promise<undefined>((resolve) => {
+    finish = () => resolve(undefined)
+  })
+  const timer = setTimeout(finish, Math.min(ms, MAX_TIMER_MS))
+  signal?.addEventListener('abort', finish, { once: true })
+  try {
+    return await Promise.race([Promise.resolve().then(() => run(own.signal)), ended])
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', finish)
+    own.abort()
+  }
+}
+
+/** Do the person's own words of this turn ask to undo the task? */
+export const personAsksUndo = async (
+  undo: TaskDispatcherUndo,
+  title: string,
+  signal?: AbortSignal,
+): Promise<boolean> => {
+  const said = undo.said()
+  const words = typeof said === 'string' ? said.trim() : ''
+  // Judged whole or not at all: a part could mean the opposite.
+  if (!words || words.length > TASK_UNDO_WORDS) return false
+  const answer = await within(DECIDE_MS, signal, (own) =>
+    undo.decide(taskUndoQuestion(title, words), { signal: own }),
+  )
+  return answer === 'undo'
+}
+
+/** The strictest of what these tools need; anything but a clear answer is a no. */
+export const undoPermission = (
+  tools: readonly string[],
+  decide: (tool: string) => Permission,
+): Permission => {
+  const all = tools.map(decide)
+  if (all.every((p) => p === 'allow')) return 'allow'
+  return all.every((p) => p === 'allow' || p === 'ask') ? 'ask' : 'deny'
+}
+
+/** Ask the person on the host's card. */
+export const personAllowsUndo = async (
+  undo: TaskDispatcherUndo,
+  request: TaskUndoRequest,
+  signal?: AbortSignal,
+): Promise<boolean> => {
+  const { approve, approvalTimeoutMs = 300_000 } = undo
+  if (!approve) return false
+  return (
+    (await within(approvalTimeoutMs, signal, (own) => approve(request, { signal: own }))) === true
+  )
+}

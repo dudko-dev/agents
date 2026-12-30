@@ -261,6 +261,7 @@ export const proposeGraphEdit = async (
       ...(ctx.approval as NonNullable<IAgentInternalContext['approval']>),
       gate: async () => {
         gated = true
+        return {}
       },
     },
   }

@@ -233,6 +233,8 @@ export interface IApprovalGateOptions {
   toolCallId?: string
   // The tool's approval summary (withApprovalSummary).
   summarize?: ApprovalSummarizer
+  // Can the call be undone? Asked only when a person is.
+  canUndo?: () => boolean | Promise<boolean>
 }
 
 // The MCP skills the run of this call acts on - its own and those of every run above it (a
@@ -255,8 +257,9 @@ export interface IApprovalController {
   setMode: (mode: ToolApprovalMode) => void
   // Tools approved with remember: true (agent-instance lifetime).
   remembered: Set<string>
-  // Resolves when the call may run; throws ToolDeniedError otherwise.
-  gate: (name: string, input: unknown, opts: IApprovalGateOptions) => Promise<void>
+  // Resolves when the call may run; throws ToolDeniedError otherwise. `undoable`: the person was
+  // told that it can be undone.
+  gate: (name: string, input: unknown, opts: IApprovalGateOptions) => Promise<{ undoable?: true }>
   // What a person allowed of MCP servers' skills for the agent's life (shared by its helpers).
   mcpSkillGrants: McpSkillGrants
   // Ask the person whether an MCP server's skill may enter the model's context (the same
@@ -396,7 +399,11 @@ export const createApprovalController = (
   const timeoutMs = resolveApprovalTimeout(config?.timeoutMs)
   const remembered = new Set<string>()
 
-  const gate = async (name: string, input: unknown, opts: IApprovalGateOptions): Promise<void> => {
+  const gate = async (
+    name: string,
+    input: unknown,
+    opts: IApprovalGateOptions,
+  ): Promise<{ undoable?: true }> => {
     const store = runContext.getStore()
     const mcpSkills = opts.codeExecution && !opts.builtIn ? mcpSkillsActing(store?.state) : []
     const decision = decideToolPermission({
@@ -410,7 +417,7 @@ export const createApprovalController = (
       ...(mcpSkills.length ? { mcpSkills } : {}),
     })
     if (decision.permission === 'allow') {
-      return
+      return {}
     }
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
     // persistence.journal: a question has a stable id (its place in the run) and may be on
@@ -443,7 +450,7 @@ export const createApprovalController = (
           : 'no approval handler configured',
         true,
       )
-      return
+      return {}
     }
     const shown = deps.sanitize ? await deps.sanitize(name, input) : input
     const step = store?.currentStep
@@ -463,6 +470,12 @@ export const createApprovalController = (
         summary = undefined
       }
     }
+    let undoable = false
+    try {
+      undoable = (await opts.canUndo?.()) === true
+    } catch {
+      // Not known: it cannot be.
+    }
     emit({
       type: 'tool.approval-requested',
       id,
@@ -474,6 +487,7 @@ export const createApprovalController = (
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
       ...(summary ? { summary } : {}),
+      ...(undoable ? { undoable: true as const } : {}),
     })
     const request: IToolApprovalRequest = {
       id,
@@ -487,6 +501,7 @@ export const createApprovalController = (
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
+      ...(undoable ? { undoable: true as const } : {}),
     }
     // The run parks at the end of the tool round with this question (journal.ts).
     const park = async (question: IJournalQuestion): Promise<never> => {
@@ -540,7 +555,7 @@ export const createApprovalController = (
           throw err
         }
         deny(`approval handler failed: ${(err as Error)?.message ?? String(err)}`, true)
-        return
+        return {}
       } finally {
         resume?.()
       }
@@ -548,7 +563,7 @@ export const createApprovalController = (
         // Parking needs the journal and a tool call to come back to: elsewhere it is a denial.
         if (!q) {
           deny(`cannot park: ${refusal}`, true)
-          return
+          return {}
         }
         return park(q)
       }
@@ -574,6 +589,7 @@ export const createApprovalController = (
     if (!d.approved) {
       throw new ToolDeniedError(d.reason)
     }
+    return undoable ? { undoable: true } : {}
   }
 
   const mcpSkillGrants = createMcpSkillGrants()

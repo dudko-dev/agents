@@ -311,6 +311,10 @@ export interface IToolApprovalRequest {
   // The tool's own summary of the call (withApprovalSummary): plain text for the consent card, in
   // place of the raw input. Cleaned of control characters, capped.
   summary?: string
+  // Set when the call can be undone: the run is a task of a board with `undo`, the tool says so
+  // (`withUndo`) and there is room for what it takes. Absent: take it as one that cannot be. If it
+  // no longer can be once you allowed it, the call fails with nothing done.
+  undoable?: true
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -1113,6 +1117,8 @@ type AgentEventBody =
       rule?: string
       // See IToolApprovalRequest.summary: the tool's own words about the call, for the card.
       summary?: string
+      // See IToolApprovalRequest.undoable: the call can be undone.
+      undoable?: true
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

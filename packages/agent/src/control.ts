@@ -1,4 +1,5 @@
 import { copyPageContext, type PageContext } from './page-context-shared.ts'
+import type { TaskUndoJournal } from './task-undo-shared.ts'
 import type { AgentEvent } from './types.ts'
 
 /**
@@ -99,6 +100,8 @@ export interface RunControlPort {
    * and what the graph editor is asked about (they leave the queue once its decision is on record).
    */
   peek(): readonly QueuedMessage[]
+  /** The journal of the task the run is (a task board's with `undo`): its helpers write to it too. */
+  undo?: TaskUndoJournal
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
 }

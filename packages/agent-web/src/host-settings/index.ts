@@ -12,6 +12,7 @@
  * and never from the model's words. Helpers, subagents and WebMCP do not get these tools. See
  * docs/host-settings.md for the threat model.
  */
+import type { UndoOutcome } from '../agent/task-undo-shared.js'
 import { jsonSchema } from 'ai'
 import { findSecret } from '../learning.js'
 import { cleanApprovalSummary, markReadOnly } from '../tools/approval.js'
@@ -160,7 +161,10 @@ export interface HostSettings {
   /** The change a tool call made, from its name and result; undefined for anything else. */
   changeOf(toolName: string, output: unknown): HostChange | undefined
   changeState(change: HostChange): Promise<HostChangeState>
-  /** The person's own "Undo": never a tool. */
+  /**
+   * The person's own "Undo" under the answer, and what an undo of a whole task uses
+   * (`TaskBoard.undo`). Never a tool of the agent that made the change.
+   */
   undo(change: HostChange): Promise<'undone' | 'changed' | 'unavailable' | 'refused'>
 }
 
@@ -442,6 +446,25 @@ export const createHostSettings = (
     tools[GET_APP_SETTINGS] = markMainRunOnly(look)
   }
 
+  /** The change a call made, for the undo journal of the task it belongs to. */
+  const wayBack = (output: unknown) => {
+    const change = output as HostChange | { changed: false; status?: string }
+    // An action that was begun and not finished may have done something.
+    if (!change.changed)
+      return change.status ? { kind: 'action' as const, name: 'action' } : undefined
+    const { kind, label } = change
+    if (!change.undoable) return { kind, name: label }
+    return {
+      kind,
+      name: label,
+      undo: async (): Promise<UndoOutcome> => {
+        if ((await changeState(change)) === 'undone') return 'already'
+        const how = await undo(change)
+        return how === 'refused' ? 'unavailable' : how
+      },
+    }
+  }
+
   const prepareSetting = async (raw: unknown): Promise<ConsentPrepared> => {
     const { setting, value: asked } = (raw ?? {}) as { setting?: unknown; value?: unknown }
     const s = settingOf(setting)
@@ -492,6 +515,8 @@ export const createHostSettings = (
         }
         return change
       },
+      undoable: true,
+      undoOf: wayBack,
     }
   }
 
@@ -597,6 +622,8 @@ export const createHostSettings = (
               }
               return change
             },
+            undoable: action.undo !== undefined,
+            undoOf: wayBack,
           }
         },
       },
@@ -630,6 +657,23 @@ export const createHostSettings = (
     return Object.is(current, change.from.value) ? 'undone' : 'changed'
   }
 
+  const undo: HostSettings['undo'] = async (change) => {
+    const state = await changeState(change)
+    if (state !== 'applied') return state
+    if (change.kind === 'action') {
+      const action = actionOf(change.id)
+      if (!action?.undo) return 'unavailable'
+      await action.undo.run(change.input)
+      return 'undone'
+    }
+    const s = settingOf(change.id)!
+    // The result came from a transcript: the value to restore is checked as any other.
+    const back = await valueFor(s, change.from.value)
+    if ('problem' in back || (await checked(s, back.value))) return 'refused'
+    await write(s, back.value)
+    return 'undone'
+  }
+
   return {
     tools,
     entries: [
@@ -648,21 +692,6 @@ export const createHostSettings = (
     ],
     changeOf,
     changeState,
-    undo: async (change) => {
-      const state = await changeState(change)
-      if (state !== 'applied') return state
-      if (change.kind === 'action') {
-        const action = actionOf(change.id)
-        if (!action?.undo) return 'unavailable'
-        await action.undo.run(change.input)
-        return 'undone'
-      }
-      const s = settingOf(change.id)!
-      // The result came from a transcript: the value to restore is checked as any other.
-      const back = await valueFor(s, change.from.value)
-      if ('problem' in back || (await checked(s, back.value))) return 'refused'
-      await write(s, back.value)
-      return 'undone'
-    },
+    undo,
   }
 }

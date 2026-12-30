@@ -1,5 +1,7 @@
 import type { ToolSet } from 'ai'
+import type { ToolUndo } from '../agent/task-undo-shared.js'
 import { fileToolBindingOf } from '../files/tools.js'
+import { changeFile, inFileTurn } from '../files/undo.js'
 import {
   isTextMime,
   normalizePath,
@@ -33,7 +35,11 @@ export interface SandboxFiles {
 }
 
 /** The agent's consent gate, as a tool reaches it (`ToolRunContext.approve`). */
-export type SandboxApprove = (toolName: string, input: unknown, readOnly: boolean) => Promise<void>
+export type SandboxApprove = (
+  toolName: string,
+  input: unknown,
+  readOnly: boolean,
+) => Promise<{ undoable?: true } | void>
 
 /** Find the file tools among the mounted tools (the first file system that can be read wins). */
 export const sandboxFilesOf = (tools: ToolSet): SandboxFiles | undefined => {
@@ -88,6 +94,8 @@ export const createFileHost =
     approve: SandboxApprove | undefined,
     /** Told about every file the guest wrote, after the write succeeded (the run's `file.written`). */
     onWrite?: (file: VirtualFileInfo) => void,
+    /** Told of every write before it is made (a task's undo journal). */
+    undo?: ToolUndo,
   ): SandboxHostCall =>
   async (op, args) => {
     switch (op) {
@@ -109,8 +117,12 @@ export const createFileHost =
             `fs.writeFile: ${content.length} characters; the sandbox writes at most ${SANDBOX_MAX_FILE_CHARS}`,
           )
         }
-        await approve?.(files.write, { path, content }, false)
-        const info = await files.vfs.write(path, content)
+        const allowed = await approve?.(files.write, { path, content }, false)
+        const info = await inFileTurn(files.vfs, path, () =>
+          changeFile(files.vfs, path, content, undo, allowed?.undoable, () =>
+            files.vfs.write(path, content),
+          ),
+        )
         onWrite?.(info)
         return undefined
       }

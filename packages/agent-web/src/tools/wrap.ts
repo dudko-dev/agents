@@ -1,6 +1,7 @@
 import { asSchema, type Tool, type ToolSet } from 'ai'
 import type { IPlanStep, IUsage } from '../agent/loop-types.js'
 import type { RunControlPort } from '../agent/control.js'
+import { type ToolUndo, undoCheckOf, UndoNotKeptError } from '../agent/task-undo-shared.js'
 import type { AgentEvent, UsagePhase } from '../events.js'
 import type { ModelRunContext } from '../model-run.js'
 import { ToolBudgetError } from '../limits.js'
@@ -64,7 +65,7 @@ export interface ToolRunContext {
     input: unknown,
     readOnly: boolean,
     summarize?: ApprovalSummarizer,
-  ) => Promise<void>
+  ) => Promise<{ undoable?: true } | void>
   /** The run's control, when the host passed one: subagents register here so they can be listed and stopped. */
   control?: RunControlPort
   /** The run's id (for provenance). */
@@ -145,11 +146,20 @@ export interface ToolRunContext {
    * the picture it made here for the executor to show its model once. Absent when off.
    */
   pictures?: IGeneratedPictures
+  /**
+   * What a tool marked with `withUndo` tells of its changes, before it makes them. Only in a call
+   * that may change something, of a run that is a task of a board with `undo`.
+   */
+  undo?: ToolUndo
 }
 
 /** Read the run context the agent passes to a tool's execute (undefined outside a run). */
 export const toolRunContextOf = (options: unknown): ToolRunContext | undefined =>
   (options as { agentRun?: ToolRunContext } | undefined)?.agentRun
+
+/** Where a tool marked with `withUndo` records its changes; undefined when nothing is kept. */
+export const toolUndoOf = (options: unknown): ToolUndo | undefined =>
+  toolRunContextOf(options)?.undo
 
 const truncated = (s: string, max: number): string =>
   s.length > max ? `${s.slice(0, max)}… [truncated ${s.length - max} chars]` : s
@@ -277,7 +287,8 @@ const consented =
       change: ToolChangeView | undefined,
       signal: AbortSignal | undefined,
       toolCallId: string | undefined,
-    ) => Promise<void>,
+      undoable: boolean,
+    ) => Promise<{ undoable?: true }>,
     refusals: Refusals,
   ) =>
   async (input: unknown, options: unknown): Promise<unknown> => {
@@ -298,9 +309,11 @@ const consented =
     const writes = o.stepWrites?.()
     const earlier = replayedWrite(writes, name, input)
     if (earlier) return replayOutput(earlier.output)
-    const refused = async (change?: ToolChangeView): Promise<unknown> => {
+    // Whether the person was told that the change can be undone.
+    let told = false
+    const refused = async (change?: ToolChangeView, undoable = false): Promise<unknown> => {
       try {
-        await gate(input, change, abortSignal, toolCallId)
+        told = (await gate(input, change, abortSignal, toolCallId, undoable)).undoable === true
         return undefined
       } catch (err) {
         if (!(err instanceof ToolDeniedError) || (abortSignal ?? o.signal)?.aborted) throw err
@@ -318,7 +331,7 @@ const consented =
     refusals.asked.add(prepared.key)
     let allowed = false
     try {
-      const answer = await refused(prepared.change)
+      const answer = await refused(prepared.change, prepared.undoable)
       if (answer !== undefined) {
         refusals.count += 1
         return answer
@@ -330,13 +343,20 @@ const consented =
     }
     // Stopped while the person decided: nothing is applied.
     ;(abortSignal ?? o.signal)?.throwIfAborted()
+    const journal = o.control?.undo
+    if (told && !journal?.fits(0)) throw new UndoNotKeptError()
     o.countCall()
+    const kept = journal?.begin(name, false)
     const settle = writes ? beginWrite(writes, name, input) : undefined
     try {
       const output = await prepared.apply()
       settle?.({ output })
+      const made = prepared.undoOf?.(output)
+      if (made?.undo) kept?.record({ ...made, undo: made.undo, size: 0 })
+      kept?.end(prepared.undoOf && !(made && !made.undo) ? 'nothing' : 'done')
       return output
     } catch (err) {
+      kept?.end('failed')
       settle?.(undefined)
       throw err
     }
@@ -404,6 +424,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(req.summary ? { summary: req.summary } : {}),
         ...(req.change ? { change: req.change } : {}),
         ...(req.site ? { site: req.site } : {}),
+        ...(req.undoable ? { undoable: true as const } : {}),
       }),
     resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
     ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -463,9 +484,14 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     codeExecution?: boolean,
     toolCallId?: string,
     summarize?: ApprovalSummarizer,
-    every?: { change?: ToolChangeView },
-  ) =>
-    gateToolCall(
+    every?: { change?: ToolChangeView; undoable: boolean },
+  ) => {
+    const journal = readOnly ? undefined : o.control?.undo
+    const check = journal && undoCheckOf(tools[toolName])
+    const canUndo =
+      journal &&
+      (every ? () => every.undoable && journal.fits(0) : check && (() => check(input, journal)))
+    return gateToolCall(
       o.approval,
       {
         toolName,
@@ -478,10 +504,12 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(summarize ? { summarize } : {}),
         ...(every ? { everyTime: true } : {}),
         ...(every?.change ? { change: every.change } : {}),
+        ...(canUndo ? { canUndo } : {}),
       },
       approvalEvents,
       signal ?? o.signal,
     )
+  }
   for (const [name, t] of Object.entries(tools)) {
     const execute = (t as { execute?: (input: unknown, options: unknown) => unknown }).execute
     const builtin = o.builtins.has(name)
@@ -498,15 +526,17 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         name,
         readOnly,
         consent,
-        (input, change, signal, toolCallId) =>
+        (input, change, signal, toolCallId, undoable) =>
           gate(name, input, readOnly, signal, undefined, toolCallId, undefined, {
             ...(change ? { change } : {}),
+            undoable,
           }),
         refusals,
       )
     } else if (typeof execute === 'function') {
       // `site`: what `approveSite` found - the verdict for `execute`, and whether the gate is
       // still to be passed.
+      const journal = readOnly ? undefined : o.control?.undo
       const gated = (
         input: unknown,
         options: unknown,
@@ -517,8 +547,9 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         // Before the consent gate and the budget: a call that is not made costs neither.
         const earlier = replayedWrite(writes, name, input)
         if (earlier) return replayOutput(earlier.output)
-        const call = (): unknown => {
+        const call = (told?: boolean): unknown => {
           if (!builtin) o.countCall()
+          const kept = journal?.begin(name, undoCheckOf(t) !== undefined, told)
           const agentRun: ToolRunContext = {
             emit: o.emit,
             step: o.step(),
@@ -544,21 +575,31 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
+            ...(kept ? { undo: kept } : {}),
           }
-          return execute.call(t, input, {
-            ...(options as object),
-            agentRun,
-            ...(site?.verdict ? { egressSite: site.verdict } : {}),
-          })
+          const execution = (): unknown =>
+            execute.call(t, input, {
+              ...(options as object),
+              agentRun,
+              ...(site?.verdict ? { egressSite: site.verdict } : {}),
+            })
+          if (!kept) return execution()
+          const failed = (): void => kept.end('failed')
+          try {
+            return recording(execution(), () => kept.end('done'), failed)
+          } catch (err) {
+            failed()
+            throw err
+          }
         }
-        const run = (): unknown => {
-          if (!writes) return call()
+        const run = (told?: boolean): unknown => {
+          if (!writes) return call(told)
           const signal = (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal
           const settle = beginWrite(writes, name, input)
           // A call the step was stopped under has an unknown outcome.
           const failed = (): void => settle(undefined, signal?.aborted)
           try {
-            return recording(call(), (value) => settle({ output: value }), failed)
+            return recording(call(told), (value) => settle({ output: value }), failed)
           } catch (err) {
             failed()
             throw err
@@ -582,7 +623,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           codeExecution,
           (options as { toolCallId?: string } | undefined)?.toolCallId,
           approvalSummaryOf(t),
-        ).then(run)
+        ).then(({ undoable }) => run(undoable))
       }
       const consentOfSite = builtin ? undefined : siteConsentOf(t)
       wrapped.execute = consentOfSite

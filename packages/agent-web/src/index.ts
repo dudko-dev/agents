@@ -53,7 +53,31 @@ export type {
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
+  TaskUndoAnswer,
 } from './agent/task-dispatcher.js'
+// Undoing what a background task did.
+export {
+  renderTaskUndo,
+  TASK_UNDO_WORDS,
+  taskUndoQuestion,
+  withUndo,
+} from './agent/task-undo-shared.js'
+export type {
+  TaskDispatcherUndo,
+  TaskUndoIrreversible,
+  TaskUndoItem,
+  TaskUndone,
+  TaskUndoOptions,
+  TaskUndoPlan,
+  TaskUndoReport,
+  TaskUndoRequest,
+  ToolUndo,
+  UndoableChange,
+  UndoCheck,
+  UndoOutcome,
+  UndoRoom,
+} from './agent/task-undo-shared.js'
+export { toolUndoOf } from './tools/wrap.js'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,

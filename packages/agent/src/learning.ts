@@ -1,3 +1,5 @@
+import { type ToolUndo, type UndoableChange, withUndo } from './task-undo-shared.ts'
+import { toolUndoOf } from './tool-wrap.ts'
 import { tool, type ToolSet } from 'ai'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -192,13 +194,14 @@ export const createLearning = async (
   const maxSkills = Math.max(1, cfg.maxSkills ?? DEFAULT_MAX_LEARNED_SKILLS)
   const maxChars = Math.max(MIN_INSTRUCTIONS_CHARS, cfg.maxSkillChars ?? DEFAULT_MAX_SKILL_CHARS)
 
+  // A stored lesson as the agent holds it (one without a record of its origin is a lesson).
+  const lessonOf = (stored: ISkill): ISkill =>
+    defineSkill({ ...stored, origin: stored.origin ?? { kind: 'learned', at: 0, revision: 1 } })
+
   // What an earlier session wrote. The operator's own skills win a name clash.
   for (const stored of await store.list()) {
     try {
-      const skill = defineSkill({
-        ...stored,
-        origin: stored.origin ?? { kind: 'learned', at: 0, revision: 1 },
-      })
+      const skill = lessonOf(stored)
       if (skills.some((s) => s.name === skill.name)) {
         warn(
           `[learning] a stored lesson named "${skill.name}" clashes with a configured skill; skipped`,
@@ -211,10 +214,43 @@ export const createLearning = async (
     }
   }
 
+  /** The way back of a lesson about to be written (`after`) or forgotten. */
+  const wayBack = (before: ISkill | undefined, after: ISkill | undefined): UndoableChange => {
+    const same = (a: ISkill | undefined, b: ISkill | undefined): boolean =>
+      a === b ||
+      (a !== undefined &&
+        b !== undefined &&
+        a.description === b.description &&
+        a.content.trim() === b.content.trim() &&
+        a.origin?.at === b.origin?.at &&
+        a.origin?.revision === b.origin?.revision &&
+        a.origin?.runId === b.origin?.runId)
+    const { name, content } = (after ?? before) as ISkill
+    return {
+      kind: 'lesson',
+      name,
+      size: content.length + (after && before ? before.content.length : 0),
+      undo: async () => {
+        const stored = (await store.list()).find((s) => s.name === name)
+        const now = stored && lessonOf(stored)
+        if (!same(now, after)) return same(now, before) ? 'already' : 'changed'
+        const at = skills.findIndex((s) => s.name === name)
+        // The name is a configured skill's by now.
+        if (at >= 0 && skills[at].origin?.kind !== 'learned') return 'changed'
+        if (before) await store.save(before)
+        else await store.remove(name)
+        if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
+        else if (before) skills.push(before)
+        return 'undone'
+      },
+    }
+  }
+
   const learned = (): ISkill[] => skills.filter((s) => s.origin?.kind === 'learned')
 
   const save = async (
     input: ISaveSkillInput,
+    undo?: ToolUndo,
   ): Promise<{ saved: true; name: string; update: boolean }> => {
     const name = normalizeSkillName(input.name)
     if (!name) {
@@ -274,6 +310,7 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
+    undo?.record(wayBack(existing, skill))
     await store.save(skill)
     const at = skills.findIndex((s) => s.name === name)
     if (at >= 0) {
@@ -292,12 +329,14 @@ export const createLearning = async (
     return { saved: true, name, update: Boolean(existing) }
   }
 
-  const forget = async (rawName: string): Promise<boolean> => {
+  const forget = async (rawName: string, undo?: ToolUndo): Promise<boolean> => {
     const find = (): number =>
       skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
-    if (find() < 0) {
+    const found = find()
+    if (found < 0) {
       return false
     }
+    undo?.record(wayBack(skills[found], undefined))
     await store.remove(rawName)
     // Looked up again: the list may have changed while the store worked.
     const at = find()
@@ -334,14 +373,14 @@ export const createLearning = async (
           .optional()
           .describe('Where the solution came from (URLs, doc names), if you looked it up'),
       }),
-      execute: async (input) => save(input),
+      execute: async (input, options) => save(input, toolUndoOf(options)),
     }),
     [FORGET_SKILL_TOOL]: tool({
       description:
         'Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the operator configured cannot be deleted.',
       inputSchema: z.object({ name: z.string().describe('The name of your own skill') }),
-      execute: async ({ name }) => {
-        if (!(await forget(name))) {
+      execute: async ({ name }, options) => {
+        if (!(await forget(name, toolUndoOf(options)))) {
           throw new Error(
             `there is no lesson of yours named "${name}" (yours: ${
               learned()
@@ -355,5 +394,10 @@ export const createLearning = async (
     }),
   }
 
-  return { tools, learned, forget }
+  // A lesson is capped (`maxSkillChars`): room for two of them is room for the change.
+  for (const name of [SAVE_SKILL_TOOL, FORGET_SKILL_TOOL]) {
+    withUndo(tools[name], (_input, room) => room.fits(2 * maxChars))
+  }
+
+  return { tools, learned, forget: (name) => forget(name) }
 }

@@ -1,9 +1,11 @@
 /**
  * The marks of the app's own tools (`createHostSettings`). One that changes the app is asked every
  * time, whatever the mode, a rule or an "always allow" says (`decideToolPermission`); none of them
- * goes to a helper, a subagent or a page. A module of its own with no imports: the entries that
+ * goes to a helper, a subagent or a page. A module of its own, importing types only: the entries that
  * only need to leave such tools out do not pull in the agent.
  */
+
+import type { UndoOutcome } from '../agent/task-undo-shared.js'
 
 /** One value of a setting on a consent card: as stored, and in the person's words. */
 export interface ToolChangeValue {
@@ -52,6 +54,16 @@ export type ConsentPrepared =
       key: string
       /** Once a person allowed it. Returns the call's result. */
       apply: () => unknown
+      /** The change can be undone (where the run's task keeps an undo journal). */
+      undoable?: boolean
+      /**
+       * What was changed and the way back, from the result of `apply`. Without `undo` it cannot be
+       * undone; undefined: nothing was changed.
+       */
+      undoOf?: (
+        output: unknown,
+      ) =>
+        { kind: 'setting' | 'action'; name: string; undo?: () => Promise<UndoOutcome> } | undefined
     }
 
 /** Mark a tool as the main run's alone: see {@link withoutMainRunTools}. Returns it. */
