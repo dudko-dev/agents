@@ -39,9 +39,13 @@ Future<FakeController> pumpBoth(
   AgentMotion motion = AgentMotion.auto,
   bool coarse = false,
   Map<String, String> tokens = const {},
+  FakeViewPadding notch = FakeViewPadding.zero,
+  Widget? headerEnd,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = notch;
+  tester.view.viewPadding = notch;
   addTearDown(tester.view.reset);
   final controller = FakeController();
   addTearDown(controller.dispose);
@@ -60,21 +64,24 @@ Future<FakeController> pumpBoth(
       home: Scaffold(
         body: Directionality(
           textDirection: direction,
-          child: AgentChat(
-            controller: controller,
-            history: store,
-            files: vfs,
-            defaultHistoryOpen: true,
-            defaultFilesOpen: true,
-            resizableHistory: resizableHistory,
-            resizableFiles: resizableFiles,
-            historyWidth: history,
-            filesWidth: files,
-            onHistoryWidthChange: onHistory,
-            onFilesWidthChange: onFiles,
-            motion: motion,
-            coarsePointer: coarse,
-            tokens: tokens,
+          child: SafeArea(
+            child: AgentChat(
+              controller: controller,
+              history: store,
+              files: vfs,
+              defaultHistoryOpen: true,
+              defaultFilesOpen: true,
+              resizableHistory: resizableHistory,
+              resizableFiles: resizableFiles,
+              historyWidth: history,
+              filesWidth: files,
+              onHistoryWidthChange: onHistory,
+              onFilesWidthChange: onFiles,
+              motion: motion,
+              coarsePointer: coarse,
+              tokens: tokens,
+              headerEnd: headerEnd,
+            ),
           ),
         ),
       ),
@@ -290,6 +297,33 @@ void main() {
     expect(historyWidth(tester), 200);
     expect(filesWidth(tester), 240);
     expect(column(tester), 318);
+    expect(tester.takeException(), isNull);
+  });
+
+  // A phone on its side, its notch kept clear of by the app around the chat (a `SafeArea`): the
+  // column between the panels keeps clear of nothing twice, and its header holds its buttons.
+  testWidgets('both panels on a phone on its side with a notch: the header holds its buttons', (
+    tester,
+  ) async {
+    const gear = SizedBox(key: ValueKey('gear'), width: 44, height: 44);
+    await pumpBoth(
+      tester,
+      size: const Size(932, 430),
+      coarse: true,
+      notch: const FakeViewPadding(left: 59, right: 59, bottom: 21),
+      headerEnd: gear,
+    );
+    final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+    final history = tester.getRect(find.byType(ChatHistoryList));
+    final files = tester.getRect(find.byType(FilesPanel));
+    expect(history.left, 59);
+    expect(files.right, 932 - 59);
+    // The header has the whole column between the panels.
+    expect(header.left - history.right, lessThanOrEqualTo(24));
+    expect(files.left - header.right, lessThanOrEqualTo(24));
+    final end = tester.getRect(find.byKey(const ValueKey('gear')));
+    expect(end.width, 44);
+    expect(end.right, lessThanOrEqualTo(header.right + 0.5));
     expect(tester.takeException(), isNull);
   });
 
