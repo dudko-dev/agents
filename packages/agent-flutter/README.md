@@ -569,6 +569,87 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
   the buttons alone.
 
+### Voice session
+
+`package:dudko_agent_flutter/voice_session.dart` is the logic of a hands-free conversation: the
+person speaks, the agent answers aloud, the person may speak over it, and it listens again. It is
+the web package's [voice session](https://agent.dudko.dev/docs/ui/#voice-session) in Dart: the same
+states, events, times and decisions. It draws nothing, and the chat does not use it by itself.
+
+```dart
+import 'package:dudko_agent_flutter/voice_session.dart';
+
+final voice = VoiceSession(
+  transport: GeminiLiveTransport(
+    credentials: () async => GeminiLiveCredential.apiKey(await readKey()),
+    lang: 'en-US',
+    createAudio: MyAudio.new, // your microphone and loudspeaker (below)
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: const [
+      GeminiLiveFunction(
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: {
+          'type': 'OBJECT',
+          'properties': {
+            'title': {'type': 'STRING'},
+          },
+        },
+      ),
+    ],
+  ),
+  onEvent: (event) {
+    switch (event) {
+      case VoiceUserSaid(:final text):
+        addToChat('user', text);
+      case VoiceAgentSaid(:final turn):
+        addToChat('assistant', turn.spoken);
+      case VoiceFunctionCall(:final id):
+        unawaited(runTask(event).then((result) => voice.sendFunctionResult(id, result)));
+      case VoiceClosing():
+        event.say('It has been quiet, so I will stop listening.');
+      default:
+    }
+  },
+);
+
+// Call it in the tap: the system asks for the microphone.
+await voice.start();
+```
+
+`VoiceSession` is a `ValueListenable`: draw it with a `ValueListenableBuilder`.
+
+- **It never listens by itself.** Only `start()` opens the microphone, and `value.microphone`
+  (`off`, `opening`, `on`) says so at every moment: show an indicator for anything but `off`.
+  `stop()` lets go of it at once. Nothing it hears is stored.
+- **It closes itself** after three minutes of silence (`silenceTimeoutMs`) and after thirty minutes
+  whatever happens (`maxDurationMs`); 0 means never. Silence counts only while nobody speaks, the
+  agent neither thinks nor speaks, no approval is asked and nothing works: tell it with
+  `setWorking(true)` while a task runs.
+- **The microphone and the loudspeaker are yours.** This package links no recording plugin and no
+  player. Extend `GeminiLiveAudio`: `open` hands on 16-bit PCM at 16 kHz, with echo cancellation
+  (without it the agent hears itself and stops), `play` takes 24 kHz, `playedMs` says how much was
+  heard, `silence` stops the sound at once, `close` lets everything go. `decode` is needed only
+  with `synthesize`, your own text-to-speech for `say` and for questions.
+- **Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+  device to Google under Google's terms for that key: tell the person. The key is asked for with
+  each connection, is not stored, and is in no event or error. Never ship your own key in an app:
+  give the person's, or a short-lived token from your server (`GeminiLiveCredential.token`).
+- **Approvals by voice.** `requestApproval` asks aloud and completes with a decision; give
+  `approvals: VoiceApprovalOptions(read: ...)`, your call to a model that reads the reply. A "yes"
+  counts only from the owner's voice, begun after the whole question was said. Silence, an unclear
+  reply and a question not said to its end are a "no". `strict` asks for a two-digit code as well,
+  or takes only the button (`answerApproval`). What a spoken approval cannot prevent is in
+  [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
+  that matters asks for its own approval on every call.
+
+`Endpointer` (when a turn ends) and `SentenceSegmenter` (a streamed answer cut into sentences) work
+on their own too. For another way to hear and speak, implement `VoiceTransport`. The web package's
+chained transport (speech-to-text, a model and text-to-speech as separate calls) is not here yet.
+
+It is tested against a simulated server. It has not been tried with a real microphone, on a device
+or against Google's servers.
+
 ### Search in the panels
 
 The saved chats' panel has a **Search chats** field and the files' panel a **Search files** one.
