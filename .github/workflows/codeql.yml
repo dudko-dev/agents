@@ -10,6 +10,8 @@ name: CodeQL
 on:
   pull_request:
     branches: [main]
+    # Not on a draft (below): it is analyzed when it is ready for review.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   schedule:
@@ -28,6 +30,7 @@ jobs:
   # runners are scarce. On main and on the schedule, all of them.
   scope:
     name: Languages to analyze
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
