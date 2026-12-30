@@ -111,6 +111,19 @@ test('guard: the same by the live model; what a task has is not started again', 
   end(c, h)
 })
 
+test('guard: two parts of one answer in words that were not said: both are asked for again', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('write notes and look prices up')
+  const [one, two] = await Promise.all(
+    ['Eve', 'Bob'].map((name) =>
+      h.call(name, 'task_start', { title: name, instructions: `a letter for ${name}` }),
+    ),
+  )
+  assert.deepEqual([one.error, two.error], ['not-their-words', 'not-their-words'])
+  end(c, h)
+})
+
 test('a start that is refused gives the words back', async () => {
   const c = await taskChat()
   const h = await liveTasks(c)
@@ -816,7 +829,7 @@ test('guard: a turn that only started tasks is told by the app, a question back 
       (info) =>
         info.results.length
           ? { text: reply }
-          : { toolCalls: [start('An email that is sent', 'mail Eve')] },
+          : { toolCalls: [start('An email that is sent', 'Aster, mail Eve')] },
       { over: { assistantName: 'Aster', autopilot: false } },
     )
     await h.say('Aster, mail Eve!')
@@ -883,7 +896,7 @@ test('a model that is late answers after all', async () => {
 })
 
 test('guard: a model that does not answer is given up, and the request is kept for a minute', async () => {
-  const slow = async () => {
+  const slow = async (button = false) => {
     const all = await chain(oneTask, {
       judge: (words) => (/Mary/.test(words) ? 'not' : 'addressed'),
     })
@@ -891,12 +904,18 @@ test('guard: a model that does not answer is given up, and the request is kept f
     await all.h.say('look prices up')
     await all.wait(40 - 3)
     assert.deepEqual(all.h.spoken, ['I am still thinking.'])
+    all.h.audio.state.manual = button
     await all.wait(5)
     assert.match(spoken(all.h), /That took me too long\. I have kept what you asked for/)
+    if (button) all.h.voice.interrupt()
+    all.h.audio.state.manual = false
     all.gate.open()
     await all.wait(10)
     assert.deepEqual([all.gate.calls, all.c.ran], [1, []], 'not begun again by itself')
-    assert.match(all.c.said().join('\n'), /^user: look prices up\nassistant: That took/)
+    assert.match(
+      all.c.said().join('\n'),
+      button ? /^user: look prices up$/ : /^user: look prices up\nassistant: That took/,
+    )
     return all
   }
   const again = await slow()
@@ -908,8 +927,8 @@ test('guard: a model that does not answer is given up, and the request is kept f
   assert.match(again.c.goals()[0], /GOAL: look prices up go on(\n|$)/)
   assert.equal(again.c.said().filter((m) => /user: .*prices/.test(m)).length, 1, 'once in the chat')
   end(again.c, again.h)
-  for (const how of ['never mind', 'later', 'button']) {
-    const { c, h, wait, asked } = await slow()
+  for (const how of ['never mind', 'later', 'button', 'button while it says so']) {
+    const { c, h, wait, asked } = await slow(how === 'button while it says so')
     if (how === 'later') await wait(61)
     else if (how === 'button') h.voice.interrupt()
     else await h.say(how)
@@ -923,7 +942,7 @@ test('guard: a model that does not answer is given up, and the request is kept f
 
 test('guard: given up after a start: that is said, and it is not started again', async () => {
   let late = () => {}
-  const { c, h, hold, gate, wait } = await chain((info) => {
+  const { c, h, hold, gate, wait, asked } = await chain((info) => {
     if (!/prices/.test(goalLine(info))) return { text: 'Fine.' }
     late()
     return { toolCalls: [start('P', 'look prices up')] }
@@ -932,10 +951,12 @@ test('guard: given up after a start: that is said, and it is not started again',
   await h.say('look prices up and mail Eve')
   await wait(40 + 2)
   assert.match(spoken(h), /I have started: "look prices up"\. Then something went wrong/)
+  late = () => {}
   gate.open()
   await h.say('well')
   await wait(3)
   assert.equal(h.snapshot().tasks.length, 1)
+  assert.equal(goalLine(asked.at(-1)!), 'well')
   end(c, h)
 })
 

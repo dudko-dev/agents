@@ -85,6 +85,10 @@ test('guard: a second short thing is another part; little words are not', () => 
     took(own, b)
     assert.equal(refused(own, b), 'given', b)
   }
+  // The very word goes before another form of it.
+  const names = heard('tell Ivan and Ivanka')
+  took(names, 'let Ivan know')
+  assert.equal(took(names, 'let Ivanka know').pointer, 'Ivanka')
   // Said with nothing else, they are what was said.
   took(heard('do it'), 'do it')
 })
@@ -138,8 +142,8 @@ test('a note is one line, and cut', () => {
   took(long, `write the notes ${'x'.repeat(300)}`)
   assert.deepEqual(cut(), ['write | the notes'])
   const all = heard(`write the notes, all ${'very '.repeat(90)}long, and mail Bob`)
-  const note = took(all, `write the notes, all ${'very '.repeat(50)}`).pointer!
-  assert.ok(note.startsWith('write the notes, all very very') && note.length <= 300)
+  const note = took(all, `write the notes, all ${'very '.repeat(90)}`).pointer!
+  assert.ok(/^write the notes,? all very very/.test(note) && note.length <= 300)
   assert.equal(refused(heard('отчёт'), 'отчет'), undefined)
   // All of the words: there is nothing to point at.
   assert.equal(took(heard('write the notes'), 'write the notes').pointer, undefined)

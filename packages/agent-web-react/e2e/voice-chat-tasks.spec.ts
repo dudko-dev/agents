@@ -69,8 +69,9 @@ test('two tasks at once, how they are by voice, and what became of them', async 
   await page.evaluate(() =>
     window.voiceChat.startChat(['write the notes and look up the prices', 'how is it going']),
   )
+  const begun = `I'm on it: "write the notes", "look up the prices".`
   const spoken = () => page.evaluate(() => window.voiceChat.chat().spoken)
-  await expect.poll(spoken, { timeout: 30_000 }).toEqual(['I have started both.'])
+  await expect.poll(spoken, { timeout: 30_000 }).toEqual([begun])
   await expect
     .poll(() => page.evaluate(() => window.voiceChat.chat().ran))
     .toEqual(['fs_write', 'fs_write'])
@@ -80,9 +81,7 @@ test('two tasks at once, how they are by voice, and what became of them', async 
   ])
 
   // The person speaks again while both work.
-  await expect
-    .poll(spoken, { timeout: 30_000 })
-    .toEqual(['I have started both.', 'Both are still going.'])
+  await expect.poll(spoken, { timeout: 30_000 }).toEqual([begun, 'Both are still going.'])
 
   // How much of an answer was heard is known at its end: only then is it a message.
   await expect
@@ -100,7 +99,7 @@ test('two tasks at once, how they are by voice, and what became of them', async 
   const { messages } = await page.evaluate(() => window.voiceChat.chat())
   expect(messages.slice(0, 4)).toEqual([
     'user: write the notes and look up the prices',
-    'assistant: I have started both.',
+    `assistant: ${begun}`,
     'user: how is it going',
     'assistant: Both are still going.',
   ])

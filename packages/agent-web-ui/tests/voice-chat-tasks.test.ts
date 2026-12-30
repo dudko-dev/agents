@@ -1229,7 +1229,11 @@ test('guard: the chain: a task started without a word is told of as begun, not a
   const c = await taskChat((info) =>
     info.results.length
       ? { text: '' }
-      : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: 'write notes' } }] },
+      : {
+          toolCalls: [
+            { name: 'task_start', args: { title: 'Notes', instructions: 'write notes' } },
+          ],
+        },
   )
   c.hold('notes')
   const h = chained(c.chat, { tasks: {} })
