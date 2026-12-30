@@ -544,17 +544,33 @@ const sq: Catalog = {
   'set.subagentsLead':
     'Asistenti mund të nisë ndihmës për pjesë të një detyre. Ata punojnë me të njëjtat modele, shpenzojnë buxhetin e kësaj bisede dhe pyesin para ndryshimeve, ashtu si asistenti.',
   'set.tools': 'Mjetet',
-  'set.toolsLead':
-    'Çfarë mund të përdorë asistenti në këtë shfletues. Gjithçka është falas dhe punon këtu. Nëse çaktivizoni një, asistenti nuk e merr fare.',
+  'set.toolsLead': 'Ajo që asistenti mund ta bëjë vetë. Çfarë çaktivizoni, nuk e merr.',
   'set.runJs': 'Ekzekutimi i JavaScript',
-  'set.runJsLead':
-    'Programe të vogla në një mjedis të izoluar për rezultate të sakta: aritmetikë, data, numërime, analizë të dhënash. Një program nuk ka qasje në rrjet.',
+  'set.runJsLead': 'Llogaritje të sakta, data dhe analizë të dhënash. Pa qasje në rrjet.',
   'set.runSql': 'Tabelat SQL',
-  'set.runSqlLead':
-    'Një bazë të dhënash në memorie për të dhëna në rreshta dhe kolona: totale, grupime, renditje. Tabelat e saj zgjasin një detyrë.',
+  'set.runSqlLead': 'Bazë të dhënash në memorie për shuma, grupime dhe renditje. Zgjat një detyrë.',
   'set.workspace': 'Skedarët',
   'set.workspaceLead':
-    'Ato që bashkëngjitni ruhen në këtë shfletues, asistenti mund të lexojë skedarët tuaj dhe të ruajë të rinj, dhe paneli Skedarët i tregon. Kur është çaktivizuar, një bashkëngjitje shkon ende me mesazhin, por nuk ruhet, dhe asistenti nuk mund të lexojë ose ruajë skedarë. Çaktivizimi nuk fshin asgjë: skedarët mbeten dhe kthehen kur e aktivizoni.',
+    'Asistenti lexon skedarët tuaj dhe ruan të rinj. Ata mbeten në këtë pajisje. Çaktivizimi nuk fshin asgjë.',
+  'set.webFetch': 'Leximi i sajteve',
+  'set.webFetchLead': 'Asistenti hap faqe dhe i lexon.',
+  'set.hosts': 'Adresa e sajtit',
+  'set.hostsNote':
+    '{wildcard} përfshin nëndomenet. Nga një shfletues mund të lexohen vetëm sajtet që e lejojnë.',
+  'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
+  'set.onlyAllowed': 'Vetëm të lejuarat',
+  'set.anySite': 'Çdo sajt',
+  'set.anySiteWarn':
+    'Atëherë asistenti mund të lexojë çdo sajt publik, dhe një faqe mund të ketë tekst të shkruar për ta drejtuar.',
+  'set.hostBad': 'Shkruani adresën e një sajti, p.sh. en.wikipedia.org.',
+  'set.hostDuplicate': '{host} është tashmë në listë.',
+  'set.hostsFull': 'Lista është plot. Hiqni një sajt që të shtoni një tjetër.',
+  'set.hostLast':
+    'Sajti i fundit mbetet në listë. Që të mos lexohet asnjë sajt, çaktivizoni leximin.',
+  'set.ask': 'Pyetje për ju',
+  'set.askLead': 'Asistenti mund t’ju pyesë kur i mungon diçka.',
+  'set.approvals': 'Miratimet',
+  'set.approvalsLead': 'Kur të pyesë para një veprimi. E njëjta gjë ndërrohet në bisedë.',
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
     'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesit, modelet e të cilëve përgjigjen në bisedë, secili me çelësin e vet.',
@@ -625,7 +641,7 @@ const sq: Catalog = {
   'bk.fl.server': 'Adresa e serverit tuaj kthehet vetëm bashkë me çelësat.',
   'bk.fl.gateway': 'Adresa e portës kthehet vetëm bashkë me çelësat.',
   'bk.fl.settings':
-    'Çelësat e vetë aplikacionit Flutter, hostet e lejuara të uebit dhe modelet e shkruara me dorë.',
+    'Çelësat e vetë aplikacionit Flutter, dritarja e kontekstit dhe raundet për hap, zëri i asaj pajisjeje dhe modelet e shkruara me dorë.',
   'bk.fl.keysLeft': 'Çelësa pa ofrues këtu, të lëna jashtë: {count}',
   'bk.unread': 'Të lëna jashtë, sepse një rikthim nuk mund t’i marrë: {count}',
   'bk.leftOut': 'Nuk janë në skedar, sepse një rikthim nuk do t’i merrte ({count}): {names}',

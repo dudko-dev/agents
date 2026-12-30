@@ -212,6 +212,7 @@ const trace = async (options) => {
     maxDurationMs: options.maxDurationMs,
     now: clock.now,
     setTimer: clock.setTimer,
+    onPartial: (p) => log.push(['partial', p.from, p.id, p.text]),
     onEvent: (event) => {
       const { say, error, ...rest } = event
       log.push(['event', error === undefined ? rest : { ...rest, error: messageOf(error) }])

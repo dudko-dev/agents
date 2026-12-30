@@ -25,6 +25,7 @@ const VALUES = [
   'VaultCredentialStore',
   'decryptJSON',
   'encryptJSON',
+  'findSecret',
   'getOrCreateVaultKey',
 ]
 /** The only package the secrets may load: IndexedDB's promise wrapper. */

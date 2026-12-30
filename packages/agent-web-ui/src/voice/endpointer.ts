@@ -15,6 +15,8 @@ export interface VoiceFrame {
    * and a reply dated too late would count as an answer to a question it was said before.
    */
   lagMs?: number
+  /** How loud it was, 0 to 1: only for a level meter. */
+  level?: number
 }
 
 /**

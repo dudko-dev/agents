@@ -28,7 +28,13 @@ import {
   TOOL_SEARCH_WINDOW_SHARE,
   toolDefinitionTokens,
 } from '../context-window.js'
-import { clipForLog, normalizeUsage, usageOfError, directDescription } from '../llm/util.js'
+import {
+  clipForLog,
+  directDescription,
+  normalizeUsage,
+  timeoutSignal,
+  usageOfError,
+} from '../llm/util.js'
 import {
   compactSteps,
   compressHistory,
@@ -80,6 +86,7 @@ import {
   type AppSamplingView,
 } from '../app-sampling.js'
 import { generate } from '../llm/generate.js'
+import { decideClosed, type IClosedQuestion, type IDecideOptions } from './decide.js'
 import { createLearning } from '../learning.js'
 import { createEgressTools } from '../tools/egress.js'
 import { createSearchTools } from '../tools/web-search.js'
@@ -535,6 +542,14 @@ export interface Agent {
    * everything fails. Its usage counts in `usage` / `sessionUsage`. Only a stop throws.
    */
   chooseMode(options: IChooseModeOptions): Promise<IModeChoice>
+  /**
+   * A closed question about a text, outside any run, for a host's own judgement:
+   * `config.decisionModel` first, else the light tier's model (`executorTiers`), else the
+   * planner's; no tools, no memory, nothing of the agent's context. Its tokens count in `usage` /
+   * `sessionUsage` and reach `onEvent` as `usage` events of phase `'app'`. Resolves with the id of
+   * the chosen option, or undefined: an answer that is none, a failure, a stop or the time up.
+   */
+  decide(question: IClosedQuestion, options?: IDecideOptions): Promise<string | undefined>
   /** `config.decisionModel`, resolved (a spec built into a model). Absent when the feature is off. */
   readonly decisionModel?: IDecisionModel
   /** The resolved models, for hosts that want to reuse them (e.g. warm-up). */
@@ -3017,6 +3032,27 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         model: modelIdOf(synthesizerModel),
         stopReason: appSamplingStopReason(result.finishReason),
       }
+    },
+    decide: async (question, options = {}) => {
+      const sessionId = options.sessionId ?? cfg.sessionId
+      return decideClosed(
+        {
+          model: tiers?.byTier.light?.model ?? plannerModel,
+          ...(decisionModel ? { decisionModel } : {}),
+          ...(config.decision ? { decision: config.decision } : {}),
+          temperature: cfg.temperature,
+        },
+        question,
+        (usage) => {
+          charge(sessionId, usage)
+          try {
+            options.onEvent?.({ type: 'usage', phase: 'app', usage })
+          } catch {
+            /* a bad handler must not lose the answer */
+          }
+        },
+        timeoutSignal(options.signal, options.timeoutMs ?? cfg.chatTimeoutMs),
+      )
     },
     chooseMode: async (options: IChooseModeOptions): Promise<IModeChoice> => {
       options.signal?.throwIfAborted()

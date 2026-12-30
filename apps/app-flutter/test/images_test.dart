@@ -130,6 +130,21 @@ void main() {
       expect(odd, isNot(contains('\n')));
     });
 
+    test('with Questions to you off no rule names ask_user: unasked, it draws and says so', () {
+      for (final choice in ['ask', 'generate', 'draw']) {
+        final rules = imagesInstruction(
+          choice: choice,
+          image: (provider: 'google', modelId: 'nano', label: 'Nano Banana 2', references: true),
+          runJs: true,
+          asks: false,
+        );
+        expect(rules, isNot(contains('ask_user')), reason: choice);
+      }
+      final rule = pictureRule('ask', 'Nano Banana 2', asks: false);
+      expect(rule, contains('draw it yourself as SVG'));
+      expect(rule, contains('it can also be generated (made by the image model "Nano Banana 2"'));
+    });
+
     test('the person\'s own picture, by references', () {
       expect(referenceRule(null, true), '');
       expect(

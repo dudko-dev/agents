@@ -270,6 +270,9 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Il modello su questo dispositivo sta rispondendo in un’altra chat. Aspetta che finisca o interrompilo.',
+  chatNewAnswer: 'nuova risposta',
+  deleteAnsweringChat:
+    'In questa chat la risposta è ancora in corso. Eliminandola, la risposta si interrompe.',
   fromAnotherTab: 'da un’altra scheda',
   failed: 'non riuscita',
   toolUnfinished: 'non completata',

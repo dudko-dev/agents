@@ -124,11 +124,12 @@ time, in any mode, and its card has no "Always allow". The title (and for a wind
 tabs) on the card is checked against the real tab before anything is closed or moved: if it
 differs, nothing happens.
 
-The app's own tools are there too (files, `run_js`, `run_sql`, memory, web search when on, images,
-your MCP servers' tools). A page's picture reaches the model when every role of the run is on
-Google, Anthropic or OpenAI (their adapters carry a picture in a tool result); with OpenRouter,
-DeepSeek, Qwen, Kimi or a local server in a role the agent is told it cannot see it and works from
-snapshots.
+The app's own tools are there too (files, `run_js`, `run_sql`, memory, reading the web with
+`web_fetch`, web search when on, images, your MCP servers' tools). `web_fetch` reads the hosts
+listed in Settings, never a site set to Deny. A page's picture reaches the model when every role of
+the run is on Google, Anthropic or OpenAI (their adapters carry a picture in a tool result); with
+OpenRouter, DeepSeek, Qwen, Kimi or a local server in a role the agent is told it cannot see it and
+works from snapshots.
 
 ## Page access
 

@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "Asistent odgovara u ⟦hr: 1234⟧ razgovora. Pričekajte da u jednom završi ili zaustavite jedan.",
  "tooManyChatsAnswering([1234567])": "Asistent odgovara u ⟦hr: 1234567⟧ razgovora. Pričekajte da u jednom završi ili zaustavite jedan.",
  "deviceModelBusy": "Model na ovom uređaju odgovara u drugom razgovoru. Pričekajte da završi ili ga zaustavite.",
+ "chatNewAnswer": "novi odgovor",
+ "deleteAnsweringChat": "U ovom razgovoru odgovor još traje. Brisanjem se odgovor zaustavlja.",
  "fromAnotherTab": "iz druge kartice",
  "failed": "nije uspjelo",
  "toolUnfinished": "nije dovršeno",

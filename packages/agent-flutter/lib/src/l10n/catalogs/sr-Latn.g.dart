@@ -269,6 +269,8 @@ const Map<String, Object> catalogSrLatn = {
   },
   'deviceModelBusy':
       'Model na ovom uređaju odgovara u drugom razgovoru. Sačekajte da završi ili ga zaustavite.',
+  'chatNewAnswer': 'novi odgovor',
+  'deleteAnsweringChat': 'U ovom razgovoru odgovor još traje. Brisanje zaustavlja odgovor.',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspelo',
   'toolUnfinished': 'nije završeno',

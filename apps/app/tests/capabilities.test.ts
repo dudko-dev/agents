@@ -21,6 +21,10 @@ import {
   type RegistryInputs,
 } from '../src/capabilities/registry.ts'
 import type { DeviceModelId } from '../src/device-models/models.ts'
+import { imageRouterDescription } from '../src/agent/image-tool.ts'
+import { systemInstruction } from '../src/agent/instructions.ts'
+import { PICTURE_CHOICES } from '../src/state/settings.ts'
+import { transcribeRouterDescription } from '../src/agent/transcribe-tool.ts'
 import { pickImageModel } from '../src/models/image.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 
@@ -69,6 +73,55 @@ const ctx = (
   choices: extra.choices ?? [],
   ...(extra.requested !== undefined ? { requested: extra.requested } : {}),
   ...(extra.quote !== undefined ? { quote: extra.quote } : {}),
+})
+
+describe('with "Questions to you" off, nothing tells the model to call ask_user', () => {
+  test('the instruction, with any choice about pictures', () => {
+    for (const choice of PICTURE_CHOICES) {
+      const on = systemInstruction(choice, 'Nano Banana 2')
+      // asks is the last of the instruction's arguments.
+      const off = systemInstruction(
+        choice,
+        'Nano Banana 2',
+        false,
+        false,
+        undefined,
+        false,
+        'provider',
+        false,
+        undefined,
+        undefined,
+        undefined,
+        false,
+      )
+      assert.ok(on.includes('ask_user') || choice !== 'ask', choice)
+      assert.doesNotMatch(off, /ask_user/, choice)
+    }
+  })
+  test('the descriptions of the model routers', () => {
+    for (const text of [imageRouterDescription, transcribeRouterDescription]) {
+      assert.match(text(true), /ask_user/)
+      assert.doesNotMatch(text(false), /ask_user|user-picked/)
+    }
+  })
+  test('the refusals', () => {
+    const reg = computeRegistry(inputs({ ready: ['flux2-klein-4b'] }))
+    const sana = deviceBackendId('sana-sprint-0.6b')
+    const refused = [
+      ctx('a cat', 'default', { requested: 'nope' }),
+      ctx('a cat', 'default', { requested: FLUX }),
+      ctx('a cat', 'default', { requested: sana }),
+      ctx('a cat', 'user-named', { requested: FLUX, quote: 'use flux' }),
+      ctx('a cat', 'user-picked', { requested: FLUX }),
+    ]
+    for (const asked of refused) {
+      const on = decideUse(reg, 'image', asked)
+      const off = decideUse(reg, 'image', { ...asked, asks: false })
+      assert.equal(on.ok, false)
+      assert.equal(off.ok, false)
+      assert.ok(!off.ok && !off.message.includes('ask_user'), !off.ok ? off.message : '')
+    }
+  })
 })
 
 describe('the registry', () => {

@@ -91,8 +91,8 @@ a model of your own - and ask.
 - **The assistant changes settings when you ask**: theme, language, models, voice, tools, an MCP
   server - each change shown first and made only when you allow it, with Undo - see "App
   settings (the assistant changes settings)".
-- **Tools you can switch off**: Settings → App and data → Tools - "Run JavaScript", "SQL tables"
-  and "Files", each on by default. See "Tools".
+- **Tools you can switch off**: Settings → Tools - "Reading sites", "Run JavaScript", "SQL
+  tables", "Files" and "Questions to you", each on by default. See "Tools".
 - **Appearance**: Settings → App and data → Appearance - Standard (the default), Glass, Paper or
   High contrast. See "Appearance".
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
@@ -450,8 +450,9 @@ conversation or files - to that provider, with your key for it) and what it may 
 
 DeepSeek has no web search, so it is not offered. Each search is a request of its own to that
 provider's host, made from the page like every other call (no relay); the results come back as
-plain text and links, shown under the step - a link opens in a new tab, the app fetches no page,
-and the assistant has no tool to open one either. The search model's tokens are counted in the
+plain text and links, shown under the step - a link opens in a new tab and the app fetches no page
+by itself; with "Reading sites" on (see "Tools") the assistant can open a result's page on the
+listed hosts. The search model's tokens are counted in the
 answer's usage; the per-search fees are not tokens and are not. A search that fails - the quota
 of the model on the key (Google's free tier), a model the key may not use, the key, the balance -
 is said under the answer with the model and the reason, and the answer goes on without it;
@@ -543,7 +544,7 @@ chats (next section).
   a lesson's steps only when it picks it, introduced as its own experience - a hint, never a rule:
   a lesson changes no setting, tool or limit, and you and the rules win over it. Without a
   consent card, a card in the answer with **Undo** ("Learned", "Lesson updated", "Lesson
-  forgotten"), like the notes. At most 50 lessons of up to 6,000 characters; nothing that looks
+  forgotten"), like the notes. At most 150 lessons of up to 6,000 characters; nothing that looks
   like a credential, scanned when it is written and again when it is read. Kept in a database of
   their own (`agent-app-lessons`), never among your files.
 - **Never kept**: anything that looks like a password, a key or a token (the core's credential
@@ -551,11 +552,14 @@ chats (next section).
   check) - refused in Settings and to the assistant alike. Health, financial and other sensitive
   details are kept only when you ask in so many words: the assistant is told so (no scan can tell
   them).
-- **Caps**: 100 notes, 300 characters each, and about 4,000 tokens together (an estimate that
-  errs high) - at most that much of every request. When the notes are full nothing new is kept:
-  the assistant says so and asks which note to forget (or changes one), Settings says it, and an
-  Undo that would bring one back says it too. The same note twice (case and punctuation aside) is
-  kept once.
+- **Caps**: 300 notes, 300 characters each, and about 10,000 tokens together (an estimate that
+  errs high). When the notes are full nothing new is kept: the assistant says so and asks which
+  note to forget (or changes one), Settings says it, and an Undo that would bring one back says it
+  too. The same note twice (case and punctuation aside) is kept once.
+- **In a smaller window**: the notes take at most a tenth of the context window of the model that
+  answers. Past that the newest ones are sent, and the assistant is told how many older ones it
+  does not see; all of them stay in Settings. The lessons' names and "when" all go with each
+  request, whatever the window.
 - **Where it is**: IndexedDB, databases of their own (`agent-app-memory`, `agent-app-lessons`), on
   this device. It is sent with each request to the model that answers - your provider, with your
   key - and nowhere else. Helpers (`ask_model`) get none of it: no notes, no lessons, no tools.
@@ -969,13 +973,14 @@ holds from your next message.
   sign-in, the app's own form opens and you type it there), switch a server off, open the form
   that connects a provider, open a Settings page.
 - **Never**: the approval mode, per-tool permissions, consent for a server's skills, keys and
-  headers, budgets and limits, backup and restore, "Delete everything", and its own switch.
+  headers, budgets and limits, reading the web and its hosts, backup and restore, "Delete
+  everything", and its own switch.
 
 It is on by default. Its switch and the list of what it may do are on **Settings → MCP
 servers**, in the card **App settings** - built into the app, not a server: no address, not
 counted among your servers, and no server of yours can take its name. Each row there is "Ask
 every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
-no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+no tool and no word of it. Settings → Tools says whether it is on and leads
 there.
 
 Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
@@ -1118,12 +1123,14 @@ arbitrary https host. What still holds:
 
 - no script but the app's own runs in the page (`script-src`), so there is no foreign code to
   make such a request;
-- the app's code makes a request in two places only: the
-  providers' `providerFetch` - fixed hosts, redirects refused - and one server's
-  `createServerFetch`, which sends only to that server's origin (with OAuth: also to the
-  authorization server it names, https only), redirects refused;
-- the model has no fetch tool: `web_fetch` (the core's `egress`) is not enabled in the app, and
-  `run_js` has no network. The model's way out is the tools of a server the person added.
+- the app's code sends what you write through two doors only: the providers' `providerFetch` -
+  fixed hosts, redirects refused - and one server's `createServerFetch`, which sends only to that
+  server's origin (with OAuth: also to the authorization server it names, https only), redirects
+  refused;
+- the model's own requests are `web_fetch`'s (see "Tools"): under the core's egress policy, to the
+  listed hosts, https, no private address or internal name, no cookies, no redirects, and it can be
+  switched off. `run_js` has no network. Its other way out is the tools of a server the person
+  added.
 
 ## The model menu
 
@@ -1417,10 +1424,10 @@ screen.
 
 ## Tools
 
-Settings → App and data → **Tools** has a switch for each tool that runs here, in the browser,
-for free. All three are on by default; switch one off and the assistant does not get it at all -
-not in the instruction, not as a skill, not for a helper. Switch it on again and everything is
-back.
+Settings → **Tools** holds what the assistant can do by itself: a switch for each tool that runs
+here, in the browser, for free, and the approvals. Every switch is on by default; switch one off
+and the assistant does not get the tool at all - not in the instruction, not as a skill, not for a
+helper. Switch it on again and everything is back.
 
 - **Run JavaScript** - small programs in a sandbox (`run_js`) for exact results: arithmetic,
   dates, counting, parsing. Off, the assistant computes in its head or with SQL.
@@ -1434,6 +1441,23 @@ back.
   says so; pictures it makes still appear in the chat. **Turning Files off deletes nothing**: your
   files stay in this browser and are there again when you turn it back on (to delete them, use
   the Files panel or "Delete everything on this device"). Searching your past chats goes on.
+
+**Reading sites** is `web_fetch`, under the core's egress policy: the assistant reads a page or
+an API answer from the sites on the list (by default `en.wikipedia.org` and `api.github.com`;
+`*.host` covers subdomains). A site is added as an address pasted or typed - it is kept as its
+host name - and removed with its button; the last one stays, so a list never turns into "any
+site" by being emptied. "Any" reads any public https site (each request then asks like a write);
+"Only allowed" brings the list back. The page makes the request itself, without cookies or a
+referrer and without following redirects, so only a site that allows cross-origin reads (CORS)
+answers. A search's results are not cut to these sites. With a small context window (16,384
+tokens or fewer) the tool is left out. In the Chrome extension a site set to Deny is refused too.
+The assistant cannot turn it on or change the list.
+
+**Questions to you** is `ask_user`: the assistant can check with you, with buttons, when it is
+missing something. Off, it goes on with the most reasonable reading.
+
+**Approvals** is when to ask before an action: Auto, Ask, Ask always or Read only. It is the same
+setting as the chat's own switch: a change in one shows in the other.
 
 ## Appearance
 

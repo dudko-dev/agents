@@ -432,6 +432,8 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     sessionBusy: (heldBy) => (heldBy === 'this-tab' ? t('sessionBusyRun') : t('sessionBusyTab')),
     tooManyChatsAnswering: (count) => t('tooManyChatsAnswering', { count }),
     deviceModelBusy: t('deviceModelBusy'),
+    chatNewAnswer: t('chatNewAnswer'),
+    deleteAnsweringChat: t('deleteAnsweringChat'),
     fromAnotherTab: t('fromAnotherTab'),
     failed: t('failed'),
     toolUnfinished: t('toolUnfinished'),

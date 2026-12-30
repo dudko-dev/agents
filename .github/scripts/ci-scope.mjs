@@ -1,8 +1,9 @@
 /**
  * What ci.yml runs, decided in one place (tested: ci-scope.test.mjs).
  *
- * Two levels:
+ * Runners are few and shared by every pull request, so what runs grows with how ready it is:
  *
+ *  - `draft`: a draft pull request, whatever its branch or labels: the gate, nothing after it.
  *  - `light`: an ordinary pull request. What is most likely to catch its mistakes: the gate and the
  *    browser or language suites of the folders it touches (LIGHT below).
  *  - `full`:  everything that can see the change. A pull request of a `batch/**` branch or with the
@@ -15,7 +16,7 @@
  * everything starts at once, for the whole picture.
  *
  * Commands:
- *  - `plan` (files on stdin, one per line; EVENT, HEAD_REF, LABELS in the environment) prints
+ *  - `plan` (files on stdin, one per line; EVENT, HEAD_REF, LABELS, DRAFT in the environment) prints
  *    `key=value` lines for $GITHUB_OUTPUT:
  *     - `level`;
  *     - `jobs`:    the ids of the jobs of ci.yml that run, as JSON ("changes" and "result" always);
@@ -23,7 +24,8 @@
  *                  of nx: "Checks (site)" builds the site);
  *     - `gates`:   what the Dart and Rust gates run: `all` or `affected`;
  *     - `node`:    the Node versions of "Checks", as JSON;
- *     - `flutter`: the parts of the "Flutter" job, as JSON: `all`, or `package` and / or `app`.
+ *     - `flutter`: the parts of the "Flutter" job, as JSON: `all`, or `package` and / or `app`;
+ *     - `macos`:   whether the Flutter platform builds include iOS and macOS (see APPLE).
  *  - `gate js|dart|rust` (CHECKS, BASE) runs a gate. batch.mjs runs the same steps before a push.
  *  - `result` (NEEDS: the `needs` context of the "CI result" job, as JSON) fails when a job did not
  *    succeed, unless it was skipped on purpose: not in the plan.
@@ -179,7 +181,12 @@ const DART = [
   'packages/agent-protocol/',
 ]
 const RUST_GATE = [RUST, 'packages/agent-protocol/']
-const SITE = ['apps/site/', 'apps/app-flutter/', 'packages/agent-flutter/', 'packages/agent-flutter-tts/']
+const SITE = [
+  'apps/site/',
+  'apps/app-flutter/',
+  'packages/agent-flutter/',
+  'packages/agent-flutter-tts/',
+]
 /** The CI's own core: a change of it runs every gate over everything. */
 const CI_CORE = /^\.github\/(workflows\/ci\.yml$|scripts\/ci-scope\.mjs$|actions\/)/
 
@@ -261,20 +268,29 @@ export const scopeOf = (files) => {
   }
 }
 
+/**
+ * What can break an iOS or macOS build and no other: Apple's folders, the packages (a plugin's Swift
+ * sources come with them), the Flutter version, the native sources and the workflow itself. Other
+ * changes meet these builds at night, on main (flutter-platforms.yml: the machines are scarce).
+ */
+export const APPLE =
+  /(^|\/)(ios|macos|darwin|hook|third_party)\/|(^|\/)pubspec\.(yaml|lock)$|\/flutter-sdk\.json$|\/ort_apple[\w.]*$|\/macos_\w+\.dart$|\/flutter-platforms\.yml$/
+
 export const matches = (pattern, file) =>
   pattern.endsWith('/**') ? file.startsWith(pattern.slice(0, -2)) : file === pattern
 
-export const levelOf = ({ event, headRef = '', labels = [] }) =>
-  event === 'pull_request' && !headRef.startsWith('batch/') && !labels.includes('full-ci')
-    ? 'light'
-    : 'full'
+export const levelOf = ({ event, headRef = '', labels = [], draft = false }) => {
+  if (event !== 'pull_request') return 'full'
+  if (draft) return 'draft'
+  return headRef.startsWith('batch/') || labels.includes('full-ci') ? 'full' : 'light'
+}
 
 /**
- * @param {{ event: string, headRef?: string, labels?: string[], files?: string[] }} run
+ * @param {{ event: string, headRef?: string, labels?: string[], draft?: boolean, files?: string[] }} run
  *   `files`: what the pull request or the merge group changes; ignored for other events.
  */
-export const planOf = ({ event, headRef, labels, files = [] }) => {
-  const level = levelOf({ event, headRef, labels })
+export const planOf = ({ event, headRef, labels, draft, files = [] }) => {
+  const level = levelOf({ event, headRef, labels, draft })
   const diffed = event === 'pull_request' || event === 'merge_group'
   const changed = diffed ? files : []
   const code = changed.filter((file) => !isDoc(file))
@@ -296,6 +312,8 @@ export const planOf = ({ event, headRef, labels, files = [] }) => {
     if (core || touches(DART)) jobs.push('gate-dart')
     if (core || touches(RUST_GATE)) jobs.push('gate-rust')
   }
+  const macos = unknown || changed.some((file) => APPLE.test(file))
+  if (level === 'draft') return { level, jobs, checks, gates, node, flutter: [], macos }
   const called = (wanted) => {
     for (const [id, entry] of Object.entries(CALLED)) if (wanted(entry)) jobs.push(id)
   }
@@ -314,7 +332,8 @@ export const planOf = ({ event, headRef, labels, files = [] }) => {
     // A push to main starts the called workflows by their own triggers: calling them here would
     // run them twice, and hold the release on them.
     if (event === 'workflow_dispatch') called((entry) => entry.dispatch)
-    return { level, jobs, checks, gates, node, flutter: jobs.includes('flutter') ? ['all'] : [] }
+    const flutter = jobs.includes('flutter') ? ['all'] : []
+    return { level, jobs, checks, gates, node, flutter, macos }
   }
 
   for (const [id, prefixes] of Object.entries(LIGHT)) if (touches(prefixes)) jobs.push(id)
@@ -323,7 +342,7 @@ export const planOf = ({ event, headRef, labels, files = [] }) => {
   // The site's build compiles the Flutter app: minutes too many for the gate.
   if (everything || code.length === 0 || touches(SITE)) jobs.push('checks-site')
   called((entry) => changes(entry.light))
-  return { level, jobs, checks, gates, node, flutter }
+  return { level, jobs, checks, gates, node, flutter, macos }
 }
 
 // A gate's Dart tests that are not quick: native engines that compile, a browser, a model.
@@ -468,6 +487,7 @@ const main = async ([command, part], env) => {
       event: env.EVENT,
       headRef: env.HEAD_REF,
       labels: JSON.parse(env.LABELS || '[]') ?? [],
+      draft: env.DRAFT === 'true',
       files: (await readStdin()).split('\n').filter(Boolean),
     })
     for (const [key, value] of Object.entries(plan)) {

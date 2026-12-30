@@ -4,6 +4,7 @@ import type { AppHost, HostRunContext, HostRunTools } from '../../../app/src/hos
 import { OAUTH_REDIRECT_PATH, clientMetadataUrlFor } from '../oauth-client.ts'
 import { createPageTools } from '../page-tools.ts'
 import { preparePicture, zoomPicture } from '../pictures.ts'
+import { deniedSites } from '../site-rules.ts'
 import { createSiteTools, withSiteTools } from '../site-tools.ts'
 import { createBrowserTools, panelRunTools, sendToWorker } from '../tools.ts'
 import { BrowserTab } from './BrowserTab.tsx'
@@ -82,7 +83,15 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
   useEffect(() => start(), [])
   // Sites' own tools only while the person's switch is on: a change rebuilds the agent.
   const webmcp = useSyncExternalStore(subscribe, webmcpOn)
-  return useMemo(() => withSiteTools(part, webmcp, siteTools), [part, webmcp, siteTools])
+  // A site set to Deny is not read with `web_fetch` either.
+  const denied = useSyncExternalStore(subscribe, () => deniedSites(currentRules()).join(' '))
+  return useMemo(
+    () => ({
+      ...withSiteTools(part, webmcp, siteTools),
+      ...(denied ? { denyHosts: denied.split(' ') } : {}),
+    }),
+    [part, webmcp, siteTools, denied],
+  )
 }
 
 const usePageContext = () => {

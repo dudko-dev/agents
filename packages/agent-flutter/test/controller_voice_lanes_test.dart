@@ -1,0 +1,250 @@
+// What a voice conversation needs of a controller that holds several chats (`backgroundRuns`): the
+// "lanes" cases of agent-web-ui's `tests/controller-voice.test.ts`, and a deleted chat's.
+import 'dart:async';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/tagged_model.dart';
+
+Future<void> _until(bool Function() ok, String what) async {
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (!ok()) {
+    if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+  }
+}
+
+Future<void> _breathe() async {
+  for (var i = 0; i < 40; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+class _Views implements HiddenChatFollower {
+  final views = <String, AgentSnapshot>{};
+  @override
+  void update(AgentSnapshot view) => views[view.sessionId] = view;
+  @override
+  void release(String id) {}
+}
+
+/// A controller with its model, tool and memory; the chat shown is `a`.
+class _Chats {
+  _Chats._(this.model, this.note, this.memory, this.c);
+  final TaggedModel model;
+  final HeldNotes note;
+  final MemoryStore memory;
+  final LocalAgentController c;
+
+  static Future<_Chats> open({
+    ToolApprovalMode mode = ToolApprovalMode.autopilot,
+    bool streamed = false,
+    BackgroundRuns? backgroundRuns = const BackgroundRuns(),
+  }) async {
+    final model = TaggedModel(streamed: streamed);
+    final note = HeldNotes();
+    final memory = MemoryStore();
+    final c = LocalAgentController(
+      AgentConfig(
+        model: model,
+        planning: false,
+        synthesize: streamed,
+        logLevel: 'silent',
+        tools: {'save_note': note.tool},
+        toolApproval: ToolApprovalConfig(mode: mode),
+        memory: memory,
+        sessionId: 'a',
+      ),
+      backgroundRuns: backgroundRuns,
+    );
+    addTearDown(() {
+      note.releaseAll();
+      c.dispose();
+    });
+    await _until(() => c.value.isReady, 'the agent');
+    return _Chats._(model, note, memory, c);
+  }
+
+  List<ApprovalView> get pending => c.value.pendingApprovals;
+  void show(String id) => c.loadChat(id, messages: const []);
+  Future<void> allow() async {
+    await _until(() => pending.isNotEmpty, 'a request');
+    c.approve(pending.first.id);
+  }
+
+  Future<void> idle() => _until(() => !c.value.isRunning, 'the end');
+  Future<List<String>> remembered(String session) async => [
+    for (final m in await memory.load(session)) '${m.role}: ${m.content}',
+  ];
+}
+
+void main() {
+  test('guard: a hold is one chat’s, and its run keeps asking with another chat shown', () async {
+    final t = await _Chats.open();
+    final release = t.c.askAboutWrites()!;
+    unawaited(t.c.run('[a] go'));
+    t.show('b');
+    await t.c.run('[b] go');
+    expect(t.note.written, ['b'], reason: 'the other chat writes unasked');
+    await _until(() => t.c.value.chats['a'] == ChatActivity.waiting, 'the first chat to ask');
+    release();
+    t.show('a');
+    expect(t.pending, hasLength(1));
+    expect(t.c.value.approvalMode, 'autopilot');
+    await t.allow();
+    await t.idle();
+    expect(t.note.written, ['b', 'a']);
+  });
+
+  test('guard: autopilot chosen while held reaches the next run, not this one', () async {
+    final t = await _Chats.open(mode: ToolApprovalMode.askWrites);
+    final release = t.c.askAboutWrites()!;
+    unawaited(t.c.run('[w1] go'));
+    await _until(() => t.pending.isNotEmpty, 'the first request');
+    t.c.setApprovalMode('autopilot');
+    expect(t.c.value.approvalMode, 'autopilot');
+    await t.allow();
+    await _until(() => t.note.written.length == 1 && t.pending.isNotEmpty, 'the second request');
+    await t.allow();
+    await t.idle();
+    release();
+    await t.c.run('[w1] again');
+    expect(t.note.written, hasLength(4), reason: 'unasked');
+  });
+
+  test('guard: a stricter mode chosen while held reaches the run, shown or not', () async {
+    final t = await _Chats.open();
+    t.c.askAboutWrites();
+    unawaited(t.c.run('[w1] go'));
+    await _until(() => t.pending.isNotEmpty, 'the first request');
+    t.show('b');
+    t.c.setApprovalMode('read-only');
+    t.show('a');
+    await t.allow();
+    await t.idle();
+    expect(t.note.written, ['w1'], reason: 'the second write is refused');
+  });
+
+  test('guard: the end of a held run does not loosen another chat’s run', () async {
+    final t = await _Chats.open(mode: ToolApprovalMode.askWrites);
+    final first = t.c.run('[w1] go');
+    await _until(() => t.pending.isNotEmpty, 'the first request');
+    t.show('b');
+    t.c.askAboutWrites();
+    unawaited(t.c.run('[b] go'));
+    await _until(() => t.pending.isNotEmpty, 'the held run to ask');
+    t.c.setApprovalMode('autopilot');
+    await t.allow();
+    await t.idle();
+    t.show('a');
+    await t.allow();
+    await _until(() => t.note.written.length == 2 && t.pending.isNotEmpty, 'its second request');
+    await t.allow();
+    await first;
+    expect(t.note.written, ['b', 'w1', 'w1+']);
+  });
+
+  test('guard: the follow-up of a held run asks too, unseen and after the release', () async {
+    final t = await _Chats.open(streamed: true);
+    final release = t.c.askAboutWrites()!;
+    unawaited(t.c.run('[a1] go'));
+    await t.allow();
+    await _until(() => t.model.writing('a1'), 'the answer');
+    // Too late for this run: sent next, as a run of their own.
+    expect(t.c.send('[a2] go on'), isTrue);
+    release();
+    t.show('b');
+    t.model.end('a1');
+    await _until(() => t.c.value.chats['a'] == ChatActivity.waiting, 'the follow-up to ask');
+    expect(t.note.written, ['a1']);
+  });
+
+  test('what no run made and what was heard land in their own chat, hidden or not', () async {
+    final t = await _Chats.open();
+    final follower = _Views();
+    t.c.followHiddenChats(follower);
+    AgentSnapshot hidden() => follower.views['a']!;
+    await t.c.run('[a] go');
+    final whole = t.c.value.messages[1].content;
+    t.note.hold('a');
+    unawaited(t.c.run('[a] again'));
+    await _until(() => t.note.written.length == 2, 'the tool');
+    t.c.loadChat('b', messages: [for (final m in t.c.value.messages.take(2)) m.json]);
+    List<String> shown() => [for (final m in t.c.value.messages) m.content];
+    final mine = shown();
+    final id = t.c.value.messages[1].id;
+
+    t.c.showSpoken(id, 'Answer', sessionId: 'a');
+    expect(t.c.record(user: 'said to the first', sessionId: 'a'), isTrue);
+    await _breathe();
+    t.c.flushHiddenChats();
+    expect(hidden().messages[1].content, 'Answer');
+    expect(shown(), mine, reason: 'the chat shown is untouched');
+
+    t.note.release('a');
+    await _until(() => t.c.value.chats['a'] == ChatActivity.unseen, 'its end');
+    await _breathe();
+    expect(await t.remembered('a'), contains('user: said to the first'));
+    expect(shown(), mine);
+    final stored = [for (final m in hidden().messages) m.json];
+    t.c.loadChat('a', messages: stored);
+    expect(t.c.value.messages[1].content, 'Answer');
+    expect(t.c.value.messages[1].written, whole);
+    expect(shown().last, 'said to the first');
+  });
+
+  test('guard: decide is charged to the chat that asked, hidden or not', () async {
+    final t = await _Chats.open();
+    t.note.hold('a');
+    unawaited(t.c.run('[a] go'));
+    await _until(() => t.note.written.isNotEmpty, 'the tool');
+    int cost(AgentSnapshot s) => (s.json['totalUsage']! as Map)['totalTokens'] as int? ?? 0;
+    final before = cost(t.c.value);
+    final asked = t.c.decide(
+      const ClosedQuestion(
+        question: 'Which?',
+        context: 'c',
+        options: [
+          DecisionOption(id: 'x'),
+          DecisionOption(id: 'y'),
+        ],
+      ),
+    );
+    t.show('b');
+    await asked;
+    await _breathe();
+    expect(cost(t.c.value), 0);
+    t.show('a');
+    expect(cost(t.c.value), greaterThan(before));
+  });
+
+  for (final backgroundRuns in [const BackgroundRuns(), null]) {
+    group('backgroundRuns: ${backgroundRuns != null}', () {
+      test('guard: a forgotten chat gets no exchange that waited for it', () async {
+        final t = await _Chats.open(backgroundRuns: backgroundRuns);
+        t.show('b');
+        t.c.record(user: 'for a deleted chat', sessionId: 'a');
+        await _breathe();
+        await t.c.forgetSession('a');
+        t.show('a');
+        expect(t.c.value.messages, isEmpty);
+        expect(await t.remembered('a'), isEmpty);
+      });
+
+      test('guard: forgetSession drops what waited for the run of that chat', () async {
+        final t = await _Chats.open(backgroundRuns: backgroundRuns);
+        t.note.hold('a');
+        unawaited(t.c.run('[a] go'));
+        await _until(() => t.note.written.isNotEmpty, 'the tool');
+        t.c.record(user: 'secret');
+        final forgotten = t.c.forgetSession('a');
+        t.note.release('a');
+        await forgotten;
+        await _breathe();
+        expect(await t.remembered('a'), isEmpty);
+      });
+    });
+  }
+}

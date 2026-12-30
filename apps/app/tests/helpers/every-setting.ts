@@ -1,0 +1,97 @@
+/**
+ * Every setting of the app, each set to a value that is not its default: what the guards of the
+ * backup are written from. `Required<AppSettings>` makes a new setting a type error here until it
+ * has a value; `tests/backup-settings.test.ts` then asks for the fixture the Flutter app reads
+ * (`apps/app-flutter/tool/gen_web_backups.mjs` writes it from this), and the Flutter test asks
+ * what becomes of the new setting there. Where a value can be one the Flutter app has too (a
+ * model on the device, a voice), it is.
+ */
+import type { AgentPrefs } from '../../src/agent/tuning.ts'
+import { SETTINGS_VERSION, type AppSettings } from '../../src/state/settings.ts'
+
+export const EVERY_SETTING: Required<AppSettings> = {
+  v: SETTINGS_VERSION,
+  language: 'de',
+  roles: {
+    chat: 'anthropic',
+    image: 'openai',
+    search: 'google',
+    transcription: 'openai',
+    speech: 'google',
+    embeddings: 'openai',
+  },
+  approvalMode: 'ask-all',
+  imageGeneration: false,
+  imageEngine: 'device',
+  deviceImageModel: 'sana-sprint-0.6b',
+  chatModel: { provider: 'anthropic', id: 'claude-sonnet-fake-1' },
+  pinnedModels: [{ provider: 'openai', id: 'gpt-fake-1' }],
+  recentModels: [{ provider: 'google', id: 'gemini-flash-fake-1' }],
+  roleModels: {
+    smart: { provider: 'anthropic', id: 'claude-opus-fake-1' },
+    medium: { provider: 'google', id: 'gemini-flash-fake-1' },
+    cheap: { provider: 'local:srv00001', id: 'llama-fake-8b' },
+  },
+  autoAcross: true,
+  servers: [{ id: 'srv00001', name: 'Home', models: { use: 'all' } }],
+  modelUse: { 'cloudflare-gateway': { use: 'all' } },
+  skillsOff: ['notes-helper'],
+  pictures: 'generate',
+  webSearch: true,
+  searchModel: { provider: 'google', id: 'gemini-search-fake-1' },
+  dictation: false,
+  dictationEngine: 'browser',
+  voiceMessages: false,
+  transcriptionModel: { provider: 'openai', id: 'whisper-fake-1' },
+  sttEngine: 'device',
+  deviceSttModel: 'whisper-small',
+  readAloud: false,
+  readAloudEngine: 'model',
+  speechModel: { provider: 'google', id: 'tts-fake-1' },
+  speechVoice: 'Kore',
+  deviceVoice: 'urn:fake:voice',
+  ownVoices: [
+    { name: 'Mine', server: 'srv00001', api: 'vllm', cloned: true, kept: false, createdAt: 1 },
+  ],
+  voiceApi: 'chatterbox',
+  deviceVoices: [{ name: 'Phone me', createdAt: 1 }],
+  cloneVoice: 'Phone me',
+  cloneModel: 'chatterbox-turbo',
+  readModel: 'supertonic-3',
+  readModelVoice: 'F2',
+  memory: false,
+  subagents: false,
+  localSearch: false,
+  runJs: false,
+  runSql: false,
+  workspace: false,
+  egress: false,
+  egressAllow: 'example.com, *.example.org',
+  askUser: false,
+  selfSettings: false,
+  selfSettingsOff: ['set_setting'],
+  semanticSearch: true,
+  semanticEngine: 'device',
+  embeddingModel: { provider: 'openai', id: 'embed-fake-1' },
+  deviceEmbeddingModel: 'embeddinggemma-2',
+  semanticOff: { reason: 'device' },
+  appearance: 'paper',
+  decisionRole: { engine: 'provider', model: { provider: 'google', id: 'gemini-decision-1' } },
+  modelTuning: {
+    'anthropic|claude-opus-fake-1': { window: 200000, thinking: 'high', outputCap: 8000 },
+    'local:srv00001|llama-fake-8b': { thinking: { budget: 2048 }, tools: 'prompted' },
+  },
+  agentPrefs: {
+    compaction: false,
+    threshold: 70,
+    summariser: { provider: 'google', id: 'gemini-flash-fake-1' },
+    maxPlanSteps: 5,
+    maxToolCalls: 40,
+    maxRevisions: 3,
+    maxIterations: 30,
+    helpersPerRun: 2,
+    stepTimeoutSec: 60,
+    maxTotalTokens: 500000,
+  } satisfies Required<AgentPrefs>,
+  thinking: 'low',
+}

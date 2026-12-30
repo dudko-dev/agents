@@ -23,7 +23,8 @@ const _silentMs = 8000;
 
 final _marks = RegExp(r'</?text>|</?t?e?x?t?$');
 final _minus = RegExp(r'(?<![\p{L}\p{N}])[-\u2212\u2013](?=\p{N})', unicode: true);
-final _other = RegExp(r'[^\p{L}\p{M}\p{N}\p{Sc}%\u2212.,:]', unicode: true);
+// `. , :` stay between digits only.
+final _other = RegExp(r'(?<=\p{N})([.,:])(?=\p{N})|[^\p{L}\p{M}\p{N}\p{Sc}%\u2212]', unicode: true);
 final _number = RegExp(r'\p{N}', unicode: true);
 
 /// The words and the numbers of a text: what must not differ.
@@ -38,7 +39,7 @@ String wordsOf(String text) =>
         .replaceAll('ς', 'σ')
         .replaceAll('ё', 'е')
         .replaceAll(_minus, '\u2212')
-        .replaceAll(_other, '');
+        .replaceAllMapped(_other, (m) => m[1] ?? '');
 
 /// Read [text] and give what stops it. [push]: audio whose words were the text's so far. [end],
 /// once: `exact` when the whole text was read, and nothing else.

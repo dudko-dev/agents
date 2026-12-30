@@ -258,6 +258,8 @@ const Map<String, Object> catalogFi = {
   },
   'deviceModelBusy':
       'Tämän laitteen malli vastaa toisessa keskustelussa. Odota, että se valmistuu, tai pysäytä se.',
+  'chatNewAnswer': 'uusi vastaus',
+  'deleteAnsweringChat': 'Tähän keskusteluun vastataan vielä. Poistaminen pysäyttää vastauksen.',
   'fromAnotherTab': 'toisesta välilehdestä',
   'failed': 'epäonnistui',
   'toolUnfinished': 'jäi kesken',

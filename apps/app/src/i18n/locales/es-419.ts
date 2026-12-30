@@ -60,6 +60,7 @@ const es419: Catalog = {
   'outdated.data':
     'Tus datos siguen aquí, en este dispositivo. Una versión más reciente de la aplicación se hizo cargo de ellos y esta página antigua no puede leerlos. Recarga para obtener la versión nueva.',
   'mem.add': 'Agregar',
+  'set.hostsFull': 'La lista está llena. Quita un sitio para agregar otro.',
   'mem.addLabel': '¿Qué debe recordar?',
   'mem.byYou': 'Lo dijiste tú · {date}',
   'bk.res.memory': 'Notas: {added} agregadas, {kept} ya estaban aquí.',

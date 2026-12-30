@@ -178,11 +178,22 @@ export class LessonsStore implements SkillStore {
     const checked = checkLesson(skill)
     if (!checked.ok) throw new Error(`refused: ${checked.problem}`)
     const stored = await this.readLessons()
-    const current = stored.find((s) => s.name === checked.lesson.name)
-    if (!current && stored.length >= LESSON_LIMITS.maxLessons)
+    if (!this.roomFor(checked.lesson.name, stored))
       throw new Error(`the notebook is full (${LESSON_LIMITS.maxLessons} lessons)`)
-    await this.keepBefore(checked.lesson.name, current)
-    await this.inner.save(checked.lesson)
+    await this.write(checked.lesson, stored)
+  }
+
+  private roomFor(name: string, stored: readonly Skill[]): boolean {
+    return stored.length < LESSON_LIMITS.maxLessons || stored.some((s) => s.name === name)
+  }
+
+  /** Write a checked lesson over what is `stored` (read just now: one read serves both). */
+  private async write(lesson: Skill, stored: readonly Skill[]): Promise<void> {
+    await this.keepBefore(
+      lesson.name,
+      stored.find((s) => s.name === lesson.name),
+    )
+    await this.inner.save(lesson)
     await this.reload()
   }
 
@@ -206,12 +217,8 @@ export class LessonsStore implements SkillStore {
     const checked = checkLesson(lesson)
     if (!checked.ok) return checked
     const stored = await this.readLessons()
-    if (
-      !stored.some((s) => s.name === checked.lesson.name) &&
-      stored.length >= LESSON_LIMITS.maxLessons
-    )
-      return { ok: false, problem: 'full' }
-    await this.save(checked.lesson)
+    if (!this.roomFor(checked.lesson.name, stored)) return { ok: false, problem: 'full' }
+    await this.write(checked.lesson, stored)
     return { ok: true }
   }
 
