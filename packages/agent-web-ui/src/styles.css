@@ -6231,9 +6231,12 @@ button.awr-graphvisits__row:hover {
 /* Under 430 px of the chat's height (`awr-chat--short`: a phone on its side, a keyboard up): a
    compact header and box, one line of attachments, and a card that asks the person is no taller
    than the transcript - its text scrolls, its buttons stay. */
-.awr-chat--short .awr-chat__header {
-  min-height: 36px;
-  padding-block: 2px;
+/* Not on a phone held upright: there the header would shrink each time the keyboard opens. */
+@media (min-width: 500px) {
+  .awr-chat--short .awr-chat__header {
+    min-height: 36px;
+    padding-block: 2px;
+  }
 }
 .awr-chat--short .awr-chat__body {
   --awr-chat-pad-top: 6px;

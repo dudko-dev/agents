@@ -159,8 +159,9 @@ transcript gives way, down to 120 px; then the message box does: what waits in i
 messages sent while a run goes, notices, a long draft) scrolls inside it, and Send stays on the
 screen. A fling at the transcript's end stays in it (`overscroll-behavior: contain`). All of this
 follows the chat's own height, not the window's: under 430 px the chat takes `awr-chat--short` (a
-compact header and box, one line of attachments, a consent or question card no taller than the
-transcript) and under 240 px - a keyboard up on a phone on its side - `awr-chat--tiny` too. Give the chat a bounded height (`height: 100%` in a parent
+compact box, one line of attachments, a consent or question card no taller than the transcript; in a
+window from 500 px wide a compact header too: on a phone held upright it keeps its size when the
+keyboard opens) and under 240 px - a keyboard up on a phone on its side - `awr-chat--tiny` too. Give the chat a bounded height (`height: 100%` in a parent
 as tall as the window, or a fixed one) and keep the page itself from scrolling: on a phone a
 page that can move is moved, header and composer with it. For a transcript of your own:
 [`useFollowScroll`](#hooks-and-helpers-for-your-own-ui).

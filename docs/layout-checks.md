@@ -75,8 +75,9 @@ check that what is measured is there at all (nothing drawn is under no notch).
 The chat watches its own height (not the window's: a host may give it a small box on a tall
 page). Under 430 px it takes `awr-chat--short` - a compact header and box, one line of
 attachments, a consent or question card no taller than the transcript - and under 240 px (a
-keyboard up on a phone on its side) `awr-chat--tiny`. Whatever waits in the message box, its
-lists scroll and the header and Send stay.
+keyboard up on a phone on its side) `awr-chat--tiny`. On a phone held upright the header keeps
+its size when the keyboard opens: it must not move under the finger. Whatever waits in the
+message box, its lists scroll and the header and Send stay.
 
 ## By hand, before a release: the web
 

@@ -282,12 +282,15 @@ h1 {
   justify-content: space-between;
   gap: 12px;
 }
-/* A low chat (a phone on its side, a keyboard up: the chat's `awr-chat--short`): the bar is as
-   high as its buttons, so the transcript and the box keep the room. */
-.app .awr-chat--short .awr-chat__header {
-  height: 44px;
-  min-height: 44px;
-  margin-top: 4px;
+/* A low chat (a phone on its side: the chat's `awr-chat--short`): the bar is as high as its
+   buttons, so the transcript and the box keep the room. On a phone held upright it stays as it
+   is when the keyboard opens. */
+@media (min-width: 500px) {
+  .app .awr-chat--short .awr-chat__header {
+    height: 44px;
+    min-height: 44px;
+    margin-top: 4px;
+  }
 }
 .app .awr-chat--tiny .awr-chat__header {
   height: 36px;
