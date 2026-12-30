@@ -306,6 +306,24 @@ void main() {
       expect(c.value.isReady, isTrue);
     });
 
+    test('a new config is for new runs: a hidden one ends on the agent it started with', () async {
+      final before = TaggedModel(streamed: true);
+      final after = TaggedModel();
+      final c = await _chats(_config(before, HeldNotes()));
+      final run = _ask(c, 'a');
+      await _until(() => before.writing('a'), 'the answer');
+      _open(c, 'b');
+      c.update(_config(after, HeldNotes()));
+      await _ready(c);
+      await _ask(c, 'b');
+      expect(after.asked, contains('b'));
+      expect(before.asked, isNot(contains('b')));
+      before.push('a', 'on the old one');
+      before.end('a');
+      expect((await run)?.stopped, isFalse);
+      expect(after.asked, isNot(contains('a')));
+    });
+
     test('two chats answered at once never mix', () async {
       final model = TaggedModel(streamed: true);
       final c = await _chats(_config(model, HeldNotes()));
@@ -328,6 +346,23 @@ void main() {
       expect(_said(a), ['[a] go', 'a1.a2.a3.']);
       expect(a.isRunning, isFalse);
       expect(followed.released, ['a'], reason: 'over: not held any more');
+      // Told of changes only.
+      final told = [
+        for (final view in followed.told)
+          if (view.sessionId == 'a') view,
+      ];
+      for (var i = 1; i < told.length; i++) {
+        final (before, after) = (told[i - 1], told[i]);
+        expect(
+          identical(before.json['messages'], after.json['messages']) &&
+              identical(before.json['totalUsage'], after.json['totalUsage']) &&
+              before.isRunning == after.isRunning &&
+              before.json['sessionBusy'] == after.json['sessionBusy'] &&
+              before.json['runMessageId'] == after.json['runMessageId'],
+          isFalse,
+          reason: 'told the same twice, at $i of ${told.length}',
+        );
+      }
     });
 
     test('the marks say what each hidden chat is at', () async {
@@ -679,6 +714,33 @@ void main() {
       _open(c, 'c');
       expect(c.value.undelivered, ['for c']);
       expect(c.value.isRunning, isFalse);
+    });
+
+    test('a follow-up that cannot start is not put to the host\'s run', () async {
+      final model = TaggedModel(streamed: true);
+      final device = TaggedModel(provider: 'web-llm', streamed: true);
+      final note = HeldNotes();
+      final c = _Gated(_config(model, note));
+      addTearDown(c.dispose);
+      await _ready(c);
+      final runA = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer of a');
+      c.send('more for a');
+      // By the end of its run another chat answers with the model on this device.
+      c.update(_config(device, note));
+      _open(c, 'b');
+      await _ready(c);
+      final runB = c.run('[b] go');
+      await _until(() => device.writing('b'), 'the answer of b');
+      model.end('a');
+      await runA;
+      await _breathe();
+      // (A host's consent in front of `run` would have asked the person for nothing.)
+      expect(c.asked, ['[a] go', '[b] go']);
+      _open(c, 'a');
+      expect(c.value.undelivered, ['more for a']);
+      c.stopAll();
+      await runB;
     });
 
     test('words of a hidden run that is not followed up are offered in its chat', () async {
@@ -1093,6 +1155,26 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 3100));
       expect(first.told.last.isRunning, isFalse);
       expect(second.told.last.isRunning, isFalse);
+    });
+
+    test('a chat shown again is told of no more, whatever still waited its time', () async {
+      final model = TaggedModel(streamed: true);
+      final c = await _chats(_config(model, HeldNotes()));
+      final followed = _Follower(c);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer');
+      _open(c, 'b');
+      await _breathe();
+      model.push('a', 'more');
+      await _breathe();
+      _open(c, 'a');
+      expect(followed.released, ['a']);
+      final told = followed.told.length;
+      // Past the time the draft was to be told at.
+      await Future<void>.delayed(const Duration(milliseconds: 3100));
+      expect(followed.told, hasLength(told));
+      model.end('a');
+      await run;
     });
 
     test('what waits its time is told when asked, and by dispose', () async {
