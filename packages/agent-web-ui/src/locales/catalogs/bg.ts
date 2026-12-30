@@ -342,6 +342,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Готово',
   changeSince: 'Оттогава е променено отново',
   changeNextMessage: 'Важи от следващото ви съобщение',
+  siteLead: 'Асистентът иска да прочете сайт',
+  siteOnce: 'Веднъж',
+  siteAlways: 'Винаги',
+  siteNo: 'Не',
+  siteAlwaysNote: '„Винаги“ добавя сайта към списъка в настройките.',
   hostSettingsTitle: 'Настройки на приложението',
   hostSettingsBuiltIn: 'Вградено',
   hostSettingsLead:

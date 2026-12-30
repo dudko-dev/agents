@@ -261,6 +261,14 @@ const changeOf = (event: object): { change?: ApprovalChange } => {
   return whole ? { change: c as ApprovalChange } : {}
 }
 
+// The core's `site` (`egress.ask`): taken whole or not at all.
+const siteOf = (event: object): { site?: { host: string; url: string } } => {
+  const s = (event as { site?: { host?: unknown; url?: unknown } }).site
+  return typeof s?.host === 'string' && typeof s.url === 'string'
+    ? { site: { host: s.host, url: s.url } }
+    : {}
+}
+
 const withoutSkillBody = (a: ApprovalView): ApprovalView => {
   if (!a.skill || a.skill.body === undefined) return a
   const { body: _body, ...skill } = a.skill
@@ -740,6 +748,7 @@ const applySubagent = (
                 ...(inner.skill ? { skill: inner.skill } : {}),
                 ...(inner.rule ? { rule: inner.rule } : {}),
                 ...summaryOf(inner.summary),
+                ...siteOf(inner),
                 ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
               },
@@ -1687,6 +1696,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.rule ? { rule: event.rule } : {}),
             ...summaryOf(event.summary),
             ...changeOf(event),
+            ...siteOf(event),
             // Asked in the tab that runs the tool: shown here, answered there.
             ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',

@@ -335,6 +335,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Udført',
   changeSince: 'Ændret igen siden',
   changeNextMessage: 'Gælder fra din næste besked',
+  siteLead: 'Assistenten vil læse et websted',
+  siteOnce: 'Én gang',
+  siteAlways: 'Altid',
+  siteNo: 'Nej',
+  siteAlwaysNote: '“Altid” føjer webstedet til listen i indstillingerne.',
   hostSettingsTitle: 'Appindstillinger',
   hostSettingsBuiltIn: 'Indbygget',
   hostSettingsLead:

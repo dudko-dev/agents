@@ -2958,6 +2958,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `hostSettingsBuiltIn`, `hostSettingsLead`, `hostSettingsSwitch`, `hostSettingsNote`,
   `hostSettingsAsk`, `hostSettingsReads`, `hostSettingsLook`, `hostSettingsLookText`,
   `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` *(fn: name)* (the settings card).
+- **A site the assistant asks to read** (`ApprovalView.site`): `siteLead`, `siteOnce`,
+  `siteAlways`, `siteNo`, `siteAlwaysNote`.
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
