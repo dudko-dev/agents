@@ -548,6 +548,35 @@ void main() {
       ],
     );
     expect(order['trouble'], ['failed-calls']);
+    // Numbers: the same one written in another way, and large ones that differ.
+    for (final (a, b) in <(num, num)>[
+      (-3, -3.0),
+      (9007199254740991, 9007199254740991.0),
+      (1e19, 1e19),
+    ]) {
+      final task = await after(
+        {'n': a},
+        [
+          {'n': b},
+        ],
+      );
+      expect(task['trouble'], isNull, reason: '$a, $b');
+    }
+    for (final (a, b) in <(num, num)>[
+      (1e19, 2e19),
+      (-1e19, -2e19),
+      // The largest int of the VM is no 1e19.
+      (9223372036854775807, 1e19),
+      (1, 1.5),
+    ]) {
+      final task = await after(
+        {'n': a},
+        [
+          {'n': b},
+        ],
+      );
+      expect(task['trouble'], ['failed-calls'], reason: '$a, $b');
+    }
     // Arguments that are not known are other arguments.
     expect((await after(null, [null]))['trouble'], ['failed-calls']);
   });

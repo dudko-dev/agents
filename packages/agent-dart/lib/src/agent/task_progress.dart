@@ -242,14 +242,16 @@ bool _neverRan(String name, Object? output) {
   ].any(text.startsWith);
 }
 
-/// The value with the keys of its maps in order, and a whole number written as one.
+/// The value with the keys of its maps in order, and a whole number written as one. Beyond 2^53 a
+/// double stays what it is: `toInt` stops at 2^63 - 1, and other numbers would look the same.
 Object? _ordered(Object? value) => switch (value) {
   Map() => {
     for (final e in value.entries.toList()..sort((a, b) => '${a.key}'.compareTo('${b.key}')))
       '${e.key}': _ordered(e.value),
   },
   List() => [for (final v in value) _ordered(v)],
-  double() when value.isFinite && value == value.truncateToDouble() => value.toInt(),
+  double() when value.abs() < 9007199254740992 && value == value.truncateToDouble() =>
+    value.toInt(),
   _ => value,
 };
 
