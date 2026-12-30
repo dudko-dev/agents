@@ -90,6 +90,9 @@ class PluginAudioCapture implements AudioCaptureLike {
           encoder: AudioEncoder.pcm16bits,
           sampleRate: recordSampleRate,
           numChannels: 1,
+          // A Bluetooth headset is not put into a call for a voice message. The permission for it
+          // is a voice conversation's (live_audio/microphone_record.dart).
+          androidConfig: AndroidRecordConfig(manageBluetooth: false),
         ),
       );
     } catch (err) {
