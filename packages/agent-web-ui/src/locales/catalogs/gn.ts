@@ -251,6 +251,8 @@ export const catalog: AgentLabelCatalog = {
     other: 'Pytyvõhára ombohovái {count} chat-pe. Eha’arõ peteĩ opa peve térã ejoko peteĩ.',
   },
   deviceModelBusy: 'Ko mba’e’oka modelo ombohovái ambue chat-pe. Eha’arõ opa peve térã ejoko.',
+  chatNewAnswer: 'ñembohovái pyahu',
+  deleteAnsweringChat: 'Ko chat-pe oñembohovái gueteri. Emboguérõ, pe ñembohovái ojejoko.',
   fromAnotherTab: 'ambue tendágui',
   failed: 'ojavy',
   toolUnfinished: 'noñemohu’ãi',

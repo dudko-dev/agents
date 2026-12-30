@@ -387,6 +387,10 @@ export interface AgentLabels {
   tooManyChatsAnswering: (limit: number) => string
   /** Refused: another chat is being answered by the model on this device (`device-busy`). */
   deviceModelBusy: string
+  /** The mark, in a list of chats, of an answer not looked at yet. */
+  chatNewAnswer: string
+  /** Asked before a chat that is still being answered is deleted. */
+  deleteAnsweringChat: string
 
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
@@ -1229,6 +1233,8 @@ export const defaultLabels: AgentLabels = {
       : `${n} chats are answering. Wait for one to finish, or stop one.`,
   deviceModelBusy:
     'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
+  chatNewAnswer: 'new answer',
+  deleteAnsweringChat: 'This chat is still being answered. Deleting it stops the answer.',
 
   failed: 'failed',
   toolUnfinished: 'not finished',

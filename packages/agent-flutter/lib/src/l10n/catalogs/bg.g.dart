@@ -263,6 +263,8 @@ const Map<String, Object> catalogBg = {
   },
   'deviceModelBusy':
       'Моделът на това устройство отговаря в друг разговор. Изчакайте да приключи или го спрете.',
+  'chatNewAnswer': 'нов отговор',
+  'deleteAnsweringChat': 'Асистентът още отговаря в този разговор. Изтриването ще спре отговора.',
   'fromAnotherTab': 'от друг раздел',
   'failed': 'неуспешно',
   'toolUnfinished': 'незавършено',

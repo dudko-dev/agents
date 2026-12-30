@@ -272,6 +272,9 @@ const Map<String, Object> catalogEs419 = {
   },
   'deviceModelBusy':
       'El modelo de este dispositivo está respondiendo en otro chat. Espera a que termine o detenlo.',
+  'chatNewAnswer': 'respuesta nueva',
+  'deleteAnsweringChat':
+      'Este chat todavía se está respondiendo. Al eliminarlo, la respuesta se detiene.',
   'fromAnotherTab': 'desde otra pestaña',
   'failed': 'error',
   'toolUnfinished': 'sin terminar',
