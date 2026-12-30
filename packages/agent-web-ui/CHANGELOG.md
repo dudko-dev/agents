@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **What a conversation by voice is drawn from** (`./voice-session`): `VoiceViewState`, `voiceViewStateOf`, `voicePhaseOf`, `voiceProblemOf` and the texts of each state; the `voice` group of the labels in all 33 languages (`microphone` translated too) and the styles of the voice screen, bar, dialog and header indicator. The assistant's name (`assistantName`, `voiceAssistantName`) and words it heard and did not take as said to it (`overheard`) are part of the state
 - The controller's `stopChat(sessionId)` stops the run of one chat, shown or not; the snapshot's `backgroundRuns` says whether a chat left goes on answering. The labels of a chat with a new answer, of deleting a chat that is being answered and of "Stop all" (`chatNewAnswer`, `deleteAnsweringChat`, `stopAll`) in all 33 languages
 - **A chat goes on answering after another one is opened:** the controller's `backgroundRuns` (`true` or `{ maxRuns }`, off by default). The snapshot's `chats` marks the other chats, `stopAll` stops every one, `runRefusal` and `run`'s `onRefused` say why a run over a limit is refused (3 chats at once, one of them on the device's model), and `followHiddenChats` hands the hidden ones to `ChatSaver` (`RunRefusal`, `ChatActivity`, `HiddenChatFollower`)
 - Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run, outcome)` is called when a run is over, however it ended (`AgentRunInfo`, `AgentRunOutcome`)
@@ -13,6 +14,7 @@
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
+- An agent on a server: a message stopped while its page context was still read was given back and sent all the same
 - **One focus ring, not two:** on a page with its own `:focus-visible` rule the search of a side panel and the message box had a second, square ring inside the rounded one
 - **A chat binding says a chat is not on this device only when it is not:** a chat asked for and passed over by a newer request was reported as `not-here`. One the store no longer has is said to be not here, also while the list still shows it (`ChatSaver.open`'s `onMissing`; `open` of `createChatBinding` may resolve `'missing'`)
 - A chat answered while another is shown is handed to its saver before the host is told that its run ended, so a chat deleted meanwhile in another tab leaves no memory behind

@@ -783,9 +783,14 @@ export const AgentComposer = ({
   }
 
   // ── speech-to-text ──────────────────────────────────────────────────────────
+  // Kept while `speech` is off: the dictation under way is then stopped by the recognizer it
+  // started with, and its words still arrive.
+  const speechRef = useRef(speech)
+  if (speech !== false) speechRef.current = speech
+  const spoken = typeof speechRef.current === 'object' ? speechRef.current : undefined
   const stt = useSpeechToText({
-    lang: typeof speech === 'object' ? speech.lang : undefined,
-    createRecognizer: typeof speech === 'object' ? speech.createRecognizer : undefined,
+    lang: spoken?.lang,
+    createRecognizer: spoken?.createRecognizer,
     onFinal: (heard) => {
       // The box they were said for: of a chat left since, that chat's.
       const of = dictatedIn.current
@@ -810,6 +815,13 @@ export const AgentComposer = ({
   const showVoice = voiceMessage !== false && attachments !== false && recorder.supported
   const recordingOn = recorder.state !== 'idle'
   const [voiceNote, setVoiceNote] = useState<string | undefined>()
+  // A button that is put away takes its microphone with it: nothing listens without its sign.
+  useEffect(() => {
+    if (!showMic && stt.listening) stt.stop()
+  }, [showMic, stt.listening, stt.stop])
+  useEffect(() => {
+    if (!showVoice && recordingOn) recorder.cancel()
+  }, [showVoice, recordingOn, recorder.state, recorder.cancel])
 
   // ── run timer ───────────────────────────────────────────────────────────────
   // With several chats answered each has its own clock: the run's own start once it has begun, so

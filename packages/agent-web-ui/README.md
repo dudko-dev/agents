@@ -490,6 +490,15 @@ is given up to the word its audio had reached, estimated from the player's posit
 (`speak`) does not tell its position, so there the cut sentence is left out. Code blocks are not
 read aloud, and count once the voice has passed them.
 
+### What a screen draws
+
+`VoiceViewState` is the session's snapshot and what its host knows besides (the elapsed seconds,
+the words heard and said, the level, autopilot, `assistantName`, `overheard`);
+`voiceViewStateOf(snapshot, host)` puts them together. `voicePhaseOf`, `voiceStatusText`,
+`voiceHintText`, `voiceCaption`, `voiceAssistantName`, `voiceProblemOf` and `formatVoiceClock` say
+what follows from it. The components are
+`@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
+
 ### The chained transport
 
 `createChainedTransport` makes a conversation of separate calls: the recording of an utterance,

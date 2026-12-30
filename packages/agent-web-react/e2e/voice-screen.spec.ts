@@ -1,0 +1,935 @@
+import type { Page } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { defaultLabels } from '../dist/index.js'
+import type { VoicePageOptions } from './fixtures/voice-page.ts'
+import { startPageServer, type IPageServer } from './page-server.ts'
+import { expect, test } from './test.ts'
+
+// The screen of a conversation by voice (`<AgentChat voice={useVoiceChat(...)}>`): taps, focus,
+// layout and motion in a real browser. The conversation's state is set by the test
+// (fixtures/voice-page.ts); no provider and no audio of it.
+
+const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
+// The fake microphone is for the message box's recording alone.
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  },
+})
+
+let server: IPageServer
+test.beforeAll(async () => {
+  server = await startPageServer('voice-page.ts')
+})
+test.afterAll(() => server?.close())
+
+const L = defaultLabels.voice
+
+/** Ten frames: the chat answers a new size a few frames later (ResizeObserver, then React). */
+const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let frames = 10
+        const next = () => (frames-- ? requestAnimationFrame(next) : done())
+        next()
+      }),
+  )
+const resize = async (page: Page, width: number, height: number) => {
+  await page.setViewportSize({ width, height })
+  await settle(page)
+}
+
+const open = async (page: Page, options: VoicePageOptions = {}) => {
+  await page.goto(server.url)
+  await page.waitForFunction(() => Boolean(window.voice))
+  await page.evaluate((o) => window.voice.mount(o), options)
+  await expect(page.locator('.awr-chat')).toBeVisible()
+  await settle(page)
+}
+
+type Patch = Parameters<Window['voice']['set']>[0]
+const set = async (page: Page, patch: Patch) => {
+  // `undefined` does not cross to the page: said as null, and read back there.
+  await page.evaluate(
+    ([entries]) =>
+      window.voice.set(
+        Object.fromEntries(entries.map(([k, v]) => [k, v === null ? undefined : v])),
+      ),
+    [Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v] as const)] as const,
+  )
+  await settle(page)
+}
+const calls = (page: Page) => page.evaluate(() => window.voice.calls())
+
+const APPROVAL = {
+  id: 'a1',
+  question: 'Create the file reports/sales-december.md?',
+  attempt: 0,
+  strict: 'off' as const,
+  waiting: true,
+  title: 'Create the file?',
+  detail: 'reports/sales-december.md · 2.1 kB',
+  say: { allow: 'yes, create it', deny: 'no' },
+}
+
+/** A conversation under way, listening. */
+const ON: Patch = {
+  microphone: 'on',
+  status: 'listening',
+  working: false,
+  reconnecting: false,
+  approval: undefined,
+  closing: undefined,
+  problem: undefined,
+  error: undefined,
+  autopilot: true,
+  elapsedSeconds: 760,
+  heard: 'Collect the sales report for the quarter',
+  heardInterim: 'and compare it with',
+  said: '',
+  assistantName: undefined,
+  overheard: undefined,
+}
+
+const OVERHEARD = {
+  id: 'o1',
+  // More than two lines of the widest bar.
+  text: 'and tell him that we will not be at home before eight, so the parcel should go to the neighbours. '.repeat(
+    4,
+  ),
+}
+/** 40 characters, wide ones, in words: longer than any line meant for it. */
+const LONG_NAME = 'WMWM '.repeat(7) + 'WMWMW'
+
+const STATES: [string, Patch][] = [
+  ['opening', { microphone: 'opening', status: 'idle', heard: '', heardInterim: '' }],
+  ['listening', {}],
+  ['thinking', { status: 'thinking' }],
+  [
+    'speaking',
+    {
+      status: 'speaking',
+      said: 'Two steps of four are done, I am putting the December table together now, and I will say when the whole report is ready to read.',
+    },
+  ],
+  ['working', { working: true }],
+  ['waiting', { approval: APPROVAL }],
+  [
+    'waiting for the button',
+    {
+      approval: {
+        ...APPROVAL,
+        title: undefined,
+        detail: undefined,
+        say: undefined,
+        strict: 'button-only',
+      },
+    },
+  ],
+  ['reconnecting', { reconnecting: true }],
+  ['overheard', { heard: '', heardInterim: '', overheard: OVERHEARD }],
+  [
+    'speaking with a long name',
+    { assistantName: LONG_NAME, status: 'speaking', said: 'Done.', overheard: OVERHEARD },
+  ],
+  ['closing', { closing: 'silence', status: 'speaking', said: 'I have not heard you.' }],
+  ['error', { microphone: 'off', status: 'idle', problem: 'not-allowed' }],
+]
+
+/** Phone, tablet, desktop, on its side, and a low wide window. */
+const SIZES = [
+  [320, 568],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+  [844, 390],
+  [667, 375],
+  [1280, 500],
+] as const
+
+/** Narrow or low: the conversation takes the chat's column. */
+const COMPACT = [
+  [320, 568],
+  [390, 844],
+  [844, 390],
+  [667, 375],
+] as const
+
+/** What is cut, covered, off the screen or lying over another part, in words. */
+const faults = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = []
+    const d = window.e2eDom
+    const side = document.documentElement.scrollWidth - document.documentElement.clientWidth
+    if (side > 0) out.push(`the page scrolls sideways by ${side}`)
+    const name = (el: Element) =>
+      `${el.getAttribute('class')} "${(el.textContent ?? '').slice(0, 40)}"`
+    const shown = (el: Element) => {
+      const s = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1
+    }
+    // Behind a modal dialog the chat is inert: the dialog alone is looked at then.
+    const PARTS = d.all('.awr-voicedialog[open]').length
+      ? '.awr-voicedialog[open]'
+      : '.awr-voicehead, .awr-voicescreen, .awr-voicedock, .awr-voiceside, .awr-voicetasks'
+    // Names end with an ellipsis, on purpose: what is behind it is not looked at.
+    const NAMES = '.awr-voicescreen__name, .awr-voicescreen__speaker, .awr-voicebar__name'
+    for (const part of d.all(PARTS).filter(shown)) {
+      const box = part.getBoundingClientRect()
+      if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push(`${name(part)}: off the side`)
+      for (const el of part.querySelectorAll('*')) {
+        // The pictures (bars, rings) are cut on purpose; the hidden words take room only.
+        if (!shown(el) || el.closest('.awr-voiceorb, .awr-voicewave, svg')) continue
+        if (el.parentElement?.closest(NAMES)) continue
+        const r = el.getBoundingClientRect()
+        if (r.left < box.left - 1 || r.right > box.right + 1)
+          out.push(`${name(el)}: out of ${part.getAttribute('class')}`)
+        const clipped = getComputedStyle(el).overflowX !== 'visible' && !el.matches(NAMES)
+        if (clipped && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)}: cut at the side`)
+      }
+    }
+    // Buttons: whole, on the screen (scrolled to, where their view scrolls), nothing over them.
+    const BUTTONS = `:is(${PARTS}) button`
+    for (const button of d.all(BUTTONS).filter(shown)) {
+      button.scrollIntoView({ block: 'nearest' })
+      const r = button.getBoundingClientRect()
+      const hit = d.at(r.left + r.width / 2, r.top + r.height / 2)
+      if (!hit || !(hit === button || button.contains(hit)))
+        out.push(`${name(button)}: ${hit?.getAttribute('class') ?? 'nothing'} is over it`)
+      if (r.top < -0.5 || r.bottom > innerHeight + 0.5) out.push(`${name(button)}: off the screen`)
+      if (button.scrollWidth > button.clientWidth + 1 && !button.matches('.awr-voicechip'))
+        out.push(`${name(button)}: its word does not fit`)
+    }
+    for (const el of d.all('.awr-voicescreen')) el.scrollTop = 0
+    // The screen's blocks, one beside another; the words inside the room kept for them.
+    const blocks = d
+      .all(
+        '.awr-voicescreen .awr-voiceorb__halo, .awr-voicescreen__copy, .awr-voicescreen__tasks, .awr-voicescreen .awr-voiceask, .awr-voicescreen__hint, .awr-voicescreen__controls',
+      )
+      .filter(shown)
+    const scrolls = d.all('.awr-voicescreen').some((s) => s.scrollHeight > s.clientHeight + 1)
+    blocks.forEach((a, i) => {
+      for (const b of blocks.slice(i + 1)) {
+        // A screen that scrolls has its controls over what scrolls under them.
+        if (scrolls && b.matches('.awr-voicescreen__controls')) continue
+        const p = a.getBoundingClientRect()
+        const q = b.getBoundingClientRect()
+        const x = Math.min(p.right, q.right) - Math.max(p.left, q.left)
+        const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)
+        if (x > 1 && y > 1) out.push(`${name(a)} lies over ${name(b)}`)
+      }
+    })
+    for (const copy of d.all('.awr-voicescreen__copy').filter(shown)) {
+      const box = copy.getBoundingClientRect()
+      for (const child of [...copy.children].filter(shown))
+        if (child.getBoundingClientRect().bottom > box.bottom + 1)
+          out.push(`${name(child)}: under the room kept for the words`)
+    }
+    return out
+  })
+
+/** Where each of `selectors` stands, to half a pixel. */
+const places = (page: Page, selectors: string[]) =>
+  page.evaluate((list) => {
+    const half = (n: number) => Math.round(n * 2) / 2
+    return Object.fromEntries(
+      list.map((s) => {
+        const r = window.e2eDom.all(s)[0]?.getBoundingClientRect()
+        return [s, r ? [half(r.x), half(r.y), half(r.width), half(r.height)] : null]
+      }),
+    )
+  }, selectors)
+
+const entry = (page: Page) => page.locator('.awr-voiceentry')
+const chip = (page: Page) => page.locator('.awr-voicehead .awr-voicechip')
+const screen = (page: Page) => page.locator('.awr-voicescreen')
+const bar = (page: Page) => page.locator('.awr-voicebar')
+const dialog = (page: Page) => page.locator('.awr-voicedialog')
+const box = (page: Page) => page.locator('.awr-composer2__input')
+const focused = (page: Page) =>
+  page.evaluate(() => window.e2eDom.active()?.getAttribute('class') ?? '')
+
+test('off without the option: no way in, nothing of it on the page', async ({ page }) => {
+  await open(page, { voice: false, state: { microphone: 'on', status: 'listening' } })
+  expect(await page.evaluate(() => window.e2eDom.all('[class*="awr-voice"]').length)).toBe(
+    // The message box's own voice-message button is not of this.
+    await page.locator('.awr-voicebtn').count(),
+  )
+})
+
+test('a conversation starts from the tap alone: the dialog, then Start inside it', async ({
+  page,
+}) => {
+  await open(page, {
+    options: {
+      warnAutopilot: true,
+      ways: [
+        { id: 'live', title: 'Streaming', price: '≈ $0.012 / min' },
+        { id: 'chained', title: 'Recognition and speech' },
+      ],
+    },
+  })
+  await entry(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => Boolean(window.e2eDom.active()?.closest('.awr-voicedialog'))))
+    .toBe(true)
+  // Escape closes it, starts nothing and gives the focus back.
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toBeHidden()
+  await expect.poll(() => focused(page)).toContain('awr-voiceentry')
+  expect(await calls(page)).toEqual([])
+
+  await entry(page).click()
+  await dialog(page).getByRole('button', { name: L.cancel }).click()
+  await expect(dialog(page)).toBeHidden()
+  expect(await calls(page)).toEqual([])
+
+  await entry(page).click()
+  await dialog(page).getByText('Recognition and speech').click()
+  await dialog(page).getByRole('button', { name: L.beginAsking }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(chip(page)).toBeVisible()
+  expect(await calls(page)).toEqual(['start chained false in click'])
+  await expect(page.locator('.awr-voiceauto')).toHaveCount(0)
+})
+
+test('Start turns autopilot on; the badge switches it off', async ({ page }) => {
+  await open(page, { options: { warnAutopilot: true } })
+  await entry(page).click()
+  await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
+  await page.getByRole('button', { name: L.autopilotOff }).click()
+  await expect(page.locator('.awr-voiceauto')).toHaveCount(0)
+  expect(await calls(page)).toEqual(['start - true in click', 'autopilot off'])
+  await expect(chip(page)).toBeVisible()
+})
+
+test('without a dialog the header’s button starts inside its own tap, and Retry too', async ({
+  page,
+}) => {
+  await open(page, { options: { confirm: false } })
+  await entry(page).click()
+  await expect(chip(page)).toBeVisible()
+  await set(page, { microphone: 'off', status: 'idle', problem: 'network' })
+  await expect(chip(page)).toHaveCount(0)
+  await page.getByRole('button', { name: L.retry }).click()
+  await expect(chip(page)).toBeVisible()
+  await set(page, { microphone: 'off', status: 'idle', problem: 'lost' })
+  await page.getByRole('button', { name: defaultLabels.close, exact: true }).click()
+  await expect(bar(page)).toHaveCount(0)
+  await expect(box(page)).toBeVisible()
+  expect(await calls(page)).toEqual(['start - false in click', 'start - false in click', 'dismiss'])
+})
+
+test('a dialog open when a conversation begins does not come back after it', async ({ page }) => {
+  await open(page)
+  await entry(page).click()
+  await expect(dialog(page)).toBeVisible()
+  await set(page, { microphone: 'on', status: 'listening' })
+  await expect(dialog(page)).toBeHidden()
+  await set(page, { microphone: 'off', status: 'idle' })
+  await expect(entry(page)).toBeVisible()
+  await expect(dialog(page)).toBeHidden()
+})
+
+test('the autopilot warning is asked even with no dialog wanted', async ({ page }) => {
+  await open(page, { options: { confirm: false, warnAutopilot: true } })
+  await entry(page).click()
+  await expect(dialog(page)).toBeVisible()
+  await expect(dialog(page)).toContainText(L.autopilotWarning)
+  expect(await calls(page)).toEqual([])
+})
+
+test('Escape never ends or hides a running conversation', async ({ page }) => {
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await resize(page, width!, height!)
+    const view = width! < 700 ? screen(page) : bar(page)
+    await view.focus()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(view).toBeVisible()
+    await expect(chip(page)).toBeVisible()
+  }
+  await page.getByRole('button', { name: L.text, exact: true }).click()
+  await box(page).focus()
+  await page.keyboard.press('Escape')
+  await expect(bar(page)).toBeVisible()
+  expect(await calls(page)).toEqual([])
+})
+
+test('the focus follows the views, never into the message box by itself', async ({ page }) => {
+  await resize(page, 390, 844)
+  await open(page, { options: { confirm: false } })
+  await entry(page).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => focused(page)).toContain('awr-voicescreen')
+  await page.getByRole('button', { name: L.text, exact: true }).press('Enter')
+  await expect.poll(() => focused(page)).toContain('awr-voicebar')
+  await page.getByRole('button', { name: L.backToVoice, exact: true }).press('Enter')
+  await expect.poll(() => focused(page)).toContain('awr-voicescreen')
+  await page.getByRole('button', { name: L.end, exact: true }).press('Enter')
+  await expect.poll(() => focused(page)).toContain('awr-voiceentry')
+})
+
+test('the draft is kept through the screen, the text view and the end', async ({ page }) => {
+  await resize(page, 390, 844)
+  await open(page, { options: { confirm: false } })
+  await box(page).fill('half a thought')
+  await entry(page).click()
+  await expect(screen(page)).toBeVisible()
+  await expect(box(page)).toBeHidden()
+  await page.getByRole('button', { name: L.text, exact: true }).click()
+  await expect(box(page)).toHaveValue('half a thought')
+  await box(page).fill('half a thought, and more')
+  await page.getByRole('button', { name: L.backToVoice, exact: true }).click()
+  await expect(screen(page)).toBeVisible()
+  await page.getByRole('button', { name: L.end, exact: true }).click()
+  await expect(box(page)).toHaveValue('half a thought, and more')
+  // The indicator's tap goes to the chat and back.
+  await entry(page).click()
+  await chip(page).click()
+  await expect(screen(page)).toHaveCount(0)
+  await expect(bar(page)).toBeVisible()
+  await expect(box(page)).toBeHidden()
+  await chip(page).click()
+  await expect(screen(page)).toBeVisible()
+})
+
+test('on a wide chat the bar stands in the message box’s place; "Text" brings the box back', async ({
+  page,
+}) => {
+  await open(page, { options: { confirm: false } })
+  await box(page).fill('a draft')
+  await entry(page).click()
+  await expect(bar(page)).toBeVisible()
+  await expect(box(page)).toBeHidden()
+  // Off the window's edge, also where a host took the footer's padding away.
+  const gap = await page.evaluate(() => {
+    const footer = window.e2eDom.all('.awr-chat__footer')[0] as HTMLElement
+    footer.style.paddingBottom = '0'
+    const bar = window.e2eDom.all('.awr-voicebar')[0]!
+    return footer.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom
+  })
+  expect(gap).toBeGreaterThanOrEqual(8)
+  await page.getByRole('button', { name: L.text, exact: true }).click()
+  await expect(box(page)).toHaveValue('a draft')
+  await expect(bar(page)).toBeVisible()
+  await chip(page).click()
+  await expect(box(page)).toBeHidden()
+})
+
+test('a request for approval is answered by its own buttons', async ({ page }) => {
+  await resize(page, 390, 844)
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  await set(page, { approval: APPROVAL })
+  await expect(screen(page).getByText('yes, create it')).toBeVisible()
+  await page.getByRole('button', { name: L.allow, exact: true }).click()
+  await expect(page.locator('.awr-voiceask')).toHaveCount(0)
+  await set(page, { approval: { ...APPROVAL, id: 'a2' } })
+  await page.getByRole('button', { name: defaultLabels.deny, exact: true }).click()
+  expect(await calls(page)).toEqual(['answer a1 allow', 'answer a2 deny'])
+})
+
+test('a request’s buttons come into reach on a screen that has to scroll', async ({ page }) => {
+  await resize(page, 320, 480)
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  await set(page, { approval: APPROVAL })
+  expect(await screen(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0)
+  for (const name of [L.allow, defaultLabels.deny]) {
+    const button = page.getByRole('button', { name, exact: true })
+    expect(
+      await button.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = window.e2eDom.at(r.left + r.width / 2, r.top + r.height / 2)
+        return Boolean(hit && el.contains(hit))
+      }),
+      name,
+    ).toBe(true)
+  }
+})
+
+test('something the screen cannot show brings the chat forward', async ({ page }) => {
+  await resize(page, 390, 844)
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  await set(page, { needsChat: true })
+  await expect(screen(page)).toHaveCount(0)
+  await expect(bar(page)).toBeVisible()
+  await set(page, { needsChat: false })
+  await expect(screen(page)).toBeVisible()
+})
+
+test('the state is announced, politely, never the words', async ({ page }) => {
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  const live = page.locator('.awr-voicesr[aria-live="polite"]')
+  await expect(live).toHaveText(L.listening)
+  await set(page, { status: 'speaking', said: 'secret words', elapsedSeconds: 9 })
+  await expect(live).toHaveText(L.speaking)
+  await set(page, { status: 'idle', microphone: 'off' })
+  await expect(live).toHaveText(L.ended)
+})
+
+test('the indicator stays in view over a side panel and with a header of the host’s own', async ({
+  page,
+}) => {
+  await resize(page, 390, 844)
+  await open(page, { state: { microphone: 'on', status: 'listening', elapsedSeconds: 61 } })
+  const float = page.locator('.awr-voicefloat')
+  await expect(float).toBeHidden()
+  await page.getByRole('button', { name: defaultLabels.showHistory }).click()
+  await expect(page.locator('.awr-chat__sidebar')).toBeVisible()
+  await expect(float).toBeVisible()
+  await expect(float).toContainText('1:01')
+  const onTop = await float.evaluate((el: HTMLElement) => {
+    el.style.pointerEvents = 'auto'
+    const r = el.getBoundingClientRect()
+    const hit = window.e2eDom.at(r.left + r.width / 2, r.top + r.height / 2)
+    el.style.pointerEvents = ''
+    return Boolean(hit && el.contains(hit))
+  })
+  expect(onTop).toBe(true)
+
+  for (const header of ['own', 'none'] as const) {
+    await open(page, { header, options: { confirm: false } })
+    await entry(page).click()
+    await expect(chip(page)).toBeVisible()
+    expect(await faults(page), header).toEqual([])
+  }
+})
+
+test('the message box’s own microphones stop when a conversation starts', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    const tracks: MediaStreamTrack[] = []
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const stream = await real(c)
+      tracks.push(...stream.getTracks())
+      return stream
+    }
+    Object.defineProperty(window, 'e2eTracks', { value: tracks })
+  })
+  const live = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { e2eTracks: MediaStreamTrack[] }).e2eTracks.filter(
+          (t) => t.readyState === 'live',
+        ).length,
+    )
+  await open(page, {
+    dictation: true,
+    chat: { composer: { voiceMessage: true } },
+    options: { confirm: false },
+  })
+  await page.getByRole('button', { name: defaultLabels.dictate }).click()
+  await expect.poll(() => calls(page)).toEqual(['dictation on'])
+  await entry(page).click()
+  await expect.poll(() => calls(page)).toContain('dictation off')
+  await page.getByRole('button', { name: L.end, exact: true }).click()
+
+  await page.getByRole('button', { name: defaultLabels.recordVoiceMessage }).click()
+  await expect.poll(live).toBe(1)
+  await entry(page).click()
+  await expect.poll(live).toBe(0)
+})
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`every state at every size, ${theme}: nothing cut, covered or scrolling sideways`, async ({
+    page,
+  }) => {
+    test.slow()
+    await open(page, { chat: { theme, history: false } })
+    for (const [width, height] of SIZES) {
+      await resize(page, width, height)
+      for (const [state, patch] of STATES) {
+        await set(page, { ...ON, ...patch })
+        expect(await faults(page), `${state} at ${width}x${height}`).toEqual([])
+      }
+    }
+  })
+}
+
+test('the dialog fits every size', async ({ page }) => {
+  await open(page, {
+    options: {
+      warnAutopilot: true,
+      limits: { silenceMinutes: 3, maxMinutes: 30, inSettings: true },
+      ways: [
+        {
+          id: 'live',
+          title: 'Streaming, with a long name of its provider',
+          price: '≈ $0.012 / min',
+          note: 'Answers in about a second. The sound of the microphone goes to the provider with your key.',
+        },
+        { id: 'chained', title: 'Recognition and speech', price: '≈ $0.02 / min' },
+      ],
+    },
+  })
+  await entry(page).click()
+  for (const [width, height] of SIZES) {
+    await resize(page, width, height)
+    expect(await faults(page), `${width}x${height}`).toEqual([])
+  }
+})
+
+for (const [what, options] of [
+  ['right to left', { dir: 'rtl' }],
+  ['German', { lang: 'de' }],
+  ['Greek', { lang: 'el' }],
+  ['text at 200 %', { chat: { style: { '--awr-font-size': '28px' } as never } }],
+  ['German text at 200 %', { lang: 'de', chat: { style: { '--awr-font-size': '28px' } as never } }],
+] as [string, VoicePageOptions][]) {
+  test(`${what}: every state on a phone, on its side and on a desktop`, async ({ page }) => {
+    test.slow()
+    await open(page, {
+      ...options,
+      options: { warnAutopilot: true },
+      chat: { ...options.chat, history: false },
+    })
+    await entry(page).click()
+    for (const [width, height] of COMPACT) {
+      await resize(page, width, height)
+      expect(await faults(page), `the dialog at ${width}x${height}`).toEqual([])
+    }
+    await page.keyboard.press('Escape')
+    for (const [width, height] of [...COMPACT, [1440, 900] as const]) {
+      await resize(page, width, height)
+      for (const [state, patch] of STATES) {
+        await set(page, { ...ON, ...patch })
+        expect(await faults(page), `${state} at ${width}x${height}`).toEqual([])
+      }
+    }
+    // The text view, with the bar over the message box.
+    await set(page, ON)
+    await resize(page, 320, 568)
+    await page.locator('.awr-voicectl--text').click()
+    await settle(page)
+    expect(await faults(page), 'the text view').toEqual([])
+  })
+}
+
+const SAME = ['listening', 'thinking', 'speaking', 'working', 'reconnecting', 'closing']
+
+for (const [what, options] of [
+  ['', {}],
+  [' with German text at 200 %', { lang: 'de', chat: { style: { '--awr-font-size': '28px' } } }],
+] as [string, VoicePageOptions][]) {
+  test(`the circle stays where it is, at its size, whatever is going on${what}`, async ({
+    page,
+  }) => {
+    await open(page, options)
+    for (const [width, height] of COMPACT) {
+      await resize(page, width, height)
+      await set(page, ON)
+      const parts = [
+        '.awr-voicescreen .awr-voiceorb',
+        '.awr-voicectl--end',
+        '.awr-voicehead .awr-voicechip',
+        '.awr-voicescreen__state',
+      ]
+      const first = await places(page, parts)
+      for (const [state, patch] of STATES.filter(([s]) => SAME.includes(s))) {
+        await set(page, { ...ON, ...patch })
+        const now = await places(page, parts)
+        const at = `${state} at ${width}x${height}`
+        for (const part of parts.slice(0, 3))
+          expect(now[part], `${at}: ${part}`).toEqual(first[part])
+        // Upright, the state's line starts where it did (on its side it is centred with words).
+        if (height > 430) expect(now[parts[3]!]![1], at).toBe(first[parts[3]!]![1])
+      }
+    }
+  })
+}
+
+test('a list of the host’s own has its place: what it holds moves neither circle nor buttons', async ({
+  page,
+}) => {
+  const SCREEN = [
+    '.awr-voicescreen .awr-voiceorb',
+    '.awr-voicectl--mic',
+    '.awr-voicectl--text',
+    '.awr-voicectl--end',
+  ]
+  const WIDE = [
+    '.awr-voicebar__mic',
+    '.awr-voicebar__text',
+    '.awr-voicebar__end',
+    '.awr-voicehead .awr-voicechip',
+  ]
+  const AT = [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const
+  const rows = page.locator('.e2e-tasks button')
+  const list = page.locator('.e2e-tasks')
+  // Without the option the screen stands as it does with it.
+  const bare: Awaited<ReturnType<typeof places>>[] = []
+  await open(page, { state: ON })
+  for (const [width, height] of AT.slice(0, 2)) {
+    await resize(page, width, height)
+    bare.push(await places(page, SCREEN))
+  }
+  await open(page, { tasks: true, state: ON })
+  for (const [i, [width, height]] of AT.entries()) {
+    const wide = width === 1280
+    const at = `${width}x${height}`
+    await resize(page, width, height)
+    await set(page, { ...ON, tasks: undefined })
+    const parts = wide ? WIDE : SCREEN
+    const empty = await places(page, parts)
+    if (!wide) expect(empty, at).toEqual(bare[i])
+    await set(page, { tasks: 8 })
+    await expect(rows).toHaveCount(8)
+    await expect(list).toHaveAttribute('data-place', wide ? 'side' : 'screen')
+    expect(await places(page, parts), at).toEqual(empty)
+    // Room for a row at least; the others are scrolled to.
+    const slot = page.locator(wide ? '.awr-voiceside' : '.awr-voicescreen__tasks')
+    expect((await slot.boundingBox())!.height, at).toBeGreaterThanOrEqual(56)
+    expect(await faults(page), at).toEqual([])
+
+    // The conversation over, the tasks go on: they stay in view, with the message box.
+    await set(page, { microphone: 'off', status: 'idle', autopilot: false })
+    await expect(rows).toHaveCount(8)
+    await expect(list).toHaveAttribute('data-place', wide ? 'side' : 'dock')
+    await expect(box(page)).toBeInViewport()
+    await rows.last().click()
+    await expect(rows.last()).toBeInViewport()
+    expect(await faults(page), `${at} after`).toEqual([])
+    // Nothing to show: no empty place.
+    await set(page, { tasks: undefined })
+    await expect(page.locator('.awr-voiceside, .awr-voicetasks')).toHaveCount(0)
+  }
+  // Beside a request the card has the screen; in the chat's view the list is above the bar.
+  await resize(page, 390, 844)
+  await set(page, { ...ON, tasks: 3, approval: APPROVAL })
+  await expect(page.locator('.awr-voicescreen__tasks')).toBeHidden()
+  await set(page, { approval: undefined })
+  await chip(page).click()
+  await expect(list).toHaveAttribute('data-place', 'dock')
+  await expect(bar(page)).toBeVisible()
+  expect(await faults(page), 'the chat’s view').toEqual([])
+})
+
+test('the assistant’s name: by the state and before its words, the label without one', async ({
+  page,
+}) => {
+  await open(page, { state: ON })
+  await resize(page, 390, 844)
+  const name = page.locator('.awr-voicescreen__name')
+  const speaker = page.locator('.awr-voicescreen__speaker')
+  await expect(name).toHaveText(L.assistantName)
+  // The person's words are not under its name.
+  await expect(speaker).toHaveCount(0)
+  await set(page, { assistantName: 'Ada', status: 'speaking', said: 'Done.' })
+  await expect(name).toHaveText('Ada')
+  await expect(page.locator('.awr-voicescreen__caption')).toHaveText(
+    `${L.speakerLine('Ada')} Done.`,
+  )
+  await resize(page, 1280, 800)
+  await expect(page.locator('.awr-voicebar__name')).toHaveText('Ada')
+  await set(page, { assistantName: '  ' })
+  await expect(page.locator('.awr-voicebar__name')).toHaveText(L.assistantName)
+})
+
+/** The circle and the buttons: what neither a name nor a line may move. Upright the state stays
+ * too (on its side it is centred with the words). */
+const screenParts = (height: number) => [
+  '.awr-voicescreen .awr-voiceorb',
+  '.awr-voicectl--mic',
+  '.awr-voicectl--text',
+  '.awr-voicectl--end',
+  ...(height > 430 ? ['.awr-voicescreen__state'] : []),
+]
+const BAR_PARTS = [
+  '.awr-voicebar__mic',
+  '.awr-voicebar__state',
+  '.awr-voicebar__text',
+  '.awr-voicebar__end',
+]
+const PLACES_AT = [
+  [390, 844],
+  [844, 390],
+  [1280, 800],
+] as const
+
+/** Shown in one line, the rest behind an ellipsis. */
+const ellipsised = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const style = getComputedStyle(el)
+    return (
+      style.textOverflow === 'ellipsis' &&
+      el.scrollWidth > el.clientWidth &&
+      el.clientHeight < 2 * parseFloat(style.lineHeight)
+    )
+  })
+
+test('a long name ends with an ellipsis and moves nothing', async ({ page }) => {
+  await open(page, { state: ON })
+  for (const [width, height] of PLACES_AT) {
+    const wide = width === 1280
+    const at = `${width}x${height}`
+    const parts = wide ? BAR_PARTS : screenParts(height)
+    const name = wide ? '.awr-voicebar__name' : '.awr-voicescreen__name'
+    await resize(page, width, height)
+    for (const patch of [{}, { status: 'speaking', said: 'Done.' }] as Patch[]) {
+      await set(page, { ...ON, ...patch })
+      const short = await places(page, parts)
+      await set(page, { assistantName: LONG_NAME })
+      expect(await places(page, parts), at).toEqual(short)
+      expect(await ellipsised(page, name), at).toBe(true)
+      expect(await faults(page), at).toEqual([])
+    }
+    if (!wide) expect(await ellipsised(page, '.awr-voicescreen__speaker'), at).toBe(true)
+  }
+})
+
+test('words it did not take as said to it: one quiet line with Send, moving nothing', async ({
+  page,
+}) => {
+  await open(page, { state: ON })
+  const line = page.locator('.awr-voiceoverheard')
+  const send = line.getByRole('button', { name: defaultLabels.send })
+  const quiet = { ...ON, heard: '', heardInterim: '' }
+  const shown = async (parts: string[], at: string) => {
+    await set(page, quiet)
+    const before = await places(page, parts)
+    await set(page, { overheard: OVERHEARD })
+    await expect(line).toContainText(L.notSent('').trim())
+    await expect(line).toContainText(OVERHEARD.text.slice(0, 40))
+    expect(await places(page, parts), at).toEqual(before)
+    // Two lines at most, the rest behind an ellipsis.
+    const words = await line.locator('.awr-voiceoverheard__words').evaluate((el) => ({
+      lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+      more: el.scrollHeight > el.clientHeight + 1,
+    }))
+    expect(words.lines, at).toBeLessThanOrEqual(2.05)
+    expect(words.more, at).toBe(true)
+    expect(await faults(page), at).toEqual([])
+    await set(page, { overheard: undefined })
+    await expect(line).toHaveCount(0)
+    expect(await places(page, parts), at).toEqual(before)
+  }
+  for (const [width, height] of PLACES_AT) {
+    await resize(page, width, height)
+    await shown(width === 1280 ? BAR_PARTS : screenParts(height), `${width}x${height}`)
+  }
+  // The bar of the chat's view on a phone.
+  await resize(page, 390, 844)
+  await chip(page).click()
+  await shown(BAR_PARTS, 'the chat’s view')
+
+  // "Send" tells the host which words, and the focus stays with the conversation.
+  await chip(page).click()
+  await set(page, { overheard: OVERHEARD })
+  await send.focus()
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveCount(0)
+  expect(await calls(page)).toEqual(['send o1'])
+  await expect.poll(() => focused(page)).toContain('awr-voicescreen')
+  // A request has the screen to itself.
+  await set(page, { overheard: OVERHEARD, approval: APPROVAL })
+  await expect(line).toHaveCount(0)
+})
+
+test('nothing jumps as the time grows or the state changes in the header and the bar', async ({
+  page,
+}) => {
+  await open(page, { state: { microphone: 'on', status: 'listening', elapsedSeconds: 9 } })
+  const parts = [
+    '.awr-voicehead .awr-voicechip',
+    '.awr-voicebar__mic',
+    '.awr-voicebar__end',
+    '.awr-voicebar__text',
+    '.awr-voicewave',
+    '.awr-chat__title',
+  ]
+  const first = await places(page, parts)
+  for (const patch of [
+    { elapsedSeconds: 599 },
+    { elapsedSeconds: 600, status: 'thinking' },
+    { status: 'speaking' },
+    { status: 'listening', working: true },
+  ] as Patch[]) {
+    await set(page, patch)
+    expect(await places(page, parts), JSON.stringify(patch)).toEqual(first)
+  }
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true })
+
+  test('every control takes 44 px for a finger', async ({ page }) => {
+    await open(page, { options: { warnAutopilot: true }, mute: true })
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const small = () =>
+      page.evaluate(() =>
+        window.e2eDom
+          .all(
+            ':is(.awr-voicehead, .awr-voicescreen, .awr-voicedock, .awr-voicedialog[open]) :is(button, .awr-voiceway)',
+          )
+          .map((el) => [el.getAttribute('class'), el.getBoundingClientRect()] as const)
+          .filter(([, r]) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+          .map(([name, r]) => `${name}: ${r.width}x${r.height}`),
+      )
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ]) {
+      await resize(page, width!, height!)
+      const at = `${width}x${height}`
+      expect(await small(), `entry ${at}`).toEqual([])
+      await entry(page).click()
+      expect(await small(), `dialog ${at}`).toEqual([])
+      await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
+      expect(await small(), `talking ${at}`).toEqual([])
+      await set(page, { approval: APPROVAL })
+      expect(await small(), `approval ${at}`).toEqual([])
+      await set(page, { approval: undefined })
+      await page.locator('.awr-voicectl--text, .awr-voicebar__text').click()
+      await settle(page)
+      expect(await small(), `text view ${at}`).toEqual([])
+      await page.locator('.awr-voicebar__end').click()
+    }
+  })
+})
+
+test.describe('motion', () => {
+  test.use({ motion: true })
+
+  /** Animations of the voice parts that are running. */
+  const running = (page: Page) =>
+    page.evaluate(
+      () =>
+        window.e2eDom
+          .all('.awr-voiceorb *, .awr-voicewave *')
+          .flatMap((el) => el.getAnimations())
+          .filter((a) => a.playState === 'running').length,
+    )
+
+  test('the circle moves while it speaks; with reduced motion nothing moves', async ({ page }) => {
+    await resize(page, 390, 844)
+    await open(page, { state: { microphone: 'on', status: 'speaking' } })
+    await expect.poll(() => running(page)).toBeGreaterThan(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(() => running(page)).toBe(0)
+    await set(page, { status: 'thinking' })
+    expect(await running(page)).toBe(0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    for (const motion of ['reduced', 'none'] as const) {
+      await open(page, { state: { microphone: 'on', status: 'speaking' }, chat: { motion } })
+      expect(await running(page), motion).toBe(0)
+    }
+  })
+})

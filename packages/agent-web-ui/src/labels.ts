@@ -859,6 +859,90 @@ export interface AgentLabels {
   // ── models on this device (`<DeviceModels>`) ───────────────────────────────
   /** The words of "Models on this device": the list, its rows, the consent, the totals. */
   deviceModels: DeviceModelsLabels
+
+  // ── a conversation by voice (`voice` of the chat) ──────────────────────────
+  /** The words of a hands-free conversation: its dialog, bar, screen and approval card. */
+  voice: VoiceLabels
+}
+
+/**
+ * The words of a hands-free conversation. The names and prices of the ways to talk, and a host's
+ * own phrases for yes and no, are the host's texts, not labels.
+ */
+export interface VoiceLabels {
+  /** The header's button, the dialog's heading and the voice screen's name. */
+  title: string
+  /** What the assistant is called when the host gives it no name. */
+  assistantName: string
+  /** The assistant's name before the words it says. */
+  speakerLine: (name: string) => string
+  /** Words it heard and did not take as said to it, beside a "Send" button. */
+  notSent: (words: string) => string
+  /** The dialog's first sentences: what a conversation is, and that no sound is kept. */
+  lead: string
+  /** The name of the choice between ways to talk. */
+  ways: string
+  /** When it ends by itself: `silence` is `afterSilence`, `time` is `afterTime`. */
+  endsBoth: (silence: string, time: string) => string
+  endsOne: (when: string) => string
+  afterSilence: (minutes: number) => string
+  afterTime: (minutes: number) => string
+  /** The limits can be changed: said of both, or of the one there is. */
+  bothInSettings: string
+  oneInSettings: string
+  headphones: string
+  autopilotWarning: string
+  /** `mode`: the approval mode the chat is in now. */
+  autopilotWarningNote: (mode: string) => string
+  begin: string
+  beginAsking: string
+  cancel: string
+  /** Beside the running time, in the header. */
+  conversation: string
+  // What the conversation is doing, and what the person may do then.
+  opening: string
+  listening: string
+  thinking: string
+  speaking: string
+  /** On the line while the agent works in the background. */
+  working: string
+  waiting: string
+  reconnecting: string
+  /** The microphone was turned off for a while. */
+  muted: string
+  closing: string
+  closingSilence: string
+  closingTime: string
+  hintOpening: string
+  hintListening: string
+  hintThinking: string
+  hintSpeaking: string
+  hintReconnecting: string
+  /** The bar's and the screen's controls: to the message box, back, and the end. */
+  text: string
+  backToVoice: string
+  end: string
+  /** Said to a screen reader when it is over. */
+  ended: string
+  autopilot: string
+  autopilotOff: string
+  showScreen: string
+  showChat: string
+  // Why it could not go on.
+  errorPermission: string
+  errorMicrophone: string
+  errorLost: string
+  errorNetwork: string
+  errorUnknown: string
+  networkHint: string
+  retry: string
+  // The card of a request for approval.
+  allowTitle: string
+  allow: string
+  sayYesOrNo: string
+  say: (allow: string, deny: string) => string
+  sayCode: string
+  buttonOnly: string
 }
 
 /**
@@ -1669,6 +1753,66 @@ export const defaultLabels: AgentLabels = {
     groupEmbeddings: 'Search by meaning',
     groupOther: 'Other models',
   },
+  voice: {
+    title: 'Voice conversation',
+    assistantName: 'Assistant',
+    speakerLine: (name) => `${name}:`,
+    notSent: (words) => `Not sent: ${words}`,
+    lead: 'The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.',
+    ways: 'How to talk',
+    endsBoth: (silence, time) => `It ends by itself ${silence} or ${time}.`,
+    endsOne: (when) => `It ends by itself ${when}.`,
+    afterSilence: (minutes) =>
+      `after ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} of silence`,
+    afterTime: (minutes) => `after ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
+    bothInSettings: 'Both limits can be changed in the settings.',
+    oneInSettings: 'The limit can be changed in the settings.',
+    headphones: 'Interrupting works more reliably with headphones.',
+    autopilotWarning: 'Autopilot will be on for this conversation',
+    autopilotWarningNote: (mode) =>
+      `The chat is set to “${mode}” now. In a conversation actions run without questions; ones that cannot be undone are announced first. To switch it off, use the button or say “ask me”.`,
+    begin: 'Start',
+    beginAsking: 'Start without autopilot',
+    cancel: 'Cancel',
+    conversation: 'Conversation',
+    opening: 'Turning the microphone on…',
+    listening: 'Listening',
+    thinking: 'Thinking',
+    speaking: 'Speaking',
+    working: 'On the line',
+    waiting: 'Waiting for your answer',
+    reconnecting: 'Reconnecting…',
+    muted: 'Microphone off',
+    closing: 'Ending…',
+    closingSilence: 'Ending: nobody is speaking',
+    closingTime: 'Ending: time is up',
+    hintOpening: 'Allow the microphone if the browser asks',
+    hintListening: 'Speak as usual',
+    hintThinking: 'You can keep talking',
+    hintSpeaking: 'Start talking to interrupt',
+    hintReconnecting: 'Nothing is heard until the connection is back',
+    text: 'Text',
+    backToVoice: 'Voice',
+    end: 'End',
+    ended: 'The conversation has ended',
+    autopilot: 'Autopilot',
+    autopilotOff: 'Switch autopilot off',
+    showScreen: 'Show the voice screen',
+    showChat: 'Show the chat',
+    errorPermission: 'No access to the microphone',
+    errorMicrophone: 'The microphone is not available',
+    errorLost: 'The microphone was lost',
+    errorNetwork: 'No connection',
+    errorUnknown: 'The conversation stopped',
+    networkHint: 'Check the connection and try again.',
+    retry: 'Try again',
+    allowTitle: 'Allow this action?',
+    allow: 'Allow',
+    sayYesOrNo: 'Say “yes” or “no”',
+    say: (allow, deny) => `Say “${allow}” or “${deny}”`,
+    sayCode: 'Say “yes” and the code you hear, or “no”',
+    buttonOnly: 'Only the button can allow this. Say “no” to refuse.',
+  },
 }
 
 /** Overrides: any label, with the nested groups merged key by key. */
@@ -1696,6 +1840,7 @@ export type AgentLabelsOverride = Partial<
     | 'chatUnsaved'
     | 'chatCopySpeakers'
     | 'chatSaveReasons'
+    | 'voice'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1719,6 +1864,7 @@ export type AgentLabelsOverride = Partial<
   chatUnsaved?: Partial<AgentLabels['chatUnsaved']>
   chatCopySpeakers?: Partial<AgentLabels['chatCopySpeakers']>
   chatSaveReasons?: Partial<AgentLabels['chatSaveReasons']>
+  voice?: Partial<AgentLabels['voice']>
 }
 
 const NESTED = [
@@ -1743,6 +1889,7 @@ const NESTED = [
   'chatCopySpeakers',
   'chatSaveReasons',
   'deviceModels',
+  'voice',
 ] as const
 
 /** `base` with `over` applied (nested groups merged, not replaced). */

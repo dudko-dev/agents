@@ -14,5 +14,8 @@ export const catalog: AgentLabelCatalog = {
   'dm.overLimit': tight(fr['dm.overLimit'] as string),
   appDownloadNote: tight(fr.appDownloadNote as string),
   hostSettingsTitle: 'Paramètres de l’application',
+  'voice.lead': tight(fr['voice.lead'] as string),
+  'voice.autopilotWarningNote': tight(fr['voice.autopilotWarningNote'] as string),
+  'voice.allowTitle': tight(fr['voice.allowTitle'] as string),
   siteAlwaysNote: '« Toujours » ajoute le site à la liste dans les paramètres.',
 }

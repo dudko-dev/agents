@@ -881,7 +881,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
           ? undefined
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
       // `reset` / `loadChat` while the context was read: the words were for the chat that went.
-      if (view === views) await sendMessage(id, text, view, context)
+      // A `stop` then has given them back already: they do not go.
+      if (view === views && waiting.some((w) => w.id === id))
+        await sendMessage(id, text, view, context)
     } catch (err) {
       // No longer waiting here: the chat went, a turn took the words, or they were given back
       // already (`stop`, a lost session).
