@@ -430,11 +430,7 @@ const setup = async (
     onProgress: (p) => progress.push(p),
     ...(opts.exclusive ? { exclusive: opts.exclusive } : {}),
   })
-  const tools = createKnowledgeTools({
-    index: service,
-    chats,
-    currentChat: () => undefined,
-  })
+  const tools = createKnowledgeTools({ index: service, chats })
   const spent: { usage: unknown; phase: unknown }[] = []
   const run = async (name: 'search_files' | 'search_chats', query: string) =>
     (await (
@@ -938,11 +934,7 @@ describe('the service: what the review found', () => {
     s.service.setEnabled(true)
     await s.service.idle()
     assert.equal(s.service.isBlocked, true)
-    const tools = createKnowledgeTools({
-      index: s.service,
-      chats: noChats,
-      currentChat: () => undefined,
-    })
+    const tools = createKnowledgeTools({ index: s.service, chats: noChats })
     await assert.rejects(
       (tools.search_files as unknown as { execute: (i: unknown) => Promise<unknown> }).execute({
         query: 'compost',

@@ -1,5 +1,6 @@
 import type { IUsage } from '../agent/loop-types.js'
 import type { AgentEvent } from '../events.js'
+import type { RunCaller } from '../tools/run-caller.js'
 
 /**
  * The wire protocol between a parent agent and a subagent running in a Web
@@ -23,6 +24,8 @@ export type ParentToWorker =
       /** Serializable agent config (model is a ProviderModelSpec). */
       config: Record<string, unknown>
       proxied: ProxiedToolSpec[]
+      /** The run that started the child's: what the child's calls say (`modelRunContextOf`). */
+      root?: RunCaller['root']
     }
   | { type: 'abort' }
   | { type: 'tool-result'; callId: string; ok: boolean; output: unknown }

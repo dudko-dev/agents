@@ -97,6 +97,7 @@ import {
 import type { AgentToolSet } from '../tools/types.js'
 import { createCallCounter, schemaHintOf, wrapToolsForRun } from '../tools/wrap.js'
 import { createRunApprovals, type RunApproval } from '../tools/run-approval.js'
+import { runLanguageModel, type ModelRunContext } from '../model-run.js'
 import { callerOf } from '../tools/run-caller.js'
 import { createWaitClock } from '../wait-clock.js'
 import {
@@ -1211,6 +1212,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const caller = seed?.caller ?? callerOf(given)
     const toolSessionId = caller?.sessionId ?? sessionId
     const runKey = caller?.runKey ?? {}
+    // What this run's model calls and searches say of their run (`modelRunContextOf`): a run
+    // another one started names the run the HOST started too.
+    const modelRun: ModelRunContext = {
+      runId,
+      rootRunId: caller?.root?.rootRunId ?? runId,
+      sessionId: caller?.root?.sessionId ?? toolSessionId,
+    }
     // One count of the questions MCP servers ask the user per run the HOST started: a helper's
     // and a subagent's calls count on it too.
     const elicitations = seed?.elicitations ?? caller?.elicitations ?? { count: 0 }
@@ -1439,7 +1447,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             stepWrites: () => stepWrites,
             ...(opts.thinking !== undefined ? { thinking: opts.thinking } : {}),
             approval: runApproval,
-            caller: { sessionId: toolSessionId, holdForTurn, runKey, elicitations },
+            caller: {
+              sessionId: toolSessionId,
+              holdForTurn,
+              runKey,
+              elicitations,
+              root: modelRun,
+            },
           })
         : undefined
     const builtins: ToolSet = {}
@@ -1504,6 +1518,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ...(seed ? { subagent: seed.subagent } : {}),
         elicitations,
         runId,
+        modelRun,
         sessionId: toolSessionId,
         holdForTurn,
         runKey,
@@ -1608,6 +1623,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           addUsage: (u) => bumpUsage(u, 'media'),
           usage: () => usage,
           runId,
+          modelRun,
         })
         text = heard.goal
         images = heard.rest
@@ -1656,7 +1672,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // The window holds the fixed prompt as well as the transcript.
       const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
       if (before + fixed > cfg.compaction.thresholdTokens) {
-        const compacted = await compressHistory(history, summaryModel, {
+        const compacted = await compressHistory(history, runLanguageModel(summaryModel, modelRun), {
           thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),
           keepRecent: cfg.compaction.keepRecentTurns,
           summaryMaxTokens: cfg.budgets.compaction,
@@ -1682,6 +1698,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       config: cfg,
       // The run's thinking (`RunOptions.thinking`) in place of the config's.
       raw: withRunThinking(config, opts.thinking),
+      modelRun,
       plannerModel,
       executorModel,
       ...(tiers ? { tiers } : {}),
@@ -2081,6 +2098,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
             steer: config.orchestrator?.steerNodes === true,
             runId,
+            modelRun,
             elicitations,
             mcpSkills: mcpSkillsActing,
             ...(askChannel ? { askUser: askChannel } : {}),
@@ -2372,7 +2390,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               estimateMessagesTokens(history),
           )
           if (before > room) {
-            const compacted = await compactSteps(done, summaryModel, {
+            const compacted = await compactSteps(done, runLanguageModel(summaryModel, modelRun), {
               thresholdTokens: room,
               keepRecent: cfg.compaction.keepRecentSteps,
               summaryMaxTokens: cfg.budgets.compaction,
@@ -2605,7 +2623,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           const transcript = await config.memory.load(sessionId)
           const before = estimateMessagesTokens(transcript)
           const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
-          const compacted = await compressHistory(transcript, summaryModel, {
+          const summarizer = runLanguageModel(summaryModel, modelRun)
+          const compacted = await compressHistory(transcript, summarizer, {
             ...(byTokens
               ? {
                   thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),

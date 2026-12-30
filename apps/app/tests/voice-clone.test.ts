@@ -53,7 +53,6 @@ const formOf = (init?: RequestInit) => init?.body as FormData
 /** A tool result's call: `make_voice`'s execute, with the deps given. */
 const makeVoice = (deps: Partial<VoiceToolDeps> & Pick<VoiceToolDeps, 'clips'>) => {
   const tools = createVoiceTools({
-    chat: () => 'chat-1',
     read: async () => undefined,
     server: async () => ({ id: 'main', credential: { baseUrl: BASE } }),
     api: () => 'vllm',
@@ -61,8 +60,13 @@ const makeVoice = (deps: Partial<VoiceToolDeps> & Pick<VoiceToolDeps, 'clips'>) 
     add: () => {},
     ...deps,
   }) as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>
-  return (input: { path: string; name: string }) =>
-    tools[MAKE_VOICE_TOOL].execute(input, { toolCallId: 't', messages: [] })
+  // `chat`: the session of the run that calls (null: a call of no run).
+  return (input: { path: string; name: string }, chat: string | null = 'chat-1') =>
+    tools[MAKE_VOICE_TOOL].execute(input, {
+      toolCallId: 't',
+      messages: [],
+      ...(chat === null ? {} : { agentRun: { sessionId: chat } }),
+    })
 }
 
 describe("make_voice: only the person's own recording of this chat, at their request", () => {
@@ -105,15 +109,15 @@ describe("make_voice: only the person's own recording of this chat, at their req
     await clips.note('chat-2', '/attachments/fetched.webm', RECORDING)
     let sent = 0
     const create = async () => void sent++
-    const cases: [string, Partial<VoiceToolDeps>, RegExp][] = [
+    const cases: [string, Partial<VoiceToolDeps>, RegExp, (string | null)?][] = [
       // Audio a tool wrote (generate_speech, a page, an MCP server): never the person's.
       ['/media/speech.mp3', {}, /only a voice message or an audio file the user attached/],
       // The person's clip, but of ANOTHER chat.
       ['/attachments/fetched.webm', {}, /only a voice message or an audio file the user attached/],
       // A path the person never sent, even under /attachments/.
       ['/attachments/other.webm', {}, /only a voice message or an audio file the user attached/],
-      // No chat (a helper's run, or none).
-      ['/attachments/voice-1.webm', { chat: () => undefined }, /only a voice message/],
+      // A call of no run: no chat.
+      ['/attachments/voice-1.webm', {}, /only a voice message/, null],
       // The person's file, written over since it was sent.
       [
         '/attachments/voice-1.webm',
@@ -127,13 +131,29 @@ describe("make_voice: only the person's own recording of this chat, at their req
         /not audio/,
       ],
     ]
-    for (const [path, deps, said] of cases)
+    for (const [path, deps, said, chat] of cases)
       await assert.rejects(
-        makeVoice({ clips, read, create, ...deps })({ path, name: 'Me' }),
+        makeVoice({ clips, read, create, ...deps })({ path, name: 'Me' }, chat),
         said,
         path,
       )
     assert.equal(sent, 0)
+  })
+  test("two runs at once: each run's recording is its own chat's", async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-a', '/attachments/a.webm', RECORDING)
+    await clips.note('chat-b', '/attachments/b.webm', RECORDING)
+    let sent = 0
+    const create = async () => void sent++
+    const recording = async () => ({ bytes: RECORDING, mimeType: 'audio/webm' })
+    const make = makeVoice({ clips, read: recording, create })
+    const refused = /only a voice message or an audio file the user attached/
+    await assert.rejects(make({ path: '/attachments/a.webm', name: 'Me' }, 'chat-b'), refused)
+    await assert.rejects(make({ path: '/attachments/b.webm', name: 'Me' }, 'chat-a'), refused)
+    assert.equal(sent, 0)
+    await make({ path: '/attachments/a.webm', name: 'Me' }, 'chat-a')
+    await make({ path: '/attachments/b.webm', name: 'Me' }, 'chat-b')
+    assert.equal(sent, 2)
   })
   test('a name taken, a bad name, a server that only names voices, no server: refused, nothing sent', async () => {
     const clips = new PersonClips()

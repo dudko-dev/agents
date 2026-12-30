@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
+  run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
+  end, however it ended, before a follow-up begins.
 - **Turning and resizing keep what is there.** Across the narrow width the chat stays one tree: the
   draft, the attachments, the place in the transcript, the panels' search, open folders and file
   preview stay. The graph's sheet follows the chat's box.

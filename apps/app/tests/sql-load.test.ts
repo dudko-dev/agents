@@ -15,6 +15,7 @@ import {
 } from '../src/tools/sql/load.ts'
 import type { SqlRequest, SqlResponse } from '../src/tools/sql/protocol.ts'
 import { createSqlTools } from '../src/tools/sql/tools.ts'
+import { closeDatabasesOf, createAppRuns } from '../src/agent/runs.ts'
 
 /** The rows of a `run_sql` answer. */
 const rowsOf = (result: object) => (result as { rows?: unknown }).rows
@@ -280,6 +281,29 @@ describe('sql_load_file', () => {
       ['cake', 1],
     ])
     sql.closeAll()
+  })
+  test("two runs at once: a run that ends closes its own databases, not the other's", async () => {
+    const sql = createSqlTools({ worker: engineWorker })
+    const runs = createAppRuns()
+    const query = (runId: string, text: string) =>
+      (sql.tools.run_sql as unknown as { execute: Execute }).execute(
+        { sql: text },
+        { agentRun: { runId, emit: () => {} } },
+      )
+    const info = (runId: string) => ({ runId, sessionId: `chat-${runId}` })
+    const start = (runId: string) =>
+      runs.observe({ type: 'run.start', goal: 'go', runId } as never, info(runId))
+    start('a')
+    start('b')
+    const helper = { type: 'run.start', goal: 'help', runId: 'a-help' }
+    runs.observe({ type: 'subagent.event', id: 's', name: 'p', event: helper } as never, info('a'))
+    for (const id of ['a', 'a-help', 'b'])
+      await query(id, 'CREATE TABLE t(x); INSERT INTO t VALUES (1)')
+    closeDatabasesOf(sql, runs.end(info('a')), runs.idle())
+    assert.equal(sql.sessions.size, 1)
+    assert.deepEqual(rowsOf(await query('b', 'SELECT x FROM t')), [[1]])
+    closeDatabasesOf(sql, runs.end(info('b')), runs.idle())
+    assert.equal(sql.sessions.size, 0)
   })
   test('the tool is there only with a workspace, and is read-only for consent like run_sql', async () => {
     assert.equal(createSqlTools({ worker: engineWorker }).tools.sql_load_file, undefined)

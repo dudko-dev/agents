@@ -7,7 +7,17 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_sqlite/dudko_agent_sqlite.dart';
 import 'package:test/test.dart';
 
-ToolCallOptions opts() => ToolCallOptions(toolCallId: 'c1');
+ToolCallOptions opts([String? runId]) => ToolCallOptions(
+  toolCallId: 'c1',
+  agentRun: runId == null
+      ? null
+      : ToolRunContext(
+          runId: runId,
+          emit: (_) {},
+          addUsage: (_, [_]) {},
+          approve: (_, _, _, [_]) async {},
+        ),
+);
 
 void main() {
   group('the engine', () {
@@ -130,6 +140,25 @@ void main() {
         'table': 'b',
       }, opts());
       expect((missing as Map)['error'], 'There is no file /attachments/none.csv in the workspace.');
+    });
+
+    test('two runs at once: ending one keeps the other\'s database', () async {
+      final sql = createSqlTools(worker: sqliteIsolateWorker());
+      addTearDown(sql.closeAll);
+      Future<Object?> run(String runId, String text) async =>
+          sql.tools[runSqlTool]!.execute!({'sql': text}, opts(runId));
+      await run('run-a', 'CREATE TABLE a (x INTEGER)');
+      await run('run-b', 'CREATE TABLE b (y INTEGER); INSERT INTO b VALUES (7)');
+      expect(sql.sessions.size, 2);
+      sql.close('run-a');
+      expect(sql.sessions.size, 1);
+      expect(((await run('run-b', 'SELECT y FROM b')) as Map)['rows'], [
+        [7],
+      ]);
+      // The ended run's database went with it: asked again, it is a new, empty one.
+      expect(((await run('run-a', 'SELECT x FROM a')) as Map)['ok'], false);
+      sql.close('never-ran');
+      expect(sql.sessions.size, 2);
     });
 
     test('no workspace, no sql_load_file', () {

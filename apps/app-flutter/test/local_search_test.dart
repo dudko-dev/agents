@@ -6,7 +6,7 @@
 
 import 'dart:convert';
 
-import 'package:dudko_agent/dudko_agent.dart' show AgentTool, ToolCallOptions;
+import 'package:dudko_agent/dudko_agent.dart' show AgentTool, ToolCallOptions, ToolRunContext;
 import 'package:dudko_agent_app/search/chunk.dart';
 import 'package:dudko_agent_app/search/index.dart';
 import 'package:dudko_agent_app/search/limits.dart';
@@ -83,11 +83,26 @@ class _World {
   );
 }
 
+/// [chat] is the chat of the run that calls (null: a call outside a run).
 Future<Object?> _call(
   Map<String, AgentTool> tools,
   String name,
-  Map<String, Object?> input,
-) async => tools[name]!.execute!(input, ToolCallOptions(toolCallId: 't'));
+  Map<String, Object?> input, [
+  String? chat,
+]) async => tools[name]!.execute!(
+  input,
+  ToolCallOptions(
+    toolCallId: 't',
+    agentRun: chat == null
+        ? null
+        : ToolRunContext(
+            sessionId: chat,
+            emit: (_) {},
+            addUsage: (_, [_]) {},
+            approve: (_, _, _, [_]) async {},
+          ),
+  ),
+);
 
 void main() {
   group('the same as the app', () {
@@ -318,10 +333,8 @@ void main() {
   group('the tools (guards)', () {
     late _World w;
     late Map<String, AgentTool> tools;
-    String? current;
 
     setUp(() {
-      current = null;
       w = _World()
         ..file(
           '/notes/plan.md',
@@ -334,7 +347,7 @@ void main() {
           ('assistant', 'You are welcome.'),
         ], at: DateTime.utc(2026, 3, 4).millisecondsSinceEpoch)
         ..chat('now', 'This chat', [('user', 'invoice 4417 again')]);
-      tools = createLocalSearchTools(LocalSearchIndex(w.sources), currentChat: () => current);
+      tools = createLocalSearchTools(LocalSearchIndex(w.sources));
     });
 
     test('guard: all three are read-only', () {
@@ -344,13 +357,12 @@ void main() {
     });
 
     test('guard: every result is marked untrusted, with the fixed note', () async {
-      current = 'now';
       for (final (name, input) in [
         (searchFilesTool, {'query': 'invoice'}),
         (searchChatsTool, {'query': 'invoice'}),
         (readChatTool, {'chatId': 'c1', 'message': 1}),
       ]) {
-        final r = await _call(tools, name, input) as Map;
+        final r = await _call(tools, name, input, 'now') as Map;
         expect(r['untrusted'], isTrue, reason: name);
         expect(r['note'], untrustedNote, reason: name);
       }
@@ -371,18 +383,36 @@ void main() {
     test(
       'guard: the current chat is left out of search_chats and refused by read_chat_excerpt',
       () async {
-        current = 'now';
-        final chats = await _call(tools, searchChatsTool, {'query': 'invoice'}) as Map;
+        final chats = await _call(tools, searchChatsTool, {'query': 'invoice'}, 'now') as Map;
         expect({for (final h in chats['hits'] as List) h['chatId']}, {'c1'});
         expect(
-          () => _call(tools, readChatTool, {'chatId': 'now', 'message': 0}),
+          () => _call(tools, readChatTool, {'chatId': 'now', 'message': 0}, 'now'),
           throwsA(isA<ArgumentError>()),
         );
-        current = null;
         final all = await _call(tools, searchChatsTool, {'query': 'again'}) as Map;
         expect([for (final h in all['hits'] as List) h['chatId']], ['now']);
       },
     );
+
+    test('two runs at once: each run leaves out its own chat, not the other\'s', () async {
+      Future<Set<Object?>> found(String chat) async {
+        final r = await _call(tools, searchChatsTool, {'query': 'invoice'}, chat) as Map;
+        return {for (final h in r['hits'] as List) h['chatId']};
+      }
+
+      // The run of 'now' and the run of 'c1' call in turn.
+      expect(await found('now'), {'c1'});
+      expect(await found('c1'), {'now'});
+      expect(
+        await _call(tools, readChatTool, {'chatId': 'now', 'message': 0}, 'c1'),
+        isA<Map<String, Object?>>(),
+      );
+      await expectLater(
+        _call(tools, readChatTool, {'chatId': 'now', 'message': 0}, 'now'),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(await found('now'), {'c1'});
+    });
 
     test('guard: a chat id is checked, and a missing chat or message refused', () async {
       // Even an id the store holds is refused when it is not one: the store is never asked.

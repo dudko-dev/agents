@@ -484,11 +484,12 @@ const setup = (
     ...(over.maxTotalChars ? { maxTotalChars: over.maxTotalChars } : {}),
   })
   let current: string | undefined
-  const tools = createKnowledgeTools({ index: service, chats, currentChat: () => current })
-  const call = (name: string, input: unknown) =>
+  const tools = createKnowledgeTools({ index: service, chats })
+  // As the run of the chat `current` calls them (another run's chat: `session`).
+  const call = (name: string, input: unknown, session = current) =>
     (tools[name] as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }).execute(
       input,
-      { toolCallId: 't', messages: [] },
+      { toolCallId: 't', messages: [], agentRun: { sessionId: session } },
     )
   return {
     worker,
@@ -663,6 +664,33 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
     )
     service.stop()
   })
+  test("chats, two runs at once: each run's own chat is the one left out and refused", async () => {
+    const { service, call } = setup({
+      chats: [
+        chat('chat-a', Date.UTC(2026, 10, 20), 'raised beds by the shed'),
+        chat('chat-b', Date.UTC(2026, 10, 28), 'raised beds again'),
+      ],
+    })
+    service.setEnabled(true)
+    const found = async (session: string) =>
+      ((await call(SEARCH_CHATS_TOOL, { query: 'raised beds' }, session)) as ChatsResult).hits.map(
+        (h) => h.chatId,
+      )
+    assert.deepEqual(await found('chat-a'), ['chat-b'])
+    assert.deepEqual(await found('chat-b'), ['chat-a'])
+    const own = /that is this conversation/
+    await assert.rejects(
+      () => call(READ_CHAT_TOOL, { chatId: 'chat-a', message: 0 }, 'chat-a'),
+      own,
+    )
+    await call(READ_CHAT_TOOL, { chatId: 'chat-a', message: 0 }, 'chat-b')
+    await assert.rejects(
+      () => call(READ_CHAT_TOOL, { chatId: 'chat-b', message: 0 }, 'chat-b'),
+      own,
+    )
+    await call(READ_CHAT_TOOL, { chatId: 'chat-b', message: 0 }, 'chat-a')
+    service.stop()
+  })
   test('another tab changed the files or the chats: the service hears it and looks again', async () => {
     const heard: Record<string, () => void> = {}
     const worker = inPage()
@@ -730,11 +758,7 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
       startDelayMs: 0,
       maxTotalChars: 100,
     })
-    const tools = createKnowledgeTools({
-      index: service,
-      chats: chatsOf(),
-      currentChat: () => undefined,
-    })
+    const tools = createKnowledgeTools({ index: service, chats: chatsOf() })
     const call = (name: string, input: unknown) =>
       (tools[name] as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }).execute(
         input,

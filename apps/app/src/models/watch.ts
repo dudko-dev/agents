@@ -7,6 +7,7 @@ import {
 } from 'ai'
 import {
   contextOverflowOf,
+  modelRunContextOf,
   type MediaImageModel,
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
@@ -70,6 +71,12 @@ const carriesTools = (params: unknown): boolean => {
 }
 
 /**
+ * The run a call belongs to, by the core's mark on the call's options (a helper's call: the run
+ * that started the helper). A call made outside a run has none.
+ */
+const runOf = (options: unknown): string | undefined => modelRunContextOf(options)?.rootRunId
+
+/**
  * What the marker says, after it, when the provider refused the request because of what was
  * attached (an image, a PDF, a file the model does not take). The provider's own text is still
  * gone - this is the app's sentence - and it is what lets the core end such a run with "this
@@ -125,15 +132,17 @@ export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | un
  * (`onUnavailable`, with whether the model is gone for good) and rethrown as
  * `ModelUnavailableError`; a refusal of the balance or the key
  * is reported (`onRefused`) and goes on as every other provider error; every other outcome
- * passes as it was. `auto`: a model Auto picked, with a successor to ask for (`withSuccessor`) -
- * one that waits for the person (`ProviderDef.isGated`) is then left like a gone one.
+ * passes as it was. Each report names the run that made the call (`runId`, undefined outside a
+ * run): one model serves every run. `auto`: a model Auto picked, with a successor to ask for
+ * (`withSuccessor`) - one that waits for the person (`ProviderDef.isGated`) is then left like a
+ * gone one.
  */
 export const watchModel = (
   model: LanguageModel,
   provider: ProviderId,
   modelId: string,
-  onUnavailable: (modelId: string, gone: boolean) => void,
-  onRefused?: (refusal: ModelRefusal) => void,
+  onUnavailable: (modelId: string, gone: boolean, runId?: string) => void,
+  onRefused?: (refusal: ModelRefusal, runId?: string) => void,
   auto = false,
 ): LanguageModel => {
   // Any other provider error: the same error for the SDK (its status and whether it may be
@@ -156,11 +165,12 @@ export const watchModel = (
       isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
     })
   }
-  const seen = (err: unknown, carried: boolean): unknown => {
+  const seen = (err: unknown, params: unknown): unknown => {
+    const carried = carriesTools(params)
     const gated = auto && APICallError.isInstance(err) && isModelGated(provider, err)
     if (gated || isModelUnavailable(provider, err)) {
       const gone = gated || isModelGone(provider, err)
-      onUnavailable(modelId, gone)
+      onUnavailable(modelId, gone, runOf(params))
       return new ModelUnavailableError(
         provider,
         modelId,
@@ -170,7 +180,7 @@ export const watchModel = (
       )
     }
     const refusal = refusalOf(provider, err)
-    if (refusal) onRefused?.(refusal)
+    if (refusal) onRefused?.(refusal, runOf(params))
     return APICallError.isInstance(err) ? marked(err, carried) : err
   }
   const middleware: LanguageModelMiddleware = {
@@ -179,14 +189,14 @@ export const watchModel = (
       try {
         return await doGenerate()
       } catch (err) {
-        throw seen(err, carriesTools(params))
+        throw seen(err, params)
       }
     },
     wrapStream: async ({ doStream, params }) => {
       try {
         return await doStream()
       } catch (err) {
-        throw seen(err, carriesTools(params))
+        throw seen(err, params)
       }
     },
   }
@@ -205,16 +215,19 @@ export const watchModel = (
  * (`watchModel`'s `ModelUnavailableError.gone`), the call - and every later one of this model -
  * goes to the model `next` gives, so the run goes on. With none (`next` gives undefined), the
  * failure stands - a gated model's in the provider's words. Any other failure passes as it was.
+ * `next` is asked once for every run; `none` hears of each call left without a successor, with
+ * the run that made it.
  */
 export const withSuccessor = (
   model: LanguageModel,
   next: (failed: ModelUnavailableError) => Promise<LanguageModel | undefined>,
+  none?: (failed: ModelUnavailableError, runId: string | undefined) => void,
 ): LanguageModel => {
   // What `wrapLanguageModel` gives: the model as the SDK calls it.
   type Wrapped = ReturnType<typeof wrapLanguageModel>
   let asked: Promise<Wrapped | undefined> | undefined
   let successor: Wrapped | undefined
-  const after = async (err: unknown): Promise<Wrapped> => {
+  const after = async (err: unknown, params: unknown): Promise<Wrapped> => {
     if (!(err instanceof ModelUnavailableError) || !err.gone) throw err
     // Asked once: calls that failed together share the answer.
     asked ??= next(err).then(
@@ -222,7 +235,10 @@ export const withSuccessor = (
       () => undefined,
     )
     successor = await asked
-    if (!successor) throw err.otherwise ?? err
+    if (!successor) {
+      none?.(err, runOf(params))
+      throw err.otherwise ?? err
+    }
     return successor
   }
   const middleware: LanguageModelMiddleware = {
@@ -232,7 +248,7 @@ export const withSuccessor = (
       try {
         return await doGenerate()
       } catch (err) {
-        return (await after(err)).doGenerate(params)
+        return (await after(err, params)).doGenerate(params)
       }
     },
     wrapStream: async ({ doStream, params }) => {
@@ -240,7 +256,7 @@ export const withSuccessor = (
       try {
         return await doStream()
       } catch (err) {
-        return (await after(err)).doStream(params)
+        return (await after(err, params)).doStream(params)
       }
     },
   }
@@ -346,14 +362,14 @@ const noImageReason = (result: unknown): string | undefined => {
 
 /**
  * The image model, watched: a call the provider refused is reported (`onRefused`, with the
- * marker the chat says in the UI language) and rethrown as `ImageRefusedError`; so is an answer
+ * marker the chat says in the UI language and the run that made the call) and rethrown as `ImageRefusedError`; so is an answer
  * that came back without a picture (`[provider <id> no-image <reason>]`). Nothing is
  * retried (the core sends one request per call) and no other model is picked: the person decides.
  */
 export const watchImageModel = <M extends MediaImageModel>(
   model: M,
   provider: ProviderId,
-  onRefused: (marker: string) => void,
+  onRefused: (marker: string, runId?: string) => void,
 ): M => {
   const generate = model.doGenerate as (this: M, options: unknown) => PromiseLike<unknown>
   const doGenerate = async (options: unknown): Promise<unknown> => {
@@ -364,7 +380,7 @@ export const watchImageModel = <M extends MediaImageModel>(
       // Stopped by the user: not a refusal.
       if ((err as Error)?.name === 'AbortError') throw err
       const marker = providerMarker(provider, err)
-      onRefused(marker)
+      onRefused(marker, runOf(options))
       throw new ImageRefusedError(marker)
     }
     // An answer with no picture in it (a prompt the provider's policy refused, or a model that
@@ -372,7 +388,7 @@ export const watchImageModel = <M extends MediaImageModel>(
     // where nothing here sees it - so it is a refusal here, with the provider's reason word.
     if (isEmptyImageResult(result)) {
       const marker = noImageMarker(provider, noImageReason(result))
-      onRefused(marker)
+      onRefused(marker, runOf(options))
       throw new ImageRefusedError(marker)
     }
     return result

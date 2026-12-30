@@ -38,6 +38,7 @@ import {
   type SearchProvider,
 } from './web-search-shared.js'
 import { toolRunContextOf } from './wrap.js'
+import { withModelRun, type ModelRunContext } from '../model-run.js'
 
 /**
  * `config.search`: the `web_search` tool, the companion of `web_fetch`. Off unless set. The
@@ -191,6 +192,16 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
   const doFetch = provider
     ? (options.fetch ?? createGuardedFetch(searchEgressPolicy(search, egress)))
     : undefined
+  // A host's own `fetch` is told whose search it carries (`modelRunContextOf` of its `init`):
+  // the same guard over it, built for the call - the guard keeps nothing between calls.
+  const fetchFor = (run: ModelRunContext | undefined): GuardedFetch => {
+    const own = search.fetch
+    if (!run || !own || options.fetch) return doFetch as GuardedFetch
+    return createGuardedFetch({
+      ...searchEgressPolicy(search, egress),
+      fetch: (input, init) => own(input, withModelRun(init ?? {}, run)),
+    })
+  }
   const modelPolicy = egress ? resolveEgressPolicy(egress === true ? {} : egress) : undefined
   const accepts = modelPolicy
     ? (url: URL, title?: unknown): boolean => {
@@ -249,6 +260,7 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
     key: string | undefined,
     signal: AbortSignal | undefined,
     emit: ((event: AgentEvent) => void) | undefined,
+    run: ModelRunContext | undefined,
   ): Promise<ISearchAnswer> => {
     const req = buildSearchRequest({
       provider: provider as SearchProvider,
@@ -263,7 +275,7 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
     const shown = describeUrl(req.url)
     let res: Response
     try {
-      res = await (doFetch as GuardedFetch)(req.url, {
+      res = await fetchFor(run)(req.url, {
         method: req.method,
         headers: req.headers,
         ...(req.body ? { body: req.body } : {}),
@@ -346,11 +358,19 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
       let answer: ISearchAnswer | undefined
       try {
         if (search.engine) {
-          const got = await search.engine(q, {
-            maxResults: max,
-            ...(freshness ? { freshness } : {}),
-            ...(abortSignal ? { signal: abortSignal } : {}),
-          })
+          // The options say whose search this is (`modelRunContextOf`): an engine that runs a
+          // model, or reports a failure, needs to know.
+          const got = await search.engine(
+            q,
+            withModelRun(
+              {
+                maxResults: max,
+                ...(freshness ? { freshness } : {}),
+                ...(abortSignal ? { signal: abortSignal } : {}),
+              },
+              run?.modelRun,
+            ),
+          )
           // A bare list, or an answer with what the search spent (a provider's search tool runs
           // a model): its tokens count against the run like the google provider's.
           if (Array.isArray(got)) {
@@ -364,7 +384,7 @@ export const createWebSearchTool = (options: IWebSearchOptions): AgentTool => {
           }
         } else {
           key = await readKey()
-          answer = await viaAdapter(q, max, freshness, key, abortSignal, run?.emit)
+          answer = await viaAdapter(q, max, freshness, key, abortSignal, run?.emit, run?.modelRun)
           raw = answer.results
           if (answer.usage) {
             // A grounded search is a model call: its tokens count against the run like any other.

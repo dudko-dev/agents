@@ -1,5 +1,6 @@
 import { contextOverflowOf } from '../context-window.js'
 import { generate, generateStructured } from '../llm/generate.js'
+import { runLanguageModel } from '../model-run.js'
 import { normalizeUsage, usageOfError } from '../llm/util.js'
 import { parsePlannerResponse, splitComplexityTag } from '../parse.js'
 import type { ToolCallMode } from '../prompts.js'
@@ -118,7 +119,7 @@ export const createPlan = async (
         'plan',
         () =>
           generateStructured(
-            ctx.plannerModel,
+            runLanguageModel(ctx.plannerModel, ctx.modelRun),
             ctx.tiers ? (TieredPlanSchema as unknown as typeof PlanSchema) : PlanSchema,
             commonFor('native'),
           ),
@@ -157,7 +158,7 @@ export const createPlan = async (
     ctx,
     'planner',
     'plan',
-    () => generate(ctx.plannerModel, commonFor('prompted')),
+    () => generate(runLanguageModel(ctx.plannerModel, ctx.modelRun), commonFor('prompted')),
     (spent) => {
       wasted = addUsage(wasted, spent)
     },

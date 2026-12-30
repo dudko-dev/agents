@@ -13,6 +13,7 @@ export type {
   UseRemoteAgentOptions,
 } from './hooks/use-remote-agent.js'
 export type {
+  AgentRunInfo,
   AppToolCall,
   ApproveOptions,
   RunGoalOptions,

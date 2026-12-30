@@ -5,6 +5,7 @@ import {
   replanDecisionQuestion,
 } from '../decision.js'
 import { generate, generateStructured } from '../llm/generate.js'
+import { runDecisionModel, runLanguageModel } from '../model-run.js'
 import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
 import { parseReplannerResponse, type ReplanDecision } from '../parse.js'
 import type { ToolCallMode } from '../prompts.js'
@@ -88,7 +89,12 @@ export const decideReplan = async (
         ctx,
         'replanner',
         'replan',
-        () => generateStructured(ctx.plannerModel, ReplanSchema, commonFor('native')),
+        () =>
+          generateStructured(
+            runLanguageModel(ctx.plannerModel, ctx.modelRun),
+            ReplanSchema,
+            commonFor('native'),
+          ),
         (spent) => {
           wasted = addUsage(wasted, spent)
         },
@@ -117,7 +123,7 @@ export const decideReplan = async (
       ctx,
       'replanner',
       'replan',
-      () => generate(ctx.plannerModel, commonFor('prompted')),
+      () => generate(runLanguageModel(ctx.plannerModel, ctx.modelRun), commonFor('prompted')),
       (spent) => {
         wasted = addUsage(wasted, spent)
       },
@@ -170,7 +176,7 @@ export const decideReplanWithDecisionModel = async (
     activeSkills: active.length ? renderActiveSkills(active) : undefined,
   })
   let outcome = await askDecisionModel(
-    model,
+    runDecisionModel(model, ctx.modelRun),
     replanDecisionQuestion(parts.prompt),
     ctx.raw.decision,
     ctx.signal,

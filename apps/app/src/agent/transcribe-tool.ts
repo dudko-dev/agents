@@ -29,7 +29,8 @@ import {
 
 export interface TranscribeRouterOptions {
   registry: () => CapabilityRegistry
-  ledger: RunLedger
+  /** The person's words and picks in the run a call belongs to (`runs.ts`). */
+  ledgerOf: (toolOptions: unknown) => RunLedger
   /** The transcription model of a backend (a provider's with its key, or the device's). */
   build: (backend: Backend) => Promise<MediaTranscriptionModel | undefined>
   files: VirtualFileSystem
@@ -104,6 +105,7 @@ export const createTranscribeRouter = (o: TranscribeRouterOptions): AgentTool =>
       '{ path: string, choice: "default" | "user-named" | "user-picked", model?: "device:whisper-base", quote?: "the user\'s words" }',
     execute: async ({ model, choice, quote, path }, options) => {
       const registry = o.registry()
+      const ledger = o.ledgerOf(options)
       const decision =
         model?.trim() === BROWSER_RECOGNITION_ID
           ? ({
@@ -115,8 +117,8 @@ export const createTranscribeRouter = (o: TranscribeRouterOptions): AgentTool =>
               ...(model !== undefined ? { requested: model } : {}),
               choice: choice ?? 'default',
               ...(quote !== undefined ? { quote } : {}),
-              said: o.ledger.said(),
-              choices: o.ledger.choices(),
+              said: ledger.said(),
+              choices: ledger.choices(),
             })
       if (!decision.ok) throw new MediaError(`${TRANSCRIBE_AUDIO_TOOL}: ${decision.message}`)
       const backend = decision.backend

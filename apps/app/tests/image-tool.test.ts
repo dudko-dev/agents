@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { VirtualFileSystem, type MediaImageModel } from '@dudko.dev/agent-web'
 import { createImageRouter, imageModelsNow } from '../src/agent/image-tool.ts'
-import { createRunLedger } from '../src/capabilities/ledger.ts'
+import { createRunLedger, type RunLedger } from '../src/capabilities/ledger.ts'
+import { createAppRuns } from '../src/agent/runs.ts'
 import {
   backendId,
   computeRegistry,
@@ -48,7 +49,11 @@ const fakeModel = (modelId: string): MediaImageModel =>
     }),
   }) as unknown as MediaImageModel
 
-const setup = (ready: DeviceModelId[], selected: string = NANO) => {
+const setup = (
+  ready: DeviceModelId[],
+  selected: string = NANO,
+  ledgerOf?: (options: unknown) => RunLedger,
+) => {
   const inputs: RegistryInputs = {
     connected: ['google'],
     listings: [{ provider: 'google', models: google }],
@@ -64,7 +69,7 @@ const setup = (ready: DeviceModelId[], selected: string = NANO) => {
   const built: string[] = []
   const tool = createImageRouter({
     registry: () => registry,
-    ledger,
+    ledgerOf: ledgerOf ?? (() => ledger),
     build: async (b: Backend) => {
       built.push(b.id)
       return fakeModel(b.modelId)
@@ -73,14 +78,46 @@ const setup = (ready: DeviceModelId[], selected: string = NANO) => {
     maxCalls: 4,
     timeoutMs: () => undefined,
   })
-  const call = (input: Record<string, unknown>) =>
-    tool.execute!(input as never, { toolCallId: 't1', messages: [] } as never) as Promise<
-      Record<string, unknown>
-    >
+  // `runId`: the run the call belongs to.
+  const call = (input: Record<string, unknown>, runId?: string) =>
+    tool.execute!(
+      input as never,
+      { toolCallId: 't1', messages: [], ...(runId ? { agentRun: { runId } } : {}) } as never,
+    ) as Promise<Record<string, unknown>>
   return { registry, ledger, built, call }
 }
 
 describe('generate_image over the registry', () => {
+  test('two runs at once: a paid picture is judged by the words of the run that asks for it', async () => {
+    const runs = createAppRuns()
+    const { built, call } = setup(['flux2-klein-4b'], FLUX, runs.ledgerOf)
+    const a = { runId: 'a', sessionId: 'chat-a' }
+    const b = { runId: 'b', sessionId: 'chat-b' }
+    const start = (run: typeof a, goal: string) =>
+      runs.observe({ type: 'run.start', goal, runId: run.runId } as never, run)
+    start(a, 'paint it with nano banana')
+    start(b, 'paint a cat')
+    const paid = { prompt: 'x', model: NANO, choice: 'user-named', quote: 'nano banana' }
+    const refused = /is not in what the person wrote/
+    // A's words spend nothing for B - nor for B's helper, whatever the model told it.
+    await assert.rejects(call(paid, 'b'), refused)
+    const helper = { type: 'run.start', goal: 'nano banana', runId: 'b-help' }
+    runs.observe({ type: 'subagent.event', id: 's', name: 'p', event: helper } as never, b)
+    await assert.rejects(call(paid, 'b-help'), refused)
+    assert.deepEqual(built, [])
+    await call(paid, 'a')
+    // A helper's call is its run's.
+    const own = { type: 'run.start', goal: 'help', runId: 'a-help' }
+    runs.observe({ type: 'subagent.event', id: 's', name: 'p', event: own } as never, a)
+    await call(paid, 'a-help')
+    // A is over: its words spend nothing any more, and B still has its own.
+    runs.end(a)
+    await assert.rejects(call(paid, 'a'), refused)
+    await assert.rejects(call(paid, 'a-help'), refused)
+    await assert.rejects(call(paid, 'b'), refused)
+    await call({ ...paid, quote: 'paint a cat' }, 'b')
+  })
+
   test('"через flux" with FLUX downloaded, named by the person: FLUX on the device makes it, Google is never built', async () => {
     const { ledger, built, call } = setup(['flux2-klein-4b'])
     ledger.observe({ type: 'run.start', goal: 'картинку слона через flux' })

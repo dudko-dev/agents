@@ -19,6 +19,12 @@ import {
 import type { AgentEvent, AgentEventHandler } from '../events.js'
 import { generate, generateStructured } from '../llm/generate.js'
 import { normalizeUsage, usageOfError } from '../llm/util.js'
+import {
+  modelRunContextOf,
+  runDecisionModel,
+  runLanguageModel,
+  type ModelRunContext,
+} from '../model-run.js'
 import type { ModelInput } from '../providers/types.js'
 import type { Skill } from '../skills.js'
 import { resolveThinking, thinkingFor } from '../thinking.js'
@@ -261,7 +267,9 @@ const pickRoute = async (
   text: string,
   signal: AbortSignal,
   input?: PipelineRouteOptions['input'],
+  run?: ModelRunContext,
 ): Promise<PipelineRouteResult> => {
+  const planner = runLanguageModel(agent.models.planner, run)
   const cfg = resolveConfig(config)
   const labels = (node.routes ?? []).map((r) => r.label)
   const window = cfg.compaction.contextWindowTokens
@@ -295,7 +303,7 @@ const pickRoute = async (
   // reasoned (`observeReasoning`): it then runs without the cap.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const r = await generateStructured(agent.models.planner, schema, call())
+      const r = await generateStructured(planner, schema, call())
       const route = matchPipelineRoute(node, r.object)
       const reason = route ? pipelineRouteReason(r.object) : undefined
       return {
@@ -312,7 +320,7 @@ const pickRoute = async (
     }
   }
   try {
-    const r = await generate(agent.models.planner, call())
+    const r = await generate(planner, call())
     return {
       route: matchPipelineRoute(node, r.text),
       usage: addUsage(wasted, normalizeUsage(r.usage)),
@@ -337,6 +345,7 @@ const pickRouteWithDecisionModel = async (
   signal: AbortSignal,
   emit: (event: AgentEvent) => void,
   input?: PipelineRouteOptions['input'],
+  run?: ModelRunContext,
 ): Promise<PipelineRouteResult | undefined> => {
   const model = agent.decisionModel
   const routes = node.routes ?? []
@@ -344,7 +353,12 @@ const pickRouteWithDecisionModel = async (
   const question = routeDecisionQuestion(routes, renderPipelineRoutePrompt(node, text, input))
   let outcome
   try {
-    outcome = await askDecisionModel(model, question, config.decision, signal)
+    outcome = await askDecisionModel(
+      runDecisionModel(model, run),
+      question,
+      config.decision,
+      signal,
+    )
   } catch (err) {
     if (signal.aborted) throw aborted()
     throw err
@@ -381,9 +395,19 @@ export const pickPipelineRoute = async (
       // A handler that throws must not change the route.
     }
   }
-  const quick = await pickRouteWithDecisionModel(entry, node, text, signal, emit, options.input)
+  // Inside a run (an orchestrator's node) the options carry it, and so do the calls made here.
+  const run = modelRunContextOf(options)
+  const quick = await pickRouteWithDecisionModel(
+    entry,
+    node,
+    text,
+    signal,
+    emit,
+    options.input,
+    run,
+  )
   if (quick?.route) return quick
-  const slow = await pickRoute(entry, node, text, signal, options.input)
+  const slow = await pickRoute(entry, node, text, signal, options.input, run)
   return quick ? { ...slow, usage: addUsage(quick.usage, slow.usage) } : slow
 }
 

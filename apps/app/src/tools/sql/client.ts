@@ -155,9 +155,14 @@ export class SqlSessions {
     return session
   }
 
+  /** The database of one run goes with it; the other runs' stay. */
+  close(runId: string): void {
+    this.sessions.get(runId)?.stop('The task ended.')
+    this.sessions.delete(runId)
+  }
+
   closeAll(): void {
-    for (const session of this.sessions.values()) session.stop('The task ended.')
-    this.sessions.clear()
+    for (const runId of [...this.sessions.keys()]) this.close(runId)
   }
 
   get size(): number {

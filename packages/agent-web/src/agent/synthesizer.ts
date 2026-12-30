@@ -1,5 +1,6 @@
 import { contextOverflowOf } from '../context-window.js'
 import { stream } from '../llm/generate.js'
+import { runLanguageModel } from '../model-run.js'
 import { normalizeUsage } from '../llm/util.js'
 import { looksLikeJson, parsePlainText } from '../parse.js'
 import { renderActiveSkills } from '../skills.js'
@@ -117,7 +118,7 @@ const streamAnswer = async (
   shown: boolean
   reasoned: boolean
 }> => {
-  const result = stream(ctx.synthesizerModel, {
+  const result = stream(runLanguageModel(ctx.synthesizerModel, ctx.modelRun), {
     ...stageCall(ctx, 'synthesizer', parts.system),
     ...promptFor(ctx, parts.prompt),
     temperature: ctx.config.temperature,

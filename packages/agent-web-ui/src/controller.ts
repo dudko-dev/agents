@@ -65,10 +65,32 @@ import {
 
 // ── options ──────────────────────────────────────────────────────────────
 
+/** Which run of the controller an event or an end is of. */
+export interface AgentRunInfo {
+  /**
+   * The run's id (`run.start`'s `runId`), made before the run begins, so that a run stopped while
+   * it only waited has one too. Absent only where the page has no `crypto` (Web Crypto), and there
+   * only until the run starts: the core then names it, and the id is here from its `run.start` on.
+   * Such a run that never started ends without one.
+   */
+  runId?: string | undefined
+  /** The session the run writes: the chat it was started in, shown or not. */
+  sessionId: string
+}
+
 /** How a controller behaves. `useAgent`'s options are these plus `deps`. */
 export interface AgentControllerOptions {
   /** Invoked for every raw agent event, after the internal reducer folds it. */
   onEvent?: AgentEventHandler
+  /**
+   * The events of the runs this controller starts, each with the run it is of; after `onEvent`.
+   */
+  onRunEvent?: (event: AgentEvent, run: AgentRunInfo) => void
+  /**
+   * A run this controller started is over, however it ended: the place to drop what the host
+   * keeps for that run. Called before a follow-up of the same run begins.
+   */
+  onRunEnd?: (run: AgentRunInfo) => void
   /**
    * Build the agent as soon as the controller is created (default `true`). With `false` it waits
    * for `reload()`.
@@ -770,6 +792,7 @@ export const createAgentController = (
       })
     }
     const session = sessionId
+    const info: AgentRunInfo = { runId, sessionId: session }
     let over = () => {}
     const written = new Promise<void>((resolve) => (over = resolve))
     writing.set(written, session)
@@ -792,6 +815,8 @@ export const createAgentController = (
         ...(thinking.runLevel() ? { thinking: thinking.runLevel() } : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
+          // Without WebCrypto the core names the run.
+          if (event.type === 'run.start') info.runId ??= event.runId
           // From here the session is this run's: whatever the run before it still sends is late.
           // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
           if (start && view === views) {
@@ -822,6 +847,11 @@ export const createAgentController = (
           } catch {
             /* a bad host handler must not break the run */
           }
+          try {
+            options.onRunEvent?.(event, info)
+          } catch {
+            /* a bad host handler must not break the run */
+          }
         },
       })
       left = result.undelivered ?? []
@@ -847,6 +877,11 @@ export const createAgentController = (
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       dispatch({ type: 'status', ...buildStatus })
       if (live === mine) live = undefined
+      try {
+        options.onRunEnd?.(info)
+      } catch {
+        /* a bad host handler must not break the run */
+      }
       const gone = view !== views
       // Stopped while it waited for the session: what the user sent goes back to them.
       if ((stopped || gone) && !began && shownGoal.trim()) left = [shownGoal, ...left]

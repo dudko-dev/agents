@@ -7,6 +7,7 @@ import {
   type IDecisionQuestion,
 } from '../decision.js'
 import { generate, generateStructured } from '../llm/generate.js'
+import { runDecisionModel, runLanguageModel } from '../model-run.js'
 import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
 import type { StoredMessage } from '../memory/store.js'
 import { stageCall, type AgentContext } from './internal.js'
@@ -203,7 +204,7 @@ export const triageRun = async (
   const decider = ctx.decisionModel
   if (decider && ctx.raw.decision?.triage !== false) {
     const outcome = await askDecisionModel(
-      decider,
+      runDecisionModel(decider, ctx.modelRun),
       triageQuestion(context, graph),
       ctx.raw.decision,
       ctx.signal,
@@ -226,7 +227,7 @@ export const triageRun = async (
     }
   }
   const light = ctx.tiers?.byTier.light
-  const model = light?.model ?? ctx.plannerModel
+  const model = runLanguageModel(light?.model ?? ctx.plannerModel, ctx.modelRun)
   const mode = light?.mode ?? ctx.plannerMode
   const call = (system: string) => ({
     ...stageCall(ctx, 'planner', system),

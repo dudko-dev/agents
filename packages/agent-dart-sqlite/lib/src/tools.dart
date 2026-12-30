@@ -69,13 +69,16 @@ const _value = {
   'type': ['string', 'number', 'boolean', 'null'],
 };
 
-/// The SQL tools and the sessions behind them ([SqlToolSet.closeAll] when a run ends).
+/// The SQL tools and the sessions behind them ([SqlToolSet.close] when a run ends).
 class SqlToolSet {
   SqlToolSet._(this.tools, this.sessions);
   final Map<String, AgentTool> tools;
   final SqlSessions sessions;
 
-  /// Ends every run's database (the app calls it when the agent stops running).
+  /// Ends one run's database (the app calls it when that run ends).
+  void close(String runId) => sessions.close(runId);
+
+  /// Ends every run's database (the app calls it when no run goes).
   void closeAll() => sessions.closeAll();
 }
 

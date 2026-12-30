@@ -36,6 +36,7 @@ import 'app/look.dart';
 import 'app/mac_menu.dart';
 import 'app/providers.dart';
 import 'app/roles_screen.dart';
+import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
 import 'app/tools_ui.dart';
@@ -394,6 +395,9 @@ class DemoAppState extends State<DemoApp> {
   late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
   bool _wasRunning = false;
 
+  /// The runs going on: what is one run's is kept there, not here.
+  late final _runs = AppRuns(ended: _runEnded);
+
   /// The models a person can pick (the providers', their servers', the device's), made again
   /// when their servers change.
   List<ModelOption> get _options {
@@ -444,20 +448,18 @@ class DemoAppState extends State<DemoApp> {
   /// Settings' tab.
   String _tab = 'providers';
 
-  /// The searches that did not run, per answer (the id of the assistant's message).
+  /// The searches that did not run, per run: said under its answer.
   final Map<String, List<SearchFailure>> _searchFailures = {};
 
-  /// The models the key could not use, per answer (`useUnavailableRun`), and those of the run
-  /// going on.
+  /// The models the key could not use, per run (`useUnavailableRun`).
   final Map<String, List<UnavailableModel>> _unavailable = {};
-  final List<({String provider, String id})> _runUnavailable = [];
 
   /// The model calls' client, watched (the app's `watchModel`): a model the key cannot use is
   /// reported and never asked again.
   late final _modelClient = UnavailableWatch(
     _serverCalls(_deps.modelClient ?? http.Client()),
     providerOf: _providerOfUrl,
-    onUnavailable: (provider, id) => _runUnavailable.add((provider: provider, id: id)),
+    onUnavailable: (provider, id) => _runs.current?.unavailable.add((provider: provider, id: id)),
   );
   bool _advancedOpen = false;
 
@@ -1470,8 +1472,7 @@ class DemoAppState extends State<DemoApp> {
           // SQL tables, unless switched off in Settings → App and data → Tools.
           if (_settings.runSql) ..._sql.tools,
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
-          if (_settings.localSearch)
-            ...createLocalSearchTools(_searchIndex, currentChat: _currentChat),
+          if (_settings.localSearch) ...createLocalSearchTools(_searchIndex),
         }, on: _settings.workspace),
       ),
       settings: _settings,
@@ -1583,13 +1584,12 @@ class DemoAppState extends State<DemoApp> {
     return s == null ? 'off' : '${s.provider}/${s.modelId}';
   }
 
-  /// A search that did not run: under the answer it was for, with the way to its settings.
+  /// A search that did not run: under the answer of the run that made it, with the way to its
+  /// settings.
   void _searchFailed(SearchFailure failure) {
-    if (!mounted) return;
-    final messages = _controller?.value.messages ?? const <ChatMessageView>[];
-    final answer = messages.where((m) => !m.isUser).lastOrNull;
-    if (answer == null) return;
-    setState(() => (_searchFailures[answer.id] ??= []).add(failure));
+    final run = _runs.current?.id;
+    if (!mounted || run == null) return;
+    setState(() => (_searchFailures[run] ??= []).add(failure));
   }
 
   /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
@@ -1606,27 +1606,25 @@ class DemoAppState extends State<DemoApp> {
     return null;
   }
 
-  /// A run ended: the models its key could not use go under its answer, named with their roles.
-  void _unavailableAfterRun(AgentController c) {
-    if (_runUnavailable.isEmpty || !mounted) return;
-    final answer = c.value.messages.where((m) => !m.isUser).lastOrNull;
-    final failures = [..._runUnavailable];
-    final refused = {..._refusedNow};
-    _runUnavailable.clear();
-    _refusedNow.clear();
-    if (answer == null) return;
-    final models = describeUnavailable(failures, _roles, _helperProfiles, refused);
-    setState(() => _unavailable[answer.id] = models);
+  /// A run ended: what was opened for it goes with it, and the models its key could not use go
+  /// under its answer, named with their roles. What the runs share waits until none goes.
+  void _runEnded(AppRun run) {
+    if (!mounted) return;
+    // Its SQL databases, as the app's.
+    closeDatabasesOf(_sql, run, idle: _runs.idle);
+    if (run.id case final id? when run.unavailable.isNotEmpty) {
+      final models = describeUnavailable(run.unavailable, _roles, _helperProfiles, run.refused);
+      setState(() => _unavailable[id] = models);
+    }
+    // After it is said with the roles the run had: Auto picks past what is gone.
+    if (_runs.idle && _goneNow.isNotEmpty) {
+      unawaited(_listings.markGone(gatewayProvider, {..._goneNow}));
+      _goneNow.clear();
+    }
   }
 
   /// Memory on: the notes as the last part of the instruction (data, framed - `memoryInstruction`)
   /// and the two note tools without a consent card (the chat's card shows each with Undo).
-  /// The chat this run is in (null: none yet).
-  String? _currentChat() {
-    final id = _controller?.value.sessionId ?? '';
-    return id.isEmpty ? null : id;
-  }
-
   /// Run JavaScript on: the core's sandbox (`run_js`) with the app's limits, its guest bound to the
   /// workspace through the file tools (fs.readFile / fs.writeFile pass the consent gate as fs_read
   /// / fs_write do). Off: no sandbox at all, and `run_js` excluded as a second lock (the app's
@@ -2071,9 +2069,6 @@ class DemoAppState extends State<DemoApp> {
   /// no run goes, so Auto picks past them (`markGone`).
   final Set<String> _goneNow = {};
 
-  /// Of this run's failures, the ones that were the token's refusal (`provider|id`).
-  final Set<String> _refusedNow = {};
-
   /// The model [id] on [provider] as a run of [roles] takes it: its spec, or - on the gateway -
   /// the model watched (`GatewayModel`), with a successor when Auto picked it. [made] keeps one
   /// object per model of one config.
@@ -2102,7 +2097,8 @@ class DemoAppState extends State<DemoApp> {
   }) => GatewayModel(
     id: spec.model,
     build: () => _modelOf(spec),
-    onRefused: (refusal) => _gatewayRefused(spec.model, refusal, byHand: byHand, role: role),
+    successor: (refusal) => _gatewaySuccessor(spec.model, refusal, byHand: byHand, role: role),
+    onStanding: (refusal) => _gatewayStands(spec.model, refusal),
   );
 
   Future<LanguageModel> _modelOf(ProviderModelSpec spec) => buildModelFromStage(
@@ -2111,25 +2107,27 @@ class DemoAppState extends State<DemoApp> {
     httpClient: _modelClient,
   );
 
-  /// The gateway refused a call of its model [id]: a model that is not there is marked, one that
-  /// Auto picked gives its successor, and what nothing takes over is said under the answer.
-  Future<LanguageModel?> _gatewayRefused(
+  /// The gateway's model [id] is gone or waits for a licence: it is marked, and one that Auto
+  /// picked gives its successor. One the person picked is never replaced, and a licence wanted of
+  /// it marks nothing.
+  Future<LanguageModel?> _gatewaySuccessor(
     String id,
     GatewayRefusal refusal, {
     required bool byHand,
     required String role,
   }) async {
-    final gone = refusal == GatewayRefusal.gone || (refusal == GatewayRefusal.gated && !byHand);
-    if (gone) _goneNow.add(id);
-    if (gone && !byHand) {
-      if (await _successorOf(role) case final next?) return next;
-    }
+    if (refusal == GatewayRefusal.gated && byHand) return null;
+    _goneNow.add(id);
+    return byHand ? null : _successorOf(role);
+  }
+
+  /// A refused call that nothing takes over: said under the answer of the run that made it.
+  void _gatewayStands(String id, GatewayRefusal refusal) {
     // A model waiting for its licence that nothing takes over is said as the refusal it is.
     if (refusal == GatewayRefusal.gated || refusal == GatewayRefusal.refused) {
-      _refusedNow.add('$gatewayProvider|$id');
+      _runs.current?.refused.add('$gatewayProvider|$id');
     }
-    _runUnavailable.add((provider: gatewayProvider, id: id));
-    return null;
+    _runs.current?.unavailable.add((provider: gatewayProvider, id: id));
   }
 
   /// The model Auto picks for [role] with the gone ones left out (`repick`); null: none, or one
@@ -2407,6 +2405,7 @@ class DemoAppState extends State<DemoApp> {
       final created = ConsentedAgentController(
         stage == null ? AgentConfig(model: placeholder) : _configFor(stage),
         gate: _gate,
+        runs: _runs,
         autoStart: stage != null,
         createAgentWith: _deps.createAgentWith,
         pageContextOptions: _pageContext,
@@ -2459,23 +2458,9 @@ class DemoAppState extends State<DemoApp> {
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
-    // A run starts: nothing of an earlier one is its (`takeUnavailable`).
-    if (!_wasRunning && c.value.isRunning) {
-      _runUnavailable.clear();
-      _refusedNow.clear();
-    }
-    // A run ended: its SQL database goes with it, as the app's.
-    if (_wasRunning && !c.value.isRunning) {
-      _sql.closeAll();
-      _unavailableAfterRun(c);
-      // After it is said with the roles the run had: Auto picks past what is gone.
-      if (_goneNow.isNotEmpty) {
-        unawaited(_listings.markGone(gatewayProvider, {..._goneNow}));
-        _goneNow.clear();
-      }
-      // A chat saved, a file written: search by meaning makes the vectors of what changed.
-      _searchIndex.kick();
-    }
+    // A run ended. A chat saved, a file written: search by meaning makes the vectors of what
+    // changed. (What was the run's own is taken up in `_runEnded`.)
+    if (_wasRunning && !c.value.isRunning) _searchIndex.kick();
     _wasRunning = c.value.isRunning;
   }
 
@@ -4994,7 +4979,8 @@ class DemoAppState extends State<DemoApp> {
         // A model the key could not use (`Unavailable`): in place of the run's error, or above
         // the answer when the run went on without it.
         contentBuilder: (context, m, fallback) {
-          final gone = _unavailable[m.id] ?? const <UnavailableModel>[];
+          final run = m.isUser ? null : m.runId;
+          final gone = _unavailable[run] ?? const <UnavailableModel>[];
           final unavailable = gone.isEmpty
               ? null
               : UnavailableNotice(
@@ -5015,7 +5001,7 @@ class DemoAppState extends State<DemoApp> {
                 )
               : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
-          final failed = _searchFailures[m.id];
+          final failed = _searchFailures[run];
           if ((failed == null || failed.isEmpty) && above == null) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
