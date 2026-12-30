@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Ekran konplè",
   "fl.menu.contact": "Kontakte nou",
   "fl.menu.quit": "Kite {name}",
-  "fl.menu.backup": "Sovgade ak restore"
+  "fl.menu.backup": "Sovgade ak restore",
+  "fl.stop.title": "Sispann repons yo?",
+  "fl.stop.text": "Asistan an ap reponn toujou nan konvèsasyon ou yo. Si ou kontinye, li sispann.",
+  "fl.stop.history": "San konvèsasyon ki sere, ou pa ka louvri lòt konvèsasyon yo: repons yo sispann, epi sa ou tape ladan yo pèdi.",
+  "fl.stop.also": "Repons k ap ekri yo sispann.",
+  "fl.quit.title": "Kite kounye a?",
+  "fl.quit.text": "Repons ak telechajman yo sispann, epi sa ou tape men ou pa voye a pèdi.",
+  "fl.leave.title": "Kite aplikasyon an?",
+  "fl.drop.title": "Jete sa ou tape a?",
+  "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi."
 }

@@ -70,6 +70,13 @@ which is not offered on a Mac with an Intel processor.
 **AI Agent** opens Settings (⌘,), each of its sections, and Back Up and Restore. **Chat** has New
 Chat (⌘N) and Stop (⌘.). **Help** has About, Check for Updates, the help and Quit (⌘Q).
 
+## Several chats at once
+
+A chat goes on answering while you read or write in another: up to three at a time, one with a
+model on this device. The list of chats shows which are working, which wait for you and which have
+a new answer. Before something would end them - quitting, closing the window, Android's Back,
+removing a key, restoring or deleting your data - the app asks.
+
 ## Updates
 
 - **From Google Play**: the store updates the app.

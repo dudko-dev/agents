@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Volledig scherm",
   "fl.menu.contact": "Contact",
   "fl.menu.quit": "Stop {name}",
-  "fl.menu.backup": "Back-up en herstel"
+  "fl.menu.backup": "Back-up en herstel",
+  "fl.stop.title": "Antwoorden stoppen?",
+  "fl.stop.text": "De assistent antwoordt nog in je chats. Ga je door, dan stopt hij.",
+  "fl.stop.history": "Zonder bewaarde chats kun je andere chats niet openen: hun antwoorden stoppen en wat daarin is getypt, gaat verloren.",
+  "fl.stop.also": "De antwoorden die worden geschreven, stoppen.",
+  "fl.quit.title": "Nu afsluiten?",
+  "fl.quit.text": "Antwoorden en downloads stoppen, en wat je hebt getypt en niet verstuurd, gaat verloren.",
+  "fl.leave.title": "De app verlaten?",
+  "fl.drop.title": "Getypte tekst weggooien?",
+  "fl.drop.text": "Wat in andere chats is getypt, gaat verloren."
 }

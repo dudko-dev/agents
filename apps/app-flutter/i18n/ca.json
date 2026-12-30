@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Pantalla completa",
   "fl.menu.contact": "Contacta amb nosaltres",
   "fl.menu.quit": "Surt de {name}",
-  "fl.menu.backup": "Còpia de seguretat i restauració"
+  "fl.menu.backup": "Còpia de seguretat i restauració",
+  "fl.stop.title": "Vols aturar les respostes?",
+  "fl.stop.text": "L’assistent encara respon als teus xats. Si continues, s’atura.",
+  "fl.stop.history": "Sense xats desats no es poden obrir els altres xats: les respostes s’aturen i el que hi has escrit es perd.",
+  "fl.stop.also": "Les respostes que s’estan escrivint s’aturen.",
+  "fl.quit.title": "Vols sortir ara?",
+  "fl.quit.text": "Les respostes i les baixades s’aturen, i el que has escrit i no has enviat es perd.",
+  "fl.leave.title": "Vols sortir de l’aplicació?",
+  "fl.drop.title": "Vols descartar el que has escrit?",
+  "fl.drop.text": "El que has escrit en altres xats es perd."
 }

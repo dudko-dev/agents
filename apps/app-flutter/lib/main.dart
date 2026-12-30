@@ -28,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
 import 'app/i18n.dart' show deviceLanguage, loadAppLanguage, setAppLanguage;
+import 'app/leave.dart';
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
@@ -211,6 +212,8 @@ Future<void> runAgentApp({
     updater: platformUpdateInstaller(),
     // The web build looks for a newer deployment of the site by itself.
     webBuild: platformWebBuild(),
+    // The browser's question before the page goes while something would be lost.
+    askBeforeLeaving: askBeforeLeaving,
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackupFile,
     pickBackup: pickBackupFile,

@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Fuld skærm",
   "fl.menu.contact": "Kontakt os",
   "fl.menu.quit": "Slut {name}",
-  "fl.menu.backup": "Sikkerhedskopiering og gendannelse"
+  "fl.menu.backup": "Sikkerhedskopiering og gendannelse",
+  "fl.stop.title": "Stop svarene?",
+  "fl.stop.text": "Assistenten svarer stadig i dine chats. Fortsætter du, stopper den.",
+  "fl.stop.history": "Uden gemte chats kan andre chats ikke åbnes: deres svar stopper, og det, der er skrevet i dem, kasseres.",
+  "fl.stop.also": "De svar, der bliver skrevet, stopper.",
+  "fl.quit.title": "Afslut nu?",
+  "fl.quit.text": "Svar og downloads stopper, og det, du har skrevet og ikke sendt, går tabt.",
+  "fl.leave.title": "Forlad appen?",
+  "fl.drop.title": "Kassér det skrevne?",
+  "fl.drop.text": "Det, der er skrevet i andre chats, går tabt."
 }

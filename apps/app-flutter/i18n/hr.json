@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Cijeli zaslon",
   "fl.menu.contact": "Kontaktirajte nas",
   "fl.menu.quit": "Zatvori {name}",
-  "fl.menu.backup": "Sigurnosno kopiranje i vraćanje"
+  "fl.menu.backup": "Sigurnosno kopiranje i vraćanje",
+  "fl.stop.title": "Zaustaviti odgovore?",
+  "fl.stop.text": "Asistent još odgovara u vašim razgovorima. Nastavite li, stat će.",
+  "fl.stop.history": "Bez spremljenih razgovora drugi se razgovori ne mogu otvoriti: njihovi odgovori staju, a ono što je u njima upisano odbacuje se.",
+  "fl.stop.also": "Odgovori koji se pišu staju.",
+  "fl.quit.title": "Izaći sada?",
+  "fl.quit.text": "Odgovori i preuzimanja staju, a upisano i neposlano gubi se.",
+  "fl.leave.title": "Napustiti aplikaciju?",
+  "fl.drop.title": "Odbaciti upisano?",
+  "fl.drop.text": "Ono što je upisano u drugim razgovorima gubi se."
 }

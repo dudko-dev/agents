@@ -13,12 +13,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -163,6 +165,7 @@ class DemoDeps {
     this.pictureModel,
     this.updater,
     this.webBuild,
+    this.askBeforeLeaving,
     this.appVersion,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
@@ -250,6 +253,10 @@ class DemoDeps {
 
   /// The web build's page, for the look for a newer deployment (null off the web; a test's own).
   final WebBuild? webBuild;
+
+  /// The browser's question before the page goes (`app/leave.dart`): asked while the function
+  /// given says something would be lost. Null: none (a test's own).
+  final void Function()? Function(bool Function() losing)? askBeforeLeaving;
 
   /// The running version, for [updater] (a test's; null: the package's own).
   final Future<String> Function()? appVersion;
@@ -399,7 +406,6 @@ class DemoAppState extends State<DemoApp> {
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
   late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
-  bool _wasRunning = false;
 
   /// The runs going on: what is one run's is kept there, not here.
   late final _runs = AppRuns(ended: _runEnded);
@@ -456,6 +462,10 @@ class DemoAppState extends State<DemoApp> {
   /// The screens open above home, the top one last.
   List<AppScreenEntry> _stack = const [];
   late final AppLifecycleListener _lifecycle;
+  void Function()? _stopAskingToLeave;
+
+  /// The chats being answered when the controller last told.
+  int _wasAnswering = 0;
 
   /// Settings' tab.
   String _tab = 'providers';
@@ -529,6 +539,8 @@ class DemoAppState extends State<DemoApp> {
     builtinSkills: [for (final s in builtinSkills) s.name],
     readLast: () => readLastBackup(_deps.storage.settings),
     writeLast: (at) => writeLastBackup(_deps.storage.settings, at),
+    flush: _chatActions.save,
+    hold: _holdChats,
     onRestored: _restart,
     derive: _deps.backupDerive ?? deriveBackupKey,
   );
@@ -591,7 +603,9 @@ class DemoAppState extends State<DemoApp> {
         if (_loaded && _deps.listOnOpen) _refreshOld();
         if (_loaded) unawaited(_deps.mcp.retryFailed());
       },
+      onExitRequested: _quitAsked,
     );
+    _stopAskingToLeave = _deps.askBeforeLeaving?.call(_browserWouldAsk);
     _deps.mcp.addListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp) mcp.askPlainHttp = _askPlainHttp;
     _deps.device?.addListener(_changed);
@@ -1401,6 +1415,113 @@ class DemoAppState extends State<DemoApp> {
       _pending = false;
     });
     old.dispose();
+  }
+
+  // ── the chats being answered ──────────────────────────────────────────────
+
+  /// The chats answered on this device now, one waiting for the person among them: the one shown
+  /// and the ones left. (An agent on a server goes on without the app.)
+  int get _chatsAnswering {
+    final c = _controller;
+    if (c is! LocalAgentController) return 0;
+    return (c.value.isRunning ? 1 : 0) + c.value.chats.values.where(_goesOn).length;
+  }
+
+  static bool _goesOn(ChatActivity a) => a == ChatActivity.working || a == ChatActivity.waiting;
+
+  /// Every chat answered on this device is stopped; the chat hears what each had answered, and
+  /// saves it. (A controller's disposal does the same.) An agent on a server is not stopped: it
+  /// goes on without the app.
+  void _stopAllChats() {
+    final c = _controller;
+    if (c is LocalAgentController) c.stopAll();
+  }
+
+  /// Every run of the chats on this device stopped, and waited for: nothing of theirs is written
+  /// after. (A tool that does not end by itself is not waited for.)
+  Future<void> _stopChats() async {
+    final c = _controller;
+    if (c is! LocalAgentController) return;
+    final going = [
+      c.value.sessionId,
+      for (final e in c.value.chats.entries)
+        if (_goesOn(e.value)) e.key,
+    ];
+    _stopAllChats();
+    await Future.wait([
+      for (final id in going) c.stopSession(id),
+    ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
+  }
+
+  /// Asks before the answers being written are stopped. True: go on.
+  Future<bool> _askToStop(String confirm, {String? title, String? text}) async {
+    final context = _navigator.currentContext;
+    if (context == null || !context.mounted) return false;
+    return confirmDialog(
+      context,
+      title: title ?? tr('fl.stop.title'),
+      text: text ?? tr('fl.stop.text'),
+      confirm: confirm,
+      danger: true,
+    );
+  }
+
+  /// [text] of a dialog that stops the answers, saying so while one is being written.
+  String _andStops(String text) => _chatsAnswering == 0 ? text : '$text ${tr('fl.stop.also')}';
+
+  /// Before a restore writes: asks while a chat is answered; then every chat is saved with what
+  /// it has, nothing of them is written any more, and every run is stopped. Returns what takes the
+  /// saves back, for a restore that wrote nothing; null when the person said no.
+  Future<void Function()?> _holdChats() async {
+    if (_chatsAnswering > 0 && !await _askToStop(tr('bk.restoreNow'))) return null;
+    await _chatActions.save();
+    final back = _chatActions.freeze();
+    await _stopChats();
+    return back;
+  }
+
+  /// A quit the system asks about (the window closed, the app's Quit): the person is asked while
+  /// something would be lost, and what the chats hold is saved before the app goes.
+  Future<AppExitResponse> _quitAsked() async {
+    // Already asking: that dialog's answer decides.
+    if (_askingToQuit) return AppExitResponse.cancel;
+    if (mounted && _loaded && _wouldLoseSomething()) {
+      _askingToQuit = true;
+      try {
+        final go = await _askToStop(
+          tr('fl.storage.quit'),
+          title: tr('fl.quit.title'),
+          text: tr('fl.quit.text'),
+        );
+        if (!go) return AppExitResponse.cancel;
+      } finally {
+        _askingToQuit = false;
+      }
+    }
+    await _endAndSave();
+    return AppExitResponse.exit;
+  }
+
+  /// The app is left: what answers is stopped, and every chat is written with what it has.
+  Future<void> _endAndSave() async {
+    _stopAllChats();
+    await _chatActions.save();
+  }
+
+  bool _askingToQuit = false;
+
+  /// "Delete everything" is under way.
+  bool _erasing = false;
+
+  /// The system's Back: a screen up; from the chat, out of the app - asked while a chat is
+  /// answered, since leaving ends it.
+  Future<void> _back() async {
+    if (_erasing) return;
+    if (_stack.isNotEmpty) return _leave();
+    if (await _askToStop(tr('fl.storage.quit'), title: tr('fl.leave.title'))) {
+      await _endAndSave();
+      await SystemNavigator.pop();
+    }
   }
 
   void _embeddingModelChanged() {
@@ -2429,7 +2550,7 @@ class DemoAppState extends State<DemoApp> {
     // None of the server's models in use can answer (not chosen yet, or switched off): the agent
     // built on one of them before is not asked again.
     if (stage == null && _activeId == model.id && _chatWaitsOn != null) {
-      if (_controller?.value.isRunning ?? false) {
+      if ((_controller?.value.isRunning ?? false) || _chatsAnswering > 0) {
         _pending = true;
         return;
       }
@@ -2477,6 +2598,8 @@ class DemoAppState extends State<DemoApp> {
         autoStart: stage != null,
         createAgentWith: _deps.createAgentWith,
         pageContextOptions: _pageContext,
+        // A chat goes on answering while another is read.
+        backgroundRuns: const BackgroundRuns(),
       );
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
@@ -2530,13 +2653,26 @@ class DemoAppState extends State<DemoApp> {
     if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
       scheduleMicrotask(_apply);
     }
+    final answering = (c.value.isRunning ? 1 : 0) + c.value.chats.values.where(_goesOn).length;
     // A run ended. A chat saved, a file written: search by meaning makes the vectors of what
     // changed. (What was the run's own is taken up in `_runEnded`.)
-    if (_wasRunning && !c.value.isRunning) _searchIndex.kick();
-    _wasRunning = c.value.isRunning;
+    if (answering < _wasAnswering) _searchIndex.kick();
+    // The system's Back is the app's to answer while a chat is answered (`build`).
+    if ((answering > 0) != (_wasAnswering > 0)) setState(() {});
+    _wasAnswering = answering;
   }
 
-  void _update(Map<String, Object?> patch, {bool apply = true}) {
+  void _update(Map<String, Object?> patch, {bool apply = true, bool asked = false}) {
+    // Without saved chats no other chat can be opened: what goes on there, and what is typed
+    // there, is asked about first.
+    final others = _controller?.value.chats.values.any(_goesOn) ?? false;
+    if (patch['history'] == false &&
+        _settings.history &&
+        !asked &&
+        (others || _chatActions.hiddenDrafts)) {
+      unawaited(_updateAfterAsking(patch, apply: apply, stops: others));
+      return;
+    }
     // The index off turns search by meaning off too (the app's rule).
     if (patch['localSearch'] == false) patch = {...patch, 'semanticSearch': false};
     final lang = _settings.lang;
@@ -2544,6 +2680,26 @@ class DemoAppState extends State<DemoApp> {
     if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
     if (apply) _apply();
+  }
+
+  Future<void> _updateAfterAsking(
+    Map<String, Object?> patch, {
+    required bool apply,
+    required bool stops,
+  }) async {
+    final go = stops
+        ? await _askToStop(tr('device.continue'), text: tr('fl.stop.history'))
+        // Nothing answers elsewhere: only what is typed there goes.
+        : await _askToStop(
+            tr('device.continue'),
+            title: tr('fl.drop.title'),
+            text: tr('fl.drop.text'),
+          );
+    if (!go || !mounted) return;
+    // The list is still there: each chat left is told what its run has answered, and saves it.
+    // The one shown goes on.
+    _controller?.stopHiddenChats();
+    _update(patch, apply: apply, asked: true);
   }
 
   /// The old database could not be moved to the new store on this launch: the app runs on the old
@@ -2613,15 +2769,23 @@ class DemoAppState extends State<DemoApp> {
       installer: installer,
       records: _deps.storage.settings,
       currentVersion: _deps.appVersion ?? () async => (await PackageInfo.fromPlatform()).version,
-      busy: _wouldLoseSomething,
+      busy: _wouldInterrupt,
       quit: _quitForUpdate,
     );
   }
 
-  /// Whether quitting now would lose something: a run, a model half downloaded, anything typed or
-  /// attached and not sent.
+  /// Whether what the app does by itself - an update, a newer web build - has to wait: something
+  /// would be lost, or an answer is on the screen as it comes from a server.
+  bool _wouldInterrupt() => (_controller?.value.isRunning ?? false) || _wouldLoseSomething();
+
+  /// Whether the browser asks before the page goes: not after the person's own Reload.
+  bool _browserWouldAsk() => !(_webUpdate?.leaving ?? false) && _wouldLoseSomething();
+
+  /// Whether quitting now would lose something: a chat being answered on this device (any of
+  /// them; an agent on a server goes on without the app), a model half downloaded, anything typed
+  /// or attached and not sent (in any chat).
   bool _wouldLoseSomething() {
-    if (_controller?.value.isRunning ?? false) return true;
+    if (_chatsAnswering > 0) return true;
     if (_unsaved.any) return true;
     if (_deps.models?.device.loading ?? false) return true;
     for (final c in <DeviceFilesController?>[
@@ -2651,7 +2815,7 @@ class DemoAppState extends State<DemoApp> {
   /// Whether loading the web page again would lose something: what quitting would
   /// ([_wouldLoseSomething]), a dialog or a menu that is open, or anything typed in any field.
   bool _reloadWouldLose() {
-    if (_wouldLoseSomething()) return true;
+    if (_wouldInterrupt()) return true;
     if (_navigator.currentState?.canPop() ?? false) return true;
     // A field no form tells of ([_unsaved]): asked where it is, as the message box is.
     var typed = false;
@@ -2670,10 +2834,9 @@ class DemoAppState extends State<DemoApp> {
     return typed;
   }
 
-  /// The chat's saves go one behind another, so reading the chat waits for the last of them.
+  /// Every chat written, the ones answered unseen among them.
   Future<void> _chatSaved() async {
-    final chat = _controller?.value.sessionId ?? '';
-    if (chat.isNotEmpty) await _chats.get(chat);
+    await _chatActions.save();
   }
 
   /// Quits for an update: the chat saved, then the helper is told to go on, the storage is closed
@@ -2941,6 +3104,33 @@ class DemoAppState extends State<DemoApp> {
   @visibleForTesting
   void connectServer(String address) => _connectServer(address);
 
+  /// The person picks a server to answer: the agent on this device goes, and with it what it
+  /// answers and what is typed in the chats not shown - asked first. (Neither: all at once.)
+  Future<void> _useServer(String address) async {
+    final url = address.trim();
+    final stops = _chatsAnswering > 0;
+    final drops = _chatActions.hiddenDrafts;
+    if ((stops || drops) && serverOriginOf(url) != null) {
+      final go = await _askToStop(
+        tr('set.connect'),
+        title: stops ? null : tr('fl.drop.title'),
+        text: [if (stops) tr('fl.stop.text'), if (drops) tr('fl.drop.text')].join(' '),
+      );
+      if (!go || !mounted) return;
+    }
+    if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
+    if (url.isNotEmpty) _connectServer(url);
+  }
+
+  /// The server form's Connect: its screens close once the server is there.
+  Future<void> _serverPressed(String address) async {
+    // The person's own press: the address is theirs now, a link's too.
+    _link = null;
+    unawaited(_store.saveModel(_choice));
+    await _useServer(address);
+    if (mounted && _source != null) setState(() => _stack = []);
+  }
+
   void _connectServer(String address, {String? ask}) {
     // A store build never connects to an agent on a server (`distribution.dart`).
     if (!_deps.distribution.serverMode) return;
@@ -3008,8 +3198,12 @@ class DemoAppState extends State<DemoApp> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _screensKey.currentState?.push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              McpScreen(servers: _deps.mcp, tryAtStart: 'demo__$tryTool', callAtStart: call),
+          builder: (_) => McpScreen(
+            servers: _deps.mcp,
+            tryAtStart: 'demo__$tryTool',
+            callAtStart: call,
+            asks: (id) => _controller?.asksShownChat(id) ?? true,
+          ),
         ),
       ),
     );
@@ -3063,6 +3257,7 @@ class DemoAppState extends State<DemoApp> {
     }
     _deps.models?.device.removeListener(_changed);
     _lifecycle.dispose();
+    _stopAskingToLeave?.call();
     _updates?.removeListener(_drawMenu);
     _updates?.dispose();
     _webUpdate?.dispose();
@@ -3114,11 +3309,15 @@ class DemoAppState extends State<DemoApp> {
 
   Future<void> _menuPicked(String id) async {
     // A dialog waits for its answer: the menu does nothing under it.
-    if (!mounted || !_loaded || (_navigator.currentState?.canPop() ?? true)) return;
+    if (!mounted || !_loaded || _erasing || (_navigator.currentState?.canPop() ?? true)) return;
     switch (id) {
       case 'newChat':
         await _leave(all: true);
-        if (mounted && _stack.isEmpty) _chatActions.newChat();
+        if (mounted && _stack.isEmpty) {
+          // With no saved chats there is no way back to this one: its answer is stopped.
+          if (!_settings.history) _controller?.stop();
+          _chatActions.newChat();
+        }
       case 'stop':
         _controller?.stop();
       case 'settings':
@@ -3363,11 +3562,12 @@ class DemoAppState extends State<DemoApp> {
     final go = await confirmDialog(
       context,
       title: tr('common.delete'),
-      text: tr('srv.removeConfirm', {'server': server.name}),
+      text: _andStops(tr('srv.removeConfirm', {'server': server.name})),
       confirm: tr('common.delete'),
       danger: true,
     );
     if (!go || !mounted) return;
+    _stopAllChats();
     try {
       await deleteServerSecrets(_keys, server);
     } catch (e) {
@@ -3417,8 +3617,7 @@ class DemoAppState extends State<DemoApp> {
   void _useProvider(DemoProvider p) {
     if (p.modelsIn(_options).any((m) => m.id == _choice.id)) return;
     if (p.kind == ProviderKind.backend) {
-      _selectModel(serverModelOptionId);
-      if (_choice.backend.trim().isNotEmpty) _connectServer(_choice.backend);
+      unawaited(_useServer(_choice.backend));
       return;
     }
     _selectModel(p.modelId);
@@ -3464,11 +3663,13 @@ class DemoAppState extends State<DemoApp> {
     final go = await confirmDialog(
       context,
       title: tr('set.remove'),
-      text: tr(gateway ? 'set.removeConfirm' : 'fl.removeKeyText', {'provider': p.name}),
+      text: _andStops(tr(gateway ? 'set.removeConfirm' : 'fl.removeKeyText', {'provider': p.name})),
       confirm: tr('set.remove'),
       danger: true,
     );
     if (!go || !mounted) return;
+    // A run keeps the agent it started with: none of them goes on with what is being removed.
+    _stopAllChats();
     if (gateway) return _removeGateway();
     if (p.kind == ProviderKind.backend) _disconnectServer();
     final ref = p.credentialRef;
@@ -3506,13 +3707,13 @@ class DemoAppState extends State<DemoApp> {
   /// The stored data goes FIRST, the keys and the MCP servers after it: what can fail halfway is
   /// the data (files that will not go), and a failure then leaves the keys where they are, the
   /// page as it was, and a question - not a page that looks emptied over data that is not. The
-  /// agent is let go before anything is removed: a run that was going cannot save its chat again
-  /// into what was just emptied.
+  /// chats' saves are stopped, every run is over and the agent is let go before anything is
+  /// removed: a run that was going cannot save its chat again into what was just emptied.
   Future<void> _deleteEverything(BuildContext context) async {
     final go = await confirmDialog(
       context,
       title: tr('set.deleteAll'),
-      text: tr('fl.deleteAllText'),
+      text: _andStops(tr('fl.deleteAllText')),
       confirm: tr('set.deleteAllGo'),
       danger: true,
       first: _deps.saveBackup == null
@@ -3523,6 +3724,20 @@ class DemoAppState extends State<DemoApp> {
             ),
     );
     if (!go || !mounted) return;
+    // No second press and no message from here on: a tool that does not end is waited for.
+    setState(() => _erasing = true);
+    try {
+      await _erase(context);
+    } finally {
+      if (mounted) setState(() => _erasing = false);
+    }
+  }
+
+  Future<void> _erase(BuildContext context) async {
+    // No chat is written from here on, and every run is over before anything is removed.
+    _chatActions.freeze();
+    await _stopChats();
+    if (!mounted) return;
     _disconnectServer();
     // A frame, so that what the agent held up (the chat and its binding) is let go too.
     await WidgetsBinding.instance.endOfFrame;
@@ -3723,15 +3938,22 @@ class DemoAppState extends State<DemoApp> {
       theme: ThemeData(colorScheme: colors, brightness: chat.brightness),
       // The system's Back (the Android gesture) goes one level up, as the Back button does.
       home: PopScope(
-        canPop: _stack.isEmpty,
+        canPop: _stack.isEmpty && _chatsAnswering == 0,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(_leave());
+          if (!didPop) unawaited(_back());
         },
         child: Scaffold(
           backgroundColor: look.bg,
           body: !_loaded
               ? Center(child: CircularProgressIndicator(color: look.accent))
-              : Builder(builder: (context) => _screens(context, tokens)),
+              // Nothing is pressed or typed while everything is deleted.
+              : AbsorbPointer(
+                  absorbing: _erasing,
+                  child: ExcludeFocus(
+                    excluding: _erasing,
+                    child: Builder(builder: (context) => _screens(context, tokens)),
+                  ),
+                ),
         ),
       ),
     );
@@ -3890,14 +4112,7 @@ class DemoAppState extends State<DemoApp> {
             deviceModels: _deps.models,
             onDeviceStart: _apply,
             serverConnected: _controller is RemoteAgentController,
-            onConnectServer: (address) {
-              // The person's own press: the address is theirs now, a link's too.
-              _link = null;
-              unawaited(_store.saveModel(_choice));
-              if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
-              _connectServer(address);
-              if (_source != null) setState(() => _stack = []);
-            },
+            onConnectServer: (address) => unawaited(_serverPressed(address)),
             onDisconnectServer: _disconnectServer,
             onOpenLink: _openLink,
             problem: _problem,
@@ -5176,7 +5391,7 @@ class DemoAppState extends State<DemoApp> {
         emptyState: ValueListenableBuilder<AgentSnapshot>(
           valueListenable: c,
           builder: (context, v, _) => ChatEmptyState(
-            enabled: v.isReady && !v.isRunning,
+            enabled: v.isReady && !v.isRunning && c.runRefusal() == null,
             onPick: (words) => unawaited(c.run(words)),
           ),
         ),

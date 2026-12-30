@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Ecrã inteiro",
   "fl.menu.contact": "Contacte-nos",
   "fl.menu.quit": "Sair do {name}",
-  "fl.menu.backup": "Cópia de segurança e restauro"
+  "fl.menu.backup": "Cópia de segurança e restauro",
+  "fl.stop.title": "Parar as respostas?",
+  "fl.stop.text": "O assistente ainda está a responder nas suas conversas. Se continuar, ele para.",
+  "fl.stop.history": "Sem conversas guardadas, as outras conversas não podem ser abertas: as respostas param e o que nelas escreveu perde-se.",
+  "fl.stop.also": "As respostas que estão a ser escritas param.",
+  "fl.quit.title": "Sair agora?",
+  "fl.quit.text": "As respostas e as transferências param, e o que escreveu e não enviou perde-se.",
+  "fl.leave.title": "Sair da aplicação?",
+  "fl.drop.title": "Descartar o que escreveu?",
+  "fl.drop.text": "O que escreveu noutras conversas perde-se."
 }

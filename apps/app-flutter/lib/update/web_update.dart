@@ -117,9 +117,14 @@ class WebUpdate extends ChangeNotifier {
     }
   }
 
+  /// The page is being loaded again on the person's press: nothing more is asked about.
+  bool get leaving => _leaving;
+  bool _leaving = false;
+
   /// The person's press.
   Future<void> reload() async {
     await _settle();
+    _leaving = true;
     build.reload();
   }
 

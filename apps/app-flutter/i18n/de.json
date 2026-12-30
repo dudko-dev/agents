@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Vollbild",
   "fl.menu.contact": "Kontakt",
   "fl.menu.quit": "{name} beenden",
-  "fl.menu.backup": "Sichern und wiederherstellen"
+  "fl.menu.backup": "Sichern und wiederherstellen",
+  "fl.stop.title": "Antworten stoppen?",
+  "fl.stop.text": "Der Assistent antwortet noch in Ihren Chats. Wenn Sie fortfahren, hört er auf.",
+  "fl.stop.history": "Ohne gespeicherte Chats lassen sich andere Chats nicht öffnen: deren Antworten enden, und das dort Getippte wird verworfen.",
+  "fl.stop.also": "Die Antworten, die gerade entstehen, enden.",
+  "fl.quit.title": "Jetzt beenden?",
+  "fl.quit.text": "Antworten und Downloads enden, und Getipptes, das nicht gesendet ist, geht verloren.",
+  "fl.leave.title": "App verlassen?",
+  "fl.drop.title": "Getipptes verwerfen?",
+  "fl.drop.text": "Was in anderen Chats getippt ist, geht verloren."
 }

@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Schermo intero",
   "fl.menu.contact": "Contattaci",
   "fl.menu.quit": "Esci da {name}",
-  "fl.menu.backup": "Backup e ripristino"
+  "fl.menu.backup": "Backup e ripristino",
+  "fl.stop.title": "Fermare le risposte?",
+  "fl.stop.text": "L’assistente sta ancora rispondendo nelle tue chat. Se continui, si ferma.",
+  "fl.stop.history": "Senza chat salvate le altre chat non si possono aprire: le loro risposte si fermano e ciò che vi è scritto si perde.",
+  "fl.stop.also": "Le risposte in corso di scrittura si fermano.",
+  "fl.quit.title": "Uscire adesso?",
+  "fl.quit.text": "Le risposte e i download si fermano, e ciò che hai scritto e non inviato va perso.",
+  "fl.leave.title": "Uscire dall’app?",
+  "fl.drop.title": "Eliminare ciò che è scritto?",
+  "fl.drop.text": "Ciò che è scritto nelle altre chat va perso."
 }

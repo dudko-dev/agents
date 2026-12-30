@@ -303,5 +303,14 @@
   "fl.menu.fullScreen": "Pełny ekran",
   "fl.menu.contact": "Kontakt",
   "fl.menu.quit": "Zakończ {name}",
-  "fl.menu.backup": "Kopia zapasowa i przywracanie"
+  "fl.menu.backup": "Kopia zapasowa i przywracanie",
+  "fl.stop.title": "Zatrzymać odpowiedzi?",
+  "fl.stop.text": "Asystent nadal odpowiada w Twoich czatach. Jeśli przejdziesz dalej, przestanie.",
+  "fl.stop.history": "Bez zapisywanych czatów nie można otworzyć innych czatów: ich odpowiedzi się zatrzymają, a wpisany w nich tekst przepadnie.",
+  "fl.stop.also": "Pisane odpowiedzi się zatrzymają.",
+  "fl.quit.title": "Zakończyć teraz?",
+  "fl.quit.text": "Odpowiedzi i pobieranie zatrzymają się, a wpisany i niewysłany tekst przepadnie.",
+  "fl.leave.title": "Opuścić aplikację?",
+  "fl.drop.title": "Odrzucić wpisany tekst?",
+  "fl.drop.text": "Tekst wpisany w innych czatach przepadnie."
 }
