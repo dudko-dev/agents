@@ -221,7 +221,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`) - or any `ChatRecordStore` of your own (the interface is exported too). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
 | `composer` | `false` hides the message box; an object gives its options: `commands`, `builtinCommands`, `onNewChat` and `newChatDisabled` (what `/new` does in a page that keeps chats of its own: with `history` the element's own New chat already), `skillCommands`, `showCommands` (the "/" button; it also goes when there are no commands), `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `textOnly`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
-| `options` | The other `<AgentChat>` props that are data: `show*` switches (`showChatSearch` and `showFileSearch`: the search fields of the chats and Files panels, on by default, each off on its own; `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal` for several chats), `confirmDeleteAnswering`, `chatSearch`, `fileSearch` (a search of your own), `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `showFilesMenu`, `showFilesNote`, `fileFolders`, `openFolders`, `onOpenFoldersChange`, `resizableHistory`, `resizableFiles`, `historyWidth`, `filesWidth`, `onHistoryWidthChange`, `onFilesWidthChange` (keep the widths a person drags the panels to), `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
+| `options` | The other `<AgentChat>` props that are data: `show*` switches (`showChatSearch` and `showFileSearch`: the search fields of the chats and Files panels, on by default, each off on its own; `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal` for several chats), `confirmDeleteAnswering`, `chatSearch`, `fileSearch` (a search of your own), `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `showFilesPanel` (the Files panel and its button; off, the answers still read `files` for their pictures and file chips), `showFilesMenu`, `showFilesNote`, `fileFolders`, `openFolders`, `onOpenFoldersChange`, `resizableHistory`, `resizableFiles`, `historyWidth`, `filesWidth`, `onHistoryWidthChange`, `onFilesWidthChange` (keep the widths a person drags the panels to), `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember`, `showChatNotHere` (the words for a `chat` that is not saved here), `hostSettings` with `showHostChanges` ([the assistant changes your app](#the-assistant-changes-your-app)) (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
 | `renderToolCard` | `(call, message) => Node \| string \| null`: a tool call as a card in the answer (a NEW node each call; a string is drawn as text, never as HTML; `null` for the calls you do not draw) |
 
 Read-only: `agent` (the core's `Agent`, once built), `status` (`'idle'` \| `'initializing'` \|
@@ -302,6 +302,21 @@ tool cards, Markdown on or off. **What is not:** the React package's render prop
 `renderContent`, `renderApproval`, …), `components` and `slots` - they take React nodes, which a
 page without React cannot give. For a chat drawn your own way, use `@dudko.dev/agent-web-react` (or
 build on `@dudko.dev/agent-web-ui`).
+
+## The assistant changes your app
+
+Give the agent the tools of the core's `createHostSettings` and give the chat the same object: each
+change the assistant makes is then a line under the answer, with what changed and "Undo". Every
+change is asked on a consent card first. What you may declare, and what you must not, is in the
+[React package's guide](../agent-web-react/docs/chat.md#the-assistant-changes-your-app-with-consent-every-time).
+
+```js
+import { createHostSettings } from '@dudko.dev/agent-web/host-settings'
+
+const appSettings = createHostSettings(declaration)
+el.config = { model, tools: { ...appSettings.tools } }
+el.options = { hostSettings: appSettings } // showHostChanges: false hides the lines
+```
 
 ## Events
 
