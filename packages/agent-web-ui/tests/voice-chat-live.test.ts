@@ -28,6 +28,7 @@ const liveChat = async (c: Chat, over: Over = {}, instructions?: string) => {
     },
     now: clock.now,
     setTimer: clock.setTimer,
+    tasks: false,
     ...over,
   })
   await voice.start()

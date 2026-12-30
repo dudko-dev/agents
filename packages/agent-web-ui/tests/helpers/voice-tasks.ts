@@ -1,0 +1,219 @@
+// A chat whose tasks do what their first line says, each tool call held or let go by name, and a
+// Gemini Live conversation over it with the background tasks on, as they are by default.
+import { defineTool, MemoryStore, type BrowserAgentConfig } from '@dudko.dev/agent-web'
+import { createAgentController } from '../../dist/controller.js'
+import { createVoiceChat, type VoiceChatOptions } from '../../dist/voice-session.js'
+import { fakeLive } from './gemini-live.ts'
+import { scriptedModel, stageOf, type CallInfo, type Reply } from './scripted-model.ts'
+import { fakeClock, settled } from './voice.ts'
+import { turn, until } from './voice-chat.ts'
+
+const anyObject = {
+  [Symbol.for('vercel.ai.schema')]: true,
+  jsonSchema: { type: 'object', properties: { text: { type: 'string' } } },
+  validate: async (value: unknown) => ({ success: true, value }),
+}
+
+/** The first line of what a run was asked. */
+export const goalLine = (info: CallInfo) => /GOAL:\s*([^\n]*)/i.exec(info.user)?.[1] ?? info.user
+/** A call of the chain's fast model, not of a task. */
+export const isTalk = (info: CallInfo) => info.system.includes('You talk with the person')
+
+let uid = 0
+
+/**
+ * "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
+ * the person; "fail" fails.
+ */
+export const taskChat = async (
+  talk: (info: CallInfo) => Reply = () => ({ text: 'Fine.' }),
+  over: Partial<BrowserAgentConfig> = {},
+) => {
+  const ran: string[] = []
+  const gates = new Map<string, { wait: Promise<void>; open: () => void }>()
+  const tool = (name: string, readOnly = false) =>
+    defineTool({
+      description: `The tool ${name}.`,
+      inputSchema: anyObject as never,
+      readOnly,
+      execute: async (input: { text?: string }) => {
+        ran.push(`${name} ${input.text}`)
+        await gates.get(input.text ?? '')?.wait
+        return 'ok'
+      },
+    })
+  const { model, calls } = scriptedModel((info): Reply => {
+    if (isTalk(info)) return talk(info)
+    const goal = goalLine(info)
+    switch (stageOf(info)) {
+      case 'planner':
+        if (/\bfail\b/.test(goal)) throw new Error('the model broke')
+        return { text: JSON.stringify({ thought: 'Do it.', steps: [{ description: goal }] }) }
+      case 'executor': {
+        if (info.results.length) return { text: 'Step done.' }
+        const [, verb, text] = /\b(write|mail|look)\s+(\w+)/.exec(goal) ?? []
+        if (verb) {
+          const name = { write: 'fs_write', mail: 'mail__send', look: 'look' }[verb]!
+          return { toolCalls: [{ name, args: { text } }] }
+        }
+        if (/\bchoose\b/.test(goal))
+          return {
+            toolCalls: [
+              {
+                name: 'ask_user',
+                args: {
+                  question: 'Which city?',
+                  options: [{ label: 'Paris' }, { label: 'London' }],
+                  allowOther: false,
+                },
+              },
+            ],
+          }
+        return { text: 'Step done.' }
+      }
+      case 'replanner':
+        return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
+      default:
+        return { text: `All about ${goal}.` }
+    }
+  })
+  const memory = new MemoryStore()
+  const sessionId = `tasks-${process.pid}-${(uid += 1)}`
+  const chat = createAgentController({
+    model,
+    toolMode: 'native',
+    tools: {
+      fs_write: tool('fs_write'),
+      mail__send: tool('mail__send'),
+      look: tool('look', true),
+    },
+    memory,
+    sessionId,
+    ...over,
+  })
+  await until(() => chat.getSnapshot().isReady, 'the agent')
+  return {
+    chat,
+    ran,
+    calls,
+    memory,
+    sessionId,
+    said: () => chat.getSnapshot().messages.map((m) => `${m.role}: ${m.content}`),
+    remembered: async (of = sessionId) =>
+      (await memory.load(of)).map((m) => `${m.role}: ${m.content as string}`),
+    /** The calls of the tools with this text wait until it is let go. */
+    hold(text: string) {
+      let open = () => {}
+      const wait = new Promise<void>((resolve) => (open = resolve))
+      gates.set(text, { wait, open })
+    },
+    release: (text: string) => gates.get(text)?.open(),
+    /** What the tasks were asked, in the order they were planned. */
+    goals: () =>
+      calls.filter((c) => !isTalk(c) && stageOf(c) === 'planner').map((c) => c.user as string),
+  }
+}
+export type TaskChat = Awaited<ReturnType<typeof taskChat>>
+
+/** A Gemini Live conversation over `c`. */
+export const liveTasks = async (
+  c: TaskChat,
+  over: Omit<Partial<VoiceChatOptions>, 'chat' | 'transport'> = {},
+) => {
+  const clock = fakeClock()
+  const live = fakeLive(clock)
+  const synthesized: string[] = []
+  const voice = createVoiceChat({
+    chat: c.chat,
+    transport: {
+      kind: 'gemini-live',
+      credentials: async () => ({ apiKey: 'the-key' }),
+      lang: 'en-US',
+      WebSocket: live.WebSocket,
+      createAudio: live.createAudio,
+      synthesize: async (text) => {
+        synthesized.push(text)
+        return new Blob([text.slice(0, 20)])
+      },
+    },
+    now: clock.now,
+    setTimer: clock.setTimer,
+    approvals: {
+      read: async ({ reply }) =>
+        /\byes\b/i.test(reply) ? 'allow' : /\bno\b/i.test(reply) ? 'deny' : 'unclear',
+    },
+    ...over,
+  })
+  let sockets = 0
+  const socket = () => live.sockets.at(-1)!
+  const flush = async (ms = 0) => {
+    // The microphone hears the quiet too: the server dates speech by the sound it was sent.
+    await live.hear(ms)
+    for (let i = 0; i < 8; i++) await turn()
+    await settled()
+  }
+  const h = {
+    voice,
+    clock,
+    live,
+    /** What the app itself said aloud. */
+    synthesized,
+    socket,
+    flush,
+    async start() {
+      await voice.start()
+      socket().say({
+        sessionResumptionUpdate: { newHandle: `h${(sockets += 1)}`, resumable: true },
+      })
+      await live.hear(1000)
+    },
+    /** The person begins to speak. */
+    async begins() {
+      socket().start(socket().audioMs)
+      await live.hear(400)
+    },
+    async ends(text: string) {
+      socket().end(text)
+      await flush(400)
+    },
+    async says(text: string) {
+      await h.begins()
+      await h.ends(text)
+    },
+    /** The model calls a function; its result. */
+    async call(id: string, name: string, args: object = {}): Promise<any> {
+      socket().call(id, name, args)
+      socket().done()
+      await flush()
+      const result = () =>
+        live.sockets
+          .flatMap((s) => s.messages)
+          .flatMap((m) => m.toolResponse?.functionResponses ?? [])
+          .find((r: any) => r.id === id)
+      await h.until(() => result() !== undefined, `the result of ${name}`)
+      return result().response
+    },
+    /** The model answers aloud, heard to the end; its words are over. */
+    async answers(text: string) {
+      socket().speak(text, 300)
+      socket().done()
+      await flush(3000)
+    },
+    /** A question for approval was read out, and what is said now is a reply. */
+    async asked(what: string) {
+      await h.until(() => !!voice.getSnapshot().session.approval?.waiting, what)
+      await h.quiet(1500)
+    },
+    task: (title: string) => voice.getSnapshot().tasks.find((t) => t.title === title),
+    /** Quiet for `ms`, a little at a time. */
+    async quiet(ms: number) {
+      for (let t = 0; t < ms; t += 200) await flush(200)
+    },
+    async until(check: () => boolean, what: string) {
+      for (let i = 0; i < 300 && !check(); i++) await flush(50)
+      if (!check()) throw new Error(`timed out waiting for ${what}`)
+    },
+  }
+  await h.start()
+  return h
+}

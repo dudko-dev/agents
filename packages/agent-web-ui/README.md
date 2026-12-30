@@ -735,8 +735,9 @@ button.onclick = () => voice.start() // from the tap
 
 The snapshot: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0 to 1, for a
 wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `waiting` with
-`waitMs`, or `asking`), `closed` (why: a session's reason, `left` or `replaced`). The methods:
-`start`, `stop`, `interrupt`, `setAutopilot`, `dispose`.
+`waitMs`, or `asking`; `taskId` when a background task asks), `tasks` (the background tasks),
+`closed` (why: a session's reason, `left` or `replaced`). The methods: `start`, `stop`,
+`interrupt`, `setAutopilot`, `stopTask`, `dispose`.
 
 | Option | Default | What |
 | --- | --- | --- |
@@ -745,9 +746,12 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
 | `announceMs` | 4000 | the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
+| `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
 | `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
+
+Without background tasks (`tasks: false`, or an agent on a server):
 
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
@@ -757,6 +761,9 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   person has spoken since) and `autopilot_off`. A result says what was done or that it still runs,
   and the model is told to add nothing. What the model answers by itself is added to the chat, and
   to memory marked as said with no tool.
+
+With them and without:
+
 - **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
   `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
   workspace keeps no previous version of a file, so a host that wants writes announced gives its
@@ -773,6 +780,66 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   asks: the conversation only answers the requests the server raises, and cannot make it ask.
 - **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared,
   or another conversation of the page. A run under way goes on in the chat.
+
+### Several tasks at once, by voice
+
+With an agent in the page, each request becomes a background task (the core's `createTaskBoard` and
+`createTaskDispatcher`), so the person can ask for several things, ask how each is going, correct
+one and stop another. The conversation tells by itself of a task that finished, failed or asks
+something: once, never over the person, several ends in one message.
+
+It is on by default. There is one run at a time with `tasks: false`, with
+`createRemoteAgentController`, with a core that has no board, while the agent is not ready when the
+conversation starts, and with the chain on a model that runs on the device and no `tasks.fast`.
+
+| `tasks` | Default | What |
+| --- | --- | --- |
+| `board` | one of its own | your own board, over this chat's agent |
+| `name` | - | what people call the agent |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
+| `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |
+
+```ts
+voice.getSnapshot().tasks
+// [{ id, title, state, createdAt, startedAt?, finishedAt?, waiting, approvals, progress, trouble, sessionId? }]
+```
+
+`state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `failed` or
+`stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
+`chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
+
+- **The agent is a participant**, not an executor of all it hears. It acts and answers when it is
+  spoken to: by `name`, by a request plainly for it, or in an exchange that goes on. The model
+  judges that. Words it says were not for it (its function `not_for_me`) get no answer, are not
+  written into the chat and reach no task. "Stop" needs no name, and any speech, for the agent or
+  not, stops an announced change.
+- **What a task is asked** are the person's own words. The model that talks picks which part of
+  them is for which task; a text the person did not say is replaced by the utterance it resembles,
+  or the newest, and nothing new said starts nothing. A task given a part also gets the whole
+  utterance, and the exchange it belongs to (up to a minute of silence) as data. The task's title
+  is the model's: for the screen and the voice only.
+- **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
+  the autopilot above decide. Requests of several tasks are read out one at a time, each with its
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes
+  that cannot be undone are announced one after another, each with a wait of its own; when somebody
+  speaks in one, what the other tasks already wanted to do is asked too. A looser `approvalMode`
+  chosen for the chat does not loosen a task.
+- **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
+  screen. A question of an MCP server is answered on the screen only.
+- **Stopping** needs words of the person said since the last thing done. The same function stops a
+  run the person started by typing.
+- **In the chat** a task that is over leaves one message in the chat it came from, with its answer,
+  and a line for the agent about what it did: the next run knows of it.
+- **When the conversation ends** tasks go on, and a message names them. Nothing is approved
+  without the person then: a change waits as the chat's card, also in another chat, and is refused
+  after the core's approval timeout. A task whose chat is cleared or deleted is stopped, and
+  nothing of it is kept. `chat.dispose()` stops every task; `voice.dispose()` those of its own
+  board (yours goes on).
+- **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
+  connections and the provider's rate limits. Each has its own conversation memory. The tokens of
+  tasks and of the `fast` model are not in the chat's `totalUsage`: `tasks.limits` bounds the
+  tasks'. The chat's `onEvent` does not hear a task: use `tasks.runOptions`.
 
 ### The speech detector
 

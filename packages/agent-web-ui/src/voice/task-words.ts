@@ -1,0 +1,75 @@
+/** What a voice conversation says of its background tasks, and what the transcript keeps of them. */
+
+export interface VoiceTaskNews {
+  title: string
+  state: 'done' | 'failed'
+  /** The beginning of its answer, in plain words; '' when it has none, or failed. */
+  answer: string
+  /** Not everything in it worked, though it finished. */
+  trouble: boolean
+}
+
+export interface VoiceTaskWords {
+  /** One or several tasks are over; never empty. */
+  tasksOver: (tasks: readonly VoiceTaskNews[]) => string
+  /** These tasks wait for something only the screen can answer. */
+  tasksOnScreen: (titles: readonly string[]) => string
+  /** The action of a request for approval (`describe`), said with the task that asks. */
+  actionOfTask: (action: string, title: string) => string
+  /** A task's own question. */
+  questionOfTask: (question: string, title: string) => string
+  /** The message that a task which is over leaves in the chat; `text`: its answer or its error. */
+  taskMessage: (task: {
+    title: string
+    state: 'done' | 'failed' | 'stopped'
+    text: string
+    trouble: boolean
+  }) => string
+  /** The message left in the chat when the conversation ends while these tasks go on. */
+  tasksGoOn: (titles: readonly string[]) => string
+}
+
+const quoted = (titles: readonly string[]) => titles.map((t) => `"${t}"`).join(', ')
+
+export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
+  tasksOver: (tasks) => {
+    if (tasks.length === 1) {
+      const [{ title, state, answer, trouble }] = tasks
+      if (state === 'failed') return `The task "${title}" failed. The details are in the chat.`
+      const how = trouble ? 'has finished, but not everything in it worked' : 'is finished'
+      return `The task "${title}" ${how}.${answer ? ` ${answer}` : ''}`
+    }
+    const of = (some: readonly VoiceTaskNews[], end: string) =>
+      some.length ? [`${end}: ${quoted(some.map((t) => t.title))}.`] : []
+    return [
+      ...of(
+        tasks.filter((t) => t.state === 'done' && !t.trouble),
+        'Finished',
+      ),
+      ...of(
+        tasks.filter((t) => t.state === 'done' && t.trouble),
+        'Finished, but not everything worked',
+      ),
+      ...of(
+        tasks.filter((t) => t.state === 'failed'),
+        'Failed',
+      ),
+    ].join(' ')
+  },
+  tasksOnScreen: (titles) => `Please answer on the screen, for: ${quoted(titles)}.`,
+  actionOfTask: (action, title) => `${action}, for the task "${title}"`,
+  questionOfTask: (question, title) => `The task "${title}" asks: ${question}`,
+  taskMessage: ({ title, state, text, trouble }) => {
+    const how =
+      state === 'done'
+        ? trouble
+          ? 'finished, but not everything in it worked'
+          : 'finished'
+        : state === 'failed'
+          ? 'failed'
+          : 'stopped'
+    return `Background task "${title}": ${how}.${text ? `\n\n${text}` : ''}`
+  },
+  tasksGoOn: (titles) =>
+    `Still working in the background: ${quoted(titles)}. A change that needs your approval waits for it on the screen.`,
+}

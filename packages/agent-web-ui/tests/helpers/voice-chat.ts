@@ -242,6 +242,8 @@ export const chained = (chat: VoiceChatOptions['chat'], { call, ...over }: Over 
       read: async ({ reply }) =>
         /\byes\b/i.test(reply) ? 'allow' : /\bno\b/i.test(reply) ? 'deny' : 'unclear',
     },
+    // One run at a time; the tests of the background tasks ask for them.
+    tasks: false,
     ...over,
   })
   const feed = async (speech: boolean, ms: number) => {

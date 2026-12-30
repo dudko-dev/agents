@@ -286,6 +286,18 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
+- `src/voice/tasks.ts` (`createVoiceTasks`) — the background tasks of `createVoiceChat` over the core's
+  board and dispatcher; `task-talk.ts` the chain's small agent that calls them; `own-words.ts` whose
+  words a task gets; `task-words.ts` what is said. The core is reached only through
+  `controller.taskHost` (this entry imports nothing; the remote controller has no `taskHost`, so it
+  has one run). `taskHost.hold` puts a task's request beside the chat's: no end, Stop or switch of
+  the chat's run answers it. A security boundary: the agent gets the person's words and never the
+  model's; `task_stop` needs words of theirs; every task runs with `ask-writes` or the chat's
+  stricter mode, and a looser one chosen for the chat never reaches it; words that were not said
+  to the agent (`not_for_me`) are dropped, their turn silenced; speech in one announcement turns
+  every waiting change into a question; a question is answered only by words said after it was read. `guard:` tests in
+  `tests/voice-own-words.test.ts`, `tests/voice-chat-tasks.test.ts`, `tests/controller-tasks.test.ts`,
+  a mutation check each.
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
   bounds (`clampFrameHeight`).
 - `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).

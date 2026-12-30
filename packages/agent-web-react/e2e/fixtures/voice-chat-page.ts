@@ -73,7 +73,27 @@ const ran: string[] = []
 const spoken: string[] = []
 const recorded: number[] = []
 
+/** With background tasks a fast model talks: it starts two, then tells of them. */
+const talk = (info: CallInfo): Reply => {
+  if (/GOAL: how is it going/.test(info.user))
+    return info.toolResults > 0
+      ? { text: 'Both are still going.' }
+      : { toolCalls: [{ name: 'task_status', args: {} }] }
+  if (info.toolResults > 0) return { text: 'I have started both.' }
+  return {
+    toolCalls: [
+      { name: 'task_start', args: { title: 'Notes', instructions: 'write the notes' } },
+      { name: 'task_start', args: { title: 'Prices', instructions: 'look up the prices' } },
+    ],
+  }
+}
+
+/** With background tasks a write takes until the page lets it go. */
+let slow: Promise<void> | undefined
+let letGo = () => {}
+
 const route = (info: CallInfo): Reply => {
+  if (info.system.includes('task_start')) return talk(info)
   switch (stageOf(info)) {
     case 'planner':
       return {
@@ -95,7 +115,8 @@ let chat: ReturnType<typeof createAgentController> | undefined
 let voice: ReturnType<typeof createVoiceChat> | undefined
 const levels: number[] = []
 
-const startChat = async (): Promise<void> => {
+const startChat = async (heard?: string[]): Promise<void> => {
+  if (heard) slow = new Promise((resolve) => (letGo = resolve))
   chat = createAgentController({
     model: scriptedModel(route).model,
     memory: new MemoryStore(),
@@ -109,6 +130,7 @@ const startChat = async (): Promise<void> => {
         } as never,
         execute: async () => {
           ran.push('fs_write')
+          await slow
           return 'ok'
         },
       }),
@@ -126,6 +148,8 @@ const startChat = async (): Promise<void> => {
   let utterances = 0
   voice = createVoiceChat({
     chat,
+    // One run at a time, but in the test of the background tasks.
+    ...(heard ? {} : { tasks: false as const }),
     transport: {
       kind: 'chain',
       inputs: { detector: microphone, record: microphone.record },
@@ -135,7 +159,7 @@ const startChat = async (): Promise<void> => {
         await context.close()
         recorded.push(decoded.duration)
         // The file the fake microphone plays starts over: it is said once.
-        return utterances++ === 0 ? 'write the notes' : ''
+        return (heard ?? ['write the notes'])[utterances++] ?? ''
       },
       synthesize: async (text) => {
         spoken.push(text)
@@ -176,6 +200,8 @@ const page = {
   },
   startChat,
   stopChat: () => voice?.stop(),
+  letGo: () => letGo(),
+  tasks: () => voice?.getSnapshot().tasks.map((t) => `${t.title}: ${t.state}`) ?? [],
   chat: () => ({
     microphone: voice?.getSnapshot().session.microphone,
     messages: chat?.getSnapshot().messages.map((m) => `${m.role}: ${m.content}`) ?? [],

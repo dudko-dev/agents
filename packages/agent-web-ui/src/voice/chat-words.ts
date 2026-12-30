@@ -4,8 +4,9 @@
  */
 
 import type { ApprovalView } from '../types.js'
+import { DEFAULT_VOICE_TASK_WORDS, type VoiceTaskWords } from './task-words.js'
 
-export interface VoiceChatWords {
+export interface VoiceChatWords extends VoiceTaskWords {
   /** Said before the conversation closes for silence; '' says nothing. */
   silence: string
   /** Said before it closes at its longest. */
@@ -87,6 +88,7 @@ const describe = (call: ApprovalView): string => {
 }
 
 export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
+  ...DEFAULT_VOICE_TASK_WORDS,
   silence: 'It has been quiet for a while, so I will stop listening.',
   maxDuration: 'We have reached the time limit, so I will stop listening.',
   stopped: 'Stopped.',

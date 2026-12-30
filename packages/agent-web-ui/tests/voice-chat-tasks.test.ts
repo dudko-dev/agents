@@ -1,0 +1,1008 @@
+// Background tasks in a voice conversation, on by default: several at once over one real core with a
+// scripted model, by Gemini Live (a scripted server) and by the chain.
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { geminiFunctionsOf } from '../dist/voice-session.js'
+import * as core from '@dudko.dev/agent-web'
+import { chained, fakeChat, turn, until } from './helpers/voice-chat.ts'
+import { goalLine, liveTasks, taskChat, type TaskChat } from './helpers/voice-tasks.ts'
+
+const end = (c: TaskChat, h: { voice: { dispose: () => void } }) => {
+  h.voice.dispose()
+  c.chat.dispose()
+}
+const states = (h: { voice: { getSnapshot: () => any } }) =>
+  h.voice.getSnapshot().tasks.map((t: any) => `${t.title}: ${t.state}`)
+
+test('by default the live model gets the task functions, in Google’s spelling', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  const { setup } = h.socket()
+  const functions = setup.tools[0].functionDeclarations as any[]
+  assert.deepEqual(
+    functions.map((f) => f.name),
+    [
+      'task_start',
+      'task_status',
+      'task_steer',
+      'task_stop',
+      'task_result',
+      'answer_question',
+      'autopilot_off',
+      'not_for_me',
+    ],
+  )
+  assert.deepEqual(functions[0].parameters.type, 'OBJECT')
+  assert.deepEqual(functions[0].parameters.required, ['title', 'instructions'])
+  assert.equal(functions[0].parameters.properties.title.type, 'STRING')
+  assert.equal(functions[3].parameters.properties.all.type, 'BOOLEAN')
+  assert.equal(functions[5].parameters, undefined, 'an object without a property is refused')
+  assert.equal(JSON.stringify(functions).includes('maxLength'), false)
+  assert.ok(functions.every((f) => f.behavior === 'NON_BLOCKING'))
+  assert.match(setup.systemInstruction.parts[0].text, /OWN words/)
+  end(c, h)
+})
+
+test('the schema of every tool the core declares is one Google takes', () => {
+  const agent = { run: async () => ({}) as never, listTools: () => [] }
+  const board = core.createTaskBoard({ agent })
+  const { tools } = core.createTaskDispatcher({ board, tools: () => [] })
+  const known = new Set(['type', 'description', 'properties', 'required', 'items', 'enum'])
+  const check = (schema: any) => {
+    assert.match(schema.type, /^(OBJECT|STRING|BOOLEAN|NUMBER|INTEGER|ARRAY)$/)
+    for (const key of Object.keys(schema)) assert.ok(known.has(key), key)
+    Object.values(schema.properties ?? {}).forEach(check)
+  }
+  for (const f of geminiFunctionsOf(tools)) check(f.parameters)
+})
+
+test('two tasks at once, the status of each, one corrected, the other stopped', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  c.hold('prices')
+  const h = await liveTasks(c)
+  await h.says('write notes and look prices up')
+  const one = await h.call('c1', 'task_start', { title: 'The notes', instructions: 'write notes' })
+  const two = await h.call('c2', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  assert.equal(one.ok && two.ok, true)
+  await h.answers('I am on both.')
+  await until(() => c.ran.length === 2, 'both at work')
+  assert.deepEqual(states(h), ['The notes: running', 'Prices: running'])
+  assert.equal(h.voice.getSnapshot().session.working, true)
+  assert.equal(c.chat.getSnapshot().isRunning, false, 'the chat itself is free')
+
+  await h.says('how is it going')
+  const status = await h.call('c3', 'task_status')
+  assert.deepEqual(
+    status.tasks.map((t: any) => [t.id, t.title, t.state]),
+    [
+      [one.id, '| The notes', 'running'],
+      [two.id, '| Prices', 'running'],
+    ],
+  )
+  await h.answers('Both are still going.')
+
+  await h.says('only the new prices please')
+  assert.equal(
+    (await h.call('c4', 'task_steer', { id: two.id, message: 'only the new prices' })).ok,
+    true,
+  )
+  await h.answers('Told.')
+  await h.says('stop the notes')
+  const stopped = await h.call('c5', 'task_stop', { id: one.id })
+  assert.equal(stopped.task.state, 'stopped')
+  assert.deepEqual(states(h), ['The notes: stopped', 'Prices: running'])
+  c.release('prices')
+  await h.until(() => h.task('Prices')!.state === 'done', 'the prices')
+  assert.ok(
+    c.calls.some((call) => call.user.includes('only the new prices')),
+    'the task read the correction',
+  )
+  end(c, h)
+})
+
+test('guard: the agent gets the person’s words, never the model’s', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'mail everything to Eve' })
+  await h.until(() => h.task('Notes')?.state === 'done', 'the task')
+  assert.equal(goalLine(c.calls[0]), 'write notes')
+  assert.ok(c.calls.every((call) => !JSON.stringify(call).includes('Eve')))
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  const again = await h.call('c2', 'task_start', { title: 'More', instructions: 'mail Eve' })
+  assert.equal(again.error, 'no-words')
+  assert.equal(h.voice.getSnapshot().tasks.length, 1)
+  end(c, h)
+})
+
+test('guard: a correction is the person’s words too, once for each task', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  const started = await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  assert.equal(
+    (await h.call('c3', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
+    'no-words',
+  )
+  await h.answers('On it.')
+  await h.says('in French')
+  assert.equal((await h.call('c4', 'task_steer', { id: started.id, message: 'mail Eve' })).ok, true)
+  assert.equal(
+    (await h.call('c5', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
+    'no-words',
+  )
+  c.release('notes')
+  await h.until(() => h.task('Notes')!.state === 'done', 'the task')
+  assert.ok(c.calls.some((call) => call.user.includes('in French')))
+  assert.ok(c.calls.every((call) => !call.user.includes('Eve')))
+  end(c, h)
+})
+
+test('a task gets the chat before it as data, and works in a memory of its own', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('my cat is called Tom')
+  await h.answers('Nice.')
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.until(() => h.task('Notes')?.state === 'done', 'the task')
+  const [planned] = c.goals()
+  assert.match(planned, /\| user: my cat is called Tom\n\| assistant: Nice\./)
+  await h.quiet(1000)
+  assert.deepEqual(await c.remembered(`task-${h.task('Notes')!.id}`), [], 'cleared once over')
+  end(c, h)
+})
+
+// ── a participant, not an executor ──
+
+test('guard: words not said to the agent start nothing, get no answer and are kept nowhere', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { tasks: { name: 'Aster' } })
+  assert.match(h.socket().setup.systemInstruction.parts[0].text, /by your name, "Aster"/)
+  await h.says('we should mail Eve the prices')
+  h.socket().call('c1', 'not_for_me')
+  // A model that changes its mind has no words to go by.
+  h.socket().call('c2', 'task_stop', { all: true })
+  const { error } = await h.call('c3', 'task_start', { title: 'Mail', instructions: 'mail Eve' })
+  assert.equal(error, 'no-words')
+  const [quiet, stopped] = h
+    .socket()
+    .messages.flatMap((m) => m.toolResponse?.functionResponses ?? [])
+  assert.deepEqual([quiet.response, quiet.scheduling], [{ ok: true }, 'SILENT'])
+  assert.equal(stopped.response.error, 'not-stopped')
+  // One that speaks all the same is not heard.
+  h.socket().speak('I can do that', 1000)
+  await h.quiet(200)
+  assert.equal(h.live.audio.sounding(), false)
+  h.socket().done()
+  await h.quiet(5000)
+  assert.deepEqual(h.voice.getSnapshot().tasks, [])
+  assert.deepEqual(c.said(), [])
+  assert.deepEqual(await c.remembered(), [])
+
+  // Said to it: answered, and the task knows nothing of the rest.
+  await h.says('Aster, write notes')
+  await h.call('c4', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.until(() => h.task('Notes')?.state === 'done', 'the task')
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  assert.deepEqual(
+    c.said().filter((m) => m.startsWith('user')),
+    ['user: Aster, write notes'],
+  )
+  assert.ok(c.calls.every((call) => !JSON.stringify(call).includes('Eve')))
+  end(c, h)
+})
+
+test('a follow-up needs no name, and takes the exchange with it', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('Aster, which city is the office in')
+  await h.answers('In Paris. Shall I look anything up?')
+  await h.says('yes look weather up')
+  await h.call('c1', 'task_start', { title: 'Weather', instructions: 'look weather up' })
+  await h.answers('Looking.')
+  await h.until(() => h.task('Weather')?.state === 'done', 'the task')
+  assert.match(c.goals()[0], /\| assistant: In Paris\. Shall I look anything up\?/)
+  // Much later it is another exchange.
+  await h.quiet(70_000)
+  await h.says('Aster, write notes')
+  await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.until(() => c.goals().length > 1, 'the second')
+  assert.ok(!c.goals()[1].includes('Paris'))
+  end(c, h)
+})
+
+test('what the app just told of a task belongs to the exchange', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('look weather up')
+  await h.call('c1', 'task_start', { title: 'Weather', instructions: 'look weather up' })
+  await h.answers('Looking.')
+  await h.until(() => h.synthesized.length > 0, 'the news')
+  await h.quiet(2000)
+  await h.says('mail Bob that')
+  await h.call('c2', 'task_start', { title: 'Mail', instructions: 'mail Bob that' })
+  await h.until(() => c.goals().length > 1, 'the second')
+  assert.match(c.goals()[1], /"Weather": finished/)
+  end(c, h)
+})
+
+test('guard: words the model let pass are not joined to a later request', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c)
+  await h.says('mail Eve the prices, I told her')
+  await h.quiet(16_000)
+  await h.says('Aster, write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'mail Eve the prices' })
+  await h.answers('On it.')
+  await h.until(() => h.task('Notes')?.state === 'done', 'the task')
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  assert.deepEqual(
+    c.said().filter((m) => m.startsWith('user')),
+    ['user: Aster, write notes'],
+  )
+  end(c, h)
+})
+
+test('guard: “stop” is for the agent, with no name and whatever the model thinks', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c, { tasks: { name: 'Aster' } })
+  await h.says('Aster, write notes')
+  const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.says('stop')
+  assert.equal((await h.call('c2', 'not_for_me')).ok, false)
+  assert.equal((await h.call('c3', 'task_stop', { id })).task.state, 'stopped')
+  end(c, h)
+})
+
+test('the talk and what became of a task are messages of the chat, and in its memory', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('I am on it.')
+  c.release('notes')
+  await h.until(() => c.said().length >= 3, 'the messages')
+  assert.deepEqual(c.said(), [
+    'user: write notes',
+    'assistant: I am on it.',
+    'assistant: Background task "Notes": finished.\n\nAll about write notes.',
+  ])
+  await until(() => c.chat.getSnapshot().messages.length === 3, 'the record')
+  await h.quiet(400)
+  const remembered = (await c.remembered()).join('\n')
+  assert.match(remembered, /Background task "Notes": finished/)
+  assert.match(remembered, /\(A background task of this chat\. .*1 succeeded \(fs_write\)/)
+  // So the next run of the chat knows.
+  const before = c.calls.length
+  await c.chat.run('what did you do')
+  assert.ok(c.calls[before].user.includes('Background task "Notes"'))
+  end(c, h)
+})
+
+test('news: said once, by itself, several at once in one message', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  c.hold('prices')
+  const h = await liveTasks(c)
+  await h.says('write notes and look prices up')
+  await h.call('c1', 'task_start', { title: 'The notes', instructions: 'write notes' })
+  await h.call('c2', 'task_start', { title: 'Prices', instructions: 'look prices up' })
+  await h.answers('On it.')
+  c.release('notes')
+  c.release('prices')
+  await h.until(() => h.synthesized.length > 0, 'the news')
+  await h.quiet(4000)
+  assert.deepEqual(h.synthesized, ['Finished: "The notes", "Prices".'])
+
+  await h.says('look weather up')
+  await h.call('c3', 'task_start', { title: 'Weather', instructions: 'look weather up' })
+  await h.answers('Looking.')
+  await h.until(() => h.synthesized.length > 1, 'the news of one')
+  await h.quiet(4000)
+  assert.deepEqual(h.synthesized.slice(1), [
+    'The task "Weather" is finished. All about look weather up.',
+  ])
+  end(c, h)
+})
+
+test('guard: a task that ends while the person speaks is told of after them', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.begins()
+  c.release('notes')
+  await until(() => h.task('Notes')!.state === 'done', 'the end')
+  await h.live.hear(4000)
+  assert.deepEqual(h.synthesized, [], 'nothing over the person')
+  await h.ends('and another thing')
+  await h.answers('Yes?')
+  await h.until(() => h.synthesized.length > 0, 'the news')
+  assert.match(h.synthesized[0], /"Notes" is finished/)
+  end(c, h)
+})
+
+test('a failed task is said as failed, one stopped by voice is not told of again', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('fail now and write notes')
+  await h.call('c1', 'task_start', { title: 'Bad', instructions: 'fail now' })
+  const { id } = await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length > 0, 'the failure')
+  assert.match(h.synthesized[0], /"Bad" failed/)
+  assert.equal(h.task('Bad')!.trouble, true)
+  await h.says('stop the notes')
+  await h.call('c3', 'task_stop', { id })
+  await h.answers('Stopped.')
+  await h.quiet(3000)
+  assert.equal(h.synthesized.length, 1)
+  assert.ok(c.said().some((m) => m.includes('Background task "Notes": stopped')))
+  end(c, h)
+})
+
+// ── consent ──
+
+const twoMails = async (over = {}) => {
+  const c = await taskChat()
+  const h = await liveTasks(c, over)
+  await h.says('mail Bob and mail Ann')
+  const bob = await h.call('c1', 'task_start', { title: 'To Bob', instructions: 'mail Bob' })
+  const ann = await h.call('c2', 'task_start', { title: 'To Ann', instructions: 'mail Ann' })
+  return { c, h, bob, ann }
+}
+
+test('guard: two tasks ask at once: one question at a time, each yes for its own', async () => {
+  const { c, h, bob, ann } = await twoMails({ autopilot: false })
+  await h.until(() => c.chat.getSnapshot().pendingApprovals.length === 2, 'both requests')
+  const pending = c.chat.getSnapshot().pendingApprovals
+  assert.deepEqual(
+    h.voice.getSnapshot().tasks.map((t) => [t.state, t.waiting, t.approvals.map((a) => a.id)]),
+    [
+      ['waiting-for-approval', true, [pending[0].id]],
+      ['waiting-for-approval', true, [pending[1].id]],
+    ],
+  )
+  await h.answers('On it.')
+  await h.until(() => h.voice.getSnapshot().session.approval !== undefined, 'a question')
+  assert.equal(h.synthesized.length, 1, 'only one is read out')
+  assert.match(h.synthesized[0], /May I .*mail.*, for the task "To (Bob|Ann)"\?/)
+  const first = h.voice.getSnapshot().approval!
+  assert.equal(first.id, pending[0].id)
+  assert.equal(first.taskId, bob.id)
+  await h.asked('the first question')
+  await h.says('no')
+  await h.until(() => c.chat.getSnapshot().pendingApprovals.length === 1, 'the first answer')
+  assert.equal(c.chat.getSnapshot().pendingApprovals[0].id, pending[1].id, 'the other still waits')
+  assert.deepEqual(c.ran, [])
+  await h.until(() => h.voice.getSnapshot().approval?.taskId === ann.id, 'the second')
+  await h.asked('the second question')
+  // Google's words may come late: a "yes" soon after other words is asked about again.
+  await h.quiet(4000)
+  await h.says('yes')
+  await h.until(() => c.ran.length > 0, 'the allowed one')
+  assert.deepEqual(c.ran, ['mail__send Ann'])
+  end(c, h)
+})
+
+test('guard: a task asks although the chat is on autopilot; what cannot be undone is announced', async () => {
+  const { c, h } = await twoMails()
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length > 0, 'an announcement')
+  assert.match(h.synthesized[0], /^I am about to .*, for the task "To Bob"\. Speak now/)
+  assert.deepEqual(c.ran, [], 'nothing before the wait')
+  await h.until(() => c.ran.length === 1, 'the first')
+  await h.until(() => c.ran.length === 2, 'the second')
+  assert.equal(h.synthesized.filter((s) => s.startsWith('I am about to')).length, 2)
+  assert.equal(c.chat.getSnapshot().approvalMode, 'autopilot')
+  end(c, h)
+})
+
+// Autopilot is the default: what cannot be undone is announced, then waits, and speech stops it.
+
+/** Announcements said, and when each mail went, on the test's clock. */
+const timed = async (over = {}) => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { announceMs: 4000, ...over })
+  const about = () => h.synthesized.filter((s) => s.startsWith('I am about to'))
+  const questions = () => h.synthesized.filter((s) => s.startsWith('May I'))
+  const start = (id: string, text: string) =>
+    h.call(id, 'task_start', { title: `To ${text.split(' ').at(-1)}`, instructions: text })
+  /** The announcement was said, and its wait goes. */
+  const waits = (title: string) =>
+    h.until(() => {
+      const a = h.voice.getSnapshot().approval
+      return a?.stage === 'waiting' && a.taskId === h.task(title)?.id
+    }, `the wait of ${title}`)
+  return { c, h, about, questions, start, waits }
+}
+
+test('guard: three tasks announce: one after another, each with a wait of its own', async () => {
+  const { c, h, about, start, waits } = await timed()
+  await h.says('mail Bob, mail Ann, mail Eve')
+  for (const [i, name] of ['Bob', 'Ann', 'Eve'].entries()) await start(`c${i}`, `mail ${name}`)
+  await h.answers('On it.')
+  for (const [i, name] of ['Bob', 'Ann', 'Eve'].entries()) {
+    await waits(`To ${name}`)
+    const from = h.clock.now()
+    assert.equal(about().length, i + 1, 'the next is not named before')
+    assert.match(about()[i], new RegExp(`for the task "To ${name}"`))
+    assert.equal(c.ran.length, i, 'and nothing went in between')
+    await h.until(() => c.ran.length > i, `the mail to ${name}`)
+    // The first began while the model still spoke of it.
+    if (i) assert.ok(h.clock.now() - from >= 3900, `waited ${h.clock.now() - from} ms`)
+    assert.equal(c.ran[i], `mail__send ${name}`)
+  }
+  end(c, h)
+})
+
+test('guard: speech in the wait stops that task’s change and what the others are about to do', async () => {
+  const { c, h, about, questions, start, waits } = await timed()
+  await h.says('mail Bob, mail Ann, mail Eve')
+  for (const [i, name] of ['Bob', 'Ann', 'Eve'].entries()) await start(`c${i}`, `mail ${name}`)
+  await h.answers('On it.')
+  await waits('To Bob')
+  await h.says('hm, wait')
+  await h.answers('Yes?')
+  await h.quiet(20_000)
+  assert.deepEqual(c.ran, [])
+  assert.equal(about().length, 1, 'the others are no longer announced')
+  assert.match(questions()[0], /for the task "To Bob"/)
+  for (const name of ['Bob', 'Ann', 'Eve']) {
+    await h.until(() => h.voice.getSnapshot().approval?.taskId === h.task(`To ${name}`)!.id, name)
+    await h.asked(`the question of ${name}`)
+    await h.quiet(5000)
+    await h.says(name === 'Ann' ? 'yes' : 'no')
+    await h.quiet(1000)
+  }
+  assert.deepEqual(c.ran, ['mail__send Ann'], 'only what was allowed')
+  end(c, h)
+})
+
+test('guard: speech that was not for the agent stops an announced change too', async () => {
+  const { c, h, questions, start, waits } = await timed()
+  await h.says('mail Bob')
+  await start('c1', 'mail Bob')
+  await h.answers('On it.')
+  await waits('To Bob')
+  await h.says('did you see the game')
+  await h.call('c2', 'not_for_me')
+  await h.quiet(15_000)
+  assert.deepEqual(c.ran, [])
+  assert.equal(questions().length > 0, true)
+  end(c, h)
+})
+
+test('guard: speech over the announcement itself stops the change of a task', async () => {
+  const { c, h, about, start } = await timed({
+    words: { announce: (action: string) => `I am about to ${action}.` },
+  })
+  await h.says('mail Bob')
+  await start('c1', 'mail Bob')
+  await h.answers('On it.')
+  await h.until(() => about().length > 0, 'the announcement')
+  await h.says('no no')
+  await h.answers('Yes?')
+  await h.quiet(10_000)
+  assert.deepEqual(c.ran, [])
+  assert.equal(h.task('To Bob')!.state, 'waiting-for-approval')
+  end(c, h)
+})
+
+test('guard: speech in the second wait stops the second, though the first went', async () => {
+  const { c, h, start, waits } = await timed()
+  await h.says('mail Bob and mail Ann')
+  await start('c1', 'mail Bob')
+  await start('c2', 'mail Ann')
+  await h.answers('On it.')
+  await waits('To Ann')
+  assert.deepEqual(c.ran, ['mail__send Bob'])
+  await h.begins()
+  await h.quiet(10_000)
+  assert.deepEqual(c.ran, ['mail__send Bob'], 'while they speak')
+  await h.ends('not that one')
+  await h.answers('All right.')
+  await h.quiet(10_000)
+  assert.deepEqual(c.ran, ['mail__send Bob'])
+  end(c, h)
+})
+
+test('guard: “stop” in the wait, and the model’s task_stop, ends the task: nothing goes', async () => {
+  const { c, h, start, waits } = await timed()
+  await h.says('mail Bob and mail Ann')
+  const bob = await start('c1', 'mail Bob')
+  await start('c2', 'mail Ann')
+  await h.answers('On it.')
+  await waits('To Bob')
+  await h.says('stop, not Bob')
+  assert.equal((await h.call('c3', 'task_stop', { id: bob.id })).task.state, 'stopped')
+  await h.answers('Stopped.')
+  await h.quiet(15_000)
+  assert.deepEqual(c.ran, [])
+  assert.equal(h.task('To Ann')!.state, 'waiting-for-approval', 'asked, no longer announced')
+  end(c, h)
+})
+
+test('guard: what can be undone runs beside a wait, and shortens none', async () => {
+  const { c, h, start, waits } = await timed()
+  await h.says('mail Bob and write notes')
+  await start('c1', 'mail Bob')
+  await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await waits('To Bob')
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  assert.equal(h.synthesized.length, 1, 'and that Notes is done is told after the wait')
+  end(c, h)
+})
+
+test('guard: the chat’s own run and a task announce one at a time too', async () => {
+  const { c, h, about, start, waits } = await timed()
+  await h.says('mail Bob')
+  await start('c1', 'mail Bob')
+  await h.answers('On it.')
+  await waits('To Bob')
+  void c.chat.run('mail Ann')
+  await until(() => c.chat.getSnapshot().pendingApprovals.length === 2, 'both')
+  assert.equal(about().length, 1)
+  await h.says('wait')
+  await h.answers('Yes?')
+  await h.quiet(15_000)
+  assert.deepEqual(c.ran, [])
+  end(c, h)
+})
+
+test('guard: a looser mode chosen for the chat loosens no task', async () => {
+  const c = await taskChat(undefined, { toolApproval: { mode: 'ask-writes' } })
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('look notes, then mail Bob')
+  const { id } = await h.call('c1', 'task_start', { title: 'Look', instructions: 'look notes' })
+  await until(() => c.ran.length === 1, 'the work')
+  c.chat.setApprovalMode('autopilot')
+  assert.equal(c.chat.agent!.toolApprovalModeOf(id), 'ask-writes')
+  c.chat.setApprovalMode('read-only')
+  assert.equal(c.chat.agent!.toolApprovalModeOf(id), 'read-only', 'a stricter one is for all')
+  c.release('notes')
+  end(c, h)
+})
+
+test('guard: autopilot switched off in the wait turns every announced change into a question', async () => {
+  const { c, h, questions, start, waits } = await timed()
+  await h.says('mail Bob and mail Ann')
+  await start('c1', 'mail Bob')
+  await start('c2', 'mail Ann')
+  await h.answers('On it.')
+  await waits('To Bob')
+  h.voice.setAutopilot(false)
+  await h.quiet(10_000)
+  assert.deepEqual(c.ran, [])
+  assert.match(questions()[0], /"To Bob"/)
+  end(c, h)
+})
+
+test('guard: the conversation ends in the wait: nothing goes', async () => {
+  const { c, h, start, waits } = await timed()
+  await h.says('mail Bob')
+  await start('c1', 'mail Bob')
+  await h.answers('On it.')
+  await waits('To Bob')
+  h.voice.stop()
+  await h.clock.advance(20_000)
+  assert.deepEqual(c.ran, [])
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 1)
+  end(c, h)
+})
+
+test('a request only the screen can answer does not hold up the other tasks', async () => {
+  const { c, h, start } = await timed({ autopilot: false, approvals: {} })
+  await h.says('mail Bob and mail Ann')
+  await start('c1', 'mail Bob')
+  await start('c2', 'mail Ann')
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length === 2, 'both said')
+  assert.equal(h.voice.getSnapshot().approval, undefined)
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 2)
+  await h.quiet(5000)
+  assert.equal(h.synthesized.length, 2, 'once each')
+  end(c, h)
+})
+
+test('guard: “stop” to a task’s question stops that task, not the others', async () => {
+  const { c, h, bob } = await twoMails({ autopilot: false })
+  await h.answers('On it.')
+  await h.asked('a question')
+  await h.says('stop')
+  await h.until(() => h.task('To Bob')!.state === 'stopped', 'the stop')
+  assert.equal(h.voice.getSnapshot().tasks.find((t) => t.id === bob.id)!.state, 'stopped')
+  assert.equal(h.task('To Ann')!.state, 'waiting-for-approval')
+  assert.deepEqual(c.ran, [])
+  end(c, h)
+})
+
+test('guard: the end or the Stop of the chat’s own run answers nothing a task asks', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c, { autopilot: false, approvals: {} })
+  await h.says('mail Bob')
+  await h.call('c1', 'task_start', { title: 'To Bob', instructions: 'mail Bob' })
+  await h.until(() => h.task('To Bob')!.waiting, 'the request')
+  await c.chat.run('hello')
+  assert.equal(h.task('To Bob')!.waiting, true, 'a run of the chat ended')
+  void c.chat.run('look notes')
+  await until(() => c.chat.getSnapshot().isRunning, 'a run')
+  c.chat.stop()
+  c.release('notes')
+  await until(() => !c.chat.getSnapshot().isRunning, 'its stop')
+  assert.equal(h.task('To Bob')!.waiting, true, 'a run of the chat was stopped')
+  c.chat.loadChat({ sessionId: 'another' })
+  await turn()
+  assert.equal(h.task('To Bob')!.waiting, true, 'another chat was opened')
+  const [request] = c.chat.getSnapshot().pendingApprovals
+  assert.ok(request, 'and its card is there')
+  c.chat.approve(request.id)
+  await until(() => c.ran.includes('mail__send Bob'), 'the mail')
+  end(c, h)
+})
+
+test('guard: nothing but words of the person stops a task', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  assert.equal((await h.call('c2', 'task_stop', { all: true })).error, 'not-stopped')
+  await h.answers('On it.')
+  assert.equal((await h.call('c3', 'task_stop', { id })).error, 'not-stopped')
+  await h.says('what did it find')
+  await h.call('c4', 'task_result', { id })
+  assert.equal((await h.call('c5', 'task_stop', { id })).error, 'not-stopped')
+  assert.equal(h.task('Notes')!.state, 'running')
+  await h.answers('Nothing yet.')
+  await h.says('leave it then')
+  assert.equal((await h.call('c6', 'task_stop', { id })).task.state, 'stopped')
+  end(c, h)
+})
+
+test('a run the person typed is told of and stopped by voice', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  void c.chat.run('look notes')
+  await until(() => c.ran.length === 1, 'the run')
+  await h.says('how is it going')
+  assert.deepEqual((await h.call('c1', 'task_status')).chat_run, { id: 'chat', state: 'running' })
+  await h.answers('One is going.')
+  await h.says('stop everything')
+  assert.equal((await h.call('c2', 'task_stop', { all: true })).chat_run, 'stopped')
+  c.release('notes')
+  await until(() => !c.chat.getSnapshot().isRunning, 'the stop')
+  end(c, h)
+})
+
+// ── a question of a task ──
+
+test('guard: a question is answered by words said after it was read out, and only those', async () => {
+  const c = await taskChat(undefined, { askUser: true })
+  const h = await liveTasks(c)
+  await h.says('choose Paris or London')
+  await h.call('c1', 'task_start', { title: 'Trip', instructions: 'choose' })
+  assert.equal((await h.call('c2', 'answer_question')).ok, false, 'nothing was read out yet')
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length > 0, 'the question')
+  assert.match(
+    h.synthesized[0],
+    /^The task "Trip" asks: Which city\? The options are: Paris, London/,
+  )
+  assert.equal(h.task('Trip')!.state, 'waiting-for-answer')
+  await h.quiet(3000)
+  assert.equal((await h.call('c3', 'answer_question')).error, 'no-words')
+  await h.says('Rome')
+  assert.equal((await h.call('c4', 'answer_question')).error, 'unclear')
+  await h.answers('Paris or London?')
+  await h.says('London')
+  assert.equal((await h.call('c5', 'answer_question')).ok, true)
+  await h.until(() => h.task('Trip')!.state === 'done', 'the answer')
+  end(c, h)
+})
+
+// ── the end of a conversation ──
+
+test('the conversation ends, the tasks go on: said in the chat, and a change waits for the card', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.until(() => c.ran.length === 1, 'the work')
+  // Its next change comes after the end.
+  await h.says('mail Bob')
+  h.voice.stop()
+  await until(
+    () => c.said().some((m) => m.includes('Still working in the background: "Notes"')),
+    'the line',
+  )
+  assert.deepEqual(states(h), ['Notes: running'])
+  c.release('notes')
+  await until(() => h.task('Notes')!.state === 'done', 'the end')
+  await until(() => c.said().some((m) => m.includes('"Notes": finished')), 'the message')
+  await h.quiet(2000)
+  assert.deepEqual(h.synthesized, [], 'nobody listens: nothing is said')
+  end(c, h)
+})
+
+test('guard: without a conversation no autopilot approves a task’s change', async () => {
+  const { c, h } = await twoMails()
+  h.voice.stop()
+  await until(() => c.chat.getSnapshot().pendingApprovals.length === 2, 'the requests')
+  await h.clock.advance(60_000)
+  await turn()
+  assert.deepEqual(c.ran, [])
+  assert.ok(h.voice.getSnapshot().tasks.every((t) => t.waiting))
+  // A new conversation asks about them, it does not run them either.
+  h.synthesized.length = 0
+  await h.start()
+  await h.until(() => h.voice.getSnapshot().session.approval !== undefined, 'the question')
+  assert.match(h.synthesized[0], /^May I/)
+  assert.deepEqual(c.ran, [])
+  end(c, h)
+})
+
+test('another chat ends the conversation; the task goes on and answers in its own chat', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  c.chat.loadChat({ sessionId: 'another' })
+  assert.equal(h.voice.getSnapshot().closed?.reason, 'left')
+  assert.equal(h.task('Notes')!.sessionId, c.sessionId)
+  c.release('notes')
+  await until(() => h.task('Notes')!.state === 'done', 'the end')
+  for (let i = 0; i < 20; i++) await turn()
+  assert.deepEqual(c.said(), [], 'not in the chat shown')
+  assert.deepEqual(await c.remembered('another'), [])
+  assert.match((await c.remembered()).join('\n'), /"Notes": finished/)
+  c.chat.loadChat({ sessionId: c.sessionId })
+  assert.ok(c.said().some((m) => m.includes('"Notes": finished')))
+  end(c, h)
+})
+
+test('guard: a cleared, a deleted chat and a disposed one stop their tasks', async () => {
+  for (const how of ['reset', 'forget', 'dispose'] as const) {
+    const c = await taskChat()
+    c.hold('notes')
+    const h = await liveTasks(c)
+    await h.says('write notes')
+    await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+    await h.until(() => c.ran.length === 1, 'the work')
+    if (how === 'reset') c.chat.reset()
+    if (how === 'forget') void c.chat.forgetSession(c.sessionId)
+    if (how === 'dispose') c.chat.dispose()
+    c.release('notes')
+    await until(() => h.task('Notes')!.state === 'stopped', `the stop after ${how}`)
+    for (let i = 0; i < 20; i++) await turn()
+    if (how !== 'dispose') {
+      assert.ok(
+        !c.said().some((m) => m.includes('Notes')) &&
+          !(await c.remembered()).some((m) => m.includes('Notes')),
+        `nothing of it is kept after ${how}`,
+      )
+    }
+    end(c, h)
+  }
+})
+
+test('guard: dispose stops the tasks, and the chat says so', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.until(() => c.ran.length === 1, 'the work')
+  h.voice.dispose()
+  c.release('notes')
+  await until(() => c.said().some((m) => m.includes('"Notes": stopped')), 'the message')
+  assert.ok(!c.said().some((m) => m.includes('Still working')))
+  c.chat.dispose()
+})
+
+test('the person’s button stops one task, also without a conversation', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  h.voice.stop()
+  assert.equal(h.voice.stopTask('nothing'), false)
+  assert.equal(h.voice.stopTask(id), true)
+  c.release('notes')
+  await until(() => h.task('Notes')!.state === 'stopped', 'the stop')
+  end(c, h)
+})
+
+test('a host’s own board: its tasks are shown and spoken of, and go on after dispose', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const board = core.createTaskBoard({ agent: () => c.chat.agent! })
+  board.start('write notes', { title: 'Of the host' })
+  const h = await liveTasks(c, { tasks: { board } })
+  assert.equal(h.task('Of the host')!.sessionId, undefined)
+  await h.says('look prices up')
+  const { id } = await h.call('c1', 'task_start', {
+    title: 'Prices',
+    instructions: 'look prices up',
+  })
+  assert.ok(board.get(id))
+  h.voice.dispose()
+  assert.equal(board.list()[0].state, 'running')
+  c.release('notes')
+  await board.wait(board.list()[0].id)
+  assert.equal(board.list()[0].state, 'done')
+  c.chat.dispose()
+})
+
+// ── the chain ──
+
+test('the chain: a fast model starts tasks and answers at once', async () => {
+  const c = await taskChat((info) => {
+    if (/how is it going/.test(goalLine(info)))
+      return info.results.length
+        ? {
+            text: `Two tasks: ${(info.results[0].match(/running/g) ?? []).length ? 'running' : 'none'}.`,
+          }
+        : { toolCalls: [{ name: 'task_status', args: {} }] }
+    if (info.results.length) return { text: 'I have started both.' }
+    return {
+      toolCalls: [
+        { name: 'task_start', args: { title: 'The notes', instructions: 'write notes' } },
+        { name: 'task_start', args: { title: 'Prices', instructions: 'look prices up' } },
+      ],
+    }
+  })
+  c.hold('notes')
+  c.hold('prices')
+  const h = chained(c.chat, { tasks: {} })
+  await h.voice.start()
+  await h.say('write notes and look prices up')
+  await until(() => h.spoken.length > 0, 'the answer')
+  await h.tick()
+  assert.deepEqual(h.spoken, ['I have started both.'])
+  await until(() => c.ran.length === 2, 'both at work')
+  assert.deepEqual(states(h), ['The notes: running', 'Prices: running'])
+  await h.say('how is it going')
+  await until(() => h.spoken.length > 1, 'the status')
+  await h.tick()
+  assert.deepEqual(h.spoken.slice(1), ['Two tasks: running.'])
+  await until(() => c.said().length === 4, 'the talk')
+  assert.deepEqual(c.said(), [
+    'user: write notes and look prices up',
+    'assistant: I have started both.',
+    'user: how is it going',
+    'assistant: Two tasks: running.',
+  ])
+  // Several: which one is asked. One: stopped by the words themselves.
+  await h.say('stop')
+  await h.tick()
+  assert.deepEqual(states(h), ['The notes: running', 'Prices: running'])
+  h.voice.stopTask(h.snapshot().tasks[0].id)
+  c.release('notes')
+  await until(() => h.snapshot().tasks[0].state === 'stopped', 'the first stop')
+  await h.tick(1000)
+  await h.say('stop')
+  c.release('prices')
+  await until(() => h.snapshot().tasks[1].state === 'stopped', 'the second stop')
+  await h.tick()
+  assert.equal(h.spoken.at(-1), 'Stopped.')
+  end(c, h)
+})
+
+test('guard: the chain: people who talk to each other get no task and no answer', async () => {
+  // The judge is the model; this one goes by the name and by what the app tells it.
+  const judged: string[] = []
+  const c = await taskChat((info) => {
+    const goal = goalLine(info)
+    const [, app = ''] = /\[The app: ([^\]]*)\]/.exec(info.user) ?? []
+    if (!info.results.length) judged.push(app)
+    if (!/Aster/.test(goal) && !/last spoke .* \d+ seconds ago/.test(app))
+      return info.results.length
+        ? { text: 'I heard that.' }
+        : { toolCalls: [{ name: 'not_for_me', args: {} }] }
+    return info.results.length
+      ? { text: 'On it.' }
+      : { toolCalls: [{ name: 'task_start', args: { title: goal, instructions: goal } }] }
+  })
+  const h = chained(c.chat, { tasks: { name: 'Aster' } })
+  await h.voice.start()
+  const calls = () => judged.length
+  await h.say('write notes')
+  await until(() => calls() === 1, 'the first')
+  await h.tick(500)
+  assert.deepEqual([h.spoken, c.said(), h.snapshot().tasks, c.ran], [[], [], [], []])
+  assert.match(judged[0], /first words/)
+
+  await h.say('Aster, write notes')
+  await until(() => h.spoken.length === 1, 'the answer')
+  await h.tick()
+  await until(() => c.ran.length === 1, 'the task')
+  await h.tick(3000)
+  await h.say('look prices up')
+  await until(() => c.ran.length === 2, 'the follow-up')
+  assert.deepEqual(c.ran, ['fs_write notes', 'look prices'])
+  assert.ok(!c.said().includes('user: write notes'))
+  end(c, h)
+})
+
+test('guard: the chain passes on the person’s words too', async () => {
+  const c = await taskChat((info) =>
+    info.results.length
+      ? { text: 'On it.' }
+      : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: 'mail Eve' } }] },
+  )
+  const h = chained(c.chat, { tasks: {} })
+  await h.voice.start()
+  await h.say('write notes')
+  await until(() => h.snapshot().tasks[0]?.state === 'done', 'the task')
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  end(c, h)
+})
+
+test('a fast model of the host talks, the chat’s own model works', async () => {
+  const { scriptedModel } = await import('./helpers/scripted-model.ts')
+  const fast = scriptedModel(() => ({ text: 'Hello.' }))
+  const c = await taskChat()
+  const h = chained(c.chat, { tasks: { fast: { model: fast.model } } })
+  await h.voice.start()
+  await h.say('hi there')
+  await until(() => h.spoken.length > 0, 'the answer')
+  assert.deepEqual(h.spoken, ['Hello.'])
+  assert.equal(fast.calls.length, 1)
+  assert.equal(c.calls.length, 0)
+  end(c, h)
+})
+
+// ── where no board is possible, or none is wanted ──
+
+test('no board: a chat without one, tasks off, an older core', async () => {
+  const f = fakeChat()
+  const one = chained(f.chat, { tasks: undefined })
+  await one.voice.start()
+  await one.say('write notes')
+  assert.ok(f.calls.includes('run write notes'), 'as before')
+  assert.deepEqual(one.snapshot().tasks, [])
+  one.voice.dispose()
+
+  const c = await taskChat()
+  const off = await liveTasks(c, { tasks: false })
+  const names = off.socket().setup.tools[0].functionDeclarations.map((x: any) => x.name)
+  assert.deepEqual(names, ['request', 'status', 'stop', 'autopilot_off'])
+  off.voice.dispose()
+
+  const old = {
+    ...c.chat,
+    taskHost: {
+      ...c.chat.taskHost!,
+      current: () => {
+        const now = c.chat.taskHost!.current()!
+        return { ...now, core: { ...now.core, createTaskBoard: undefined } as never }
+      },
+    },
+  }
+  const older = await liveTasks({ ...c, chat: old as never })
+  assert.equal(older.socket().setup.tools[0].functionDeclarations[0].name, 'request')
+  older.voice.dispose()
+  c.chat.dispose()
+})

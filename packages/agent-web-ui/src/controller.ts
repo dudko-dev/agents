@@ -223,6 +223,24 @@ export interface RunGoalOptions {
   onRefused?: (refusal: RunRefusal) => void
 }
 
+/**
+ * What runs of this agent that are not the chat's - background tasks - need of the chat they
+ * belong to (`createVoiceChat`'s tasks). Only an agent in the page has it.
+ */
+export interface ChatTaskHost {
+  /** The core and the config of the agent in use; undefined while there is none. */
+  current: () => { core: AgentCoreModule; agent: Agent; config: BrowserAgentConfig } | undefined
+  /**
+   * A task asks the person: `event` announced the request or the question `id`, and has not
+   * reached the controller's handler yet. It joins `pendingApprovals` / `pendingQuestions` of
+   * whatever chat is shown, is answered with `approve` / `deny` / `answerQuestion`, and the end of
+   * the chat's own run, its Stop or another chat do not answer it. Returns what takes it back.
+   */
+  hold: (id: string, event: AgentEvent) => () => void
+  /** Aborted when that conversation is cleared or deleted, or the controller disposed. */
+  signal: (sessionId: string) => AbortSignal
+}
+
 /** An exchange no run made, as `record` takes it: what was said, and what was answered aloud. */
 export interface ChatExchange {
   user?: string
@@ -469,6 +487,8 @@ export interface AgentController extends AgentControllerActions {
    * After `dispose` nothing is called and subscribing does nothing.
    */
   subscribe: (listener: () => void) => () => void
+  /** For background tasks beside the chat's runs; absent with an agent on a server. */
+  readonly taskHost?: ChatTaskHost
   /** Take a new config (and options): see {@link AgentControllerUpdate}. */
   update: (config: BrowserAgentConfig, how?: AgentControllerUpdate) => void
   /**
@@ -582,6 +602,8 @@ const snapshotOf = (
   extra: {
     sessionId: string
     pendingQuestions: PendingQuestion[]
+    /** Of background tasks. */
+    taskApprovals?: ApprovalView[]
     approvalMode: ToolApprovalMode
     thinking: ThinkingChoice
     thinkingLevels: ThinkingChoice[]
@@ -598,7 +620,7 @@ const snapshotOf = (
     isRunning: state.status === 'running' || remoteRunning,
     isReady: state.status === 'ready' && !remoteRunning,
     // Another tab's consent requests are answered there, never here.
-    pendingApprovals: pendingApprovalsOf(state),
+    pendingApprovals: [...pendingApprovalsOf(state), ...(extra.taskApprovals ?? [])],
     pendingQuestions: extra.pendingQuestions,
     approvalMode: extra.approvalMode,
     thinking: extra.thinking,
@@ -709,6 +731,23 @@ export const createAgentController = (
   // An MCP App's requests are kept in a queue of their own: they are not a run's, so a run ending
   // (or stopped) does not answer them.
   const appApprovals = createApprovalQueue()
+
+  // ── background tasks (`taskHost`) ──
+  // Runs of the agent that are not a chat's: what they ask waits in queues of their own, so no
+  // chat's run, Stop or switch answers it.
+  const taskApprovals = createApprovalQueue()
+  const taskQuestions = createQuestionQueue({
+    timeoutMs: () => questionTimeoutOf(config.askUser),
+    onChange: () => {
+      if (!disposed) changed()
+    },
+  })
+  const held = new Map<string, ApprovalView | undefined>()
+  const taskSignals = new Map<string, AbortController>()
+  const endTasksOf = (session: string): void => {
+    taskSignals.get(session)?.abort()
+    taskSignals.delete(session)
+  }
 
   // How the chats that were answered unseen ended, until they are shown or deleted.
   const unseen = new Map<string, 'unseen' | 'failed'>()
@@ -844,9 +883,12 @@ export const createAgentController = (
   // (the host ran the agent itself) is the shown chat's.
   const askerOf = (id: string): Lane => [...lanes].find((l) => l.run?.asked.has(id)) ?? shown
   const uiOnRequest = (req: ToolApprovalRequest, ctx?: ToolApprovalContext) =>
-    (req.app ? appApprovals : askerOf(req.id).approvals).handler(req, ctx)
+    (req.app ? appApprovals : held.has(req.id) ? taskApprovals : askerOf(req.id).approvals).handler(
+      req,
+      ctx,
+    )
   const uiOnQuestion: AskUserHandler = (request, ctx) =>
-    askerOf(request.id).questions.handler(request, ctx)
+    (held.has(request.id) ? taskQuestions : askerOf(request.id).questions).handler(request, ctx)
 
   const settle = (lane: Lane, reason: string): void => {
     lane.approvals.settleAll({ approved: false, reason })
@@ -884,7 +926,12 @@ export const createAgentController = (
       for (const { agent: of, info } of tightened) {
         if (info.runId) of.setToolApprovalMode(next, { runId: info.runId })
       }
-    } else agent?.setToolApprovalMode(next)
+    } else {
+      // A looser choice is for the chat's run: a lone background task, whose changes a voice
+      // announces, would take it for its own (`choose` in the core: no run named, one going).
+      const tasks = taskSignals.size > 0 || held.size > 0
+      agent?.setToolApprovalMode(next, tasks ? { runId: shown.run?.info.runId } : undefined)
+    }
     if (policy() !== before) changed()
   }
 
@@ -1058,7 +1105,10 @@ export const createAgentController = (
   const records = new Set<Promise<unknown>>()
   // Bumped when a conversation is dropped (`reset`, `forgetSession`): what waited for it goes too.
   const dropped = new Map<string, number>()
-  const drop = (id: string): void => void dropped.set(id, (dropped.get(id) ?? 0) + 1)
+  const drop = (id: string): void => {
+    dropped.set(id, (dropped.get(id) ?? 0) + 1)
+    endTasksOf(id)
+  }
   // Exchanges of a chat that was not in view: shown when it is again, for its writer to save.
   const unshown = new Map<string, { user: string; assistant: string; at: number }[]>()
 
@@ -1382,7 +1432,7 @@ export const createAgentController = (
   }
 
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
-    [...lanes].some((lane) => lane.questions.answer(id, answer))
+    taskQuestions.answer(id, answer) || [...lanes].some((lane) => lane.questions.answer(id, answer))
 
   // The shown chat is about to give way. With `backgroundRuns` its run goes on; else it is
   // stopped, since nobody could answer or stop it from here on, and nothing more is said to it.
@@ -1535,6 +1585,7 @@ export const createAgentController = (
   const consentQueues = (): ApprovalQueue[] => [
     ...[...lanes].map((lane) => lane.approvals),
     appApprovals,
+    taskApprovals,
   ]
   const approve = (id: string, opts?: ApproveOptions): void => {
     consentQueues().some((queue) => queue.approve(id, { remember: opts?.remember }))
@@ -1666,6 +1717,9 @@ export const createAgentController = (
       lane.questions.dispose()
     }
     appApprovals.settleAll({ approved: false, reason: 'the view was closed' })
+    for (const session of [...taskSignals.keys()]) endTasksOf(session)
+    taskApprovals.settleAll({ approved: false, reason: 'the view was closed' })
+    taskQuestions.dispose()
     disposed = true
     cancelBuild?.()
     cancelBuild = undefined
@@ -1674,6 +1728,31 @@ export const createAgentController = (
     unfollowSkills?.()
     unfollowSkills = undefined
     listeners.clear()
+  }
+
+  const taskHost: ChatTaskHost = {
+    current: () => {
+      const core = agentCoreIfLoaded()
+      return !disposed && agent && core ? { core, agent, config } : undefined
+    },
+    hold: (id, event) => {
+      held.set(
+        id,
+        pendingApprovalsOf(
+          agentStateReducer(createInitialAgentState(), { type: 'event', event }),
+        )[0],
+      )
+      if (!disposed) changed()
+      return () => {
+        if (held.delete(id) && !disposed) changed()
+      }
+    },
+    signal: (session) => {
+      const controller = taskSignals.get(session) ?? new AbortController()
+      if (disposed) controller.abort()
+      else taskSignals.set(session, controller)
+      return controller.signal
+    },
   }
 
   // ── start ──
@@ -1685,7 +1764,10 @@ export const createAgentController = (
     getSnapshot: () =>
       (snapshot ??= snapshotOf(shown.state, {
         sessionId: shown.sessionId,
-        pendingQuestions: shown.pendingQuestions,
+        pendingQuestions: taskQuestions.pending().length
+          ? [...shown.pendingQuestions, ...taskQuestions.pending()]
+          : shown.pendingQuestions,
+        taskApprovals: [...held.values()].flatMap((view) => view ?? []),
         approvalMode: policy(),
         thinking: thinking.current,
         thinkingLevels: thinking.levels,
@@ -1745,6 +1827,7 @@ export const createAgentController = (
     askAboutWrites,
     record,
     showSpoken,
+    taskHost,
   }
 }
 
