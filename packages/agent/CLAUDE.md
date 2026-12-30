@@ -211,7 +211,8 @@
     `task-progress.ts` (the Dart port has them too): the same names, states and words - change them
     together; `tests/tasks.test.ts` compares `renderTaskSummary`'s source. What differs is Node's
     own: a stop THROWS (`outcome.actionRecord` instead of `result.trace`), a run may park, a graph's
-    node starts as a `subagent.start` without `nodeId`, `listTools()` leaves the built-ins out
+    node starts as a `subagent.start` without `nodeId` (its name is the node's id: how a later visit
+    makes up for a failed one; a node done by a static subagent is not told apart), `listTools()` leaves the built-ins out
     (`BUILT_IN` in `task-progress.ts`: a new built-in tool goes there). `limits` (one budget for all
     tasks) is refused until the runner asks a budget on `RunControlPort`, as the sibling's does.
     `task-progress.ts` is a security boundary: what a dispatcher model reads of a task. A new event
@@ -224,8 +225,9 @@
     `packages/agent-dart/test/fixtures/task_dispatcher.json`. Node's own: a built-in tool, which this
     board names, counts as `other` (`isBuiltInTool`), and a stopped run's error is no `failure`. A
     security boundary in both directions (the header says which): a `guard:` test per guard and a
-    mutation check. Never an "approve" / "answer" tool, never a run option the model sets. Its prompt
-    and descriptions are in `prompts.ts`.
+    mutation check. Never an "approve" / "answer" tool, never a run option the model sets. What counts as
+    trouble rests on `TaskAction.failure` (`task-progress.ts`): a failure is never hidden, only told
+    in softer words. Its prompt and descriptions are in `prompts.ts`.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
     the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
     handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`

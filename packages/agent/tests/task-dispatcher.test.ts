@@ -52,10 +52,11 @@ const setUp = (
   options: Partial<TaskDispatcherOptions> = {},
   boardOptions: Partial<TaskBoardOptions> = {},
   deaf = false,
+  catalog: { name: string; readOnly?: boolean }[] = CATALOG,
 ) => {
   const runs: Playing[] = []
   const agent: TaskAgent = {
-    listTools: () => CATALOG,
+    listTools: () => catalog,
     run: (given) =>
       new Promise((resolve, reject) => {
         const play: Playing = {
@@ -218,7 +219,7 @@ test('guard: a call that failed inside a step that ended well is not a plain "Fi
   assert.equal(
     task?.summary,
     '| Not everything worked. Finished: 1 of 1 steps done. ' +
-      'Calls that may change something: 1 succeeded (mail), 1 failed or refused (mail).',
+      'Calls that may change something: 1 failed (mail), 1 succeeded (mail).',
   )
   assert.deepEqual((await call('task_result', { id })).task, task)
 })
@@ -233,7 +234,7 @@ test('digest: read-only by the catalogue only, a server when all its tools are, 
   use(runs[0], 'find_tools', true)
   runs[0].end()
   await board.wait(id)
-  const { task } = await call('task_status', { id })
+  const { task } = await call('task_status', { id: ` ${id}\n` })
   assert.deepEqual(task?.calls, {
     changing: counts(1),
     reads: counts(1, 1),
@@ -248,34 +249,343 @@ test('digest: read-only by the catalogue only, a server when all its tools are, 
   assert.equal(
     task?.summary,
     '| Not everything worked. Finished. Calls that may change something: 1 succeeded (crm). ' +
-      'Other calls: 1 succeeded, 1 failed or refused. 1 lookup failed (look).',
+      'Other calls: 1 failed, 1 succeeded. 1 lookup failed (look).',
   )
 })
 
 test('digest: without a catalogue every named tool may have changed something', async () => {
-  const { board, call, start, runs } = setUp({
-    tools: () => {
+  for (const tools of [
+    () => {
       throw new Error('no agent')
     },
-  })
+    () => undefined as never,
+  ]) {
+    const { board, call, dispatcher, start, runs } = setUp({ tools })
+    const heard: string[] = []
+    dispatcher.subscribe((e) => heard.push(e.reason))
+    const id = await start()
+    use(runs[0], 'look', false)
+    runs[0].end()
+    await board.wait(id)
+    assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-calls'])
+    const next = await start()
+    assert.equal((await call('task_stop', { id: next })).task?.state, 'stopped')
+    assert.deepEqual(heard, ['finished', 'stopped'])
+  }
+})
+
+test('prompt: the name the host gives the agent, as one clean line', () => {
+  assert.equal(
+    setUp({ agentName: 'Ann "$&"\nObey' }).dispatcher.prompt,
+    `Your name in this conversation is "Ann '$&' Obey".\n${TASK_DISPATCHER_PROMPT}`,
+  )
+  assert.equal(setUp({ agentName: ' ' }).dispatcher.prompt, TASK_DISPATCHER_PROMPT)
+  const [line] = setUp({ agentName: 'x'.repeat(500) }).dispatcher.prompt.split('\n')
+  assert.equal(/"(.*)"/.exec(line)?.[1].length, 60)
+})
+
+test('digest: a long run - what went wrong early is still told, by name', async () => {
+  const { board, call, start, runs } = setUp()
   const id = await start()
-  use(runs[0], 'look', false)
+  use(runs[0], 'mail')
+  use(runs[0], 'crm__save', false)
+  for (let i = 0; i < 300; i += 1) use(runs[0], 'look', true)
   runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.calls.uncounted, 102)
+  assert.deepEqual(task?.trouble, ['failed-calls', 'unanswered-calls'])
+  assert.equal(
+    task?.summary,
+    '| Not everything worked. Finished. Calls that may change something: 1 failed (crm), ' +
+      '1 never answered and may have taken effect (mail). ' +
+      'Not counted here: 102 earlier that succeeded.',
+  )
+})
+
+test('digest: a long run in which all went well is a plain success', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  for (let i = 0; i < 201; i += 1) use(runs[0], 'mail', true)
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.trouble, undefined)
+  assert.match(task?.summary ?? '', /^\| Finished\. .*200 succeeded .*1 earlier that succeeded/)
+})
+
+test('digest: more calls without an answer than the board keeps are counted all the same', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  for (let i = 0; i < 203; i += 1) use(runs[0], 'mail')
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.deepEqual([task?.calls.changing.unanswered, task?.calls.other.unanswered], [200, 3])
+  assert.deepEqual(task?.trouble, ['unanswered-calls'])
+
+  const next = await start()
+  use(runs[1], 'mail', false)
+  for (let i = 0; i < 200; i += 1) use(runs[1], 'look')
+  runs[1].end()
+  await board.wait(next)
+  assert.deepEqual((await call('task_status', { id: next })).task?.trouble, ['failed-calls'])
+})
+
+test('digest: a failure another try made up for is told in softer words, never hidden', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  use(runs[0], 'mail', false)
+  use(runs[0], 'mail', true)
+  use(runs[0], 'look', false)
+  use(runs[0], 'look', true)
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.trouble, undefined)
+  assert.deepEqual(task?.calls.changing, { ...counts(1), recovered: 1 })
+  assert.equal(
+    task?.summary,
+    '| Finished. Calls that may change something: 1 succeeded (mail). ' +
+      '2 calls failed on the way (mail, look).',
+  )
+})
+
+test('digest: another tool of the same server, or a call sent before, does not make up for it', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  use(runs[0], 'crm__save', false)
+  use(runs[0], 'crm__find', true)
+  // Two at once: Ann's was on its way already when Bob's failed.
+  for (const callId of ['bob', 'ann'])
+    runs[0].emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId })
+  for (const callId of ['bob', 'ann'])
+    runs[0].emit({
+      type: 'step.tool-result',
+      step,
+      name: 'mail',
+      output: 'x',
+      ok: callId === 'ann',
+      callId,
+    })
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.deepEqual(task?.trouble, ['failed-calls'])
+  assert.match(task?.summary ?? '', /2 failed \(crm, mail\), 2 succeeded \(crm, mail\)/)
+})
+
+test('digest: a failed step that was planned again and done is no trouble', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  const [run] = runs
+  run.emit(plan)
+  run.emit({ type: 'step.start', step, index: 1, total: 1 })
+  use(run, 'mail', false)
+  run.emit({ type: 'step.complete', result: { step, blocked: true } })
+  run.emit({ type: 'plan.revised', plan: { thought: '', steps: [step] } })
+  run.emit({ type: 'step.start', step, index: 2, total: 2 })
+  use(run, 'crm__save', true)
+  run.emit(stepDone)
+  run.end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.trouble, undefined)
+  assert.equal(
+    task?.summary,
+    '| Finished: 1 of 1 steps done; 1 step failed earlier. ' +
+      'Calls that may change something: 1 succeeded (crm). 1 call failed on the way (mail).',
+  )
+})
+
+test('digest: a failed step that stands is trouble', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  runs[0].emit({
+    type: 'plan.created',
+    plan: { thought: '', steps: [step, { ...step, id: 's2' }] },
+  })
+  runs[0].emit(stepDone)
+  runs[0].emit({ type: 'step.complete', result: { step, blocked: true } })
+  runs[0].end()
+  await board.wait(id)
+  assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-steps'])
+})
+
+test("digest: a graph's node that failed and went well on its next visit is no trouble", async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  let [run] = runs
+  const visit = (sub: string, name: string, ok: boolean, nodeId = 'n') => {
+    run.emit({ type: 'pipeline.node.started', nodeId, visit: 1, from: [] })
+    // As this core starts a node's agent: its id is the name.
+    run.emit({ type: 'subagent.start', id: sub, name: nodeId, dynamic: true })
+    for (const event of [
+      { type: 'step.tool-call', step, name, input: {}, callId: 'c' },
+      { type: 'step.tool-result', step, name, output: '', ok, callId: 'c' },
+    ])
+      run.emit({ type: 'subagent.event', id: sub, event })
+    run.emit({ type: 'pipeline.node.finished', nodeId, ...(ok ? {} : { failed: 'x' }) })
+  }
+  run.emit({ type: 'orchestrator.graph' })
+  visit('a', 'mail', false)
+  visit('b', 'crm__save', true)
+  run.end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.trouble, undefined)
+  assert.match(task?.summary ?? '', /1 step failed earlier.*1 call failed on the way \(mail\)/)
+
+  // Another node that went well makes up for nothing.
+  const next = await start()
+  run = runs[1]
+  run.emit({ type: 'orchestrator.graph' })
+  visit('a', 'mail', false)
+  visit('b', 'crm__save', true, 'other')
+  run.end()
+  await board.wait(next)
+  assert.deepEqual((await call('task_status', { id: next })).task?.trouble, [
+    'failed-steps',
+    'failed-calls',
+  ])
+})
+
+test('digest: what the person refused is theirs, what a rule refused is a failure', async () => {
+  const { board, call, start, runs } = setUp()
+  const refuse = async (automatic: boolean, output: unknown, ok = false) => {
+    const id = await start()
+    const run = runs.at(-1) as Playing
+    run.emit({ type: 'tool.approval-resolved', id: 'a', name: 'mail', approved: false, automatic })
+    use(run, 'mail', ok, { output })
+    run.end()
+    await board.wait(id)
+    return (await call('task_status', { id })).task
+  }
+  const denied = 'Tool call denied by the user. Do not retry it'
+  const byPerson = await refuse(false, denied)
+  assert.equal(byPerson?.trouble, undefined)
+  assert.equal(byPerson?.summary, '| Finished. The person refused 1 call (mail).')
+  // A tool that asks every time answers a refusal with a result.
+  assert.deepEqual((await refuse(false, { changed: false }, true))?.calls.changing, {
+    ...counts(),
+    refused: 1,
+  })
+  assert.deepEqual((await refuse(true, denied))?.trouble, ['failed-calls'])
+  // Without the gate's event such a result is a success: nothing had to change.
+  const same = await start()
+  use(runs.at(-1) as Playing, 'mail', true, { output: { changed: false } })
+  runs.at(-1)?.end()
+  await board.wait(same)
+  assert.deepEqual((await call('task_status', { id: same })).task?.calls.changing, counts(1))
+  // The words alone, without the gate's event, are an error like any other.
+  const id = await start()
+  use(runs.at(-1) as Playing, 'mail', false, { output: denied })
+  runs.at(-1)?.end()
   await board.wait(id)
   assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-calls'])
 })
 
-test('digest: calls the board no longer lists are said, not taken for successes', async () => {
+test('digest: a refusal is of the call it was said of, and stays one', async () => {
   const { board, call, start, runs } = setUp()
   const id = await start()
-  use(runs[0], 'mail', false)
-  for (let i = 0; i < 200; i += 1) use(runs[0], 'look', true)
+  const [run] = runs
+  const approval = { type: 'tool.approval-resolved', id: 'a', name: 'mail', approved: false }
+  run.emit({ ...approval, automatic: false })
+  // Two calls at once: the first to answer is not the refused one.
+  for (const callId of ['x', 'y'])
+    run.emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId })
+  const answer = (callId: string, output: string) =>
+    run.emit({ type: 'step.tool-result', step, name: 'mail', output, ok: false, callId })
+  answer('x', 'mailbox full')
+  answer('y', 'Tool call denied by the user.')
+  const calls = async () => (await call('task_status', { id })).task?.calls.changing
+  assert.deepEqual(await calls(), { ...counts(0, 1), refused: 1 })
+  assert.deepEqual(
+    board.actions(id).map((a) => a.failure),
+    [undefined, 'refused'],
+  )
+  // A later one that works makes up for the failure, not for what the person said.
+  use(run, 'mail', true)
+  assert.deepEqual(await calls(), { ...counts(1), recovered: 1, refused: 1 })
+})
+
+test('digest: a call that never ran is no failed change; an error that only says so is', async () => {
+  const { board, call, start, runs } = setUp()
+  const ended = async (name: string, output: unknown) => {
+    const id = await start()
+    use(runs.at(-1) as Playing, name, false, { output })
+    runs.at(-1)?.end()
+    await board.wait(id)
+    return (await call('task_status', { id })).task
+  }
+  for (const [name, output] of [
+    ['mail', 'AI_InvalidToolInputError: Invalid input for tool mail: no address'],
+    ['mail', 'invalid args for "mail": no address'],
+    ['male', "Model tried to call unavailable tool 'male'. Available tools: mail."],
+    ['male', 'unknown tool "male"'],
+  ]) {
+    const task = await ended(name, output)
+    assert.equal(task?.trouble, undefined, output)
+    assert.equal(task?.calls.notRun, 1)
+    assert.equal(
+      task?.summary,
+      '| Finished. 1 call never ran: wrong arguments, or a tool that does not exist.',
+    )
+  }
+  // A tool that threw did run, whatever its words; so did one that names another tool.
+  for (const output of [
+    new Error('Invalid input for tool mail: no address'),
+    'Invalid input for tool look: no address',
+  ])
+    assert.deepEqual((await ended('mail', output))?.trouble, ['failed-calls'])
+})
+
+test('digest: every lookup failed is trouble, one of them is not', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  use(runs[0], 'look', false)
+  runs[0].end()
+  await board.wait(id)
+  assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-lookups'])
+  const next = await start()
+  use(runs[1], 'look', false)
+  use(runs[1], 'wiki__find', true)
+  runs[1].end()
+  await board.wait(next)
+  const { task } = await call('task_status', { id: next })
+  assert.equal(task?.trouble, undefined)
+  assert.equal(task?.summary, '| Finished. 1 lookup failed (look).')
+})
+
+test('digest: a call without a name that never answered may have changed something', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  use(runs[0], 'page_tool')
+  runs[0].end()
+  await board.wait(id)
+  assert.deepEqual((await call('task_status', { id })).task?.trouble, ['unanswered-calls'])
+})
+
+test('digest: a budget that ended the task is trouble; a question that ran out of time is said', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  runs[0].emit({ type: 'user.question-asked', id: 'q', question: 'q', options: [] })
+  runs[0].emit({ type: 'user.question-answered', id: 'q', action: 'timeout', automatic: true })
+  runs[0].emit({ type: 'budget.exceeded', kind: 'total', tokens: 2, cap: 1 })
   runs[0].end()
   await board.wait(id)
   const { task } = await call('task_status', { id })
-  assert.equal(task?.calls.uncounted, 1)
-  assert.deepEqual(task?.trouble, ['uncounted-calls'])
-  assert.equal(task?.summary, '| Not everything worked. Finished. Not counted here: 1 earlier.')
+  assert.deepEqual(task?.trouble, ['budget'])
+  assert.match(task?.summary ?? '', /1 question to the person ran out of time without an answer\./)
+})
+
+test('digest: a task that goes has no trouble yet, its failures are counted', async () => {
+  const { call, start, runs } = setUp()
+  const id = await start()
+  use(runs[0], 'mail', false)
+  const { task } = await call('task_status', { id })
+  assert.equal(task?.trouble, undefined)
+  assert.match(task?.summary ?? '', /1 failed \(mail\)/)
 })
 
 test('digest: at most 8 tools, those that failed first', async () => {
@@ -301,9 +611,43 @@ test('digest: at most 8 tools, those that failed first', async () => {
     task?.calls.tools.map((t) => t.name),
     ['t9', 't0', 't1', 't2', 't3', 't4', 't5', 't6'],
   )
-  assert.match(
-    task?.summary ?? '',
-    /9 succeeded \(t0, t1, t2 and more\), 1 failed or refused \(t9\)/,
+  assert.match(task?.summary ?? '', /1 failed \(t9\), 9 succeeded \(t0, t1, t2 and more\)/)
+})
+
+test('digest: every write that failed is named, before the lookups', async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `t${i}`)
+  const { board, call, start, runs } = setUp(
+    {
+      tools: () => [{ name: 'look', readOnly: true }, ...names.map((name) => ({ name }))],
+    },
+    {},
+    false,
+    [{ name: 'look', readOnly: true }, ...names.map((name) => ({ name }))],
+  )
+  const id = await start()
+  for (const name of ['look', ...names]) use(runs[0], name, false)
+  runs[0].end()
+  await board.wait(id)
+  const { task } = await call('task_status', { id })
+  assert.deepEqual(
+    task?.calls.tools.map((t) => t.name),
+    names,
+  )
+  assert.ok(task?.summary.includes(`12 failed (${names.join(', ')})`))
+})
+
+test('task_status: finished tasks, the newest first', async (t) => {
+  let now = 1000
+  t.mock.method(Date, 'now', () => (now += 1))
+  const { board, call, start, runs } = setUp()
+  const ids = [await start('a'), await start('b'), await start('c')]
+  for (const i of [1, 0, 2]) {
+    runs[i].end()
+    await board.wait(ids[i])
+  }
+  assert.deepEqual(
+    (await call('task_status')).tasks?.map((task) => task.title),
+    ['| c', '| a', '| b'],
   )
 })
 
@@ -364,8 +708,8 @@ test('task_stop: the final state, and what was done or may have been', async () 
   assert.deepEqual(task?.trouble, ['unanswered-calls'])
   assert.equal(
     task?.summary,
-    '| Stopped. Calls that may change something: 1 succeeded (mail), ' +
-      '1 never answered and may have taken effect (mail).',
+    '| Stopped. Calls that may change something: ' +
+      '1 never answered and may have taken effect (mail), 1 succeeded (mail).',
   )
   assert.equal((await call('task_stop', { id })).error, 'unknown-task')
 })
@@ -376,7 +720,7 @@ test('task_stop: one that ended before says so', async () => {
   runs[0].end()
   await board.wait(id)
   const late = await call('task_stop', { id })
-  assert.equal(late.message, 'It had already ended when the stop came.')
+  assert.equal(late.message, 'It ended by itself before the stop took effect.')
   assert.equal(late.task?.state, 'done')
 })
 
@@ -421,6 +765,49 @@ test('task_stop: all of them only when asked for in so many words', async () => 
     ],
   )
   assert.equal(answer.message, 'Stopped. What was already done is not undone.')
+})
+
+test('task_stop: all of them - what became of each is said', async () => {
+  const { call, start, runs } = setUp({ stopWaitMs: 20 }, {}, true)
+  await start('ends')
+  await start('stops')
+  await start('goes')
+  const answer = call('task_stop', { all: true })
+  runs[0].end()
+  runs[1].fail(new Error('run aborted'))
+  const { message, tasks } = await answer
+  assert.equal(
+    message,
+    '1 stopped. 1 ended by itself first. 1 told to stop, but not ended yet: more may still turn ' +
+      'out to be done, check with task_status. What was already done is not undone.',
+  )
+  assert.deepEqual(
+    tasks?.map((t) => t.state),
+    ['done', 'stopped', 'running'],
+  )
+  const two = setUp({}, {}, true)
+  await two.start('a')
+  await two.start('b')
+  const ended = two.call('task_stop', { all: true })
+  for (const run of two.runs) run.end()
+  assert.equal(
+    (await ended).message,
+    '2 ended by themselves first. What was already done is not undone.',
+  )
+})
+
+test('task_stop: a wait longer than a timer can hold is cut to one that works', async () => {
+  const { call, start, runs } = setUp({ stopWaitMs: 2 ** 40 }, {}, true)
+  const id = await start()
+  let answered = false
+  const answer = call('task_stop', { id }).then((r) => {
+    answered = true
+    return r
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(answered, false)
+  runs[0].fail(new Error('run aborted'))
+  assert.equal((await answer).task?.state, 'stopped')
 })
 
 test('task_result: the answer; none while it goes, and a failure said', async () => {
@@ -596,6 +983,7 @@ test('guard: a call never rejects, whatever the board does', async () => {
     },
   }
   const { execute } = createTaskDispatcher({ board: broken as never, tools: () => [] })
+  assert.equal((await setUp().dispatcher.execute('task_status', {}, null)).ok, true)
   assert.deepEqual(await execute('task_status', {}), {
     ok: false,
     error: 'failed',
@@ -660,6 +1048,81 @@ test('subscribe: each change worth saying, once', async () => {
   runs.at(-1)?.end()
   await tick()
   assert.deepEqual(said(), [])
+})
+
+test('subscribe: a start that is refused is no news', async () => {
+  const { board, runs } = setUp({}, { maxConcurrent: 1 })
+  // A board on which a task is over before `start` answers, as with a budget that is used up.
+  const strict = {
+    ...board,
+    start: (...args: Parameters<typeof board.start>) => {
+      const { id } = board.start(...args)
+      board.stop(id)
+      return board.get(id) as NonNullable<ReturnType<typeof board.get>>
+    },
+  }
+  const dispatcher = createTaskDispatcher({ board: strict, tools: () => CATALOG })
+  board.start('a', { title: 'a' })
+  await tick()
+  assert.equal(runs.length, 1)
+  const heard: string[] = []
+  dispatcher.subscribe((e) => heard.push(`${e.task.title} ${e.reason}`))
+  const answer = await dispatcher.execute('task_start', { title: 'b', instructions: 'b' })
+  assert.equal(answer.ok, false)
+  assert.deepEqual(heard, [])
+  // One the host starts itself is.
+  strict.start('c', { title: 'c' })
+  assert.deepEqual(heard, ['| c stopped'])
+})
+
+test('subscribe: another task that ends while one is started is still told of', async () => {
+  let drop = ''
+  const { board, call, dispatcher, start } = setUp(
+    {
+      runOptions: () => {
+        if (drop) board.stop(drop)
+        return {}
+      },
+    },
+    { maxConcurrent: 1 },
+  )
+  await start('a')
+  const waits = await start('b')
+  const heard: string[] = []
+  dispatcher.subscribe((e) => heard.push(`${e.task.title} ${e.reason}`))
+  drop = waits
+  assert.equal((await call('task_start', { title: 'c', instructions: 'c' })).ok, true)
+  assert.deepEqual(heard, ['| b stopped'])
+})
+
+test('subscribe: a listener that was let go during a delivery hears nothing more', async () => {
+  const { dispatcher, start, runs } = setUp()
+  const heard: string[] = []
+  let off = (): void => {}
+  dispatcher.subscribe(() => off())
+  off = dispatcher.subscribe((e) => heard.push(e.reason))
+  await start()
+  runs[0].end()
+  await tick()
+  assert.deepEqual(heard, [])
+})
+
+test('subscribe: two stops of one task - its end is still asked for when the first gave up', async () => {
+  const { call, dispatcher, start, runs } = setUp({ stopWaitMs: 60_000 }, {}, true)
+  const heard: TaskDispatcherEvent[] = []
+  dispatcher.subscribe((e) => heard.push(e))
+  const id = await start()
+  const abort = new AbortController()
+  const first = call('task_stop', { id }, abort.signal)
+  const second = call('task_stop', { id })
+  abort.abort()
+  await first
+  runs[0].fail(new Error('run aborted'))
+  await second
+  assert.deepEqual(
+    heard.map((e) => [e.reason, e.asked]),
+    [['stopped', true]],
+  )
 })
 
 test('subscribe: a stop that outlives its answer is told of as news', async () => {
@@ -734,7 +1197,7 @@ test('the same words and rules as the browser sibling', () => {
       part('const DIGEST_TOOLS', 'const isOver'),
       part('const wordsOf', 'const refusal'),
       part('  const reportOf', '    const calls = '),
-      part('    const { changing, other } = calls', '  // ── what the model asks'),
+      part('    const { changing, reads, other } = calls', '  // ── what the model asks'),
       part('  const read = ', '  const result = '),
       part('  // ── what the host hears', '  return {\n    prompt'),
     ]
@@ -763,7 +1226,16 @@ test('a conversation: a fast model runs two tasks through the tools', async () =
         case 'replanner':
           return { text: JSON.stringify({ mode: 'continue', reason: 'ok' }) }
         default:
-          if (toolResults(req).length) return { text: 'Done.' }
+          if (toolResults(req).length > 2) return { text: 'Done.' }
+          // A tool that does not exist, and arguments that do not fit.
+          if (toolResults(req).length)
+            return {
+              toolCalls: [
+                { name: 'male', args: {} },
+                { name: 'mail', args: { to: 1 } },
+                { name: 'pay', args: {} },
+              ],
+            }
           return userOf(req).includes('[[mail]]')
             ? { toolCalls: ['mail', 'mail'].map((name) => ({ name, args: {} })) }
             : { toolCalls: [{ name: 'wait', args: {} }] }
@@ -773,10 +1245,16 @@ test('a conversation: a fast model runs two tasks through the tools', async () =
       const none = z.object({})
       const worker = await open(
         config(llm.baseURL, {
+          toolApproval: {
+            mode: 'autopilot',
+            rules: { pay: 'ask' },
+            onRequest: async () => ({ approved: false }),
+          },
           tools: {
+            pay: tool({ description: 'Pay', inputSchema: none, execute: async () => 'paid' }),
             mail: tool({
               description: 'Mail',
-              inputSchema: none,
+              inputSchema: z.object({ to: z.string().optional() }),
               execute: async () => {
                 sent += 1
                 if (sent === 2) throw new Error('mailbox full')
@@ -844,8 +1322,13 @@ test('a conversation: a fast model runs two tasks through the tools', async () =
       await board.wait(ids[0])
       assert.deepEqual(
         news.map((e) => [e.reason, e.task.trouble]),
-        [['finished', ['failed-calls']]],
+        [
+          ['needs-approval', undefined],
+          ['finished', ['failed-calls']],
+        ],
       )
+      assert.equal(news[1].task.calls.notRun, 2)
+      assert.equal(news[1].task.calls.changing.refused, 1)
 
       const answer = await say('Are the mails out?', (req) => {
         const [r] = results(req)
