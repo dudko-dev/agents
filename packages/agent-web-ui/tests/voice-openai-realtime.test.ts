@@ -7,6 +7,7 @@ import {
   OPENAI_REALTIME_CAPTURE_WORKLET,
   OpenAIRealtimeError,
   type OpenAIRealtimeTransportOptions,
+  type SpokenText,
   type VoiceApprovalResult,
   type VoiceSessionEvent,
   type VoiceSessionOptions,
@@ -1520,6 +1521,43 @@ test('guard: a question read otherwise than written is not heard, and refused', 
   await t.clock.advance(1000)
   assert.deepEqual(t.live.audio.given, [])
   assert.notEqual((await result).decision, 'allow')
+})
+
+/** Whether `text` counts as said when the model reads it as `said`, and how often it was asked. */
+const readAs = async (text: string, said: string) => {
+  const t = setup({}, yes)
+  await t.start()
+  let spoken: SpokenText | undefined
+  let tries = 0
+  void t.session.say(text).then((s) => (spoken = s))
+  await settled()
+  while (!spoken && t.socket().reading && tries < 3) {
+    tries++
+    await read(t, said, 400)
+    await t.clock.advance(500)
+  }
+  await t.clock.advance(2000)
+  t.session.dispose()
+  return { completed: spoken?.completed, tries }
+}
+
+test('a transcript that differs in punctuation alone is the text, read once', async () => {
+  for (const [text, said] of [
+    ['Send it?', 'send it.'],
+    ['Готово, Пётр, всё отправлено.', 'Готово Пётр всё, отправлено'],
+    ['Удалить 1.5 ГБ, да?', 'Удалить 1.5 ГБ: да.'],
+  ])
+    assert.deepEqual(await readAs(text, said), { completed: true, tries: 1 }, said)
+})
+
+test('guard: a number or a word read otherwise is not the text, whatever the punctuation', async () => {
+  for (const [text, said] of [
+    ['Удалить 1.5 ГБ?', 'Удалить 15 ГБ?'],
+    ['Встреча в 10:30.', 'Встреча в 1030.'],
+    ['Перевести 1,000?', 'Перевести 1.000?'],
+    ['Send the report, Ann.', 'Send the report, Dan.'],
+  ])
+    assert.equal((await readAs(text, said)).completed, false, said)
 })
 
 test('guard: a question is held to its text before a sound of it is heard', async () => {
