@@ -727,6 +727,13 @@ export const AgentComposer = ({
   const showVoice = voiceMessage !== false && attachments !== false && recorder.supported
   const recordingOn = recorder.state !== 'idle'
   const [voiceNote, setVoiceNote] = useState<string | undefined>()
+  // A button that is put away takes its microphone with it: nothing listens without its sign.
+  useEffect(() => {
+    if (!showMic && stt.listening) stt.stop()
+  }, [showMic, stt.listening, stt.stop])
+  useEffect(() => {
+    if (!showVoice && recordingOn) recorder.cancel()
+  }, [showVoice, recordingOn, recorder.state, recorder.cancel])
 
   // ── run timer ───────────────────────────────────────────────────────────────
   const [startedAt, setStartedAt] = useState<number | undefined>()

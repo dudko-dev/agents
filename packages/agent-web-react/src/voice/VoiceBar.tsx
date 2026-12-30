@@ -1,0 +1,88 @@
+import { voiceHintText, voicePhaseOf, voiceStatusText } from '@dudko.dev/agent-web-ui/voice-session'
+import { forwardRef } from 'react'
+import { useLabels } from '../index.js'
+import { XIcon } from '../components/icons.js'
+import { MicControl, waveModeOf, type VoiceViewProps } from './controls.js'
+import { HeadphonesIcon, KeyboardIcon } from './icons.js'
+import { Reserved } from './Reserved.js'
+import { VoiceWave } from './VoiceOrb.js'
+import { cx } from './shared.js'
+
+export interface VoiceBarProps extends VoiceViewProps {
+  /** Shown above the message box: the way back to the voice view. */
+  onVoice?: () => void
+}
+
+/** The conversation in the message box's place: the microphone, the state, the wave, the ways out. */
+export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
+  (
+    { state, onEnd, onText, onVoice, onMute, onRetry, onDismiss, levels, labels, className },
+    ref,
+  ) => {
+    const L = useLabels(labels)
+    const phase = voicePhaseOf(state)
+    const failed = phase === 'error'
+    const hint = failed ? voiceHintText(state, L) : ''
+    const action = (
+      name: 'text' | 'voice' | 'end' | 'retry' | 'close',
+      word: string,
+      onClick: () => void,
+    ) => (
+      <button
+        type="button"
+        className={`awr-voicebar__action awr-voicebar__${name}`}
+        aria-label={word}
+        title={word}
+        onClick={onClick}
+      >
+        {name === 'text' && <KeyboardIcon size={20} />}
+        {name === 'voice' && <HeadphonesIcon size={20} />}
+        {name === 'end' && <XIcon size={20} />}
+        <span className="awr-voicebar__word">{word}</span>
+      </button>
+    )
+    return (
+      <div
+        ref={ref}
+        className={cx('awr-voicebar', `is-${phase}`, className)}
+        role="group"
+        aria-label={L.voice.title}
+        tabIndex={-1}
+      >
+        <div className="awr-voicebar__row">
+          <MicControl state={state} onMute={onMute} L={L} className="awr-voicebar__mic" size={20} />
+          <span className="awr-voicebar__copy">
+            <Reserved
+              className="awr-voicebar__state"
+              text={voiceStatusText(state, L)}
+              all={[
+                L.voice.listening,
+                L.voice.thinking,
+                L.voice.speaking,
+                L.voice.working,
+                L.voice.waiting,
+              ]}
+            />
+            {hint && <span className="awr-voicebar__hint">{hint}</span>}
+          </span>
+          {!failed && <VoiceWave mode={waveModeOf(state)} level={state.level} levels={levels} />}
+          <span className="awr-voicebar__actions">
+            {failed ? (
+              <>
+                {onRetry && action('retry', L.voice.retry, onRetry)}
+                {onDismiss && action('close', L.close, onDismiss)}
+              </>
+            ) : (
+              <>
+                {onVoice && action('voice', L.voice.backToVoice, onVoice)}
+                {onText && action('text', L.voice.text, onText)}
+                {action('end', L.voice.end, onEnd)}
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+    )
+  },
+)
+VoiceBar.displayName = 'VoiceBar'
