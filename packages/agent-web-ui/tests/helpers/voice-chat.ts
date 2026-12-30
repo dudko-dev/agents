@@ -140,8 +140,17 @@ export const fakeMic = () => {
   let onFrame: ((f: VoiceFrame) => void) | undefined
   let onError: ((err: unknown) => void) | undefined
   const running = new Set<{ words: string[] }>()
-  const state = { starts: 0, stops: 0, refuse: undefined as unknown }
+  const state = {
+    starts: 0,
+    stops: 0,
+    refuse: undefined as unknown,
+    /** What the transport gave for words while they are spoken. */
+    partial: (_: string) => {},
+  }
   const input: VoiceInput = {
+    partials: (onWords) => {
+      state.partial = onWords
+    },
     detector: {
       start: (frame, error) => {
         if (state.refuse) throw state.refuse

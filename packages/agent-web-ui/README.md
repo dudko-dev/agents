@@ -497,7 +497,7 @@ rest is still being written.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
+| `inputs` | - | one `{ detector, record?, source?, partials? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
@@ -512,6 +512,11 @@ thrown away; two run side by side for a moment - so give it clones of one stream
 the stream itself in your detector's `stop`. A detector that opens a stream of its own beside the
 default `record` means two `getUserMedia` calls; with one shared stream there is one. Ask for `echoCancellation` on it: without that the
 agent hears itself and stops.
+
+`partials(onWords)` is for a recognizer of yours that gives words while they are spoken. It is
+called once as the session starts; what you pass to `onWords` while somebody speaks reaches
+`onPartial` (the voice chat's `heard`) and nothing else - `transcribe` gives the words that count.
+End the recognizer in the detector's `stop`.
 
 What to know about it:
 
