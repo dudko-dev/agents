@@ -6910,9 +6910,10 @@ button.awr-voicebar__mic {
 }
 .awr-voicedialog__in {
   --awr-voice-pad: clamp(14px, 5vw, 22px);
+  --awr-voice-gap: 1em;
   display: flex;
   flex-direction: column;
-  gap: 1em;
+  gap: var(--awr-voice-gap);
   min-height: 0;
   padding: var(--awr-voice-pad);
   overflow-wrap: anywhere;
@@ -7036,7 +7037,7 @@ button.awr-voicebar__mic {
   content: '';
   position: absolute;
   inset-inline: calc(-1 * var(--awr-voice-pad));
-  bottom: calc(100% + 1em - 1px);
+  bottom: calc(100% + var(--awr-voice-gap) - 1px);
   height: 2.5em;
   border-bottom: 1px solid var(--awr-border);
   background:
@@ -7078,6 +7079,21 @@ button.awr-voicebar__mic {
 @media (pointer: coarse) {
   .awr-voicedialog__actions .awr-btn {
     min-height: 44px;
+  }
+}
+/* A low window (a phone on its side): less space around the words and in the buttons, so that
+   there is something left to read in, also with large text. */
+@media (max-height: 30em) {
+  .awr-voicedialog__in {
+    --awr-voice-pad: 12px;
+    --awr-voice-gap: 0.5em;
+  }
+  .awr-voicedialog__actions {
+    gap: 0.35em;
+  }
+  .awr-voicedialog__actions .awr-btn {
+    padding: 0.2em 0.6em;
+    line-height: 1.2;
   }
 }
 
