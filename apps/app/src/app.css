@@ -1886,6 +1886,8 @@ button.inuse__head {
   align-items: center;
   gap: 4px 12px;
   min-height: 56px;
+  /* The same below as above: buttons gone under the name keep off the next row's line. */
+  padding-block: 8px;
   border-top: 1px solid var(--c-border);
 }
 .sites__name {
@@ -1893,7 +1895,6 @@ button.inuse__head {
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  padding-block: 6px;
 }
 .sites__host {
   overflow-wrap: anywhere;
@@ -1902,12 +1903,120 @@ button.inuse__head {
   color: var(--c-text-muted);
   font-size: 0.8125rem;
 }
-.sites__row .btn {
+.sites__missing {
+  color: var(--c-warn);
+}
+.sites__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 12px;
   margin-inline-start: auto;
 }
-.sites__input {
-  flex: 1;
+/* A link among the buttons: 40 px to touch, without a button's frame. */
+.sites__keylink {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--c-accent-strong);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.sites__keylink:hover {
+  text-decoration: underline;
+}
+/* A line of its own: its words start where the text above and below does. */
+.sites__keyadd {
+  padding-inline: 0;
+  font-size: 1rem;
+}
+.sites__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+/* The field, its button and the link in a row, the note of the field under it. In a narrow card
+   the note stays under the field and the link goes under the note. */
+.sites__addrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'input add keyed'
+    'note note note';
+  gap: 6px 8px;
+  align-items: center;
+}
+.sites__addrow .sites__input {
+  grid-area: input;
   min-width: 0;
+}
+.sites__addrow .btn {
+  grid-area: add;
+}
+.sites__addrow .sites__keyadd {
+  grid-area: keyed;
+  margin-inline-start: 8px;
+}
+.sites__note {
+  grid-area: note;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .sites__addrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'input add'
+      'note note'
+      'keyed keyed';
+  }
+  .sites__addrow .sites__keyadd {
+    justify-self: start;
+    margin-inline-start: 0;
+  }
+}
+/* The key form: under the site's row, or under the list for a new site. */
+.sitekey {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-basis: 100%;
+  gap: 12px;
+  padding-block: 8px 12px;
+}
+.sites__new {
+  border-top: 1px solid var(--c-border);
+  padding-top: 8px;
+}
+.sitekey__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sitekey__header + .sitekey__header {
+  border-top: 1px solid var(--c-border);
+  padding-top: 12px;
+}
+.sitekey__header .field {
+  align-self: stretch;
+}
+.sitekey__more {
+  align-self: flex-start;
+}
+.sitekey__write .hint {
+  margin: 0;
+}
+.sitekey__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sitekey__delete {
+  margin-inline-start: auto;
 }
 .header-row {
   display: grid;

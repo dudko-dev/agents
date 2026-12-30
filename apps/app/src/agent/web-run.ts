@@ -4,6 +4,7 @@ import {
   type AgentToolSet,
   type CredentialStore,
   type IEgressPolicy,
+  type IEgressSiteHeaders,
   type ISearchConfig,
 } from '@dudko.dev/agent-web'
 
@@ -18,6 +19,7 @@ export const webRun = ({
   deny,
   searching,
   onAllowHost,
+  siteHeaders,
 }: {
   /**
    * The hosts `web_fetch` reads without asking, another public https site asked about in the chat;
@@ -26,6 +28,8 @@ export const webRun = ({
   hosts: readonly string[] | undefined
   /** "Always" on a site the chat asked about: the host, for the app to keep. */
   onAllowHost?: ((host: string) => void) | undefined
+  /** The sites with access set up (`state/site-keys.ts`): of no use without `hosts`. */
+  siteHeaders?: readonly IEgressSiteHeaders[] | undefined
   /** Hosts no request of the run's goes to (the Chrome extension's sites set to Deny). */
   deny?: readonly string[] | undefined
   /** `searchConfig`'s result; undefined: web search is off. */
@@ -37,12 +41,14 @@ export const webRun = ({
     return { config: { search, ...(credentials ? { credentials } : {}) }, tools: {} }
   }
   const denied = deny?.length ? { deny: [...deny] } : {}
-  // `ask` means nothing to the core under an empty list ("Any").
+  // `ask` means nothing to the core under an empty list ("Any"). A site with access set up is
+  // allowed by that alone, and stays out of the list; the search below never gets one.
   const config = {
     egress: {
       allow: [...hosts],
       ask: true,
       ...(onAllowHost ? { onAllowHost } : {}),
+      ...(siteHeaders?.length ? { siteHeaders: [...siteHeaders] } : {}),
       ...denied,
     },
   }

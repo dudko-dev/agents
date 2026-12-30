@@ -33,7 +33,7 @@ import {
   restartKept,
   watchKeeping,
 } from '../state/other-tabs.ts'
-import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
+import { approvalModeToSave, type AppSettings, type PictureChoice } from '../state/settings.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -122,6 +122,8 @@ export default function ChatRoute(props: {
   egress: readonly string[] | undefined
   /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
   onAllowSite: (host: string) => Exclude<SiteRefusal, 'duplicate'> | undefined
+  /** The sites with a key (Settings → Tools): names and permissions, never a value. */
+  siteKeys?: AppSettings['siteKeys']
   /** Questions to the person (`ask_user`), on or off. */
   askUser: boolean
   approvalMode: ToolApprovalMode
@@ -268,6 +270,7 @@ export default function ChatRoute(props: {
     features: props.features,
     egress: props.egress,
     onAllowSite: props.onAllowSite,
+    siteKeys: props.siteKeys,
     askUser: props.askUser,
     pictures: props.pictures,
     self,

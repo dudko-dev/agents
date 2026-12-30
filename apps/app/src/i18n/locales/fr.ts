@@ -662,6 +662,52 @@ const fr: Catalog = {
   'set.hostsAsk':
     'S’il faut un site absent de la liste, l’assistant le demandera dans la discussion.',
   'set.siteFromChat': 'ajouté depuis la discussion',
+  'set.keyAdd': 'Ajouter une clé',
+  'set.keyAddSite': 'Ajouter un site avec clé',
+  'set.keySites': 'Sites avec clé',
+  'set.keyHeaders': 'Clé ajoutée : {names}',
+  'set.keyMissing': 'Clé manquante',
+  'set.keyWrites': 'Peut modifier des données',
+  'set.keyListed': 'Le site apparaît de lui-même dans la liste des sites autorisés.',
+  'set.keyHow': 'Comment l’envoyer',
+  'set.keyBearer': 'Jeton Bearer',
+  'set.keyCustom': 'En-tête personnalisé',
+  'set.keyToken': 'Jeton',
+  'set.keySaved': 'Enregistré',
+  'set.keyReplace': 'Pour le remplacer, saisissez-en un nouveau.',
+  'set.keyPrivate': 'L’assistant ne voit pas la clé. Elle n’est envoyée qu’à {host}.',
+  'set.keyPrivateSite': 'L’assistant ne voit pas la clé. Elle n’est envoyée qu’à ce site.',
+  'set.keyCors': 'Seuls les services qui acceptent les requêtes d’un navigateur fonctionnent ici.',
+  'set.keyCorsAccess':
+    'Pour un service qui n’accepte pas les requêtes d’un navigateur, ouvrez son site dans un onglet et autorisez-y l’extension.',
+  'set.keyMoreHeader': 'Ajouter un autre en-tête',
+  'set.keyRemoveHeader': 'Retirer l’en-tête',
+  'set.keyWrite': 'Autoriser la modification de données',
+  'set.keyWriteNote':
+    'Sinon, l’assistant peut seulement lire. Les modifications sont confirmées selon les règles habituelles de la discussion.',
+  'set.keyDeleteSite': 'Supprimer le site',
+  'set.keyDelete': 'Supprimer la clé',
+  'set.keyDeleteAsk': 'Supprimer {host} ? Sa clé est aussi supprimée.',
+  'set.keyDeleteLast':
+    '{host} est le seul site autorisé, il reste donc dans la liste. Seule sa clé est supprimée.',
+  'set.keyBadHost': 'Saisissez une seule adresse exacte, par exemple api.example.com, sans *.',
+  'set.keyHasOne': '{host} a déjà une clé.',
+  'set.keyTooMany': 'Pas plus de {max} sites peuvent avoir une clé.',
+  'set.keyNoToken': 'Saisissez le jeton.',
+  'set.keyNoName': 'Saisissez le nom de l’en-tête.',
+  'set.keyBadName': '{name} n’est pas un nom d’en-tête.',
+  'set.keyRefusedName': 'Un navigateur ne permet pas de définir {name}.',
+  'set.keyTwice': '{name} figure deux fois.',
+  'set.keyNoValue': 'Saisissez la valeur de l’en-tête.',
+  'set.keyBadValue': 'Une valeur tient sur une ligne : lettres latines, chiffres et signes.',
+  'set.keyManyHeaders': 'Pas plus de {max} en-têtes par site.',
+  'set.keyNotSaved': 'La clé n’a pas pu être enregistrée.',
+  'chat.siteBlocked':
+    '{host} n’a pas répondu au navigateur. Seuls les services qui acceptent les requêtes d’un navigateur fonctionnent ici ; le site est peut-être aussi hors service.',
+  'chat.siteBlockedAccess':
+    '{host} n’a pas répondu. S’il n’accepte pas les requêtes d’un navigateur, ouvrez-le dans un onglet et autorisez-y l’extension ; le site est peut-être aussi hors service.',
+  'chat.siteBlockedWrite':
+    'La modification a peut-être eu lieu malgré tout : vérifiez sur le site avant de réessayer.',
   'set.siteListFull':
     'La liste des sites est pleine : {host} n’a pas été enregistré. L’assistant peut le lire pour le moment et le redemandera plus tard.',
   'set.siteNotSaved':

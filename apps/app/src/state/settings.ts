@@ -48,6 +48,7 @@ import {
   type RoleTuning,
 } from '../agent/tuning.ts'
 import { DEFAULT_EGRESS_ALLOW, isEgressAllow, parseChatSites } from '../agent/egress.ts'
+import { parseSiteKeys, type SiteKeyRecord } from '../agent/site-keys.ts'
 import { isFrozen } from './other-tabs.ts'
 import { portSide } from './side.ts'
 
@@ -303,6 +304,13 @@ export interface AppSettings {
    * Absent: none.
    */
   egressFromChat?: string[] | undefined
+  /**
+   * The sites with access set up (Settings → Tools; `agent/site-keys.ts`): the host, the header
+   * NAMES, whether the assistant may change data there. The values are in the vault. Each is read
+   * without being listed in `egressAllow`; only the person sets one up. Added without a version:
+   * absent: none ever; `[]`: the last one was deleted.
+   */
+  siteKeys?: SiteKeyRecord[] | undefined
   /**
    * Questions to the person (Settings → Tools): the core's `ask_user`, one closed question with
    * buttons. ON unless the person turns it off; off, the tool is not given to the agent and no
@@ -674,6 +682,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     }
   const modelUse = parseGatewayUse(value.modelUse)
   const egressFromChat = parseChatSites(value.egressFromChat)
+  const siteKeys = parseSiteKeys(value.siteKeys)
   return {
     v: SETTINGS_VERSION,
     language:
@@ -711,6 +720,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? value.egressAllow
       : DEFAULT_SETTINGS.egressAllow,
     ...(egressFromChat.length ? { egressFromChat } : {}),
+    ...(siteKeys ? { siteKeys } : {}),
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
     // The device only when it was chosen; anything else is the provider, as before.

@@ -68,6 +68,7 @@ export const EVERY_SETTING: Required<AppSettings> = {
   egress: false,
   egressAllow: 'example.com, *.example.org',
   egressFromChat: ['example.com'],
+  siteKeys: [{ host: 'api.example.com', headers: ['Authorization'], bearer: true, write: true }],
   askUser: false,
   selfSettings: false,
   selfSettingsOff: ['set_setting'],

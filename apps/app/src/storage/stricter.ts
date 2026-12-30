@@ -3,6 +3,7 @@
 // field of `AppSettings` is named here (the type and a test fail for one that is not): null is
 // not a permission.
 import { egressHosts } from '../agent/egress.ts'
+import type { SiteKeyRecord } from '../agent/site-keys.ts'
 import { BOUNDS, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import type { AppSettings } from '../state/settings.ts'
 
@@ -90,6 +91,24 @@ const readHosts: Tighten<string> = (stored, chosen) => {
   return both.length === 0 || both.length === now.length ? stored : both.join(', ')
 }
 
+/**
+ * The sites with access set up: a site fewer, or one no longer written to, is the stricter. A
+ * window that does not know the field chose nothing.
+ */
+const fewerSites: Tighten<SiteKeyRecord[] | undefined> = (stored, chosen) => {
+  if (!stored || !chosen) return stored
+  let changed = false
+  const kept = stored.flatMap((site) => {
+    const now = chosen.find((one) => one.host === site.host)
+    if (now && (now.write || !site.write)) return [site]
+    changed = true
+    if (!now) return []
+    const { write: _write, ...read } = site
+    return [read]
+  })
+  return changed ? kept : stored
+}
+
 /** The fields that hold several limits, each stricter or not by itself. */
 export const BUDGETED: ReadonlySet<keyof AppSettings> = new Set(['agentPrefs', 'modelTuning'])
 
@@ -114,6 +133,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   egressAllow: readHosts,
   // Which of them a chat added: a mark, no permission.
   egressFromChat: null,
+  siteKeys: fewerSites,
   selfSettings: off,
   selfSettingsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

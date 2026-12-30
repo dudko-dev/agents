@@ -654,6 +654,52 @@ const ro: Catalog = {
   'set.hostsAsk':
     'Dacă e nevoie de un site care nu este în listă, asistentul întreabă în conversație.',
   'set.siteFromChat': 'adăugat din conversație',
+  'set.keyAdd': 'Adăugați o cheie',
+  'set.keyAddSite': 'Adăugați un site cu cheie',
+  'set.keySites': 'Site-uri cu chei',
+  'set.keyHeaders': 'Cheie adăugată: {names}',
+  'set.keyMissing': 'Cheia lipsește',
+  'set.keyWrites': 'Poate modifica date',
+  'set.keyListed': 'Site-ul apare singur în lista celor permise.',
+  'set.keyHow': 'Cum se trimite',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Antet propriu',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Salvat',
+  'set.keyReplace': 'Ca să îl înlocuiți, scrieți unul nou.',
+  'set.keyPrivate': 'Asistentul nu vede cheia. Se trimite numai la {host}.',
+  'set.keyPrivateSite': 'Asistentul nu vede cheia. Se trimite numai la acest site.',
+  'set.keyCors': 'Aici merg numai serviciile care acceptă cereri dintr-un browser.',
+  'set.keyCorsAccess':
+    'Pentru un serviciu care nu acceptă cereri dintr-un browser, deschideți site-ul lui într-o filă și permiteți acolo extensia.',
+  'set.keyMoreHeader': 'Adăugați încă un antet',
+  'set.keyRemoveHeader': 'Eliminați antetul',
+  'set.keyWrite': 'Permiteți modificarea datelor',
+  'set.keyWriteNote':
+    'Altfel asistentul poate doar să citească. Modificările se confirmă după regulile obișnuite ale conversației.',
+  'set.keyDeleteSite': 'Ștergeți site-ul',
+  'set.keyDelete': 'Ștergeți cheia',
+  'set.keyDeleteAsk': 'Ștergeți {host}? Se șterge și cheia.',
+  'set.keyDeleteLast':
+    '{host} este singurul site permis, așa că rămâne în listă. Se șterge numai cheia.',
+  'set.keyBadHost': 'Scrieți o singură adresă exactă, de exemplu api.example.com, fără *.',
+  'set.keyHasOne': '{host} are deja o cheie.',
+  'set.keyTooMany': 'Cel mult {max} site-uri pot avea chei.',
+  'set.keyNoToken': 'Scrieți tokenul.',
+  'set.keyNoName': 'Scrieți numele antetului.',
+  'set.keyBadName': '{name} nu este un nume de antet.',
+  'set.keyRefusedName': 'Browserul nu permite setarea {name}.',
+  'set.keyTwice': '{name} apare de două ori.',
+  'set.keyNoValue': 'Scrieți valoarea antetului.',
+  'set.keyBadValue': 'O valoare este un singur rând de litere latine, cifre și semne.',
+  'set.keyManyHeaders': 'Cel mult {max} antete pentru un site.',
+  'set.keyNotSaved': 'Cheia nu a putut fi salvată.',
+  'chat.siteBlocked':
+    '{host} nu a răspuns browserului. Aici merg numai serviciile care acceptă cereri dintr-un browser; se poate și ca site-ul să nu funcționeze.',
+  'chat.siteBlockedAccess':
+    '{host} nu a răspuns. Dacă nu acceptă cereri dintr-un browser, deschideți-l într-o filă și permiteți acolo extensia; se poate și ca site-ul să nu funcționeze.',
+  'chat.siteBlockedWrite':
+    'Modificarea s-ar putea să fi fost totuși făcută: verificați pe site înainte de a încerca din nou.',
   'set.siteListFull':
     'Lista de site-uri este plină, așa că {host} nu a fost salvat. Deocamdată asistentul îl poate citi, iar mai târziu va întreba din nou.',
   'set.siteNotSaved':

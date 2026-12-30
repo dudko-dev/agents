@@ -648,6 +648,53 @@ const hu: Catalog = {
   'set.hostsAsk':
     'Ha a listán nem szereplő webhelyre van szükség, az asszisztens rákérdez a csevegésben.',
   'set.siteFromChat': 'a csevegésből hozzáadva',
+  'set.keyAdd': 'Kulcs hozzáadása',
+  'set.keyAddSite': 'Kulccsal rendelkező webhely hozzáadása',
+  'set.keySites': 'Kulccsal rendelkező webhelyek',
+  'set.keyHeaders': 'Kulcs hozzáadva: {names}',
+  'set.keyMissing': 'Hiányzik a kulcs',
+  'set.keyWrites': 'Módosíthat adatokat',
+  'set.keyListed': 'A webhely magától megjelenik az engedélyezettek listáján.',
+  'set.keyHow': 'Hogyan küldje',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Saját fejléc',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Elmentve',
+  'set.keyReplace': 'A cseréhez írjon be újat.',
+  'set.keyPrivate': 'Az asszisztens nem látja a kulcsot. Csak ide megy: {host}.',
+  'set.keyPrivateSite': 'Az asszisztens nem látja a kulcsot. Csak erre a webhelyre megy.',
+  'set.keyCors':
+    'Itt csak azok a szolgáltatások működnek, amelyek fogadnak böngészőből érkező kéréseket.',
+  'set.keyCorsAccess':
+    'Ha egy szolgáltatás nem fogad böngészőből érkező kéréseket, nyissa meg a webhelyét egy lapon, és ott engedélyezze a bővítményt.',
+  'set.keyMoreHeader': 'Újabb fejléc hozzáadása',
+  'set.keyRemoveHeader': 'Fejléc eltávolítása',
+  'set.keyWrite': 'Adatok módosításának engedélyezése',
+  'set.keyWriteNote':
+    'Egyébként az asszisztens csak olvashat. A módosításokat a csevegés szokásos szabályai szerint kell jóváhagyni.',
+  'set.keyDeleteSite': 'Webhely törlése',
+  'set.keyDelete': 'Kulcs törlése',
+  'set.keyDeleteAsk': 'Törli ezt: {host}? A kulcsa is törlődik.',
+  'set.keyDeleteLast':
+    'A(z) {host} az egyetlen engedélyezett webhely, ezért a listán marad. Csak a kulcsa törlődik.',
+  'set.keyBadHost': 'Egyetlen pontos címet írjon be, például api.example.com, * nélkül.',
+  'set.keyHasOne': 'Ennek már van kulcsa: {host}.',
+  'set.keyTooMany': 'Legfeljebb {max} webhelynek lehet kulcsa.',
+  'set.keyNoToken': 'Írja be a tokent.',
+  'set.keyNoName': 'Írja be a fejléc nevét.',
+  'set.keyBadName': 'A(z) {name} nem fejlécnév.',
+  'set.keyRefusedName': 'A böngésző nem engedi beállítani ezt: {name}.',
+  'set.keyTwice': 'A(z) {name} kétszer szerepel.',
+  'set.keyNoValue': 'Írja be a fejléc értékét.',
+  'set.keyBadValue': 'Az érték egyetlen sor latin betűkből, számjegyekből és jelekből.',
+  'set.keyManyHeaders': 'Egy webhelyhez legfeljebb {max} fejléc tartozhat.',
+  'set.keyNotSaved': 'A kulcsot nem sikerült elmenteni.',
+  'chat.siteBlocked':
+    'A(z) {host} nem válaszolt a böngészőnek. Itt csak azok a szolgáltatások működnek, amelyek fogadnak böngészőből érkező kéréseket; az is lehet, hogy a webhely nem elérhető.',
+  'chat.siteBlockedAccess':
+    'A(z) {host} nem válaszolt. Ha nem fogad böngészőből érkező kéréseket, nyissa meg egy lapon, és ott engedélyezze a bővítményt; az is lehet, hogy a webhely nem elérhető.',
+  'chat.siteBlockedWrite':
+    'A módosítás ettől még megtörténhetett: mielőtt újrapróbálná, ellenőrizze a webhelyen.',
   'set.siteListFull':
     'A webhelyek listája megtelt, ezért a(z) {host} nem lett elmentve. Az asszisztens egyelőre olvashatja, később pedig újra rákérdez.',
   'set.siteNotSaved':
