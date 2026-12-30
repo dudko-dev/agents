@@ -63,23 +63,28 @@ class _ChatModelPickerState extends State<ChatModelPicker> {
       rows.add((head: s.name, provider: s.provider, row: null));
       rows.addAll([for (final m in found) (head: null, provider: s.provider, row: m)]);
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextBox(
-          key: const ValueKey('picker-search'),
-          app: true,
-          value: _query,
-          placeholder: tr('picker.search'),
-          semanticLabel: tr('picker.search'),
-          onChanged: (v) => setState(() => _query = v),
+    // The search box scrolls with the list: on a low screen with the keyboard up, one fixed
+    // above it would leave the list no room.
+    return CustomScrollView(
+      key: const ValueKey('picker-list'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TextBox(
+              key: const ValueKey('picker-search'),
+              app: true,
+              value: _query,
+              placeholder: tr('picker.search'),
+              semanticLabel: tr('picker.search'),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: ListView.builder(
-            key: const ValueKey('picker-list'),
-            padding: const EdgeInsets.only(bottom: 24),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        SliverPadding(
+          padding: const EdgeInsets.only(bottom: 24),
+          sliver: SliverList.builder(
             itemCount: rows.length + 1,
             itemBuilder: (context, i) {
               if (i == rows.length) return _end(look, rows.isEmpty);

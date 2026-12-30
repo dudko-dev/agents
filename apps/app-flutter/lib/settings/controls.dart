@@ -1030,17 +1030,30 @@ class PanelButton extends StatelessWidget {
                 border: ghost ? Border.all(color: look.border) : null,
                 borderRadius: BorderRadius.circular(look.radiusSm),
               ),
-              child: Padding(
-                padding: small
-                    ? const EdgeInsets.symmetric(horizontal: 9, vertical: 3)
-                    : EdgeInsets.symmetric(horizontal: ghost ? 13 : 12, vertical: ghost ? 10 : 9),
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: look.text(
-                    size: small ? 12 : 15,
-                    weight: ghost ? FontWeight.w400 : FontWeight.w600,
-                    color: ghost ? look.muted : look.onAccent,
+              child: ConstrainedBox(
+                // A finger's button.
+                constraints: BoxConstraints(
+                  minHeight: !small && ChatPointerScope.coarseOf(context) ? minTarget : 0,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Padding(
+                    padding: small
+                        ? const EdgeInsets.symmetric(horizontal: 9, vertical: 3)
+                        : EdgeInsets.symmetric(
+                            horizontal: ghost ? 13 : 12,
+                            vertical: ghost ? 10 : 9,
+                          ),
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: look.text(
+                        size: small ? 12 : 15,
+                        weight: ghost ? FontWeight.w400 : FontWeight.w600,
+                        color: ghost ? look.muted : look.onAccent,
+                      ),
+                    ),
                   ),
                 ),
               ),

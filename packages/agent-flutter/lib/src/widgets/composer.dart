@@ -17,7 +17,6 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:dudko_agent/dudko_agent.dart' show RunFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,12 +30,15 @@ import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import '../voice/recognizer.dart';
+import 'composer_deck.dart';
 import 'icons.dart';
 import 'messages.dart' show ChatFileChip;
 import 'model_menu.dart';
+import 'motion.dart';
 import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart' show ApprovalModeSwitch;
+import 'room.dart';
 import 'subagents.dart';
 
 export '../composer/composer_logic.dart'
@@ -1482,46 +1484,53 @@ class AgentComposerState extends State<AgentComposer> {
     ];
 
     // `.awr-queued__item`: a dashed box on the quiet fill, what waits and for what.
+    final low = ChatRoom.lowOf(context);
     Widget queuedItem({
       required AwrIconData icon,
       required String text,
       String? state,
       bool undelivered = false,
       List<Widget> actions = const [],
-    }) => CustomPaint(
-      foregroundPainter: ChatDashedBorder(color: undelivered ? t.warn : t.border, radius: 8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(8)),
-        child: Semantics(
-          liveRegion: true,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AwrIcon(icon, size: 13, color: undelivered ? t.warn : t.muted),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.text(size: 12.5),
-                    ),
+    }) {
+      final line = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AwrIcon(icon, size: 13, color: undelivered ? t.warn : t.muted),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.text(size: 12.5),
+            ),
+          ),
+        ],
+      );
+      return CustomPaint(
+        foregroundPainter: ChatDashedBorder(color: undelivered ? t.warn : t.border, radius: 8),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: low ? 3 : 5),
+          decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(8)),
+          child: Semantics(
+            liveRegion: true,
+            // A low chat: one line, without the word of what it waits for.
+            child: low && actions.isEmpty
+                ? line
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      line,
+                      if (state != null) Text(state, style: t.text(size: 12.5, color: t.muted)),
+                      ...actions,
+                    ],
                   ),
-                ],
-              ),
-              if (state != null) Text(state, style: t.text(size: 12.5, color: t.muted)),
-              ...actions,
-            ],
           ),
         ),
-      ),
-    );
+      );
+    }
 
     final queued = <Widget>[
       if (widget.showQueued)
@@ -1545,178 +1554,210 @@ class AgentComposerState extends State<AgentComposer> {
         ),
     ];
 
-    final input = Focus(
-      onKeyEvent: _onKey,
-      skipTraversal: true,
-      canRequestFocus: false,
-      child: TextField(
-        key: const ValueKey('composer-input'),
-        controller: _text,
-        focusNode: _focus,
-        minLines: 1,
-        maxLines: 8,
-        keyboardType: TextInputType.multiline,
-        textInputAction: TextInputAction.newline,
-        textAlignVertical: TextAlignVertical.top,
-        contentInsertionConfiguration: _wantsDropAndPaste
-            ? ContentInsertionConfiguration(onContentInserted: _inserted)
-            : null,
-        // 16 px under a finger: iOS zooms into a smaller field.
-        style: t.text(size: coarse ? 16 : null),
-        cursorColor: t.accent,
-        inputFormatters: [
-          if (max != null)
-            _LongTextFormatter(
-              max: max,
-              attachments: _canAttach,
-              onAttach: (text) => scheduleMicrotask(() {
-                if (mounted) _attachLong(text, 'pasted');
-              }),
-              onRefuse: () => scheduleMicrotask(() {
-                if (mounted) _say(_Notice(l.n('longTextRefused', max), tone: 'warn'));
-              }),
+    Widget inputOf({required int lines, required double minHeight, required bool oneLineHint}) =>
+        Focus(
+          onKeyEvent: _onKey,
+          skipTraversal: true,
+          canRequestFocus: false,
+          child: TextField(
+            key: const ValueKey('composer-input'),
+            controller: _text,
+            focusNode: _focus,
+            minLines: 1,
+            maxLines: lines,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            textAlignVertical: TextAlignVertical.top,
+            contentInsertionConfiguration: _wantsDropAndPaste
+                ? ContentInsertionConfiguration(onContentInserted: _inserted)
+                : null,
+            // 16 px under a finger: iOS zooms into a smaller field.
+            style: t.text(size: coarse ? 16 : null),
+            cursorColor: t.accent,
+            inputFormatters: [
+              if (max != null)
+                _LongTextFormatter(
+                  max: max,
+                  attachments: _canAttach,
+                  onAttach: (text) => scheduleMicrotask(() {
+                    if (mounted) _attachLong(text, 'pasted');
+                  }),
+                  onRefuse: () => scheduleMicrotask(() {
+                    if (mounted) _say(_Notice(l.n('longTextRefused', max), tone: 'warn'));
+                  }),
+                ),
+            ],
+            onChanged: (_) => setState(() {
+              _active = 0;
+              _paletteDismissed = false;
+              if (_text.text.isNotEmpty) _paletteOpen = false;
+            }),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintMaxLines: oneLineHint ? 1 : null,
+              hintStyle: t.text(size: coarse ? 16 : null, color: t.muted),
+              border: InputBorder.none,
+              isDense: true,
+              // `.awr-composer2__input`: 4 / 6 px inside, 2.6em at least (a low chat: one line).
+              constraints: BoxConstraints(minHeight: minHeight),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             ),
-        ],
-        onChanged: (_) => setState(() {
-          _active = 0;
-          _paletteDismissed = false;
-          if (_text.text.isNotEmpty) _paletteOpen = false;
-        }),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: t.text(size: coarse ? 16 : null, color: t.muted),
-          border: InputBorder.none,
-          isDense: true,
-          // `.awr-composer2__input`: 4 / 6 px inside, 2.6em at least.
-          constraints: BoxConstraints(minHeight: (coarse ? 16 : t.fontSize) * 2.6 + 8),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        ),
-      ),
-    );
+          ),
+        );
 
+    final room = ChatRoom.of(context);
+    final motion = ChatMotion.of(context);
     return LayoutBuilder(
       builder: (context, box) {
         // `compactWidth`: under 460 px the chips give up their words.
         final compact = box.maxWidth < widget.compactWidth;
-        // `.awr-toolbar`: 2 px between its parts - the ones that draw something.
-        final tools = <Widget>[
+        DeckPart tool(
+          String key,
+          Widget child, {
+          DeckRole role = DeckRole.lead,
+          DeckGive? give,
+          double? snug,
+        }) {
+          // A host's flexible part takes what the others leave.
+          final flexible = child is Flexible ? child : null;
+          return DeckPart(
+            key: ValueKey('deck-$key'),
+            role: role,
+            give: give ?? (flexible != null ? DeckGive.rest : DeckGive.keep),
+            snug: snug,
+            child: flexible?.child ?? child,
+          );
+        }
+
+        final tools = <DeckPart>[
           if (_canAttach)
-            _adding
-                ? SizedBox(
-                    width: coarse ? 38 : 30,
-                    height: coarse ? 38 : 30,
-                    child: Center(child: AwrSpinner(size: 16, color: t.icon)),
-                  )
-                : ChatIconButton(
-                    key: const ValueKey('composer-attach'),
-                    icon: AwrIcons.plus,
-                    iconSize: 18,
-                    tooltip: l.t('attach'),
-                    onPressed: widget.enabled ? () => unawaited(_attachFromPicker()) : null,
-                  ),
+            tool(
+              'attach',
+              _adding
+                  ? SizedBox(
+                      width: coarse ? 38 : 30,
+                      height: coarse ? 38 : 30,
+                      child: Center(child: AwrSpinner(size: 16, color: t.icon)),
+                    )
+                  : ChatIconButton(
+                      key: const ValueKey('composer-attach'),
+                      icon: AwrIcons.plus,
+                      iconSize: 18,
+                      tooltip: l.t('attach'),
+                      onPressed: widget.enabled ? () => unawaited(_attachFromPicker()) : null,
+                    ),
+            ),
           // `.awr-voicebtn`: the wave; while recording `.is-on`, in the danger colour.
           if (rec != null)
-            ChatIconButton(
-              key: const ValueKey('composer-voice'),
-              icon: AwrIcons.wave,
-              iconSize: 18,
-              tooltip: l.t('recordVoiceMessage'),
-              on: recordingOn,
-              toggled: recordingOn,
-              color: recordingOn ? t.danger : null,
-              onPressed: widget.enabled && !recordingOn && !(stt?.listening ?? false)
-                  ? () => unawaited(rec.start())
-                  : null,
+            tool(
+              'voice',
+              ChatIconButton(
+                key: const ValueKey('composer-voice'),
+                icon: AwrIcons.wave,
+                iconSize: 18,
+                tooltip: l.t('recordVoiceMessage'),
+                on: recordingOn,
+                toggled: recordingOn,
+                color: recordingOn ? t.danger : null,
+                onPressed: widget.enabled && !recordingOn && !(stt?.listening ?? false)
+                    ? () => unawaited(rec.start())
+                    : null,
+              ),
             ),
           if (showSlash)
-            ChatIconButton(
-              key: const ValueKey('composer-commands'),
-              icon: AwrIcons.slash,
-              iconSize: 18,
-              tooltip: l.t('commandsTitle'),
-              on: _paletteOpen,
-              expanded: _paletteOpen,
-              onPressed: () => setState(() {
-                _paletteOpen = !_paletteOpen;
-                _paletteDismissed = false;
-                _active = 0;
-              }),
+            tool(
+              'slash',
+              give: DeckGive.command,
+              ChatIconButton(
+                key: const ValueKey('composer-commands'),
+                icon: AwrIcons.slash,
+                iconSize: 18,
+                tooltip: l.t('commandsTitle'),
+                on: _paletteOpen,
+                expanded: _paletteOpen,
+                onPressed: () => setState(() {
+                  _paletteOpen = !_paletteOpen;
+                  _paletteDismissed = false;
+                  _active = 0;
+                }),
+              ),
             ),
-          ?widget.toolbar,
-          if (widget.showTimer) _RunTimer(running: running, compact: compact),
+          if (widget.toolbar case final own?) tool('toolbar', own),
+          if (widget.showTimer)
+            tool(
+              'timer',
+              role: DeckRole.middle,
+              give: DeckGive.clock,
+              _RunTimer(running: running, compact: compact),
+            ),
           if (widget.showAgents)
-            AgentsChip(
-              subagents: widget.subagents,
-              onStop: widget.onStopSubagent,
-              graph: widget.graph,
-              onOpenGraph: widget.onOpenGraph,
-              // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
-              // run has agents.
-              compact: compact,
+            tool(
+              'agents',
+              role: DeckRole.middle,
+              give: DeckGive.words,
+              snug: compact ? 38 : 42,
+              AgentsChip(
+                subagents: widget.subagents,
+                onStop: widget.onStopSubagent,
+                graph: widget.graph,
+                onOpenGraph: widget.onOpenGraph,
+                // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
+                // run has agents.
+                compact: compact,
+              ),
             ),
           if (widget.model != null || widget.thinking != null)
-            // The chip shrinks before anything else, and what is left of the row is the
-            // gap before the right-hand controls (`.awr-toolbar__spacer`).
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: ModelThinkingChip(
-                  model: widget.model,
-                  thinking: widget.thinking,
-                  compact: compact,
-                ),
-              ),
-            )
-          else
-            const Expanded(child: SizedBox.shrink()),
-          ?widget.toolbarEnd,
+            tool(
+              'model',
+              role: DeckRole.middle,
+              give: DeckGive.name,
+              ModelThinkingChip(model: widget.model, thinking: widget.thinking, compact: compact),
+            ),
+          if (widget.toolbarEnd case final own?) tool('toolbar-end', role: DeckRole.end, own),
           if (mode != null && widget.onApprovalMode != null)
-            ApprovalModeSwitch(mode: mode, onChanged: widget.onApprovalMode!, compact: compact),
-          if (canSteer) ...[
-            _SendButton(
-              key: const ValueKey('composer-steer'),
-              icon: const AwrIcon(AwrIcons.send, size: 16),
-              label: l.t('steer'),
-              onPressed: _send,
+            tool(
+              'mode',
+              role: DeckRole.end,
+              give: DeckGive.words,
+              snug: compact ? 28 : 32,
+              ApprovalModeSwitch(mode: mode, onChanged: widget.onApprovalMode!, compact: compact),
             ),
-          ],
-          if (running)
-            _SendButton(
-              key: const ValueKey('composer-stop'),
-              icon: AwrIcon(AwrIcons.stop, size: 16),
-              label: l.t('stop'),
-              stop: true,
-              onPressed: widget.onStop,
-            )
-          else
-            _SendButton(
-              key: const ValueKey('composer-send'),
-              icon: _waiting ? const AwrSpinner(size: 16) : const AwrIcon(AwrIcons.send, size: 16),
-              label: l.t('send'),
-              onPressed: canSend ? _send : null,
+          if (canSteer)
+            tool(
+              'steer',
+              role: DeckRole.end,
+              _SendButton(
+                key: const ValueKey('composer-steer'),
+                icon: const AwrIcon(AwrIcons.send, size: 16),
+                label: l.t('steer'),
+                onPressed: _send,
+              ),
             ),
-        ];
-        final rtl = Directionality.of(context) == TextDirection.rtl;
-        final toolbar = Row(
-          children: [
-            for (final (i, w) in tools.indexed)
-              if (i == 0)
-                w
-              else if (w is Flexible)
-                Flexible(
-                  flex: w.flex,
-                  fit: w.fit,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 2),
-                    child: w.child,
+          tool(
+            'go',
+            role: DeckRole.end,
+            running
+                ? _SendButton(
+                    key: const ValueKey('composer-stop'),
+                    icon: AwrIcon(AwrIcons.stop, size: 16),
+                    label: l.t('stop'),
+                    stop: true,
+                    onPressed: widget.onStop,
+                  )
+                : _SendButton(
+                    key: const ValueKey('composer-send'),
+                    icon: _waiting
+                        ? const AwrSpinner(size: 16)
+                        : const AwrIcon(AwrIcons.send, size: 16),
+                    label: l.t('send'),
+                    onPressed: canSend ? _send : null,
                   ),
-                )
-              else
-                _GapBefore(gap: 2, rtl: rtl, child: w),
-          ],
-        );
+          ),
+        ];
 
-        final parts = <Widget>[
+        // What stands above the field. It scrolls in the room the field and the toolbar leave,
+        // its end in view: the newest message that waits, what is attached.
+        final extras = <Widget>[
           if (queued.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1783,75 +1824,108 @@ class AgentComposerState extends State<AgentComposer> {
               onCancel: rec.cancel,
               onDone: rec.state == 'recording' ? () => unawaited(_finishRecording()) : null,
             ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: input),
-                  if (stt != null) ...[
-                    const SizedBox(width: 4),
-                    _MicButton(
-                      on: micOn,
-                      busy: micBusy,
-                      enabled: widget.enabled && !micBusy && !recordingOn,
-                      onPressed: () {
-                        _sttDismissed = null;
-                        stt.toggle();
-                      },
-                    ),
-                  ],
+        ];
+
+        // The box's own height, else what the chat leaves it: the field takes the lines that
+        // fit, and Send or Stop stays.
+        final height = box.maxHeight.isFinite ? box.maxHeight : room?.composer ?? double.infinity;
+        final inputStyle = t.text(size: coarse ? 16 : null);
+        var lines = 8;
+        final measure = TextPainter(
+          text: TextSpan(text: 'M', style: inputStyle),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final line = measure.preferredLineHeight;
+        measure.dispose();
+        final boxTop = low ? 4.0 : t.gap(8);
+        final boxBottom = low ? 4.0 : t.gap(6);
+        if (height.isFinite) {
+          // The box, its border, the field's own padding, the toolbar where it goes under the
+          // field, and a row of what stands above.
+          final beside = low && box.maxWidth >= 520;
+          final chrome =
+              boxTop +
+              boxBottom +
+              10 +
+              (beside ? 0 : (coarse ? 44 : 32) + t.gap(6)) +
+              (extras.isEmpty ? 0 : 32 + t.gap(6));
+          lines = ((height - chrome) / line).floor().clamp(1, 8);
+        }
+        final input = inputOf(
+          lines: lines,
+          minHeight: low ? line + 8 : (coarse ? 16 : t.fontSize) * 2.6 + 8,
+          // The hint does not push away a low chat's row, or what waits above the field.
+          oneLineHint: low || extras.isNotEmpty,
+        );
+
+        final field = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: input),
+                if (stt != null) ...[
+                  const SizedBox(width: 4),
+                  _MicButton(
+                    on: micOn,
+                    busy: micBusy,
+                    enabled: widget.enabled && !micBusy && !recordingOn,
+                    onPressed: () {
+                      _sttDismissed = null;
+                      stt.toggle();
+                    },
+                  ),
                 ],
-              ),
-              if (max != null && widget.showInputCounter && inputCounterShown(count, max))
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Semantics(
-                    liveRegion: count >= max,
-                    label: count >= max ? l.n('inputLimitFull', max) : null,
-                    child: Text(
-                      l.t('inputCount', {'n': count, 'max': max}),
-                      key: const ValueKey('input-counter'),
-                      textAlign: TextAlign.end,
-                      style: t
-                          .text(size: 11, color: count >= max ? t.warn : t.muted)
-                          .copyWith(
-                            height: 14 / 11,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
+              ],
+            ),
+            if (max != null && widget.showInputCounter && inputCounterShown(count, max))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Semantics(
+                  liveRegion: count >= max,
+                  label: count >= max ? l.n('inputLimitFull', max) : null,
+                  child: Text(
+                    l.t('inputCount', {'n': count, 'max': max}),
+                    key: const ValueKey('input-counter'),
+                    textAlign: TextAlign.end,
+                    style: t
+                        .text(size: 11, color: count >= max ? t.warn : t.muted)
+                        .copyWith(
+                          height: 14 / 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                   ),
                 ),
-            ],
-          ),
-          // Words heard but not final yet; then, stopped, the last words on their way.
-          if (stt != null && stt.listening && !micBusy && stt.interim.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                stt.interim,
-                key: const ValueKey('dictation-interim'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.text(size: 12, color: t.muted).copyWith(fontStyle: FontStyle.italic),
               ),
-            ),
-          if (micBusy)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Semantics(
-                liveRegion: true,
+            // Words heard but not final yet; then, stopped, the last words on their way.
+            if (stt != null && stt.listening && !micBusy && stt.interim.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
-                  l.t('transcribing'),
-                  key: const ValueKey('dictation-finishing'),
+                  stt.interim,
+                  key: const ValueKey('dictation-interim'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: t.text(size: 12, color: t.muted).copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
-            ),
-          toolbar,
-        ];
+            if (micBusy)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l.t('transcribing'),
+                    key: const ValueKey('dictation-finishing'),
+                    style: t.text(size: 12, color: t.muted).copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ),
+              ),
+          ],
+        );
 
         // `.awr-composer2`: the bubble's corner, a 1 px border that takes the accent while the
         // box has the focus, 8 / 8 / 6 px inside, its parts 6 px apart.
@@ -1887,7 +1961,7 @@ class AgentComposerState extends State<AgentComposer> {
                   : null,
               child: Container(
                 key: const ValueKey('composer-box'),
-                padding: EdgeInsets.fromLTRB(t.gap(8), t.gap(8), t.gap(8), t.gap(6)),
+                padding: EdgeInsets.fromLTRB(t.gap(8), boxTop, t.gap(8), boxBottom),
                 decoration: BoxDecoration(
                   color: t.composerBg,
                   borderRadius: BorderRadius.circular(t.radiusBubble),
@@ -1900,14 +1974,47 @@ class AgentComposerState extends State<AgentComposer> {
                   ),
                   boxShadow: t.shadow,
                 ),
+                // A host that gives the box no bound of its own: the chat's.
+                constraints: BoxConstraints(maxHeight: height),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var i = 0; i < parts.length; i++) ...[
-                      if (i > 0) SizedBox(height: t.gap(6)),
-                      parts[i],
+                    if (extras.isNotEmpty) ...[
+                      Flexible(
+                        key: const ValueKey('composer-extras'),
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < extras.length; i++) ...[
+                                if (i > 0) SizedBox(height: t.gap(6)),
+                                extras[i],
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(key: const ValueKey('composer-extras-gap'), height: t.gap(6)),
                     ],
+                    ComposerDeck(
+                      key: const ValueKey('composer-deck'),
+                      inRow: low,
+                      wordless: coarse ? 44 : 42,
+                      space: t.gap(6),
+                      duration: motion.move,
+                      curve: motion.curve,
+                      children: [
+                        DeckPart(
+                          key: const ValueKey('deck-field'),
+                          role: DeckRole.field,
+                          child: field,
+                        ),
+                        ...tools,
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -2372,65 +2479,5 @@ class _LongTextFormatter extends TextInputFormatter {
       default: // 'stop'
         return oldValue;
     }
-  }
-}
-
-/// [gap] before a part of a row - unless the part draws nothing (an idle timer, an agents chip
-/// that waits for agents): a flex gap is between parts that are there.
-class _GapBefore extends SingleChildRenderObjectWidget {
-  const _GapBefore({required this.gap, required this.rtl, required super.child});
-  final double gap;
-  final bool rtl;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderGapBefore(gap, rtl);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderGapBefore renderObject) => renderObject
-    ..gap = gap
-    ..rtl = rtl;
-}
-
-class _RenderGapBefore extends RenderShiftedBox {
-  _RenderGapBefore(this._gap, this._rtl) : super(null);
-  double _gap;
-  set gap(double value) {
-    if (value == _gap) return;
-    _gap = value;
-    markNeedsLayout();
-  }
-
-  bool _rtl;
-  set rtl(bool value) {
-    if (value == _rtl) return;
-    _rtl = value;
-    markNeedsLayout();
-  }
-
-  double _with(double width) => width > 0 ? width + _gap : 0;
-
-  @override
-  double computeMinIntrinsicWidth(double height) => _with(child?.getMinIntrinsicWidth(height) ?? 0);
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => _with(child?.getMaxIntrinsicWidth(height) ?? 0);
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final s = child?.getDryLayout(constraints.deflate(EdgeInsets.only(left: _gap))) ?? Size.zero;
-    return constraints.constrain(Size(_with(s.width), s.height));
-  }
-
-  @override
-  void performLayout() {
-    final c = child;
-    if (c == null) {
-      size = constraints.smallest;
-      return;
-    }
-    c.layout(constraints.deflate(EdgeInsets.only(left: _gap)), parentUsesSize: true);
-    final there = c.size.width > 0;
-    (c.parentData! as BoxParentData).offset = Offset(there && !_rtl ? _gap : 0, 0);
-    size = constraints.constrain(Size(_with(c.size.width), c.size.height));
   }
 }

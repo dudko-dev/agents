@@ -534,6 +534,8 @@ class DeviceModelButton extends StatelessWidget {
     minHeight: ChatPointerScope.coarseOf(context) ? minTarget : 40,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     fontSize: 14,
+    // Large text on a narrow screen: the size to be downloaded is never cut off.
+    maxLines: 3,
   );
 }
 

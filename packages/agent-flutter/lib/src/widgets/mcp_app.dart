@@ -162,6 +162,7 @@ class _ArmedButtonState extends State<ArmedButton>
             child: ChatButton(
               label: widget.label,
               filled: widget.filled,
+              minHeight: ChatPointerScope.coarseOf(context) ? minTarget : null,
               onPressed: () {
                 final detail = _pointer ? 1 : 0;
                 _pointer = false;
@@ -228,6 +229,7 @@ class AppRequestPrompt extends StatelessWidget {
         ChatButton(
           key: ValueKey('app-decline-${r.id}'),
           label: decline,
+          minHeight: ChatPointerScope.coarseOf(context) ? minTarget : null,
           onPressed: () => onAnswer(r.id, false),
         ),
       ],

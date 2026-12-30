@@ -1016,7 +1016,8 @@ class _FilesPanelState extends State<FilesPanel> {
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
-              child: Padding(
+              // Taller than the screen (large text, a low window), it scrolls.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
