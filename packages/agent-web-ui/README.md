@@ -116,7 +116,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createElevenLabsSpeech`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -557,6 +557,84 @@ The end of an utterance (`endpointer`) is a pause, shorter the longer the person
 The parts work on their own too: `createEndpointer`, `createSentenceSegmenter`,
 `createSpeechQueue`. For another way to hear and speak (another realtime model) implement
 `VoiceTransport`; its comment in the types says what that takes.
+
+### ElevenLabs in the chained transport
+
+`createElevenLabsSpeech` gives the chained transport ElevenLabs' speech to text and text to speech.
+The answer stays yours: any model, any agent.
+
+```ts
+import {
+  createBrowserVoiceDetector,
+  createChainedTransport,
+  createElevenLabsSpeech,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const speech = createElevenLabsSpeech({
+  credentials: async (use) => ({ token: await myServer.elevenLabsToken(use) }), // or { apiKey }
+  voiceId: 'your-voice-id', // from the account's list of voices
+  lang: 'en',
+})
+
+const voice = createVoiceSession({
+  transport: createChainedTransport({
+    inputs: speech.input(createBrowserVoiceDetector()), // or your own detector
+    transcribe: speech.transcribe,
+    synthesize: speech.synthesize,
+    respond: (text, { signal }) => myAnswer(text, signal),
+    lang: 'en',
+  }),
+})
+```
+
+`speech.input(detector)` sends an utterance to ElevenLabs while the person speaks, so its words are
+there soon after its end, and the session's `onPartial` gets them as they come. Each part works
+without the others: with `inputs: { detector }` the recordings are uploaded when they are finished,
+and `transcribe` and `synthesize` also do for `createRecordingRecognizer` and `createAudioSpeaker`.
+
+| `createElevenLabsSpeech` option | Default | What |
+| --- | --- | --- |
+| `credentials(use)` | - | gives `{ apiKey }`, or `{ token }` of the type `use` (below). Called for every connection and request |
+| `voiceId` | - | the voice that reads |
+| `speechModel` | `eleven_flash_v2_5` | a model of ElevenLabs' text-to-speech WebSocket. It has no `eleven_v3` or `eleven_v4` |
+| `voiceSettings` | the voice's | `stability`, `similarityBoost`, `style`, `speakerBoost`, `speed` |
+| `realtimeModel` | `scribe_v3_live` | what recognizes while the person speaks |
+| `recordingModel` | `scribe_v3` | what recognizes a finished recording |
+| `lang` | - | a hint for recognition. Give the transport the same |
+| `region` | the global address | `us`, `eu`, `in` or `sg`: where the account's data lives |
+| `logging` | on | `false` asks ElevenLabs to keep nothing (enterprise accounts only) |
+| `onFallback(error)` | - | an utterance could not be recognized while it was spoken, and its recording was uploaded instead |
+| `fetch`, `WebSocket`, `now`, `setTimer` | the page's | for tests |
+
+`speech.input(detector, options)` takes `source`, as every input, and `getStream` and `workletUrl`,
+as the [Gemini Live transport](#the-gemini-live-transport). It opens a microphone of its own for the
+session. To have one permission question for it and your detector, give both clones of one stream,
+and stop that stream in your detector's `stop`.
+
+**What is sent.** An utterance, with up to three seconds of the quiet before it. Other quiet and
+clicks stay on the device. A connection lasts for one utterance. If it fails, or is slow, the whole
+recording is uploaded, never a part of the words taken: that utterance is then paid for twice. Tell
+the person that their voice and the answers go to ElevenLabs, under its terms for your account; by
+default ElevenLabs keeps them in the account's history.
+
+**Your key.** A key in a page can be read by anybody who opens its developer tools: give the
+person's own, never yours. To pay for your visitors, make a
+[single-use token](https://elevenlabs.io/docs/api-reference/tokens/create) on your server for each
+call of `credentials`. `use` is its type: `realtime_scribe`, `batch_scribe` or `tts_websocket`. With
+a key the page makes the tokens for live recognition itself. The credential goes to ElevenLabs'
+addresses only, and is in no event or error: an `ElevenLabsError` has a `code`
+(`quota_exceeded`, an HTTP status, a WebSocket close code), never the service's own text.
+
+**A Content-Security-Policy** needs `connect-src https://api.elevenlabs.io wss://api.elevenlabs.io`
+(or the region's host), `media-src blob:`, and `script-src blob:` or `workletUrl`. The browser's
+detector has a worklet and a `workletUrl` of its own (see [The speech detector](#the-speech-detector)).
+
+**The voice.** The audio of a sentence arrives in pieces, but is played when all of it is there: the
+chain plays whole files, and can then say how much of a sentence was heard. The next sentence is made
+while one plays.
+
+It has been tried in Chromium against a stand-in of ElevenLabs, not yet with the service itself.
 
 ### The Gemini Live transport
 
@@ -1283,7 +1361,7 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 
 ## Security boundaries
 
-Six parts of this package are security boundaries.
+Seven parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
@@ -1305,6 +1383,9 @@ Six parts of this package are security boundaries.
 - **The key of a realtime transport** (`./voice-session`): in no event, error or log line - see
   [The Gemini Live transport](#the-gemini-live-transport) and
   [The OpenAI Realtime transport](#the-openai-realtime-transport).
+- **The key for ElevenLabs** (`./voice-session`): sent to ElevenLabs' own hosts only, along no
+  redirect, and in no event or error - see
+  [ElevenLabs in the chained transport](#elevenlabs-in-the-chained-transport).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page
