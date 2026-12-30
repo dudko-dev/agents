@@ -260,6 +260,13 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'A aba em que o assistente trabalhava neste chat foi fechada antes de ele terminar.',
   sessionBusyTab: 'Aguardando a outra aba terminar este chat…',
   sessionBusyRun: 'Aguardando a outra resposta deste chat terminar…',
+  tooManyChatsAnswering: {
+    one: 'O assistente está respondendo em {count} chat. Aguarde terminar ou pare-o.',
+    many: 'O assistente está respondendo em {count} de chats. Aguarde um terminar ou pare um.',
+    other: 'O assistente está respondendo em {count} chats. Aguarde um terminar ou pare um.',
+  },
+  deviceModelBusy:
+    'O modelo deste dispositivo está respondendo em outro chat. Aguarde terminar ou pare-o.',
   fromAnotherTab: 'de outra aba',
   failed: 'falhou',
   toolUnfinished: 'não concluído',

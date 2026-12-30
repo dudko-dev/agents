@@ -243,6 +243,12 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Onglè kote asistan an t ap travay sou chat sa a fèmen anvan li te fini.',
   sessionBusyTab: 'N ap tann lòt onglè a fini chat sa a…',
   sessionBusyRun: 'N ap tann lòt repons nan chat sa a fini…',
+  tooManyChatsAnswering: {
+    one: 'Asistan an ap reponn nan {count} chat. Tann li fini, oswa kanpe l.',
+    other: 'Asistan an ap reponn nan {count} chat. Tann youn ladan yo fini, oswa kanpe youn.',
+  },
+  deviceModelBusy:
+    'Modèl ki sou aparèy sa a ap reponn nan yon lòt chat. Tann li fini, oswa kanpe l.',
   fromAnotherTab: 'soti nan yon lòt onglè',
   failed: 'echwe',
   toolUnfinished: 'pa fini',

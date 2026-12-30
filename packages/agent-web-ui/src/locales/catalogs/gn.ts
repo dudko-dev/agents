@@ -246,6 +246,11 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Tenda pytyvõhára omba’apohápe ko chat-pe oñemboty oparã mboyve.',
   sessionBusyTab: 'Oha’arõ ambue tenda omohu’ã peve ko chat…',
   sessionBusyRun: 'Oha’arõ ko chat ambue mbohovái opa peve…',
+  tooManyChatsAnswering: {
+    one: 'Pytyvõhára ombohovái {count} chat-pe. Eha’arõ opa peve térã ejoko.',
+    other: 'Pytyvõhára ombohovái {count} chat-pe. Eha’arõ peteĩ opa peve térã ejoko peteĩ.',
+  },
+  deviceModelBusy: 'Ko mba’e’oka modelo ombohovái ambue chat-pe. Eha’arõ opa peve térã ejoko.',
   fromAnotherTab: 'ambue tendágui',
   failed: 'ojavy',
   toolUnfinished: 'noñemohu’ãi',
