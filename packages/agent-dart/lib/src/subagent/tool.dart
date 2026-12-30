@@ -27,6 +27,7 @@ import '../tools/wrap.dart';
 import '../util.dart';
 import '../wait_clock.dart';
 import '../tools/run_caller.dart';
+import '../tools/site_consent.dart';
 import 'dynamic.dart';
 import 'dynamic_shared.dart';
 import 'protocol.dart';
@@ -225,11 +226,28 @@ AgentTool createSubagentTool(
                   final unfollow = child != null && leader != null
                       ? followClock(child, leader)
                       : null;
+                  // A tool that asks for sites is asked by the parent too: the copy made here
+                  // does not carry that mark, so the child never asks about it itself.
+                  final consent = siteConsentOf(e.value);
+                  ({bool covered, SiteVerdict? verdict})? site;
                   try {
-                    await run.approve(e.key, input, e.value.readOnly);
+                    if (consent != null) {
+                      site = await run.approveSite?.call(
+                        e.key,
+                        consent,
+                        input,
+                        e.value.readOnly,
+                        signal: o.abortSignal,
+                      );
+                    }
+                    if (!(site?.covered ?? false)) {
+                      await run.approve(e.key, input, e.value.readOnly);
+                    }
                   } finally {
                     unfollow?.call();
                   }
+                  final verdict = site?.verdict;
+                  if (verdict != null) markSiteVerdict(o, verdict);
                   return e.value.execute!(input, o);
                 },
               ),
@@ -402,6 +420,7 @@ AgentTool createSubagentTool(
               runKey: runCtx?.runKey,
               sessionLocks: runCtx?.sessionLocks?.call() ?? const [],
               elicitations: runCtx?.elicitations,
+              sites: runCtx?.sites,
               delegated: (id: id, depth: 1),
             ),
             () => agent.runHelper(

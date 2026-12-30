@@ -426,6 +426,13 @@ export interface ApprovalView {
    */
   change?: ApprovalChange
   /**
+   * Set when `web_fetch` wants a site that is not on the allow list (the core's `site`,
+   * `egress.ask`): the host as it will be connected to and the full address. The card shows these
+   * in place of the input; "Once" is a yes, "Always" is a yes with `remember` - this host, never
+   * "always allow web_fetch" - and "No" a no.
+   */
+  site?: { host: string; url: string }
+  /**
    * The tool's own words about the call (the core's `summary`, `withApprovalSummary`): a write's
    * path and line counts, a commit's message. Plain text from the host: show it as text, in place
    * of the raw input (`<ToolApprovalPrompt>` does).

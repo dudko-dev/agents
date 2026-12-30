@@ -367,6 +367,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Gotovo',
   changeSince: 'Otada ponovno promijenjeno',
   changeNextMessage: 'Vrijedi od vaše sljedeće poruke',
+  siteLead: 'Asistent želi pročitati web-mjesto',
+  siteOnce: 'Jednom',
+  siteAlways: 'Uvijek',
+  siteNo: 'Ne',
+  siteAlwaysNote: '„Uvijek” dodaje web-mjesto na popis u postavkama.',
   hostSettingsTitle: 'Postavke aplikacije',
   hostSettingsBuiltIn: 'Ugrađeno',
   hostSettingsLead:

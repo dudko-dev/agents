@@ -41,6 +41,9 @@
 - **Change to events, with or without a task board**: `StepToolCallEvent` / `StepToolResultEvent`
   carry `callId`, the id the tool was called with (null in the prompted tool mode);
   `ToolLoopCallbacks.onToolCallId`.
+- **One closed question outside a run**, as in the browser core: `agent.decide(ClosedQuestion(...))`
+  answers one of the options' ids, or null when there is no clear answer (it never throws). The
+  decision model first, else a small model call; counted in `usage`.
 - **The agent sets up its own app**, as the browser core's `host-settings` does:
   `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
   `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a

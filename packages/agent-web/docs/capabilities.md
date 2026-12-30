@@ -3049,6 +3049,54 @@ Approval: an open-internet `web_fetch` is a way to leak data through the URL, so
 **write**; with an `allow` list it is **read-only**. Each request emits `egress.request`
 (`url` is origin and path only — no query string —, `allowed`, `status` or `reason`).
 
+### Asking about a site that is not on the list
+
+With `ask: true` a host that is not on the `allow` list is put to the person instead of refused:
+
+```ts
+createAgent({
+  model,
+  egress: {
+    allow: ['docs.example.com'],
+    ask: true,
+    onAllowHost: (host) => saveToSettings(host), // "Always": yours to keep
+  },
+  toolApproval: {
+    onRequest: (req) => (req.site ? showSiteCard(req.site) : showCard(req)),
+  },
+})
+```
+
+`req.site` (also on `tool.approval-requested`) is `{ host, url }`, taken from the validated URL:
+the host as it is connected to (a name in other scripts as punycode) and the full address that
+will be requested. Show these, never `input`, which is the model's words. The answers:
+
+| Answer | Meaning |
+| --- | --- |
+| `true` | **Once**: this call, this address. |
+| `{ approved: true, remember: true }` | **Always**: exactly this host (no subdomain, no parent) for the agent's life; `onAllowHost` is told. The library stores nothing. |
+| `false` | **No**: the model is told not to retry, and the host is not asked about again in this run. |
+
+- **Only what a yes could fetch is asked about**: a public `https` host on a port the policy
+  permits. A private, loopback, link-local or metadata address, an internal name (also with
+  `allowPrivateNetwork`), credentials in the URL, a denied host, `http` and a host that is not a
+  plain name are refused without a question, as without `ask`. A request a person allowed reaches
+  public `https` only.
+- **Asked in every approval mode**, `'autopilot'` included, and whatever a rule that allows
+  `web_fetch` or its "always allow" say. A rule or a mode that refuses `web_fetch` refuses the call
+  with no question. Where `web_fetch` itself needs consent, the one card covers both. A card's
+  "Always" is about the host, never "always allow web_fetch".
+- **With nobody to ask** (no `onRequest`, a worker subagent) the call is refused and says so.
+- **One question per host at a time.** Calls of the same address made at once share its answer;
+  "Always" and "No" answer every waiting call of the host; after "Once" a waiting call of another
+  address asks about its own. `toolApproval.timeoutMs` and a stop work as for any approval.
+- **A run stops asking after 3 "No"s.** Helpers and subagents share the run's "No"s; a helper's
+  question carries `subagent`.
+- **No redirect is followed** with `ask`, `followRedirects` or not: a page cannot see where one
+  leads before the request is made. The model may fetch the new address, which is asked about.
+- Without an `allow` list `ask` means nothing. `web_search` keeps the results a yes would open
+  (not a grounded search's redirect links: a yes for those would not reach the site).
+
 ## Search: finding the page to fetch
 
 `web_fetch` reads a page the model already knows the address of. `search` is its companion: one
@@ -4273,7 +4321,7 @@ neither.
 | --- | --- |
 | `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
-| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?` (`summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, site?` (`site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
 | `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |

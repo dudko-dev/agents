@@ -7,6 +7,7 @@ import { clip } from '../llm/util.js'
 import type { ProviderModelSpec } from '../providers/types.js'
 import type { CredentialStore } from '../secrets/store.js'
 import { isReadOnlyTool, withoutMainRunTools } from '../tools/approval.js'
+import { siteConsentOf, type SiteVerdict } from '../tools/site-consent.js'
 import type { AgentTool } from '../tools/types.js'
 import { withSessionLocks } from '../sync/session.js'
 import { withCaller, type RunCaller } from '../tools/run-caller.js'
@@ -265,6 +266,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
 
   const gatedHostTools = (
     approve: ((name: string, input: unknown, readOnly: boolean) => Promise<void>) | undefined,
+    approveSite: ToolRunContext['approveSite'],
     id: string,
     elicitations: { count: number } | undefined,
     clock: IWaitClock,
@@ -285,14 +287,27 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
               // The PARENT's gate asks, and stops the parent's clock while a person decides; the
               // child's step is waiting for this call too, so its clock follows meanwhile (in a
               // worker the call carries no run of the child's: the worker follows by message).
+              // A tool that asks for sites is asked by the parent too: the copy made here does not
+              // carry that mark, so the child never asks about it itself.
               const child = toolRunContextOf(o)?.clock
               const unfollow = child ? followClock(child, clock) : undefined
+              const readOnly = isReadOnlyTool(t as Tool)
+              const consent = siteConsentOf(t)
+              const { abortSignal } = (o ?? {}) as { abortSignal?: AbortSignal }
+              let site: { covered: boolean; verdict?: SiteVerdict } | undefined
               try {
-                await approve(name, input, isReadOnlyTool(t as Tool))
+                if (consent) {
+                  site = await approveSite?.(name, consent, input, readOnly, abortSignal)
+                }
+                if (!site?.covered) await approve(name, input, readOnly)
               } finally {
                 unfollow?.()
               }
-              return execute.call(t, input, o)
+              return execute.call(
+                t,
+                input,
+                site?.verdict ? { ...(o as object), egressSite: site.verdict } : o,
+              )
             },
           },
         ]
@@ -563,6 +578,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
         }
         const hostTools = gatedHostTools(
           runCtx?.approve,
+          runCtx?.approveSite,
           id,
           runCtx?.elicitations,
           clock,
@@ -600,6 +616,7 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
                   ...(runCtx?.holdForTurn ? { holdForTurn: runCtx.holdForTurn } : {}),
                   ...(runCtx?.runKey ? { runKey: runCtx.runKey } : {}),
                   ...(runCtx?.elicitations ? { elicitations: runCtx.elicitations } : {}),
+                  ...(runCtx?.sites ? { sites: runCtx.sites } : {}),
                   ...(runCtx?.modelRun ? { root: runCtx.modelRun } : {}),
                 },
               )

@@ -49,6 +49,7 @@ import '../tools/approval.dart';
 import '../tools/consent_mark.dart';
 import '../tools/run_approval.dart';
 import '../tools/run_caller.dart';
+import '../tools/site_consent.dart' show SiteRun;
 import '../tools/ask_user.dart';
 import '../tools/mode.dart';
 import '../tools/egress.dart';
@@ -59,6 +60,7 @@ import '../tools/wrap.dart';
 import '../util.dart';
 import '../wait_clock.dart';
 import 'control.dart';
+import 'decide.dart';
 import 'executor.dart';
 import 'internal.dart';
 import 'orchestrator.dart';
@@ -877,6 +879,44 @@ class Agent implements HelperAgent, TaskAgent {
     );
   }
 
+  /// A closed question about a text, outside any run, for a host's own judgement:
+  /// `config.decisionModel` first, else the light tier's model (`executorTiers`), else the
+  /// planner's; no tools, no memory, nothing of the agent's context. Its tokens count in [usage] /
+  /// [sessionUsage] - of [sessionId], by default `config.sessionId` - and reach [onEvent] as
+  /// `usage` events of phase `'app'`. [timeoutMs] is for the whole of it (default `chatTimeoutMs`;
+  /// 0 = no limit). Answers the id of the chosen option, or null: an answer that is none, a
+  /// failure, a stop or the time up. It never throws.
+  Future<String?> decide(
+    ClosedQuestion question, {
+    AbortSignal? signal,
+    int? timeoutMs,
+    String? sessionId,
+    void Function(AgentEvent event)? onEvent,
+  }) async {
+    final sid = sessionId ?? _cfg.sessionId;
+    final bounded = timeoutSignal(signal, timeoutMs ?? _cfg.chatTimeoutMs);
+    try {
+      return await decideClosed(
+        model: tiers?.byTier[ModelTier.light]?.model ?? plannerModel,
+        decisionModel: decisionModel,
+        decision: config.decision,
+        temperature: _cfg.temperature,
+        question: question,
+        spend: (usage) {
+          _charge(sid, usage);
+          try {
+            onEvent?.call(UsageEvent('app', usage));
+          } catch (_) {
+            // A bad handler must not lose the answer.
+          }
+        },
+        signal: bounded,
+      );
+    } finally {
+      if (!identical(bounded, signal)) bounded?.dispose();
+    }
+  }
+
   void _charge(String sessionId, Usage u) {
     _usage = _usage + u;
     _sessionUsage[sessionId] = (_sessionUsage[sessionId] ?? Usage.empty) + u;
@@ -1115,6 +1155,8 @@ class Agent implements HelperAgent, TaskAgent {
     // One count of the questions MCP servers ask the user per run the HOST started: a helper's
     // and a subagent's calls count on it too.
     final elicitations = this.seed?.elicitations ?? caller?.elicitations ?? AskedCount(0);
+    // One set of answers about sites per run the HOST started, too.
+    final sites = caller?.sites ?? SiteRun();
     // What the run's subagents run under: its callers' locks and its own.
     final sessionLocks = <String>[...?caller?.sessionLocks, ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
@@ -1298,6 +1340,7 @@ class Agent implements HelperAgent, TaskAgent {
               holdForTurn: holdForTurn,
               runKey: runKey,
               elicitations: elicitations,
+              sites: sites,
             ),
           )
         : null;
@@ -1436,6 +1479,7 @@ class Agent implements HelperAgent, TaskAgent {
         subagent: seed?.subagent,
         delegated: caller?.delegated,
         elicitations: elicitations,
+        sites: sites,
       ),
     );
 

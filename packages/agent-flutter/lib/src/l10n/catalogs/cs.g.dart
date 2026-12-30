@@ -394,6 +394,11 @@ const Map<String, Object> catalogCs = {
   'changeDone': 'Hotovo',
   'changeSince': 'Od té doby znovu změněno',
   'changeNextMessage': 'Platí od vaší další zprávy',
+  'siteLead': 'Asistent chce přečíst web',
+  'siteOnce': 'Jednou',
+  'siteAlways': 'Vždy',
+  'siteNo': 'Ne',
+  'siteAlwaysNote': '„Vždy“ přidá web do seznamu v nastavení.',
   'hostSettingsTitle': 'Nastavení aplikace',
   'hostSettingsBuiltIn': 'Vestavěné',
   'hostSettingsLead':
