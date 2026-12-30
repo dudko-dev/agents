@@ -4,6 +4,7 @@ import { renderHook } from './helpers/render-hook.ts'
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { createAgentController, type ChatView } from '@dudko.dev/agent-web-ui/controller'
 import { useAgent } from '../dist/index.js'
 import { scriptedModel, stageOf, type Reply } from './helpers/scripted-model.ts'
 
@@ -187,5 +188,140 @@ test('useAgent: thinking - the hook carries the level, setThinking applies it to
     calls.slice(third).every((c) => c.reasoning === undefined),
     'auto sends nothing',
   )
+  await hook.unmount()
+})
+
+// ── runs of several chats (`backgroundRuns`) ─────────────────────────────
+
+test('useAgent: every method of the controller is handed out', async () => {
+  const config = { model: answering('x').model, toolMode: 'native' as const }
+  const controller = createAgentController(config)
+  const methods = Object.entries(Object.getOwnPropertyDescriptors(controller))
+    .filter(([, property]) => typeof property.value === 'function')
+    .map(([name]) => name)
+    // The hook's own to do: it renders what changes, takes new props and ends with the component.
+    .filter((name) => !['subscribe', 'update', 'dispose'].includes(name))
+  controller.dispose()
+  assert.ok(methods.includes('stopAll') && methods.includes('followHiddenChats'), `${methods}`)
+  const hook = renderHook(() => useAgent(config), undefined)
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  const handed = hook.result.current as unknown as Record<string, unknown>
+  assert.deepEqual(
+    methods.filter((name) => typeof handed[name] !== 'function'),
+    [],
+  )
+  await hook.unmount()
+})
+
+/** A follower that writes down what it is told. */
+const listener = () => {
+  const told: string[] = []
+  return {
+    told,
+    follower: {
+      update: (view: ChatView) => {
+        const answer = view.messages.filter((m) => m.role === 'assistant').at(-1)?.content
+        told.push(`${view.sessionId}: ${view.isRunning ? 'running' : answer}`)
+      },
+      release: (sessionId: string) => told.push(`${sessionId}: released`),
+    },
+  }
+}
+
+for (const strict of [false, true]) {
+  test(`useAgent: a chat answered while another is shown reaches a follower that comes later${strict ? ' under StrictMode' : ''}`, async () => {
+    const { model } = asking()
+    const config = { model, toolMode: 'native' as const, askUser: true }
+    const hook = renderHook(() => useAgent(config, { backgroundRuns: true }), undefined, { strict })
+    assert.equal(hook.result.current?.runRefusal(), undefined)
+    await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+    assert.equal(hook.result.current.backgroundRuns, true)
+
+    /** Ask chat `id` and leave it while it waits for the person. */
+    const leftAsking = async (id: string) => {
+      hook.result.current.loadChat({ sessionId: id, messages: [] })
+      // Read ahead of the render.
+      assert.equal(hook.result.current.getSnapshot().sessionId, id)
+      await hook.settle(() => hook.result.current.sessionId === id, `chat ${id}`)
+      const done = hook.result.current.run('Make a picture')
+      await hook.settle(() => hook.result.current.pendingQuestions.length > 0, 'the question')
+      const question = hook.result.current.pendingQuestions[0]!.id
+      hook.result.current.loadChat({ sessionId: `not-${id}`, messages: [] })
+      await hook.settle(() => hook.result.current.chats[id] === 'waiting', `${id} waits unseen`)
+      return {
+        answer: () => hook.result.current.answerQuestion(question, { choice: ['Draw it (SVG)'] }),
+        done,
+      }
+    }
+
+    // It ends with nobody following: the next one to follow is told, once.
+    const a = await leftAsking('a')
+    assert.equal(a.answer(), true)
+    await a.done
+    await hook.settle(() => hook.result.current.chats.a === 'unseen', 'a ended')
+    const first = listener()
+    const unfollow = hook.result.current.followHiddenChats(first.follower)
+    assert.deepEqual(first.told, ['a: All done.', 'a: released'])
+    unfollow()
+    const second = listener()
+    hook.result.current.followHiddenChats(second.follower)
+    assert.deepEqual(second.told, [], 'once')
+
+    // One followed as it goes is told as it goes, and once.
+    const b = await leftAsking('b')
+    await hook.settle(() => second.told.includes('b: running'), 'b is told of')
+    assert.equal(b.answer(), true)
+    await b.done
+    await hook.settle(() => second.told.includes('b: released'), 'b is over')
+    assert.equal(second.told.filter((line) => line === 'b: All done.').length, 1)
+    assert.equal(second.told.filter((line) => line === 'b: released').length, 1)
+
+    // A follower that comes while one is answered is told at once. A deleted one is not told.
+    const c = await leftAsking('c')
+    const third = listener()
+    hook.result.current.followHiddenChats(third.follower)
+    assert.deepEqual(third.told, ['c: running'])
+    assert.equal(hook.result.current.runRefusal(), undefined)
+    await hook.result.current.forgetSession('c')
+    await c.done
+    const fourth = listener()
+    hook.result.current.followHiddenChats(fourth.follower)
+    assert.deepEqual(fourth.told, [])
+
+    // Unmounted with a chat still answered: nothing is told from then on.
+    await leftAsking('d')
+    const { followHiddenChats, stopAll, stopChat } = hook.result.current
+    await hook.unmount()
+    const late = listener()
+    followHiddenChats(late.follower)
+    assert.deepEqual(late.told, [])
+    stopAll()
+    stopChat('d')
+  })
+}
+
+test('useAgent: a chat deleted after it ended unseen is told to nobody', async () => {
+  const hook = renderHook(
+    () =>
+      useAgent(
+        { model: asking().model, toolMode: 'native', askUser: true },
+        { backgroundRuns: true },
+      ),
+    undefined,
+  )
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  hook.result.current.loadChat({ sessionId: 'a', messages: [] })
+  await hook.settle()
+  const done = hook.result.current.run('Make a picture')
+  await hook.settle(() => hook.result.current.pendingQuestions.length > 0, 'the question')
+  const question = hook.result.current.pendingQuestions[0]!.id
+  hook.result.current.loadChat({ sessionId: 'b', messages: [] })
+  hook.result.current.answerQuestion(question, { choice: ['Draw it (SVG)'] })
+  await done
+  await hook.settle(() => hook.result.current.chats.a === 'unseen', 'a ended')
+  await hook.result.current.forgetSession('a')
+  const late = listener()
+  hook.result.current.followHiddenChats(late.follower)
+  assert.deepEqual(late.told, [])
   await hook.unmount()
 })
