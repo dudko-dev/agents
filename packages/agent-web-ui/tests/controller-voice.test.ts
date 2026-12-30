@@ -507,12 +507,13 @@ test('lanes: what no run made and what was heard land in their own chat, hidden 
   wait = new Promise<void>((resolve) => (go = resolve))
   void c.run('note it')
   await until(() => note.written.length === 2, 'the tool')
-  c.loadChat({ sessionId: 'other', messages: views.get('chat')!.messages.slice(0, 2) })
+  c.loadChat({ sessionId: 'other', messages: c.getSnapshot().messages.slice(0, 2) })
   const mine = c.getSnapshot().messages
   assert.equal(mine[1].id, views.get('chat')!.messages[1].id)
 
   c.showSpoken(mine[1].id, 'All done,', 'chat')
-  assert.equal(contents()[1], 'All done,', 'the hidden chat’s saver hears of it')
+  // (A chat that answers unseen tells of its changes every few seconds.)
+  await until(() => contents()[1] === 'All done,', 'the hidden chat’s saver to hear of it', 8000)
   assert.equal(c.record({ user: 'said to the first' }, 'chat'), true)
   for (let i = 0; i < 30; i++) await turn()
   assert.equal(c.getSnapshot().messages, mine, 'the chat shown is untouched')

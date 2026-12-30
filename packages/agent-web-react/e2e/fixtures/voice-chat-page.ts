@@ -74,6 +74,8 @@ const spoken: string[] = []
 const recorded: number[] = []
 
 const route = (info: CallInfo): Reply => {
+  // Whether the words were for the assistant: they were.
+  if (info.system.startsWith('You answer one closed question')) return { text: 'addressed' }
   switch (stageOf(info)) {
     case 'planner':
       return {
