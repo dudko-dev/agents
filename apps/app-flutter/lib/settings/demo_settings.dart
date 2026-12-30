@@ -416,9 +416,15 @@ const defaultEgressAllow = 'en.wikipedia.org, api.github.com';
 /// The most of the hosts' text that is kept (the web app's bound).
 const egressAllowMax = 500;
 
-/// The hosts' text as it may be kept: bounded, and never something that looks like a secret.
+/// The hosts' text as it may be kept: bounded, never something that looks like a secret, and
+/// either empty (the person's "Any") or naming a host. A text that has something in it and names
+/// none - a damaged record, an edited backup - would read as "any site", so it is not one: the
+/// default list is read in its place.
 bool isEgressAllow(Object? value) =>
-    value is String && value.length <= egressAllowMax && findSecret(value) == null;
+    value is String &&
+    value.length <= egressAllowMax &&
+    findSecret(value) == null &&
+    (value.trim().isEmpty || egressHostsOf(value).isNotEmpty);
 
 /// "a.com, *.b.org c.net" as a list of host patterns (the web demo's rule).
 List<String> parseHosts(String text) => [

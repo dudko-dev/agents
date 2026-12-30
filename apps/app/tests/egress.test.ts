@@ -70,6 +70,17 @@ describe('the settings', () => {
       assert.equal(stored({ egressAllow }).egressAllow, DEFAULT_EGRESS_ALLOW)
   })
 
+  test('a text that names no host is the default list, never "any"; only the empty one is', () => {
+    for (const egressAllow of ['...', '[]', ', ;', ' . ,\n[.] '])
+      assert.equal(
+        stored({ egressAllow }).egressAllow,
+        DEFAULT_EGRESS_ALLOW,
+        JSON.stringify(egressAllow),
+      )
+    for (const egressAllow of ['', '   ', '\n'])
+      assert.equal(stored({ egressAllow }).egressAllow, egressAllow, JSON.stringify(egressAllow))
+  })
+
   test('the hosts: commas, semicolons or spaces between; dots alone name none', () => {
     assert.deepEqual(parseHosts(' a.example,*.b.example;c.example\n d.example '), [
       'a.example',

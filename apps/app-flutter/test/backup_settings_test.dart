@@ -287,6 +287,17 @@ void main() {
       }
     });
 
+    test('sites that name none are the default list, never "any"; empty stays "any"', () async {
+      for (final (text, kept) in [
+        ('[]', defaultEgressAllow),
+        (', ;', defaultEgressAllow),
+        ('', ''),
+      ]) {
+        final here = await _restoreWeb((set) => set['egressAllow'] = text);
+        expect(DemoSettings(here.set).egressAllow, kept, reason: text);
+      }
+    });
+
     test(
       'what has no counterpart for a value is left as this app has it, or at its safe side',
       () async {

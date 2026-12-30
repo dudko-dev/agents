@@ -279,6 +279,19 @@ describe('a backup of the Flutter app: its settings', () => {
     }
   })
 
+  test('sites that name none are the default list, never "any"; the empty text stays "any"', async () => {
+    for (const [egressAllow, kept] of [
+      ['[]', DEFAULT_SETTINGS.egressAllow],
+      [', ;', DEFAULT_SETTINGS.egressAllow],
+      ['', ''],
+    ]) {
+      const archive = await withSettings((set) => {
+        set.egressAllow = egressAllow
+      })
+      assert.equal((await restored(archive)).egressAllow, kept, JSON.stringify(egressAllow))
+    }
+  })
+
   test("a limit beyond this app's bounds becomes the bound; values that are not its own stay out", async () => {
     const settings = await restored(
       await withSettings((set) => {

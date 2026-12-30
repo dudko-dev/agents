@@ -22,9 +22,17 @@ export const DEFAULT_EGRESS_ALLOW = 'en.wikipedia.org, api.github.com'
 /** The most of the hosts' text that is kept (the Flutter app's bound). */
 export const EGRESS_ALLOW_MAX = 500
 
-/** The hosts' text as it may be kept: bounded, and never something that looks like a secret. */
+/**
+ * The hosts' text as it may be kept: bounded, never something that looks like a secret, and either
+ * empty (the person's "Any") or naming a host. A text that has something in it and names none -
+ * a damaged record, an edited backup - would read as "any site", so it is not one: the default
+ * list is read in its place.
+ */
 export const isEgressAllow = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= EGRESS_ALLOW_MAX && !findSecret(value)
+  typeof value === 'string' &&
+  value.length <= EGRESS_ALLOW_MAX &&
+  !findSecret(value) &&
+  (value.trim() === '' || egressHosts(value).length > 0)
 
 /** "a.com, *.b.org c.net" as host patterns (the Flutter app's `parseHosts`). */
 export const parseHosts = (text: string): string[] => text.split(/[\s,;]+/).filter(Boolean)
