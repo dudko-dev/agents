@@ -403,6 +403,8 @@ export const createGeminiDuplexTransport = (
     /** The turns of its transcripts, over or not. */
     let saidIn = new Map<string, Turn>()
     let cutAt: number | undefined
+    /** Its last sound that was not dropped. */
+    let soundAt = -Infinity
     /** Its newest transcript. */
     let sayingIn = ''
 
@@ -484,6 +486,7 @@ export const createGeminiDuplexTransport = (
       const last = turns.at(-1)
       // It may send its silence too.
       if (quiet && (!last || last.sealed || last.pause >= PAUSE_MS * OUT)) return
+      if (!quiet) soundAt = now()
       const turn = turnNow()
       turn.pause = quiet ? turn.pause + pcm.length : 0
       player.push(turn.clip, pcm)
@@ -493,8 +496,14 @@ export const createGeminiDuplexTransport = (
       let turn = saidIn.get(id)
       if (!turn && !text) return
       if (turn && (turn.over || turn.sealed)) {
-        // It went on after a pause or after the person's words. What was cut off does not.
-        if (id !== sayingIn || (turn.cutAt !== undefined && now() - turn.cutAt < CUT_MS)) return
+        // It went on after a pause or after the person's words. What was cut off does not, unless
+        // it is heard again.
+        if (id !== sayingIn || (turn.cutAt !== undefined && soundAt <= turn.cutAt)) return
+        if (turn.guess) {
+          // These are the words it was closed with.
+          if (type === 'final') turn.guess = ''
+          return
+        }
         if (!text) return
         turn = undefined
       }
@@ -1129,6 +1138,7 @@ export const createGeminiDuplexTransport = (
         muted = true
         refusedSince = Math.max(refusedSince ?? 0, now())
         refuseWaiting()
+        if (utterances.some((u) => !textOf(u))) doubtUntil = heardAt + LATE_WORDS_MS
         for (const turn of [...turns]) endTurn(turn, true)
         host.drop()
         question?.transport.interrupt()

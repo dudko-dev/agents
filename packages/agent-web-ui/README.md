@@ -822,13 +822,15 @@ longer than 15 to 20 seconds: for long work return at once ("started") and tell 
 **Approvals.** This model hears everything all the time and cannot be told to leave a reply alone.
 So while a question is open it is sent silence, and the question and its reply go through another
 connection, to `gemini-live-1`, which has no functions. What the duplex model calls in that time is
-refused. So is every call after it until the person has said something that began after the
-question was over, and has finished saying it: a late call may come from words of before. The first
-request after a question may therefore be refused when the model is very quick, and has to be said
-again. So has a second sentence said right after the reply: only the other connection heard it, and
-the session reports an answer with an error. Nothing the duplex model says, writes
-down or calls can answer the question. With neither an `apiKey` nor `questions.credentials` a
-question cannot be asked aloud, and the answer is "no" (`not-spoken`): show your card.
+refused. So is every call after it until the person has said something that began after the question
+was over, and has finished saying it: a late call may come from words of before. A call the model
+makes while they speak, or in the first second or so after their last word, is refused too: they may
+have to say the first request after a question again. For 5 seconds after speech that a question
+interrupted, new words may be taken for that speech and unlock nothing. A second sentence said right
+after the reply has to be said again as well: only the other connection heard it, and the session
+reports an answer with an error. Nothing the duplex model says, writes down or calls can answer the
+question. With neither an `apiKey` nor `questions.credentials` a question cannot be asked aloud, and
+the answer is "no" (`not-spoken`): show your card.
 
 **Long conversations.** Google asks the page to connect again after up to an hour, and the
 transport does it in a pause, to the same conversation. When the conversation is gone (after a

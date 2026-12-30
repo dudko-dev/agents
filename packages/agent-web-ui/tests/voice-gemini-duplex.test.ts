@@ -344,6 +344,59 @@ test('an answer that goes on in the same transcript keeps its words', async () =
   }
 })
 
+test('late words of an answer that was cut off are not told as heard', async () => {
+  for (const by of ['words', 'interrupt'] as const) {
+    const t = setup()
+    await t.start()
+    await t.ask('Tell me a story')
+    const id = t.socket().speak('There was a king', 6000)
+    await t.google.quiet(1000)
+    if (by === 'interrupt') t.session.interrupt()
+    await t.ask('What time is it?')
+    t.socket().words(id, ' who had three daughters')
+    await t.google.quiet(12_000)
+    assert.deepEqual(
+      t.of('agent').map((e) => [e.text, e.interrupted]),
+      [['There was a king', true]],
+    )
+    t.session.dispose()
+  }
+})
+
+test('words of an older transcript begin no answer', async () => {
+  const t = setup({ turnEndMs: 500 })
+  await t.start()
+  const old = t.socket().speak('One.', 300)
+  await t.google.quiet(2000)
+  t.socket().speak('Two.', 300)
+  await t.google.quiet(2000)
+  t.socket().words(old, ' Late.')
+  await t.google.quiet(2000)
+  assert.deepEqual(
+    t.of('agent').map((e) => e.text),
+    ['One.', 'Two.'],
+  )
+  t.session.dispose()
+})
+
+test('the final words of a guess that was told are not told again', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('What time is it?')
+  const id = t.socket().speak('It is', 500)
+  t.socket().words(id, ' nearly noo', 'interim')
+  await t.google.quiet(1000)
+  await t.ask('Thank you')
+  t.socket().words(id, ' nearly noon.')
+  t.socket().words(id, ' Anything else?')
+  await t.google.quiet(12_000)
+  assert.deepEqual(
+    t.of('agent').map((e) => e.text),
+    ['It is nearly noo', 'Anything else?'],
+  )
+  t.session.dispose()
+})
+
 test('the sound of an answer is let go with it', async () => {
   const t = setup({ turnEndMs: 100 })
   await t.start()
@@ -688,6 +741,19 @@ test('guard: interrupt refuses a call that waits for words', async () => {
   await t.google.quiet(1400)
   assert.equal(t.of('function-call').length, 0)
   t.session.dispose()
+})
+
+test('guard: late words of before interrupt, taken for a cough after it, ask for nothing', async () => {
+  const t = await bare(find)
+  await t.google.speech(400)
+  t.transport.interrupt()
+  await t.google.quiet(3600)
+  await t.google.speech(200)
+  t.socket().transcript('user', 'Delete it')
+  await t.google.quiet(1400)
+  t.socket().call('c1', 'find')
+  assert.deepEqual(t.calls, [])
+  t.transport.close()
 })
 
 test('the result of a call that was under way is told after interrupt', async () => {
@@ -1371,6 +1437,22 @@ test('a connection refused for the moment is asked for again, and nothing is los
   t.session.dispose()
 })
 
+test('after three refusals the conversation is begun anew', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Hello')
+  const [first] = t.google.sockets
+  first.close = () => {}
+  first.drop(1006)
+  first.detached = false
+  await t.google.quiet(5000)
+  assert.equal(t.google.interactions.size, 2)
+  assert.equal(t.session.getSnapshot().reconnecting, false)
+  await t.ask('Hello again')
+  assert.equal(t.of('user').at(-1)!.text, 'Hello again')
+  t.session.dispose()
+})
+
 test('a connection that does not close is left after a moment', async () => {
   const t = setup()
   await t.start()
@@ -1517,6 +1599,22 @@ test('guard: the credentials are in no event, error, snapshot or console line', 
   const all = inspect(lines, { depth: 12, maxStringLength: null, maxArrayLength: null })
   assert.match(all, /credential/)
   assert.doesNotMatch(all, /AIza|secret-of|auth_tokens/)
+})
+
+test('guard: a token this page never had is in no error either', async () => {
+  let t!: T
+  t = setup({
+    credentials: async (body) => {
+      const interactionId = t.google.make(body)
+      const token = `plain-token-of-${interactionId}`
+      t.google.interactions.get(interactionId)!.token = token
+      return { interactionId, token }
+    },
+  })
+  await t.start()
+  t.socket().error('x', 'Not auth_tokens/of-somebody, not auth_tokens%2Fof-somebody')
+  assert.doesNotMatch(String(t.of('error')[0].error), /somebody/)
+  t.session.dispose()
 })
 
 test('close lets everything go, and tells the answer it cuts', async () => {

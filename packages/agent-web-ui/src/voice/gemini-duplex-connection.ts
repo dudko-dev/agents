@@ -93,7 +93,9 @@ const scrub = (text: string, secrets: Iterable<string>): string => {
         .map((part, i) => (i ? part.replace(/^[^\s&"']*/, '[credential]') : part))
         .join('')
     }
-  return clean.replace(/\b(key|(?:\w+_)?token)=[^\s&"']+/gi, '$1=[credential]')
+  return clean
+    .replace(/\bauth_tokens(?:\/|%2F)[^\s&"']+/gi, '[credential]')
+    .replace(/\b(key|(?:\w+_)?token)=[^\s&"']+/gi, '$1=[credential]')
 }
 
 /**
@@ -270,7 +272,7 @@ export const connectGeminiDuplex = (
     errorOf,
     close() {
       if (ended) return
-      // Billed until then.
+      // Billed until then. One that is being left ends when Google's idle limit does.
       if (ready) socket?.send(JSON.stringify({ event_type: 'interaction.complete' }))
       release()
     },
