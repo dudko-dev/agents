@@ -111,6 +111,10 @@ Dart port differs").
 - `lib/src/agent/tasks.dart` and `task_progress.dart` - ports of the browser core's `agent/tasks.ts`
   and `task-progress.ts`: `createTaskBoard`, runs as background tasks. The shared budget is
   `RunControl.budget`, asked by the runner's `breach`. `test/tasks_test.dart`, the same cases.
+- `lib/src/agent/task_dispatcher.dart` - a port of `agent/task-dispatcher.ts`: `createTaskDispatcher`,
+  the tools of a fast model over a board. A security boundary: a test per guard and a mutation check
+  (`test/task_dispatcher_test.dart`, the same cases). `test/fixtures/task_dispatcher.json` holds the
+  prompt and the declarations; the browser core's test reads it too.
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
