@@ -20,6 +20,7 @@ test.afterAll(async () => {
 type Element = {
   backgroundRuns: unknown
   runRefusal: () => unknown
+  run: (goal: string) => Promise<unknown>
   stopAll: () => void
 }
 
@@ -64,6 +65,10 @@ test('a chat goes on behind a new one; over the limit the message stays; stopAll
   await send(chat, 'second')
   await expect(chat.locator('.awr-refusal')).toBeVisible()
   await expect(box).toHaveValue('second')
+  // The page's own `run` while refused: nothing is sent, so nothing is told either.
+  expect(
+    await page.evaluate(() => (document.getElementById('chat') as unknown as Element).run('third')),
+  ).toBeUndefined()
   expect((await eventNames(page)).filter((n) => n === 'dd-agent-message')).toHaveLength(1)
 
   await page.evaluate(() => (document.getElementById('chat') as unknown as Element).stopAll())

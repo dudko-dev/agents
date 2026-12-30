@@ -144,8 +144,6 @@ test('two chats answer at once, and coming back shows the live answer at once', 
 
   await expect(mark(page, '[alpha]')).toHaveAttribute('data-activity', 'working')
   await expect(mark(page, '[alpha]')).toContainText('Working…')
-  // The one on screen is marked too, once it is listed.
-  await expect(mark(page, '[beta]')).toHaveAttribute('data-activity', 'working')
   // The one not shown goes on, and nothing of it is drawn here.
   await api(page, 'push', 'alpha', 'alpha two. ')
 
@@ -168,6 +166,9 @@ test('two chats answer at once, and coming back shows the live answer at once', 
     expect(beta !== alpha, `one chat at a time: ${frame}`).toBe(true)
     if (alpha) expect(frame).toContain('alpha two.')
   }
+  // The one on screen is marked too (listed since it was left).
+  await expect(mark(page, '[alpha]')).toHaveAttribute('data-activity', 'working')
+  await expect(mark(page, '[beta]')).toHaveAttribute('data-activity', 'working')
 
   // Ended unseen: marked until it is looked at.
   await api(page, 'end', 'beta')
@@ -342,6 +343,11 @@ test('compacting and a second run are refused while another chat holds the on-de
   await expect(input(page)).toHaveValue('/compact')
   // The command stays typed, and its list does not lie over the notice.
   await expect(chat(page).getByRole('listbox', { name: 'Commands' })).toHaveCount(0)
+  await refusal(page).getByRole('button', { name: 'Dismiss' }).click()
+  // Sent by the button, not picked from the list: refused the same, and the command stays.
+  await chat(page).getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(refusal(page)).toContainText('model on this device')
+  await expect(input(page)).toHaveValue('/compact')
   await refusal(page).getByRole('button', { name: 'Dismiss' }).click()
   await input(page).fill('')
 
