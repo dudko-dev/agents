@@ -195,7 +195,12 @@ pub const SKILLS__READ_SKILL_FILE_TOOL: &str = r#"read_skill_file"#;
 /// `memory/compress.dart`
 pub const COMPRESS__SUMMARY_SYSTEM: &str = r#"Summarize the following conversation into a compact set of durable facts, decisions, identifiers, open tasks and user preferences. Keep names, numbers and IDs verbatim. A "[done: ...]" line is the agent's own record of what that turn actually did (tools called and how they ended, files written or deleted, media made and whether reference pictures were used): keep those facts, paths verbatim, over anything an answer said about that turn. Output plain text only."#;
 /// `memory/compress.dart`
+pub const COMPRESS__SUMMARY_HEAD: &str = r#"Summary of earlier conversation:
+"#;
+/// `memory/compress.dart`
 pub const COMPRESS__TRACE_SYSTEM: &str = r#"Summarize these completed agent steps into a compact progress note: what was done, what was found (keep names, numbers and IDs verbatim) and what failed. Plain text only."#;
+/// `memory/compaction_shared.dart`
+pub const COMPACTION_SHARED__FALLBACK_SUMMARY_NOTE: &str = r#"(Older messages were shortened without a summary, because none could be written: what follows is cut from them.)"#;
 /// `mcp/shared.dart`
 pub const SHARED__MCP_INSTRUCTIONS_TRUNCATED: &str = r#"... [truncated]"#;
 /// `mcp/shared.dart`

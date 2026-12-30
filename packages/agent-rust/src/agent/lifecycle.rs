@@ -13,6 +13,7 @@ use crate::thinking::Stage;
 use crate::tools::approval::ApprovalState;
 use indexmap::{IndexMap, IndexSet};
 use std::collections::HashSet;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
@@ -51,6 +52,8 @@ pub(crate) struct Carry {
     pub approval: Arc<ApprovalState>,
     pub usage: Arc<Mutex<Usage>>,
     pub reasoning: Arc<Mutex<HashSet<Stage>>>,
+    /// A summary call was seen to reason (its model's id did not say so).
+    pub summary_reasoner: Arc<AtomicBool>,
     pub memory: Arc<McpSkillSnapshotMemory>,
 }
 
