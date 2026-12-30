@@ -6078,6 +6078,63 @@ button.awr-voicebar__mic {
   outline-offset: 2px;
 }
 
+/* The host's tasks on the screen: in the room under the words. Equal rows above and below keep
+   the circle where it is, whatever they hold; the list scrolls in its own. */
+.awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__stage {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0;
+}
+.awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__orb {
+  grid-row: 2;
+  /* The room under it, and the gap to the words. */
+  margin-block-end: calc(var(--awr-voice-orb) * 0.05 + 18px);
+}
+.awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__copy {
+  grid-row: 3;
+}
+.awr-voicescreen__tasks {
+  display: flex;
+  grid-row: 4;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.awr-voicescreen:is(.has-card, .is-error) .awr-voicescreen__tasks {
+  display: none;
+}
+/* Above the message box of a narrow chat without the screen: short, and it scrolls. */
+.awr-voicetasks {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: min(11em, 28dvh);
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
+}
+/* The same beside a wide chat: a column of its own, while a conversation runs or it has
+   something in it. */
+.awr-voiceside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(300px, 32%);
+  min-height: 0;
+  padding: 18px 14px;
+  overflow: hidden auto;
+  border-inline-start: 1px solid var(--awr-border);
+  background: var(--awr-card-bg);
+  overflow-wrap: anywhere;
+}
+
 /* A phone on its side: the circle, the words and the buttons in one row. */
 @container awr-voicescreen (min-width: 560px) and (max-height: 430px) {
   .awr-voicescreen__in {
@@ -6111,6 +6168,24 @@ button.awr-voicebar__mic {
   }
   .awr-voicescreen__hint {
     display: none;
+  }
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__stage {
+    align-self: stretch;
+    align-items: center;
+    grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / auto auto;
+  }
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__orb {
+    margin-block-end: calc(var(--awr-voice-orb) * 0.1);
+  }
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__copy {
+    grid-row: 2;
+  }
+  /* As wide as the circle and the words, never wider: its own width counts for nothing. */
+  .awr-voicescreen__tasks {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    width: 0;
+    min-width: 100%;
   }
   .awr-voicescreen__controls {
     position: static;

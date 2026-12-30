@@ -1623,6 +1623,7 @@
       "VoiceStartChoice",
       "VoiceStartDialog",
       "VoiceStartDialogProps",
+      "VoiceTasksPlace",
       "VoiceTimer",
       "VoiceTimerProps",
       "VoiceViewApproval",

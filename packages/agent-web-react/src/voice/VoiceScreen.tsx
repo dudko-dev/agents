@@ -4,7 +4,7 @@ import {
   voicePhaseOf,
   voiceStatusText,
 } from '@dudko.dev/agent-web-ui/voice-session'
-import { forwardRef, useRef } from 'react'
+import { forwardRef, useRef, type ReactNode } from 'react'
 import { useLabels } from '../index.js'
 import { XIcon } from '../components/icons.js'
 import { motionOf } from '../components/flip.js'
@@ -18,6 +18,9 @@ import { cx, useIsoLayoutEffect } from './shared.js'
 export interface VoiceScreenProps extends VoiceViewProps {
   /** The buttons of a request for approval. Without it the card is not shown. */
   onAnswer?: (id: string, decision: 'allow' | 'deny') => void
+  /** The host's list (of tasks): in the room under the words, scrolling there. Whatever it
+   * holds, the circle and the buttons stay. Not shown beside a request or a failure. */
+  tasks?: ReactNode
 }
 
 interface Spot {
@@ -30,7 +33,19 @@ interface Spot {
 /** The whole conversation on a phone, and on a phone on its side. */
 export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
   (
-    { state, onEnd, onText, onMute, onRetry, onDismiss, onAnswer, levels, labels, className },
+    {
+      state,
+      onEnd,
+      onText,
+      onMute,
+      onRetry,
+      onDismiss,
+      onAnswer,
+      tasks,
+      levels,
+      labels,
+      className,
+    },
     ref,
   ) => {
     const L = useLabels(labels)
@@ -102,7 +117,13 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
     return (
       <div
         ref={ref}
-        className={cx('awr-voicescreen', `is-${phase}`, card && 'has-card', className)}
+        className={cx(
+          'awr-voicescreen',
+          `is-${phase}`,
+          card && 'has-card',
+          tasks !== undefined && 'has-tasks',
+          className,
+        )}
         role="region"
         aria-label={L.voice.title}
         tabIndex={-1}
@@ -127,6 +148,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
                 )}
               </div>
             </div>
+            {tasks !== undefined && <div className="awr-voicescreen__tasks">{tasks}</div>}
           </div>
           {approval && <VoiceApproval approval={approval} onAnswer={onAnswer!} labels={labels} />}
           <Reserved

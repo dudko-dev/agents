@@ -41,11 +41,14 @@ export interface VoicePageOptions {
   header?: 'own' | 'none'
   /** A dictation whose microphone the page watches. */
   dictation?: boolean
+  /** A list of the host's own (`renderTasks`): as many rows as `set({ tasks })` says, `null`
+   * while it says none. */
+  tasks?: boolean
 }
 
 export interface VoicePageApi {
   mount: (options: VoicePageOptions) => void
-  set: (patch: Partial<VoiceViewState> & { needsChat?: boolean }) => void
+  set: (patch: Partial<VoiceViewState> & { needsChat?: boolean; tasks?: number }) => void
   /** What the host was told, in order. */
   calls: () => string[]
   /** The level, past React (`levels`). */
@@ -120,7 +123,7 @@ const model = () =>
     return { text: 'Понял, беру только декабрь.' }
   }).model
 
-type State = VoiceViewState & { needsChat?: boolean }
+type State = VoiceViewState & { needsChat?: boolean; tasks?: number }
 
 const Page = ({ options }: { options: VoicePageOptions }) => {
   const config = useMemo(() => ({ model: model() }), [])
@@ -131,10 +134,26 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
     dispatch = patch
   })
 
+  const renderTasks = (place: string) =>
+    state.tasks === undefined
+      ? null
+      : createElement(
+          'div',
+          { className: 'e2e-tasks', 'data-place': place },
+          Array.from({ length: state.tasks }, (_, i) =>
+            createElement(
+              'button',
+              { key: i, type: 'button', style: { flex: 'none', minHeight: 56, width: '100%' } },
+              `Task ${i + 1}: the sales report`,
+            ),
+          ),
+        )
+
   const voice = useVoiceChat({
     state,
     needsChat: state.needsChat,
     levels,
+    ...(options.tasks ? { renderTasks } : {}),
     ...options.options,
     onStart: (choice) => {
       // Recorded with the event under way: `click` only when called inside the person's tap.

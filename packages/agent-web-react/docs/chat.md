@@ -542,6 +542,7 @@ const voice = useVoiceChat({
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
 | `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
+| `renderTasks` | `(place) => node`, your list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
 | `disabled`, `labels` | The entry off; your words |
 
 What it keeps:

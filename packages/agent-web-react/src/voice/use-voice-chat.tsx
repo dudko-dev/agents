@@ -5,7 +5,7 @@ import {
   voiceStatusText,
   type VoiceViewState,
 } from '@dudko.dev/agent-web-ui/voice-session'
-import { useRef, useState, type FocusEvent, type MutableRefObject } from 'react'
+import { useRef, useState, type FocusEvent, type MutableRefObject, type ReactNode } from 'react'
 import {
   useLabels,
   type AgentChatVoice,
@@ -28,6 +28,10 @@ import {
   type VoiceStartChoice,
   type VoiceWay,
 } from './shared.js'
+
+/** Where the host's tasks are drawn: a column beside a wide chat, under the words of the screen,
+ * or above the message box of a narrow chat. */
+export type VoiceTasksPlace = 'side' | 'screen' | 'dock'
 
 export interface UseVoiceChatOptions {
   /** The conversation now: see `voiceViewStateOf`. */
@@ -57,6 +61,10 @@ export interface UseVoiceChatOptions {
    * question, a form): the screen gives way to the chat. */
   needsChat?: boolean
   levels?: VoiceLevels
+  /** Your list of background tasks, `null` when there is none. A running conversation keeps its
+   * place either way, so what you add moves neither the circle nor the buttons; with no
+   * conversation the place is there only while you return something. */
+  renderTasks?: (place: VoiceTasksPlace) => ReactNode
   disabled?: boolean
   labels?: AgentLabelsOverride
 }
@@ -75,6 +83,10 @@ const announced = (state: VoiceViewState, L: AgentLabels, wasOn: boolean): strin
   const asked = phase === 'waiting' ? state.approval : undefined
   return asked ? `${status}. ${asked.title ?? L.voice.allowTitle} ${asked.question}` : status
 }
+
+/** The host gave something to draw. */
+const holds = (node: ReactNode): boolean =>
+  node !== null && node !== undefined && typeof node !== 'boolean' && node !== ''
 
 /** A view that held the focus went away: it goes to the one that took its place. */
 const FocusKeeper = ({
@@ -118,6 +130,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     confirm = true,
     needsChat,
     levels,
+    renderTasks,
     disabled,
     labels,
   } = options
@@ -191,6 +204,10 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     }
     const asked =
       phase !== 'closing' && phase !== 'error' ? (state.approval ?? undefined) : undefined
+    // The host's tasks, also after a conversation: they may go on working.
+    const screenShown = active && view === 'screen'
+    const beside = !compact && renderTasks ? renderTasks('side') : undefined
+    const above = compact && !screenShown && renderTasks ? renderTasks('dock') : undefined
 
     return {
       active: active && on,
@@ -233,37 +250,45 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
           )}
         </div>
       ),
-      screen:
-        active && view === 'screen' ? (
-          <div className="awr-voiceslot" onFocus={remember}>
-            <VoiceScreen
-              ref={screenRef}
-              {...views}
-              onText={() => setText(true)}
-              onAnswer={onAnswer}
-            />
-          </div>
-        ) : null,
-      dock:
-        active && view !== 'screen' ? (
-          <div className={cx('awr-voicedock', view === 'bar' && 'is-alone')} onFocus={remember}>
-            {asked && (
-              <VoiceApproval approval={asked} onAnswer={onAnswer} {...(labels ? { labels } : {})} />
-            )}
-            <VoiceBar
-              ref={barRef}
-              {...views}
-              {...(view === 'text'
-                ? {
-                    onVoice: () => {
-                      setText(false)
-                      setChat(false)
-                    },
-                  }
-                : { onText: () => setText(true) })}
-            />
-          </div>
-        ) : null,
+      screen: screenShown ? (
+        <div className="awr-voiceslot" onFocus={remember}>
+          <VoiceScreen
+            ref={screenRef}
+            {...views}
+            onText={() => setText(true)}
+            onAnswer={onAnswer}
+            {...(renderTasks ? { tasks: renderTasks('screen') ?? null } : {})}
+          />
+        </div>
+      ) : null,
+      dock: (
+        <>
+          {holds(above) && <div className="awr-voicetasks">{above}</div>}
+          {active && view !== 'screen' && (
+            <div className={cx('awr-voicedock', view === 'bar' && 'is-alone')} onFocus={remember}>
+              {asked && (
+                <VoiceApproval
+                  approval={asked}
+                  onAnswer={onAnswer}
+                  {...(labels ? { labels } : {})}
+                />
+              )}
+              <VoiceBar
+                ref={barRef}
+                {...views}
+                {...(view === 'text'
+                  ? {
+                      onVoice: () => {
+                        setText(false)
+                        setChat(false)
+                      },
+                    }
+                  : { onText: () => setText(true) })}
+              />
+            </div>
+          )}
+        </>
+      ),
       extra: (
         <>
           <VoiceStartDialog
@@ -286,6 +311,9 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
             <div className="awr-voicefloat" aria-hidden="true">
               <VoiceTimer elapsedSeconds={state.elapsedSeconds} {...(labels ? { labels } : {})} />
             </div>
+          )}
+          {!compact && renderTasks && (on || holds(beside)) && (
+            <div className="awr-voiceside">{beside}</div>
           )}
           <FocusKeeper last={lastFocused} to={[screenRef, barRef, entryRef]} />
         </>

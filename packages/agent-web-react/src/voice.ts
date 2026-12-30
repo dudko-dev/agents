@@ -1,7 +1,12 @@
 // The screen of a conversation by voice. Its own entry, so a chat without it carries none of it:
 // `<AgentChat voice={useVoiceChat({ state, onStart, onEnd, onAnswer })} />`. No audio and no agent
 // here - the conversation itself is `@dudko.dev/agent-web-ui/voice-session`.
-export { useVoiceChat, type UseVoiceChatOptions, type VoiceChat } from './voice/use-voice-chat.js'
+export {
+  useVoiceChat,
+  type UseVoiceChatOptions,
+  type VoiceChat,
+  type VoiceTasksPlace,
+} from './voice/use-voice-chat.js'
 export { VoiceButton, type VoiceButtonProps } from './voice/VoiceButton.js'
 export {
   VoiceAutopilot,

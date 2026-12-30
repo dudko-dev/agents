@@ -127,7 +127,7 @@ export interface AgentChatVoiceParts {
   screen: ReactNode
   /** Right before the message box. */
   dock: ReactNode
-  /** Beside the column: the dialog, what screen readers are told. */
+  /** Beside the column: the dialog, what screen readers are told, the host's tasks. */
   extra: ReactNode
 }
 

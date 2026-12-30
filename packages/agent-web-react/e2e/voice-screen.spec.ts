@@ -158,7 +158,7 @@ const faults = (page: Page) =>
     // Behind a modal dialog the chat is inert: the dialog alone is looked at then.
     const PARTS = d.all('.awr-voicedialog[open]').length
       ? '.awr-voicedialog[open]'
-      : '.awr-voicehead, .awr-voicescreen, .awr-voicedock'
+      : '.awr-voicehead, .awr-voicescreen, .awr-voicedock, .awr-voiceside, .awr-voicetasks'
     for (const part of d.all(PARTS).filter(shown)) {
       const box = part.getBoundingClientRect()
       if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push(`${name(part)}: off the side`)
@@ -188,7 +188,7 @@ const faults = (page: Page) =>
     // The screen's blocks, one beside another; the words inside the room kept for them.
     const blocks = d
       .all(
-        '.awr-voicescreen .awr-voiceorb__halo, .awr-voicescreen__copy, .awr-voicescreen .awr-voiceask, .awr-voicescreen__hint, .awr-voicescreen__controls',
+        '.awr-voicescreen .awr-voiceorb__halo, .awr-voicescreen__copy, .awr-voicescreen__tasks, .awr-voicescreen .awr-voiceask, .awr-voicescreen__hint, .awr-voicescreen__controls',
       )
       .filter(shown)
     const scrolls = d.all('.awr-voicescreen').some((s) => s.scrollHeight > s.clientHeight + 1)
@@ -630,6 +630,76 @@ for (const [what, options] of [
     }
   })
 }
+
+test('a list of the host’s own has its place: what it holds moves neither circle nor buttons', async ({
+  page,
+}) => {
+  const SCREEN = [
+    '.awr-voicescreen .awr-voiceorb',
+    '.awr-voicectl--mic',
+    '.awr-voicectl--text',
+    '.awr-voicectl--end',
+  ]
+  const WIDE = [
+    '.awr-voicebar__mic',
+    '.awr-voicebar__text',
+    '.awr-voicebar__end',
+    '.awr-voicehead .awr-voicechip',
+  ]
+  const AT = [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const
+  const rows = page.locator('.e2e-tasks button')
+  const list = page.locator('.e2e-tasks')
+  // Without the option the screen stands as it does with it.
+  const bare: Awaited<ReturnType<typeof places>>[] = []
+  await open(page, { state: ON })
+  for (const [width, height] of AT.slice(0, 2)) {
+    await resize(page, width, height)
+    bare.push(await places(page, SCREEN))
+  }
+  await open(page, { tasks: true, state: ON })
+  for (const [i, [width, height]] of AT.entries()) {
+    const wide = width === 1280
+    const at = `${width}x${height}`
+    await resize(page, width, height)
+    await set(page, { ...ON, tasks: undefined })
+    const parts = wide ? WIDE : SCREEN
+    const empty = await places(page, parts)
+    if (!wide) expect(empty, at).toEqual(bare[i])
+    await set(page, { tasks: 8 })
+    await expect(rows).toHaveCount(8)
+    await expect(list).toHaveAttribute('data-place', wide ? 'side' : 'screen')
+    expect(await places(page, parts), at).toEqual(empty)
+    // Room for a row at least; the others are scrolled to.
+    const slot = page.locator(wide ? '.awr-voiceside' : '.awr-voicescreen__tasks')
+    expect((await slot.boundingBox())!.height, at).toBeGreaterThanOrEqual(56)
+    expect(await faults(page), at).toEqual([])
+
+    // The conversation over, the tasks go on: they stay in view, with the message box.
+    await set(page, { microphone: 'off', status: 'idle', autopilot: false })
+    await expect(rows).toHaveCount(8)
+    await expect(list).toHaveAttribute('data-place', wide ? 'side' : 'dock')
+    await expect(box(page)).toBeInViewport()
+    await rows.last().click()
+    await expect(rows.last()).toBeInViewport()
+    expect(await faults(page), `${at} after`).toEqual([])
+    // Nothing to show: no empty place.
+    await set(page, { tasks: undefined })
+    await expect(page.locator('.awr-voiceside, .awr-voicetasks')).toHaveCount(0)
+  }
+  // Beside a request the card has the screen; in the chat's view the list is above the bar.
+  await resize(page, 390, 844)
+  await set(page, { ...ON, tasks: 3, approval: APPROVAL })
+  await expect(page.locator('.awr-voicescreen__tasks')).toBeHidden()
+  await set(page, { approval: undefined })
+  await chip(page).click()
+  await expect(list).toHaveAttribute('data-place', 'dock')
+  await expect(bar(page)).toBeVisible()
+  expect(await faults(page), 'the chat’s view').toEqual([])
+})
 
 test('nothing jumps as the time grows or the state changes in the header and the bar', async ({
   page,
