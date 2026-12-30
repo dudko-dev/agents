@@ -10,6 +10,7 @@ import {
   g2pModelAmong,
   gpuModelAmong,
   installList,
+  networkOrKept,
   planFileTypeOk,
   ownCaches,
   runtimeFilesOf,
@@ -281,17 +282,14 @@ self.addEventListener('fetch', (event) => {
     return
   }
   event.respondWith(
-    (async () => {
-      try {
-        // Never stored at run time: a page's URL can carry an OAuth `code` and `state`.
-        return await fetch(request)
-      } catch (err) {
-        // Offline: a page is the app shell as installed (the scope's page, whatever the query);
-        // the manifest or an icon, as installed.
-        const hit = await fromOwnCaches(strategy === 'navigate' ? plan.scope : request)
-        if (hit) return hit
-        throw err
-      }
-    })(),
+    networkOrKept(
+      // Never stored at run time: a page's URL can carry an OAuth `code` and `state`.
+      fetch(request),
+      // Offline, or a network that does not answer: a page is the app shell as installed (the
+      // scope's page, whatever the query); the manifest or an icon, as installed. Every file the
+      // shell names is in the same cache (the install). A newer build is still found by the
+      // update check and taken as any other.
+      () => fromOwnCaches(strategy === 'navigate' ? plan.scope : request),
+    ),
   )
 })

@@ -16,6 +16,7 @@ import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
 import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
 import { noteReload, pageOutdated } from './state/outdated.ts'
+import { followTyping } from './state/reload-safety.ts'
 import {
   followSettings,
   onSettingsWritten,
@@ -32,6 +33,8 @@ import { applyAppearance } from './ui/appearance.ts'
 
 // For public/recover.js: the page's scripts arrived and run.
 document.documentElement.dataset.appStarted = ''
+// What the person types is not lost to an update (`state/reload-safety.ts`).
+followTyping(document)
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
 // before anything else runs.
 const signedIn = captureOAuthReturn()
@@ -50,14 +53,31 @@ if (host.features.pwa)
   )
 watchViewport()
 
-/** The language's chunks - the app's catalog and the chat's labels - of the stored choice. */
+/**
+ * How long a paint waits for the language's chunks. They are not part of the installed shell: on a
+ * connection that is up but dead they never come, and must not keep the app blank.
+ */
+const LANGUAGE_WAIT_MS = 3000
+
+/**
+ * The language's chunks - the app's catalog and the chat's labels - of the stored choice; English
+ * when they are late, with `late` for when they come.
+ */
 const spoken = async (language: AppSettings['language']) => {
   const locale = language === 'auto' ? browserLocale() : language
-  const [catalog, chat] = await Promise.all([
+  const words = Promise.all([
     loadCatalog(locale).catch(() => en),
     loadChatLabels(locale).catch(() => ({})),
+  ]).then(([catalog, chat]) => ({ language, locale, catalog, chat }))
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const soon = await Promise.race([
+    words,
+    new Promise<undefined>(
+      (resolve) => (limit = setTimeout(() => resolve(undefined), LANGUAGE_WAIT_MS)),
+    ),
   ])
-  return { language, locale, catalog, chat }
+  clearTimeout(limit)
+  return soon ?? { language, locale: 'en' as const, catalog: en, chat: {}, late: words }
 }
 
 const boot = async () => {
