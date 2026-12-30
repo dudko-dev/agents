@@ -409,6 +409,25 @@ void main() {
       expect(m.last.stopped, 1);
     });
 
+    testWidgets('a dictation under way is a draft: a host does not close over it', (tester) async {
+      final m = Mic();
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: FakeController(),
+          speech: ComposerSpeechOptions(createRecognizer: m.create),
+        ),
+      );
+      final composer = tester.state<AgentComposerState>(find.byType(AgentComposer));
+      expect(composer.hasDraft, isFalse);
+      await tester.tap(mic);
+      await tester.pump();
+      expect(composer.hasDraft, isTrue);
+      await tester.tap(mic);
+      await tester.pump();
+      expect(composer.hasDraft, isFalse);
+    });
+
     testWidgets('guard: leaving the chat aborts the dictation - the microphone is let go', (
       tester,
     ) async {
