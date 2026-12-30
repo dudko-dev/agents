@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createElement, Fragment } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { defaultLabels } from '../dist/index.js'
+import { AgentChat, createInitialAgentState, defaultLabels } from '../dist/index.js'
 import {
   useVoiceChat,
   VoiceStartDialog,
@@ -201,6 +201,80 @@ test('a request for approval: what, what to say, both buttons - not while closin
   const onlyButton = draw({ ...on, approval: { ...asked, strict: 'button-only' } }, false)
   assert.match(onlyButton.dock, /awr-voiceask__say/)
   assert.ok(onlyButton.dock.includes('Create the file?'))
+})
+
+/** The hook's parts themselves, not their markup. */
+const partsOf = (state: VoiceViewState, compact = false) => {
+  let parts: ReturnType<ReturnType<typeof useVoiceChat>['parts']> | undefined
+  renderToStaticMarkup(
+    createElement(() => {
+      parts = useVoiceChat({
+        state,
+        onStart: () => {},
+        onEnd: () => {},
+        onAnswer: () => {},
+      }).parts({ compact })
+      return null
+    }),
+  )
+  return parts!
+}
+
+test('a request that runs by itself: your line, and one button that stops it', () => {
+  const auto = { line: 'Runs by itself in 4 s unless you speak.', stop: 'Stop it' }
+  const state = { ...on, approval: { ...asked, waiting: false, auto } }
+  for (const compact of [false, true]) {
+    const drawn = draw(state, compact)
+    const view = compact ? drawn.screen : drawn.dock
+    assert.match(view, /Runs by itself in 4 s unless you speak\./)
+    assert.match(view, /<button type="button" class="awr-btn">Stop it</)
+    assert.doesNotMatch(view, new RegExp(`>${L.allow}<`))
+    assert.doesNotMatch(view, new RegExp(`>${defaultLabels.deny}<`))
+  }
+})
+
+test('the request the view asks about is named to the chat, which draws no second card', () => {
+  assert.equal(partsOf({ ...on, approval: asked }).approvalId, 'a1')
+  assert.equal(partsOf({ ...on, approval: asked }, true).approvalId, 'a1')
+  // Nothing shown (no request, closing, no conversation): the chat's own card stays.
+  assert.equal(partsOf(on).approvalId, undefined)
+  assert.equal(partsOf({ ...on, approval: asked, closing: 'stopped' }).approvalId, undefined)
+  assert.equal(partsOf({ ...off, approval: asked }).approvalId, undefined)
+
+  const call = (id: string, name: string) => ({ id, name, input: {} })
+  const controller = {
+    ...createInitialAgentState(),
+    pendingApprovals: [call('a1', 'first_tool'), call('a2', 'second_tool')],
+    approvalMode: 'ask',
+    isRunning: true,
+    isReady: true,
+    approve: () => {},
+    deny: () => {},
+    stopSubagent: () => false,
+    sessionId: 's',
+    agent: undefined,
+  } as unknown as NonNullable<Parameters<typeof AgentChat>[0]['controller']>
+  const chat = (approvalId?: string) =>
+    renderToStaticMarkup(
+      createElement(AgentChat, {
+        controller,
+        composer: false,
+        voice: {
+          parts: () => ({
+            active: true,
+            header: null,
+            screen: null,
+            dock: null,
+            extra: null,
+            ...(approvalId ? { approvalId } : {}),
+          }),
+        },
+      }),
+    )
+  assert.match(chat(), /first_tool[\s\S]*second_tool/)
+  const one = chat('a1')
+  assert.doesNotMatch(one, /first_tool/)
+  assert.match(one, /second_tool/)
 })
 
 test('"Autopilot" stands by the indicator only while it is on', () => {

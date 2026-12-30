@@ -439,21 +439,42 @@ test('a request for approval is answered by its own buttons', async ({ page }) =
   expect(await calls(page)).toEqual(['answer a1 allow', 'answer a2 deny'])
 })
 
-test('a request’s buttons come into reach on a screen that has to scroll', async ({ page }) => {
-  await resize(page, 320, 480)
-  await open(page, { state: { microphone: 'on', status: 'listening' } })
-  await set(page, { approval: APPROVAL })
-  expect(await screen(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0)
-  for (const name of [L.allow, defaultLabels.deny]) {
-    const button = page.getByRole('button', { name, exact: true })
+test('a long request scrolls in its card: its buttons and the state stay in view', async ({
+  page,
+}) => {
+  const long = 'Delete the reports of December, the drafts of them and every copy. '.repeat(12)
+  const LONG = { ...APPROVAL, title: 'Delete all of the reports? '.repeat(4), detail: long }
+  // A phone held upright and a small one: neither is low for the usual text.
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+  ] as const) {
+    await resize(page, width, height)
+    await open(page, { state: { microphone: 'on', status: 'listening' }, chat: { history: false } })
+    await set(page, { approval: LONG })
+    const at = `${width}x${height}`
+    const over = (selector: string) =>
+      page.locator(selector).evaluate((el) => el.scrollHeight - el.clientHeight)
+    // The long text scrolls in its own box, or the card does: never the screen.
     expect(
-      await button.evaluate((el) => {
-        const r = el.getBoundingClientRect()
-        const hit = window.e2eDom.at(r.left + r.width / 2, r.top + r.height / 2)
-        return Boolean(hit && el.contains(hit))
-      }),
-      name,
-    ).toBe(true)
+      (await over('.awr-voiceask__detail')) + (await over('.awr-voiceask')),
+      at,
+    ).toBeGreaterThan(0)
+    expect(await over('.awr-voicescreen'), at).toBeLessThanOrEqual(1)
+    for (const name of [L.allow, defaultLabels.deny]) {
+      const button = page.getByRole('button', { name, exact: true })
+      expect(
+        await button.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const hit = window.e2eDom.at(r.left + r.width / 2, r.top + r.height / 2)
+          return Boolean(hit && el.contains(hit))
+        }),
+        `${name} at ${at}`,
+      ).toBe(true)
+    }
+    const state = (await page.locator('.awr-voicescreen__state').boundingBox())!
+    const view = (await screen(page).boundingBox())!
+    expect(state.y, at).toBeGreaterThanOrEqual(view.y)
   }
 })
 
@@ -581,6 +602,239 @@ test('the dialog fits every size', async ({ page }) => {
     expect(await faults(page), `${width}x${height}`).toEqual([])
   }
 })
+
+/** A phone on its side, and the same with less: the chat list beside it makes it narrow too. */
+const LOW = [
+  [844, 390],
+  [740, 360],
+  [667, 375],
+  [568, 320],
+] as const
+/** Small phones held upright: low only where the text is large. */
+const UPRIGHT = [
+  [320, 568],
+  [390, 844],
+] as const
+
+const ANNOUNCING = {
+  ...APPROVAL,
+  say: undefined,
+  auto: { line: 'It runs in 5 s. Say anything to hold it.', stop: 'Stop' },
+}
+
+/** What the conversation shows while it goes on; nothing of it may need a scroll. */
+const ONGOING: [string, Patch][] = [
+  ['listening', {}],
+  ['thinking', { status: 'thinking' }],
+  ['opening', { microphone: 'opening', status: 'idle', heard: '', heardInterim: '' }],
+  ['working', { working: true }],
+  ['reconnecting', { reconnecting: true }],
+  ['closing', { closing: 'silence', status: 'speaking', said: 'I have not heard you.' }],
+  ['speaking', { status: 'speaking', said: 'Two steps of four are done. '.repeat(20) }],
+  ['waiting', { approval: APPROVAL }],
+  ['announcing', { approval: ANNOUNCING }],
+  ['overheard', { heard: '', heardInterim: '', overheard: OVERHEARD }],
+]
+
+/**
+ * A low screen holds all of it: no scroll (what a scroll takes off goes under the header), each
+ * part whole, inside the screen and beside the others, and the state's words unbroken.
+ */
+const fitFaults = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = []
+    const d = window.e2eDom
+    const screen = d.all('.awr-voicescreen')[0]
+    if (!screen) return ['no screen']
+    const over = screen.scrollHeight - screen.clientHeight
+    if (over > 1) out.push(`the screen scrolls by ${over}`)
+    const side = screen.scrollWidth - screen.clientWidth
+    if (side > 1) out.push(`the screen scrolls sideways by ${side}`)
+    const view = screen.getBoundingClientRect()
+    const header = d.all('.awr-chat__header')[0]?.getBoundingClientRect()
+    if (header && view.top < header.bottom - 1) out.push('the screen is under the header')
+    const shown = (el: Element) => {
+      const s = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1
+    }
+    const name = (el: Element) => el.getAttribute('class')!.split(' ')[0]!
+    const within = (r: DOMRect, box: DOMRect) =>
+      r.top >= box.top - 1 &&
+      r.bottom <= box.bottom + 1 &&
+      r.left >= box.left - 1 &&
+      r.right <= box.right + 1
+    /** Inside the screen and inside every box between that cuts what leaves it. */
+    const whole = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      for (let up = el.parentElement; up && up !== screen; up = up.parentElement)
+        if (getComputedStyle(up).overflowY !== 'visible' && !within(r, up.getBoundingClientRect()))
+          return false
+      return within(r, view)
+    }
+    const all = (selector: string) => d.all(`.awr-voicescreen ${selector}`).filter(shown)
+    for (const el of all(
+      ':is(.awr-voiceorb, .awr-voicescreen__state, .awr-voicescreen__hint, .awr-voicectl__circle)',
+    ))
+      if (!whole(el)) out.push(`${name(el)} is cut`)
+    for (const button of all(':is(.awr-voiceask, .awr-voiceoverheard) button')) {
+      if (!whole(button)) out.push(`the button "${button.textContent}" is cut`)
+    }
+    const state = all('.awr-voicescreen__state')[0]
+    if (!state) out.push('no state')
+    const text = state?.firstChild
+    for (const word of text?.textContent?.matchAll(/\S+/g) ?? []) {
+      const range = document.createRange()
+      range.setStart(text!, word.index)
+      range.setEnd(text!, word.index + word[0].length)
+      const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+      if (lines.size > 1) out.push(`"${word[0]}" is broken`)
+    }
+    const blocks = all(
+      ':is(.awr-voiceorb, .awr-voicescreen__head, .awr-voiceoverheard, .awr-voicescreen__hint, .awr-voiceask, .awr-voicescreen__controls)',
+    )
+    blocks.forEach((a, i) => {
+      for (const b of blocks.slice(i + 1)) {
+        const p = a.getBoundingClientRect()
+        const q = b.getBoundingClientRect()
+        const x = Math.min(p.right, q.right) - Math.max(p.left, q.left)
+        const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)
+        if (x > 1 && y > 1) out.push(`${name(a)} lies over ${name(b)}`)
+      }
+    })
+    return out
+  })
+
+for (const [what, options] of [
+  ['', {}],
+  [' in German', { lang: 'de' }],
+  [' in Russian', { lang: 'ru' }],
+  [' with text at 200 %', { chat: { style: { '--awr-font-size': '28px' } as never } }],
+  [
+    ' in German with text at 200 %',
+    { lang: 'de', chat: { style: { '--awr-font-size': '28px' } as never } },
+  ],
+] as [string, VoicePageOptions][]) {
+  test(`a low or small chat holds the whole screen, the list open or closed${what}`, async ({
+    page,
+  }) => {
+    test.slow()
+    const faultsSeen: string[] = []
+    for (const [width, height] of [...LOW, ...UPRIGHT])
+      for (const list of [false, true]) {
+        await page.setViewportSize({ width, height })
+        await open(page, options)
+        const sidebar = page.locator('.awr-chat__sidebar')
+        // A wide chat begins with its list open, a narrow one with it closed.
+        if ((await sidebar.count()) !== (list ? 1 : 0)) {
+          await page.locator('.awr-chat__header button[aria-pressed]').first().click()
+          await settle(page)
+        }
+        await expect(sidebar).toHaveCount(list ? 1 : 0)
+        for (const autopilot of [false, true])
+          for (const [state, patch] of ONGOING) {
+            await set(page, { ...ON, autopilot, ...patch })
+            const at = `${state}, autopilot ${autopilot}, ${width}x${height}, list ${list}`
+            for (const fault of await fitFaults(page)) faultsSeen.push(`${at}: ${fault}`)
+          }
+      }
+    expect(faultsSeen).toEqual([])
+  })
+}
+
+const DIALOG_WAYS = [
+  {
+    id: 'live',
+    title: 'Streaming from Google AI',
+    price: 'About $0.012 a minute',
+    note: 'The sound goes to Google AI with your key, and Google answers aloud.',
+  },
+  {
+    id: 'chained',
+    title: 'Recognition and read aloud',
+    price: 'About $0.02 to $0.03 a minute',
+    note: 'The sound goes to Google AI with your key to be written down. Your browser reads answers.',
+  },
+]
+
+for (const [what, options] of [
+  ['', {}],
+  [' in Russian', { lang: 'ru' }],
+  [' with text at 200 %', { chat: { style: { '--awr-font-size': '28px' } as never } }],
+] as [string, VoicePageOptions][]) {
+  test(`the start dialog keeps its buttons whole and in view${what}`, async ({ page }) => {
+    const sizes = [[390, 844], [320, 568], ...LOW, [1440, 900]] as const
+    let scrolled = 0
+    for (const [width, height] of sizes) {
+      const at = `${width}x${height}`
+      await page.setViewportSize({ width, height })
+      await open(page, {
+        ...options,
+        chat: { ...options.chat, history: false },
+        options: {
+          warnAutopilot: true,
+          limits: { silenceMinutes: 3, maxMinutes: 30, inSettings: true },
+          ways: DIALOG_WAYS,
+        },
+      })
+      await entry(page).click()
+      await settle(page)
+      const seen = await page.evaluate(() => {
+        const d = window.e2eDom
+        const out: string[] = []
+        const dialog = d.all('.awr-voicedialog[open]')[0]!
+        const box = dialog.getBoundingClientRect()
+        const text = d.all('.awr-voicedialog__text')[0]!
+        const actions = d.all('.awr-voicedialog__actions')[0]!
+        const row = actions.getBoundingClientRect()
+        const em = parseFloat(getComputedStyle(dialog).fontSize)
+        const narrow = box.width <= 30 * em
+        /** So large a text that the buttons stand one under another. */
+        const stacked = dialog.clientWidth <= 16 * em
+        const buttons = d.all('.awr-voicedialog__actions button').map((button) => {
+          const r = button.getBoundingClientRect()
+          const word = button.textContent
+          if (r.top < box.top || r.bottom > Math.min(box.bottom, innerHeight) + 0.5)
+            out.push(`${word}: not whole in view`)
+          if (r.left < box.left || r.right > box.right) out.push(`${word}: off the side`)
+          if (r.height < (narrow ? 43.5 : 39.5)) out.push(`${word}: ${r.height} px high`)
+          if (button.scrollWidth > button.clientWidth + 1) out.push(`${word}: does not fit`)
+          const hit = d.at(r.left + r.width / 2, r.top + r.height / 2)
+          if (!hit || !button.contains(hit)) out.push(`${word}: covered`)
+          return r
+        })
+        const [cancel, asking, begin] = buttons as [DOMRect, DOMRect, DOMRect]
+        if (stacked) {
+          if (asking.top < cancel.bottom || begin.top < asking.bottom)
+            out.push('not one under another')
+        } else if (narrow) {
+          // Two side by side, and the one that starts on a row of its own, as wide as both.
+          if (Math.abs(cancel.top - asking.top) > 1) out.push('the two are not side by side')
+          if (begin.top < cancel.bottom || Math.abs(begin.width - row.width) > 1)
+            out.push('the one that starts has no row of its own')
+        }
+        // What is read: a window of a few lines at least, over the buttons.
+        const read = text.getBoundingClientRect()
+        if (read.height < 48) out.push(`${read.height} px to read in`)
+        if (read.bottom > row.top) out.push('the words lie over the buttons')
+        const more = text.scrollHeight - text.clientHeight > 1
+        const sign = getComputedStyle(actions, '::before').content !== 'none'
+        if (more !== sign) out.push(`more to read: ${more}, its sign: ${sign}`)
+        return { out, more }
+      })
+      expect(seen.out, at).toEqual([])
+      if (!seen.more) continue
+      scrolled++
+      // Read to the end, the sign goes.
+      await page
+        .locator('.awr-voicedialog__text')
+        .evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await expect(page.locator('.awr-voicedialog__in'), at).not.toHaveAttribute('data-more', /.*/)
+    }
+    // A phone on its side does not hold the whole dialog: the sign was seen.
+    expect(scrolled).toBeGreaterThan(2)
+  })
+}
 
 for (const [what, options] of [
   ['right to left', { dir: 'rtl' }],

@@ -62,6 +62,8 @@ a model of your own - and ask.
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
   Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
   the one in Settings, it uses it only when you named it or picked it in its question.
+  A **conversation by voice** (off until you turn it on) lets you talk to the chat hands-free; see
+  "A conversation by voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
   projects, decisions taken, what you prefer, the context of your work), in every new chat, and
@@ -991,7 +993,8 @@ declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 
-Settings → Voice: three switches, each on by default, and what each sends where.
+Settings → Voice: three switches, each on by default, and a conversation by voice, off by default;
+what each sends where.
 
 - **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
   first time), speak, tap again: the recording goes to the provider that turns speech into text,
@@ -1108,10 +1111,51 @@ A backup carries the list of your voices' names (in the settings), never a clip.
 cloud voice cloning - the speech models the app has for OpenAI and Google take their built-in
 voices by name only.
 
+### A conversation by voice
+
+Settings → Voice → **Conversation**, off by default: the chat gets a **Voice conversation** button.
+You talk, the assistant answers aloud, and what you ask for becomes ordinary messages of the chat.
+Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-session`,
+`@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
+(`src/voice-chat/`); the button shows only when it is loaded, so the tap opens the microphone.
+
+| Way | Needs | The sound goes to | A minute, about |
+| --- | --- | --- | --- |
+| Streaming | a Google key | Google (`wss://generativelanguage.googleapis.com`), which answers in its own voice | $0.012 |
+| Recognition and read aloud | speech to text and a reader (see the table above, a model on this device, or your server) | the speech to text; the answers' text to the reader | by what is used: $0.02 to $0.03 with both at providers, less with a free reader or recognition |
+
+The app shows the price of what is really used: speech to text alone at its provider's price (OpenAI
+$0.0045, Cloudflare $0.0005, Google under $0.01; OpenRouter's depends on the model, so none is shown),
+reading alone at $0.015 to $0.03, nothing where both stay on the device or your server.
+
+Streaming is the default with a Google key; only the ways that can work are offered. Before the
+first conversation that sends sound to a provider the app asks, once per provider. The app stores
+no sound.
+
+- **For the assistant or not**: it acts on what is said to it; a quick model tells (Google's voice
+  model when streaming). Other talk shows as heard, with a button to send it, and is no message.
+- **Its name** (optional) is how you can call it.
+- **It ends** by the End button, a chat change, opening another screen, or after the silence limit
+  (3 minutes by default) and the length limit (30 minutes). Closing the page asks first while the
+  microphone is on, and an update of the app waits for the conversation to end.
+- **Autopilot in conversations** (on by default): actions run without questions, and the ones that
+  cannot be undone are announced first - "stop" holds one, and any speech pauses it. A chat that
+  asks about changes gets a warning before the first such conversation; a chat stricter than that
+  keeps its strictness. **Strict spoken approval** (off by default) asks you to say a code.
+  Approvals the assistant reads aloud are answered by your voice or a tap, never by the model; the
+  model that reads your answer gets your answer alone.
+- The assistant cannot change these settings (`app_settings` does not declare them).
+
+The address `https://agent.dudko.dev/app/voice` opens the app with the start dialog, or with this
+setting while it is off; it never opens the microphone by itself.
+
 ### What the Content-Security-Policy allows, and why
 
 A server a person adds is any host, and the header is static - so `/app/*`'s `connect-src` is
-`'self' https: http://localhost:* http://127.0.0.1:*`. Everything else is strict (`script-src
+`'self' https: wss://generativelanguage.googleapis.com http://localhost:* http://127.0.0.1:*` (the
+one WebSocket origin is Google's, for a streamed conversation; `https:` does not allow `wss:`).
+The audio worklets of a conversation are files of the app (`src/voice-chat/worklets/`), so
+`script-src` needs no `blob:`. Everything else is strict (`script-src
 'self' 'wasm-unsafe-eval'`, `form-action 'none'`, …). `media-src blob:`: audio the app holds (a
 recording, a voice message, a provider's reading) is played from an object URL; no host, no
 `data:`. `frame-src` has ONE source: `https://agent-demo-apps.dudko.workers.dev`, the sandbox page
@@ -1586,7 +1630,8 @@ first".
 
 ## Links to a chat
 
-Every saved chat has an address of its own: `https://agent.dudko.dev/app/chat/<id>` - the address
+Every saved chat has an address of its own: `https://agent.dudko.dev/app/chat/<id>` (and
+`/app/voice` offers a [conversation by voice](#a-conversation-by-voice)) - the address
 bar shows it as soon as the chat's first message is saved. Bookmark it, keep it in a note, or open
 it in another tab: that chat opens, wherever you were. Each tab follows its own address, so two
 tabs can be on two chats. **New chat** and picking a chat in the list change the address, and the

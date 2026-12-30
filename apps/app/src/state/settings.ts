@@ -7,6 +7,7 @@ import {
 } from '../voice-clone/own.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
+import type { VoiceWay } from '@dudko.dev/agent-web-ui/voice-session'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
@@ -376,7 +377,39 @@ export interface AppSettings {
    * run's models do not offer is not sent (that run is on 'auto').
    */
   thinking?: Exclude<ThinkingChoice, 'auto'>
+  // ── The hands-free voice conversation (Settings → Voice → Conversation; `voice-chat/`) ──
+  // All added without a version: a record without them reads as the defaults. None of them is
+  // declared to the assistant (`agent/self-settings.ts`): only the person changes them.
+  /** Offered in the chat. OFF unless the person turns it on. */
+  voiceChat: boolean
+  /** How it hears and speaks; absent: streaming with a Google key, else the chain. */
+  voiceChatWay?: VoiceWay
+  /** What the assistant is called, to be addressed by; '' none. Cleaned where it is used. */
+  voiceChatName: string
+  /** It ends by itself after this long with nobody speaking, and at this length. */
+  voiceChatSilenceMinutes: number
+  voiceChatMaxMinutes: number
+  /** A spoken "yes" also has to say a number heard in the question. */
+  voiceChatStrict: boolean
+  /** Actions run without questions in a conversation (one that cannot be undone is announced). */
+  voiceChatAutopilot: boolean
+  /** The warning about that was accepted once: it is not shown again. */
+  voiceChatAutopilotSeen: boolean
+  /** The providers the person agreed to send the sound of a conversation to. */
+  voiceChatConsent: ProviderId[]
 }
+
+/** What the two limits of a conversation may be chosen from, in minutes. */
+export const VOICE_CHAT_SILENCE_MINUTES = [1, 2, 3, 5, 10] as const
+export const VOICE_CHAT_MAX_MINUTES = [5, 10, 15, 30, 60] as const
+/** The longest name of the assistant kept. */
+export const VOICE_CHAT_NAME_CHARS = 40
+
+/** A whole number of minutes within 1..`most`, else `standard`. */
+const minutesOf = (value: unknown, most: number, standard: number): number =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= most
+    ? (value as number)
+    : standard
 
 /** `settings.decisionRole`. */
 export type DecisionRole = { engine: 'provider'; model: RoleModel } | { engine: 'device' }
@@ -431,6 +464,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   semanticSearch: false,
   semanticEngine: 'provider',
   appearance: 'standard',
+  voiceChat: false,
+  voiceChatName: '',
+  voiceChatSilenceMinutes: 3,
+  voiceChatMaxMinutes: 30,
+  voiceChatStrict: false,
+  voiceChatAutopilot: true,
+  voiceChatAutopilotSeen: false,
+  voiceChatConsent: [],
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -725,6 +766,25 @@ export const parseSettings = (raw: string | null): AppSettings => {
           0,
           50,
         )
+      : [],
+    voiceChat: value.voiceChat === true,
+    ...(value.voiceChatWay === 'gemini-live' || value.voiceChatWay === 'chain'
+      ? { voiceChatWay: value.voiceChatWay }
+      : {}),
+    voiceChatName:
+      typeof value.voiceChatName === 'string'
+        ? Array.from(value.voiceChatName.replace(/\s+/g, ' ').trim())
+            .slice(0, VOICE_CHAT_NAME_CHARS)
+            .join('')
+            .trim()
+        : '',
+    voiceChatSilenceMinutes: minutesOf(value.voiceChatSilenceMinutes, 60, 3),
+    voiceChatMaxMinutes: minutesOf(value.voiceChatMaxMinutes, 120, 30),
+    voiceChatStrict: value.voiceChatStrict === true,
+    voiceChatAutopilot: value.voiceChatAutopilot !== false,
+    voiceChatAutopilotSeen: value.voiceChatAutopilotSeen === true,
+    voiceChatConsent: Array.isArray(value.voiceChatConsent)
+      ? [...new Set(value.voiceChatConsent.filter(isProviderId))].slice(0, 40)
       : [],
   }
 }

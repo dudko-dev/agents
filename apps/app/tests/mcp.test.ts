@@ -638,15 +638,16 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     const rule = /^\/app\/\*\n((?:[ \t]+\S.*(?:\n|$))+)/m.exec(headers)?.[1] ?? ''
     return /^[ \t]+Content-Security-Policy: (.*)$/m.exec(rule)?.[1]
   }
-  test('the policy, whole: only connect-src is wide (any https host, http on this machine); media from blob: only', () => {
+  test('the policy, whole: only connect-src is wide (any https host, http on this machine, one wss: origin); media from blob: only', () => {
     assert.equal(
       policyOf(),
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: wss://generativelanguage.googleapis.com http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
     )
   })
   test("the page makes a request in two places only: the providers' fetch and a server's fetch", () => {
     // With connect-src open to https, what stands between the page and an arbitrary host is the
-    // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
+    // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all. (The
+    // one socket is the library's, to the origin it is built with: tests/voice-chat.test.ts.)
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
     // `device-chat/gate.ts`: the fetch of "Chat on this device"'s worker - CLOSED until the person agreed to
     // one download, then GET / HEAD of that model's own files only (`tests/device-chat.test.ts`, with

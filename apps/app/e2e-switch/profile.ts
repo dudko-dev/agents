@@ -266,6 +266,14 @@ export const asBackedUpNow = (entries: Record<string, unknown>) => ({
     egress: true,
     egressAllow: 'en.wikipedia.org, api.github.com',
     askUser: true,
+    voiceChat: false,
+    voiceChatName: '',
+    voiceChatSilenceMinutes: 3,
+    voiceChatMaxMinutes: 30,
+    voiceChatStrict: false,
+    voiceChatAutopilot: true,
+    voiceChatAutopilotSeen: false,
+    voiceChatConsent: [],
   },
 })
 

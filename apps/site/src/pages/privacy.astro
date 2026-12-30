@@ -197,6 +197,20 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           these may process your voice on their servers), a provider's speech to text with your
           key, or a model on your device (nothing sent).
         </li>
+        <li>
+          <strong>A conversation by voice</strong> (the web app; off until you turn it on in Settings
+          → Voice → Conversation). While one runs, the sound of your microphone goes to what turns
+          it into words. With streaming that is Google, with your Google key, and Google's voice
+          answers. With recognition and read aloud it is the speech to text you chose: a provider
+          with your key, your own server, or a model on your device, which sends nothing; the
+          answers are then read by your read aloud choice, where a provider or your server receives
+          their text. The app asks you before the first conversation that sends sound to a provider,
+          and stores no sound. A quick model (Google's when streaming; otherwise your provider's, or
+          your decision model) reads what is heard to tell whether it was said to the assistant.
+          What was said to it becomes ordinary messages of the chat; the rest is shown to you to
+          send, and is not kept as a message. An answer you give aloud to a request for your
+          approval is read by a quick model of your provider, which receives only your answer.
+        </li>
       </ul>
       <p>Nothing of this goes to us.</p>
 
@@ -226,8 +240,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       <ul>
         <li>
           <strong>Microphone</strong> (and speech recognition on iOS): asked the first time you tap
-          the microphone to dictate a message. Used only while you dictate. You can turn it off in
-          your system's settings at any time.
+          the microphone to dictate a message or start a conversation by voice. Used only while you
+          dictate or a conversation runs. You can turn it off in your system's settings at any
+          time.
         </li>
         <li>
           <strong>Files and photos</strong>: the app reads only the files you pick in the system's

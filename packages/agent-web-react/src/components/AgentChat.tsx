@@ -125,6 +125,8 @@ export interface AgentChatVoiceShape {
 export interface AgentChatVoiceParts {
   /** The microphone of a conversation is on: the message box's own are put away. */
   active: boolean
+  /** The request the view itself asks about: the transcript leaves its card out. */
+  approvalId?: string
   /** In the header: the way in, or the indicator. */
   header: ReactNode
   /** Over the transcript and the footer. */
@@ -1331,9 +1333,12 @@ const AgentChatInner = ({
 
   // Asked of the user, in this order: tool calls (the agent's and an app's), the model's own
   // questions, what an app asks besides (a link, a message), then a server's questions.
+  // Not the request a conversation by voice asks about on its own card.
   const cardApprovals =
-    awayApprovalIds.size > 0
-      ? agent.pendingApprovals.filter((a) => !awayApprovalIds.has(a.id))
+    awayApprovalIds.size > 0 || talk?.approvalId !== undefined
+      ? agent.pendingApprovals.filter(
+          (a) => !awayApprovalIds.has(a.id) && a.id !== talk?.approvalId,
+        )
       : agent.pendingApprovals
   const cardRequests =
     awayAppIds.size > 0

@@ -215,6 +215,8 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
 
     return {
       active: active && on,
+      // What this view asks about is not asked a second time by the transcript.
+      ...(active && asked ? { approvalId: asked.id } : {}),
       header: (
         <div className={cx('awr-voicehead', compact && 'is-compact')} onFocus={remember}>
           {on ? (

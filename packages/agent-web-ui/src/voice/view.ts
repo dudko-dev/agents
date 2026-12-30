@@ -21,6 +21,11 @@ export interface VoiceViewApproval {
   detail?: string
   /** What to say ("yes, create it" / "no"); without it the language's yes and no. */
   say?: { allow: string; deny: string }
+  /**
+   * It runs by itself after a wait (autopilot announcing it): `line` stands where what to say
+   * does, and the card has one button, `stop`, which answers `deny`.
+   */
+  auto?: { line: string; stop: string }
 }
 
 /**

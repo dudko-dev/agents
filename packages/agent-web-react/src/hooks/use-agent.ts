@@ -65,6 +65,11 @@ export interface UseAgentMethods extends AgentControllerMethods {
 export interface UseAgentReturn extends AgentControllerSnapshot, UseAgentMethods {
   /** The built agent, once ready. */
   agent: Agent | undefined
+  /**
+   * The controller itself (`@dudko.dev/agent-web-ui/controller`), once the component has mounted:
+   * for what drives the same chat beside the component, e.g. `createVoiceChat`.
+   */
+  agentController?: AgentController
 }
 
 /**
@@ -128,7 +133,7 @@ export const useAgent = (
     [controller, ...(options.deps ?? [])],
   )
 
-  return { ...snapshot, ...actions, agent: controller?.agent }
+  return { ...snapshot, ...actions, agent: controller?.agent, agentController: controller }
 }
 
 /**

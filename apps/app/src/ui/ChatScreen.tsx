@@ -8,15 +8,11 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import {
-  sayOnDevice,
-  speakOnDevice,
-  stopDeviceImage,
-  useDeviceImageProgress,
-} from '../device-models/client.ts'
-import { deviceClip } from '../voice-clone/device-voices.ts'
-import { DEVICE_MODELS, cloneSpeaksIn, sayBoundMs, speakBoundMs } from '../device-models/models.ts'
+import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
+import { DEVICE_MODELS } from '../device-models/models.ts'
+import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
+  AgentChatVoice,
   ComposerModelOption,
   HostSettingsHandle,
   McpAppsConnectionLike,
@@ -31,7 +27,6 @@ import {
   createAudioSpeaker,
   createBrowserSpeaker,
   createRecordingRecognizer,
-  languageOfText,
   speechSynthesisSupported,
 } from '@dudko.dev/agent-web-react'
 import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
@@ -39,11 +34,7 @@ import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import {
   VoiceModelRefused,
-  byCloneLanguage,
-  byModelLanguage,
   readingQueue,
-  synthesizeOnDeviceWith,
-  synthesizeWithModel,
   synthesizeWith,
   transcribeWith,
   withReadFallback,
@@ -66,6 +57,7 @@ import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
+import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import type { Pending } from '../capabilities/route.ts'
 import { memoryProblem } from './settings/memory-text.ts'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
@@ -111,6 +103,7 @@ import { formatTokens, type Translate } from '../i18n/format.ts'
 import { runWindow } from '../models/tiers.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
+import type { Conversation } from '../voice-chat/index.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './html-preview.ts'
@@ -741,6 +734,11 @@ const modelOptions = (input: {
  * (attachments by "+", paste and drop; the Files panel; the files and the pictures an answer made).
  */
 export const ChatScreen = ({
+  talk,
+  covered = false,
+  offerTalk = false,
+  onTalkOffered,
+  onTalking,
   voice,
   voicePending,
   onVoiceSettings,
@@ -785,6 +783,15 @@ export const ChatScreen = ({
   onThinking,
   ratio,
 }: {
+  /** A conversation by voice (Settings: Voice), where the host offers it. */
+  talk?: TalkSettings
+  /** Another screen lies over the chat. */
+  covered?: boolean
+  /** The app was opened on `/app/voice`: the conversation is offered, once. */
+  offerTalk?: boolean
+  onTalkOffered?: () => void
+  /** A conversation holds the microphone. */
+  onTalking?: (talking: boolean) => void
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
   /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
@@ -960,55 +967,7 @@ export const ChatScreen = ({
           )
         : cloud
     }
-    return reading.engine === 'clone'
-      ? // The person's voice on this device reads English; any other language the device's.
-        byCloneLanguage(
-          createAudioSpeaker({
-            synthesize: synthesizeOnDeviceWith(reading.voice, {
-              t,
-              clip: deviceClip,
-              language: (text) => languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
-              speak: (text, voice, signal, language) =>
-                speakOnDevice(
-                  reading.model,
-                  text,
-                  voice,
-                  signal,
-                  speakBoundMs(text.length),
-                  language,
-                ),
-            }),
-          }),
-          createBrowserSpeaker({ voice: reading.deviceVoice }),
-          locale,
-          () => setReadOther(true),
-          (lang) => cloneSpeaksIn(reading.model, lang),
-        )
-      : reading.engine === 'model'
-        ? // A model on this device in one of its own voices; a language it lacks, the
-          // device's voice.
-          byModelLanguage(
-            reading.model,
-            createAudioSpeaker({
-              synthesize: synthesizeWithModel({
-                t,
-                language: (text) => languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
-                say: (text, language, signal) =>
-                  sayOnDevice(
-                    reading.model,
-                    text,
-                    reading.voice,
-                    language,
-                    signal,
-                    sayBoundMs(text.length),
-                  ),
-              }),
-            }),
-            createBrowserSpeaker({ voice: reading.deviceVoice }),
-            locale,
-            () => setReadOther(true),
-          )
-        : createBrowserSpeaker({ voice: reading.voice })
+    return deviceSpeakerOf(reading, { t, locale, onOtherLanguage: () => setReadOther(true) })
   }, [reading, t, locale, aloud])
   const speak = useMemo(
     () =>
@@ -1203,8 +1162,36 @@ export const ChatScreen = ({
       fallback
     )
   }
-  return (
+  // A conversation by voice: its code is loaded once it is switched on, so that the button is
+  // there only when a tap can start it at once.
+  const loadTalk = talk?.on ? host.voiceConversation?.load : undefined
+  const [Talk, setTalk] = useState<typeof Conversation>()
+  useEffect(() => {
+    let live = true
+    void loadTalk?.().then(
+      (m) => live && setTalk(() => m.Conversation),
+      // No connection, or an update took the file: offered at the next start.
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [loadTalk])
+  const [talkVoice, setTalkVoice] = useState<AgentChatVoice>()
+  // While one goes, nothing else reads aloud or records.
+  const [talking, setTalking] = useState(false)
+  const talkActive = useCallback(
+    (active: boolean) => {
+      setTalking(active)
+      onTalking?.(active)
+    },
+    [onTalking],
+  )
+  const talkOffered = useCallback(() => onTalkOffered?.(), [onTalkOffered])
+  const chatController = agent.agentController
+  const chat = (
     <AgentChat
+      {...(talk?.on && talkVoice ? { voice: talkVoice } : {})}
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
@@ -1382,7 +1369,7 @@ export const ChatScreen = ({
         ) : null
       }}
       showLearned={false}
-      readAloud={speak ? { speak, lang: locale } : undefined}
+      readAloud={speak && !talking ? { speak, lang: locale } : undefined}
       // A run in the Orchestrator mode (`/orchestrate <task>`): its graph of agents in a sheet.
       renderGraph={(p) => (
         <Suspense fallback={null}>
@@ -1475,12 +1462,14 @@ export const ChatScreen = ({
         },
         // The workspace off: the composer keeps nothing - attachments go in the message only.
         ...(workspace ? {} : { files: undefined }),
-        // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
-        speech: voice.dictation
-          ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
-          : false,
+        // The mic only with an engine (Settings: Voice); the permission is asked at the tap. Not
+        // while a conversation holds the microphone.
+        speech:
+          voice.dictation && !talking
+            ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
+            : false,
         // A voice message only with a speech-to-text model the core transcribes it with.
-        voiceMessage: Boolean(voice.voiceMessages),
+        voiceMessage: Boolean(voice.voiceMessages) && !talking,
         skillCommands: false,
         // The agents chip: the run's agents (helpers, a graph's nodes) with Stop, and its graph.
         showAgents: true,
@@ -1579,5 +1568,27 @@ export const ChatScreen = ({
         ),
       }}
     />
+  )
+  return (
+    <>
+      {chat}
+      {talk?.on && Talk && chatController && (
+        <Talk
+          controller={chatController}
+          run={tracked}
+          talk={talk}
+          mode={agent.approvalMode}
+          labels={labels}
+          questions={agent.pendingQuestions.length + elicitations.length}
+          disabled={!agent.isReady || keeping}
+          covered={covered}
+          offer={offerTalk}
+          onOffered={talkOffered}
+          onNoWay={onVoiceSettings}
+          onVoice={setTalkVoice}
+          onActive={talkActive}
+        />
+      )}
+    </>
   )
 }

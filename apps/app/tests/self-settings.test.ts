@@ -273,6 +273,27 @@ describe('what is declared', () => {
     ] as const)
       assert.deepEqual(after[key], before[key], key)
   })
+
+  test('the conversation by voice - its switch, way, limits, autopilot and consent - is not the assistant’s to change', async () => {
+    const a = app()
+    a.set({ voiceChatConsent: ['google'], voiceChatName: 'Ada' })
+    const keys = [
+      ...Object.keys(DEFAULT_SETTINGS).filter((key) => key.startsWith('voiceChat')),
+      'voiceChatWay',
+    ] as (keyof AppSettings)[]
+    assert.ok(keys.includes('voiceChatAutopilot') && keys.includes('voiceChatConsent'))
+    const before = a.stored()
+    for (const s of a.declaration.settings!) {
+      assert.doesNotMatch(s.id, /voice_?chat|conversation|autopilot/i)
+      const values: HostSettingValue[] =
+        s.type === 'boolean' ? [false, true] : (await choicesOf(s)).map((c) => c.value)
+      for (const value of values) write(s, value)
+    }
+    for (const action of a.declaration.actions!)
+      assert.doesNotMatch(action.id, /voice_?chat|conversation|autopilot/i)
+    const after = a.stored()
+    for (const key of keys) assert.deepEqual(after[key], before[key], key)
+  })
 })
 
 describe('the settings', () => {

@@ -3,6 +3,8 @@
 //
 //   /app/                 the chat: the latest one when the page opens, or a new one
 //   /app/chat/<chat id>   that saved chat
+//   /app/voice            the chat, with the conversation by voice offered (the start dialog, never
+//                         the microphone); with that switched off, its setting
 //
 // A chat's id is the React package's `newChatId()`: a UUID in lower case (`crypto.randomUUID()`).
 // Chats saved before that keep the id they were made with - `chat-<time, base 36>-<random, base
@@ -43,6 +45,8 @@ export type AppRoute =
   | { kind: 'home' }
   /** A saved chat (if it is on this device). */
   | { kind: 'chat'; id: string }
+  /** The chat, with the conversation by voice offered. */
+  | { kind: 'voice' }
   /** An address that names nothing the app knows: said in words, nothing read. */
   | { kind: 'unknown' }
 
@@ -59,6 +63,7 @@ export const parseAppPath = (pathname: string, base: string = APP_BASE): AppRout
   const parts = pathname.slice(root.length).split('/')
   if (parts.length === 2 && parts[0] === 'chat' && isChatId(parts[1]))
     return { kind: 'chat', id: parts[1] }
+  if (parts.length === 1 && parts[0] === 'voice') return { kind: 'voice' }
   return { kind: 'unknown' }
 }
 

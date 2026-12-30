@@ -461,6 +461,17 @@ export const SettingsSchema = z.looseObject({
   // Added without a version: the chat's thinking level (the composer's chip); absent = 'auto'.
   // Read through `parseSettings` (`parseChatThinking`): an unknown level is absent.
   thinking: z.string().max(16).optional(),
+  // Added without a version: the voice conversation (Settings → Voice); absent = off and its
+  // defaults. Read through `parseSettings`.
+  voiceChat: z.boolean().optional(),
+  voiceChatWay: z.string().max(16).optional(),
+  voiceChatName: z.string().max(200).optional(),
+  voiceChatSilenceMinutes: z.number().optional(),
+  voiceChatMaxMinutes: z.number().optional(),
+  voiceChatStrict: z.boolean().optional(),
+  voiceChatAutopilot: z.boolean().optional(),
+  voiceChatAutopilotSeen: z.boolean().optional(),
+  voiceChatConsent: z.array(z.string().max(64)).max(40).optional(),
 })
 
 export const modelId = label(200).min(1)
