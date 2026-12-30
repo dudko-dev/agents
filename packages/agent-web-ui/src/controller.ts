@@ -28,6 +28,7 @@ import type {
   AskUserAnswer,
   BrowserAgentConfig,
   CompactResult,
+  IClosedQuestion,
   RunControl,
   RunFile,
   RunOptions,
@@ -504,6 +505,16 @@ export interface AgentController extends AgentControllerActions {
    * message is of (default: the one shown).
    */
   showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
+  /**
+   * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
+   * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
+   * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
+   * server's, an older core).
+   */
+  decide: (
+    question: IClosedQuestion,
+    how?: { signal?: AbortSignal; timeoutMs?: number },
+  ) => Promise<string | undefined>
   /** The built agent, once ready (`undefined` while building, after a failure or `dispose`). */
   readonly agent: Agent | undefined
   /** Whether `dispose` was called. */
@@ -1639,6 +1650,19 @@ export const createAgentController = (
     })
   }
 
+  const decide: AgentController['decide'] = async (question, how = {}) => {
+    const current = agent
+    if (disposed || typeof current?.decide !== 'function') return undefined
+    const land = pinned()
+    return current.decide(question, {
+      ...how,
+      sessionId: shown.sessionId,
+      // The only events: what it cost.
+      onEvent: (event) =>
+        land({ type: 'event', event, maxEvents: options.maxEvents, at: Date.now() }),
+    })
+  }
+
   const compact = async (): Promise<CompactResult | undefined> => {
     const current = agent
     if (disposed || !current || runRefusal('compact')) return undefined
@@ -1769,6 +1793,7 @@ export const createAgentController = (
       if (!disposed) thinking.offer({ thinkingLevels: levels })
     },
     approveAppToolCall,
+    decide,
     sampleForApp,
     compact,
     loadChat,
