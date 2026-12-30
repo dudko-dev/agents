@@ -32,6 +32,8 @@ export {
   type OpenAIRealtimeSocket,
 } from './voice/openai-realtime-connection.js'
 export * from './voice/openai-realtime-transport.js'
+export { GeminiDuplexError, type GeminiDuplexCredential } from './voice/gemini-duplex-connection.js'
+export * from './voice/gemini-duplex-transport.js'
 export * from './voice/session.js'
 export * from './voice/chat.js'
 export * from './voice/chat-words.js'

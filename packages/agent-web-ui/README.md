@@ -116,7 +116,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createGeminiDuplexTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -431,6 +431,8 @@ nothing and imports nothing. How it hears and speaks is a transport: `createChai
 your own speech-to-text, answer, text-to-speech and voice activity detector,
 [`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's, or
 [`createOpenAIRealtimeTransport`](#the-openai-realtime-transport), with one of OpenAI's.
+[`createGeminiDuplexTransport`](#the-gemini-duplex-transport) is for a model of Google's that listens
+while it speaks; it is paid for by the minute, silence too.
 
 ```ts
 import {
@@ -737,6 +739,97 @@ system stops the sound for more than 5 seconds.
 
 This transport is written from OpenAI's documentation and tested against a stand-in of its server.
 It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.
+
+### The Gemini duplex transport
+
+`createGeminiDuplexTransport` holds the conversation with `gemini-live-duplex-1`, a model that
+listens while it speaks: it says "mm-hm" while the person talks, answers without waiting for a
+silence, and goes on through a cough. It is reached through Google's Live Interactions API, not
+the Live API of the transport above.
+
+> **It costs $0.09 for every connected minute** (Google's price in December 2026), about $5.40 an
+> hour, **and silence is billed too**: the price is of the time, not of the words. The model's
+> thinking is paid for by the token besides. While a question for approval is open, and while the
+> app reads a text out with `say`, a second connection, to `gemini-live-1`, is open and paid for as
+> well. Google advises against it for a microphone that is always on. It is never a default: offer
+> it to people who choose it, show them the price (`GEMINI_DUPLEX_PRICE`) and what was used
+> (`onUsage`), and set `silenceTimeoutMs` and `maxDurationMs` of the session.
+
+```ts
+import {
+  createGeminiDuplexTransport,
+  createVoiceSession,
+  GEMINI_DUPLEX_PRICE,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createGeminiDuplexTransport({
+    credentials: async () => ({ apiKey }),
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    onUsage: ({ audioSeconds }) =>
+      showCost((audioSeconds / 60) * GEMINI_DUPLEX_PRICE.audioUsdPerMinute),
+  }),
+  silenceTimeoutMs: 60_000,
+  maxDurationMs: 15 * 60_000,
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }`, or `{ interactionId, token }` made by your server. Called when the conversation begins, and when it has to be begun anew |
+| `lang` | - | the language of the conversation, with a region. The model is made for English |
+| `model` | `gemini-live-duplex-1` | the duplex model |
+| `voice` | `Fola` | one of Google's prebuilt voices |
+| `instructions` | - | the system instruction |
+| `functions` | none | what the model may ask you to run: `name`, `description`, `parameters` (a JSON Schema) |
+| `thinkingLevel` | `medium` | `low`, `medium`, `high` |
+| `turnEndMs` | 8000 | how long an answer stays open once the model has fallen silent (below) |
+| `endpointing` | the endpointer's | when the person has finished, by the level of the microphone |
+| `questions` | - | the connections for approvals and `say`: `credentials` (a [token](https://aistudio.google.com/docs/live-api/ephemeral-tokens) of the Live API), `model`, `voice`. With an `apiKey` they use that key |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals |
+| `onUsage` | - | `{ audioSeconds }`, what Google has counted so far, about every 15 seconds |
+| `getStream`, `workletUrl` | the device's microphone, a `blob:` URL | as in the Gemini Live transport |
+| `createAudio`, `WebSocket`, `fetch`, `now`, `setTimer` | the page's | for tests |
+
+**Your key** goes to Google in a header of two requests, never in an address, and from there on the
+page uses a token of that one conversation. It is in no event and no error. Still, give the
+person's own key, never yours. To pay for your visitors, have your server make the interaction:
+`credentials` is called with the body of `POST /v1beta/interactions`; post exactly that with your
+key, ask `POST /v1beta/interactions/{id}/auth_tokens` for a token, and return
+`{ interactionId, token }`. Check who asks: each one is a conversation you pay for. The page's
+Content-Security-Policy needs `connect-src https://generativelanguage.googleapis.com
+wss://generativelanguage.googleapis.com` and `script-src blob:` for the audio worklet.
+
+**Turns.** This model has none, so the transport finds them. An answer is over when the model has
+said nothing for `turnEndMs`, or when the person says something new. Until then a function it calls
+belongs to the words it answers. A call that comes later than that is given to the host all the
+same, but `createVoiceChat` refuses it, since its words are taken by then. A shorter time writes
+answers down sooner, and refuses more. A call that comes after the person has said something else
+is run with those newer words. "Mm-hm", of the model or of the person over the model, is heard and
+is no turn. The person's words stop an answer; a sound without words does not.
+
+**Functions.** The conversation goes on while a function runs, and the model tells the result when
+it comes. Google says that the model may fill the time or make a result up when a function takes
+longer than 15 to 20 seconds: for long work return at once ("started") and tell the result with
+`say`.
+
+**Approvals.** This model hears everything all the time and cannot be told to leave a reply alone.
+So while a question is open it is sent silence, and the question and its reply go through another
+connection, to `gemini-live-1`, which has no functions. What the duplex model calls in that time is
+refused. So is every call after it until the person has said something that began after the
+question was over: a late call may come from words of before. Nothing the duplex model says, writes
+down or calls can answer the question. With neither an `apiKey` nor `questions.credentials` a
+question cannot be asked aloud, and the answer is "no" (`not-spoken`): show your card.
+
+**Long conversations.** Google asks the page to connect again after up to an hour, and the
+transport does it in a pause, to the same conversation. When the conversation is gone (after a
+minute without a connection, or 24 hours), a new one begins with the last 20,000 characters of the
+old one as text. Functions still running then get `function-call-cancelled`.
+
+This transport is written from Google's documentation and tested against a stand-in of its server.
+It has **not been tried with Google itself**, nor in Safari, iOS or Firefox.
 
 ### Approvals by voice
 
@@ -1271,8 +1364,9 @@ Six parts of this package are security boundaries.
 - **Approvals by voice** (`./voice-session`): which spoken "yes" is accepted - see
   [Approvals by voice](#approvals-by-voice).
 - **The key of a realtime transport** (`./voice-session`): in no event, error or log line - see
-  [The Gemini Live transport](#the-gemini-live-transport) and
-  [The OpenAI Realtime transport](#the-openai-realtime-transport).
+  [The Gemini Live transport](#the-gemini-live-transport),
+  [The OpenAI Realtime transport](#the-openai-realtime-transport) and
+  [The Gemini duplex transport](#the-gemini-duplex-transport).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page
