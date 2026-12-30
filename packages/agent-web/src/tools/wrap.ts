@@ -320,6 +320,8 @@ const consented =
     }
     // Refused by the policy: the gate says so, and nothing is looked up.
     if (permission === 'deny') return refused()
+    // Whatever the app answers is not the person's words.
+    if (o.turn) o.turn.foreign = true
     const prepared = await consent.prepare(input)
     if ('answer' in prepared) return prepared.answer
     if (refusals.count >= MAX_REFUSALS)
