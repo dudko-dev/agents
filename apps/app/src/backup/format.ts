@@ -2,6 +2,7 @@ import '../zod-config.ts'
 import { mimeFromPath, normalizePath } from '@dudko.dev/agent-web'
 import { z } from 'zod'
 import { CHAT_SITES_MAX, EGRESS_ALLOW_MAX } from '../agent/egress.ts'
+import { SITE_HEADERS_MAX, SITE_KEYS_MAX } from '../agent/site-keys.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import { workspacePath } from '../files/names.ts'
 import { MCP_LIMITS } from '../mcp/servers.ts'
@@ -45,8 +46,13 @@ export const BACKUP_FORMAT = 'agent.dudko.dev/app-backup'
  * 3: `lessons.json` (`contents.lessons`); a version-1 or -2 file has none. A new entry needs a new
  * version: an older app reads only the entries it knows, and says "made by a newer version" of
  * a file with one more - rather than "damaged".
+ * 4: the headers of sites with keys (`siteHeaders` under the passphrase): a new field there, so
+ * an older app says "newer" of it too. Written only by a backup that holds such values - every
+ * other one is still 3, and read by the older app and the Flutter app as before.
  */
-export const BACKUP_VERSION = 3
+export const BACKUP_VERSION = 4
+/** What a backup without sites' headers is written as. */
+export const BACKUP_VERSION_NO_SITES = 3
 
 export const ENTRY = {
   manifest: 'manifest.json',
@@ -184,7 +190,12 @@ const label = (max: number) =>
 
 export const ManifestSchema = z.strictObject({
   format: z.literal(BACKUP_FORMAT),
-  version: z.union([z.literal(1), z.literal(2), z.literal(BACKUP_VERSION)]),
+  version: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(BACKUP_VERSION_NO_SITES),
+    z.literal(BACKUP_VERSION),
+  ]),
   /** Random: the encrypted keys are bound to it (one backup's keys do not open in another). */
   id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
   created: z.iso.datetime(),
@@ -458,6 +469,18 @@ export const SettingsSchema = z.looseObject({
   egressAllow: z.string().max(EGRESS_ALLOW_MAX).optional(),
   // Added without a version: which of those hosts a chat added; absent = none.
   egressFromChat: z.array(z.string().max(253)).max(CHAT_SITES_MAX).optional(),
+  // Added without a version: the sites with keys - never a value; absent = none.
+  siteKeys: z
+    .array(
+      z.looseObject({
+        host: z.string().max(253),
+        headers: z.array(z.string().max(100)).max(SITE_HEADERS_MAX),
+        bearer: z.boolean().optional(),
+        write: z.boolean().optional(),
+      }),
+    )
+    .max(SITE_KEYS_MAX)
+    .optional(),
   // Added without a version: questions to the person (`ask_user`); absent = on.
   askUser: z.boolean().optional(),
   // Added without a version: the chat's thinking level (the composer's chip); absent = 'auto'.

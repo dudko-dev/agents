@@ -1,3 +1,4 @@
+import { SITE_KEYS_MAX, type SiteKeyRecord } from '../agent/site-keys.ts'
 import type { Fact, FactProblem } from '../memory/facts.ts'
 import type { LessonProblem } from '../memory/lessons.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
@@ -26,7 +27,7 @@ import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } fro
  *   left out (counted, and said);
  * - a lesson of a name the assistant has here stays as it is here (it may be newer), and when the
  *   notebook is full the rest is left out (counted, and said);
- * - a provider connected here keeps its own key;
+ * - a provider connected here keeps its own key, and so does a site with headers of its own;
  * - the settings and the model choices are the backup's (the dialog says so first);
  * - the models' fine settings are laid over the ones here: a model the backup does not name keeps
  *   its own.
@@ -75,6 +76,13 @@ export interface RestoreTarget {
     setHeaders: (id: string, headers: Record<string, string>) => Promise<void>
     deleteHeaders: (id: string) => Promise<void>
     newId: () => string
+  }
+  /** The values of the sites' headers (`settings.siteKeys`), in the vault. */
+  sites: {
+    /** Whether this device has every value of the site. */
+    hasHeaders: (record: SiteKeyRecord) => Promise<boolean>
+    setHeaders: (host: string, headers: Record<string, string>) => Promise<void>
+    deleteHeaders: (host: string) => Promise<void>
   }
   /** The assistant's lessons (`memory/lesson-store.ts`). */
   lessons: {
@@ -355,6 +363,13 @@ const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
     return { restored: models.length }
   })
 
+/** The sites with keys here, and after them the backup's of other hosts. */
+const mergeSites = (
+  here: readonly SiteKeyRecord[],
+  added: readonly SiteKeyRecord[],
+): SiteKeyRecord[] =>
+  [...here, ...added.filter((k) => !here.some((h) => h.host === k.host))].slice(0, SITE_KEYS_MAX)
+
 const restoreKeys = (keys: CheckedKeys, target: RestoreTarget) =>
   allOrNothing(async (undo) => {
     const counts = { added: 0, kept: 0 }
@@ -369,6 +384,22 @@ const restoreKeys = (keys: CheckedKeys, target: RestoreTarget) =>
       }
       undo(() => target.credentials.remove(id))
       await target.credentials.save(id, credential)
+      counts.added += 1
+    }
+    // A site's values go to the site as it is HERE (the settings are restored before the keys):
+    // one that is not on the list, or sends other headers, takes none, and this device's stay.
+    const sites = target.settings.read().siteKeys ?? []
+    for (const [host, headers] of Object.entries(keys.siteHeaders ?? {})) {
+      const record = sites.find((s) => s.host === host)
+      const names = Object.keys(headers)
+      if (record?.headers.length !== names.length) continue
+      if (!record.headers.every((n) => names.includes(n))) continue
+      if (await target.sites.hasHeaders(record)) {
+        counts.kept += 1
+        continue
+      }
+      undo(() => target.sites.deleteHeaders(host))
+      await target.sites.setHeaders(host, headers)
       counts.added += 1
     }
     return counts
@@ -409,8 +440,14 @@ export const restoreBackup = async (
       const modelUse = { ...settings.modelUse, ...before.modelUse }
       // The models' fine settings: the backup's laid over the ones here, a model's whole.
       const modelTuning = { ...before.modelTuning, ...settings.modelTuning }
+      // The sites with keys as the servers: a key here is kept, so its record stays as it is.
+      const siteKeys =
+        before.siteKeys || settings.siteKeys
+          ? mergeSites(before.siteKeys ?? [], settings.siteKeys ?? [])
+          : undefined
       target.settings.write({
         ...settings,
+        ...(siteKeys ? { siteKeys } : {}),
         ...(Object.keys(modelUse).length ? { modelUse } : {}),
         ...(Object.keys(modelTuning).length ? { modelTuning } : {}),
         servers: [

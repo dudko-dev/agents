@@ -1,3 +1,4 @@
+import { parseSiteKeys, type SiteKeyRecord } from '../agent/site-keys.ts'
 import { FILE_LIMITS } from '../files/limits.ts'
 import { ZIP_LIMITS, ZipError, createZip, deflateRaw, type ZipEntry } from '../files/zip.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
@@ -9,6 +10,7 @@ import {
   BACKUP_LIMITS,
   BACKUP_UNZIP_LIMITS,
   BACKUP_VERSION,
+  BACKUP_VERSION_NO_SITES,
   BackupError,
   ChatSchema,
   ENTRY,
@@ -149,11 +151,14 @@ const fitModels = (choices: ModelChoices[], leftOut: LeftOut[]): ModelChoices[] 
 const fitKeys = (
   plain: KeysPlain,
   servers: readonly McpServerRecord[],
+  sites: readonly SiteKeyRecord[],
   leftOut: LeftOut[],
+  /** A site's headers are among what is taken. */
+  onSite: () => void,
 ): KeysPlain => {
   const takes = (part: Partial<KeysPlain>): boolean => {
     try {
-      checkKeys({ providers: {}, mcpHeaders: {}, ...part }, servers)
+      checkKeys({ providers: {}, mcpHeaders: {}, ...part }, servers, sites)
       return true
     } catch {
       return false
@@ -172,8 +177,17 @@ const fitKeys = (
     if (takes({ mcpHeaders: { [id]: headers } })) out.mcpHeaders[id] = headers
     else leftOut.push({ kind: 'key', name: servers.find((r) => r.id === id)?.name ?? id })
   }
+  for (const [host, headers] of Object.entries(plain.siteHeaders ?? {})) {
+    if (takes({ siteHeaders: { [host]: headers } })) {
+      out.siteHeaders = { ...out.siteHeaders, [host]: headers }
+      onSite()
+    } else leftOut.push({ kind: 'key', name: host })
+  }
   return out
 }
+
+const sitesOf = (settings: unknown): SiteKeyRecord[] =>
+  parseSiteKeys((settings as { siteKeys?: unknown } | undefined)?.siteKeys) ?? []
 
 /**
  * DEFLATE, unless the entry would pack tighter than the reader takes (`maxRatio` past
@@ -224,8 +238,16 @@ export const makeBackup = async (
   const facts = await source.facts()
   const lessons = await source.lessons()
   const id = globalThis.crypto.randomUUID()
+  // A file with a site's headers is one an app before them cannot read; any other stays as before.
+  let version: typeof BACKUP_VERSION | typeof BACKUP_VERSION_NO_SITES = BACKUP_VERSION_NO_SITES
   const keys = options.passphrase
-    ? await encryptKeys(fitKeys(await source.keys(), mcp, leftOut), options.passphrase, id)
+    ? await encryptKeys(
+        fitKeys(await source.keys(), mcp, sitesOf(settings), leftOut, () => {
+          version = BACKUP_VERSION
+        }),
+        options.passphrase,
+        id,
+      )
     : undefined
 
   const index: BackupFileInfo[] = []
@@ -271,7 +293,7 @@ export const makeBackup = async (
   }
   const manifest = (): Manifest => ({
     format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
+    version,
     id,
     created: now.toISOString(),
     app: { version: options.appVersion.slice(0, 64), settings: SETTINGS_VERSION },

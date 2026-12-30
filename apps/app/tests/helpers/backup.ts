@@ -34,6 +34,8 @@ export class World {
   skills = new Map<string, BackupSkill>()
   mcp: McpServerRecord[] = []
   headers = new Map<string, Record<string, string>>()
+  /** The values of the sites' headers, by host. */
+  sites = new Map<string, Record<string, string>>()
   files = new Map<string, MemoryFile>()
   credentials = new Map<ProviderId, Credential>()
   /** The assistant's notes: the app's own store, in this process's memory (Node has no IndexedDB). */
@@ -95,6 +97,7 @@ export class World {
       keys: async (): Promise<KeysPlain> => ({
         providers: Object.fromEntries(this.credentials),
         mcpHeaders: Object.fromEntries(this.headers),
+        ...(this.sites.size ? { siteHeaders: Object.fromEntries(this.sites) } : {}),
       }),
     }
   }
@@ -184,6 +187,17 @@ export class World {
           this.headers.delete(id)
         },
         newId: () => `restored-${++this.ids}-0000`,
+      },
+      sites: {
+        hasHeaders: async (record) =>
+          record.headers.every((n) => this.sites.get(record.host)?.[n] !== undefined),
+        setHeaders: async (host, headers) => {
+          this.write('site', host)
+          this.sites.set(host, headers)
+        },
+        deleteHeaders: async (host) => {
+          this.sites.delete(host)
+        },
       },
       lessons: {
         names: async () => (await this.lessons.list()).map((l) => l.name),
