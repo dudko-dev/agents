@@ -268,6 +268,15 @@ const Map<String, Object> catalogFr = {
       'L’onglet où l’assistant travaillait sur cette discussion s’est fermé avant qu’il ait fini.',
   'sessionBusyTab': 'En attente que l’autre onglet ait fini cette discussion…',
   'sessionBusyRun': 'En attente de la fin de l’autre réponse de cette discussion…',
+  'tooManyChatsAnswering': {
+    'one': 'L’assistant répond dans {count} discussion. Attendez la fin ou arrêtez-la.',
+    'many':
+        'L’assistant répond dans {count} de discussions. Attendez la fin de l’une d’elles ou arrêtez-en une.',
+    'other':
+        'L’assistant répond dans {count} discussions. Attendez la fin de l’une d’elles ou arrêtez-en une.',
+  },
+  'deviceModelBusy':
+      'Le modèle de cet appareil répond dans une autre discussion. Attendez la fin ou arrêtez-la.',
   'fromAnotherTab': 'depuis un autre onglet',
   'failed': 'échec',
   'toolUnfinished': 'inachevé',

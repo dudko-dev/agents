@@ -263,6 +263,15 @@ const Map<String, Object> catalogHr = {
       'Kartica u kojoj je asistent radio na ovom razgovoru zatvorila se prije nego što je završio.',
   'sessionBusyTab': 'Čeka se da druga kartica završi ovaj razgovor…',
   'sessionBusyRun': 'Čeka se da završi drugi odgovor u ovom razgovoru…',
+  'tooManyChatsAnswering': {
+    'one': 'Asistent odgovara u {count} razgovoru. Pričekajte da završi ili ga zaustavite.',
+    'few':
+        'Asistent odgovara u {count} razgovora. Pričekajte da u jednom završi ili zaustavite jedan.',
+    'other':
+        'Asistent odgovara u {count} razgovora. Pričekajte da u jednom završi ili zaustavite jedan.',
+  },
+  'deviceModelBusy':
+      'Model na ovom uređaju odgovara u drugom razgovoru. Pričekajte da završi ili ga zaustavite.',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspjelo',
   'toolUnfinished': 'nije dovršeno',
