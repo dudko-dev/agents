@@ -246,7 +246,8 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | Field | Description |
 | --- | --- |
 | `run(goal, { images, files, attachments, label, context })` | Start a run (with attachments; `context`: a page context you collected, `false` for none - absent, it is read now from the `pageContext` option); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
-| `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
+| `stop()` | Abort the in-flight run of the chat on screen (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
+| `chats`, `runRefusal()`, `stopChat(id)`, `stopAll()`, `followHiddenChats(follower)` | with `backgroundRuns`: what goes on in the chats not on screen, why a run over a limit would be refused (ask before you take the text), stop one chat or every one, and who saves the hidden ones (`useChatHistory` does) - see [Several chats at once](docs/chat.md#several-chats-at-once) |
 | `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text waits in `queued` (`sentTo: 'another-tab'`, "waiting for the other tab to pick it up") until that tab answers - with no time limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its place; refused, or that run ended without it, it comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
 | `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
@@ -290,7 +291,9 @@ another one under the same name starts with none, and a `'deny'` rule or Read-on
 refuses), `watch` (follow the
 conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
 `IndexedDBStore`), `thinking` / `thinkingLevels` (the first run's level and the levels offered -
-the ui package's [thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking)). The queue behind `approve` /
+the ui package's [thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking)),
+`backgroundRuns` (a chat goes on answering after another is opened: `true` or `{ maxRuns }`, off
+by default - see [Several chats at once](docs/chat.md#several-chats-at-once)). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives
 `handler` (pass it as `toolApproval.onRequest`; a request whose `signal` aborts leaves the queue),
 `approve(id, { remember })`, `deny(id, reason)`, `settleAll(decision)` and `pending()`.

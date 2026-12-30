@@ -202,11 +202,11 @@ The contract:
   the config has no `model` yet) and starts following other tabs. Make one when the view appears.
 - `getSnapshot()` is everything the view draws: the `AgentUiState`, `status`, `isReady`,
   `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
-  `thinkingLevels`, `chats`. It is frozen,
+  `thinkingLevels`, `chats`, `backgroundRuns`. It is frozen,
   the same object while nothing changes and a new one after every change.
 - `subscribe(listener)` calls `listener` after every change - never at once - and returns the
   unsubscribe (React's `useSyncExternalStore` contract).
-- The methods: `run`, `stop`, `stopAll`, `runRefusal`, `followHiddenChats`, `send`,
+- The methods: `run`, `stop`, `stopAll`, `stopChat`, `runRefusal`, `followHiddenChats`, `send`,
   `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
@@ -247,8 +247,8 @@ person opens another one.
 - The snapshot is the chat shown. `chats` names the others: `'working'`, `'waiting'` (for a consent
   or an answer of the person's), `'unseen'` or `'failed'` (over, not looked at since). Listeners
   hear nothing else of a hidden chat.
-- `stop` and `send` act on the shown chat, and `setThinking` on what is sent next; `stopAll()`
-  stops every chat (a page being frozen). `reset` clears the shown chat and stops its run; the
+- `stop` and `send` act on the shown chat, and `setThinking` on what is sent next;
+  `stopChat(id)` stops one chat, shown or not, and `stopAll()` every one. `reset` clears the shown chat and stops its run; the
   other chats go on.
 - At most `maxRuns` chats are answered at once (default 3, one that waits for the person counts),
   and only one of them by a model on this device. A run over a limit is refused, not queued:

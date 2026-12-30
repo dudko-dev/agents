@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- The controller's `stopChat(sessionId)` stops the run of one chat, shown or not; the snapshot's `backgroundRuns` says whether a chat left goes on answering. The labels of a chat with a new answer, of deleting a chat that is being answered and of "Stop all" (`chatNewAnswer`, `deleteAnsweringChat`, `stopAll`) in all 33 languages
 - **A chat goes on answering after another one is opened:** the controller's `backgroundRuns` (`true` or `{ maxRuns }`, off by default). The snapshot's `chats` marks the other chats, `stopAll` stops every one, `runRefusal` and `run`'s `onRefused` say why a run over a limit is refused (3 chats at once, one of them on the device's model), and `followHiddenChats` hands the hidden ones to `ChatSaver` (`RunRefusal`, `ChatActivity`, `HiddenChatFollower`)
 - Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run)` is called when a run is over, however it ended (`AgentRunInfo`)
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
@@ -10,6 +11,8 @@
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
+- **A chat binding says a chat is not on this device only when it is not:** a chat asked for and passed over by a newer request was reported as `not-here`
+- A chat answered while another is shown is handed to its saver before the host is told that its run ended, so a chat deleted meanwhile in another tab leaves no memory behind
 - The placeholder of the search in the side panels ends with an ellipsis in a narrow panel instead of being cut
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
 - **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)

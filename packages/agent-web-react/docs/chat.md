@@ -63,6 +63,7 @@ function Assistant() {
 - [Attachments: images, PDFs, files, URLs](#attachments-images-pdfs-files-urls)
   - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
+- [Several chats at once](#several-chats-at-once)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Search over chats and files](#search-over-chats-and-files)
 - [Tool consent](#tool-consent)
@@ -1990,6 +1991,62 @@ has the id reaches the session, so keep its session ids out of addresses.
 (`useChatHistory()`): it returns `{ notHere, opening, dismiss, intend }` - call
 `intend('pick', id)` / `intend('new')` / `intend('delete', id)` just before the person's move so the
 change is reported with that cause. Without React: `createChatBinding` of `@dudko.dev/agent-web-ui`.
+
+## Several chats at once
+
+With `backgroundRuns` (`true`, or `{ maxRuns }`; off by default) a chat goes on answering after
+the person opens another one:
+
+```tsx
+<AgentProvider config={config} backgroundRuns>
+  <AgentChat history />
+</AgentProvider>
+```
+
+- **The list stays in use while an answer comes**, and marks each chat: answering, waiting for you
+  (a consent or a question), a new answer, or failed. Each mark has its own shape, not only a
+  colour, and words for a screen reader; its place is kept with and without it, so nothing moves.
+  While the list is closed and a chat that is not on screen waits for the person, the button that
+  opens the list carries the mark and says so.
+- **What asks you something is shown with its own chat.** A consent, a question, an app's request
+  and an elicitation appear when their chat is on screen, with the chat's name over them, so no
+  click meant for one chat answers another's. A hidden chat's consent waits as long as any other
+  (`toolApproval.timeoutMs`, five minutes by default).
+- **A limit refuses a run; nothing is queued.** At most `maxRuns` chats are answered at once
+  (default 3; one that waits for you counts), and only one of them by a model on this device. The
+  message and its attachments stay in the box, and a notice says why and which chats are
+  answering, each a button that opens it. `/compact`, the context meter's "Compact" and "Send now"
+  are refused the same way; an MCP App's sampling on the device's model is refused as rate-limited.
+- **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
+  clock of its run. Dictated words go to the chat the dictation was started in, and a file still
+  being read lands in the chat it was added to. Read aloud stops and the graph window closes when
+  another chat is shown.
+- **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
+  stops every one.
+- **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted.
+- **Going back to a chat that is answering** shows the answer as far as it has come.
+
+What the host can hide, replace or ask its own way:
+
+| `<AgentChat>` prop | |
+| --- | --- |
+| `showChatActivity` | the marks in the list and on its button (default true) |
+| `renderChatActivity(activity, chat)` | your own shape in a mark's reserved place |
+| `confirmDeleteAnswering(chat)` | your own question before a chat being answered is deleted; `false` keeps it (default `window.confirm` with `labels.deleteAnsweringChat`) |
+| `showCardChat` | the chat's name over the cards (default true) |
+| `showStopAll` | "Stop all" (default true) |
+| `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
+
+`<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
+too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
+`showRunRefusal` and `renderRunRefusal`. The minimal `<Composer>` keeps the text when its
+`onSubmit` returns `false`.
+
+In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'working'`, `'waiting'`,
+`'unseen'`, `'failed'`), `runRefusal()` (ask it before you take the text from the person; `run`'s
+`onRefused` says the same), `stopChat(sessionId)`, `stopAll()` and `followHiddenChats(follower)`;
+`useChatHistory` saves the hidden chats by itself and gives `activity`. An agent on a server
+(`useRemoteAgent`) has no hidden chats: leaving one closes its stream, and the server goes on.
 
 ## Workspace (virtual file system)
 
