@@ -126,7 +126,10 @@ behind every decision.
   `schedule-tools.ts` mounts the tools (`withPreflight`: the call is checked before the consent gate, may
   answer without a card or force a question). A security boundary: who began the turn
   (`personWords`, `PersonTurn` in `tools/consent-mark.ts`, marked `foreign` in `tools/wrap.ts` by any tool call), and what a run may use
-  (`toolGrant`: only ever tightens). A new way text reaches a run must mark the turn foreign. A `guard:` test
+  (`toolGrant`: only ever tightens; `toolGrantApproved`, a person's yes to that list, answers only what the
+  mode alone would ask - `tools/approval.ts`). A new way text reaches a run must mark the turn `foreign`, one
+  that brings earlier turns of the chat `earlier`. A change is made from the record as it is at the moment of
+  writing (inside `store.update`). A `guard:` test
   and a mutation check per guard: `packages/agent/tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
   (real runs, both packages). Dart and Rust have no schedules yet.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's

@@ -25,7 +25,14 @@ export const createScheduleTools = (schedules: Schedules | undefined): ToolSet |
       tool({
         description,
         inputSchema: jsonSchema(schema as Parameters<typeof jsonSchema>[0]),
-        execute: (input: unknown) => schedules.call(name, input, personTurn()),
+        execute: (input: unknown, options) =>
+          schedules.call(name, input, {
+            ...personTurn(),
+            // Set by the consent gate (tool-wrap.ts), never by the model.
+            ...((options as { approvedByPerson?: boolean }).approvedByPerson
+              ? { approved: true }
+              : {}),
+          }),
       }),
       (input, turn) => schedules.prepare(name, input, turn),
     )

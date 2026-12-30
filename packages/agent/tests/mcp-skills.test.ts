@@ -2236,3 +2236,40 @@ test('mcp skills dynamic: nothing of the snapshot in an event or a checkpoint - 
     assert.ok(written.includes('docs/generated'), 'its name is, as any skill name')
   })
 })
+
+test('guard: mcp skills: a grant the person said yes to does not run code under a server’s skill unasked', async () => {
+  await withStack({}, async (s) => {
+    const exec = markCodeExecution(
+      tool({ description: 'Run', inputSchema: z.object({}), execute: async () => 'ran' }),
+    )
+    const asked: IToolApprovalRequest[] = []
+    const agent = await s.open(
+      {},
+      {
+        tools: { exec },
+        toolApproval: {
+          mode: 'ask-writes',
+          onRequest: (req) => {
+            asked.push(req)
+            return true
+          },
+        },
+      },
+    )
+    const options = { input: 'run it', toolGrant: ['exec'], toolGrantApproved: true }
+    s.scenario = { calls: [{ name: 'exec', args: {} }] }
+    await agent.run(options)
+    assert.equal(asked.length, 0, 'the yes answers what the mode would ask')
+    s.scenario = {
+      calls: [
+        { name: 'load_skill', args: { name: 'docs/git-workflow' } },
+        { name: 'exec', args: {} },
+      ],
+    }
+    await agent.run(options)
+    assert.deepEqual(
+      asked.filter((r) => !r.skill).map((r) => r.toolName),
+      ['exec'],
+    )
+  })
+})

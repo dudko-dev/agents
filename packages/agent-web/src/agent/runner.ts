@@ -367,6 +367,12 @@ export interface RunOptions {
    * schedule's).
    */
   toolGrant?: readonly string[]
+  /**
+   * The person said yes to this `toolGrant`: the approval mode's own question is not asked for its
+   * tools. Rules (`ask`, `deny`), `read-only` and what is asked every time still hold. Not kept
+   * for a resume.
+   */
+  toolGrantApproved?: boolean
 }
 
 export interface RunResult {
@@ -1288,7 +1294,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     consent?.start(runId, opts.signal)
     const runApproval = consent?.state ?? approval
     const toolGrant = toolGrantOf(resumed?.toolGrant ?? opts.toolGrant)
-    consent?.limit(toolGrant)
+    // The yes was to the grant given now, not to one a snapshot kept.
+    consent?.limit(toolGrant, resumed === undefined && opts.toolGrantApproved === true)
     // A run another one started (a helper, a subagent's) tells its tools the session of the run
     // the HOST started, not its own.
     const caller = seed?.caller ?? callerOf(given)
@@ -1785,6 +1792,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         /* persistence is best-effort */
       }
     }
+    // Earlier turns are in front of the model: their answers are not the person's words.
+    if (history.length) turn.earlier = true
     // Auto-compaction of a long transcript BEFORE planning, so the run starts
     // within the window (a configured `compaction`, or a model whose window is
     // known; the legacy compressAfterChars path compacts after the run).

@@ -496,6 +496,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     summarize?: ApprovalSummarizer,
     every?: { change?: ToolChangeView },
     call?: CallConsent,
+    approvedByPerson?: () => void,
   ) =>
     gateToolCall(
       o.approval,
@@ -512,6 +513,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(every?.change ? { change: every.change } : {}),
         ...(call?.grant !== undefined ? { grant: call.grant } : {}),
         ...(call?.siteWrite ? { describeWrite: call.siteWrite } : {}),
+        ...(approvedByPerson ? { approvedByPerson } : {}),
       },
       approvalEvents,
       signal ?? o.signal,
@@ -556,6 +558,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         // Before the consent gate and the budget: a call that is not made costs neither.
         const earlier = replayedWrite(writes, name, input)
         if (earlier) return replayOutput(earlier.output)
+        // The consent gate's word that a person said yes to this call, never the model's.
+        let byPerson = false
         const call = (): unknown => {
           if (!builtin) o.countCall()
           // Whatever it returns, or fails with, is not the person's words.
@@ -596,7 +600,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
-            turn: turnNow(),
+            turn: byPerson ? { ...turnNow(), approved: true } : turnNow(),
           }
           return execute.call(t, input, {
             ...(options as object),
@@ -635,6 +639,10 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
               toolCallId,
               () => summary,
               ask ? {} : undefined,
+              undefined,
+              () => {
+                byPerson = true
+              },
             ).then(run)
           })
         }

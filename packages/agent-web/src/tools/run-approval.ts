@@ -48,7 +48,7 @@ export interface RunApproval {
   /** What the run's gate reads: the agent's consent state, in the run's own mode. */
   readonly state: ApprovalState
   /** `RunOptions.toolGrant`, or the one a resumed run was started with. */
-  limit(grant: ReadonlySet<string> | undefined): void
+  limit(grant: ReadonlySet<string> | undefined, approved?: boolean): void
   /** The run has its session and goes: from here a looser choice can be its own. */
   start(runId: string, signal: AbortSignal | undefined): void
   /** The run is over. */
@@ -61,6 +61,7 @@ interface Run {
   started: boolean
   modes: Modes
   grant?: ReadonlySet<string> | undefined
+  grantApproved?: boolean
 }
 
 /** The runs of one agent, over its consent state (whose `mode` is what a new run writes in). */
@@ -90,13 +91,17 @@ export const createRunApprovals = (agent: ApprovalState) => {
           get grant() {
             return run.grant
           },
+          get grantApproved() {
+            return run.grantApproved === true
+          },
           config: agent.config,
           timeoutMs: agent.timeoutMs,
           remembered: agent.remembered,
           mcpSkillGrants: agent.mcpSkillGrants,
         },
-        limit(grant) {
+        limit(grant, approved) {
           run.grant = grant
+          run.grantApproved = approved === true
         },
         start(id, going) {
           run.runId = id
