@@ -23,7 +23,7 @@ use crate::attachments::{
 };
 use crate::config::{
     AgentConfig, Planning, ReplanAfter, ResolvedConfig, Synthesize, ToolSelectionStrategy,
-    resolve_config,
+    automatic_threshold, resolve_config, summary_call_options,
 };
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope, NodeTag, RunResumed, TaggedEmit};
@@ -33,8 +33,10 @@ use crate::llm::model::LanguageModel;
 use crate::llm::model::model_label;
 use crate::loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
 use crate::memory::action_record::{ActionRecorder, neutralize_action_records, with_action_record};
+use crate::memory::compaction_shared::reachable_threshold;
 use crate::memory::compress::{
-    CompressOptions, compact_steps, compress_history, estimate_messages_tokens, estimate_tokens,
+    CompressNotice, CompressOptions, compact_steps, compress_history, estimate_messages_tokens,
+    estimate_tokens,
 };
 use crate::memory::store::{ContextStore, StoredMessage};
 use crate::orchestrator::{
@@ -87,6 +89,7 @@ use futures::future::BoxFuture;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -197,6 +200,7 @@ pub(crate) struct Core {
     tool_catalog: String,
     tool_def_tokens: u64,
     reasoning: Arc<Mutex<HashSet<Stage>>>,
+    summary_reasoner: Arc<AtomicBool>,
     /// The executor's tiers (models not journaled: a run wraps them).
     tiers: Option<Arc<ExecutorTiers>>,
     approval: Arc<ApprovalState>,
@@ -227,6 +231,7 @@ impl Core {
             approval: self.approval.clone(),
             usage: self.usage.clone(),
             reasoning: self.reasoning.clone(),
+            summary_reasoner: self.summary_reasoner.clone(),
             memory: self.memory.clone(),
         }
     }
@@ -484,14 +489,8 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             config.compaction.as_ref(),
             model_window,
         );
-        if config
-            .compaction
-            .and_then(|c| c.summary_max_tokens)
-            .is_none()
-        {
-            r.compaction_budget =
-                crate::config::compaction_share(r.compaction.context_window_tokens);
-        }
+        r.compaction_budget =
+            crate::config::summary_tokens(&config, r.compaction.context_window_tokens);
     }
     // Each tier's own window: the PROMPT of a step is fitted to the smallest window (above); how
     // much the step may WRITE follows the model that writes it (`tier_window`).
@@ -815,6 +814,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         tool_catalog,
         tool_def_tokens,
         reasoning: carry.map_or_else(|| Arc::new(Mutex::new(reasoning)), |c| c.reasoning.clone()),
+        summary_reasoner: carry.map_or_else(Arc::default, |c| c.summary_reasoner.clone()),
         tiers,
         approval,
         spawn,
@@ -920,6 +920,21 @@ fn done_line(r: &StepResult, note: usize) -> String {
     )
 }
 
+/// Set by a compaction's notice.
+#[derive(Default)]
+struct Raised(Arc<AtomicBool>);
+
+impl Raised {
+    fn notice(&self) -> CompressNotice {
+        let flag = self.0.clone();
+        CompressNotice::new(move || flag.store(true, Ordering::SeqCst))
+    }
+
+    fn raised(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
 struct Run<'a> {
     core: &'a Core,
     ctx: RunCtx,
@@ -983,6 +998,10 @@ struct Progress {
     /// there is recorded as it stood at the step's start - the step still to run, not counted.
     in_flight: Option<PlanStep>,
     done: Vec<String>,
+    /// Without a summary the older entries are shortened for this run's calls alone: the entry
+    /// that stands for them and where it ends in `done`. `done`, and the checkpoint with it,
+    /// keeps them whole.
+    shortened: Option<(String, usize)>,
     findings: Vec<String>,
     /// The writes of failed steps that the plan was revised after: the steps that replace
     /// them get those results back instead of writing again.
@@ -992,6 +1011,21 @@ struct Progress {
     /// The Orchestrator mode's part of the record (the graph, its visits and edits): shared with
     /// the graph's reviser, which keeps its edits there.
     graph: Option<GraphState>,
+}
+
+impl Progress {
+    /// The step log as the calls of this run are sent it.
+    fn sent_log(&self) -> Cow<'_, [String]> {
+        match &self.shortened {
+            Some((entry, from)) => Cow::Owned(
+                std::iter::once(entry)
+                    .chain(&self.done[*from..])
+                    .cloned()
+                    .collect(),
+            ),
+            None => Cow::Borrowed(&self.done),
+        }
+    }
 }
 
 /// Puts a message of the person into the run's record (its text, whether it was weighed, its page
@@ -1292,37 +1326,89 @@ impl Run<'_> {
         record
     }
 
-    fn compress_options(&self, by_tokens: bool) -> CompressOptions {
-        let r = &self.core.r;
-        if by_tokens {
-            CompressOptions {
-                threshold_tokens: Some(
-                    r.compaction
-                        .threshold_tokens
-                        .saturating_sub(self.fixed)
-                        .max(1),
-                ),
-                keep_recent: Some(r.compaction.keep_recent_turns),
-                summary_max_tokens: Some(r.compaction_budget),
-                max_input_tokens: Some(self.summary_input),
-                timeout_ms: Some(r.chat_timeout_ms),
-                cancel: self.ctx.cancel.clone(),
-                ..Default::default()
-            }
-        } else {
-            CompressOptions {
-                max_chars: Some(r.compress_after_chars),
-                timeout_ms: Some(r.chat_timeout_ms),
-                cancel: self.ctx.cancel.clone(),
-                ..Default::default()
-            }
+    /// What a summary call of this run is made with.
+    fn summary_options(&self) -> CompressOptions {
+        let core = self.core;
+        let seen = core.summary_reasoner.clone();
+        // The summaries are the synthesizer's model.
+        let synthesizer = self
+            .ctx
+            .reasoning
+            .lock()
+            .unwrap()
+            .contains(&Stage::Synthesizer);
+        CompressOptions {
+            reasons: seen.load(Ordering::SeqCst) || synthesizer,
+            on_reasoned: Some(CompressNotice::new(move || {
+                seen.store(true, Ordering::SeqCst)
+            })),
+            timeout_ms: Some(core.r.chat_timeout_ms),
+            cancel: self.ctx.cancel.clone(),
+            ..summary_call_options(&core.config, core.r.compaction.context_window_tokens)
         }
+    }
+
+    /// The options of a compaction of the conversation: over `room` estimated tokens, or without
+    /// it over the configured characters.
+    fn compress_options(&self, room: Option<u64>) -> CompressOptions {
+        let r = &self.core.r;
+        let options = self.summary_options();
+        match room {
+            Some(room) => CompressOptions {
+                threshold_tokens: Some(room),
+                keep_recent: Some(r.compaction.keep_recent_turns),
+                max_input_tokens: Some(self.summary_input),
+                ..options
+            },
+            None => CompressOptions {
+                max_chars: Some(r.compress_after_chars),
+                ..options
+            },
+        }
+    }
+
+    /// The threshold that leaves room for the answer of this run's next call.
+    fn reserve_threshold(&self) -> u64 {
+        automatic_threshold(
+            &self.ctx.config,
+            &self.core.r.compaction,
+            &self.ctx.reasoning.lock().unwrap(),
+        )
+    }
+
+    /// The threshold for a compaction of the transcript (`reachable_threshold`): the recent
+    /// messages stay as they are, the rest is folded into one summary.
+    fn history_threshold(&self, messages: &[StoredMessage]) -> u64 {
+        let r = &self.core.r;
+        let from = messages
+            .len()
+            .saturating_sub(r.compaction.keep_recent_turns);
+        let kept = estimate_messages_tokens(&messages[from..]);
+        reachable_threshold(
+            self.reserve_threshold(),
+            r.compaction.threshold_tokens,
+            self.fixed + kept,
+            estimate_messages_tokens(messages).saturating_sub(kept),
+            u64::from(r.compaction_budget),
+        )
     }
 }
 
 impl Agent {
     fn core(&self) -> Arc<Core> {
         self.inner.core()
+    }
+
+    /// The estimated size of a prompt past which a run compacts it
+    /// ([`crate::config::compaction_threshold_tokens`]): it can come down once a model is seen to
+    /// reason.
+    pub fn compaction_threshold_tokens(&self) -> u64 {
+        let core = self.core();
+        automatic_threshold(
+            &core.config,
+            &core.r.compaction,
+            &core.reasoning.lock().unwrap(),
+        )
     }
 
     /// The tokens of every run of this agent so far.
@@ -2436,27 +2522,38 @@ impl Run<'_> {
                 .collect(),
             _ => vec![],
         };
+        // One attempt a run: once the summariser has written none, the rest of the run compacts
+        // without asking it (and without paying for it again).
+        let summary_failed = Raised::default();
         if resumed.is_none() && by_tokens && r.compaction.auto && !history.is_empty() {
             let before = estimate_messages_tokens(&history);
-            if before + self.fixed > r.compaction.threshold_tokens {
-                let (compacted, spent) = compress_history(
-                    history.clone(),
-                    &*summary_model,
-                    &self.compress_options(true),
-                )
-                .await;
+            let threshold = self.history_threshold(&history);
+            if before + self.fixed > threshold {
+                let fallback = Raised::default();
+                let options = CompressOptions {
+                    on_summary_failed: Some(summary_failed.notice()),
+                    on_fallback: Some(fallback.notice()),
+                    ..self.compress_options(Some(threshold.saturating_sub(self.fixed).max(1)))
+                };
+                let (compacted, spent) =
+                    compress_history(history.clone(), &*summary_model, &options).await;
                 if let Some(u) = &spent {
                     self.bump(u, "compact");
                 }
                 if compacted != history {
                     history = compacted;
-                    if let Some(m) = &self.memory {
+                    // A fallback is for what this run sends: the stored transcript stays whole,
+                    // so that a later run summarises it.
+                    if !fallback.raised()
+                        && let Some(m) = &self.memory
+                    {
                         let _ = m.replace(&self.session, history.clone()).await;
                     }
                     emit(AgentEvent::ContextCompacted {
                         scope: "history".into(),
                         before_tokens: before,
                         after_tokens: estimate_messages_tokens(&history),
+                        fallback: fallback.raised(),
                     });
                 }
             }
@@ -2939,7 +3036,7 @@ impl Run<'_> {
                             &step,
                             index,
                             total,
-                            &p.done,
+                            &p.sent_log(),
                             &over,
                             StepAttempt {
                                 tier: Some(tier),
@@ -3049,7 +3146,7 @@ impl Run<'_> {
                         &step,
                         index,
                         total,
-                        &p.done,
+                        &p.sent_log(),
                         &over,
                         StepAttempt {
                             calls: calls.clone(),
@@ -3159,20 +3256,32 @@ impl Run<'_> {
 
             // The trace of a long run is summarised before it crowds the prompt out.
             if by_tokens && r.compaction.auto {
-                let room = r
-                    .compaction
-                    .threshold_tokens
-                    .saturating_sub(self.fixed + estimate_messages_tokens(&history))
-                    .max(1);
-                let before = estimate_tokens(&p.done.join("\n"));
+                let before = estimate_tokens(&p.sent_log().join("\n"));
+                // What the log may take: the threshold minus the fixed prompt and the transcript.
+                let around = self.fixed + estimate_messages_tokens(&history);
+                let from = p.done.len().saturating_sub(r.compaction.keep_recent_steps);
+                let kept = estimate_tokens(&p.done[from..].join("\n"));
+                let most = u64::from(r.compaction_budget);
+                let room = reachable_threshold(
+                    self.reserve_threshold(),
+                    r.compaction.threshold_tokens,
+                    // The log is folded after any step: room for the summary, and for as many new
+                    // steps before the next one is due.
+                    around + kept + 2 * most,
+                    estimate_tokens(&p.done.join("\n")).saturating_sub(kept),
+                    most,
+                )
+                .saturating_sub(around)
+                .max(1);
                 if before > room {
+                    let fallback = Raised::default();
                     let options = CompressOptions {
                         keep_recent: Some(r.compaction.keep_recent_steps),
-                        summary_max_tokens: Some(r.compaction_budget),
                         max_input_tokens: Some(self.summary_input),
-                        timeout_ms: Some(r.chat_timeout_ms),
-                        cancel: self.ctx.cancel.clone(),
-                        ..Default::default()
+                        skip_model: summary_failed.raised(),
+                        on_summary_failed: Some(summary_failed.notice()),
+                        on_fallback: Some(fallback.notice()),
+                        ..self.summary_options()
                     };
                     let (compacted, spent) =
                         compact_steps(p.done.clone(), &*summary_model, room, &options).await;
@@ -3180,11 +3289,17 @@ impl Run<'_> {
                         self.bump(u, "compact");
                     }
                     if compacted != p.done {
-                        p.done = compacted;
+                        if fallback.raised() {
+                            let from = p.done.len() - (compacted.len() - 1);
+                            p.shortened = compacted.into_iter().next().map(|entry| (entry, from));
+                        } else {
+                            p.done = compacted;
+                        }
                         emit(AgentEvent::ContextCompacted {
                             scope: "trace".into(),
                             before_tokens: before,
-                            after_tokens: estimate_tokens(&p.done.join("\n")),
+                            after_tokens: estimate_tokens(&p.sent_log().join("\n")),
+                            fallback: fallback.raised(),
                         });
                     }
                 }
@@ -3221,9 +3336,14 @@ impl Run<'_> {
                 None
             } else {
                 let mut spent = None;
-                let quick =
-                    decide_replan_with_decision_model(&self.ctx, goal, &p.done, &left, &mut spent)
-                        .await?;
+                let quick = decide_replan_with_decision_model(
+                    &self.ctx,
+                    goal,
+                    &p.sent_log(),
+                    &left,
+                    &mut spent,
+                )
+                .await?;
                 if let Some(spent) = &spent {
                     self.bump(spent, "decision");
                 }
@@ -3233,8 +3353,8 @@ impl Run<'_> {
             let decision = match quick {
                 Some(d) => d,
                 None => {
-                    let d =
-                        decide_replan(&self.ctx, goal, &p.done, &left, fresh, by_answer).await?;
+                    let d = decide_replan(&self.ctx, goal, &p.sent_log(), &left, fresh, by_answer)
+                        .await?;
                     self.bump(&d.usage, "replan");
                     d
                 }
@@ -3417,7 +3537,8 @@ impl Run<'_> {
                 .any(|c| c.ok && !QUIET_TOOLS.contains(&c.name.as_str()));
             // A graph's nodes say what they did themselves.
             let effects = (!acted && graph_run.is_none()).then_some(RUNNER__ACTION_NOTHING_DONE);
-            match synthesize_answer(&self.ctx, goal, &p.done, &p.findings, false, effects).await {
+            let log = p.sent_log();
+            match synthesize_answer(&self.ctx, goal, &log, &p.findings, false, effects).await {
                 Ok(answer) => {
                     self.bump(&answer.usage, "synthesize");
                     if !answer.text.is_empty() {
@@ -3448,25 +3569,38 @@ impl Run<'_> {
         result.action_record = self.remember_turn(&summary, None).await;
         result.final_text = summary;
 
+        // A run whose summariser wrote none has nothing to store: the next run tries again.
         if let Some(memory) = &self.memory
             && (if by_tokens {
                 r.compaction.auto
             } else {
                 r.compress_after_chars > 0
             })
+            && !summary_failed.raised()
             && let Ok(transcript) = memory.load(&self.session).await
         {
             let before = estimate_messages_tokens(&transcript);
-            let (compacted, spent) = compress_history(
-                transcript.clone(),
-                &*summary_model,
-                &self.compress_options(by_tokens),
-            )
-            .await;
+            let fallback = Raised::default();
+            // The share of the window, as it stands: nothing is sent now, and the next run judges
+            // what it sends at its start, with its own thinking.
+            let share = by_tokens.then(|| {
+                r.compaction
+                    .threshold_tokens
+                    .saturating_sub(self.fixed)
+                    .max(1)
+            });
+            let options = CompressOptions {
+                on_fallback: Some(fallback.notice()),
+                ..self.compress_options(share)
+            };
+            let (compacted, spent) =
+                compress_history(transcript.clone(), &*summary_model, &options).await;
             if let Some(u) = &spent {
                 self.bump(u, "compact");
             }
+            // The run is over: a fallback has nothing left to shorten.
             if compacted != transcript
+                && !fallback.raised()
                 && memory
                     .replace(&self.session, compacted.clone())
                     .await
@@ -3476,6 +3610,7 @@ impl Run<'_> {
                     scope: "history".into(),
                     before_tokens: before,
                     after_tokens: estimate_messages_tokens(&compacted),
+                    fallback: false,
                 });
             }
         }

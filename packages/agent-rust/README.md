@@ -274,6 +274,16 @@ failure, the step is reported as blocked and the replanner decides what is next.
   300 characters. A stopped or failed run keeps it under a sentence that says so; a look-alike
   anyone else wrote (the user, a model, a summary) is made harmless; a compaction summary
   carries the folded turns' records (the newest 900 characters).
+- **Compaction**, as in the browser core: the threshold is `min(threshold_ratio × window,
+  window − reserve)`, where the reserve is what the next answer may take (the stages' output cap,
+  plus thinking when on; at most half the window). An explicit `threshold_tokens` is used as it
+  is, and the lower threshold is acted on only where folding can get under it
+  (`Agent::compaction_threshold_tokens`, `compaction_threshold_tokens(&config, window)`).
+  The summary call asks for no thinking where the provider takes that, a model that reasons gets
+  no default cap, and an empty or failed answer is asked for once more. Without a summary the
+  older part of what the run sends is shortened without a model, saying so
+  (`context.compacted` with `fallback: true`): the stored conversation and the checkpoints stay
+  whole, a later run tries again. A run asks a failing summary model once.
 - **Attachments** (`RunOptions.images`, `RunOptions.files`: a `RunFile` of bytes, base64, a data
   URL or an http(s) URL): the planner, the executor and the synthesizer see them, each provider
   in its own shape (OpenAI `image_url` / `file`, Anthropic `image` / `document`, Gemini

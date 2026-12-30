@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Compaction works with a model that thinks, as in the browser core. The summary call had a small
+  output cap that the reasoning counts against (OpenAI, Gemini), so the summary came back empty,
+  the conversation was left as it was with nothing said, and the same paid call was made again
+  before every step and every run. The call now asks for no thinking where the provider takes
+  that, a model that reasons gets no default cap, and an empty or failed summary is asked for once
+  more. Without a summary what the run sends is shortened without a model, the text says so and
+  `context.compacted` carries `fallback: true`; the stored conversation stays whole and the next
+  run tries the summary again. A run asks a failing summary model once.
+- Compaction leaves room for the answer. The automatic threshold counted the prompt alone, so a
+  long answer or deep thinking could overflow a small window it called fine. The threshold is now
+  lower where the next answer (the stages' output cap, plus thinking when on) would not fit,
+  keeping at most half the window, and is acted on only where folding can get under it; an
+  explicit `threshold_tokens` is unchanged. `Agent::compaction_threshold_tokens` and
+  `compaction_threshold_tokens` give the number.
+- For code that builds or matches these public types field by field:
+  `AgentEvent::ContextCompacted` gains `fallback`, and `memory::compress::CompressOptions` gains
+  `default_max_tokens`, `thinking_max_tokens`, `reasons`, `on_reasoned`, `skip_model`,
+  `on_summary_failed` and `on_fallback`.
 - A message can reach the graph's nodes at work: `OrchestratorConfig.steer_nodes: Some(true)` (off
   by default) lets the running nodes of the Orchestrator mode read `RunControl::send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
