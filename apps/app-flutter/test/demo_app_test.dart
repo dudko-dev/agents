@@ -2523,7 +2523,7 @@ void main() {
     await pumpApp(tester, h);
     await openSettings(tester, 'memory');
     expect(find.text('Remember between chats'), findsOneWidget);
-    expect(find.text('Notes: 0 of 100'), findsOneWidget);
+    expect(find.text('Notes: 0 of 300'), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('memory-add')));
     await type(tester, 'memory-add-input', 'my card 4111 1111 1111 1111');
     await tap(tester, find.byKey(const ValueKey('memory-add-save')));
@@ -2534,10 +2534,10 @@ void main() {
     expect(find.textContaining('Told by you'), findsOneWidget);
     // The form stays open for the next note, its field cleared (the app's `AddNote`).
     expect(find.byKey(const ValueKey('memory-add-input')), findsOneWidget);
-    expect(find.text('Notes: 1 of 100'), findsOneWidget);
+    expect(find.text('Notes: 1 of 300'), findsOneWidget);
     // The agent is built again on the new instruction (between runs).
     expect(h.config.systemPrompt, contains('- I use metric units'));
-    expect(find.text('Lessons: 0 of 50'), findsOneWidget);
+    expect(find.text('Lessons: 0 of 150'), findsOneWidget);
     // Edit in place, through the same checks: a key refused, a correction kept.
     Finder byPrefix(String prefix) => find.byWidgetPredicate(
       (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix),
