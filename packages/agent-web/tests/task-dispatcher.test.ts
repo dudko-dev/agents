@@ -585,8 +585,10 @@ test('digest: what the person refused is theirs, what a rule refused is a failur
   const refuse = async (automatic: boolean, output: unknown, ok = false) => {
     const id = await start()
     const run = runs.at(-1) as Playing
+    const base = { step, name: 'mail', callId: 'a' }
+    run.emit({ type: 'step.tool-call', input: {}, ...base })
     run.emit({ type: 'tool.approval-resolved', id: 'a', name: 'mail', approved: false, automatic })
-    use(run, 'mail', ok, { output })
+    run.emit({ type: 'step.tool-result', output, ok, ...base })
     run.end()
     await board.wait(id)
     return (await call('task_status', { id })).task
@@ -618,9 +620,25 @@ test('digest: what the person refused is theirs, what a rule refused is a failur
 test('digest: a refusal is of its own call, not of a later one', async () => {
   const { board, call, start, runs } = setUp()
   const denied = 'Tool call denied by the user. Do not retry it'
-  const refusal = (run: Playing, id: string, automatic: boolean, input?: object) => {
-    if (input) run.emit({ ...ask(id), input })
-    run.emit({ type: 'tool.approval-resolved', id, name: 'mail', approved: false, automatic })
+  const base = { step, name: 'mail' }
+  /** Calls made at once, then `between`, then their results. */
+  const mails = (
+    run: Playing,
+    between: () => void,
+    ...made: { input?: object; output?: unknown; ok?: boolean }[]
+  ) => {
+    const ids = made.map(() => `r${(calls += 1)}`)
+    made.forEach(({ input = {} }, i) =>
+      run.emit({ type: 'step.tool-call', input, callId: ids[i], ...base }),
+    )
+    between()
+    made.forEach(({ output = denied, ok = false }, i) =>
+      run.emit({ type: 'step.tool-result', output, ok, callId: ids[i], ...base }),
+    )
+  }
+  const refusal = (run: Playing, automatic = false, asked: object = {}) => {
+    run.emit({ ...ask('a'), input: {}, ...asked } as never)
+    run.emit({ type: 'tool.approval-resolved', id: 'a', name: 'mail', approved: false, automatic })
   }
   const ended = async (play: (run: Playing) => void) => {
     const id = await start()
@@ -629,77 +647,49 @@ test('digest: a refusal is of its own call, not of a later one', async () => {
     await board.wait(id)
     return (await call('task_status', { id })).task?.calls.changing
   }
-  // The person's refusal was of a call that ended in something else; a time limit refused the next.
-  assert.deepEqual(
-    await ended((run) => {
-      refusal(run, 'a', false)
-      use(run, 'mail', false, { output: '503' })
-      refusal(run, 'b', true)
-      use(run, 'mail', false, { output: denied })
-    }),
-    counts(0, 2),
-  )
-  // One refusal, one call.
-  assert.deepEqual(
-    await ended((run) => {
-      refusal(run, 'a', false)
-      use(run, 'mail', false, { output: denied })
-      use(run, 'mail', false, { output: denied })
-    }),
-    { ...counts(0, 1), refused: 1 },
-  )
-  assert.deepEqual(
-    await ended((run) => {
-      refusal(run, 'a', false)
-      const base = { step, name: 'mail' }
-      for (const callId of ['1', '2'])
-        run.emit({ type: 'step.tool-call', input: {}, callId, ...base })
-      for (const callId of ['1', '2'])
-        run.emit({ type: 'step.tool-result', output: denied, ok: false, callId, ...base })
-    }),
-    { ...counts(0, 1), refused: 1 },
-  )
+  const none = () => {}
+  // The person refused a call that ended in something else; a time limit refused the next.
+  const late = await ended((run) => {
+    mails(run, () => refusal(run), { output: '503' })
+    mails(run, () => refusal(run, true), {})
+  })
+  assert.deepEqual(late, counts(0, 2))
+  // What the person refused was no call of the model: the next one is not theirs.
+  const other = await ended((run) => {
+    refusal(run)
+    mails(run, none, {})
+  })
+  assert.deepEqual(other, counts(0, 1))
+  // One refusal, one call; two refusals, both.
+  const one = await ended((run) => mails(run, () => refusal(run), {}, {}))
+  assert.deepEqual(one, { ...counts(0, 1), refused: 1 })
+  const both = await ended((run) => mails(run, () => [refusal(run), refusal(run)], {}, {}))
+  assert.deepEqual(both, { ...counts(), refused: 2 })
   // Two at once: the arguments say which one the person refused.
-  assert.deepEqual(
-    await ended((run) => {
-      const base = { step, name: 'mail' }
-      for (const to of ['bob', 'ann'])
-        run.emit({ type: 'step.tool-call', input: { to }, callId: to, ...base })
-      refusal(run, 'a', false, { to: 'ann' })
-      run.emit({ type: 'step.tool-result', output: '503', ok: false, callId: 'bob', ...base })
-      run.emit({ type: 'step.tool-result', output: denied, ok: false, callId: 'ann', ...base })
-    }),
-    { ...counts(0, 1), refused: 1 },
+  const ann = { to: 'ann' }
+  const which = await ended((run) =>
+    mails(
+      run,
+      () => refusal(run, false, { input: ann }),
+      { input: { to: 'bob' }, output: '503' },
+      { input: ann },
+    ),
   )
-  // A skill the person kept out: the call that asked for it, no later one.
-  const skill = { skill: { server: 's', name: 'x' } }
-  assert.deepEqual(
-    await ended((run) => {
-      const base = { step, name: 'mail', callId: 'k' }
-      run.emit({ type: 'step.tool-call', input: { name: 'x' }, ...base })
-      run.emit({ ...ask('k'), ...skill } as never)
-      refusal(run, 'k', false)
-      run.emit({ type: 'step.tool-result', output: denied, ok: false, ...base })
-    }),
-    { ...counts(), refused: 1 },
-  )
-  assert.deepEqual(
-    await ended((run) => {
-      run.emit({ ...ask('p'), ...skill } as never)
-      refusal(run, 'p', false)
-      use(run, 'mail', false, { output: denied })
-    }),
-    counts(0, 1),
-  )
-  // An app's call is not the model's.
-  assert.deepEqual(
-    await ended((run) => {
-      run.emit({ ...ask('app'), input: {}, app: { server: 's', tool: 't', resourceUri: 'ui://x' } })
-      refusal(run, 'app', false)
-      use(run, 'mail', false, { output: denied })
-    }),
-    counts(0, 1),
-  )
+  assert.deepEqual(which, { ...counts(0, 1), refused: 1 })
+  // The request of a skill has not the call's arguments. An app's call is not the model's.
+  const skill = { input: { name: 'x' }, skill: { server: 's', name: 'x' } }
+  const kept = await ended((run) => mails(run, () => refusal(run, false, skill), {}))
+  assert.deepEqual(kept, { ...counts(), refused: 1 })
+  const app = { app: { server: 's', tool: 't', resourceUri: 'ui://x' } }
+  const apps = await ended((run) => mails(run, () => refusal(run, false, app), {}))
+  assert.deepEqual(apps, counts(0, 1))
+  // A rule may refuse before the call is told of: that one call.
+  const same = { output: { changed: false }, ok: true }
+  const ruled = await ended((run) => {
+    refusal(run, true)
+    mails(run, none, same, same)
+  })
+  assert.deepEqual(ruled, counts(1, 1))
 })
 
 test('digest: a call that never ran is no failed change; an error that only says so is', async () => {

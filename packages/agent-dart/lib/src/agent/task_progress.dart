@@ -416,8 +416,10 @@ class TaskTracker {
 
   // The gate says which tool it refused, and asked with the arguments: that is the call. In the
   // prompted mode (no ids, one call at a time) it asks with the checked arguments, which may differ.
-  // A skill the person kept out may have been picked by no call: it waits for none.
-  void _refuse(_Refusal refusal, {required bool skill}) {
+  // Only a rule or a mode refuses before the call is told of. A person's refusal of no open call was
+  // of something else (a tool called by the model's code, a skill nobody loads now): it waits for
+  // none.
+  void _refuse(_Refusal refusal) {
     final (:path, :name, :print, byPerson: _) = refusal;
     final could = _open(
       path,
@@ -426,7 +428,7 @@ class TaskTracker {
     final call = could.where((c) => c.refusal == null).firstOrNull ?? could.firstOrNull;
     if (call != null) {
       call.refusal = refusal;
-    } else if (!skill) {
+    } else if (!refusal.byPerson) {
       _early.add(refusal);
     }
   }
@@ -541,7 +543,7 @@ class TaskTracker {
               name: '${e['name']}',
               print: skill ? null : _printOf(request?['input']),
               byPerson: e['automatic'] != true,
-            ), skill: skill);
+            ));
           }
         }
         return _asked.remove('$path/approval:${e['id']}') != null;

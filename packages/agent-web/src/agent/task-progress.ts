@@ -329,15 +329,16 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     calls.filter((c) => c.action.ok === undefined && c.path === path && c.name === name)
   // The gate says which tool it refused, and asked with the arguments: that is the call. In the
   // prompted mode (no ids, one call at a time) it asks with the checked arguments, which may differ.
-  // A skill the person kept out may have been picked by no call: it waits for none.
-  const refuse = (refusal: Refusal, skill: boolean): void => {
+  // Only a rule or a mode refuses before the call is told of. A person's refusal of no open call was
+  // of something else (a tool called by the model's code, a skill nobody loads now): it waits for none.
+  const refuse = (refusal: Refusal): void => {
     const { path, name, print } = refusal
     const could = openCall(path, name).filter(
       (c) => print === undefined || c.print === print || c.key === keyOf(path, name),
     )
     const call = could.find((c) => !c.refusal) ?? could[0]
     if (call) call.refusal = refusal
-    else if (!skill) early.push(refusal)
+    else if (!refusal.byPerson) early.push(refusal)
   }
   const replied = (path: string, id: string, automatic: boolean): void => {
     const could = openCall(path, ASK_USER_TOOL)
@@ -432,11 +433,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
           const print = request && !skill ? printOf(request.input) : undefined
           const { name, automatic } = event
           // An app's call is not the model's.
-          if (!app)
-            refuse(
-              { path, name, ...(print ? { print } : {}), byPerson: !automatic },
-              skill !== undefined,
-            )
+          if (!app) refuse({ path, name, ...(print ? { print } : {}), byPerson: !automatic })
         }
         return asked.delete(`${path}/approval:${event.id}`)
       case 'user.question-answered':

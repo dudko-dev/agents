@@ -799,13 +799,27 @@ void main() {
     Future<_Json> refuse(bool automatic, Object? output, {bool ok = false}) => s.played(
       (run) => run
         ..json({
+          'type': 'step.tool-call',
+          'step': _step,
+          'name': 'mail',
+          'callId': 'a',
+          'input': <String, Object?>{},
+        })
+        ..json({
           'type': 'tool.approval-resolved',
           'id': 'a',
           'name': 'mail',
           'approved': false,
           'automatic': automatic,
         })
-        ..use('mail', ok, {'output': output}),
+        ..json({
+          'type': 'step.tool-result',
+          'step': _step,
+          'name': 'mail',
+          'callId': 'a',
+          'output': output,
+          'ok': ok,
+        }),
     );
     const denied = 'Tool call denied by the user. Do not retry it';
     final byPerson = await refuse(false, denied);
@@ -830,124 +844,102 @@ void main() {
   test('digest: a refusal is of its own call, not of a later one', () async {
     final s = _SetUp();
     const denied = 'Tool call denied by the user. Do not retry it';
-    void refusal(_Play run, String id, {required bool automatic, _Json? input}) {
-      if (input != null) run.json({..._ask(id), 'input': input});
-      run.json({
+    const base = {'step': _step, 'name': 'mail'};
+    var calls = 0;
+
+    /// Calls made at once, then [between], then their results.
+    void mails(_Play run, void Function() between, List<_Json> made) {
+      final ids = [for (final _ in made) 'r${calls += 1}'];
+      for (final (i, m) in made.indexed) {
+        run.json({
+          'type': 'step.tool-call',
+          'input': m['input'] ?? <String, Object?>{},
+          'callId': ids[i],
+          ...base,
+        });
+      }
+      between();
+      for (final (i, m) in made.indexed) {
+        run.json({
+          'type': 'step.tool-result',
+          'output': m['output'] ?? denied,
+          'ok': m['ok'] ?? false,
+          'callId': ids[i],
+          ...base,
+        });
+      }
+    }
+
+    void refusal(_Play run, {bool automatic = false, _Json asked = const {}}) => run
+      ..json({..._ask('a'), 'input': <String, Object?>{}, ...asked})
+      ..json({
         'type': 'tool.approval-resolved',
-        'id': id,
+        'id': 'a',
         'name': 'mail',
         'approved': false,
         'automatic': automatic,
       });
-    }
-
     Future<Object?> ended(void Function(_Play run) play) async =>
         ((await s.played(play))['calls']! as _Json)['changing'];
-    // The person's refusal was of a call that ended in something else; a time limit refused the
-    // next.
-    expect(
-      await ended((run) {
-        refusal(run, 'a', automatic: false);
-        run.use('mail', false, {'output': '503'});
-        refusal(run, 'b', automatic: true);
-        run.use('mail', false, {'output': denied});
-      }),
-      _counts(0, 2),
+    void none() {}
+    // The person refused a call that ended in something else; a time limit refused the next.
+    final late = await ended((run) {
+      mails(run, () => refusal(run), [
+        {'output': '503'},
+      ]);
+      mails(run, () => refusal(run, automatic: true), [{}]);
+    });
+    expect(late, _counts(0, 2));
+    // What the person refused was no call of the model: the next one is not theirs.
+    final other = await ended((run) {
+      refusal(run);
+      mails(run, none, [{}]);
+    });
+    expect(other, _counts(0, 1));
+    // One refusal, one call; two refusals, both.
+    final one = await ended((run) => mails(run, () => refusal(run), [{}, {}]));
+    expect(one, {..._counts(0, 1), 'refused': 1});
+    final both = await ended(
+      (run) => mails(run, () {
+        refusal(run);
+        refusal(run);
+      }, [{}, {}]),
     );
-    // One refusal, one call.
-    expect(
-      await ended((run) {
-        refusal(run, 'a', automatic: false);
-        run
-          ..use('mail', false, {'output': denied})
-          ..use('mail', false, {'output': denied});
-      }),
-      {..._counts(0, 1), 'refused': 1},
-    );
-    expect(
-      await ended((run) {
-        refusal(run, 'a', automatic: false);
-        final base = {'step': _step, 'name': 'mail'};
-        for (final id in ['1', '2']) {
-          run.json({'type': 'step.tool-call', 'input': <String, Object?>{}, 'callId': id, ...base});
-        }
-        for (final id in ['1', '2']) {
-          run.json({
-            'type': 'step.tool-result',
-            'output': denied,
-            'ok': false,
-            'callId': id,
-            ...base,
-          });
-        }
-      }),
-      {..._counts(0, 1), 'refused': 1},
-    );
+    expect(both, {..._counts(), 'refused': 2});
     // Two at once: the arguments say which one the person refused.
-    expect(
-      await ended((run) {
-        final base = {'step': _step, 'name': 'mail'};
-        for (final to in ['bob', 'ann']) {
-          run.json({
-            'type': 'step.tool-call',
-            'input': {'to': to},
-            'callId': to,
-            ...base,
-          });
-        }
-        refusal(run, 'a', automatic: false, input: {'to': 'ann'});
-        for (final to in ['bob', 'ann']) {
-          run.json({
-            'type': 'step.tool-result',
-            'output': to == 'bob' ? '503' : denied,
-            'ok': false,
-            'callId': to,
-            ...base,
-          });
-        }
-      }),
-      {..._counts(0, 1), 'refused': 1},
+    const ann = {'to': 'ann'};
+    final which = await ended(
+      (run) => mails(run, () => refusal(run, asked: {'input': ann}), [
+        {
+          'input': {'to': 'bob'},
+          'output': '503',
+        },
+        {'input': ann},
+      ]),
     );
-    // A skill the person kept out: the call that asked for it, no later one.
+    expect(which, {..._counts(0, 1), 'refused': 1});
+    // The request of a skill has not the call's arguments. An app's call is not the model's.
     const skill = {
+      'input': {'name': 'x'},
       'skill': {'server': 's', 'name': 'x'},
     };
-    expect(
-      await ended((run) {
-        final base = {'step': _step, 'name': 'mail', 'callId': 'k'};
-        run
-          ..json({
-            'type': 'step.tool-call',
-            'input': {'name': 'x'},
-            ...base,
-          })
-          ..json({..._ask('k'), ...skill});
-        refusal(run, 'k', automatic: false);
-        run.json({'type': 'step.tool-result', 'output': denied, 'ok': false, ...base});
-      }),
-      {..._counts(), 'refused': 1},
-    );
-    expect(
-      await ended((run) {
-        run.json({..._ask('p'), ...skill});
-        refusal(run, 'p', automatic: false);
-        run.use('mail', false, {'output': denied});
-      }),
-      _counts(0, 1),
-    );
-    // An app's call is not the model's.
-    expect(
-      await ended((run) {
-        run.json({
-          ..._ask('app'),
-          'input': <String, Object?>{},
-          'app': {'server': 's', 'tool': 't', 'resourceUri': 'ui://x'},
-        });
-        refusal(run, 'app', automatic: false);
-        run.use('mail', false, {'output': denied});
-      }),
-      _counts(0, 1),
-    );
+    final kept = await ended((run) => mails(run, () => refusal(run, asked: skill), [{}]));
+    expect(kept, {..._counts(), 'refused': 1});
+    const app = {
+      'app': {'server': 's', 'tool': 't', 'resourceUri': 'ui://x'},
+    };
+    final apps = await ended((run) => mails(run, () => refusal(run, asked: app), [{}]));
+    expect(apps, _counts(0, 1));
+    // A rule may refuse before the call is told of: that one call.
+    const same = {
+      'output': {'changed': false},
+      'ok': true,
+    };
+    final ruled = await ended((run) {
+      refusal(run, automatic: true);
+      mails(run, none, [same, same]);
+    });
+    expect(ruled, _counts(1, 1));
   });
 
   test(
