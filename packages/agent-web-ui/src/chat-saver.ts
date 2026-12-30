@@ -77,7 +77,8 @@ const RETRY_AFTER_MS = 5000
 /** How long a write, and a delete, an open or a "try again" behind one, waits for a store. */
 const WAIT_MS = 4000
 /** Drafts: this far apart at least, and this many times what the last one took, up to the most. */
-const DRAFT_EVERY_MS = 3000
+/** @internal for the controller too: what it says of a hidden chat comes as often as drafts do. */
+export const DRAFT_EVERY_MS = 3000
 const DRAFT_SLOWDOWN = 20
 const DRAFT_MOST_MS = 30_000
 
@@ -104,6 +105,8 @@ type Base = ChatBase & {
   store?: ChatRecordStore
   /** Found deleted elsewhere: written again only once the person says something in it. */
   gone?: boolean
+  /** Of a chat found deleted: the runs whose words the store had. As such a run starts, nothing new. */
+  had?: ReadonlySet<string>
 }
 
 /** A store, from the `use` that named it to the next: what a save is asked of. */
@@ -154,6 +157,8 @@ interface ChatState {
   drafted?: { key: string; at: number }
   timer?: ReturnType<typeof setTimeout>
   answered?: boolean
+  /** The transcript last heard of, on screen or as it was left. */
+  latest?: ChatMessage[]
   seen?: Pick<ChatView, 'isRunning' | 'remote' | 'messages' | 'totalUsage'>
   ran?: boolean
 }
@@ -168,6 +173,7 @@ interface Shelved {
   drafts?: ChatBase['drafts']
   draftKeys?: ChatBase['draftKeys']
   gone?: boolean
+  had?: Base['had']
   createdAt?: number
   /** The base itself, for `sameSince`. */
   was: WeakRef<Base>
@@ -379,8 +385,10 @@ export const saveUnsavedChats = async (
  * turn, what the person said to it, a request for consent - at once; a new `later` - a step or a
  * tool call finished, a request answered - when its time comes. `undefined` while no answer of
  * this window's is written.
+ *
+ * @internal for the controller too: it says at once of a hidden chat what is written at once.
  */
-const progressOf = (messages: ChatMessage[]): { now: string; later: string } | undefined => {
+export const progressOf = (messages: ChatMessage[]): { now: string; later: string } | undefined => {
   const turn = messages.find((m) => m.pending && !m.remote)
   if (!turn) return undefined
   const steps = turn.steps ?? []
@@ -464,14 +472,32 @@ const sameMessages = (a: ChatMessage[], b: ChatMessage[]): boolean =>
 const deletedUnder = (base: Base, messages: ChatMessage[]): Base => ({
   ...base,
   gone: true,
+  had: runsSaid(messages.filter((m) => base.known.has(m) || base.drafts?.has(m.id))),
   drafts: undefined,
   draftKeys: undefined,
   mark: undefined,
   known: new Set(messages),
 })
 
-const saidSince = (messages: ChatMessage[], known: { has(m: ChatMessage): boolean }): boolean =>
-  messages.some((m) => m.role === 'user' && !m.remote && !known.has(m))
+/** The runs the person's messages among `messages` started. */
+const runsSaid = (messages: ChatMessage[]): Set<string> => {
+  const runs = new Set<string>()
+  for (const m of messages) if (m.role === 'user' && m.runId) runs.add(m.runId)
+  return runs
+}
+
+/**
+ * The person said something in `messages` that is not among `known`. A run that starts builds its
+ * message anew (`run.start`): the words of the runs in `had` were said before.
+ */
+const saidSince = (
+  messages: ChatMessage[],
+  known: { has(m: ChatMessage): boolean },
+  had?: ReadonlySet<string>,
+): boolean =>
+  messages.some(
+    (m) => m.role === 'user' && !m.remote && !known.has(m) && !(m.runId && had?.has(m.runId)),
+  )
 
 export class ChatSaver {
   private readonly host: ChatSaverHost
@@ -490,10 +516,13 @@ export class ChatSaver {
   /** Another tab saved the chat on screen while something ran in it: read it once that is over. */
   private stale: string | undefined
   /**
-   * Chats deleted here, with what their view held when it was first seen after - weakly: a deleted
-   * chat keeps no message alive.
+   * Chats deleted here: the runs their view held then, and what it held when it was first seen
+   * after - weakly: a deleted chat keeps no message alive.
    */
-  private readonly deleted = new Map<string, WeakSet<ChatMessage> | undefined>()
+  private readonly deleted = new Map<
+    string,
+    { had: ReadonlySet<string>; messages?: WeakSet<ChatMessage> }
+  >()
   private readonly retries = new Map<string, ReturnType<typeof setTimeout>>()
   /** How long the last draft's write took. */
   private took = 0
@@ -687,6 +716,7 @@ export class ChatSaver {
         drafts: shelf.drafts,
         draftKeys: shelf.draftKeys,
         gone: shelf.gone,
+        had: shelf.had,
       }
     }
     return state
@@ -810,6 +840,7 @@ export class ChatSaver {
   /** A change of a chat that no run of goes on in: saved, or read again if it is stale. */
   private settle(id: string, state: ChatState, view: ChatView): void {
     const { isRunning, remote, messages, totalUsage } = view
+    state.latest = messages
     const seen = state.seen
     if (
       seen &&
@@ -866,6 +897,7 @@ export class ChatSaver {
     if (this.host.enabled?.() === false) return Promise.resolve()
     const own = this.state(id, view.messages)
     own.view = view
+    own.latest = view.messages
     if (this.off) {
       this.miss(id, view)
       return Promise.resolve()
@@ -884,6 +916,15 @@ export class ChatSaver {
     if (ask.drafts) return this.writeDraft(ask, view)
     const messages = view.messages.filter((m) => !m.pending || m.remote)
     return this.writeOpen(ask, false, { ...view, messages, isRunning: false })
+  }
+
+  /** The screen shows the chat `id` with what the store does not have yet: a run of this tab's. */
+  private aheadOnScreen(id: string): boolean {
+    const view = this.host.screen()
+    const { sessionId, messages, remote, isRunning } = view
+    if (sessionId !== id || remote || messages.length === 0) return false
+    if (this.stale === id || this.isHandingOver() || this.blocked(id, messages)) return false
+    return isRunning || this.unwritten(id, view)
   }
 
   /** `view` holds something no write has taken. */
@@ -944,7 +985,7 @@ export class ChatSaver {
         this.chats.delete(id)
         const base = state.base
         if (!base) return
-        const { store, drafts, draftKeys, gone } = base
+        const { store, drafts, draftKeys, gone, had } = base
         const known = new WeakSet(base.known)
         this.shelved.set(id, {
           known,
@@ -952,6 +993,7 @@ export class ChatSaver {
           drafts,
           draftKeys,
           gone,
+          had,
           createdAt: state.createdAt,
           was: new WeakRef(base),
         })
@@ -989,10 +1031,10 @@ export class ChatSaver {
    * of a run it had brings it back.
    */
   private blocked(id: string, messages: ChatMessage[]): boolean {
-    if (!this.deleted.has(id)) return false
-    let known = this.deleted.get(id)
-    if (!known) this.deleted.set(id, (known = new WeakSet(messages)))
-    if (!saidSince(messages, known)) return true
+    const deleted = this.deleted.get(id)
+    if (!deleted) return false
+    deleted.messages ??= new WeakSet(messages)
+    if (!saidSince(messages, deleted.messages, deleted.had)) return true
     this.deleted.delete(id)
     return false
   }
@@ -1068,6 +1110,15 @@ export class ChatSaver {
     this.letGo(id)
   }
 
+  private showFollowed({ sessionId: id, messages, totalUsage }: ChatView): void {
+    const screen = this.host.screen()
+    void this.writeOnLeaving()
+    const state = this.state(id)
+    state.view = undefined
+    this.hand(screen, { sessionId: id, messages, totalUsage })
+    this.letGo(id)
+  }
+
   private hand(screen: ChatView, chat: Parameters<ChatSaverHost['load']>[0]): void {
     this.handingOver ??= screen.messages
     this.host.load(chat)
@@ -1100,6 +1151,8 @@ export class ChatSaver {
     const { into } = this
     const asked = into.kept.now()
     const mine = ++this.opens
+    // On the screen already, and further than the store: read from there, it would go back.
+    if (this.aheadOnScreen(id)) return true
     // Another chat, or a new one, was asked for since: that one is shown.
     const passedOver = () => mine !== this.opens
     const from = this.host.screen()
@@ -1108,6 +1161,13 @@ export class ChatSaver {
       if (passedOver()) return false
       // (A store used since: its chats are not put on the screen - checked after each wait.)
       const { store, kept } = into
+      // One its host still holds (`update`) is further than the store: shown as the host has it,
+      // and what the saver knows of it stays.
+      const live = this.chats.get(id)
+      if (live?.followed && live.view) {
+        this.showFollowed(live.view)
+        return true
+      }
       const missed = this.missed.get(id)
       if (missed) {
         if (this.host.screen().sessionId !== id) this.showMissed(missed)
@@ -1196,6 +1256,8 @@ export class ChatSaver {
   async forget(id: string): Promise<void> {
     const { into } = this
     const { store, kept } = into
+    // What was said before this: the run of it under way, say.
+    const had = runsSaid(this.viewOf(id)?.messages ?? [])
     // The writes of this chat under way end first, one asked meanwhile too; one that never ends is
     // not waited for.
     let waits = true
@@ -1229,7 +1291,7 @@ export class ChatSaver {
     this.shelved.delete(id)
     this.missed.delete(id)
     this.deleting.delete(id)
-    this.deleted.set(id, undefined)
+    this.deleted.set(id, { had })
   }
 
   /** Try a held chat once more. */
@@ -1281,7 +1343,8 @@ export class ChatSaver {
       const state = this.chats.get(id)
       const base = state?.base
       // A chat deleted elsewhere stays in its view and is not written: nothing to wait for.
-      if (state?.gone === held || (!!base?.gone && !saidSince(held, base.known))) return false
+      if (state?.gone === held || (!!base?.gone && !saidSince(held, base.known, base.had)))
+        return false
       if (this.blocked(id, held)) return false
       return this.unsavedHere(held, id)
     }
@@ -1303,7 +1366,7 @@ export class ChatSaver {
     const base = this.chats.get(id)?.base
     const messages = this.viewOf(id)?.messages ?? []
     if (!base || base.store !== this.current || !(ran || base.gone)) return undefined
-    return saidSince(messages, base.known) ? undefined : base
+    return saidSince(messages, base.known, base.had) ? undefined : base
   }
 
   /** @internal for the React hook. */
@@ -1484,7 +1547,7 @@ export class ChatSaver {
       messages = [...messages, sent]
     }
     // Deleted while it was answered: only what the person has said since brings it back.
-    if (base?.gone && !saidSince(messages, base.known)) return
+    if (base?.gone && !saidSince(messages, base.known, base.had)) return
     // What this write builds on: nothing, for a chat that is begun again.
     const since = this.sinceIn(store, id, base)
     const drafts = messages.filter((m) => !m.remote && !since?.known.has(m))
@@ -1571,7 +1634,11 @@ export class ChatSaver {
       if (!before) this.missWrite(id, left ?? this.viewOf(id))
       return
     }
-    const current = left ?? (before ? ask.view : this.viewOf(id))
+    // The screen may have gone on before this had its turn (a run that ended while `leave` was
+    // awaited): then the chat as it was asked for, if nothing newer of it was heard since.
+    const latest = this.chats.get(id)?.latest
+    const lastHeard = ask.view?.messages === latest ? ask.view : undefined
+    const current = left ?? (before ? ask.view : (this.viewOf(id) ?? lastHeard))
     // A run going on (this tab's or a followed one) and no answer of it yet: its answer and its
     // end come back to this.
     if (!current || (current.isRunning && !answeredHere(current))) return
@@ -1580,7 +1647,7 @@ export class ChatSaver {
     if (this.blocked(id, messages)) return
     const state = before ? this.chats.get(id) : this.state(id, messages)
     const base = before ? before.get(id) : state!.base
-    if (base?.gone && !saidSince(messages, base.known)) return
+    if (base?.gone && !saidSince(messages, base.known, base.had)) return
     // Asked of the store there was before: that write takes them there. The next change is saved
     // here.
     if (state?.asked?.messages === messages && state.asked.store !== store) return

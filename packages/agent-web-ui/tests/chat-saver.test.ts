@@ -1894,3 +1894,106 @@ test('an older draft that lands does not end what is held of a newer one', async
   await given(t, 10)
   assert.deepEqual(unsavedChatsOf(store).ids(), ['x'])
 })
+
+// A run builds the person's message anew as it starts (`run.start`): the same words, a new object.
+test('a deleted chat still followed is not brought back as its run starts', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('shown', [])))
+  const held = running('gone')
+  at.saver.update(held)
+  await at.idle()
+  await at.saver.forget('gone')
+  at.saver.update(held)
+  at.saver.update(running('gone'))
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined)
+  at.saver.update(answered('gone'))
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined, 'nor by its end')
+})
+
+test('nor is one that another window deleted', async (t) => {
+  const dbName = freshDb()
+  const store = new TestStore({ dbName })
+  const other = new ChatHistoryStore({ dbName })
+  const at = started(t, screenOf(store, view('shown', [])))
+  at.saver.update(running('gone'))
+  await at.idle()
+  await other.delete('gone')
+  // A later step is written: the chat is found gone.
+  const stepped = running('gone')
+  stepped.messages[1] = writing('gone-a', 'gone', {
+    steps: [{ status: 'done', toolCalls: [] } as never],
+  })
+  at.saver.update({ ...stepped, isRunning: false })
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined)
+  at.saver.update(answered('gone'))
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined)
+  // Nor once the saver has let the chat go and is handed it again.
+  at.saver.release('gone')
+  await at.idle()
+  at.saver.update(answered('gone'))
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined)
+})
+
+test('words said after a deletion bring the chat back, found as they are written', async (t) => {
+  const dbName = freshDb()
+  const store = new TestStore({ dbName })
+  const other = new ChatHistoryStore({ dbName })
+  const at = started(t, screenOf(store, view('shown', [])))
+  at.saver.update(answered('gone'))
+  await at.idle()
+  await other.delete('gone')
+  // Sent, and written: the chat is found deleted.
+  const sent = view(
+    'gone',
+    [...answered('gone').messages, user('n-q', 'and now', 'n'), writing('n-a', 'n')],
+    { isRunning: true, runMessageId: 'n-a' },
+  )
+  at.saver.update(sent)
+  await at.idle()
+  assert.equal(await store.get('gone'), undefined)
+  // Its run started, which builds the message anew, and ended.
+  const before = sent.messages.slice(0, 2)
+  at.saver.update(view('gone', [...before, user('n-q', 'and now', 'n'), answer('n-a', 'ok', 'n')]))
+  await at.idle()
+  assert.equal(contents(await store.get('gone'))?.[2], 'and now')
+})
+
+test('opening a chat that is followed shows it as the host has it, not as stored', async (t) => {
+  const dbName = freshDb()
+  const store = new TestStore({ dbName })
+  const other = new ChatHistoryStore({ dbName })
+  const loaded: ChatMessage[][] = []
+  const at = started(
+    t,
+    screenOf(store, view('shown', []), { load: (chat) => void loaded.push(chat.messages) }),
+  )
+  at.saver.update(running('x'))
+  await at.idle()
+  // Another window adds a turn to the record; the run here has said more since its draft.
+  await other.putMerged('x', (stored) => ({
+    ...stored!,
+    updatedAt: stored!.updatedAt + 1,
+    messages: [...stored!.messages, user('t1', 'from the other tab'), answer('t2', 'there')],
+  }))
+  const live = running('x')
+  live.messages[1] = writing('x-a', 'x', { content: 'half an ans' })
+  at.saver.update(live)
+  assert.equal(await at.saver.open('x'), true)
+  assert.deepEqual(loaded, [live.messages])
+  // What the host holds never saw the other window's turn: it is kept all the same.
+  at.show(live)
+  at.saver.release('x')
+  at.show(answered('x'))
+  await at.idle()
+  assert.deepEqual(contents(await store.get('x')), [
+    'ask x',
+    'done x',
+    'from the other tab',
+    'there',
+  ])
+})
