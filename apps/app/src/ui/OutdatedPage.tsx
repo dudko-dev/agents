@@ -3,6 +3,7 @@ import { host } from '#app-host'
 import { labels as english } from '@dudko.dev/agent-web-ui/locales/en'
 import { useI18n } from '../i18n/react.tsx'
 import { reloadForUpdate } from '../pwa/reload.ts'
+import { useUpdate } from '../pwa/use-update.ts'
 import { noteReload, reloadedForIt } from '../state/outdated.ts'
 import { Mark } from './Mark.tsx'
 
@@ -12,6 +13,8 @@ import { Mark } from './Mark.tsx'
  */
 export const OutdatedPage = () => {
   const { t, labels } = useI18n()
+  // This page has nothing to lose: a newer version that arrives while it is open is taken.
+  useUpdate(false)
   // Came back just as old after "Reload": what else to do, rather than round and round.
   const [still] = useState(reloadedForIt)
   const [busy, setBusy] = useState(false)

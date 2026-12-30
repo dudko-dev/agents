@@ -400,6 +400,29 @@ export type { ISandboxConfig, ISandboxError, ISandboxLimits, ISandboxResult } fr
 // Steer a run while it goes: send a message, stop one subagent.
 export { createRunControl } from './control.ts'
 export type { RunControl, RunControlSendOptions, SubagentInfo } from './control.ts'
+// Background tasks: runs of an agent listed, steered and stopped by id.
+export {
+  createTaskBoard,
+  DEFAULT_KEEP_FINISHED_TASKS,
+  DEFAULT_MAX_CONCURRENT_TASKS,
+  DEFAULT_MAX_QUEUED_TASKS,
+} from './tasks.ts'
+export type {
+  TaskAgent,
+  TaskBoard,
+  TaskBoardOptions,
+  TaskInfo,
+  TaskOutcome,
+  TaskStartOptions,
+} from './tasks.ts'
+export { renderTaskSummary, TASK_MAX_ACTIONS, TASK_STEP_TITLE_CHARS } from './task-progress.ts'
+export type {
+  TaskAction,
+  TaskPending,
+  TaskProgress,
+  TaskState,
+  TaskToolName,
+} from './task-progress.ts'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,

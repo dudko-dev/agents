@@ -60,6 +60,7 @@ describe('whether a window may be loaded again', () => {
     'dialog[open]',
     '[role="dialog"]',
     '[role="alertdialog"]',
+    '[data-unsaved]',
   ]
   /** A document with what is named on it. */
   const doc = ({
