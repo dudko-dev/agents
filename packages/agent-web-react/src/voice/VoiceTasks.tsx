@@ -148,14 +148,14 @@ const Title = ({ text }: { text: string }) => {
   )
 }
 
-/** The request of a task that nothing else on the screen shows. One about a skill, an app or a
- * change of the app has more to say than this card can: it stays with the chat. */
+/** The request of a task that nothing else on the screen shows. One about a skill, an app, a
+ * site or a change of the app has more to say than this card can: it stays with the chat. */
 const askedBy = (
   task: VoiceChatTask,
   asking: { readonly id: string } | undefined,
 ): ApprovalView | undefined => {
   const first = task.approvals.find(({ id }) => id !== asking?.id)
-  return first && !first.skill && !first.app && !first.change ? first : undefined
+  return first && !first.skill && !first.app && !first.change && !first.site ? first : undefined
 }
 
 /**
