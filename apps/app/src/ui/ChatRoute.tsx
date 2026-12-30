@@ -38,7 +38,7 @@ import {
   watchKeeping,
 } from '../state/other-tabs.ts'
 import type { AppSettings, PictureChoice } from '../state/settings.ts'
-import { voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
+import { setVoiceTaskBudget, voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -303,6 +303,10 @@ export default function ChatRoute(props: {
     [agent.isRunning, unseen, talking, working, onRunning],
   )
   useEffect(() => () => onRunning(false), [onRunning])
+  const taskTokens = props.talk?.taskTokens
+  useEffect(() => {
+    if (taskTokens !== undefined) setVoiceTaskBudget(taskTokens)
+  }, [taskTokens])
   // What is typed in a chat not shown is only in this page: no update loads the page over it.
   const [drafts, setDrafts] = useState(false)
   useEffect(() => onHiddenDrafts(drafts), [drafts, onHiddenDrafts])

@@ -1663,8 +1663,9 @@ its own.
   `toolRunContextOf(options).sessionId`.
 - `src/state/voice-tasks.ts` — the BOARD of those tasks, one per chat controller, above the
   conversation: tasks go on after it, after another chat is opened, and into the next one. At most
-  3 at once (1 with a chat model on the device), one token budget (`voiceChatTaskTokens`); made anew
-  only when no task goes. While one goes `voiceTasksGo()` holds a page update (`onRunning`), closing
+  3 at once (1 with a chat model on the device), one token budget (`voiceChatTaskTokens`, set anew
+  on the board as it changes: `setVoiceTaskBudget`); made anew only for another kind of model, when
+  no task goes. While one goes `voiceTasksGo()` holds a page update (`onRunning`), closing
   asks first, and a store that freezes stops them. `chrome` has no conversation, so no tasks.
 - `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
   hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next

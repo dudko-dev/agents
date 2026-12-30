@@ -28,6 +28,24 @@ const boardOf = (c: TaskChat): TaskBoard => {
 }
 const ask = { title: 'A task', toolApprovalMode: 'ask-writes' as const }
 
+test('guard: a chat deleted elsewhere takes its tasks, and what they were about to record', async () => {
+  const c = await taskChat()
+  const host = c.chat.taskHost!
+  const [gone, stays] = [host.signal(c.sessionId), host.signal('another')]
+  host.keep(c.sessionId)
+  host.keep('another')
+  assert.deepEqual(host.chats(), [c.sessionId, 'another'])
+  c.chat.record({ user: 'before', assistant: 'It is done.' })
+  host.deleted(c.sessionId)
+  await turn()
+  assert.equal(gone.aborted, true)
+  assert.equal(stays.aborted, false)
+  assert.deepEqual(host.chats(), ['another'])
+  assert.deepEqual(c.said(), [])
+  assert.deepEqual(await c.remembered(), [])
+  c.chat.dispose()
+})
+
 test('current: the core, the agent and its config, once there is one and until dispose', async () => {
   const c = await taskChat()
   const now = c.chat.taskHost!.current()!

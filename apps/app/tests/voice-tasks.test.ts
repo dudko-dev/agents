@@ -6,16 +6,24 @@ import { describe, test } from 'node:test'
 import * as core from '@dudko.dev/agent-web'
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
 import { createAppRuns, ownRuns } from '../src/agent/runs.ts'
-import { voiceTaskBoard, voiceTasksGo, watchVoiceTasks } from '../src/state/voice-tasks.ts'
+import { _resetOtherTabs, freeze, startAgain } from '../src/state/other-tabs.ts'
+import {
+  setVoiceTaskBudget,
+  voiceTaskBoard,
+  voiceTasksGo,
+  watchVoiceTasks,
+} from '../src/state/voice-tasks.ts'
 
-/** A chat controller whose agent's runs last until they are let go. */
+/** A chat controller whose agent's runs spend 500 tokens at once, and last until they are let go. */
 const controllerOf = (model: unknown = 'cloud') => {
   const ends: (() => void)[] = []
   const agent = {
     models: { executor: model },
     listTools: () => [],
-    run: (_goal: string, { signal }: { signal: AbortSignal }) =>
+    run: (_goal: string, { signal, onEvent }: { signal: AbortSignal; onEvent: OnEvent }) =>
       new Promise((resolve) => {
+        const usage = { inputTokens: 500, outputTokens: 0, totalTokens: 500 }
+        onEvent({ type: 'usage', phase: 'plan', usage })
         const end = () => resolve({ final: 'ok', trace: [], stopped: signal.aborted, usage: {} })
         ends.push(end)
         signal.addEventListener('abort', end)
@@ -31,6 +39,7 @@ const controllerOf = (model: unknown = 'cloud') => {
     leave: () => void (there = false),
   }
 }
+type OnEvent = (event: core.AgentEvent) => void
 const start = (board: core.TaskBoard, n = 1) =>
   Array.from({ length: n }, (_, i) => board.start('x', { title: `T${i}` }))
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
@@ -42,13 +51,13 @@ describe('the board of a chat’s background tasks', () => {
     const board = voiceTaskBoard(a.controller, 1_000_000)!
     assert.equal(voiceTaskBoard(a.controller, 1_000_000), board)
     assert.notEqual(voiceTaskBoard(b.controller, 1_000_000), board)
+    // Another budget is no other board, with a task going or none: what was spent counts in it.
     start(board)
-    // Another budget is for later: a task that goes keeps its board.
     assert.equal(voiceTaskBoard(a.controller, 0), board)
     await settled()
     a.endAll()
     await settled()
-    assert.notEqual(voiceTaskBoard(a.controller, 0), board)
+    assert.equal(voiceTaskBoard(a.controller, 0), board)
     a.leave()
     assert.equal(voiceTaskBoard(a.controller, 0), undefined)
   })
@@ -76,6 +85,103 @@ describe('the board of a chat’s background tasks', () => {
     assert.equal(told, 2)
     off()
   })
+
+  test('guard: a model on this device has one task at a time, the other waits', async () => {
+    const { controller } = controllerOf({ provider: 'webllm' })
+    const board = voiceTaskBoard(controller, 0)!
+    start(board, 2)
+    assert.deepEqual(
+      board.list().map((t) => t.state),
+      ['running', 'queued'],
+    )
+    board.stopAll()
+    await settled()
+  })
+
+  test('guard: a budget lowered while a task goes is the budget from then on', async () => {
+    const { controller } = controllerOf()
+    const board = voiceTaskBoard(controller, 1_000_000)!
+    start(board)
+    await settled()
+    assert.equal(board.usage.totalTokens, 500)
+    const next = () => {
+      const task = board.start('y', { title: 'Next' })
+      return [task.state, task.budgetExceeded?.cap]
+    }
+    // In Settings, with no conversation.
+    setVoiceTaskBudget(400)
+    assert.deepEqual(next(), ['failed', 400])
+    setVoiceTaskBudget(0)
+    assert.deepEqual(next(), ['running', undefined], 'none')
+    // As the next conversation begins.
+    assert.equal(voiceTaskBoard(controller, 300), board)
+    assert.deepEqual(next(), ['failed', 300])
+    board.stopAll()
+    await settled()
+  })
+})
+
+/** The module as a new page has it: `_resetOtherTabs` forgets who hears of a freeze. */
+const freshPage = async (page: string): Promise<typeof import('../src/state/voice-tasks.ts')> => {
+  _resetOtherTabs()
+  return import(`../src/state/voice-tasks.ts?${page}`)
+}
+
+describe('the page and its tasks', () => {
+  test('guard: closing it asks first while a task goes, and not once the window was replaced', async (t) => {
+    const asks = new Set<(event: object) => void>()
+    const window = {
+      addEventListener: (type: string, ask: () => void) => type === 'beforeunload' && asks.add(ask),
+      removeEventListener: (_: string, ask: () => void) => asks.delete(ask),
+    }
+    Object.defineProperty(globalThis, 'window', { value: window, configurable: true })
+    t.after(() => Reflect.deleteProperty(globalThis, 'window'))
+    const asksFirst = () => {
+      const event = { returnValue: false, preventDefault: () => void (prevented = true) }
+      let prevented = false
+      for (const ask of asks) ask(event)
+      assert.equal(event.returnValue, prevented)
+      return prevented
+    }
+    const page = await freshPage('closing')
+    const { controller, endAll } = controllerOf()
+    const board = page.voiceTaskBoard(controller, 0)!
+    assert.equal(asksFirst(), false)
+    start(board, 2)
+    assert.equal(asksFirst(), true)
+    await settled()
+    endAll()
+    await settled()
+    assert.equal(asksFirst(), false)
+    assert.equal(asks.size, 0)
+    start(board)
+    assert.equal(asksFirst(), true)
+    freeze()
+    assert.equal(asksFirst(), false, 'it is loaded again without a question')
+    await settled()
+  })
+
+  for (const [what, replace] of [
+    ['deletes everything', () => startAgain('wiped', () => {})],
+    ['restores a backup', () => startAgain('restored', () => {})],
+    ['is this one, deleting everything', freeze],
+  ] as const)
+    test(`guard: a tab that ${what} stops the tasks of every chat`, async () => {
+      const page = await freshPage(what)
+      const boards = [controllerOf(), controllerOf()].map(({ controller }) =>
+        page.voiceTaskBoard(controller, 0)!,
+      )
+      for (const board of boards) start(board, 4)
+      await settled()
+      replace()
+      await settled()
+      for (const board of boards)
+        assert.deepEqual(
+          board.list().map((task) => task.state),
+          ['stopped', 'stopped', 'stopped', 'stopped'],
+        )
+      assert.equal(page.voiceTasksGo(), false)
+    })
 })
 
 describe('a task’s record, as a run’s', () => {

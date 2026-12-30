@@ -189,27 +189,31 @@ TaskBoard createTaskBoard({
   TaskBoardLimits? limits,
   int keepFinished = defaultKeepFinishedTasks,
 }) {
-  for (final (name, cap) in [
-    ('maxInputTokens', limits?.maxInputTokens),
-    ('maxOutputTokens', limits?.maxOutputTokens),
-    ('maxReasoningTokens', limits?.maxReasoningTokens),
-    ('maxTotalTokens', limits?.maxTotalTokens),
-  ]) {
-    if (cap != null) _whole(cap, 1, 'limits.$name');
-  }
   return TaskBoard._(
     agent,
     _whole(maxConcurrent, 1, 'maxConcurrent'),
     _whole(maxQueued, 0, 'maxQueued'),
     _whole(keepFinished, 0, 'keepFinished'),
-    limits == null
-        ? null
-        : TokenLimits(
-            maxInputTokens: limits.maxInputTokens,
-            maxOutputTokens: limits.maxOutputTokens,
-            maxReasoningTokens: limits.maxReasoningTokens,
-            maxTotalTokens: limits.maxTotalTokens,
-          ),
+    _limitsOf(limits),
+  );
+}
+
+/// Checked: a limit that is not above 0 would be no limit.
+TokenLimits? _limitsOf(TaskBoardLimits? given) {
+  if (given == null) return null;
+  for (final (name, cap) in [
+    ('maxInputTokens', given.maxInputTokens),
+    ('maxOutputTokens', given.maxOutputTokens),
+    ('maxReasoningTokens', given.maxReasoningTokens),
+    ('maxTotalTokens', given.maxTotalTokens),
+  ]) {
+    if (cap != null) _whole(cap, 1, 'limits.$name');
+  }
+  return TokenLimits(
+    maxInputTokens: given.maxInputTokens,
+    maxOutputTokens: given.maxOutputTokens,
+    maxReasoningTokens: given.maxReasoningTokens,
+    maxTotalTokens: given.maxTotalTokens,
   );
 }
 
@@ -220,7 +224,7 @@ class TaskBoard {
   final int _maxConcurrent;
   final int _maxQueued;
   final int _keepFinished;
-  final TokenLimits? _limits;
+  TokenLimits? _limits;
 
   final Map<String, _Task> _tasks = {};
   final List<_Task> _queue = [];
@@ -259,7 +263,8 @@ class TaskBoard {
       goal: text,
       options: options,
     );
-    if (_limits != null) t.control.budget = _TaskBudget(this, t);
+    // Also with no limits: they may be set while it goes.
+    t.control.budget = _TaskBudget(this, t);
     _tasks[t.id] = t;
     _queue.add(t);
     final signal = options.signal;
@@ -350,6 +355,11 @@ class TaskBoard {
 
   /// Start the shared budget anew: what is spent already no longer counts against `limits`.
   void resetUsage() => _spent = Usage.empty;
+
+  /// Another shared budget (`limits` of [createTaskBoard]) from now on, for the tasks going too;
+  /// none when null. What is spent already counts against it. Throws on a limit below 1, and
+  /// nothing changes then.
+  void setLimits(TaskBoardLimits? limits) => _limits = _limitsOf(limits);
 
   _Task? _going(String id) {
     final t = _tasks[id];

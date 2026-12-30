@@ -41,8 +41,8 @@
   `compactionThresholdTokens(config, contextWindowTokens)` give the number.
 - **Background tasks**, as in the browser core: `createTaskBoard(agent: () => agent)` runs goals as
   background tasks (`TaskBoard.start`, `list`, `get`, `send`, `stop`, `stopSubagent`, `wait`,
-  `outcome`, `actions`: the calls a task made, kept after a stop), at most `maxConcurrent` (3) at once, under one budget they share (`limits`:
-  `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
+  `outcome`, `actions`: the calls a task made, kept after a stop), at most `maxConcurrent` (3) at once, under one budget they share (`limits`, changed
+  by `setLimits` while tasks go: `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
   are made from the run's events without a model call; nothing a tool, a page or an MCP server
   returned can appear in them.
 - **A dispatcher for background tasks**, as in the browser core: `createTaskDispatcher(board:, tools:)`

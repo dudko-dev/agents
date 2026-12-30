@@ -3,14 +3,14 @@
 // begins and when another chat is opened, so their board is kept here, one per chat controller.
 // Clearing or deleting their chat, the end of the controller, and another tab that deletes
 // everything stop them.
-import type { TaskBoard } from '@dudko.dev/agent-web'
+import type { TaskBoard, TaskBoardLimits } from '@dudko.dev/agent-web'
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
 import { isFrozen, onFreeze } from './other-tabs.ts'
 
 /** At most this many at once; with a model on this device, which answers one at a time, one. */
 export const MAX_VOICE_TASKS = 3
 
-const boards = new WeakMap<object, { board: TaskBoard; made: string }>()
+const boards = new WeakMap<object, { board: TaskBoard; atOnce: number }>()
 const working = new Set<TaskBoard>()
 const listeners = new Set<() => void>()
 
@@ -42,6 +42,14 @@ onFreeze(() => {
   for (const board of [...working]) board.stopAll()
 })
 
+const limitsOf = (tokens: number): TaskBoardLimits | undefined =>
+  tokens > 0 ? { maxTotalTokens: tokens } : undefined
+
+/** The budget was changed in Settings: the tasks that go have the new one from now on. */
+export const setVoiceTaskBudget = (tokens: number): void => {
+  for (const board of working) board.setLimits(limitsOf(tokens))
+}
+
 /** A task of any chat goes: the page is not loaded again meanwhile. */
 export const voiceTasksGo = (): boolean => working.size > 0
 export const watchVoiceTasks = (listener: () => void): (() => void) => {
@@ -51,7 +59,7 @@ export const watchVoiceTasks = (listener: () => void): (() => void) => {
 
 /**
  * The board of `controller`'s tasks; undefined while its agent is not there. `tokens`: the budget
- * all tasks of a conversation share, 0 none. Another one is taken once no task goes.
+ * all its tasks share, 0 none. Made anew only for another kind of model, once no task goes.
  */
 export const voiceTaskBoard = (
   controller: Pick<AgentController, 'taskHost'>,
@@ -61,9 +69,12 @@ export const voiceTaskBoard = (
   if (!now || typeof now.core.createTaskBoard !== 'function') return undefined
   const { core } = now
   const local = core.selectToolMode(now.agent.models.executor) === 'prompted'
-  const made = `${local ? 1 : MAX_VOICE_TASKS} ${tokens}`
+  const atOnce = local ? 1 : MAX_VOICE_TASKS
   const kept = boards.get(controller)
-  if (kept && (kept.made === made || goesOn(kept.board))) return kept.board
+  if (kept && (kept.atOnce === atOnce || goesOn(kept.board))) {
+    kept.board.setLimits(limitsOf(tokens))
+    return kept.board
+  }
   const board = core.createTaskBoard({
     // Asked at each start: a key, a provider or a model changed meanwhile is the next task's.
     agent: () => {
@@ -71,10 +82,10 @@ export const voiceTaskBoard = (
       if (!current) throw new Error('the agent is not ready')
       return current.agent
     },
-    maxConcurrent: local ? 1 : MAX_VOICE_TASKS,
-    ...(tokens > 0 ? { limits: { maxTotalTokens: tokens } } : {}),
+    maxConcurrent: atOnce,
+    limits: limitsOf(tokens),
   })
   board.subscribe(() => follow(board))
-  boards.set(controller, { board, made })
+  boards.set(controller, { board, atOnce })
   return board
 }
