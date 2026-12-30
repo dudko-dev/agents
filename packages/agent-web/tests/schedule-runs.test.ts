@@ -5,6 +5,7 @@ import { z } from 'zod'
 import {
   createAgent,
   createMemoryScheduleStore,
+  createRunControl,
   createSchedules,
   createTaskBoard,
   createTaskDispatcher,
@@ -322,6 +323,36 @@ test('guard: a task never speaks for the person, and may have a budget of its ow
       assert.ok(spent(done) >= 30 && spent(done) < spent(whole), `${spent(done)}, ${spent(whole)}`)
     },
   )
+})
+
+const ATTACHED: Options = { files: [{ data: 'https://example.com/cat.png' }] }
+const SEES: Partial<Config> = { inputs: { images: true } }
+
+test('guard: what comes with the words, or later in the run, is not the person’s', async () => {
+  const file = await play([SET], ATTACHED, SEES)
+  assert.equal(file.requests.length, 1)
+
+  const control = createRunControl()
+  const sent = await play([{ name: 'schedule_list', args: {} }, SET], {
+    control,
+    onEvent: (e: AgentEvent) => {
+      if (e.type === 'step.tool-call') control.send('go on', { context: { title: 'A page' } })
+    },
+  })
+  assert.equal(sent.requests.length, 1)
+})
+
+test('guard: a resumed run asks, though the words are given again', async () => {
+  const kept: object[] = []
+  const persistence = {
+    onRunStart: (s: object) => void kept.push(structuredClone(s)),
+    loadRun: () => kept[0] as never,
+  }
+  await play([], {}, { persistence })
+  const { runId } = kept[0] as { runId: string }
+  const p = await play([SET], { resumeFromRunId: runId }, { persistence })
+  assert.equal(p.requests.length, 1)
+  assert.equal(p.records.length, 1)
 })
 
 // ── the dispatcher ──
