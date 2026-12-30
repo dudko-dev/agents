@@ -501,7 +501,8 @@ class AgentChat extends StatefulWidget {
     this.longText,
     this.beforeSend,
     this.files,
-    this.showFiles = true,
+    bool? showFilesPanel,
+    @Deprecated('Use showFilesPanel') bool? showFiles,
     this.showFileChips = true,
     this.keepAttachments = true,
     this.htmlScripts = false,
@@ -511,7 +512,8 @@ class AgentChat extends StatefulWidget {
     this.onChatChange,
     this.showChatNotHere = true,
     this.mcp,
-    this.showElicitations = true,
+    bool? showElicitation,
+    @Deprecated('Use showElicitation') bool? showElicitations,
     this.elicitationBuilder,
     this.onOpenElicitationLink,
     this.toolCardBuilder,
@@ -537,7 +539,8 @@ class AgentChat extends StatefulWidget {
     this.showFileSearch = true,
     this.chatSearch,
     this.fileSearch,
-  });
+  }) : showFilesPanel = showFilesPanel ?? showFiles ?? true,
+       showElicitation = showElicitation ?? showElicitations ?? true;
 
   final AgentController controller;
   final String? title;
@@ -729,7 +732,11 @@ class AgentChat extends StatefulWidget {
   /// answer made, their chips: [showFileChips]), but the panel is not offered and a workspace link
   /// of an answer opens nothing; set [keepAttachments] false too when attachments should not be
   /// saved there.
-  final bool showFiles;
+  final bool showFilesPanel;
+
+  /// The earlier name of [showFilesPanel].
+  @Deprecated('Use showFilesPanel')
+  bool get showFiles => showFilesPanel;
 
   /// The "Search chats" field of the chats' panel: titles and what the messages say, matched on
   /// the device; a result opens its chat at the message (default true, with [history]). Off: no
@@ -784,7 +791,13 @@ class AgentChat extends StatefulWidget {
   /// The person's MCP servers: their questions (elicitation) are shown as cards above the
   /// message box, with the run's questions nobody answered.
   final McpServers? mcp;
-  final bool showElicitations;
+
+  /// The cards of those questions (default true, with [mcp]) - the web's `showElicitation`.
+  final bool showElicitation;
+
+  /// The earlier name of [showElicitation].
+  @Deprecated('Use showElicitation')
+  bool get showElicitations => showElicitation;
   final Widget Function(BuildContext context, List<PendingElicitation> pending, Widget fallback)?
   elicitationBuilder;
 
@@ -1653,7 +1666,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final c = widget.controller;
     final remote = c is RemoteAgentController;
     final history = widget.history != null && widget.showHistory;
-    final files = _workspace != null && widget.showFiles;
+    final files = _workspace != null && widget.showFilesPanel;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < widget.narrowWidth;
@@ -1930,7 +1943,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         widget.thinking ??
         (widget.showThinking ? thinkingChipOf(c, AgentLabels.of(context)) : null);
     final mcp = widget.mcp;
-    final elicitations = widget.showElicitations && mcp != null
+    final elicitations = widget.showElicitation && mcp != null
         ? ListenableBuilder(
             listenable: mcp,
             builder: (context, _) {
@@ -2118,7 +2131,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             onOpenLink: widget.onOpenLink,
             onOpenFile:
                 widget.onOpenFile ??
-                (_workspace == null || !widget.showFiles
+                (_workspace == null || !widget.showFilesPanel
                     ? null
                     : (path) => _openFile(context, path)),
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
@@ -2130,7 +2143,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 audioBuilder: widget.audioBuilder,
                 onOpenFile:
                     widget.onOpenFile ??
-                    (_workspace == null || !widget.showFiles
+                    (_workspace == null || !widget.showFilesPanel
                         ? null
                         : (path) => _openFile(context, path)),
               );

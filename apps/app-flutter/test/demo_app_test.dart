@@ -1548,7 +1548,7 @@ void main() {
     expect(h.config.media!.imageInputs, isTrue);
     var chat = chatOf(tester);
     expect(chat.files, isNotNull);
-    expect((chat.showFiles, chat.keepAttachments), (true, true));
+    expect((chat.showFilesPanel, chat.keepAttachments), (true, true));
     expect(chat.longText?.excerptChars, 4000);
     await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
     await openSettings(tester, 'tools');
@@ -1583,7 +1583,7 @@ void main() {
     expect(h.config.media!.imageInputs, isFalse);
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     chat = chatOf(tester);
-    expect((chat.showFiles, chat.keepAttachments), (false, false));
+    expect((chat.showFilesPanel, chat.keepAttachments), (false, false));
     expect(chat.longText?.excerptChars, isNull);
     // Deletes nothing: the file is there, and back in the tools when Files is on again.
     expect(chat.files, isNotNull);
@@ -1860,7 +1860,7 @@ void main() {
     expect(chat.transcript.showToolCalls, isTrue);
     expect(chat.transcript.showUsage, isTrue);
     expect(chat.history, isNotNull);
-    expect(chat.showFiles, isTrue);
+    expect(chat.showFilesPanel, isTrue);
     expect(chat.longText?.maxInputChars, 4000);
     expect(chat.locale, 'en');
     await openSettings(tester, 'app');
@@ -1896,7 +1896,7 @@ void main() {
     expect(chat.transcript.showUsage, isFalse);
     expect(chat.showTotalUsage, isFalse);
     expect(chat.history, isNull);
-    expect(chat.showFiles, isFalse);
+    expect(chat.showFilesPanel, isFalse);
     expect(chat.longText, isNull);
     expect(chat.locale, 'de');
     expect(chat.preset, 'paper');

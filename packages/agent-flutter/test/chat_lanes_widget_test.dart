@@ -405,6 +405,28 @@ void main() {
     expect(given, ['mine']);
   });
 
+  testWidgets('showElicitation false: a server\'s question is not drawn, under either name', (
+    tester,
+  ) async {
+    final c = _Lanes();
+    final mcp = _Asking();
+    addTearDown(c.dispose);
+    addTearDown(mcp.dispose);
+    for (final chat in [
+      AgentChat(controller: c, mcp: mcp, showElicitation: false),
+      // ignore: deprecated_member_use_from_same_package
+      AgentChat(controller: c, mcp: mcp, showElicitations: false),
+    ]) {
+      expect(chat.showElicitation, isFalse);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: chat)));
+      await tester.pump();
+      expect(find.textContaining('Question of mine', findRichText: true), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(AgentChat(controller: c).showElicitation, isTrue);
+    expect(AgentChat(controller: c).showFilesPanel, isTrue);
+  });
+
   testWidgets('Stop and a message sent meanwhile act on the chat shown', (tester) async {
     final rig = await _rig(tester);
     final a = await rig.ask('a');

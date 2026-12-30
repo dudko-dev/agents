@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `AgentChat.showFilesPanel` and `showElicitation`: the web's names for the Files panel and for an
+  MCP server's questions. `showFiles` and `showElicitations` still work and are deprecated.
 - **The card for a change to a site with access set up** (the core's `egress.siteHeaders`):
   `ToolApprovalPrompt` draws `SiteWriteCard` (`ApprovalView.siteWrite`) - what is done in plain
   words and the method, the host, the whole address, the body (`readableBody`) and the headers'
