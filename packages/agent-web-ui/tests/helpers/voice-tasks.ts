@@ -123,6 +123,7 @@ export const liveTasks = async (
   const clock = fakeClock()
   const live = fakeLive(clock)
   const synthesized: string[] = []
+  let mute = 0
   const voice = createVoiceChat({
     chat: c.chat,
     transport: {
@@ -132,6 +133,7 @@ export const liveTasks = async (
       WebSocket: live.WebSocket,
       createAudio: live.createAudio,
       synthesize: async (text) => {
+        if (mute-- > 0) throw new Error('no voice')
         synthesized.push(text)
         return new Blob([text.slice(0, 20)])
       },
@@ -156,6 +158,8 @@ export const liveTasks = async (
     voice,
     clock,
     live,
+    /** The next `times` texts of the app's own are not said: its voice fails. */
+    mute: (times: number) => void (mute = times),
     /** What the app itself said aloud. */
     synthesized,
     socket,

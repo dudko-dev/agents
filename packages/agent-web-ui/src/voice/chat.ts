@@ -620,7 +620,6 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     later(
       t,
       async () => {
-        if (t.tasks && !quiet(t)) return void t.asked.delete(question.id)
         const said = await say(words.question(asked, labels))
         if (talk !== t || !t.tasks) return
         // Words answer it only once it was heard.
