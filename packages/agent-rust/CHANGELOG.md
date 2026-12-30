@@ -92,6 +92,8 @@
 - "no edits left" is logged once per run, not at every wave.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
+- `WhenThinking::Ceiling` asks for at most half the context window, as the Node package does, so
+  that a server with a small window does not refuse the request.
 
 ## 0.6.0
 

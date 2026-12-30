@@ -299,10 +299,16 @@ test("limits.whenThinking 'ceiling': a stage that thinks gets the stage's larges
   // The default: nothing is sent, the provider's own limit applies.
   assert.equal(stageOutputCap(base, 'planner', 4096).tokens, undefined)
   const own: BrowserAgentConfig = { ...base, limits: { whenThinking: 'ceiling' } }
-  assert.equal(stageOutputCap(own, 'planner', 4096).tokens, 2000)
-  assert.equal(stageOutputCap(own, 'executor', 4096).tokens, 8192)
+  assert.equal(stageOutputCap(own, 'planner', 128_000).tokens, 2000)
+  assert.equal(stageOutputCap(own, 'executor', 128_000).tokens, 8192)
+  assert.equal(stageOutputCap(own, 'replanner', 128_000).tokens, 1500)
+  assert.equal(stageOutputCap(own, 'synthesizer', 128_000).tokens, 8192)
+  // Never more than half the window: a server refuses a request that cannot fit.
+  assert.equal(stageOutputCap(own, 'executor', 8192).tokens, 4096)
+  assert.equal(stageOutputCap(own, 'planner', 8192).tokens, 2000)
+  assert.equal(stageOutputCap(own, 'executor', 4096).tokens, 2048)
   assert.match(
-    outputCapNotice(own, 'planner', 4096, 'length') ?? '',
+    outputCapNotice(own, 'planner', 128_000, 'length') ?? '',
     /cut off at 2000 tokens, the cap for a stage that thinks/,
   )
   // What the host set still wins.

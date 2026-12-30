@@ -132,8 +132,8 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   `maxOutputTokens` unless you set `perCall` for it yourself.
 - **Unless the server's own default is small.** Some OpenAI-compatible servers answer a few
   hundred tokens when asked for no limit, which cuts a thinking model off mid-answer. For those,
-  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none
-  (`'provider'`, the default, sends none; `perCall` still wins).
+  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none, never
+  more than half the context window (`'provider'`, the default, sends none; `perCall` still wins).
 - **A model that thinks without being asked to is known, or noticed.** Claude 5 (Haiku 5.5,
   Sonnet 5 / 5.5, Opus 5 / 5.5, Fable, Mythos), the o-series, GPT-5, Gemini 2.5 Pro / Flash and
   Gemini 3+, DeepSeek's reasoner and Grok 4 reason by default, with no `thinking` in the config. A

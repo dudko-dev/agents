@@ -609,8 +609,8 @@ pub struct OutputCap {
 /// The cap of `stage`: the host's `limits.per_call` wins (0 = no cap); a stage that thinks - by
 /// its setting, or because its model was seen to reason (`reasoning`) - has none (reasoning
 /// counts against the cap on OpenAI and Gemini), or with `limits.when_thinking`
-/// [`WhenThinking::Ceiling`] the stage's ceiling; otherwise a share of the context window between
-/// a floor and a ceiling. Never a fixed number: it would be wrong at one end of the range of
+/// [`WhenThinking::Ceiling`] the stage's ceiling, never more than half the window; otherwise a
+/// share of the context window between a floor and a ceiling. Never a fixed number: it would be wrong at one end of the range of
 /// windows.
 pub fn stage_output_cap(
     c: &AgentConfig,
@@ -636,8 +636,11 @@ pub fn stage_output_cap(
         let ceiling = c
             .limits
             .is_some_and(|l| l.when_thinking == WhenThinking::Ceiling);
+        // Never more than half the window, as in the Node sibling: a server refuses a request
+        // that cannot fit its context.
+        let half = u32::try_from(context_window_tokens / 2).unwrap_or(u32::MAX);
         return OutputCap {
-            tokens: ceiling.then(|| budget_share(stage).3),
+            tokens: ceiling.then(|| budget_share(stage).3.min(half)),
             derived: false,
             thinking: ceiling,
         };
