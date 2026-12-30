@@ -48,6 +48,16 @@
 - With iOS's Reduce Motion on, nothing in the chat travels, as with Android's animations off.
 - The files panel: several files written before a frame is drawn no longer move the row that is
   held in place.
+- **One writer for saved chats**, for the chat on screen and any other. In `AgentChat`: a save
+  that failed is kept while the chat widget lives and tried again - once after 5 s, after another
+  save succeeds and with the chat's next change; a chat deleted from the list is not written again
+  by the run it had, nor by a save still on its way. The saves of one chat go one after another.
+  A save the history has not answered after 4 s is reported as failed, kept and tried again, and
+  the chat's next write goes; if the old one still lands over a newer one, the newer one is saved
+  again. A chat whose first save failed is listed too, and
+  opening a chat that could not be saved tries again. What could not be saved stays with the history
+  it was for: after `history` changes it is never written into the other one, and is tried again if
+  the first one comes back.
 
 ## 0.7.6
 
