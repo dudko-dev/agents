@@ -17,7 +17,7 @@ import {
   stageCallOptions,
   stageOutputCap,
 } from './call-options.ts'
-import type { IAgentInternalContext } from './internal.ts'
+import { traceViewOf, type IAgentInternalContext } from './internal.ts'
 import { isPendingToolOutput, journalRoundEnd, modelCallReplayed } from './journal.ts'
 import { generatedPicturesOf } from './media.ts'
 import {
@@ -379,7 +379,7 @@ const runOnce = async (
   // Built when a call is made: one the default cap cut off is made again without it.
   const stageOptions = () => stageCallOptions(ctx.config, 'executor', system)
   const emitThoughts = stageEmitsThoughts(ctx.config, 'executor')
-  const view = run ? { summary: run.traceSummary, upTo: run.traceSummaryUpTo } : undefined
+  const view = run ? traceViewOf(run) : undefined
 
   // Before every round: re-read the search-mode active set (find_tools grows
   // it), clear stale tool results past the threshold, and roll the cache

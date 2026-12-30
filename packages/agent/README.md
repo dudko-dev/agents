@@ -229,7 +229,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `decision` | A [decision model](docs/capabilities.md#decision-models) was asked a question: `point` (`'replan' \| 'route' \| 'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'` - why the ordinary model call ran instead), `error?`, `durationMs`, `model?`. |
 | `usage` | Per LLM call; `phase` is `'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search'`. Counted live into [`agent.usage`](docs/capabilities.md#usage-what-a-session-has-spent). Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). A call to a [media model](docs/capabilities.md#media-images-speech-and-transcription) is a `usage` event of phase `'media'`: zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units. Phase `'search'` is the model call behind a [`web_search` through Google](docs/capabilities.md#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. |
 | `budget.exceeded` | A run cap was crossed; `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls'`, `tokens`, `cap`. |
-| `context.compacted` | History, trace or stale tool results were compacted (`scope: 'history' \| 'trace' \| 'tool-results'`, `beforeTokens`, `afterTokens`). |
+| `context.compacted` | History, trace or stale tool results were compacted (`scope: 'history' \| 'trace' \| 'tool-results'`, `beforeTokens`, `afterTokens`, `fallback?`: no summary could be written, so the older part was shortened without one). |
 
 **Tools, skills and consent**
 
@@ -549,7 +549,7 @@ const agent = await createAgent({
 | `maxToolCalls` | Cap on tool calls per run; further calls fail with "tool-call budget exhausted" and the run goes to synthesis. |
 | `maxPlanSteps` | Hard cap on plan steps (initial and revised). Default `8`. |
 | `thinking` / `stageThinking` | Reasoning for every stage / per stage (`planner`, `executor`, `replanner`, `synthesizer`). See [Thinking](docs/capabilities.md#thinking-reasoning). |
-| `compaction` | `{ auto?, contextWindowTokens?, thresholdRatio?, thresholdTokens?, keepRecentTurns?, keepRecentSteps?, summaryMaxTokens?, maxToolOutputChars? }` - auto, at 85% of the window (`thresholdRatio` 0.85). See [Compaction](docs/capabilities.md#compaction). |
+| `compaction` | `{ auto?, contextWindowTokens?, thresholdRatio?, thresholdTokens?, keepRecentTurns?, keepRecentSteps?, summaryMaxTokens?, maxToolOutputChars? }` - auto, at 85% of the window (`thresholdRatio` 0.85), earlier where the next answer would not fit. See [Compaction](docs/capabilities.md#compaction). |
 | `memory` / `sessionId` | A `ContextStore` the agent keeps conversations in, and the session of a run that names none (`'default'`). Off unless set. See [Session memory](docs/capabilities.md#session-memory). |
 | `skills` | `ISkill[]` — see [Skills](docs/capabilities.md#skills). |
 | `toolApproval` | `{ mode?, rules?, onRequest?, timeoutMs? }` — default autopilot; a question waits `timeoutMs` for a decision (default `300000`; `0` or `Infinity` = until the run is stopped). See [Tool approval](docs/capabilities.md#tool-approval-and-autopilot). |
@@ -648,6 +648,8 @@ interface IAgent {
     afterTokens: number
     compacted: boolean
   }>
+  // the prompt size past which a run compacts it, in estimated tokens
+  readonly compactionThresholdTokens: number
   setToolApprovalMode(mode: ToolApprovalMode): void
   getToolApprovalMode(): ToolApprovalMode
   reconnect(): Promise<void>
@@ -676,7 +678,7 @@ Top-level exports beyond `createAgent`:
 - `createTaskDispatcher(options)`, `TASK_DISPATCHER_PROMPT`, `TASK_DISPATCHER_NOTE` and the types `TaskDispatcher`, `TaskDispatcherOptions`, `TaskDispatcherTool`, `TaskDispatcherResult`, `TaskDispatcherError`, `TaskDispatcherEvent`, `TaskReport`, `TaskTrouble`, `TaskCallDigest`, `TaskCallCounts` — [a dispatcher](docs/capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks) for them.
 - `resolveThinking(setting)`, `mergeProviderOptions(...layers)` — [thinking](docs/capabilities.md#thinking-reasoning).
 - `checkLimits(usage, limits)`, `resolveLimits(config)`, `normalizeUsage(sdkUsage)`, `addUsage(a, b)` — [token limits](docs/capabilities.md#token-limits-and-step-caps).
-- `compactHistory(turns, model, opts)`, `estimateTokens(text)`, `withToolOutputLimit(tool, maxChars)`, `truncateToolModelOutput(output, maxChars)` — [compaction](docs/capabilities.md#compaction).
+- `compactHistory(turns, model, opts)`, `compactionThresholdTokens(config)`, `estimateTokens(text)`, `withToolOutputLimit(tool, maxChars)`, `truncateToolModelOutput(output, maxChars)` — [compaction](docs/capabilities.md#compaction).
 - `MemoryStore` and the types `ContextStore`, `StoredMessage` — [session memory](docs/capabilities.md#session-memory).
 - `parseSkillMarkdown(markdown, files?)`, `defineSkill(skill)`, `loadSkillsFromDir(dir)` — [skills](docs/capabilities.md#skills).
 - `markReadOnly(tool)`, `isReadOnlyTool(tool)`, `withApprovalSummary(tool, summarize)`, `approvalSummaryOf(tool)`, `APPROVAL_SUMMARY_CHARS`, `decideToolPermission(input)`, `matchToolRule(rules, name)`, `TOOL_APPROVAL_TIMEOUT_MS`, `ToolDeniedError`, `ToolBudgetError` — [tool approval](docs/capabilities.md#tool-approval-and-autopilot).

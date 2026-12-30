@@ -288,17 +288,17 @@ const turns = (tokens: number, char = 'x') => {
   return make(lo)
 }
 
-// Window 10 000 -> threshold 8 500 (85%); the fixed prompt is 1 500 tokens plus whatever the
-// scenario adds (system prompt, tools, skills).
+// Window 10 000 -> threshold 7 952 (the executor's 2 048 kept free); the fixed prompt is 1 500
+// tokens plus whatever the scenario adds (system prompt, tools, skills).
 test('history: the fixed prompt counts - a history under the threshold alone still compacts', async () => {
   const under = await run({ history: turns(5_000) })
-  assert.deepEqual(under.scopes, [], '5 000 + 1 500 < 8 500')
+  assert.deepEqual(under.scopes, [], '5 000 + 1 500 < 7 952')
   assert.ok(!under.order.includes('compact-history'))
   const over = await run({ history: turns(7_500) })
   assert.deepEqual(
     over.scopes,
     ['history'],
-    '7 500 alone is under 8 500; with the prompt it is not',
+    '7 500 alone is under 7 952; with the prompt it is not',
   )
   assert.equal(over.order[0], 'compact-history', 'before planning')
   assert.equal(over.result.compactedHistory?.length, 5)
@@ -324,13 +324,14 @@ test('tool definitions count against the window - unless tool search is sending 
     inputSchema: z.object({ q: z.string() }),
     execute: async () => 'x',
   })
-  // 3 900 of history + 1 500 fixed = 5 400 fits an 8 500 threshold; with the tool (+3 500) it does not.
-  const without = await run({ history: turns(3_900) })
+  // The threshold of a 10 000 window is 7 952: the executor's 2 048 are kept free. 3 300 of history
+  // + 1 500 fixed = 4 800 fits it; with the tool (+3 500) it does not.
+  const without = await run({ history: turns(3_300) })
   assert.ok(!without.order.includes('compact-history'))
-  const withTool = await run({ history: turns(3_900), tools: { big }, strategy: 'all' })
+  const withTool = await run({ history: turns(3_300), tools: { big }, strategy: 'all' })
   assert.equal(withTool.order[0], 'compact-history')
-  // Under tool search the same catalogue weighs at most the allowance (3 000): 3 900 + 4 500 = 8 400.
-  const searching = await run({ history: turns(3_900), tools: { big }, strategy: 'search' })
+  // Under tool search the same catalogue weighs at most the allowance (3 000): 3 300 + 4 500 = 7 800.
+  const searching = await run({ history: turns(3_300), tools: { big }, strategy: 'search' })
   assert.ok(
     !searching.order.includes('compact-history'),
     'search sends a few definitions at a time',
@@ -341,11 +342,11 @@ test('tool definitions count against the window - unless tool search is sending 
 const systemPromptOf = (tokens: number) => 'p'.repeat(Math.round(tokens / 0.44))
 
 test('trace: it shares the window with the fixed prompt', async () => {
-  // A 6 500-token system prompt leaves the trace ~500 tokens under an 8 500 threshold.
+  // A 6 000-token system prompt leaves the trace ~450 tokens under a 7 952 threshold.
   const tight = await run({
     steps: 6,
     stepText: 'y'.repeat(500),
-    systemPrompt: systemPromptOf(6_500),
+    systemPrompt: systemPromptOf(6_000),
   })
   assert.ok(tight.scopes.includes('trace'), 'the trace was folded')
   const roomy = await run({ steps: 6, stepText: 'y'.repeat(500) })
@@ -353,7 +354,7 @@ test('trace: it shares the window with the fixed prompt', async () => {
 })
 
 test('trace: it shares the window with the history too', async () => {
-  // History 5 600 + fixed 1 500 = 7 100 < 8 500: no compaction at the start. The trace has ~1 400.
+  // History 5 600 + fixed 1 500 = 7 100 < 7 952: no compaction at the start. The trace has ~850.
   const r = await run({ history: turns(5_600), steps: 8, stepText: 'y'.repeat(560) })
   assert.notEqual(r.order[0], 'compact-history')
   assert.ok(r.scopes.includes('trace'))
@@ -375,9 +376,9 @@ test('active skills count against the window - the index alone is small, the ins
   const big: ISkill = {
     name: 'big',
     description: 'A very long procedure',
-    content: 'k'.repeat(15_000), // ~6 600 tokens
+    content: 'k'.repeat(13_600), // ~6 000 tokens
   }
-  // ~6 600 tokens of instructions leave the trace ~400 tokens under an 8 500 threshold.
+  // ~6 000 tokens of instructions leave the trace ~450 tokens under a 7 952 threshold.
   const picked = await run({ steps: 6, stepText: 'y'.repeat(500), skills: [big], pick: ['big'] })
   assert.ok(picked.scopes.includes('trace'), 'active: the instructions take the room')
   // Listed but not picked: only the one-line index is in the prompt.

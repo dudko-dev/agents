@@ -7,7 +7,7 @@ import {
   replanDecisionQuestion,
 } from './decision.ts'
 import { resolveDecisionModel } from './decision-provider.ts'
-import type { IAgentInternalContext } from './internal.ts'
+import { traceViewOf, type IAgentInternalContext } from './internal.ts'
 import {
   PlanSchema,
   TieredPlanSchema,
@@ -63,9 +63,7 @@ export const decideNextAction = async (
 ): Promise<ReplanDecision> =>
   withSpan('agent.replan', { [ATTR.PHASE]: 'replan' }, async (span) => {
     const catalogMode = catalogModeFor(effectiveToolStrategy(ctx))
-    const view = ctx.run
-      ? { summary: ctx.run.traceSummary, upTo: ctx.run.traceSummaryUpTo }
-      : undefined
+    const view = ctx.run ? traceViewOf(ctx.run) : undefined
 
     const { object, usage } = await withRetry(
       async () => {
@@ -148,9 +146,7 @@ export const decideWithDecisionModel = async (
   if (!model || ctx.config.decision?.replan === false) {
     return undefined
   }
-  const view = ctx.run
-    ? { summary: ctx.run.traceSummary, upTo: ctx.run.traceSummaryUpTo }
-    : undefined
+  const view = ctx.run ? traceViewOf(ctx.run) : undefined
   const question = replanDecisionQuestion(
     buildReplannerUserPrompt(input, plan, trace, nextStep, view),
   )
