@@ -109,6 +109,7 @@ import 'tts/tts_ui.dart';
 import 'update/controller.dart';
 import 'update/installer.dart';
 import 'update/ui.dart';
+import 'update/web_update.dart';
 import 'app/i18n.dart';
 import 'app/in_use_ui.dart';
 import 'app/model_lists.dart';
@@ -160,6 +161,7 @@ class DemoDeps {
     this.decisionModel,
     this.pictureModel,
     this.updater,
+    this.webBuild,
     this.appVersion,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
@@ -244,6 +246,9 @@ class DemoDeps {
   /// Replaces the app with a newer one from the site (`update/`); null on the web and in a debug
   /// build, and never used by a store build ([Distribution.selfUpdates]).
   final UpdateInstaller? updater;
+
+  /// The web build's page, for the look for a newer deployment (null off the web; a test's own).
+  final WebBuild? webBuild;
 
   /// The running version, for [updater] (a test's; null: the package's own).
   final Future<String> Function()? appVersion;
@@ -439,6 +444,12 @@ class DemoAppState extends State<DemoApp> {
 
   /// The app's own updates; null where this build does not update itself.
   late final UpdateController? _updates = _createUpdates();
+
+  /// The web build's look for a newer deployment (`update/web_update.dart`); null off the web.
+  late final WebUpdate? _webUpdate = switch (_deps.webBuild) {
+    null => null,
+    final page => WebUpdate(build: page, busy: _reloadWouldLose, settle: _chatSaved),
+  };
   final _unsaved = UnsavedInput();
 
   /// The screens open above home, the top one last.
@@ -675,6 +686,7 @@ class DemoAppState extends State<DemoApp> {
       updates.addListener(_drawMenu);
       unawaited(updates.checkAtLaunch());
     }
+    _webUpdate?.start();
   }
 
   /// The listings that are missing or a day old are read again (the web app's `modelsStore.load`):
@@ -2576,11 +2588,38 @@ class DemoAppState extends State<DemoApp> {
     return draft;
   }
 
-  /// Quits for an update. The chat's saves go one behind another, so reading the chat waits for
-  /// the last of them; then the helper is told to go on, the storage is closed and the app ends.
-  Future<void> _quitForUpdate(Future<void> Function() commit) async {
+  /// Whether loading the web page again would lose something: what quitting would
+  /// ([_wouldLoseSomething]), a dialog or a menu that is open, or anything typed in any field.
+  bool _reloadWouldLose() {
+    if (_wouldLoseSomething()) return true;
+    if (_navigator.currentState?.canPop() ?? false) return true;
+    // A field no form tells of ([_unsaved]): asked where it is, as the message box is.
+    var typed = false;
+    void look(Element element) {
+      if (typed) return;
+      if (element case StatefulElement(
+        state: final EditableTextState field,
+      ) when !field.widget.readOnly && field.widget.controller.text.trim().isNotEmpty) {
+        typed = true;
+        return;
+      }
+      element.visitChildren(look);
+    }
+
+    context.visitChildElements(look);
+    return typed;
+  }
+
+  /// The chat's saves go one behind another, so reading the chat waits for the last of them.
+  Future<void> _chatSaved() async {
     final chat = _controller?.value.sessionId ?? '';
     if (chat.isNotEmpty) await _chats.get(chat);
+  }
+
+  /// Quits for an update: the chat saved, then the helper is told to go on, the storage is closed
+  /// and the app ends.
+  Future<void> _quitForUpdate(Future<void> Function() commit) async {
+    await _chatSaved();
     await commit();
     try {
       await _deps.storage.close();
@@ -2966,6 +3005,7 @@ class DemoAppState extends State<DemoApp> {
     _lifecycle.dispose();
     _updates?.removeListener(_drawMenu);
     _updates?.dispose();
+    _webUpdate?.dispose();
     _menu?.dispose();
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
@@ -3683,6 +3723,7 @@ class DemoAppState extends State<DemoApp> {
       ],
       onDidRemovePage: (_) {},
     );
+    if (_webUpdate case final web?) return WebUpdateFrame(updates: web, child: screens);
     final updates = _updates;
     return updates == null ? screens : UpdateFrame(updates: updates, child: screens);
   }
