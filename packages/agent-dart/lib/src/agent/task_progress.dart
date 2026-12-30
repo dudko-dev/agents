@@ -17,7 +17,10 @@
 //
 // Every name is one short, cleaned line. `test/tasks_test.dart` has a test per guard ("guard: ...").
 
+import 'dart:convert';
 import 'dart:math' as math;
+
+import 'package:crypto/crypto.dart' show sha256;
 
 import '../abort.dart' show errorMessage;
 import '../events.dart';
@@ -25,6 +28,7 @@ import '../json.dart';
 import '../llm/tool_loop.dart' show InvalidToolInputError, NoSuchToolError;
 import '../memory/action_record.dart' show cleanActionText;
 import '../tiers.dart' show isDeniedOutput;
+import '../tools/ask_user.dart' show askUserTool;
 
 /// How far a task is: counted by the core from the run's events (see the head of this file).
 class TaskProgress {
@@ -39,7 +43,7 @@ class TaskProgress {
     this.subagentNames = const [],
     this.toolCalls = 0,
     this.lastTool,
-    this.timedOutQuestions = 0,
+    this.unansweredQuestions = 0,
     this.dropped,
   });
 
@@ -76,8 +80,9 @@ class TaskProgress {
   /// The last tool called that may be named: its name, or its MCP server's label.
   final String? lastTool;
 
-  /// Questions to the person that ran out of time without an answer.
-  final int timedOutQuestions;
+  /// Questions to the person that got no answer: `ask_user` when nobody decided (a time limit, a
+  /// failed handler), an MCP server's when its time ran out.
+  final int unansweredQuestions;
 
   /// Calls `TaskBoard.actions` no longer lists (more than [taskMaxActions]), by how they ended;
   /// `failed` holds every one that did not succeed. Null when all are listed.
@@ -94,7 +99,7 @@ class TaskProgress {
     'subagentNames': subagentNames,
     'toolCalls': toolCalls,
     'lastTool': lastTool,
-    'timedOutQuestions': timedOutQuestions == 0 ? null : timedOutQuestions,
+    'unansweredQuestions': unansweredQuestions == 0 ? null : unansweredQuestions,
     'dropped': switch (dropped) {
       final d? => {'succeeded': d.succeeded, 'failed': d.failed, 'unanswered': d.unanswered},
       null => null,
@@ -161,9 +166,15 @@ class TaskAction {
   ///
   ///  - `'refused'`: the person said no (a rule, a mode or a time limit that refused is a failure);
   ///  - `'not-run'`: the tool was never called - the arguments were wrong, or there is no such tool;
-  ///  - `'recovered'`: a later call of the same tool succeeded, or the failed step (node) it was
-  ///    made in was planned (visited) again and that went well. It does not say that the later work
-  ///    was the same: a mail to Ann after a failed one to Bob looks no different.
+  ///  - `'no-answer'`: a question to the person (`ask_user`) that got no answer;
+  ///  - `'recovered'`: the same call - the tool and its arguments - succeeded on a later try;
+  ///  - `'retried'`: a later call of the tool succeeded, with other arguments (or arguments that are
+  ///    not known). Whether that made this one good nobody here knows: a corrected address, or a
+  ///    mail to somebody else. For a tool that only reads it hardly matters; for another the failure
+  ///    stands.
+  ///
+  /// A step planned again, or a node visited again, changes none of it: that later work went well
+  /// does not say that the call was made up for.
   final String? failure;
 
   Map<String, Object?> toJson() => compact({
@@ -231,16 +242,45 @@ bool _neverRan(String name, Object? output) {
   ].any(text.startsWith);
 }
 
+/// The value with the keys of its maps in order, and a whole number written as one.
+Object? _ordered(Object? value) => switch (value) {
+  Map() => {
+    for (final e in value.entries.toList()..sort((a, b) => '${a.key}'.compareTo('${b.key}')))
+      '${e.key}': _ordered(e.value),
+  },
+  List() => [for (final v in value) _ordered(v)],
+  double() when value.isFinite && value == value.truncateToDouble() => value.toInt(),
+  _ => value,
+};
+
+/// A fingerprint of a call's arguments: they are compared, never kept. Null when not known.
+String? _printOf(Object? input) {
+  if (input == null) return null;
+  try {
+    return '${sha256.convert(utf8.encode(jsonEncode(_ordered(input))))}';
+  } catch (_) {
+    return null;
+  }
+}
+
+typedef _Refusal = ({String path, String name, String? print, bool byPerson});
+
 class _Call {
-  _Call(this.key, this.name, this.path, this.step, this.began, this.action);
+  _Call(this.key, this.name, this.path, this.print, this.refusal, this.began, this.action);
   final String key;
 
   /// The tool's own name: never shown, only compared.
   final String name;
   final String path;
 
-  /// The plan's step it was made in.
-  final int step;
+  /// Of its arguments; null when they are not known.
+  final String? print;
+
+  /// The consent gate refused it.
+  _Refusal? refusal;
+
+  /// A question the person answered.
+  bool replied = false;
 
   /// Its place among all calls and answers of the task, when it was called and when it answered.
   final int began;
@@ -293,20 +333,13 @@ class TaskTracker {
   final _asked = <String, ({TaskPending pending, AgentEvent request})>{};
   final _calls = <_Call>[];
   int _clock = 0;
-  int _step = 0;
 
-  // The failed steps a revised plan followed ([_replacing] counts them).
-  final _failedSteps = <int>[];
-
-  // The subagents a node's visits ran in: the earlier visits', and the one of now.
-  final _visits = <String, ({List<String> before, List<String> now})>{};
-
-  // Consent requests refused, by tool: whether a person did it, oldest first.
-  final _refusals = <String, List<bool>>{};
+  // Refusals told of before their call was.
+  final _early = <_Refusal>[];
   int _droppedOk = 0;
   int _droppedFailed = 0;
   final _droppedOpen = <String>[];
-  int _timedOut = 0;
+  int _unanswered = 0;
   int _toolCalls = 0;
   String? _lastTool;
   bool _waitsForSession = false;
@@ -339,12 +372,18 @@ class TaskTracker {
   void _called(String path, Map<Object?, Object?> e) {
     final id = e['callId'];
     final name = '${e['name']}';
+    final print = _printOf(e['input']);
+    final noId = id == null || id == '';
+    final early = _early.indexWhere(
+      (r) => r.path == path && r.name == name && (r.print == null || noId || r.print == print),
+    );
     _calls.add(
       _Call(
         _keyOf(path, name, id),
         name,
         path,
-        _step,
+        print,
+        early < 0 ? null : _early.removeAt(early),
         _clock += 1,
         TaskAction(
           tool: _labelOf(e['name']),
@@ -370,49 +409,83 @@ class TaskTracker {
     }
   }
 
-  void _recover(bool Function(_Call call) which) {
-    for (final c in _calls) {
-      if (c.action.ok == false && c.action.failure == null && which(c)) {
-        c.close(ok: false, failure: 'recovered');
-      }
+  List<_Call> _open(String path, String name) => [
+    for (final c in _calls)
+      if (c.action.ok == null && c.path == path && c.name == name) c,
+  ];
+
+  // The gate says which tool it refused, and asked with the arguments: that is the call. In the
+  // prompted mode (no ids, one call at a time) it asks with the checked arguments, which may differ.
+  // A skill the person kept out may have been picked by no call: it waits for none.
+  void _refuse(_Refusal refusal, {required bool skill}) {
+    final (:path, :name, :print, byPerson: _) = refusal;
+    final could = _open(
+      path,
+      name,
+    ).where((c) => print == null || c.print == print || c.key == _keyOf(path, name, null));
+    final call = could.where((c) => c.refusal == null).firstOrNull ?? could.firstOrNull;
+    if (call != null) {
+      call.refusal = refusal;
+    } else if (!skill) {
+      _early.add(refusal);
     }
   }
 
+  void _reply(String path, Object? id, bool automatic) {
+    final could = _open(path, askUserTool);
+    final call =
+        could.where((c) => c.key == _keyOf(path, askUserTool, id)).firstOrNull ?? could.firstOrNull;
+    if (call != null && !automatic) call.replied = true;
+    // Without its call (it is no longer listed) the answer itself counts.
+    if (call == null && automatic) _unanswered += 1;
+  }
+
   void _answered(String path, String name, Object? callId, bool succeeded, Object? output) {
-    final waiting = _refusals[name] ?? [];
-    // The gate's own event says who refused; the result, that it was this call. A tool that asks
-    // every time (`host-settings`) answers a refusal with a result.
-    final refused =
-        waiting.isNotEmpty &&
-        (succeeded ? output is Map && output['changed'] == false : isDeniedOutput(output));
-    final byPerson = refused && waiting.removeAt(0);
-    final ok = succeeded && !refused;
     final key = _keyOf(path, name, callId);
     final call = _calls.where((c) => c.key == key && c.action.ok == null).firstOrNull;
+    _early.removeWhere((r) => r.path == path && r.name == name);
     if (call == null) {
       if (!_droppedOpen.remove(key)) return;
-      if (ok) {
+      if (succeeded) {
         _droppedOk += 1;
       } else {
         _droppedFailed += 1;
       }
       return;
     }
+    // The gate's own event says who refused; the result, that it did come to nothing. A tool that
+    // asks every time (`host-settings`) answers a refusal with a result.
+    final refused =
+        call.refusal != null &&
+        (succeeded ? output is Map && output['changed'] == false : isDeniedOutput(output));
+    final noAnswer = succeeded && name == askUserTool && !call.replied;
+    if (noAnswer) _unanswered += 1;
+    final ok = succeeded && !refused && !noAnswer;
     call
       ..ended = _clock += 1
       ..close(
         ok: ok,
         failure: ok
             ? null
-            : byPerson
+            : noAnswer
+            ? 'no-answer'
+            : refused && call.refusal!.byPerson
             ? 'refused'
             : _neverRan(name, output)
             ? 'not-run'
             : null,
         finishedAt: DateTime.now().millisecondsSinceEpoch,
       );
-    // Only a call made after the failure was known can be another try.
-    if (ok) _recover((c) => c.name == name && c.ended < call.began);
+    if (!ok) return;
+    for (final c in _calls) {
+      // Only a call made after the failure was known can be another try.
+      if (c.action.ok != false || c.name != name || c.ended > call.began) continue;
+      final was = c.action.failure;
+      final same = c.print != null && c.print == call.print;
+      if (was == null || (was == 'retried' && same)) {
+        c.close(ok: false, failure: same ? 'recovered' : 'retried');
+      }
+    }
   }
 
   /// Take one event of the run; true when something of the task changed.
@@ -431,10 +504,7 @@ class TaskTracker {
       case 'subagent.start':
         final e = json();
         // A node of the graph is a step of the task, not a subagent of it.
-        if (_graph && path.isEmpty && e['nodeId'] != null) {
-          _visits['${e['nodeId']}']?.now.add('/${e['id']}');
-          return false;
-        }
+        if (_graph && path.isEmpty && e['nodeId'] != null) return false;
         // A helper the model started has a name and a role of the model's: counted, not named.
         _subagents['$path/${e['id']}'] = e['dynamic'] == true ? null : _labelOf(e['name']);
         return true;
@@ -462,12 +532,27 @@ class TaskTracker {
       case 'tool.approval-resolved':
         final e = json();
         if (e['approved'] != true) {
-          (_refusals['${e['name']}'] ??= []).add(e['automatic'] != true);
+          final asks = _asked['$path/approval:${e['id']}']?.request;
+          final request = asks is JsonAgentEvent ? asks.json : asks?.toJson();
+          final skill = request?['skill'] != null;
+          // An app's call is not the model's.
+          if (request?['app'] == null) {
+            _refuse((
+              path: path,
+              name: '${e['name']}',
+              print: skill ? null : _printOf(request?['input']),
+              byPerson: e['automatic'] != true,
+            ), skill: skill);
+          }
         }
         return _asked.remove('$path/approval:${e['id']}') != null;
-      case 'user.question-answered' || 'mcp.elicitation-answered':
+      case 'user.question-answered':
         final e = json();
-        if (e['action'] == 'timeout' || e['reason'] == 'timeout') _timedOut += 1;
+        _reply(path, e['id'], e['automatic'] == true);
+        return _asked.remove('$path/question:${e['id']}') != null;
+      case 'mcp.elicitation-answered':
+        final e = json();
+        if (e['reason'] == 'timeout') _unanswered += 1;
         return _asked.remove('$path/question:${e['id']}') != null;
     }
     // The plan and its steps are the run's own; a subagent's are not the task's.
@@ -491,10 +576,7 @@ class TaskTracker {
         };
         return true;
       case 'plan.revised':
-        if (_lastFailed) {
-          _replacing += 1;
-          _failedSteps.add(_step);
-        }
+        if (_lastFailed) _replacing += 1;
         _lastFailed = false;
         _planned = _done + _failed + _stepsOf(json()).length;
         _titles = {};
@@ -514,7 +596,6 @@ class TaskTracker {
       case 'step.start':
         final e = json();
         _running = '${(e['step'] as Map?)?['id']}';
-        _step += 1;
         _planned = math.max((e['total'] as num).toInt(), (e['index'] as num).toInt()) - _replaced;
         return true;
       case 'step.complete':
@@ -531,8 +612,6 @@ class TaskTracker {
         _replaced += _replacing;
         if (_planned case final planned?) _planned = planned - _replacing;
         _replacing = 0;
-        _recover((c) => _failedSteps.contains(c.step));
-        _failedSteps.clear();
         return true;
       case 'pipeline.node.started':
         final id = '${json()['nodeId']}';
@@ -540,18 +619,12 @@ class TaskTracker {
         // Another visit: its work is not done after all.
         _nodesDone.remove(id);
         _nodesFailed.remove(id);
-        _visits[id] = (before: [...?_visits[id]?.before, ...?_visits[id]?.now], now: []);
         return true;
       case 'pipeline.node.finished':
         final e = json();
         _nodes.remove('${e['nodeId']}');
         (e['failed'] == null ? _nodesDone : _nodesFailed).add('${e['nodeId']}');
-        if (e['failed'] != null) {
-          _nodesFailedEver.add('${e['nodeId']}');
-        } else {
-          final before = _visits['${e['nodeId']}']?.before ?? const <String>[];
-          _recover((c) => before.any((p) => c.path == p || c.path.startsWith('$p/')));
-        }
+        if (e['failed'] != null) _nodesFailedEver.add('${e['nodeId']}');
         return true;
       case 'pipeline.node.failed':
         final id = '${json()['nodeId']}';
@@ -581,7 +654,7 @@ class TaskTracker {
       subagentNames: {..._subagents.values.nonNulls}.toList(),
       toolCalls: _toolCalls,
       lastTool: _lastTool,
-      timedOutQuestions: _timedOut,
+      unansweredQuestions: _unanswered,
       dropped: _droppedOk + _droppedFailed + _droppedOpen.length == 0
           ? null
           : (succeeded: _droppedOk, failed: _droppedFailed, unanswered: _droppedOpen.length),
@@ -623,7 +696,7 @@ String renderTaskSummary({
   final p = progress;
   final planned = p.planned;
   final earlier = p.failedEver - p.failed;
-  final late = p.timedOutQuestions;
+  final late = p.unansweredQuestions;
   final steps = [
     if (planned != null)
       '${math.min(p.done, planned)} of $planned steps done'
@@ -650,7 +723,7 @@ String renderTaskSummary({
   if (state == TaskState.done || state == TaskState.failed || state == TaskState.stopped) {
     return '$head${steps.isEmpty ? '' : ': $steps'}.'
         '${budgetExceeded ? ' It ended early: the budget was used up.' : ''}'
-        '${late == 0 ? '' : ' $late question${late == 1 ? '' : 's'} to the person ran out of time without an answer.'}'
+        '${late == 0 ? '' : ' $late question${late == 1 ? '' : 's'} to the person got no answer.'}'
         '${undelivered == 0 ? '' : ' $undelivered message${undelivered == 1 ? '' : 's'} sent to it came too late and ${undelivered == 1 ? 'was' : 'were'} not delivered.'}';
   }
   final names = _listed(p.subagentNames, p.subagentNames.length);

@@ -78,15 +78,23 @@ export interface TaskDispatcherOptions {
 
 export interface TaskCallCounts {
   succeeded: number
-  /** Failures that stand; a rule, a mode or a time limit that refused is one too. */
+  /**
+   * Failures that stand; a rule, a mode or a time limit that refused is one too. Of a tool that may
+   * change something also those after which only a call with OTHER arguments succeeded (`retried`).
+   */
   failed: number
   /** No answer came (yet). Once the task is over: it may have taken effect all the same. */
   unanswered: number
   /**
-   * Failed "on the way": a later call of the same tool succeeded, or the failed step was planned
-   * again and that went well (`TaskAction.failure`). Whether that made up for it is not known.
+   * Failed "on the way": the same call, with the same arguments, succeeded on a later try. For a
+   * read-only tool any later success of it is enough.
    */
   recovered?: number
+  /**
+   * How many of `failed` were followed by a call of the same tool that succeeded with other
+   * arguments: perhaps a corrected try, perhaps another person or item. Never for read-only tools.
+   */
+  retried?: number
   /** Refused by the person. */
   refused?: number
 }
@@ -111,13 +119,20 @@ export interface TaskCallDigest {
 }
 
 /**
- * What still stands against a task that is over. `failed-steps`: steps that failed and were not
- * planned again with success; `failed-calls`: a call that may have changed something failed, and no
- * later one of the same tool succeeded; `unanswered-calls`: such a call never answered;
- * `failed-lookups`: every lookup failed. What the person refused is not trouble.
+ * What still stands against a task that is over. `failed`: its state is, the run came to nothing;
+ * `failed-steps`: steps that failed and were not planned again with success; `failed-calls`: a call
+ * that may have changed something failed, and the same call did not succeed later, whatever a new
+ * plan did; `unanswered-calls`: such a call never answered; `failed-lookups`: every lookup failed.
+ * What the person refused is not trouble.
  */
 export type TaskTrouble =
-  'failed-steps' | 'failed-calls' | 'failed-lookups' | 'unanswered-calls' | 'undelivered' | 'budget'
+  | 'failed'
+  | 'failed-steps'
+  | 'failed-calls'
+  | 'failed-lookups'
+  | 'unanswered-calls'
+  | 'undelivered'
+  | 'budget'
 
 /** A task as the model may read it: `title` and `summary` are quoted ("| "). */
 export interface TaskReport {
@@ -230,6 +245,7 @@ const STEERED_QUEUED = 'Accepted: the task has not started yet and reads it when
 const NOT_GOING = 'The task is over or stopping: it did not get the message.'
 const STOPPED = 'Stopped. What was already done is not undone.'
 const STOPPED_LATE = 'It ended by itself before the stop took effect.'
+const FAILED_FIRST = 'It failed before the stop took effect.'
 const STOPPING =
   'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.'
 const NOTHING_GOING = 'No task was running or waiting.'
@@ -295,15 +311,20 @@ const digestOf = (
       notRun += 1
       continue
     }
-    const how = ok === undefined ? 'unanswered' : ok ? 'succeeded' : (failure ?? 'failed')
+    // A question is no work; the board's summary says that it got no answer.
+    if (failure === 'no-answer') continue
+    const changing = tool === undefined || !readOnly.has(tool)
+    const retried = failure === 'retried' && changing
+    const kind = retried ? 'failed' : failure === 'retried' ? 'recovered' : (failure ?? 'failed')
+    const how = ok === undefined ? 'unanswered' : ok ? 'succeeded' : kind
     const count = (counts: TaskCallCounts): void => {
       counts[how] = (counts[how] ?? 0) + 1
+      if (retried) counts.retried = (counts.retried ?? 0) + 1
     }
     if (tool === undefined) {
       count(digest.other)
       continue
     }
-    const changing = !readOnly.has(tool)
     count(digest[changing ? 'changing' : 'reads'])
     const entry = byName.get(tool) ?? { name: tool, changing, ...none() }
     count(entry)
@@ -356,9 +377,14 @@ const wordsOf = (calls: TaskCallDigest, over: boolean): string => {
   const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
   const recovered = all('recovered')
   const refused = all('refused')
+  const retried = all('retried')
   return [
     line('Calls that may change something', changing, true),
     line('Other calls', other, false),
+    retried
+      ? `After ${retried} failed call${retried === 1 ? '' : 's'}${names('retried')} a later one with ` +
+        'other details worked, so it is not certain that what failed was made good.'
+      : '',
     reads.failed ? `${plural(reads.failed, 'lookup')} failed${names('failed', false)}.` : '',
     recovered ? `${plural(recovered, 'call')} failed on the way${names('recovered')}.` : '',
     refused ? `The person refused ${plural(refused, 'call')}${names('refused')}.` : '',
@@ -463,9 +489,12 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     // Only of a task that is over: one that goes may still put right what failed.
     const trouble: TaskTrouble[] = over
       ? [
+          ...(info.state === 'failed' ? (['failed'] as const) : []),
           ...(info.progress.failed ? (['failed-steps'] as const) : []),
           ...(changing.failed + other.failed ? (['failed-calls'] as const) : []),
-          ...(reads.failed && !reads.succeeded ? (['failed-lookups'] as const) : []),
+          ...(reads.failed && !reads.succeeded && !calls.uncounted
+            ? (['failed-lookups'] as const)
+            : []),
           ...(changing.unanswered + other.unanswered ? (['unanswered-calls'] as const) : []),
           ...(info.undelivered ? (['undelivered'] as const) : []),
           ...(info.budgetExceeded ? (['budget'] as const) : []),
@@ -648,7 +677,13 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       const { id } = taskOf(args.id)
       const [task] = await stopAndWait([id], signal)
       const message =
-        task.state === 'stopped' ? STOPPED : isOver(task.state) ? STOPPED_LATE : STOPPING
+        task.state === 'stopped'
+          ? STOPPED
+          : task.state === 'failed'
+            ? FAILED_FIRST
+            : isOver(task.state)
+              ? STOPPED_LATE
+              : STOPPING
       return { ok: true, note: TASK_DISPATCHER_NOTE, message, task }
     }
     // Those that began first: the others have done nothing.
@@ -659,19 +694,22 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const reports = await stopAndWait(ids, signal)
     const stopped = reports.filter((t) => t.state === 'stopped').length
     const goes = reports.filter((t) => !isOver(t.state)).length
-    const late = reports.length - stopped - goes
-    const message = !(goes + late)
-      ? STOPPED
-      : [
-          stopped ? `${stopped} stopped.` : '',
-          late ? `${late} ended by ${late === 1 ? 'itself' : 'themselves'} first.` : '',
-          goes
-            ? `${goes} told to stop, but not ended yet: more may still turn out to be done, check with task_status.`
-            : '',
-          'What was already done is not undone.',
-        ]
-          .filter(Boolean)
-          .join(' ')
+    const failed = reports.filter((t) => t.state === 'failed').length
+    const late = reports.length - stopped - goes - failed
+    const message =
+      stopped === reports.length
+        ? STOPPED
+        : [
+            stopped ? `${stopped} stopped.` : '',
+            failed ? `${failed} failed first.` : '',
+            late ? `${late} ended by ${late === 1 ? 'itself' : 'themselves'} first.` : '',
+            goes
+              ? `${goes} told to stop, but not ended yet: more may still turn out to be done, check with task_status.`
+              : '',
+            'What was already done is not undone.',
+          ]
+            .filter(Boolean)
+            .join(' ')
     return { ...listed(reports), message }
   }
 
