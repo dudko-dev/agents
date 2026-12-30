@@ -581,6 +581,13 @@ void main() {
     expect(s.saver.aheadOnScreen(a), isTrue);
     s.shown = view(a, const [], running: true);
     expect(s.saver.aheadOnScreen(a), isFalse);
+    // Deleted while still on screen: it is ahead of nothing.
+    s.shown = view(a, said);
+    await s.saver.forget(a);
+    expect(s.saver.aheadOnScreen(a), isFalse);
+    // Said something since: it is a chat again.
+    s.shown = view(a, [...said, user('a3', 'and again')]);
+    expect(s.saver.aheadOnScreen(a), isTrue);
     s.saver.stop();
   });
 

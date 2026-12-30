@@ -833,8 +833,11 @@ class ChatSaver implements HiddenChatFollower {
   /// The screen shows the chat [id] with what its history may not have yet: a run of it goes on,
   /// or what it holds has not landed. Read from the history now, it would go back.
   bool aheadOnScreen(String id) {
+    final history = _history;
     final view = screen();
-    if (_history == null || view.sessionId != id || view.messages.isEmpty) return false;
+    if (history == null || view.sessionId != id || view.messages.isEmpty) return false;
+    // (A deleted chat is not ahead: the history has nothing of it.)
+    if (_blocked((history, id), view.json['messages'])) return false;
     return view.isRunning || !_isSaved(id, view.json['messages']);
   }
 
