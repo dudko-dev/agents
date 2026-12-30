@@ -76,9 +76,10 @@ export interface UseChatHistoryReturn {
   /**
    * Open a saved conversation. Resolves `true` when it was opened, `false` when nothing was: no
    * chat of that id is saved here, or a newer request passed this one over. A history of your own
-   * may resolve nothing.
+   * may resolve nothing. `onMissing` is called when the store has no such chat (the list may
+   * still show one deleted elsewhere).
    */
-  select: (id: string) => Promise<boolean | void>
+  select: (id: string, how?: { onMissing?: () => void }) => Promise<boolean | void>
   /** Start an empty conversation. */
   newChat: () => void
   /**
@@ -425,7 +426,10 @@ export const useChatHistory = (
 
   const retrySave = useCallback(() => saver.retryAll(), [saver])
   const saveNow = useCallback(() => saver.saveNow(), [saver])
-  const select = useCallback((id: string) => saver.open(id), [saver])
+  const select = useCallback(
+    (id: string, how?: { onMissing?: () => void }) => saver.open(id, how),
+    [saver],
+  )
 
   const remove = useCallback(
     async (id: string) => {

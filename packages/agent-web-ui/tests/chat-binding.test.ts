@@ -355,6 +355,14 @@ test('a chat found is not told of before the history shows it (its next state)',
   assert.deepEqual(changes, [[undefined, 'new']])
 })
 
+test('a chat the store no longer has is "not on this device", though the list still shows it', async () => {
+  const binding = createChatBinding({ open: async () => 'missing', newChat: () => {} })
+  binding.update({ loading: false, currentId: FRESH, saved: (id) => id === A })
+  binding.request(A)
+  await tick()
+  assert.deepEqual(binding.getSnapshot(), { notHere: true, opening: false })
+})
+
 // `ChatSaver.open` resolves `false` also when a newer request passed it over (a chat of the list
 // opened, a new chat) - the chat asked for is here all the same.
 for (const lands of ['before', 'after'] as const) {

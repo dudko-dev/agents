@@ -1151,10 +1151,11 @@ export class ChatSaver {
 
   /**
    * Open a saved chat: as this window has it while it could not be saved, else as it is stored.
-   * `false` when nothing was opened: no chat of that id is saved, or a newer request (`open`,
-   * `leave`) passed this one over.
+   * `false` when nothing was opened: no chat of that id is saved (`onMissing` is called then -
+   * one deleted elsewhere may still be listed), or a newer request (`open`, `leave`) passed this
+   * one over.
    */
-  async open(id: string): Promise<boolean> {
+  async open(id: string, how: { onMissing?: () => void } = {}): Promise<boolean> {
     const { into } = this
     const asked = into.kept.now()
     const mine = ++this.opens
@@ -1199,12 +1200,18 @@ export class ChatSaver {
       await kept.waited(id, WAIT_MS)
       const reading = readChat(store, id)
       const record = await answerWithin(reading, WAIT_MS)
-      if (into !== this.into || passedOver() || !kept.stands(id, asked)) return false
+      if (into !== this.into || passedOver()) return false
+      // (Deleted since it was asked for.)
+      if (!kept.stands(id, asked)) {
+        how.onMissing?.()
+        return false
+      }
       if (record === UNANSWERED) {
         late = reading
         return false
       }
       if (record) this.show(record, record.mark)
+      else how.onMissing?.()
       return Boolean(record)
     })
     if (!late) return opened
@@ -1213,7 +1220,11 @@ export class ChatSaver {
     const record = await late
     return this.serially(async () => {
       if (into !== this.into || this.stopped || this.host.enabled?.() === false) return false
-      if (!record || passedOver() || !into.kept.stands(id, asked)) return false
+      if (passedOver()) return false
+      if (!record || !into.kept.stands(id, asked)) {
+        how.onMissing?.()
+        return false
+      }
       const screen = this.host.screen()
       if (screen.isRunning) return false
       if (screen.sessionId !== from.sessionId || screen.messages !== from.messages) return false

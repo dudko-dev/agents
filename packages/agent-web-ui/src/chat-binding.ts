@@ -83,9 +83,10 @@ export interface ChatBindingOptions {
   /**
    * Open a saved chat; resolves `false` when it did not open (nothing created). Not on this device
    * only when the saved chats do not have it either: `false` is also what a newer request that
-   * passed this one over leaves (`ChatSaver.open`).
+   * passed this one over leaves (`ChatSaver.open`). `'missing'`: the store has no such chat,
+   * whatever the list still says.
    */
-  open: (id: string) => Promise<boolean>
+  open: (id: string) => Promise<boolean | 'missing'>
   /** Start a new, empty conversation. */
   newChat: () => void
   /** The saved chat shown changed: its id, or `undefined` for a new chat not saved yet. */
@@ -211,14 +212,15 @@ export const createChatBinding = (options: ChatBindingOptions): ChatBinding => {
     void options
       .open(id)
       .catch(() => false)
-      .then((found) => {
+      .then((opened) => {
+        const found = opened === true
         if (pending === id) pending = undefined
         // Another chat was asked for meanwhile, or the binding is gone: that one decides.
         if (disposed || opening !== id) return
         opening = undefined
         // Saved here, and yet not opened: passed over by a newer request. The change that one
         // makes is what is told.
-        if (!found && view?.saved(id)) {
+        if (opened === false && view?.saved(id)) {
           set({ opening: false })
           if (view.currentId !== from) reconcile()
           return
