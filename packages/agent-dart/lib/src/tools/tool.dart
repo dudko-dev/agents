@@ -93,6 +93,10 @@ class AgentTool {
   /// by the agent's gate. A copy keeps it.
   ConsentEveryTime? consentEveryTime;
 
+  /// The tool asks the person for sites (`withSiteConsent`: a `SiteConsent`). A copy does NOT keep
+  /// it: a copy refuses an unlisted site as without `egress.ask`.
+  Object? siteConsent;
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,

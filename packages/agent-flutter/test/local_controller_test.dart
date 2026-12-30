@@ -4,6 +4,7 @@
 // question answered, Stop, steering, the undelivered follow-up and dispose.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -125,6 +126,83 @@ void main() {
     expect(s.totalUsage.totalTokens, greaterThan(0));
     expect(told, greaterThan(2));
     expect(model.lastAuthorization, 'Bearer sk-test', reason: 'its own key, for its provider');
+    c.dispose();
+  });
+
+  test('a site question: "Always" allows the host and records no consent for web_fetch', () async {
+    const urls = [
+      'https://example.com/one',
+      'https://example.com/two',
+      'https://other.example/three',
+    ];
+    model.use({
+      'rules': <Object?>[
+        for (var i = 0; i < urls.length; i++)
+          {
+            'when': {'stage': 'executor', 'toolResults': i},
+            'reply': {
+              'toolCalls': [
+                {
+                  'name': 'web_fetch',
+                  'args': {'url': urls[i]},
+                },
+              ],
+            },
+          },
+      ],
+      'fallback': {'text': 'Done.'},
+    });
+    final fetched = <String>[];
+    final allowed = <String>[];
+    final base = config(mode: ToolApprovalMode.askAll);
+    final c = await ready(
+      AgentConfig(
+        model: base.model,
+        credentials: credentials,
+        planning: false,
+        synthesize: false,
+        toolApproval: base.toolApproval,
+        egress: EgressPolicy(
+          allow: const ['docs.example.com'],
+          ask: true,
+          onAllowHost: allowed.add,
+          fetch: (request) async {
+            fetched.add('${request.url}');
+            return EgressResponse(
+              status: 200,
+              headers: const {'content-type': 'text/plain'},
+              url: '${request.url}',
+              body: Stream.value(utf8.encode('a page')),
+            );
+          },
+        ),
+      ),
+    );
+    final done = c.run('Read the pages.');
+    final asked = <String>{};
+    Future<ApprovalView> next() async {
+      ApprovalView? fresh() =>
+          c.value.pendingApprovals.where((a) => !asked.contains(a.id)).firstOrNull;
+      await _until(() => fresh() != null, 'the next question');
+      final a = fresh()!;
+      asked.add(a.id);
+      return a;
+    }
+
+    final first = await next();
+    expect(first.site?.host, 'example.com');
+    c.approve(first.id, remember: true);
+    // Under "ask always" the tool's own consent is still asked, for the very host just allowed.
+    final second = await next();
+    expect(second.name, 'web_fetch');
+    expect(second.site, isNull);
+    c.approve(second.id);
+    final third = await next();
+    expect(third.site?.host, 'other.example');
+    c.deny(third.id, 'the person declined');
+    await done;
+    expect(allowed, ['example.com']);
+    expect(fetched, ['https://example.com/one', 'https://example.com/two']);
     c.dispose();
   });
 

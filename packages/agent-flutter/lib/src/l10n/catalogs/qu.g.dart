@@ -363,6 +363,11 @@ const Map<String, Object> catalogQu = {
   'changeDone': 'Ruwasqaña',
   'changeSince': 'Chaymantapacha musuqmanta tikrasqa',
   'changeNextMessage': 'Qatiq willakuyniykimanta hap’in',
+  'siteLead': 'Yanapaqqa huk sitio webta ñawinchayta munan',
+  'siteOnce': 'Huk kutilla',
+  'siteAlways': 'Sapa kuti',
+  'siteNo': 'Mana',
+  'siteAlwaysNote': '“Sapa kuti” sitiota kamachinakunapi listaman yapan.',
   'hostSettingsTitle': 'Aplicacionpa kamachinankuna',
   'hostSettingsBuiltIn': 'Ukhunpi kaq',
   'hostSettingsLead':

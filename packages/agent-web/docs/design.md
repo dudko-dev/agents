@@ -806,6 +806,15 @@ write, because the URL itself is a way to leak data. CORS and Private Network
 Access are the backstop, and `egress.fetch` lets a host route the request through
 a gateway running the real safe fetch. See [security.md](./security.md).
 
+**`ask` is a question of the approval handler, not a new channel.** A host that already draws
+approval cards gets the site question the same way (`req.site`), with the same time limit, stop,
+wait clock and events, and a helper's question marked as any of its questions is. What differs from
+a tool's consent: no mode, rule or "always allow" answers it, and "remember" means the host, not the
+tool. The run's gate asks before the tool runs, not the tool itself, so that one card covers both
+when `web_fetch` also needs consent. The grant is checked again by the tool against the very address
+it is about to request, so a tool run outside the gate refuses as without `ask`. The "Always" list
+lives only in the agent's memory: the app has the settings it came from, and `onAllowHost` tells it.
+
 ## Search: an engine you bring, a request that cannot wander
 
 `web_fetch` needs an address; a model without search invents one. `search` adds `web_search`,

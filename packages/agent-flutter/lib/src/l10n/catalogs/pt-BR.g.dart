@@ -385,6 +385,11 @@ const Map<String, Object> catalogPtBR = {
   'changeDone': 'Feito',
   'changeSince': 'Alterada de novo desde então',
   'changeNextMessage': 'Vale a partir da sua próxima mensagem',
+  'siteLead': 'O assistente quer ler um site',
+  'siteOnce': 'Uma vez',
+  'siteAlways': 'Sempre',
+  'siteNo': 'Não',
+  'siteAlwaysNote': '“Sempre” adiciona o site à lista nas configurações.',
   'hostSettingsTitle': 'Configurações do app',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':

@@ -160,6 +160,7 @@ export const CHAT_OPTION_KEYS = [
   'showElicitation',
   'showQuestions',
   'showSkillPreview',
+  'showSiteNote',
   'showPageContext',
   'showThinking',
   'showOtherTabs',

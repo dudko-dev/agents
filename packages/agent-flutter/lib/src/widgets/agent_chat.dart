@@ -448,6 +448,7 @@ class AgentChat extends StatefulWidget {
     this.showContext,
     this.transcript = const TranscriptOptions(),
     this.allowRemember,
+    this.showSiteNote = true,
     this.narrowWidth = 760,
     this.columnMaxWidth,
     this.headerBuilder,
@@ -591,6 +592,11 @@ class AgentChat extends StatefulWidget {
 
   /// "Always allow" on consent cards (default: not for an agent on a server).
   final bool? allowRemember;
+
+  /// On a consent card for a site the assistant asks to read: the line that says "Always" adds it
+  /// to the list in settings (default true; `ToolApprovalPrompt.showSiteNote`). False unless your
+  /// `egress.onAllowHost` keeps the host.
+  final bool showSiteNote;
   final double narrowWidth;
 
   /// A readable column on a wide chat (the app's `52rem`, 832): the transcript and the composer
@@ -922,7 +928,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   PageContextCollector? _ownContext;
   final _sharing = ValueNotifier(true);
 
-  /// The approval cards as last drawn, kept while a change card folds away.
+  /// The approval cards as last drawn, kept while a change's or a site's card folds away.
   Widget? _leaving;
   final _approvalsKey = GlobalKey(debugLabel: 'chat-approvals');
 
@@ -966,13 +972,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     };
   }
 
-  /// [approvals], or - when the last of them was a change of the app, just answered - a picture of
-  /// that card folding away.
-  Widget? _approvalsSlot(BuildContext context, Widget? approvals, {required bool change}) {
+  /// [approvals], or - when the last of them was a change of the app or a site, just answered - a
+  /// picture of that card folding away.
+  Widget? _approvalsSlot(BuildContext context, Widget? approvals, {required bool folds}) {
     final Widget? shown;
     final bool leaving;
     if (approvals != null) {
-      _leaving = change && !stillMotion(context) ? approvals : null;
+      _leaving = folds && !stillMotion(context) ? approvals : null;
       shown = approvals;
       leaving = false;
     } else {
@@ -1885,6 +1891,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             final fallback = ToolApprovalPrompt(
               approvals: s.pendingApprovals,
               allowRemember: widget.allowRemember ?? !remote,
+              showSiteNote: widget.showSiteNote,
               onApprove: (id, {required remember}) => c.approve(id, remember: remember),
               onDeny: (id, reason) => c.deny(id, reason),
             );
@@ -1932,7 +1939,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final consent = _approvalsSlot(
       context,
       approvals,
-      change: s.pendingApprovals.any((a) => a.change != null),
+      folds: s.pendingApprovals.any((a) => a.change != null || a.site != null),
     );
     final waiting =
         (consent != null || questions != null || elicitations != null || appRequests != null)

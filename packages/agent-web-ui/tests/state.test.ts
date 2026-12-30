@@ -2085,3 +2085,41 @@ test('guard: run.start takes over the turn shown at submit - the same message id
     ['msg-0', 'msg-1', 'msg-2', 'msg-3'],
   )
 })
+
+test('a site question (`egress.ask`) keeps its host and address for the card, whole or not at all', () => {
+  const site = { host: 'example.com', url: 'https://example.com/pricing?q=1' }
+  const asked = (id: string, extra: object): AgentEvent =>
+    ({
+      type: 'tool.approval-requested',
+      id,
+      name: 'web_fetch',
+      input: { url: 'HTTPS://Example.com/pricing?q=1' },
+      readOnly: true,
+      ...extra,
+    }) as AgentEvent
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  s = event(s, asked('a1', { site }))
+  assert.deepEqual(s.approvals[0].site, site)
+  // A helper's question carries it too.
+  const helper = event(s, {
+    type: 'subagent.event',
+    id: 'h1',
+    name: 'helper',
+    event: asked('a2', { site, subagent: { id: 'h1', depth: 1 } }),
+  } as AgentEvent)
+  assert.deepEqual(helper.approvals[1].site, site)
+  // Half of one is none: the card falls back to the ordinary one.
+  for (const half of [{ host: 'example.com' }, { url: site.url }, null, 'example.com']) {
+    const other = event(s, asked('a3', { site: half }))
+    assert.equal(other.approvals[1].site, undefined, JSON.stringify(half))
+  }
+  // It stays once answered.
+  s = event(s, {
+    type: 'tool.approval-resolved',
+    id: 'a1',
+    name: 'web_fetch',
+    approved: true,
+    automatic: false,
+  })
+  assert.deepEqual(s.approvals[0].site, site)
+})
