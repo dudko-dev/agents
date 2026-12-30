@@ -13,6 +13,7 @@
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
+- **One focus ring, not two:** on a page with its own `:focus-visible` rule the search of a side panel and the message box had a second, square ring inside the rounded one
 - **A chat binding says a chat is not on this device only when it is not:** a chat asked for and passed over by a newer request was reported as `not-here`. One the store no longer has is said to be not here, also while the list still shows it (`ChatSaver.open`'s `onMissing`; `open` of `createChatBinding` may resolve `'missing'`)
 - A chat answered while another is shown is handed to its saver before the host is told that its run ended, so a chat deleted meanwhile in another tab leaves no memory behind
 - The placeholder of the search in the side panels ends with an ellipsis in a narrow panel instead of being cut

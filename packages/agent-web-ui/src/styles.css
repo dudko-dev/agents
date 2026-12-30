@@ -945,6 +945,7 @@
   outline: none;
 }
 .awr-composer__input:focus {
+  outline: none;
   border-color: var(--awr-accent);
 }
 .awr-composer__input:disabled {
@@ -1454,6 +1455,15 @@
 }
 .awr-composer2:focus-within {
   border-color: color-mix(in srgb, var(--awr-accent) 55%, var(--awr-border));
+}
+/* The box shows the focus of the text in it, never a ring inside the box - also on a page whose own
+   `:focus-visible` rule would draw one. */
+.awr-composer2__input:focus {
+  outline: none;
+}
+.awr-composer2:has(.awr-composer2__input:focus-visible) {
+  border-color: var(--awr-focus, var(--awr-accent));
+  box-shadow: 0 0 0 1px var(--awr-focus, var(--awr-accent));
 }
 .awr-composer2.is-dragging {
   border-style: dashed;
@@ -2521,6 +2531,11 @@
   font-size: 13px;
   appearance: none;
   text-overflow: ellipsis;
+}
+/* The field around it shows the focus. Said again for the focused input: a page's own
+   `:focus-visible` rule is as strong as the class alone and would draw a second ring inside. */
+.awr-find__input:focus {
+  outline: none;
 }
 .awr-find__input::placeholder {
   color: var(--awr-muted);
