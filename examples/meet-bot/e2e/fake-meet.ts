@@ -58,6 +58,7 @@ window.level = (hz) => {
 }
 window.fake = {
   admit: join,
+  admitMuted: () => { join(); window.fake.mute() },
   deny: () => show([['p', 'Someone in the call denied your request to join']]),
   mute: () => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Turn on microphone'); b.textContent = 'mic'; b.id = 'mic'; document.body.append(b) },
   unmute: () => document.getElementById('mic').remove(),
@@ -117,7 +118,7 @@ type FakeWindow = {
 }
 export const act = (
   page: Page,
-  what: 'admit' | 'deny' | 'remove' | 'say' | 'mute' | 'unmute' | 'away' | 'back',
+  what: 'admit' | 'admitMuted' | 'deny' | 'remove' | 'say' | 'mute' | 'unmute' | 'away' | 'back',
   text?: string,
 ) =>
   page.evaluate(

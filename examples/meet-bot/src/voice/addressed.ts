@@ -32,6 +32,7 @@ export const onlyWhenAddressed = (
 ): VoiceTransport => {
   const forBot = new Set<string>()
   let asked = false
+  let reconnecting = false
   return {
     ...transport,
     open(handlers: VoiceTransportHandlers, context) {
@@ -44,9 +45,14 @@ export const onlyWhenAddressed = (
           },
           onTranscript(id, text, more) {
             if (address.isForBot(id, text, now()) && ready()) forBot.add(id)
-            else if (more?.incomplete) asked = false
+            // Not after a noise: that has no words either, and takes no answer from who asked before.
+            else if (more?.incomplete && reconnecting) asked = false
             handlers.onTranscript(id, text, more)
             forBot.delete(id)
+          },
+          onReconnecting(on) {
+            reconnecting = on
+            handlers.onReconnecting(on)
           },
           onTurnStart(id) {
             handlers.onTurnStart(id)

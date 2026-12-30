@@ -28,8 +28,8 @@ version bumps, no CHANGELOG.
   joining), `audio.ts` (runs IN the page: remote tracks out, a made microphone in). Everything that
   depends on Meet's markup is in `state.ts` and `meet.ts`.
 - `src/voice/` - the call's sound for the transport, and `addressed.ts`: releases an utterance to the
-  model only when `address.ts` says it was for the bot, and stops what the model says unasked. A transport must release nothing before
-  `respond` (`agent-web-ui`'s `voice/transport.ts`).
+  model only when `address.ts` says it was for the bot, and stops what the model says unasked. A
+  transport must release nothing before `respond` (`agent-web-ui`'s `voice/transport.ts`).
 - `src/tasks.ts` - the agent of ONE call (the core's board and dispatcher). `onAutopilot`: the core runs in
   `ask-writes` and its questions are answered by announcing (`pause.ts`), or refused.
 - `src/call.ts` one call, `src/calls.ts` all of them and who may do what, `src/http.ts`, `src/ui.ts`.
@@ -40,10 +40,11 @@ Each has a `guard:` test and is mutation-checked; keep it so: the link (`meet-ur
 (`people.ts`), ownership and the limit (`calls.ts`), body size and strict fields (`http.ts`), addressing
 (`address.ts`, `voice/addressed.ts`, `mayAct` in `call.ts`), the pause (`pause.ts`: also refused while the
 voice reconnects, the page is not in the call or the bot is muted), the announcement (`actionWords`: nothing
-left out unsaid), saying again what was spoken over (`tell` in `call.ts`), nothing answered before the greeting was heard
-(`introduced`), leaving before the tools are closed, what only a person may
-approve (`tasks.ts`), the browser's environment without keys and its sandbox (`launchOptions` in `page/meet.ts`), texts as text (`ui.ts`), and
-two calls at once that share nothing (`e2e/server.test.ts`).
+left out unsaid), saying again what was spoken over or not heard (`tell`, `sayHeard` in `call.ts`),
+nothing answered before the greeting was heard (`introduced`), leaving before the tools are closed,
+what only a person may approve (`tasks.ts`), the browser's environment without keys and its sandbox
+(`launchOptions` in `page/meet.ts`), texts as text (`ui.ts`), and two calls at once that share nothing
+(`e2e/server.test.ts`).
 
 ## Tests
 

@@ -94,6 +94,7 @@ const setup = async (t: TestContext, change: object = {}, spokenOver = 0) => {
   )
   const voice = fakeVoice({ spokenOver })
   const log: string[] = []
+  let skew = 0
   const pages = new Map<string, Page>()
   const server = await startMeetServer({
     config,
@@ -102,6 +103,7 @@ const setup = async (t: TestContext, change: object = {}, spokenOver = 0) => {
     log: (line) => log.push(line),
     createTransport: voice.createTransport,
     pollMs: 50,
+    now: () => performance.now() + skew,
     page: (id) => ({
       sandbox: false,
       prepare: async (context) => {
@@ -145,10 +147,12 @@ const setup = async (t: TestContext, change: object = {}, spokenOver = 0) => {
       (v) => (v?.said.length ?? 0) > 0,
       'the greeting',
     )) as FakeTalk
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 200))
     return { id, page, talk }
   }
-  return { server, api, view, reaches, join, voice, log, pages, tokens }
+  /** The exchanges' clock goes on. */
+  const later = (ms: number) => void (skew += ms)
+  return { server, api, view, reaches, join, voice, log, pages, tokens, later }
 }
 
 const start = (tool: string) => ({ title: `Use ${tool}`, instructions: `use ${tool}` })
@@ -311,9 +315,57 @@ test('guard: until the call has heard that it is an AI and listens, it answers a
     (n) => n === 8,
     'the greeting, as often as it takes',
   )
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   await talk.hears('Nova, look for it')
   assert.equal(talk.released.length, 1)
+  assert.equal((await talk.calls('task_start', start('mail__look'))).ok, true)
+})
+
+test('guard: a bot that is muted has said nothing: neither what it is nor how a task went', async (t) => {
+  const { api, pages, reaches, view, voice } = await setup(t, {}, 1)
+  const { id } = (await api('anna', 'POST', '/calls', { link: LINKS.a })).body
+  await reaches('anna', id, 'waiting')
+  const page = pages.get(id)!
+  await act(page, 'admitMuted')
+  const talk = (await until(
+    () => voice.talks[0],
+    (v) => v !== undefined,
+    'the voice',
+  )) as FakeTalk
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
+  await settle()
+  await talk.hears('Nova, tag it')
+  assert.deepEqual([talk.said, talk.released], [[], []])
+  await act(page, 'unmute')
+  await until(
+    () => talk.said.length,
+    (n) => n === 2,
+    'the greeting',
+  )
+  await settle()
+  await talk.hears('Nova, tag it')
+  assert.equal(talk.released.length, 1)
+  await act(page, 'mute')
+  await talk.calls('task_start', start('mail__tag'))
+  await until(() => view('anna', id), over, 'the task')
+  await settle()
+  assert.equal(talk.said.length, 2)
+  await act(page, 'unmute')
+  await until(
+    () => talk.said[2],
+    (s) => s?.startsWith('Finished') ?? false,
+    'the outcome',
+  )
+})
+
+test('guard: a call of the model long after it was asked starts nothing', async (t) => {
+  const { join, view, later } = await setup(t)
+  const { id, talk } = await join('anna', LINKS.a)
+  await talk.hears('Nova, look for it')
+  later(31_000)
+  assert.equal((await talk.calls('task_start', start('mail__look'))).error, 'not-asked')
+  assert.deepEqual((await view('anna', id)).tasks, [])
+  await talk.hears('Nova, look for it')
   assert.equal((await talk.calls('task_start', start('mail__look'))).ok, true)
 })
 

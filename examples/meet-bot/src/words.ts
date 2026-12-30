@@ -99,8 +99,8 @@ const HIDDEN = /(?!\uFE0F)[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\
 /**
  * An action as it is announced: the tool, then every detail by its name - an address, code and all.
  * This is the only thing between a tricked model and the action, so nothing is left out unsaid: a
- * long value is begun, those beyond the twelfth are mentioned, an empty one is called empty, and the short ones - who, where, how
- * much - come first.
+ * long value is begun, those beyond the twelfth are mentioned, an empty one is called empty. The
+ * short ones - who, where, how much - come first.
  */
 export const actionWords = (tool: string, input: unknown, words: Words): string => {
   const read = (value: string): { text: string; long: boolean } => {

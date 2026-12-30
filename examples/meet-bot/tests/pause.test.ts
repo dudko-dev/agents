@@ -48,6 +48,15 @@ test('guard: any words but a go-ahead cancel it, in any language', async () => {
   }
 })
 
+test('guard: an objection that is noticed late still counts', async () => {
+  const { pause } = setup(true, { waitMs: 1, noticeMs: undefined })
+  const answer = pause.ask('x')
+  await tick(1200)
+  pause.began('1')
+  pause.heard('1', 'stop', false)
+  assert.equal(await answer, false)
+})
+
 test('guard: words that were lost cancel it', async () => {
   const { pause } = setup()
   const answer = pause.ask('x')

@@ -96,6 +96,8 @@ export interface CallSeams extends AgentSeams {
   createTransport?: (context: VoiceContext) => VoiceTransport
   page?: (callId: string) => Pick<MeetPageOptions, 'prepare' | 'headless' | 'sandbox'>
   pollMs?: number
+  /** Of the exchanges with the bot, in ms. */
+  now?: () => number
 }
 
 export interface CallOptions extends CallSeams {
@@ -208,7 +210,7 @@ export const startCall = (options: CallOptions): Call => {
   }
 
   const talk = async (page: MeetPage, sound: ReturnType<typeof createCallAudio>): Promise<void> => {
-    const now = (): number => performance.now()
+    const now = options.now ?? (() => performance.now())
     const address = createAddress({
       names: [name, ...(options.ownName ? config.alsoHeardAs : [])],
       exchangeMs: config.exchangeSeconds * 1000,
@@ -225,6 +227,17 @@ export const startCall = (options: CallOptions): Call => {
       note('bot', said.spoken)
       return said
     }
+    /** Whether the call hears the bot now: not while it is muted, or Meet reconnects. */
+    const present = async (): Promise<boolean> => {
+      const late = new Promise<false>((resolve) => setTimeout(resolve, 3000, false).unref())
+      return (await orEnd(Promise.race([page.heard(), late]).catch(() => false))) ?? false
+    }
+    /** Say it when the call can hear it: true when it was heard to its end. */
+    const sayHeard = async (text: string): Promise<boolean> => {
+      while (!reason && !(await present())) await pause(pollMs)
+      if (reason) return false
+      return ((await orEnd(say(text)))?.completed ?? false) && (await present())
+    }
     /**
      * Say what has to be known. Whoever speaks over the bot ends everything it was about to say, a
      * failure too: so it is said again, in the end in its shortest form.
@@ -233,16 +246,13 @@ export const startCall = (options: CallOptions): Call => {
     const tell = (text: string, short = text): Promise<unknown> =>
       (telling = telling.then(async () => {
         for (let left = TRIES; left > 0 && !reason; left -= 1) {
-          if ((await say(left > TRIES / 2 ? text : short)).completed) return
+          if (await sayHeard(left > TRIES / 2 ? text : short)) return
         }
       }))
     const waits = createPause({
       say,
       waitMs: config.pauseSeconds * 1000,
-      present: async () => {
-        const late = new Promise<false>((resolve) => setTimeout(resolve, 3000, false).unref())
-        return (await orEnd(Promise.race([page.heard(), late]).catch(() => false))) ?? false
-      },
+      present,
     })
     let away = false
     let reconnecting = false
@@ -362,8 +372,7 @@ export const startCall = (options: CallOptions): Call => {
     if (reason) return
     // For as long as it takes: some calls never fall quiet at once.
     for (let tries = 1; !reason && !introduced; tries += 1) {
-      const said = await orEnd(say(tries > 2 ? words.helloAgain : fill(words.hello, { name })))
-      introduced = said?.completed ?? false
+      introduced = await sayHeard(tries > 2 ? words.helloAgain : fill(words.hello, { name }))
       if (!introduced && tries > 2) await pause(Math.min(tries, 30) * pollMs)
     }
   }
@@ -395,9 +404,8 @@ export const startCall = (options: CallOptions): Call => {
     if (why !== 'finished') return undefined
     const { text, cut } = speakable(tasks?.board.outcome(task)?.result?.text ?? '', 600)
     const { changing, reads, other } = about.calls
-    // No trouble to the board, but not simply done either: what was cancelled or refused, and what
-    // failed before the same tool worked - perhaps for something else.
-    const less = changing.recovered || [changing, reads, other].some((calls) => calls.refused)
+    // No trouble to the board, but not simply done either: what was cancelled or refused.
+    const less = [changing, reads, other].some((calls) => calls.refused)
     const how = about.trouble || less || !text ? words.partly : words.done
     return [
       fill(how, { title, result: cut ? `${text} ${words.more}` : text }),

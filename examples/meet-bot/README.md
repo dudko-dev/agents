@@ -85,14 +85,14 @@ If nobody sees the request, look for a second list of requests in the people pan
 doubts there, shows it to the host only, and turns it down by default.
 
 In the call it says that it is an AI, that it listens, and that the sound goes to an AI provider. Until this
-was heard it answers nothing: if somebody speaks over it, it says it again. Then:
+was heard it answers nothing: if somebody speaks over it, or the bot is muted, it says it again. Then:
 
 - **It hears everybody and answers only when spoken to**: by its name, or within `exchangeSeconds` of its
   own words. Everything else is background. The server decides this on the transcript, not the model. A
   rare, clear name of two or three syllables works best. If your language's speech recognition writes
   it differently, add that spelling to `alsoHeardAs`.
 - **It works on tasks** in the background and says how each one went. If somebody speaks over that, it says
-  it again, up to four times. Anyone who speaks to it can start,
+  it again, up to four times. While it is muted it waits. Anyone who speaks to it can start,
   change or stop a task.
 - **It leaves** when it is told to on the page, after `silenceMinutes` without a word while no task
   runs, or after `maxMinutes`.
@@ -123,7 +123,7 @@ A rule names a tool as `server__tool`, or several with `*`.
 | Tool | What happens |
 | --- | --- |
 | Marked read-only by its server | Runs |
-| Any other | The bot says what it is about to do, with every detail (a long one is only begun), and waits `pauseSeconds` and a little more. Any words but a plain "yes" cancel it, and so does speaking over the announcement. So does anything that keeps the call from hearing the bot, as when a host mutes it |
+| Any other | The bot says what it is about to do, with every detail (a long one is only begun), and waits `pauseSeconds` and a little more. Any words but a plain "yes" cancel it, and so do speaking over the announcement and a loud noise. So does anything that keeps the call from hearing the bot, as when a host mutes it |
 | Rule `allow` | Runs at once, without a pause: for what can be undone |
 | Rule `deny` | Refused |
 | Rule `ask` | Refused too: nobody in a call can be asked |
