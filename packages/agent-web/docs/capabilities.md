@@ -3210,6 +3210,13 @@ createAgent({
 grants, and a worker subagent's call is made on your side; `workerConfig` cannot carry
 `siteHeaders`. A `policy.fetch` of yours receives the headers, since it makes the request, and
 must not follow redirects. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+**For a settings form.** `siteEntryProblem({ host, headers, write })` judges one entry without
+throwing and answers the first thing wrong with it (`{ field, problem? }`, never a value), or
+`undefined`. `headers` may also be the names alone, or be left out to judge the host alone.
+`siteHeaderNameProblem(name)` and `siteHeaderValueProblem(value)` judge one field as it is typed.
+They, `SITE_HEADERS_MAX` and `SITE_HEADER_MAX_CHARS` are also in
+`@dudko.dev/agent-web/site-headers`, which loads no `ai`, `zod` or agent.
+
 What this protects against, and what it does not, is in
 [security.md](security.md#egress-web_fetch).
 

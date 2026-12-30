@@ -26,6 +26,7 @@ const OPTIONAL_PEERS = [
 //   ./secrets → the vault and the credential stores without the agent (only `idb`): an entry of
 //              its own also puts secrets/store.ts in a chunk, so even the main entry's
 //              VaultCredentialStore no longer drags the whole of index.js into a host's bundle.
+//   ./site-headers → the rules of a site's own headers, for a settings form.
 // All model providers, WebLLM, and the MCP SDK are external optional peers —
 // consumers install only what they use; we import them dynamically at runtime.
 const ENTRIES = {
@@ -33,6 +34,8 @@ const ENTRIES = {
   mcp: 'src/mcp/index.ts',
   webmcp: 'src/webmcp/index.ts',
   secrets: 'src/secrets/index.ts',
+  // ./site-headers → the rules of `egress.siteHeaders` without the agent (no dependency at all).
+  'site-headers': 'src/site-headers.ts',
   // ./host-settings → the tools an agent sets up its own app with (`createHostSettings`): a host
   // that does not import it carries none of it.
   'host-settings': 'src/host-settings/index.ts',

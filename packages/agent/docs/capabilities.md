@@ -1769,6 +1769,8 @@ const agent = await createAgent({
 
 **Subagents.** A helper the model starts writes through the same gate and grants; `web_fetch` is not read-only here, so a helper gets it when the model names it in `tools`. A `web_fetch` you lend a subagent in its `tools` is judged by that subagent's `toolApproval`, and each of its writes is put to the calling run's too: its mode, rules, handler and "Always" (such a question cannot be parked; `{ park: true }` refuses the write). Access set up in a subagent's own `config.egress` is judged by that subagent's `toolApproval` alone. A worker's `config` cannot carry `siteHeaders`: lend it the tool, and the request is made on your side. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
 
+**For a settings form.** `siteEntryProblem({ host, headers, write })` judges one entry without throwing and answers the first thing wrong with it (`{ field, problem? }`, never a value), or `undefined`. `headers` may also be the names alone, or be left out to judge the host alone. `siteHeaderNameProblem(name)` and `siteHeaderValueProblem(value)` judge one field as it is typed; the caps are `SITE_HEADERS_MAX` and `SITE_HEADER_MAX_CHARS`.
+
 The model can do with the access whatever the site lets the key do, and a page it reads can tell it to: give the key the least rights that will do, leave `write` off where reading is enough, and keep writes asked (`ask-writes` or stricter). Masking stops an answer that echoes a value, not a site that means to disguise it: the server you give a key to has it. A copy of the key that another of your tools can read (a file, an environment variable) is that tool's to guard.
 
 ## Search: finding the page to fetch
