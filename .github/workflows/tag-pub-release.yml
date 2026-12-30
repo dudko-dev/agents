@@ -8,6 +8,7 @@ name: Tag a pub.dev release
 #   packages/agent-dart-quickjs       dudko_agent_quickjs-v<version>
 #   packages/agent-dart-sqlite        dudko_agent_sqlite-v<version>
 #   packages/agent-flutter-llamadart  dudko_agent_flutter_llamadart-v<version>
+#   packages/agent-flutter-tts        dudko_agent_flutter_tts-v<version>
 #   packages/agent-store-dart         dudko_agent_store-v<version>
 #   packages/agent-store-sqlite-dart  dudko_agent_store_sqlite-v<version>
 #   packages/agent-store-indexeddb-dart  dudko_agent_store_indexeddb-v<version>
@@ -15,7 +16,7 @@ name: Tag a pub.dev release
 # A push to main that changes a package's pubspec.yaml (a release pull request, merged) is looked
 # at: a version that has a changelog entry and no tag yet is tagged on that commit. A tag made
 # with the workflow token starts no workflow, so publish-pub.yml is started here, on the tag
-# (`workflow_dispatch`). The core and the storage ports (`dudko_agent_store`) depend on no other
+# (`workflow_dispatch`). The core, the storage ports (`dudko_agent_store`) and the plugin depend on no other
 # package here: their publishes start at once. The others wait for what they depend on when it is
 # being published in the same release - four on the core, the SQLite and IndexedDB stores on the
 # ports, the Flutter package on the core, the ports and the SQLite store - because each is checked against
@@ -34,6 +35,7 @@ on:
       - 'packages/agent-dart-quickjs/pubspec.yaml'
       - 'packages/agent-dart-sqlite/pubspec.yaml'
       - 'packages/agent-flutter-llamadart/pubspec.yaml'
+      - 'packages/agent-flutter-tts/pubspec.yaml'
       - 'packages/agent-store-dart/pubspec.yaml'
       - 'packages/agent-store-sqlite-dart/pubspec.yaml'
       - 'packages/agent-store-indexeddb-dart/pubspec.yaml'
@@ -151,6 +153,8 @@ jobs:
           start_or_wait dudko_agent packages/agent-dart
           tag_package dudko_agent_store packages/agent-store-dart
           start_or_wait dudko_agent_store packages/agent-store-dart
+          tag_package dudko_agent_flutter_tts packages/agent-flutter-tts
+          start_or_wait dudko_agent_flutter_tts packages/agent-flutter-tts
 
           # On the ports: the SQLite store and the IndexedDB store.
           tag_package dudko_agent_store_sqlite packages/agent-store-sqlite-dart
