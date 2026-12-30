@@ -284,7 +284,7 @@ test('guard: what was spoken over is said again, a failure too', async (t) => {
     'the greeting, again and in short',
   )
   assert.equal(talk.said[1], talk.said[0])
-  assert.equal(talk.said[2], 'I am Nova, an AI assistant, and I listen to this call.')
+  assert.equal(talk.said[2], 'I am an AI assistant, and I listen to this call.')
   await talk.hears('Nova, wire it')
   talk.spokenOver = 3
   await talk.calls('task_start', start('mail__wire'))
@@ -297,6 +297,24 @@ test('guard: what was spoken over is said again, a failure too', async (t) => {
   for (const text of talk.said.slice(3)) assert.match(text, /not everything worked/)
   assert.match(talk.said[6]!, /Use mail wire\. There is more, ask me for it\.$/)
   assert.equal(talk.spokenOver, 0)
+})
+
+test('guard: until the call has heard that it is an AI and listens, it answers and does nothing', async (t) => {
+  const { join, view } = await setup(t, {}, 7)
+  const { id, talk } = await join('anna', LINKS.a)
+  await talk.hears('Nova, look for it')
+  assert.deepEqual(talk.released, [])
+  assert.equal((await talk.calls('task_start', start('mail__look'))).error, 'not-asked')
+  assert.deepEqual((await view('anna', id)).tasks, [])
+  await until(
+    () => talk.said.length,
+    (n) => n === 8,
+    'the greeting, as often as it takes',
+  )
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  await talk.hears('Nova, look for it')
+  assert.equal(talk.released.length, 1)
+  assert.equal((await talk.calls('task_start', start('mail__look'))).ok, true)
 })
 
 test('guard: nothing is done while the call and the bot do not hear each other', async (t) => {
@@ -344,6 +362,7 @@ test('guard: nothing is done while the call and the bot do not hear each other',
     await off()
     await settle()
     await on()
+    await settle()
     await ended()
     assert.equal(called('send'), sent, String(off))
   }
@@ -397,6 +416,25 @@ test('guard: tools that do not answer do not keep the bot in the call', async (t
   assert.ok(pages.get(id)!.isClosed() && Date.now() - asked < 8000)
 })
 
+test('guard: tools that take long to close do not keep the bot in the call', async (t) => {
+  const stubborn = {
+    command: process.execPath,
+    args: [new URL('./stubborn-mcp.mjs', import.meta.url).pathname],
+  }
+  const { api, join, pages, reaches, log } = await setup(t, { mcpServers: { stubborn } })
+  assert.ok(log.some((line) => line.includes('stubborn__x')))
+  const { id } = await join('anna', LINKS.a)
+  const asked = Date.now()
+  await api('anna', 'POST', `/calls/${id}/leave`)
+  await until(
+    () => pages.get(id)!.isClosed(),
+    (closed) => closed,
+    'the page to close',
+  )
+  assert.ok(Date.now() - asked < 1500, `${Date.now() - asked} ms`)
+  await reaches('anna', id, 'ended')
+})
+
 test('a tool that reads, and one with a rule "allow", are not announced', async (t) => {
   const { join, view } = await setup(t)
   const { id, talk } = await join('anna', LINKS.a)
@@ -420,7 +458,7 @@ test('guard: a task nobody asked for is not started', async (t) => {
   await talk.hears('we should send it to Bob')
   assert.deepEqual(talk.released, [])
   assert.equal((await talk.calls('task_start', start('mail__send'))).error, 'not-asked')
-  assert.equal((await talk.calls('task_status')).ok, true)
+  assert.equal((await talk.calls('task_status')).error, 'not-asked')
   assert.deepEqual((await view('anna', id)).tasks, [])
 })
 

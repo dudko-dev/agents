@@ -13,7 +13,7 @@ import { onlyWhenAddressed } from '../src/voice/addressed.ts'
 // The real transport of Gemini Live, in Node, with a scripted server at the other end: that model
 // answers whatever it hears, so what was not said to the bot has to be thrown away here.
 
-const setup = async () => {
+const setup = async (ready = { now: true }) => {
   const clock = fakeClock()
   const live = fakeLive(clock)
   const events: VoiceSessionEvent[] = []
@@ -30,7 +30,7 @@ const setup = async () => {
         setTimer: clock.setTimer,
       }),
       createAddress({ names: ['Nova'], exchangeMs: 5000 }),
-      { now: clock.now, opens: () => true },
+      { now: clock.now, opens: () => true, ready: () => ready.now },
     ),
     now: clock.now,
     setTimer: clock.setTimer,
@@ -38,15 +38,16 @@ const setup = async () => {
   })
   await session.start()
   await live.hear(1000)
-  const socket = live.sockets[0]!
   let calls = 0
   return {
     clock,
     live,
+    socket: () => live.sockets.at(-1)!,
     session,
     events,
     /** Somebody speaks; the model answers and calls a function, as it does to everything. */
     async hears(text: string) {
+      const socket = live.sockets.at(-1)!
       socket.start(socket.audioMs)
       await live.hear(400)
       socket.end(text)
@@ -81,5 +82,49 @@ test('asked by its name it answers and acts, and the exchange goes on without th
   await t.live.hear(20_000)
   await t.hears('lunch, anyone?')
   assert.deepEqual([t.given(), t.started()], [2, 2])
+  t.session.dispose()
+})
+
+test('guard: before it has said what it is, nothing is answered', async () => {
+  const ready = { now: false }
+  const t = await setup(ready)
+  await t.hears('Nova, send it to Bob')
+  assert.deepEqual([t.given(), t.started()], [0, 0])
+  ready.now = true
+  await t.hears('Nova, send it to Bob')
+  assert.deepEqual([t.given(), t.started()], [1, 1])
+  t.session.dispose()
+})
+
+test('guard: an answer to words that were lost with the connection is not heard, its calls are not made', async () => {
+  const t = await setup()
+  await t.hears('Nova, send it to Bob')
+  const before = [t.given(), t.started()]
+  await t.live.hear(20_000)
+  const first = t.socket()
+  first.say({ sessionResumptionUpdate: { newHandle: 'h', resumable: true } })
+  first.start(first.audioMs)
+  await t.live.hear(400)
+  first.drop(1006)
+  await t.live.hear(3000)
+  const second = t.socket()
+  assert.notEqual(second, first)
+  second.call('lost', 'task_start', {})
+  second.speak('Sure.', 500)
+  second.done()
+  await t.live.hear(1500)
+  assert.deepEqual([t.given(), t.started()], before)
+  await t.hears('Nova, send it to Bob')
+  assert.deepEqual([t.given(), t.started()], [before[0]! + 1, before[1]! + 1], 'and it goes on')
+  t.session.dispose()
+})
+
+test('guard: an answer that comes before any words is not heard, its calls are not made', async () => {
+  const t = await setup()
+  t.socket().call('early', 'task_start', {})
+  t.socket().speak('Sure.', 500)
+  t.socket().done()
+  await t.live.hear(1500)
+  assert.deepEqual([t.given(), t.started()], [0, 0])
   t.session.dispose()
 })

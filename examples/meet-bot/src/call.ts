@@ -15,7 +15,7 @@ import type { PageState } from './page/state.ts'
 import { createPause } from './pause.ts'
 import { instructionsFor, liveParameters, type Sender } from './prompt.ts'
 import { openTasks, type AgentSeams, type CallTasks } from './tasks.ts'
-import { onlyWhenAddressed } from './voice/addressed.ts'
+import { NOT_ASKED, onlyWhenAddressed } from './voice/addressed.ts'
 import { createCallAudio } from './voice/audio.ts'
 import { actionWords, fill, speakable, wordsFor } from './words.ts'
 
@@ -172,9 +172,13 @@ export const startCall = (options: CallOptions): Call => {
 
   /** What the page shows; a page that does not answer is a dead one. */
   const look = async (page: MeetPage): Promise<PageState | undefined> => {
-    const late = new Promise<'late'>((resolve) => setTimeout(resolve, 15_000, 'late').unref())
-    const seen = await orEnd(Promise.race([page.state(), late]).catch(() => 'late' as const))
-    if (seen !== 'late') return seen
+    // Twice: a page that moves on while it is read fails once.
+    for (let left = 2; left > 0; left -= 1) {
+      const late = new Promise<'late'>((resolve) => setTimeout(resolve, 8000, 'late').unref())
+      const seen = await orEnd(Promise.race([page.state(), late]).catch(() => 'late' as const))
+      if (seen !== 'late') return seen
+      await pause(200)
+    }
     finish('crashed')
     return undefined
   }
@@ -209,8 +213,8 @@ export const startCall = (options: CallOptions): Call => {
       names: [name, ...(options.ownName ? config.alsoHeardAs : [])],
       exchangeMs: config.exchangeSeconds * 1000,
     })
-    // Its greeting is no question to anyone.
-    let greeting = true
+    // It answers and does nothing before the call has heard that it is an AI and listens.
+    let introduced = false
     const note = (who: TranscriptLine['who'], text: string): void => {
       if (!config.transcript || !text) return
       transcript.push({ at: Date.now(), who, text })
@@ -280,7 +284,11 @@ export const startCall = (options: CallOptions): Call => {
       functions,
       config,
     })
-    const gated = onlyWhenAddressed(transport, address, { now, opens: () => !greeting })
+    const gated = onlyWhenAddressed(transport, address, {
+      now,
+      opens: () => introduced,
+      ready: () => introduced,
+    })
     session = createVoiceSession({
       transport: {
         ...gated,
@@ -321,7 +329,7 @@ export const startCall = (options: CallOptions): Call => {
           // Looking is free; whatever starts, steers or stops was asked for just now, or not at all.
           const looks = fn === 'task_status' || fn === 'task_result'
           if (!tasks || (!looks && !address.mayAct(now()))) {
-            answer({ ok: false, error: 'not-asked', message: 'Nobody in the call asked for this.' })
+            answer(NOT_ASKED)
             return
           }
           const abort = new AbortController()
@@ -352,8 +360,12 @@ export const startCall = (options: CallOptions): Call => {
     })
     await orEnd(speech.start())
     if (reason) return
-    await orEnd(tell(fill(words.hello, { name }), fill(words.helloAgain, { name })))
-    greeting = false
+    // For as long as it takes: some calls never fall quiet at once.
+    for (let tries = 1; !reason && !introduced; tries += 1) {
+      const said = await orEnd(say(tries > 2 ? words.helloAgain : fill(words.hello, { name })))
+      introduced = said?.completed ?? false
+      if (!introduced && tries > 2) await pause(Math.min(tries, 30) * pollMs)
+    }
   }
 
   /** Until the page is no longer in the call. */
@@ -383,9 +395,10 @@ export const startCall = (options: CallOptions): Call => {
     if (why !== 'finished') return undefined
     const { text, cut } = speakable(tasks?.board.outcome(task)?.result?.text ?? '', 600)
     const { changing, reads, other } = about.calls
-    // The board does not count what was cancelled in the pause, or refused by a rule, as trouble.
-    const refused = [changing, reads, other].some((calls) => calls.refused)
-    const how = about.trouble || refused || !text ? words.partly : words.done
+    // No trouble to the board, but not simply done either: what was cancelled or refused, and what
+    // failed before the same tool worked - perhaps for something else.
+    const less = changing.recovered || [changing, reads, other].some((calls) => calls.refused)
+    const how = about.trouble || less || !text ? words.partly : words.done
     return [
       fill(how, { title, result: cut ? `${text} ${words.more}` : text }),
       fill(how, { title, result: words.more }),

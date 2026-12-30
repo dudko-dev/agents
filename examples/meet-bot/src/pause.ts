@@ -26,7 +26,7 @@ export interface PauseOptions {
   waitMs: number
   /** Whether the call hears the bot now: asked before and after it speaks, and before the action. */
   present: () => Promise<boolean>
-  /** Speech is noticed a moment after it begins. */
+  /** Speech is noticed half a second after it began, and may have waited a second to be heard. */
   noticeMs?: number
   /** The longest wait for the words of somebody who is speaking when the pause ends. */
   wordsMs?: number
@@ -36,7 +36,7 @@ export const createPause = ({
   say,
   waitMs,
   present,
-  noticeMs = 500,
+  noticeMs = 1500,
   wordsMs = 15_000,
 }: PauseOptions): Pause => {
   let closed = false

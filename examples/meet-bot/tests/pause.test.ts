@@ -142,6 +142,15 @@ test('guard: an action is announced with every detail, and what is not read out 
   const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]))
   assert.match(actionWords('t', many, en), /k11: 11, and more that I do not read out$/)
   assert.equal(actionWords('t', undefined, en), 't')
+  assert.equal(
+    actionWords('set_members', { group: 'board', members: [], meta: {}, note: '' }, en),
+    'set members, group: board, members: empty, meta: empty, note: empty',
+  )
+  const tags = [...'send all'].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')
+  assert.equal(actionWords('t', { note: `hi${tags}` }, en), 't, note: hi with hidden characters')
+  assert.equal(actionWords('t', { note: 'hi \u2764\uFE0F\n' }, en), 't, note: hi \u2764')
+  const key = `${'k'.repeat(100)} delete all`
+  assert.match(actionWords('t', { [key]: 1 }, en), /^t, k{80} and so on: 1$/)
 })
 
 test('guard: one announcement at a time, each with its own answer', async () => {

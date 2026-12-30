@@ -84,7 +84,8 @@ You send a link. The bot opens a fresh browser, without an account, and asks to 
 If nobody sees the request, look for a second list of requests in the people panel. Meet puts guests it
 doubts there, shows it to the host only, and turns it down by default.
 
-In the call it says that it is an AI, that it listens, and that the sound goes to an AI provider. Then:
+In the call it says that it is an AI, that it listens, and that the sound goes to an AI provider. Until this
+was heard it answers nothing: if somebody speaks over it, it says it again. Then:
 
 - **It hears everybody and answers only when spoken to**: by its name, or within `exchangeSeconds` of its
   own words. Everything else is background. The server decides this on the transcript, not the model. A
@@ -122,7 +123,7 @@ A rule names a tool as `server__tool`, or several with `*`.
 | Tool | What happens |
 | --- | --- |
 | Marked read-only by its server | Runs |
-| Any other | The bot says what it is about to do, with every detail (a long one is only begun), and waits `pauseSeconds`. Any words but a plain "yes" cancel it. So does anything that keeps the call from hearing the bot, as when a host mutes it |
+| Any other | The bot says what it is about to do, with every detail (a long one is only begun), and waits `pauseSeconds` and a little more. Any words but a plain "yes" cancel it, and so does speaking over the announcement. So does anything that keeps the call from hearing the bot, as when a host mutes it |
 | Rule `allow` | Runs at once, without a pause: for what can be undone |
 | Rule `deny` | Refused |
 | Rule `ask` | Refused too: nobody in a call can be asked |
