@@ -29,6 +29,8 @@ export interface MeetPageOptions {
   /** The call's sound: a block of one track (mono 16-bit PCM of `HEARD_RATE`). */
   onHeard: (track: number, pcm: Buffer) => void
   headless?: boolean
+  /** Chromium's own sandbox (default: on, unless `CHROMIUM_NO_SANDBOX=1`). */
+  sandbox?: boolean
   /** For tests: what to do with the context before it opens a page. */
   prepare?: (context: BrowserContext) => Promise<void>
 }
@@ -40,13 +42,32 @@ const ARGS = [
   '--disable-renderer-backgrounding',
 ]
 
+/** The browser runs somebody else's page: it is not given the server's keys. */
+export const browserEnv = (env: Record<string, string | undefined>): Record<string, string> => {
+  const known =
+    /^(PATH|HOME|USER|TMPDIR|TEMP|TMP|LANG|LC_\w+|TZ|DISPLAY|WAYLAND_DISPLAY|XDG_\w+|DBUS_\w+|FONTCONFIG_\w+|SystemRoot|LOCALAPPDATA|APPDATA|https?_proxy|no_proxy)$/i
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (e): e is [string, string] => known.test(e[0]) && e[1] !== undefined,
+    ),
+  )
+}
+
 export const openMeetPage = async (
   meeting: Meeting,
-  { label, onHeard, headless = true, prepare }: MeetPageOptions,
+  {
+    label,
+    onHeard,
+    headless = true,
+    sandbox = process.env.CHROMIUM_NO_SANDBOX !== '1',
+    prepare,
+  }: MeetPageOptions,
 ): Promise<MeetPage> => {
   const browser: Browser = await chromium.launch({
     headless,
     args: ARGS,
+    chromiumSandbox: sandbox,
+    env: browserEnv(process.env),
     // A Chromium of the system's (`CHROMIUM_PATH`), else the one Playwright installed.
     executablePath: process.env.CHROMIUM_PATH || undefined,
   })

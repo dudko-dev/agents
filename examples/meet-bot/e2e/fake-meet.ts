@@ -75,9 +75,16 @@ export interface FakeMeet {
   prepare: (context: BrowserContext) => Promise<void>
 }
 
-export const fakeMeet = ({ hz = 900, lobby = true } = {}): FakeMeet => ({
+export const fakeMeet = ({
+  hz = 900,
+  lobby = true,
+  /** By the meeting's code, over `hz`. */
+  tones = {} as Record<string, number>,
+} = {}): FakeMeet => ({
   prepare: async (context) => {
-    await context.addInitScript(`window.fakeTone = ${hz}`)
+    await context.addInitScript(
+      `window.fakeTone = ${JSON.stringify(tones)}[location.pathname.slice(1)] ?? ${hz}`,
+    )
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url())
       if (url.host !== 'meet.google.com') return route.abort()

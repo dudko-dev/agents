@@ -18,6 +18,7 @@ export interface ProbeOptions {
   callMs?: number
   log?: (line: string) => void
   prepare?: MeetPageOptions['prepare']
+  sandbox?: boolean
 }
 
 const NEXT: Partial<Record<PageState, string>> = {
@@ -31,7 +32,16 @@ const NEXT: Partial<Record<PageState, string>> = {
 
 export const probe = async (
   meeting: Meeting,
-  { name, headless, picture, minutes, callMs = 40_000, log = console.log, prepare }: ProbeOptions,
+  {
+    name,
+    headless,
+    picture,
+    minutes,
+    callMs = 40_000,
+    log = console.log,
+    prepare,
+    sandbox,
+  }: ProbeOptions,
 ): Promise<void> => {
   let loudest = -100
   const started = Date.now()
@@ -45,7 +55,8 @@ export const probe = async (
     onHeard: (_track, pcm) => {
       loudest = Math.max(loudest, loudness(pcm))
     },
-    ...(prepare ? { prepare } : {}),
+    ...(prepare && { prepare }),
+    ...(sandbox !== undefined && { sandbox }),
   })
   let last: PageState | undefined
   let asked = false

@@ -10,10 +10,19 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true,
-    "noUncheckedIndexedAccess": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "lib": [
+      "ES2024",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
     "ignoreDeprecations": "6.0"
   },
-  "include": ["src/**/*", "tests/**/*", "e2e/**/*"]
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "e2e/**/*"
+  ]
 }

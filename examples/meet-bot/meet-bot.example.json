@@ -1,0 +1,22 @@
+{
+  "name": "Nova",
+  "alsoHeardAs": ["Нова"],
+  "lang": "en-US",
+  "maxCalls": 2,
+  "transcript": false,
+  "people": [{ "id": "anna", "tokenSha256": "<from: pnpm token>" }],
+  "operators": [{ "id": "ops", "tokenSha256": "<from: pnpm token>" }],
+  "receivers": [{ "id": "mailbox", "tokenSha256": "<from: pnpm token>", "for": ["anna"] }],
+  "voice": { "provider": "gemini-live", "keyEnv": "GEMINI_API_KEY" },
+  "agent": { "provider": "google", "model": "gemini-2.5-flash", "keyEnv": "GEMINI_API_KEY" },
+  "mcpServers": {
+    "notes": {
+      "url": "https://notes.example/mcp",
+      "headers": { "authorization": "Bearer ${NOTES_TOKEN}" }
+    }
+  },
+  "toolApproval": {
+    "mode": "autopilot",
+    "rules": { "notes__delete_*": "deny", "notes__add_tag": "allow" }
+  }
+}

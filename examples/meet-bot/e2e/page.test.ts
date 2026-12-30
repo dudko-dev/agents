@@ -15,6 +15,7 @@ const meeting = meetingOf('https://meet.google.com/abc-defg-hij') as Meeting
 test('a guest asks under its name, waits, is admitted; sound goes both ways, and it leaves', async () => {
   let heard = Buffer.alloc(0)
   const meet = await openMeetPage(meeting, {
+    sandbox: false,
     label: 'Ada',
     onHeard: (_track, pcm) => {
       heard = Buffer.concat([heard, pcm]).subarray(-HEARD_RATE * 2)
@@ -58,6 +59,7 @@ test('a guest asks under its name, waits, is admitted; sound goes both ways, and
 
 test('turned down, and a page with no way to ask', async () => {
   const meet = await openMeetPage(meeting, {
+    sandbox: false,
     label: 'Ada',
     onHeard: () => {},
     prepare: fakeMeet().prepare,
@@ -71,6 +73,7 @@ test('turned down, and a page with no way to ask', async () => {
     await meet.close()
   }
   const shut = await openMeetPage(meeting, {
+    sandbox: false,
     label: 'Ada',
     onHeard: () => {},
     prepare: fakeMeet({ lobby: false }).prepare,
@@ -85,7 +88,12 @@ test('turned down, and a page with no way to ask', async () => {
 test('a browser that dies is told of once; one that is closed is not', async () => {
   let gone = 0
   const open = () =>
-    openMeetPage(meeting, { label: 'Ada', onHeard: () => {}, prepare: fakeMeet().prepare })
+    openMeetPage(meeting, {
+      sandbox: false,
+      label: 'Ada',
+      onHeard: () => {},
+      prepare: fakeMeet().prepare,
+    })
   const meet = await open()
   meet.onGone(() => (gone += 1))
   await meet.page.context().browser()?.close()
@@ -108,6 +116,7 @@ test('the probe tells each state, and whether it heard the call', async () => {
   await probe(meeting, {
     name: 'Probe',
     headless: true,
+    sandbox: false,
     picture: join(tmpdir(), `probe-${process.pid}.png`),
     minutes: 1,
     callMs: 5000,

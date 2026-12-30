@@ -6,17 +6,24 @@
   "description": "A self-hosted agent that joins a Google Meet call by its link, hears it and speaks in it. An example, never published.",
   "license": "MIT",
   "scripts": {
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/main.ts",
+    "token": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/token.ts",
     "probe": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/probe.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
     "test": "node --test --test-timeout=60000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\"",
+    "measure": "node --experimental-strip-types --disable-warning=ExperimentalWarning e2e/measure.ts",
     "test:e2e": "node --test --test-timeout=120000 --experimental-strip-types --disable-warning=ExperimentalWarning e2e/*.test.ts"
   },
   "dependencies": {
-    "playwright": "^1.66.1"
+    "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "playwright": "^1.66.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3"
