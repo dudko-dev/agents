@@ -6469,8 +6469,12 @@ button.awr-voicebar__mic {
     display: none;
   }
 }
-/* Very low (large text on a phone on its side): the buttons are their circles alone. */
+/* Very low (large text on a phone on its side): the buttons are their circles alone, and over a
+   request the state is as large as the text, on one line: the room is the card's. */
 @container awr-voicescreen (max-height: 17em) {
+  .awr-voicescreen.has-card .awr-voicescreen__state {
+    font-size: 1em;
+  }
   .awr-voicectl {
     gap: 0;
   }
