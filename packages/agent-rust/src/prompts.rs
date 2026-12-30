@@ -58,6 +58,8 @@ pub struct ExecutorPromptContext {
     pub active_skills: Option<String>,
     pub search_mode: bool,
     pub updates: Vec<String>,
+    /// `updates` went to every node at work and to the graph editor too: this is one of the nodes.
+    pub updates_shared: bool,
     /// The executor keeps a notebook of lessons (`save_skill`).
     pub learning: bool,
     /// With `learning`: `web_fetch` is mounted (the note says it can read documentation).
@@ -81,6 +83,8 @@ pub struct ReplannerPromptContext {
     pub prompted: bool,
     pub active_skills: Option<String>,
     pub updates: Vec<String>,
+    /// `updates` went to every node at work and to the graph editor too: this is one of the nodes.
+    pub updates_shared: bool,
     pub new_updates: usize,
     pub answered: bool,
     pub tiers: bool,
@@ -96,6 +100,8 @@ pub struct SynthesizerPromptContext {
     pub findings: Vec<String>,
     pub active_skills: Option<String>,
     pub updates: Vec<String>,
+    /// `updates` went to every node at work and to the graph editor too: this is one of the nodes.
+    pub updates_shared: bool,
     pub direct: bool,
     pub history: Vec<HistoryMessage>,
     pub effects: Option<String>,
@@ -196,7 +202,9 @@ fn quoted(text: &str) -> String {
     text.trim().replace('\n', "\n  ")
 }
 
-fn updates_block(updates: &[String], fresh: usize, advice: &str) -> String {
+/// `shared`: the messages went to every node at work and to the graph editor too, and this is one of
+/// the nodes (`SHARED_UPDATES_RULE`).
+fn updates_block(updates: &[String], fresh: usize, advice: &str, shared: bool) -> String {
     if updates.is_empty() {
         return String::new();
     }
@@ -217,6 +225,12 @@ fn updates_block(updates: &[String], fresh: usize, advice: &str) -> String {
             format!("{}. {}{mark}", i + 1, quoted(u))
         })
         .collect();
+    if shared {
+        return format!(
+            "THE USER WROTE TO THE PLANNER while the agent was working (oldest first):\n{}\n{PROMPTS__SHARED_UPDATES_RULE}",
+            lines.join("\n")
+        );
+    }
     let head = format!(
         "MESSAGES FROM THE USER, sent while the agent was working (oldest first; they speak for the user and win over the original goal where they conflict):\n{}",
         lines.join("\n")
@@ -229,8 +243,16 @@ fn updates_block(updates: &[String], fresh: usize, advice: &str) -> String {
 }
 
 /// The message a model gets in the MIDDLE of a step, after a round of tool calls.
-pub fn render_user_messages(texts: &[String]) -> String {
+/// `shared`: the model is a node of a graph, one of several that read it
+/// (`orchestrator.steer_nodes`).
+pub fn render_user_messages(texts: &[String], shared: bool) -> String {
     let lines: Vec<String> = texts.iter().map(|t| format!("- {}", quoted(t))).collect();
+    if shared {
+        return format!(
+            "THE USER WROTE TO THE PLANNER while you were working:\n{}\n{PROMPTS__SHARED_UPDATES_RULE} Now carry on with your own task - or finish it if the message makes the rest of it pointless.",
+            lines.join("\n")
+        );
+    }
     format!(
         "NEW MESSAGE FROM THE USER, sent while you were working:\n{}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.",
         lines.join("\n")
@@ -368,7 +390,7 @@ pub fn default_executor(ctx: &ExecutorPromptContext) -> PromptParts {
         } else {
             String::new()
         },
-        updates_block(&ctx.updates, 0, ""),
+        updates_block(&ctx.updates, 0, "", ctx.updates_shared),
         if ctx.done.is_empty() {
             String::new()
         } else {
@@ -401,6 +423,7 @@ pub fn default_replanner(ctx: &ReplannerPromptContext) -> PromptParts {
             &ctx.updates,
             ctx.new_updates,
             PROMPTS__REPLANNER_UPDATES_ADVICE,
+            ctx.updates_shared,
         ),
         if ctx.answered {
             PROMPTS__REPLANNER_ANSWER_ADVICE.to_string()
@@ -424,7 +447,12 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
         system.push_str(&format!("\n- {note}"));
     }
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
-    let updates = updates_block(&ctx.updates, 0, PROMPTS__SYNTHESIZER_UPDATES_ADVICE);
+    let updates = updates_block(
+        &ctx.updates,
+        0,
+        PROMPTS__SYNTHESIZER_UPDATES_ADVICE,
+        ctx.updates_shared,
+    );
     let effects = ctx.effects.clone().unwrap_or_default();
     let prompt = if ctx.direct {
         join(vec![

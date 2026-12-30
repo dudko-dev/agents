@@ -272,6 +272,17 @@ const Map<String, Object> catalogSk = {
       'Karta, na ktorej asistent na tomto chate pracoval, sa zatvorila skôr, než skončil.',
   'sessionBusyTab': 'Čaká sa, kým druhá karta dokončí tento chat…',
   'sessionBusyRun': 'Čaká sa, kým skončí druhá odpoveď v tomto chate…',
+  'tooManyChatsAnswering': {
+    'one': 'Asistent odpovedá v {count} chate. Počkajte, kým skončí, alebo ho zastavte.',
+    'few':
+        'Asistent odpovedá v {count} chatoch. Počkajte, kým v niektorom skončí, alebo niektorý zastavte.',
+    'many':
+        'Asistent odpovedá v {count} chatu. Počkajte, kým v niektorom skončí, alebo niektorý zastavte.',
+    'other':
+        'Asistent odpovedá v {count} chatoch. Počkajte, kým v niektorom skončí, alebo niektorý zastavte.',
+  },
+  'deviceModelBusy':
+      'Model v tomto zariadení odpovedá v inom chate. Počkajte, kým skončí, alebo ho zastavte.',
   'fromAnotherTab': 'z inej karty',
   'failed': 'zlyhalo',
   'toolUnfinished': 'nedokončené',

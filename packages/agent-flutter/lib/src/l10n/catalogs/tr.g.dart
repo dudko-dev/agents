@@ -246,6 +246,13 @@ const Map<String, Object> catalogTr = {
   'remoteGone': 'Asistanın bu sohbet üzerinde çalıştığı sekme, iş bitmeden kapandı.',
   'sessionBusyTab': 'Diğer sekmenin bu sohbeti bitirmesi bekleniyor…',
   'sessionBusyRun': 'Bu sohbetteki diğer yanıtın bitmesi bekleniyor…',
+  'tooManyChatsAnswering': {
+    'one': 'Asistan {count} sohbette yanıt veriyor. Bitmesini bekleyin ya da durdurun.',
+    'other':
+        'Asistan {count} sohbette yanıt veriyor. Birinin bitmesini bekleyin ya da birini durdurun.',
+  },
+  'deviceModelBusy':
+      'Bu cihazdaki model başka bir sohbette yanıt veriyor. Bitmesini bekleyin ya da durdurun.',
   'fromAnotherTab': 'başka bir sekmeden',
   'failed': 'başarısız',
   'toolUnfinished': 'tamamlanmadı',

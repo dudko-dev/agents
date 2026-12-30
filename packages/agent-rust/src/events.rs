@@ -118,6 +118,10 @@ pub enum AgentEvent {
         step: PlanStep,
         name: String,
         input: Value,
+        /// The id the tool is called with, the same in the call's result. `None` in the prompted
+        /// tool mode, where a call has none.
+        #[serde(default, rename = "callId", skip_serializing_if = "Option::is_none")]
+        call_id: Option<String>,
     },
     #[serde(rename = "step.tool-result")]
     StepToolResult {
@@ -125,6 +129,9 @@ pub enum AgentEvent {
         name: String,
         output: Value,
         ok: bool,
+        /// The same id as the call's.
+        #[serde(default, rename = "callId", skip_serializing_if = "Option::is_none")]
+        call_id: Option<String>,
     },
     #[serde(rename = "step.complete")]
     StepComplete { step: PlanStep, result: StepResult },

@@ -255,6 +255,13 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Yanapaq kay chatpi llamk’asqan pestañaqa manaraq tukuchkaptinmi wichqakurqan.',
   sessionBusyTab: 'Huk pestaña kay chatta tukunankama suyachkan…',
   sessionBusyRun: 'Kay chatpa huk kutichiynin tukunankama suyachkan…',
+  tooManyChatsAnswering: {
+    one: 'Yanapaqqa {count} chatpim kutichichkan. Tukunankama suyay utaq sayachiy.',
+    other:
+      'Yanapaqqa {count} chatkunapim kutichichkan. Hukninpa tukunanta suyay utaq hukninta sayachiy.',
+  },
+  deviceModelBusy:
+    'Kay aparatopi modeloqa huk chatpim kutichichkan. Tukunankama suyay utaq sayachiy.',
   fromAnotherTab: 'huk pestañamanta',
   failed: 'pantasqa',
   toolUnfinished: 'mana tukusqa',

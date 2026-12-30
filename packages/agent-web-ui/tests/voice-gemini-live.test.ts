@@ -629,6 +629,47 @@ test('some models’ transcripts have the marks around the text', async () => {
   assert.deepEqual(await said, { completed: true, spoken: 'Готово, Пётр!' })
 })
 
+/** The reader says `said` for `text` each time it is asked to read it. */
+const readAs = async (text: string, said: string) => {
+  const t = setup({}, yes)
+  await t.start()
+  const spoken = t.session.say(text)
+  for (let i = 0; i < 3; i++) {
+    await settled()
+    const reader = t.live.sockets.at(-1)!
+    if (reader.closed) break
+    reader.speak(said, 400)
+    reader.done()
+  }
+  await t.clock.advance(2000)
+  const { completed } = await spoken
+  const tries = t.live.sockets.length - 1
+  t.session.dispose()
+  return { completed, tries }
+}
+
+test('a transcript that differs in punctuation alone is the text, read once', async () => {
+  for (const [text, said] of [
+    ['Send it?', 'send it.'],
+    ['Отправить отчёт Ивану.', 'Отправить отчёт Ивану'],
+    ['Готово, Пётр, всё отправлено.', 'Готово Пётр всё, отправлено'],
+    ['Удалить 1.5 ГБ, да?', 'Удалить 1.5 ГБ: да.'],
+  ])
+    assert.deepEqual(await readAs(text, said), { completed: true, tries: 1 }, said)
+})
+
+test('guard: a number or a word read otherwise is not the text, whatever the punctuation', async () => {
+  for (const [text, said] of [
+    ['Удалить 1.5 ГБ?', 'Удалить 15 ГБ?'],
+    ['Встреча в 10:30.', 'Встреча в 1030.'],
+    ['Перевести 1,000?', 'Перевести 1.000?'],
+    ['Send the report to Ann.', 'Send the report.'],
+    ['Send the report.', 'Send the report now.'],
+    ['Send the report, Ann.', 'Send the report, Dan.'],
+  ])
+    assert.equal((await readAs(text, said)).completed, false, said)
+})
+
 test('a reader that stays silent is asked again, and given up', async () => {
   const t = setup({}, yes)
   await t.start()

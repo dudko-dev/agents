@@ -251,6 +251,13 @@ const Map<String, Object> catalogFi = {
       'Välilehti, jossa avustaja työskenteli tämän keskustelun parissa, suljettiin ennen kuin se valmistui.',
   'sessionBusyTab': 'Odotetaan, että toinen välilehti saa tämän keskustelun valmiiksi…',
   'sessionBusyRun': 'Odotetaan, että tämän keskustelun toinen vastaus valmistuu…',
+  'tooManyChatsAnswering': {
+    'one': 'Avustaja vastaa {count} keskustelussa. Odota, että se valmistuu, tai pysäytä se.',
+    'other':
+        'Avustaja vastaa {count} keskustelussa. Odota, että jokin niistä valmistuu, tai pysäytä yksi.',
+  },
+  'deviceModelBusy':
+      'Tämän laitteen malli vastaa toisessa keskustelussa. Odota, että se valmistuu, tai pysäytä se.',
   'fromAnotherTab': 'toisesta välilehdestä',
   'failed': 'epäonnistui',
   'toolUnfinished': 'jäi kesken',

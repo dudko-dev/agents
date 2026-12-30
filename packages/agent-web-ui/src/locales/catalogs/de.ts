@@ -254,6 +254,13 @@ export const catalog: AgentLabelCatalog = {
     'Der Tab, in dem der Assistent an diesem Chat gearbeitet hat, wurde geschlossen, bevor er fertig war.',
   sessionBusyTab: 'Wartet, bis der andere Tab diesen Chat beendet hat…',
   sessionBusyRun: 'Wartet, bis die andere Antwort in diesem Chat fertig ist…',
+  tooManyChatsAnswering: {
+    one: 'Der Assistent antwortet in {count} Chat. Warten Sie, bis die Antwort fertig ist, oder halten Sie sie an.',
+    other:
+      'Der Assistent antwortet in {count} Chats. Warten Sie, bis eine Antwort fertig ist, oder halten Sie eine an.',
+  },
+  deviceModelBusy:
+    'Das Modell auf diesem Gerät antwortet in einem anderen Chat. Warten Sie, bis die Antwort fertig ist, oder halten Sie sie an.',
   fromAnotherTab: 'aus einem anderen Tab',
   failed: 'fehlgeschlagen',
   toolUnfinished: 'nicht abgeschlossen',
