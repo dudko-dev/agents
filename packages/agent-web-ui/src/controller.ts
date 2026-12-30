@@ -1651,8 +1651,9 @@ export const createAgentController = (
   }
 
   const decide: AgentController['decide'] = async (question, how = {}) => {
+    // (A disposed controller has no agent.)
     const current = agent
-    if (disposed || typeof current?.decide !== 'function') return undefined
+    if (typeof current?.decide !== 'function') return undefined
     const land = pinned()
     return current.decide(question, {
       ...how,
