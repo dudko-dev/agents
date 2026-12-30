@@ -36,6 +36,8 @@ describe('the host seam (src/host/)', () => {
     assert.equal(host.settingsTab, undefined)
     assert.equal(host.ChatBar, undefined)
     assert.equal(host.chatLabels, undefined)
+    // The browser's cross-origin rule holds for the page: the extension alone says otherwise.
+    assert.equal(host.siteAccess, undefined)
     assert.ok(PROVIDER_ORDER.includes('webllm'))
   })
 
