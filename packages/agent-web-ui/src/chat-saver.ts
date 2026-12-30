@@ -157,6 +157,8 @@ interface ChatState {
   drafted?: { key: string; at: number }
   timer?: ReturnType<typeof setTimeout>
   answered?: boolean
+  /** Over once the host was told of the run's end (`settled`). */
+  telling?: Promise<void>
   /** The transcript last heard of, on screen or as it was left. */
   latest?: ChatMessage[]
   seen?: Pick<ChatView, 'isRunning' | 'remote' | 'messages' | 'totalUsage'>
@@ -871,8 +873,8 @@ export class ChatSaver {
     // Nothing shown, and nothing saved as it was answered that would have to be taken back.
     if (messages.length === 0 && !state.base?.drafts?.size) return
     const ask = this.ask(id, view)
-    void this.ordered(id, () => this.saveStep(ask))
-      .then(after)
+    state.telling = this.ordered(id, () => this.saveStep(ask))
+      .then(() => void Promise.resolve(after()).catch(() => {}))
       .catch(() => {})
   }
 
@@ -977,8 +979,12 @@ export class ChatSaver {
   /** Let a chat's state go once nothing asked for before still needs it. */
   private forgetState(id: string, state: ChatState): void {
     const shown = state.shown
+    // Of the end told of until now: one that ends later queues its save behind this.
+    const { telling } = state
     void this.serially(async () => {
       void this.kept.turn(id, async () => {
+        // The host looks at the chat as it is told (`mayBeGone`): told first, let go of then.
+        await telling
         if (this.chats.get(id) !== state || state.shown !== shown || state.followed) return
         if (this.host.screen().sessionId === id) return
         this.stopDraft(state)

@@ -1571,3 +1571,41 @@ for (const backgroundRuns of [true, false])
       ],
     )
   })
+
+test('a chat deleted elsewhere while answered unseen: the host, told of its end, can see it is gone', async (t) => {
+  const note = notes()
+  const c = await chatsOf(t, config(tagged().model, note))
+  const dbName = `lanes-gone-${process.pid}-${(dbs += 1)}`
+  const store = new ChatHistoryStore({ dbName })
+  /** What `settled` could tell of each chat as it was called. */
+  const gone = new Map<string, boolean>()
+  const saver: ChatSaver = new ChatSaver(store, {
+    screen: () => c.getSnapshot(),
+    load: (chat) => c.loadChat(chat),
+    settled: (id, ran) => {
+      gone.set(id, Boolean(saver.mayBeGone(id, ran)))
+    },
+  })
+  saver.start()
+  const unfollow = c.followHiddenChats(saver)
+  const off = c.subscribe(() => saver.update())
+  t.after(() => {
+    unfollow()
+    off()
+    saver.stop()
+  })
+  note.hold('a')
+  const runA = ask(c, 'a')
+  await until(() => note.written.includes('a'), 'a’s call')
+  open(c, 'b')
+  await breathe()
+  await saver.waited()
+  assert.ok(await store.get('a'), 'its draft')
+  // Another window deletes it.
+  await new ChatHistoryStore({ dbName }).delete('a')
+  note.release('a')
+  await runA
+  await until(() => gone.has('a'), 'the host is told')
+  assert.equal(gone.get('a'), true)
+  assert.equal(await store.get('a'), undefined, 'and it stays deleted')
+})
