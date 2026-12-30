@@ -705,7 +705,7 @@ test("actions: the calls in order, a subagent's too, answered or not; the newest
   answer('fs_write', true)
   assert.deepEqual(seen(), [
     { tool: 'fs_write', callId: 'c1' },
-    { tool: 'fs_write', callId: 'c2', ok: false },
+    { tool: 'fs_write', callId: 'c2', ok: false, failure: 'recovered' },
     { tool: 'jira', callId: 'c1', ok: true },
     { tool: 'fs_write', ok: true },
     { tool: 'fs_write', ok: true },
@@ -719,6 +719,39 @@ test("actions: the calls in order, a subagent's too, answered or not; the newest
   assert.equal(seen().length, 5)
   assert.equal(board.actions(id)[0].ok, undefined)
   assert.deepEqual(board.actions('nope'), [])
+})
+
+test('actions: beyond TASK_MAX_ACTIONS those that succeeded go first, those unanswered last', async () => {
+  const { board, id, run } = await start()
+  const call = (callId: string, ok?: boolean) => {
+    if (ok === undefined || !callId.startsWith('late'))
+      run.emit({ type: 'step.tool-call', step: {}, name: 'x', callId })
+    if (ok !== undefined)
+      run.emit({ type: 'step.tool-result', step: {}, name: 'x', output: 'x', ok, callId })
+  }
+  call('late1')
+  call('late2')
+  call('failed', false)
+  // A call of another tool, so that it does not count as another try.
+  run.emit({ type: 'step.tool-call', step: {}, name: 'y', callId: 'fine' })
+  run.emit({ type: 'step.tool-result', step: {}, name: 'y', output: '', ok: true, callId: 'fine' })
+  for (let i = 4; i < TASK_MAX_ACTIONS; i += 1) call(`c${i}`)
+  assert.equal(board.get(id)?.progress.dropped, undefined)
+  const first = () => board.actions(id)[0].callId
+  const dropped = () => board.get(id)?.progress.dropped
+  call('n1')
+  assert.deepEqual(dropped(), { succeeded: 1, failed: 0, unanswered: 0 })
+  call('n2')
+  assert.deepEqual([first(), dropped()], ['late1', { succeeded: 1, failed: 1, unanswered: 0 }])
+  call('n3')
+  call('n4')
+  assert.deepEqual(dropped(), { succeeded: 1, failed: 1, unanswered: 2 })
+  // An answer that comes after all is counted, once.
+  call('late1', true)
+  call('late1', true)
+  call('late2', false)
+  assert.deepEqual(dropped(), { succeeded: 2, failed: 2, unanswered: 0 })
+  assert.equal(board.actions(id).length, TASK_MAX_ACTIONS)
 })
 
 test('actions: at most TASK_MAX_ACTIONS, the oldest dropped', async () => {

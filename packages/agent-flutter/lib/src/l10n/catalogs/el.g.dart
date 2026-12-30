@@ -259,6 +259,8 @@ const Map<String, Object> catalogEl = {
   },
   'deviceModelBusy':
       'Το μοντέλο σε αυτή τη συσκευή απαντά σε άλλη συνομιλία. Περιμένετε να ολοκληρωθεί ή σταματήστε την.',
+  'chatNewAnswer': 'νέα απάντηση',
+  'deleteAnsweringChat': 'Αυτή η συνομιλία απαντάται ακόμη. Η διαγραφή της σταματά την απάντηση.',
   'fromAnotherTab': 'από άλλη καρτέλα',
   'failed': 'απέτυχε',
   'toolUnfinished': 'δεν ολοκληρώθηκε',
@@ -359,6 +361,11 @@ const Map<String, Object> catalogEl = {
   'changeDone': 'Έγινε',
   'changeSince': 'Άλλαξε ξανά από τότε',
   'changeNextMessage': 'Ισχύει από το επόμενο μήνυμά σας',
+  'siteLead': 'Ο βοηθός θέλει να διαβάσει έναν ιστότοπο',
+  'siteOnce': 'Μία φορά',
+  'siteAlways': 'Πάντα',
+  'siteNo': 'Όχι',
+  'siteAlwaysNote': 'Το «Πάντα» προσθέτει τον ιστότοπο στη λίστα στις ρυθμίσεις.',
   'hostSettingsTitle': 'Ρυθμίσεις εφαρμογής',
   'hostSettingsBuiltIn': 'Ενσωματωμένο',
   'hostSettingsLead':

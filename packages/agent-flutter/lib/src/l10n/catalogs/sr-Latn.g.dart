@@ -269,6 +269,8 @@ const Map<String, Object> catalogSrLatn = {
   },
   'deviceModelBusy':
       'Model na ovom uređaju odgovara u drugom razgovoru. Sačekajte da završi ili ga zaustavite.',
+  'chatNewAnswer': 'novi odgovor',
+  'deleteAnsweringChat': 'U ovom razgovoru odgovor još traje. Brisanje zaustavlja odgovor.',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspelo',
   'toolUnfinished': 'nije završeno',
@@ -369,6 +371,11 @@ const Map<String, Object> catalogSrLatn = {
   'changeDone': 'Gotovo',
   'changeSince': 'Od tada ponovo promenjeno',
   'changeNextMessage': 'Važi od vaše sledeće poruke',
+  'siteLead': 'Asistent želi da pročita sajt',
+  'siteOnce': 'Jednom',
+  'siteAlways': 'Uvek',
+  'siteNo': 'Ne',
+  'siteAlwaysNote': '„Uvek“ dodaje sajt na spisak u podešavanjima.',
   'hostSettingsTitle': 'Podešavanja aplikacije',
   'hostSettingsBuiltIn': 'Ugrađeno',
   'hostSettingsLead':

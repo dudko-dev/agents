@@ -248,6 +248,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Modellen på denne enhed svarer i en anden chat. Vent, til den er færdig, eller stop den.',
+  chatNewAnswer: 'nyt svar',
+  deleteAnsweringChat: 'Der svares stadig i denne chat. Hvis du sletter den, stopper svaret.',
   fromAnotherTab: 'fra en anden fane',
   failed: 'mislykkedes',
   toolUnfinished: 'ikke afsluttet',
@@ -335,6 +337,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Udført',
   changeSince: 'Ændret igen siden',
   changeNextMessage: 'Gælder fra din næste besked',
+  siteLead: 'Assistenten vil læse et websted',
+  siteOnce: 'Én gang',
+  siteAlways: 'Altid',
+  siteNo: 'Nej',
+  siteAlwaysNote: '“Altid” føjer webstedet til listen i indstillingerne.',
   hostSettingsTitle: 'Appindstillinger',
   hostSettingsBuiltIn: 'Indbygget',
   hostSettingsLead:

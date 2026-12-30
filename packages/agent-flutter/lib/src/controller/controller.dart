@@ -14,6 +14,7 @@ import '../page_context/page_env.dart';
 import '../state/json.dart';
 import '../state/reducer.dart';
 import '../state/types.dart';
+import 'hidden_chats.dart';
 import 'thinking.dart';
 
 /// An error as the person reads it (`errMessage`): its message, without Dart's prefixes.
@@ -67,6 +68,41 @@ class QuestionDeclined extends QuestionAnswer {
   Json toJson() => {'declined': true};
 }
 
+/// A chat goes on answering after another one is opened: its run is not stopped, and what it
+/// shows is there when the person comes back.
+class BackgroundRuns {
+  const BackgroundRuns({this.maxRuns = 3});
+
+  /// How many chats answer at once, one that waits for the person included (at least 1). With a
+  /// model on this device in any stage, one of them runs it.
+  final int maxRuns;
+}
+
+/// What is refused because of the chats that answer meanwhile ([AgentController.runRefusal]).
+enum RefusedWork { run, compact, sampling }
+
+/// Why a chat cannot be answered now.
+sealed class RunRefusal {
+  const RunRefusal();
+}
+
+/// [BackgroundRuns.maxRuns] chats are answering.
+final class TooManyChatsRefusal extends RunRefusal {
+  const TooManyChatsRefusal(this.limit);
+  final int limit;
+}
+
+/// Another chat is answering with the model on this device.
+final class DeviceBusyRefusal extends RunRefusal {
+  const DeviceBusyRefusal();
+}
+
+/// Something sent to this chat before is still on its way, and no run of it can be steered: a
+/// follow-up held at a host's gate, say.
+final class MessagePendingRefusal extends RunRefusal {
+  const MessagePendingRefusal();
+}
+
 /// Everything a view renders at one moment: the state (`AgentUiState`) and what the controller
 /// adds - `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`,
 /// `thinking`, `thinkingLevels`, `sessionId`, `restoring`. Immutable: a new snapshot on every change. [json] is exactly the web
@@ -97,6 +133,13 @@ class AgentSnapshot extends AgentUiState {
 
   /// A conversation is being read back from a server: show a placeholder, not the empty state.
   bool get restoring => json['restoring'] == true;
+
+  /// The chats that are not shown and have something to say, by session id ([ChatActivity]):
+  /// empty without [BackgroundRuns].
+  Map<String, ChatActivity> get chats => {
+    for (final MapEntry(key: id, value: mark) in (obj(json, 'chats') ?? const {}).entries)
+      id: ChatActivity.values.byName('$mark'),
+  };
 
   /// The snapshot without the raw event log - what the client traces record.
   Json toJson() => without(json, const ['events']);
@@ -213,9 +256,13 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// The snapshot is stale: tell the listeners.
   @protected
   void changed() {
-    _snapshot = null;
+    invalidate();
     if (!_disposed && !holdView) notifyListeners();
   }
+
+  /// The snapshot is stale: the next read of [value] makes it anew. Nobody is told.
+  @protected
+  void invalidate() => _snapshot = null;
 
   /// While true, changes are folded but nobody is told (a session read back).
   @protected
@@ -262,6 +309,36 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
 
   /// Stop the run.
   void stop();
+
+  /// Stop every run, those of chats that are not shown included.
+  void stopAll() => stop();
+
+  /// Whether chats go on answering after another one is opened. Null: leaving a chat stops its
+  /// run.
+  BackgroundRuns? get backgroundRuns => null;
+
+  /// Why [run] - or a compaction, an MCP App's request for the model ([of]) - would be refused
+  /// now because of the chats answering meanwhile; null: it would not. A view asks before it
+  /// takes the message out of its box.
+  RunRefusal? runRefusal([RefusedWork of = RefusedWork.run]) => null;
+
+  /// Hear of the chats that answer while another one is shown, to save them: told of those there
+  /// are now at once. Returns what ends it.
+  void Function() followHiddenChats(HiddenChatFollower follower) => () {};
+
+  /// Tell the followers now what still waits for its time: before the app may be put away.
+  void flushHiddenChats() {}
+
+  /// Whether a server's request to the person ([id]: an elicitation's) is of the chat shown: one
+  /// asked by a chat that is not waits until that chat is shown.
+  bool asksShownChat(String id) => true;
+
+  /// Stop the run of the chat [sessionId] for good - nothing is sent after it - and wait until it
+  /// is over: what a delete does first.
+  Future<void> stopSession(String sessionId) async {}
+
+  /// The chat [sessionId] is deleted: what is kept of it goes, and the agent's memory of it.
+  Future<void> forgetSession(String sessionId) async {}
 
   /// Stop ONE running subagent of the run (`RunControl.stopSubagent`): its delegation fails with
   /// a message the model can route around, and the run goes on. False when no subagent with

@@ -253,6 +253,8 @@ const Map<String, Object> catalogTr = {
   },
   'deviceModelBusy':
       'Bu cihazdaki model başka bir sohbette yanıt veriyor. Bitmesini bekleyin ya da durdurun.',
+  'chatNewAnswer': 'yeni yanıt',
+  'deleteAnsweringChat': 'Bu sohbet hâlâ yanıtlanıyor. Silerseniz yanıt durur.',
   'fromAnotherTab': 'başka bir sekmeden',
   'failed': 'başarısız',
   'toolUnfinished': 'tamamlanmadı',
@@ -346,6 +348,11 @@ const Map<String, Object> catalogTr = {
   'changeDone': 'Tamamlandı',
   'changeSince': 'O zamandan beri yeniden değiştirildi',
   'changeNextMessage': 'Sonraki mesajınızdan itibaren geçerli',
+  'siteLead': 'Asistan bir siteyi okumak istiyor',
+  'siteOnce': 'Bir kez',
+  'siteAlways': 'Her zaman',
+  'siteNo': 'Hayır',
+  'siteAlwaysNote': '“Her zaman” siteyi ayarlardaki listeye ekler.',
   'hostSettingsTitle': 'Uygulama ayarları',
   'hostSettingsBuiltIn': 'Yerleşik',
   'hostSettingsLead':

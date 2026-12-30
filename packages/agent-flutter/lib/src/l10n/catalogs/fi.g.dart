@@ -258,6 +258,8 @@ const Map<String, Object> catalogFi = {
   },
   'deviceModelBusy':
       'Tämän laitteen malli vastaa toisessa keskustelussa. Odota, että se valmistuu, tai pysäytä se.',
+  'chatNewAnswer': 'uusi vastaus',
+  'deleteAnsweringChat': 'Tähän keskusteluun vastataan vielä. Poistaminen pysäyttää vastauksen.',
   'fromAnotherTab': 'toisesta välilehdestä',
   'failed': 'epäonnistui',
   'toolUnfinished': 'jäi kesken',
@@ -350,6 +352,11 @@ const Map<String, Object> catalogFi = {
   'changeDone': 'Valmis',
   'changeSince': 'Muutettu sen jälkeen uudelleen',
   'changeNextMessage': 'Voimassa seuraavasta viestistäsi alkaen',
+  'siteLead': 'Avustaja haluaa lukea verkkosivuston',
+  'siteOnce': 'Kerran',
+  'siteAlways': 'Aina',
+  'siteNo': 'Ei',
+  'siteAlwaysNote': '”Aina” lisää sivuston asetusten luetteloon.',
   'hostSettingsTitle': 'Sovelluksen asetukset',
   'hostSettingsBuiltIn': 'Sisäänrakennettu',
   'hostSettingsLead':

@@ -300,6 +300,16 @@ export interface AgentLabels {
   changeSince: string
   changeNextMessage: string
 
+  // ── a site the assistant asks to read (`ApprovalView.site`) ───────────────
+  siteLead: string
+  /** This one request. */
+  siteOnce: string
+  /** This site from now on. */
+  siteAlways: string
+  siteNo: string
+  /** What `siteAlways` does. */
+  siteAlwaysNote: string
+
   // ── the built-in "App settings" card beside a list of servers ──────────────
   hostSettingsTitle: string
   hostSettingsBuiltIn: string
@@ -387,6 +397,10 @@ export interface AgentLabels {
   tooManyChatsAnswering: (limit: number) => string
   /** Refused: another chat is being answered by the model on this device (`device-busy`). */
   deviceModelBusy: string
+  /** The mark, in a list of chats, of an answer not looked at yet. */
+  chatNewAnswer: string
+  /** Asked before a chat that is still being answered is deleted. */
+  deleteAnsweringChat: string
 
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
@@ -1007,6 +1021,11 @@ export const defaultLabels: AgentLabels = {
   changeDone: 'Done',
   changeSince: 'Changed again since',
   changeNextMessage: 'Applies from your next message',
+  siteLead: 'The assistant wants to read a site',
+  siteOnce: 'Once',
+  siteAlways: 'Always',
+  siteNo: 'No',
+  siteAlwaysNote: '“Always” adds the site to the list in settings.',
   hostSettingsTitle: 'App settings',
   hostSettingsBuiltIn: 'Built in',
   hostSettingsLead:
@@ -1229,6 +1248,8 @@ export const defaultLabels: AgentLabels = {
       : `${n} chats are answering. Wait for one to finish, or stop one.`,
   deviceModelBusy:
     'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
+  chatNewAnswer: 'new answer',
+  deleteAnsweringChat: 'This chat is still being answered. Deleting it stops the answer.',
 
   failed: 'failed',
   toolUnfinished: 'not finished',

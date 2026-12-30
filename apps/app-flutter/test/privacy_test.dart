@@ -348,7 +348,7 @@ void main() {
           expect(app.settings.runJs, isFalse);
           expect(h.config.sandbox, isNull, reason: 'no sandbox at all');
           expect(h.config.excludedTools, contains(runJsTool));
-          await openSettings(tester, 'app');
+          await openSettings(tester, 'tools');
           await tap(tester, find.byKey(const ValueKey('runjs-switch')));
           expect(app.settings.runJs, isTrue);
           expect(h.config.sandbox, isNotNull);

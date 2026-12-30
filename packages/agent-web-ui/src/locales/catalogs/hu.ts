@@ -253,6 +253,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Az eszközön futó modell egy másik csevegésben válaszol. Várja meg, amíg végez, vagy állítsa le.',
+  chatNewAnswer: 'új válasz',
+  deleteAnsweringChat: 'Ebben a csevegésben még készül a válasz. A törlés leállítja a választ.',
   fromAnotherTab: 'egy másik lapról',
   failed: 'sikertelen',
   toolUnfinished: 'befejezetlen',
@@ -347,6 +349,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Kész',
   changeSince: 'Azóta újra módosult',
   changeNextMessage: 'A következő üzenetétől érvényes',
+  siteLead: 'Az asszisztens el szeretne olvasni egy webhelyet',
+  siteOnce: 'Egyszer',
+  siteAlways: 'Mindig',
+  siteNo: 'Nem',
+  siteAlwaysNote: 'A „Mindig” hozzáadja a webhelyet a beállításokban lévő listához.',
   hostSettingsTitle: 'Alkalmazásbeállítások',
   hostSettingsBuiltIn: 'Beépített',
   hostSettingsLead:

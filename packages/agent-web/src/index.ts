@@ -41,6 +41,19 @@ export type {
   TaskState,
   TaskToolName,
 } from './agent/task-progress.js'
+export { createTaskDispatcher } from './agent/task-dispatcher.js'
+export type {
+  TaskCallCounts,
+  TaskCallDigest,
+  TaskDispatcher,
+  TaskDispatcherError,
+  TaskDispatcherEvent,
+  TaskDispatcherOptions,
+  TaskDispatcherResult,
+  TaskDispatcherTool,
+  TaskReport,
+  TaskTrouble,
+} from './agent/task-dispatcher.js'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,
@@ -426,6 +439,7 @@ export type {
   IResolvedEgressPolicy,
   IWebFetchOptions,
 } from './tools/egress.js'
+export type { EgressSite } from './tools/site-consent.js'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the guarded fetch).
 export {
   askDecisionModel,
@@ -745,7 +759,13 @@ export type {
 } from './sync/session.js'
 
 // ── Prompts ──────────────────────────────────────────────────────────────────
-export { defaultPrompts, NO_ATTACHMENT_NOTE, withSystem } from './prompts.js'
+export {
+  defaultPrompts,
+  NO_ATTACHMENT_NOTE,
+  TASK_DISPATCHER_NOTE,
+  TASK_DISPATCHER_PROMPT,
+  withSystem,
+} from './prompts.js'
 export type {
   Prompts,
   PromptParts,

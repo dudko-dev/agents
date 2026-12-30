@@ -121,6 +121,11 @@ export const ES_LABELS: AgentLabels = {
   changeDone: 'Hecho',
   changeSince: 'Se ha vuelto a cambiar desde entonces',
   changeNextMessage: 'Se aplica desde tu próximo mensaje',
+  siteLead: 'El asistente quiere leer un sitio web',
+  siteOnce: 'Una vez',
+  siteAlways: 'Siempre',
+  siteNo: 'No',
+  siteAlwaysNote: '«Siempre» añade el sitio a la lista en los ajustes.',
   hostSettingsTitle: 'Ajustes de la aplicación',
   hostSettingsBuiltIn: 'Integrado',
   hostSettingsLead:
@@ -375,6 +380,9 @@ export const ES_LABELS: AgentLabels = {
     ),
   deviceModelBusy:
     'Otra conversación está respondiendo con el modelo de este dispositivo. Espere a que termine o deténgala.',
+  chatNewAnswer: 'respuesta nueva',
+  deleteAnsweringChat:
+    'Esta conversación todavía se está respondiendo. Si la elimina, la respuesta se detiene.',
   fromAnotherTab: 'desde otra pestaña',
 
   failed: 'error',
@@ -862,6 +870,11 @@ export const DE_LABELS: AgentLabels = {
   changeDone: 'Erledigt',
   changeSince: 'Seitdem erneut geändert',
   changeNextMessage: 'Gilt ab Ihrer nächsten Nachricht',
+  siteLead: 'Der Assistent möchte eine Website lesen',
+  siteOnce: 'Einmal',
+  siteAlways: 'Immer',
+  siteNo: 'Nein',
+  siteAlwaysNote: '„Immer“ fügt die Website zur Liste in den Einstellungen hinzu.',
   hostSettingsTitle: 'App-Einstellungen',
   hostSettingsBuiltIn: 'Integriert',
   hostSettingsLead:
@@ -1116,6 +1129,9 @@ export const DE_LABELS: AgentLabels = {
     ),
   deviceModelBusy:
     'Eine andere Unterhaltung antwortet mit dem Modell auf diesem Gerät. Warten Sie, bis sie fertig ist, oder halten Sie sie an.',
+  chatNewAnswer: 'neue Antwort',
+  deleteAnsweringChat:
+    'In dieser Unterhaltung wird noch geantwortet. Wenn Sie sie löschen, wird die Antwort angehalten.',
   fromAnotherTab: 'aus einem anderen Tab',
 
   failed: 'fehlgeschlagen',

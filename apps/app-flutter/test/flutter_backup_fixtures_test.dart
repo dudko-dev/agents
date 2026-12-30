@@ -27,6 +27,8 @@ import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/every_setting.dart';
+
 const fixturesDir = '../app/tests/fixtures/flutter-backup';
 const passphrase = 'fake passphrase for tests only';
 final now = DateTime.utc(2026, 12, 1, 10);
@@ -355,6 +357,19 @@ class GatewaySource extends FakeSource {
   );
 }
 
+/// The same world with every setting changed, with the role choices and the fine settings of
+/// models: what the web app's guard reads, one answer per setting.
+class EverySettingSource extends ServersSource {
+  @override
+  Future<Object?> settings() async => {'v': settingsVersion, 'set': everySettingChecked()};
+
+  @override
+  Future<Map<String, Object?>?> roleChoices() async => everyRoleChoice;
+
+  @override
+  Future<Map<String, Object?>> tunings() async => everyTuning;
+}
+
 /// The archive again with [edit] applied to its entries (the same writer).
 Uint8List rezip(Uint8List bytes, void Function(Map<String, Uint8List> entries) edit) {
   final archive = ZipDecoder().decodeBytes(bytes);
@@ -388,6 +403,7 @@ Future<Map<String, Uint8List>> fixtures() async {
     'v1_keys.zip': await make(2, passphrase: passphrase),
     'v1_servers.zip': await make(3, passphrase: passphrase, source: ServersSource()),
     'v1_gateway.zip': await make(4, passphrase: passphrase, source: GatewaySource()),
+    'v1_all.zip': await make(5, source: EverySettingSource()),
     // The manifest says three chats; the archive has two.
     'damaged.zip': manifestEdited(v1, (m) => (m['contents']! as Map)['chats'] = 3),
     'newer.zip': manifestEdited(v1, (m) => m['version'] = 2),
@@ -399,7 +415,8 @@ void main() {
     final made = await fixtures();
     final builtin = [for (final s in builtinSkills) s.name];
     // Read back by this app first: every part passes its own checks.
-    for (final name in const ['v1.zip', 'v1_keys.zip', 'v1_servers.zip', 'v1_gateway.zip']) {
+    const whole = ['v1.zip', 'v1_keys.zip', 'v1_servers.zip', 'v1_gateway.zip', 'v1_all.zip'];
+    for (final name in whole) {
       final b = openBackup(made[name]!, builtinSkills: builtin);
       for (final part in [b.chats, b.settings, b.models, b.skills, b.mcp, b.facts, b.lessons]) {
         expect(part!.ok, isTrue, reason: name);

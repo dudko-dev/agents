@@ -53,7 +53,8 @@ const notes = `async (store) => {
   await step('put back', () => store.putBack(gone))
   await step('put back over a taken id', () => store.putBack({ id: ada, text: 'Third', at: 5 }))
   await step('put back from the future', () => store.putBack({ text: 'Fourth', at: 1e15 }))
-  for (let i = 0; i < 96; i += 1) await store.add('note number ' + i, 'person')
+  while (store.list().length < __ad.MEMORY_LIMITS.maxFacts)
+    await store.add('note number ' + store.list().length, 'person')
   await step('one more than fits', () => store.add('one too many', 'person'))
   await step('clear', () => store.clear())
   await step('clear again', () => store.clear())
@@ -75,10 +76,11 @@ test.describe('notes, models, settings: the same calls, the same answers', () =>
       }
     }, notes)
     expect(out.port).toEqual(out.old)
+    const max = await adapters.evaluate(() => __ad.MEMORY_LIMITS.maxFacts)
     const said = Object.fromEntries(out.old.map((s: any) => [s[0], s[1]]))
     expect(said['a secret'].problem).toBe('secret')
     expect(said['one more than fits'].problem).toBe('full')
-    expect(said.clear).toBe(100)
+    expect(said.clear).toBe(max)
   })
 
   test('notes: two tabs at once take the last place once, and keep one note once', async ({
@@ -97,9 +99,11 @@ test.describe('notes, models, settings: the same calls, the same answers', () =>
       await g.pair.port.load()
     }
     await adapters.evaluate(open)
+    const max = await adapters.evaluate(() => __ad.MEMORY_LIMITS.maxFacts)
     await adapters.evaluate(async () => {
       for (const s of Object.values((globalThis as any).pair) as any[]) {
-        for (let i = 0; i < 99; i += 1) await s.add(`note number ${i}`, 'person')
+        for (let i = 0; i < __ad.MEMORY_LIMITS.maxFacts - 1; i += 1)
+          await s.add(`note number ${i}`, 'person')
       }
     })
     await other.evaluate(open)
@@ -113,7 +117,7 @@ test.describe('notes, models, settings: the same calls, the same answers', () =>
           async ([side]) => {
             const s = (globalThis as any).pair[side!]
             await s.reload()
-            if (s.list().length === 100) await s.remove(s.list()[0].id)
+            if (s.list().length === __ad.MEMORY_LIMITS.maxFacts) await s.remove(s.list()[0].id)
           },
           [side],
         )
@@ -133,7 +137,7 @@ test.describe('notes, models, settings: the same calls, the same answers', () =>
           return s.list().length
         }, side)
         const refused = round[0] === round[1] ? 'duplicate' : 'full'
-        expect([side, problems, count]).toEqual([side, ['ok', refused].sort(), 100])
+        expect([side, problems, count]).toEqual([side, ['ok', refused].sort(), max])
       }
     }
   })
@@ -749,7 +753,7 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       const records = [
         { id: 'broken', text: 7 },
         { id: 'fnewerform', text: ['a', 'list'], at: 1, by: 'person' },
-        ...Array.from({ length: 103 }, (_, i) => ({
+        ...Array.from({ length: __ad.MEMORY_LIMITS.maxFacts + 3 }, (_, i) => ({
           id: `f${String(i).padStart(9, '0')}`,
           text: `note number ${i}`,
           at: i + 1,
@@ -788,14 +792,16 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       const rows = (await backend.call('memory.list', { limit: 500 })) as any
       await facts.reload()
       return {
+        max: __ad.MEMORY_LIMITS.maxFacts,
         answered,
         left: { old: await left(), port: rows.items.length },
         shown: { old: facts.list().length, port: port.list().length },
       }
     })
-    // The old class forgets the hundred it shows: the rest stays, and those past the cap return.
+    // The old class forgets the notes it shows: the rest stays, and those past the cap return.
     expect(out).toEqual({
-      answered: { old: 100, port: 100 },
+      max: out.max,
+      answered: { old: out.max, port: out.max },
       left: { old: 5, port: 0 },
       shown: { old: 3, port: 0 },
     })

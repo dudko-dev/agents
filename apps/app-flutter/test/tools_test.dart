@@ -1,4 +1,4 @@
-// Settings → App and data → Tools, Files (the app's `features.ts`' `workspace`): which tools Files
+// Settings → Tools, Files (the app's `features.ts`' `workspace`): which tools Files
 // off takes away, and the instruction's line about data files only while the files are there.
 
 import 'package:dudko_agent_app/app/tools_ui.dart';

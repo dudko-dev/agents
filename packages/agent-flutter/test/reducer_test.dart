@@ -242,6 +242,55 @@ void main() {
     expect(card.subagent!['name'], 'research');
   });
 
+  test('a site question (`egress.ask`) keeps its host and address, whole or not at all', () {
+    const site = {'host': 'example.com', 'url': 'https://example.com/pricing?q=1'};
+    Json asked(String id, Object? question) => {
+      'type': 'tool.approval-requested',
+      'id': id,
+      'name': 'web_fetch',
+      'input': {'url': 'HTTPS://Example.com/pricing?q=1'},
+      'readOnly': true,
+      'site': question,
+    };
+    final start = {'type': 'run.start', 'goal': 'x'};
+    final s = fold([start, asked('a1', site)]);
+    expect(AgentUiState(s).approvals.single.site, (host: site['host'], url: site['url']));
+    // A helper's question carries it too.
+    final helper = fold(from: s, [
+      {
+        'type': 'subagent.event',
+        'id': 'h1',
+        'name': 'helper',
+        'event': {
+          ...asked('a2', site),
+          'subagent': {'id': 'h1', 'depth': 1},
+        },
+      },
+    ]);
+    expect(AgentUiState(helper).approvals.last.site?.host, 'example.com');
+    // Half of one is none: the card falls back to the ordinary one.
+    for (final half in <Object?>[
+      {'host': 'example.com'},
+      {'url': 'https://example.com/'},
+      null,
+      'example.com',
+    ]) {
+      final other = fold(from: s, [asked('a3', half)]);
+      expect(AgentUiState(other).approvals.last.site, isNull, reason: '$half');
+    }
+    // It stays once answered.
+    final done = fold(from: s, [
+      {
+        'type': 'tool.approval-resolved',
+        'id': 'a1',
+        'name': 'web_fetch',
+        'approved': true,
+        'automatic': false,
+      },
+    ]);
+    expect(AgentUiState(done).approvals.single.site?.url, site['url']);
+  });
+
   test('stop: open cards denied, questions stopped, the answer marked stopped', () {
     final s = AgentUiState(
       fold([

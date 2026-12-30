@@ -8,6 +8,15 @@
   `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
   are made from the run's events without a model call; nothing a tool, a page or an MCP server
   returned can appear in them.
+- **A dispatcher for background tasks**, as in the browser core: `createTaskDispatcher(board:, tools:)`
+  gives a fast model that talks to the person the tools `task_start`, `task_status`, `task_steer`,
+  `task_stop` and `task_result` (`TaskDispatcher.tools`, `execute`, `prompt`, `subscribe`). A task
+  that ended with failures that still stand is never reported as a plain "Finished"; a call that
+  failed and then worked with the same arguments, one the person refused and one that never ran are
+  counted apart
+  (`TaskAction.failure`, `TaskProgress.dropped`). The prompt tells the model to act only when it is
+  addressed (`agentName`), a task's text comes marked as data, and
+  no tool can approve anything.
 - **A message can reach the graph's nodes at work**: `OrchestratorConfig(steerNodes: true)` (off by
   default) lets the running nodes of the Orchestrator mode read `RunControl.send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
@@ -32,6 +41,9 @@
 - **Change to events, with or without a task board**: `StepToolCallEvent` / `StepToolResultEvent`
   carry `callId`, the id the tool was called with (null in the prompted tool mode);
   `ToolLoopCallbacks.onToolCallId`.
+- **One closed question outside a run**, as in the browser core: `agent.decide(ClosedQuestion(...))`
+  answers one of the options' ids, or null when there is no clear answer (it never throws). The
+  decision model first, else a small model call; counted in `usage`.
 - **The agent sets up its own app**, as the browser core's `host-settings` does:
   `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
   `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a

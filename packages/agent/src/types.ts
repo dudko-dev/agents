@@ -992,7 +992,16 @@ type AgentEventBody =
   // The model's thoughts, when thinking is on and the provider streams them.
   | { type: 'step.reasoning-delta'; step: IPlanStep; delta: string }
   // `callId`: the id the tool is called with (`toolCallId`), the same in the call's result.
-  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown; callId?: string }
+  // `inputChanged`: `input` is not what the model gave (`inputSanitizer` changed it, or a long string
+  // of a subagent's call was cut), so two calls that look the same here may not be.
+  | {
+      type: 'step.tool-call'
+      step: IPlanStep
+      name: string
+      input: unknown
+      callId?: string
+      inputChanged?: true
+    }
   | {
       type: 'step.tool-result'
       step: IPlanStep

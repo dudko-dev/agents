@@ -258,6 +258,9 @@ const Map<String, Object> catalogSq = {
   },
   'deviceModelBusy':
       'Modeli në këtë pajisje po përgjigjet në një bisedë tjetër. Prisni të mbarojë ose ndaleni.',
+  'chatNewAnswer': 'përgjigje e re',
+  'deleteAnsweringChat':
+      'Kjo bisedë është ende duke marrë përgjigje. Fshirja e saj e ndal përgjigjen.',
   'fromAnotherTab': 'nga një skedë tjetër',
   'failed': 'dështoi',
   'toolUnfinished': 'pa përfunduar',
@@ -354,6 +357,11 @@ const Map<String, Object> catalogSq = {
   'changeDone': 'U krye',
   'changeSince': 'Ndryshuar sërish që atëherë',
   'changeNextMessage': 'Vlen nga mesazhi juaj i ardhshëm',
+  'siteLead': 'Asistenti dëshiron të lexojë një sajt',
+  'siteOnce': 'Një herë',
+  'siteAlways': 'Gjithmonë',
+  'siteNo': 'Jo',
+  'siteAlwaysNote': '“Gjithmonë” e shton sajtin në listën te cilësimet.',
   'hostSettingsTitle': 'Cilësimet e aplikacionit',
   'hostSettingsBuiltIn': 'I integruar',
   'hostSettingsLead':

@@ -264,6 +264,9 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'El modelo de este dispositivo está respondiendo en otro chat. Espera a que termine o detenlo.',
+  chatNewAnswer: 'respuesta nueva',
+  deleteAnsweringChat:
+    'Este chat todavía se está respondiendo. Al eliminarlo, la respuesta se detiene.',
   fromAnotherTab: 'desde otra pestaña',
   failed: 'error',
   toolUnfinished: 'sin terminar',
@@ -366,6 +369,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Hecho',
   changeSince: 'Se ha vuelto a cambiar desde entonces',
   changeNextMessage: 'Se aplica desde tu próximo mensaje',
+  siteLead: 'El asistente quiere leer un sitio web',
+  siteOnce: 'Una vez',
+  siteAlways: 'Siempre',
+  siteNo: 'No',
+  siteAlwaysNote: '«Siempre» añade el sitio a la lista en los ajustes.',
   hostSettingsTitle: 'Ajustes de la aplicación',
   hostSettingsBuiltIn: 'Integrado',
   hostSettingsLead:

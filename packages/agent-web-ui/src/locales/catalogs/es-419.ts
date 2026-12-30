@@ -18,4 +18,5 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Ya terminé allí',
   mcpToolsChanged: 'Sus herramientas cambiaron',
   notebookEmpty: 'El asistente aún no anotó ninguna lección.',
+  siteAlwaysNote: '«Siempre» agrega el sitio a la lista en la configuración.',
 }

@@ -265,6 +265,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Model na ovom uređaju odgovara u drugom razgovoru. Pričekajte da završi ili ga zaustavite.',
+  chatNewAnswer: 'novi odgovor',
+  deleteAnsweringChat: 'U ovom razgovoru odgovor još traje. Brisanjem se odgovor zaustavlja.',
   fromAnotherTab: 'iz druge kartice',
   failed: 'nije uspjelo',
   toolUnfinished: 'nije dovršeno',
@@ -365,6 +367,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Gotovo',
   changeSince: 'Otada ponovno promijenjeno',
   changeNextMessage: 'Vrijedi od vaše sljedeće poruke',
+  siteLead: 'Asistent želi pročitati web-mjesto',
+  siteOnce: 'Jednom',
+  siteAlways: 'Uvijek',
+  siteNo: 'Ne',
+  siteAlwaysNote: '„Uvijek” dodaje web-mjesto na popis u postavkama.',
   hostSettingsTitle: 'Postavke aplikacije',
   hostSettingsBuiltIn: 'Ugrađeno',
   hostSettingsLead:

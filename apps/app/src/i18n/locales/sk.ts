@@ -553,17 +553,32 @@ const sk: Catalog = {
   'set.subagentsLead':
     'Asistent môže spúšťať pomocníkov pre časti úlohy. Bežia na rovnakých modeloch, míňajú rozpočet tohto chatu a pred zmenami sa pýtajú rovnako ako asistent.',
   'set.tools': 'Nástroje',
-  'set.toolsLead':
-    'Čo môže asistent používať v tomto prehliadači. Všetko je zadarmo a beží tu. Keď niečo vypnete, asistent to vôbec nedostane.',
+  'set.toolsLead': 'Čo asistent vie sám. To, čo vypnete, nedostane.',
   'set.runJs': 'Spúšťanie JavaScriptu',
-  'set.runJsLead':
-    'Malé programy v izolovanom prostredí pre presné výsledky: počty, dátumy, sčítanie, spracovanie údajov. Program nemá prístup k sieti.',
+  'set.runJsLead': 'Presné výpočty, dátumy a rozbor údajov. Bez prístupu k sieti.',
   'set.runSql': 'Tabuľky SQL',
-  'set.runSqlLead':
-    'Databáza v pamäti pre údaje v riadkoch a stĺpcoch: súčty, zoskupovanie, poradie. Jej tabuľky vydržia jednu úlohu.',
+  'set.runSqlLead': 'Databáza v pamäti na súčty, zoskupovanie a poradia. Trvá jednu úlohu.',
   'set.workspace': 'Súbory',
   'set.workspaceLead':
-    'Čo pripojíte, sa uchová v tomto prehliadači, asistent môže čítať vaše súbory a ukladať nové a panel Súbory ich zobrazuje. Vypnuté: príloha sa so správou stále odošle, ale neuchová sa, a asistent nemôže súbory čítať ani ukladať. Vypnutie nič nemaže: súbory zostanú a po zapnutí sú späť.',
+    'Asistent číta vaše súbory a ukladá nové. Zostávajú v tomto zariadení. Vypnutím sa nič nevymaže.',
+  'set.webFetch': 'Čítanie webov',
+  'set.webFetchLead': 'Asistent otvára stránky a číta ich.',
+  'set.hosts': 'Adresa webu',
+  'set.hostsNote':
+    '{wildcard} zahŕňa subdomény. Z prehliadača možno čítať len weby, ktoré to povoľujú.',
+  'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
+  'set.onlyAllowed': 'Len povolené',
+  'set.anySite': 'Akékoľvek',
+  'set.anySiteWarn':
+    'Asistent potom môže čítať akýkoľvek verejný web a na stránke môže byť text napísaný tak, aby ho riadil.',
+  'set.hostBad': 'Zadajte adresu webu, napríklad en.wikipedia.org.',
+  'set.hostDuplicate': '{host} už v zozname je.',
+  'set.hostsFull': 'Zoznam je plný. Pred pridaním ďalšieho webu niektorý odstráňte.',
+  'set.hostLast': 'Posledný web v zozname zostáva. Ak sa nemá čítať žiadny, vypnite čítanie.',
+  'set.ask': 'Otázky pre vás',
+  'set.askLead': 'Asistent sa môže opýtať, keď mu niečo chýba.',
+  'set.approvals': 'Schvaľovanie',
+  'set.approvalsLead': 'Kedy sa pýtať pred akciou. To isté sa prepína v chate.',
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľom, ktorých modely odpovedajú v chate, každému s jeho vlastným kľúčom.',
@@ -634,7 +649,7 @@ const sk: Catalog = {
   'bk.fl.server': 'Adresa vášho servera sa vráti len spolu s kľúčmi.',
   'bk.fl.gateway': 'Adresa brány sa vráti len spolu s kľúčmi.',
   'bk.fl.settings':
-    'Vlastné prepínače aplikácie vo Flutteri, povolené webové hostiteľa a ručne zadané modely.',
+    'Vlastné prepínače aplikácie vo Flutteri, jej kontextové okno a kolá na krok, hlas onoho zariadenia a ručne zadané modely.',
   'bk.fl.keysLeft': 'Kľúče bez poskytovateľa tu, vynechané: {count}',
   'bk.unread': 'Vynechané, pretože obnovenie to nevie prevziať: {count}',
   'bk.leftOut': 'V súbore nie je, pretože obnovenie by to neprijalo ({count}): {names}',

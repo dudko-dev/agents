@@ -109,8 +109,9 @@ void main() {
     ], now: () => 1000);
     await s.settings.put('lastBackup', 1700000000000);
     final app = await pumpApp(tester, h);
+    await openSettings(tester, 'tools');
+    await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
     await openSettings(tester, 'app');
-    await tap(tester, find.text('Autopilot'));
     await tap(tester, find.byKey(const ValueKey('delete-all')));
     await tap(tester, find.byKey(const ValueKey('confirm-yes')));
     await settle(tester);
@@ -215,8 +216,9 @@ void main() {
     }
 
     Future<void> deleteAll(WidgetTester tester) async {
+      await openSettings(tester, 'tools');
+      await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
       await openSettings(tester, 'app');
-      await tap(tester, find.text('Autopilot'));
       await tap(tester, find.byKey(const ValueKey('delete-all')));
       await tap(tester, find.byKey(const ValueKey('confirm-yes')));
       await settle(tester);

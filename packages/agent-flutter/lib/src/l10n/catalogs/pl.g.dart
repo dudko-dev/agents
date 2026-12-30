@@ -284,6 +284,8 @@ const Map<String, Object> catalogPl = {
   },
   'deviceModelBusy':
       'Model na tym urządzeniu odpowiada w innym czacie. Poczekaj, aż skończy, albo go zatrzymaj.',
+  'chatNewAnswer': 'nowa odpowiedź',
+  'deleteAnsweringChat': 'W tym czacie wciąż powstaje odpowiedź. Usunięcie czatu ją zatrzyma.',
   'fromAnotherTab': 'z innej karty',
   'failed': 'błąd',
   'toolUnfinished': 'nieukończone',
@@ -401,6 +403,11 @@ const Map<String, Object> catalogPl = {
   'changeDone': 'Gotowe',
   'changeSince': 'Od tego czasu zmienione ponownie',
   'changeNextMessage': 'Obowiązuje od następnej wiadomości',
+  'siteLead': 'Asystent chce przeczytać stronę',
+  'siteOnce': 'Raz',
+  'siteAlways': 'Zawsze',
+  'siteNo': 'Nie',
+  'siteAlwaysNote': '„Zawsze” dodaje stronę do listy w ustawieniach.',
   'hostSettingsTitle': 'Ustawienia aplikacji',
   'hostSettingsBuiltIn': 'Wbudowane',
   'hostSettingsLead':

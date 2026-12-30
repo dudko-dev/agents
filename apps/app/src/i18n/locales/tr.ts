@@ -537,17 +537,33 @@ const tr: Catalog = {
   'set.subagentsLead':
     'Asistan, bir görevin bölümleri için yardımcılar başlatabilir. Aynı modellerde çalışırlar, bu sohbetin bütçesini harcarlar ve değişiklik yapmadan önce sorarlar; tıpkı asistan gibi.',
   'set.tools': 'Araçlar',
-  'set.toolsLead':
-    'Asistanın bu tarayıcıda kullanabildikleri. Hepsi ücretsizdir ve burada çalışır. Birini kapatırsanız asistan onu hiç almaz.',
+  'set.toolsLead': 'Asistanın kendi başına yapabildikleri. Kapattığınızı alamaz.',
   'set.runJs': 'JavaScript çalıştırma',
-  'set.runJsLead':
-    'Kesin sonuçlar için korumalı alanda küçük programlar: aritmetik, tarihler, sayma, veri ayrıştırma. Bir programın ağ erişimi yoktur.',
+  'set.runJsLead': 'Kesin hesaplar, tarihler ve veri ayrıştırma. Ağ erişimi yok.',
   'set.runSql': 'SQL tabloları',
   'set.runSqlLead':
-    'Satır ve sütunlardaki veriler için bellekte bir veritabanı: toplamlar, gruplama, sıralama. Tabloları bir görev boyunca kalır.',
+    'Toplamlar, gruplama ve sıralama için bellekte bir veritabanı. Bir görev boyunca yaşar.',
   'set.workspace': 'Dosyalar',
   'set.workspaceLead':
-    'Eklediğiniz dosyalar bu tarayıcıda saklanır, asistan dosyalarınızı okuyabilir ve yenilerini kaydedebilir, Dosyalar paneli de onları gösterir. Kapalıyken ek yine mesajınızla gider ama saklanmaz ve asistan dosya okuyamaz ya da kaydedemez. Kapatmak hiçbir şeyi silmez: dosyalarınız kalır ve açtığınızda geri gelir.',
+    'Asistan dosyalarınızı okur ve yenilerini kaydeder. Dosyalar bu cihazda kalır. Kapatmak hiçbir şeyi silmez.',
+  'set.webFetch': 'Siteleri okuma',
+  'set.webFetchLead': 'Asistan sayfaları açar ve okur.',
+  'set.hosts': 'Site adresi',
+  'set.hostsNote':
+    '{wildcard} alt alan adlarını kapsar. Tarayıcıda yalnızca buna izin veren siteler okunabilir.',
+  'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
+  'set.onlyAllowed': 'Yalnızca izin verilenler',
+  'set.anySite': 'Herhangi biri',
+  'set.anySiteWarn':
+    'Asistan bu durumda herkese açık her siteyi okuyabilir ve bir sayfada onu yönlendirmek için yazılmış metin olabilir.',
+  'set.hostBad': 'Bir site adresi girin, örneğin en.wikipedia.org.',
+  'set.hostDuplicate': '{host} zaten listede.',
+  'set.hostsFull': 'Liste dolu. Başka bir site eklemek için birini kaldırın.',
+  'set.hostLast': 'Son site listede kalır. Hiçbir site okunmasın istiyorsanız okumayı kapatın.',
+  'set.ask': 'Size sorular',
+  'set.askLead': 'Asistan bir şey eksik kaldığında size sorabilir.',
+  'set.approvals': 'Onaylar',
+  'set.approvalsLead': 'Bir işlemden önce ne zaman sorulacağı. Aynı ayar sohbette de değişir.',
   'set.data': 'Verileriniz',
   'set.dataText':
     'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',
@@ -620,7 +636,7 @@ const tr: Catalog = {
   'bk.fl.server': 'Sunucunuzun adresi yalnızca anahtarlarla birlikte geri gelir.',
   'bk.fl.gateway': 'Ağ geçidinin adresi yalnızca anahtarlarla birlikte geri gelir.',
   'bk.fl.settings':
-    'Flutter uygulamasının kendi anahtarları, izin verilen web sunucuları ve elle yazılan modeller.',
+    'Flutter uygulamasının kendi anahtarları, bağlam penceresi ve adım başına turları, o cihazın sesi ve elle yazılan modeller.',
   'bk.fl.keysLeft': 'Burada sağlayıcısı olmayan anahtarlar, dışarıda bırakıldı: {count}',
   'bk.unread': 'Geri yükleme bunları alamadığı için dışarıda bırakıldı: {count}',
   'bk.leftOut': 'Geri yükleme bunları almayacağı için dosyada yok ({count}): {names}',

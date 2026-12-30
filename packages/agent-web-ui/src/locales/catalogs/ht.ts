@@ -249,6 +249,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Modèl ki sou aparèy sa a ap reponn nan yon lòt chat. Tann li fini, oswa kanpe l.',
+  chatNewAnswer: 'nouvo repons',
+  deleteAnsweringChat: 'Chat sa a ap resevwa repons toujou. Si ou efase l, repons lan ap kanpe.',
   fromAnotherTab: 'soti nan yon lòt onglè',
   failed: 'echwe',
   toolUnfinished: 'pa fini',
@@ -338,6 +340,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Fini',
   changeSince: 'Li chanje ankò depi lè sa a',
   changeNextMessage: 'Aplike apati pwochen mesaj ou',
+  siteLead: 'Asistan an vle li yon sit',
+  siteOnce: 'Yon fwa',
+  siteAlways: 'Toujou',
+  siteNo: 'Non',
+  siteAlwaysNote: '“Toujou” ajoute sit la nan lis ki nan paramèt yo.',
   hostSettingsTitle: 'Paramèt aplikasyon an',
   hostSettingsBuiltIn: 'Entegre',
   hostSettingsLead:

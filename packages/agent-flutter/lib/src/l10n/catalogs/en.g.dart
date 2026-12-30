@@ -251,6 +251,8 @@ const Map<String, Object> catalogEn = {
   },
   'deviceModelBusy':
       'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
+  'chatNewAnswer': 'new answer',
+  'deleteAnsweringChat': 'This chat is still being answered. Deleting it stops the answer.',
   'fromAnotherTab': 'from another tab',
   'failed': 'failed',
   'toolUnfinished': 'not finished',
@@ -342,6 +344,11 @@ const Map<String, Object> catalogEn = {
   'changeDone': 'Done',
   'changeSince': 'Changed again since',
   'changeNextMessage': 'Applies from your next message',
+  'siteLead': 'The assistant wants to read a site',
+  'siteOnce': 'Once',
+  'siteAlways': 'Always',
+  'siteNo': 'No',
+  'siteAlwaysNote': '“Always” adds the site to the list in settings.',
   'hostSettingsTitle': 'App settings',
   'hostSettingsBuiltIn': 'Built in',
   'hostSettingsLead':

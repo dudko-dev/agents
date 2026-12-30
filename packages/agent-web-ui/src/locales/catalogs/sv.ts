@@ -253,6 +253,9 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Modellen på den här enheten svarar i en annan chatt. Vänta tills den är klar eller stoppa den.',
+  chatNewAnswer: 'nytt svar',
+  deleteAnsweringChat:
+    'Det svaras fortfarande i den här chatten. Om du raderar den stoppas svaret.',
   fromAnotherTab: 'från en annan flik',
   failed: 'misslyckades',
   toolUnfinished: 'inte slutfört',
@@ -342,6 +345,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Klart',
   changeSince: 'Ändrad igen sedan dess',
   changeNextMessage: 'Gäller från ditt nästa meddelande',
+  siteLead: 'Assistenten vill läsa en webbplats',
+  siteOnce: 'En gång',
+  siteAlways: 'Alltid',
+  siteNo: 'Nej',
+  siteAlwaysNote: '”Alltid” lägger till webbplatsen i listan i inställningarna.',
   hostSettingsTitle: 'Appinställningar',
   hostSettingsBuiltIn: 'Inbyggd',
   hostSettingsLead:

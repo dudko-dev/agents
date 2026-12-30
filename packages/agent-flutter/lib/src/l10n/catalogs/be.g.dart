@@ -277,6 +277,8 @@ const Map<String, Object> catalogBe = {
   },
   'deviceModelBusy':
       'Мадэль на гэтай прыладзе адказвае ў іншым чаце. Дачакайцеся канца або спыніце яго.',
+  'chatNewAnswer': 'новы адказ',
+  'deleteAnsweringChat': 'У гэтым чаце асістэнт яшчэ адказвае. Выдаленне спыніць адказ.',
   'fromAnotherTab': 'з іншай укладкі',
   'failed': 'памылка',
   'toolUnfinished': 'не завершана',
@@ -392,6 +394,11 @@ const Map<String, Object> catalogBe = {
   'changeDone': 'Гатова',
   'changeSince': 'З таго часу зноў зменена',
   'changeNextMessage': 'Прымяняецца з вашага наступнага паведамлення',
+  'siteLead': 'Асістэнт хоча прачытаць сайт',
+  'siteOnce': 'Адзін раз',
+  'siteAlways': 'Заўсёды',
+  'siteNo': 'Не',
+  'siteAlwaysNote': '«Заўсёды» дадасць сайт у спіс у наладах.',
   'hostSettingsTitle': 'Налады праграмы',
   'hostSettingsBuiltIn': 'Убудавана',
   'hostSettingsLead':

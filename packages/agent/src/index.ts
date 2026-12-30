@@ -424,6 +424,21 @@ export type {
   TaskState,
   TaskToolName,
 } from './task-progress.ts'
+// The tools of a fast model that manages the tasks of a board.
+export { createTaskDispatcher } from './task-dispatcher.ts'
+export type {
+  TaskCallCounts,
+  TaskCallDigest,
+  TaskDispatcher,
+  TaskDispatcherError,
+  TaskDispatcherEvent,
+  TaskDispatcherOptions,
+  TaskDispatcherResult,
+  TaskDispatcherTool,
+  TaskReport,
+  TaskTrouble,
+} from './task-dispatcher.ts'
+export { TASK_DISPATCHER_NOTE, TASK_DISPATCHER_PROMPT } from './prompts.ts'
 export {
   cleanPageContext,
   PAGE_CONTEXT_CLIPPED,

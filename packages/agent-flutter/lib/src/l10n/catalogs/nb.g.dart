@@ -254,6 +254,8 @@ const Map<String, Object> catalogNb = {
   },
   'deviceModelBusy':
       'Modellen på denne enheten svarer i en annen chat. Vent til den er ferdig, eller stopp den.',
+  'chatNewAnswer': 'nytt svar',
+  'deleteAnsweringChat': 'Det svares fortsatt i denne chatten. Sletter du den, stopper svaret.',
   'fromAnotherTab': 'fra en annen fane',
   'failed': 'mislyktes',
   'toolUnfinished': 'ikke fullført',
@@ -341,6 +343,11 @@ const Map<String, Object> catalogNb = {
   'changeDone': 'Utført',
   'changeSince': 'Endret igjen siden',
   'changeNextMessage': 'Gjelder fra neste melding',
+  'siteLead': 'Assistenten vil lese et nettsted',
+  'siteOnce': 'Én gang',
+  'siteAlways': 'Alltid',
+  'siteNo': 'Nei',
+  'siteAlwaysNote': '«Alltid» legger nettstedet til i listen i innstillingene.',
   'hostSettingsTitle': 'Appinnstillinger',
   'hostSettingsBuiltIn': 'Innebygd',
   'hostSettingsLead':

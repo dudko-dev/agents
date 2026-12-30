@@ -215,12 +215,26 @@
     `task-progress.ts` (the Dart port has them too): the same names, states and words - change them
     together; `tests/tasks.test.ts` compares `renderTaskSummary`'s source. What differs is Node's
     own: a stop THROWS (`outcome.actionRecord` instead of `result.trace`), a run may park, a graph's
-    node starts as a `subagent.start` without `nodeId`, `listTools()` leaves the built-ins out
-    (`BUILT_IN` in `task-progress.ts`: a new built-in tool goes there). `limits` (one budget for all
+    node starts as a `subagent.start` without `nodeId` (its name is the node's id; a node done by a static
+    subagent is not told apart), `listTools()` leaves some built-ins out (`ask_user`, `find_tools`,
+    `load_skill`, `read_skill_file`; `BUILT_IN` in `task-progress.ts` names all: a new built-in tool goes
+    there), and an event may show other arguments than the call had (`inputChanged`, set in
+    `executor.ts` and `slimEvent`): such a call is never the same as another. `limits` (one budget for all
     tasks) is on the control's port (`RunControlPort.budget`), asked by `budgetBreach` in `runner.ts`
     and the executor's `stopWhen` of the run, its helpers and nodes.
     `task-progress.ts` is a security boundary: what a dispatcher model reads of a task. A new event
     or field read there needs a `guard:` test and a mutation check.
+  - `task-dispatcher.ts` (`createTaskDispatcher`): the tools of a fast model (a voice, a small chat
+    model) over a board's PUBLIC API: declarations, `execute`, `subscribe`, no model call. A port of
+    the browser sibling's `src/agent/task-dispatcher.ts` (the Dart port has it too): the same names,
+    words and decisions - change them together; `tests/task-dispatcher.test.ts` compares the shared
+    parts of the source, and the prompt and the declarations with
+    `packages/agent-dart/test/fixtures/task_dispatcher.json`. Node's own: a built-in tool that
+    `listTools()` leaves out counts as `other` (`isBuiltInTool`), and a stopped run's error is no `failure`. A
+    security boundary in both directions (the header says which): a `guard:` test per guard and a
+    mutation check. Never an "approve" / "answer" tool, never a run option the model sets. What counts as
+    trouble rests on `TaskAction.failure` (`task-progress.ts`): a failure is never hidden, only told
+    in softer words, and a change is made good by the same call (same arguments) only. Its prompt and descriptions are in `prompts.ts`.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
     the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
     handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`

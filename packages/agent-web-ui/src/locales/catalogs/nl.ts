@@ -257,6 +257,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Het model op dit apparaat antwoordt in een andere chat. Wacht tot het klaar is of stop het.',
+  chatNewAnswer: 'nieuw antwoord',
+  deleteAnsweringChat: 'In deze chat wordt nog geantwoord. Verwijderen stopt het antwoord.',
   fromAnotherTab: 'vanuit een ander tabblad',
   failed: 'mislukt',
   toolUnfinished: 'niet voltooid',
@@ -349,6 +351,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Klaar',
   changeSince: 'Sindsdien opnieuw gewijzigd',
   changeNextMessage: 'Geldt vanaf je volgende bericht',
+  siteLead: 'De assistent wil een website lezen',
+  siteOnce: 'Eén keer',
+  siteAlways: 'Altijd',
+  siteNo: 'Nee',
+  siteAlwaysNote: '‘Altijd’ voegt de website toe aan de lijst in de instellingen.',
   hostSettingsTitle: 'App-instellingen',
   hostSettingsBuiltIn: 'Ingebouwd',
   hostSettingsLead:

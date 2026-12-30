@@ -282,6 +282,8 @@ const Map<String, Object> catalogRu = {
   },
   'deviceModelBusy':
       'Модель на этом устройстве отвечает в другом чате. Дождитесь окончания или остановите его.',
+  'chatNewAnswer': 'новый ответ',
+  'deleteAnsweringChat': 'В этом чате ассистент ещё отвечает. Удаление остановит ответ.',
   'fromAnotherTab': 'из другой вкладки',
   'failed': 'ошибка',
   'toolUnfinished': 'не завершено',
@@ -401,6 +403,11 @@ const Map<String, Object> catalogRu = {
   'changeDone': 'Готово',
   'changeSince': 'С тех пор изменено снова',
   'changeNextMessage': 'Действует со следующего сообщения',
+  'siteLead': 'Ассистент хочет прочитать сайт',
+  'siteOnce': 'Один раз',
+  'siteAlways': 'Всегда',
+  'siteNo': 'Нет',
+  'siteAlwaysNote': '«Всегда» добавит сайт в список в настройках.',
   'hostSettingsTitle': 'Настройки приложения',
   'hostSettingsBuiltIn': 'Встроено',
   'hostSettingsLead':

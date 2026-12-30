@@ -263,6 +263,8 @@ const Map<String, Object> catalogBg = {
   },
   'deviceModelBusy':
       'Моделът на това устройство отговаря в друг разговор. Изчакайте да приключи или го спрете.',
+  'chatNewAnswer': 'нов отговор',
+  'deleteAnsweringChat': 'Асистентът още отговаря в този разговор. Изтриването ще спре отговора.',
   'fromAnotherTab': 'от друг раздел',
   'failed': 'неуспешно',
   'toolUnfinished': 'незавършено',
@@ -354,6 +356,11 @@ const Map<String, Object> catalogBg = {
   'changeDone': 'Готово',
   'changeSince': 'Оттогава е променено отново',
   'changeNextMessage': 'Важи от следващото ви съобщение',
+  'siteLead': 'Асистентът иска да прочете сайт',
+  'siteOnce': 'Веднъж',
+  'siteAlways': 'Винаги',
+  'siteNo': 'Не',
+  'siteAlwaysNote': '„Винаги“ добавя сайта към списъка в настройките.',
   'hostSettingsTitle': 'Настройки на приложението',
   'hostSettingsBuiltIn': 'Вградено',
   'hostSettingsLead':

@@ -279,6 +279,8 @@ const Map<String, Object> catalogUk = {
   },
   'deviceModelBusy':
       'Модель на цьому пристрої відповідає в іншому чаті. Дочекайтеся завершення або зупиніть його.',
+  'chatNewAnswer': 'нова відповідь',
+  'deleteAnsweringChat': 'У цьому чаті асистент ще відповідає. Видалення зупинить відповідь.',
   'fromAnotherTab': 'з іншої вкладки',
   'failed': 'помилка',
   'toolUnfinished': 'не завершено',
@@ -392,6 +394,11 @@ const Map<String, Object> catalogUk = {
   'changeDone': 'Готово',
   'changeSince': 'Відтоді знову змінено',
   'changeNextMessage': 'Діє з наступного повідомлення',
+  'siteLead': 'Асистент хоче прочитати сайт',
+  'siteOnce': 'Один раз',
+  'siteAlways': 'Завжди',
+  'siteNo': 'Ні',
+  'siteAlwaysNote': '«Завжди» додасть сайт до списку в налаштуваннях.',
   'hostSettingsTitle': 'Налаштування застосунку',
   'hostSettingsBuiltIn': 'Вбудовано',
   'hostSettingsLead':

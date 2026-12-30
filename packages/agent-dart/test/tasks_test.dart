@@ -910,13 +910,13 @@ void main() {
         ..json(call('fs_write', ''))
         ..json(answer('fs_write', true));
       expect(
-        [for (final a in board.actions(id)) (a.tool, a.callId, a.ok)],
+        [for (final a in board.actions(id)) (a.tool, a.callId, a.ok, a.failure)],
         [
-          ('fs_write', 'c1', null),
-          ('fs_write', 'c2', false),
-          ('jira', 'c1', true),
-          ('fs_write', null, true),
-          ('fs_write', null, true),
+          ('fs_write', 'c1', null, null),
+          ('fs_write', 'c2', false, 'recovered'),
+          ('jira', 'c1', true, null),
+          ('fs_write', null, true, null),
+          ('fs_write', null, true, null),
         ],
       );
       expect(board.actions(id).first.finishedAt, isNull);
@@ -928,6 +928,49 @@ void main() {
       expect(board.actions(id).first.ok, isNull);
       expect(board.actions('nope'), isEmpty);
     });
+
+    test(
+      'actions: beyond taskMaxActions those that succeeded go first, those unanswered last',
+      () async {
+        final (:board, :id, :run, info: _) = await _started();
+        void ask(String callId, [String name = 'x']) =>
+            run.json({'type': 'step.tool-call', 'name': name, 'callId': callId});
+        void answer(String callId, bool ok, [String name = 'x']) => run.json({
+          'type': 'step.tool-result',
+          'name': name,
+          'output': 'x',
+          'ok': ok,
+          'callId': callId,
+        });
+        ask('late1');
+        ask('late2');
+        ask('failed');
+        answer('failed', false);
+        // A call of another tool, so that it does not count as another try.
+        ask('fine', 'y');
+        answer('fine', true, 'y');
+        for (var i = 4; i < taskMaxActions; i += 1) {
+          ask('c$i');
+        }
+        ({int succeeded, int failed, int unanswered})? dropped() => board.get(id)!.progress.dropped;
+        expect(dropped(), isNull);
+        ask('n1');
+        expect(dropped(), (succeeded: 1, failed: 0, unanswered: 0));
+        ask('n2');
+        expect(board.actions(id).first.callId, 'late1');
+        expect(dropped(), (succeeded: 1, failed: 1, unanswered: 0));
+        ask('n3');
+        ask('n4');
+        expect(dropped(), (succeeded: 1, failed: 1, unanswered: 2));
+        // An answer that comes after all is counted, once.
+        answer('late1', true);
+        answer('late1', true);
+        answer('late2', false);
+        expect(dropped(), (succeeded: 2, failed: 2, unanswered: 0));
+        expect(board.actions(id), hasLength(taskMaxActions));
+        board.stop(id);
+      },
+    );
 
     test('actions: at most taskMaxActions, the oldest dropped', () async {
       final (:board, :id, :run, info: _) = await _started();

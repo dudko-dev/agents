@@ -735,7 +735,9 @@ AgentTool createWebSearchTool({
       try {
         checkEgressUrl(url, modelPolicy, 'GET');
       } on EgressError {
-        return false;
+        // With `egress.ask` a site off the allow list can still be read, after a yes. Not a
+        // grounded result's redirect link: a yes for its host would not reach the site.
+        if (provider != null || siteToAsk(url.toString(), modelPolicy) == null) return false;
       }
       // The site a grounded result names: a host on the deny list is dropped by name too.
       final site = provider == null ? null : searchSiteUrl(title);

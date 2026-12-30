@@ -663,6 +663,8 @@ int _countOf(OpenedBackup b, String part) {
     _ => null,
   };
   if (p == null) return 0;
+  // A web backup may hold fine settings of models and no model choice of its own.
+  if (part == 'models' && p.ok && b.tunings.isNotEmpty && (p.value! as List).isEmpty) return 1;
   return p.ok ? (p.value! as List).length : b.manifest[part];
 }
 

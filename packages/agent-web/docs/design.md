@@ -320,6 +320,18 @@ no arguments, only the call's id, which a tool is also given (`toolCallId`). A t
 change back keeps what that needs under that id, on its own side of the boundary. A call without a
 result stays without one: after a stop nobody knows whether it took effect.
 
+The dispatcher (`createTaskDispatcher`) is a layer over the board's public API, so a host may write
+its own. It is declarations and one `execute`, not a `ToolSet`: a realtime transport wants plain
+function declarations, and an adapter to the AI SDK is five lines. It counts the calls because the
+board's summary counts steps, and a step may end well around a call that failed. A failure that the
+same call made up for on a later try is told in softer words: a warning on every second try is one
+nobody listens to. The same call means the same arguments. A softer rule - any later success of the
+tool, or a new plan that went well - made a real fast model say "sent" when the mail to Bob had failed
+and one to Ann had gone out. So a corrected address raises a mild alarm: that errs on the honest side.
+It waits a little
+for a stopped run (`stopWaitMs`), because "stopped, and this was already done" is the answer the
+person needs. It keeps no timer beyond that wait: when to speak of the news is the host's decision.
+
 A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
 over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
 the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
@@ -805,6 +817,15 @@ treat the result as `untrusted`; and make an open-internet fetch ask like a
 write, because the URL itself is a way to leak data. CORS and Private Network
 Access are the backstop, and `egress.fetch` lets a host route the request through
 a gateway running the real safe fetch. See [security.md](./security.md).
+
+**`ask` is a question of the approval handler, not a new channel.** A host that already draws
+approval cards gets the site question the same way (`req.site`), with the same time limit, stop,
+wait clock and events, and a helper's question marked as any of its questions is. What differs from
+a tool's consent: no mode, rule or "always allow" answers it, and "remember" means the host, not the
+tool. The run's gate asks before the tool runs, not the tool itself, so that one card covers both
+when `web_fetch` also needs consent. The grant is checked again by the tool against the very address
+it is about to request, so a tool run outside the gate refuses as without `ask`. The "Always" list
+lives only in the agent's memory: the app has the settings it came from, and `onAllowHost` tells it.
 
 ## Search: an engine you bring, a request that cannot wander
 

@@ -272,6 +272,9 @@ const Map<String, Object> catalogCa = {
   },
   'deviceModelBusy':
       'El model d’aquest dispositiu està responent en un altre xat. Espera que acabi o atura’l.',
+  'chatNewAnswer': 'resposta nova',
+  'deleteAnsweringChat':
+      'Aquest xat encara s’està responent. Si el suprimeixes, la resposta s’atura.',
   'fromAnotherTab': 'des d’una altra pestanya',
   'failed': 'error',
   'toolUnfinished': 'sense acabar',
@@ -381,6 +384,11 @@ const Map<String, Object> catalogCa = {
   'changeDone': 'Fet',
   'changeSince': 'Des d’aleshores s’ha tornat a canviar',
   'changeNextMessage': 'S’aplica a partir del teu proper missatge',
+  'siteLead': 'L’assistent vol llegir un lloc web',
+  'siteOnce': 'Una vegada',
+  'siteAlways': 'Sempre',
+  'siteNo': 'No',
+  'siteAlwaysNote': '«Sempre» afegeix el lloc a la llista de la configuració.',
   'hostSettingsTitle': 'Configuració de l’aplicació',
   'hostSettingsBuiltIn': 'Integrat',
   'hostSettingsLead':

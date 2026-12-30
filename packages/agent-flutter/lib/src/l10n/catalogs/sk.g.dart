@@ -283,6 +283,8 @@ const Map<String, Object> catalogSk = {
   },
   'deviceModelBusy':
       'Model v tomto zariadení odpovedá v inom chate. Počkajte, kým skončí, alebo ho zastavte.',
+  'chatNewAnswer': 'nová odpoveď',
+  'deleteAnsweringChat': 'V tomto chate sa ešte odpovedá. Odstránením odpoveď zastavíte.',
   'fromAnotherTab': 'z inej karty',
   'failed': 'zlyhalo',
   'toolUnfinished': 'nedokončené',
@@ -396,6 +398,11 @@ const Map<String, Object> catalogSk = {
   'changeDone': 'Hotovo',
   'changeSince': 'Odvtedy znova zmenené',
   'changeNextMessage': 'Platí od vašej ďalšej správy',
+  'siteLead': 'Asistent chce prečítať web',
+  'siteOnce': 'Raz',
+  'siteAlways': 'Vždy',
+  'siteNo': 'Nie',
+  'siteAlwaysNote': '„Vždy“ pridá web do zoznamu v nastaveniach.',
   'hostSettingsTitle': 'Nastavenia aplikácie',
   'hostSettingsBuiltIn': 'Vstavané',
   'hostSettingsLead':

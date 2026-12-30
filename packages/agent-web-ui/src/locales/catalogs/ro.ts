@@ -267,6 +267,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Modelul de pe acest dispozitiv răspunde în altă conversație. Așteptați să termine sau opriți-l.',
+  chatNewAnswer: 'răspuns nou',
+  deleteAnsweringChat: 'În această conversație încă se răspunde. Ștergerea ei oprește răspunsul.',
   fromAnotherTab: 'din altă filă',
   failed: 'eșuat',
   toolUnfinished: 'neterminat',
@@ -370,6 +372,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Gata',
   changeSince: 'Modificată din nou de atunci',
   changeNextMessage: 'Se aplică de la următorul mesaj',
+  siteLead: 'Asistentul vrea să citească un site',
+  siteOnce: 'O dată',
+  siteAlways: 'Mereu',
+  siteNo: 'Nu',
+  siteAlwaysNote: '„Mereu” adaugă site-ul în lista din setări.',
   hostSettingsTitle: 'Setările aplicației',
   hostSettingsBuiltIn: 'Integrat',
   hostSettingsLead:
