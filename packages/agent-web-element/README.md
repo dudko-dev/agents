@@ -234,6 +234,12 @@ box of your own),
 start a new one - the next message is saved into the chat that was shown. A person starts a new
 chat with New chat or `/new`).
 
+With several chats at once, deleting a chat that is being answered asks with `window.confirm`. A
+page that runs in a sandboxed `<iframe>` without `allow-modals` gets `false` with nothing shown, so
+the delete does nothing there: give your own question as
+`el.options = { confirmDeleteAnswering: (chat) => myConfirm(chat.title) }` (a boolean, or a promise
+of one).
+
 ## Attributes
 
 For plain HTML, strings only. A property of the same meaning wins over its attribute.

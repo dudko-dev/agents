@@ -2040,6 +2040,10 @@ What the host can hide, replace or ask its own way:
 | `showStopAll` | "Stop all" (default true) |
 | `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
 
+A page in a sandboxed `<iframe>` without `allow-modals` gets `false` from `window.confirm` with
+nothing shown, so there the delete of an answering chat does nothing: pass `confirmDeleteAnswering`
+with a question of your own.
+
 `<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
 too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
 `showRunRefusal` and `renderRunRefusal`. The minimal `<Composer>` keeps the text when its
