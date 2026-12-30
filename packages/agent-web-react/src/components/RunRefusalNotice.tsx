@@ -39,7 +39,8 @@ export const RunRefusalNotice = ({
               className="awr-linkbtn awr-notice__action"
               onClick={() => onOpenChat(chat.id)}
             >
-              {L.chatUnsavedOpen}: {chat.title}
+              {/* (One not listed yet, or with no saved chats, has no title.) */}
+              {L.chatUnsavedOpen}: {chat.title || L.newChat}
             </button>
           ))}
         </span>
