@@ -1354,7 +1354,7 @@ live in the process's memory: a restart ends them.
 **A budget for all tasks together** (`limits` of the browser sibling's board) is not supported here
 yet: `createTaskBoard` refuses the option instead of ignoring it. The agent's own `limits` cap each
 task as they cap any run. In Orchestrator mode a limit stops the nodes, not the run itself: such a task
-has failed steps and no `budgetExceeded`.
+may have failed steps and never has `budgetExceeded`; compare its `usage` with your limit.
 
 **Failed steps** are not counted as done: `progress.failed` has the steps that ended blocked or in an
 error (a graph's nodes whose last visit failed). A task in which some steps failed is `done` with the

@@ -104,7 +104,7 @@ export interface TaskAction {
 
 /** Tool calls kept for one task, the newest; `progress.toolCalls` counts every answered one. */
 export const TASK_MAX_ACTIONS = 200
-/** A call's or a request's id that can carry no sentence. */
+/** The shape of a call's or a request's id that is passed on: one word, no spaces. */
 const PLAIN_ID = /^[A-Za-z0-9_.:-]{1,128}$/
 const isPlainId = (id: unknown): id is string => typeof id === 'string' && PLAIN_ID.test(id)
 
