@@ -120,6 +120,10 @@ test('a stopped task says so, and Stop does nothing more', () => {
   const html = list({ tasks: [task('a')], stopping: new Set(['a']) })
   assert.ok(html.includes(V.taskStopping))
   assert.match(html, /awr-voicetask__stop"[^>]*aria-disabled="true"/)
+  // Nor is there anything left to allow.
+  const asked = { tasks: [asks('a', request('r1'))], onAnswer: () => {} }
+  assert.ok(list(asked).includes('awr-voiceask'))
+  assert.ok(!list({ ...asked, stopping: new Set(['a']) }).includes('awr-voiceask'))
 })
 
 test('no tasks: nothing at all, in no place', () => {
@@ -212,4 +216,38 @@ test('ended ones fold after a few, never one that failed', () => {
   assert.ok(html.includes(V.tasksMore(1)))
   assert.ok(html.includes('Task e1'))
   assert.ok(!html.includes('Task e2'))
+})
+
+test('what no row can show brings the chat into view, and nothing else does', () => {
+  const shows = (tasks: VoiceChatTask[], state = on, more: Partial<UseVoiceChatOptions> = {}) =>
+    draw(state, true, { tasks, ...more }).screen !== ''
+  assert.ok(shows([asks('a', request('r1')), task('b')]))
+  for (const more of [{ skill: {} }, { app: {} }, { change: {} }, { site: {} }]) {
+    const tasks = [task('b'), asks('a', request('r1', more))]
+    assert.ok(!shows(tasks))
+    // While the conversation asks about it, its own card is on the screen.
+    assert.ok(shows(tasks, { ...on, approval: spoken('r1', 'a') }))
+    assert.ok(!shows(tasks, { ...on, approval: spoken('r9') }))
+    // A list of the host's own is the host's to judge.
+    assert.ok(shows(tasks, on, { renderTasks: () => 'mine' }))
+  }
+  assert.ok(!shows([task('a', { state: 'waiting-for-answer', waiting: true })]))
+  // Over, whatever is left in it.
+  assert.ok(shows([{ ...asks('a', request('r1', { site: {} })), state: 'stopped' }]))
+})
+
+test('the card of a row: the input as the chat shows it, and that a helper asks', () => {
+  const of = (over: object) => list({ tasks: [asks('a', request('r1', over))], onAnswer: () => {} })
+  const long = of({ input: { code: `${'x'.repeat(250)}END${'y'.repeat(200)}` } })
+  assert.ok(long.includes('xEND'))
+  assert.match(long, /y\u2026<\/code>/)
+  assert.ok(of({}).includes(V.allowTitle))
+  const helper = of({ subagent: { id: 's', depth: 1, role: 'Editor' } })
+  assert.ok(helper.includes('The helper “Editor” wants to run fs_write'))
+})
+
+test('on its own the list has its live region before the first task', () => {
+  const region = '<div class="awr-voicesr" role="status" aria-live="polite"></div>'
+  assert.equal(list({}), region)
+  assert.ok(list({ tasks: [task('a')] }).startsWith(region))
 })

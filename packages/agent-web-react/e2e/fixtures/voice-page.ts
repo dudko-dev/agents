@@ -51,6 +51,8 @@ export interface VoicePageOptions {
   tasks?: boolean
   /** The package's own list (`tasks`), of what `set({ list })` says. */
   list?: readonly VoiceChatTask[]
+  /** Stop finds nothing to stop. */
+  refuseStop?: boolean
 }
 
 export interface VoicePageApi {
@@ -170,7 +172,13 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
     levels,
     ...(options.tasks ? { renderTasks } : {}),
     ...(state.list
-      ? { tasks: state.list, onStopTask: (id: string) => void calls.push(`stop ${id}`) }
+      ? {
+          tasks: state.list,
+          onStopTask: (id: string) => {
+            calls.push(`stop ${id}`)
+            return !options.refuseStop
+          },
+        }
       : {}),
     ...options.options,
     onStart: (choice) => {

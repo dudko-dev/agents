@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { defaultLabels } from '../dist/index.js'
 import type { VoiceChatTask } from '../dist/voice.js'
 import type { VoicePageOptions } from './fixtures/voice-page.ts'
@@ -268,6 +268,142 @@ test('a screen reader is told a change of state once, never a step', async ({ pa
   )
 })
 
+// ── a request answered on the screen ──
+
+const wants = (id: string, path: string, over: object = {}) => ({
+  id,
+  name: 'fs_delete',
+  input: { path },
+  readOnly: false,
+  status: 'pending' as const,
+  ...over,
+})
+const asks = (id: string, title: string, ...approvals: ReturnType<typeof wants>[]) =>
+  task(id, title, { state: 'waiting-for-approval', waiting: true, approvals })
+const spoken = (id: string, taskId: string, detail: string) => ({ ...ASKED, id, taskId, detail })
+const allow = (page: Page) => cards(page).getByRole('button', { name: V.allow })
+const press = async (page: Page, target: Locator) => {
+  const box = (await target.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+}
+const TMP = wants('r1', 'tmp.txt')
+const THESIS = wants('r2', 'thesis.docx')
+
+test('a press begun on one request of a task never answers its next one', async ({ page }) => {
+  for (const by of ['mouse', 'Space']) {
+    await open(page, PHONE, { state: ON, list: [asks('a', 'Tidy', TMP, THESIS)] })
+    await expect(cards(page)).toContainText('tmp.txt')
+    if (by === 'mouse') await press(page, allow(page))
+    else {
+      await allow(page).focus()
+      await page.keyboard.down('Space')
+    }
+    await set(page, { list: [asks('a', 'Tidy', THESIS)] })
+    await expect(cards(page)).toContainText('thesis.docx')
+    if (by === 'mouse') await page.mouse.up()
+    else await page.keyboard.up('Space')
+    expect(await calls(page), by).toEqual([])
+    await allow(page).click()
+    expect(await calls(page), by).toEqual(['answer r2 allow'])
+  }
+})
+
+test('nor does one begun on the card of the conversation', async ({ page }) => {
+  const list = [asks('a', 'Tidy', TMP), asks('b', 'Thesis', THESIS)]
+  for (const size of [PHONE, DESKTOP]) {
+    await open(page, size, { state: { ...ON, approval: spoken('r1', 'a', 'tmp.txt') }, list })
+    await press(page, allow(page))
+    await set(page, {
+      approval: spoken('r2', 'b', 'thesis.docx'),
+      list: [task('a', 'Tidy'), list[1]!],
+    })
+    await expect(cards(page)).toContainText('thesis.docx')
+    await page.mouse.up()
+    expect(await calls(page), size.join('x')).toEqual([])
+  }
+})
+
+test('what a row cannot show brings the chat into view; answered, the screen is back', async ({
+  page,
+}) => {
+  const screen = page.locator('.awr-voicescreen')
+  const site = wants('r1', 'x', { site: { host: 'a.example', url: 'https://a.example/' } })
+  await open(page, PHONE, { state: ON, list: [REPORT] })
+  for (const waits of [
+    asks('a', 'News', site),
+    task('a', 'News', { state: 'waiting-for-answer', waiting: true }),
+  ]) {
+    await expect(screen).toBeVisible()
+    await set(page, { list: [REPORT, waits] })
+    await expect(screen).toHaveCount(0)
+    await expect(line(page)).toContainText('1 needs you')
+    await set(page, { list: [REPORT, task('a', 'News')] })
+  }
+  await expect(screen).toBeVisible()
+})
+
+test('Allow is never on a low screen without what it allows: the chat is', async ({ page }) => {
+  const screen = page.locator('.awr-voicescreen')
+  for (const size of [
+    [320, 568],
+    [844, 390],
+  ] as [number, number][]) {
+    await open(page, size, { state: ON, list: [asks('a', 'Tidy', TMP), REPORT] })
+    await expect(screen).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(0)
+    await set(page, { list: [task('a', 'Tidy'), REPORT] })
+    await expect(screen).toBeVisible()
+  }
+  await open(page, PHONE, { state: ON, list: [asks('a', 'Tidy', TMP), REPORT] })
+  await expect(screen).toBeVisible()
+  await expect(allow(page)).toBeInViewport()
+})
+
+test('a Stop that found nothing to stop says nothing', async ({ page }) => {
+  await open(page, DESKTOP, { state: ON, list: [REPORT], refuseStop: true })
+  await stop(page, REPORT.title).click()
+  expect(await calls(page)).toEqual(['stop report'])
+  await expect(row(page, 'report')).toContainText(V.taskWorking)
+  await stop(page, REPORT.title).click()
+  expect(await calls(page)).toEqual(['stop report', 'stop report'])
+})
+
+test('the focus: kept on a Stop whose row moves, and on something once the list is closed', async ({
+  page,
+}) => {
+  const active = () =>
+    page.evaluate(() => {
+      const el = window.e2eDom.active()
+      return el?.getAttribute('aria-label') ?? el?.tagName ?? ''
+    })
+  // Each of the two is the one that React moves, by the other's change of place.
+  for (const [mine, other] of [
+    [REPORT, LONG],
+    [LONG, REPORT],
+  ] as const) {
+    await open(page, DESKTOP, { state: ON, list: [REPORT, LONG] })
+    await stop(page, mine.title).focus()
+    for (const list of [
+      [mine, { ...other, state: 'waiting-for-approval' as const }],
+      [{ ...mine, state: 'waiting-for-approval' as const }, other],
+      [mine, { ...other, state: 'waiting-for-approval' as const }],
+    ]) {
+      await set(page, { list })
+      expect(await active()).toBe(`${L.stop}: ${mine.title}`)
+    }
+  }
+  // Let go by the person, it is not taken back.
+  await page.evaluate(() => (window.e2eDom.active() as HTMLElement).blur())
+  await set(page, { list: [LONG, REPORT] })
+  expect(await active()).not.toContain(L.stop)
+
+  await open(page, DESKTOP, { state: OFF, list: [ENDED[0]!] })
+  await list(page).getByRole('button', { name: L.close, exact: true }).press('Enter')
+  await expect(list(page)).toHaveCount(0)
+  expect(await active()).toBe(V.title)
+})
+
 for (const [what, options] of [
   ['left to right', {}],
   ['right to left, light', { dir: 'rtl', chat: { theme: 'light' } }],
@@ -278,7 +414,9 @@ for (const [what, options] of [
     const sizes: [number, number][] = [[320, 568], PHONE, [844, 390], [768, 1024], DESKTOP]
     for (const size of sizes) {
       const at = size.join('x')
-      await open(page, size, { ...options, state: ON, list: ALL })
+      // Without a card: on a low screen it brings the chat instead.
+      const list = ALL.map((of) => ({ ...of, approvals: [] }))
+      await open(page, size, { ...options, state: ON, list })
       expect(await sideways(page), `${at}: in the conversation`).toEqual([])
       // What waits for the person is in view, with its Stop.
       if (!options.lang) await expect(stop(page, LETTER.title)).toBeInViewport({ ratio: 0.9 })

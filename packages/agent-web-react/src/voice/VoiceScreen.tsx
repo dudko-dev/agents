@@ -169,7 +169,14 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
             </div>
             {tasks !== undefined && <div className="awr-voicescreen__tasks">{tasks}</div>}
           </div>
-          {approval && <VoiceApproval approval={approval} onAnswer={onAnswer!} labels={labels} />}
+          {approval && (
+            <VoiceApproval
+              key={approval.id}
+              approval={approval}
+              onAnswer={onAnswer!}
+              labels={labels}
+            />
+          )}
           <Reserved
             className="awr-voicescreen__hint"
             text={failed ? '' : voiceHintText(state, L)}
