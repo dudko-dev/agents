@@ -581,6 +581,7 @@ void main() {
       final old = c.value.sessionId;
       final asked = model.requests.length;
       final run = c.run('The goal');
+      expect(c.value.isRunning, isTrue, reason: 'at once, also while the context is read');
       c.loadChat('other', messages: const []);
       await run.timeout(const Duration(seconds: 20));
       expect(model.requests, hasLength(asked), reason: 'nothing is asked of the model');

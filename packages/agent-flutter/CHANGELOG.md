@@ -7,7 +7,17 @@
   `start()` to its end, closes itself after a silence and at its longest, and asks for approvals by
   voice; `GeminiLiveTransport` holds the conversation with Google's Live API. The microphone and the
   loudspeaker are the host's (`GeminiLiveAudio`). `Endpointer` and `SentenceSegmenter` work on
-  their own. The web's chained transport is not included yet. New dependency: `unorm_dart` (MIT).
+  their own. New dependency: `unorm_dart` (MIT).
+- **A voice conversation that drives a chat** (`VoiceChat`, same entry): what is said runs the
+  chat's agent, its answer is read aloud, both are messages of the chat. By Google's Live API or by
+  a chain of speech-to-text, the agent and text-to-speech (`ChainedTransport`, `SpeechQueue`), with
+  the host's microphone and player. On autopilot a write that cannot be undone is announced first
+  and asked about when somebody speaks; off, every request is asked. With it `EnergyVoiceDetector`,
+  `voiceWays`, and on the controllers `askAboutWrites`, `record` and `showSpoken`
+  (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
+  `RunOptions.toolApprovalMode`.
+- `LocalAgentController.run` shows the run as under way at once, also while the page context (the
+  location) is still being read for it: `stop` works meanwhile.
 - `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
   run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
   end, however it ended, before a follow-up begins.

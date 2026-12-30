@@ -173,8 +173,18 @@ avoided goes in the README.
   seed too (edit the numbers, do not commit them). `tests/voice-{session,endpointer,sentences,
   approvals,gemini-live}.test.ts` are ported case by case (`test/voice_*_test.dart`). Different on
   purpose: enums where the web has strings, `wordsOf` writes the Greek final sigma as the other
-  one, the Unicode normalization is `unorm_dart`'s. NOT ported: `chained-transport.ts`,
-  `speech-queue.ts`, the browser's sound of `gemini-live-audio.ts`. `onPartial` is in
+  one, the Unicode normalization is `unorm_dart`'s. NOT ported: the browser's sound of
+  `gemini-live-audio.ts` and the browser's detector of `detector.ts` (its worklet).
+  The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
+  `createVoiceChat`), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
+  `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
+  `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
+  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`. Their
+  TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
+  `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`,
+  `controller_voice` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
+  scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: several chats at once
+  (`backgroundRuns`: this controller has one run), a run of another tab, `forgetSession`, a core with no mode per run. `onPartial` is in
   the port's own tests only: the traces do not have it. Not tried with a real
   microphone, on a device or against Google's servers.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
@@ -466,7 +476,17 @@ after the whole question and its echo, whole, in time and the last thing said; a
 otherwise than written never heard; what the model does of an overheard "yes" refused; the
 credential in no event, error or log - the `guard:` tests of `test/voice_approvals_test.dart`,
 `test/voice_session_test.dart`, `test/voice_gemini_live_test.dart`,
-`test/voice_live_socket_test.dart`) and the session lock's
+`test/voice_live_socket_test.dart`), the voice conversation (nothing
+held or opened before `start()`; what runs by itself, is announced or is asked -
+`voiceAutopilotStep`, a server agent's requests always asked; a held run asking to its end and in
+its follow-up; no announced call after anybody spoke, may have spoken unheard, the card
+answered, autopilot went off or the conversation is closing; autopilot switched on by the button
+only; only the owner drives, stops or approves; a server's skill on the card only; the live model's
+functions carry the person's words, never the model's, and say only what happened; a recording
+never read with older sound, a clipped one never a yes; every end releasing the microphone, the
+timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
+`test/voice_chat_test.dart`, `test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
+`test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
 `test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see

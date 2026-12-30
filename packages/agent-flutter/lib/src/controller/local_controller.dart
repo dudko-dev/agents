@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../page_context/page_context.dart';
 import '../state/json.dart';
@@ -158,6 +159,20 @@ class LocalAgentController extends AgentController {
   // What the person told a run that [loadChat] stopped and that never took it, by session: offered
   // in `undelivered` whenever that chat is in view, until they send or discard it.
   final _owed = <String, List<String>>{};
+  // What writes a conversation into the agent's memory - a run (with what it owes at its end), a
+  // compaction, an exchange - and the session it writes.
+  final _writing = <Future<void>, String>{};
+  // The chats whose consent requests a view answers itself ([askAboutWrites]), with how many do.
+  final _held = <String, int>{};
+  // The run under way is answered by such a view, for the whole of its life.
+  bool _asks = false;
+  // Exchanges no run made, written one after another; which of [_writing] they are.
+  Future<void> _recording = Future.value();
+  final _records = <Future<void>>{};
+  // Counted up when a conversation is dropped ([reset]): what waited for it goes too.
+  final _dropped = <String, int>{};
+  // What was said of a chat that was not in view: shown when it is again, for its writer to save.
+  final _unshown = <String, List<AgentAction>>{};
   int _generation = 0;
   int _build0 = 0;
   ({String status, String? error}) _buildStatus = (status: 'idle', error: null);
@@ -273,7 +288,7 @@ class LocalAgentController extends AgentController {
     final current = _agent;
     if (disposed || current == null || _abort != null) return null;
     final view = _view;
-    final result = await current.compact(sessionId: _sessionId);
+    final result = await _writes(_sessionId, current.compact(sessionId: _sessionId));
     if (result.compacted && !disposed && view == _view) {
       _dispatchEvent({
         'type': 'context.compacted',
@@ -300,24 +315,46 @@ class LocalAgentController extends AgentController {
     String? mode,
     String? resumeFromRunId,
     Map<String, Object?>? context,
+  }) => _writes(
+    _sessionId,
+    _runNow(
+      goal,
+      label: label,
+      attachments: attachments,
+      files: files,
+      mode: mode,
+      resumeFromRunId: resumeFromRunId,
+      context: context,
+    ),
+  );
+
+  /// [work] writes the memory of [session] until it is over.
+  Future<T> _writes<T>(String session, Future<T> work) {
+    late final Future<void> over;
+    over = work.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      _writing.remove(over);
+    });
+    _writing[over] = session;
+    return work;
+  }
+
+  Future<ChatRunResult?> _runNow(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+    String? mode,
+    String? resumeFromRunId,
+    Map<String, Object?>? context,
+    bool asks = false,
   }) async {
+    // A view answers this chat's requests, or did when the run that this one follows was asked for.
+    final asked = asks || _held.containsKey(_sessionId);
     // The conversation this run belongs to: another one may be shown before it is over
     // ([loadChat], [reset]), and nothing of this one goes there.
     final view = _view;
     final mine = _Live(_sessionId);
     _lives.add(mine);
-    // What the person is looking at, read before the run starts (a resume has its own goal).
-    Map<String, Object?>? pageCtx;
-    if (resumeFromRunId == null && _agent != null && _abort == null && !disposed) {
-      final got = pageContextFor(context);
-      pageCtx = got is Future ? await got : got;
-    }
-    if (!disposed && view != _view) {
-      // The chat was left while the context was read: as a run stopped before it began.
-      _lives.remove(mine);
-      _owe(mine, [if ((label ?? goal).trim().isNotEmpty) label ?? goal]);
-      return null;
-    }
     final current = _agent;
     if (disposed || current == null || _abort != null) {
       _lives.remove(mine);
@@ -325,6 +362,7 @@ class LocalAgentController extends AgentController {
     }
     final controller = AbortController();
     _abort = controller;
+    _asks = asked;
     final control = createRunControl();
     _control = control;
     var left = <String>[];
@@ -343,6 +381,13 @@ class LocalAgentController extends AgentController {
       apply(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
     }
     try {
+      // What the person is looking at, read before the run starts (a resume has its own goal): the
+      // location may ask the device now. The run is shown as under way meanwhile, and can be stopped.
+      Map<String, Object?>? pageCtx;
+      if (resumeFromRunId == null) {
+        final got = pageContextFor(context);
+        pageCtx = got is Future ? await got : got;
+      }
       final result = await current.run(
         goal,
         RunOptions(
@@ -356,6 +401,10 @@ class LocalAgentController extends AgentController {
           context: pageCtx,
           // The person's pick for this run (`setThinking`); 'auto' sends nothing.
           thinking: thinkingState.runLevel(),
+          // Somebody answers the requests ([askAboutWrites]): this run's own mode, not the chat's.
+          toolApprovalMode: asked && _mode == ToolApprovalMode.autopilot
+              ? ToolApprovalMode.askWrites
+              : null,
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';
@@ -407,6 +456,9 @@ class LocalAgentController extends AgentController {
     } finally {
       _abort = null;
       _control = null;
+      _asks = false;
+      // The autopilot the agent was not told of while this run went.
+      if (asked && _mode == ToolApprovalMode.autopilot) _agent?.setToolApprovalMode(_mode);
       _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'the run ended'));
       _questionQueue.cancel();
       apply(StatusAction(_buildStatus.status, _buildStatus.error));
@@ -427,7 +479,8 @@ class LocalAgentController extends AgentController {
         apply(const UndeliveredAction([]));
       } else if (!controller.signal.aborted && !stopped && followUp) {
         apply(const UndeliveredAction([], settle: true));
-        unawaited(run(left.join('\n\n')));
+        final next = left.join('\n\n');
+        unawaited(_writes(_sessionId, _runNow(next, asks: asked)));
       } else {
         apply(UndeliveredAction(left));
       }
@@ -538,10 +591,91 @@ class LocalAgentController extends AgentController {
   void setApprovalMode(String mode) {
     if (disposed) return;
     final next = _modeOfWire(mode);
-    _agent?.setToolApprovalMode(next);
+    // A run a view answers is not loosened to autopilot: that choice is for the runs to come, and
+    // the agent hears of it when this one is over.
+    if (!_asks || next != ToolApprovalMode.autopilot) _agent?.setToolApprovalMode(next);
     if (_mode == next) return;
     _mode = next;
     changed();
+  }
+
+  @override
+  void Function()? askAboutWrites() {
+    final session = _sessionId;
+    _held[session] = (_held[session] ?? 0) + 1;
+    var holds = true;
+    return () {
+      if (!holds) return;
+      holds = false;
+      final left = _held[session]! - 1;
+      if (left > 0) {
+        _held[session] = left;
+      } else {
+        _held.remove(session);
+      }
+    };
+  }
+
+  @override
+  bool record({String? user, String? assistant, String? note, String? sessionId}) {
+    final of = sessionId ?? _sessionId;
+    final said = user?.trim() ?? '';
+    final answered = assistant?.trim() ?? '';
+    if (disposed || (said.isEmpty && answered.isEmpty)) return false;
+    final generation = _dropped[of] ?? 0;
+    final exchange = ExchangeAction(user: said, assistant: answered, at: _now());
+    List<Future<void>> runs() => [
+      for (final MapEntry(key: work, value: session) in _writing.entries)
+        if (session == of && !_records.contains(work)) work,
+    ];
+    final before = _recording;
+    Future<void> write() async {
+      await before;
+      // After the run or compaction under way (and a follow-up run it starts).
+      for (var busy = runs(); busy.isNotEmpty; busy = runs()) {
+        await Future.wait(busy);
+      }
+      if ((_dropped[of] ?? 0) != generation) return;
+      _landIn(of, exchange);
+      final memory = _config.memory;
+      if (memory == null) return;
+      // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
+      Future<void> keep(String role, String text) =>
+          memory.append(of, StoredMessage(role: role, content: text));
+      if (said.isNotEmpty) await keep('user', neutralizeActionRecords(said));
+      if (answered.isNotEmpty) {
+        final kept = neutralizeActionRecords(answered);
+        await keep('assistant', note == null || note.isEmpty ? kept : '$kept\n$note');
+      }
+    }
+
+    // A memory that fails is told, as a run's failure to write it is.
+    late final Future<void> done;
+    done = write()
+        .catchError((Object err) {
+          debugPrint('the exchange was not kept in memory: ${errorText(err)}');
+        })
+        .whenComplete(() {
+          _records.remove(done);
+          _writing.remove(done);
+        });
+    _recording = done;
+    _records.add(done);
+    _writing[done] = of;
+    return true;
+  }
+
+  @override
+  void showSpoken(String messageId, String spoken, {String? sessionId}) =>
+      _landIn(sessionId ?? _sessionId, SpokenAction(messageId, spoken));
+
+  /// What no run says of a chat lands in that chat, whichever is shown by then.
+  void _landIn(String session, AgentAction action) {
+    if (session == _sessionId) {
+      apply(action);
+    } else {
+      (_unshown[session] ??= []).add(action);
+    }
   }
 
   /// Another conversation takes the view: the run of the one shown is stopped, since nobody could
@@ -580,6 +714,7 @@ class LocalAgentController extends AgentController {
       if (run.session == _sessionId) run.dropped = true;
     }
     _owed.remove(_sessionId);
+    _dropped[_sessionId] = (_dropped[_sessionId] ?? 0) + 1;
     _leave();
     apply(const ResetAction());
     unawaited(_config.memory?.clear(_sessionId).catchError((Object _) {}));
@@ -622,6 +757,7 @@ class LocalAgentController extends AgentController {
     final before = state;
     apply(LoadAction(messages ?? const [], totalUsage));
     if (switched && identical(state, before)) changed();
+    (_unshown.remove(sessionId) ?? const []).forEach(apply);
     _offerOwed();
   }
 

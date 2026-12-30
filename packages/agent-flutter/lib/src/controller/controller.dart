@@ -295,6 +295,28 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
     if (!_disposed) _thinking.offer(thinkingLevels: levels);
   }
 
+  /// While held, a run of the chat shown now started from then on asks about every write, also when
+  /// the chat's mode is `autopilot` (a stricter mode stays as it is), and keeps asking until it is
+  /// over: for a view that answers the requests itself, a voice conversation. No other chat's run is
+  /// touched, and the snapshot's `approvalMode` does not change. Returns the release.
+  /// Null: this controller cannot be made to ask (an agent on a server, whose policy raises the
+  /// requests), so the view does not decide any by itself.
+  void Function()? askAboutWrites() => null;
+
+  /// An exchange no run made (a live voice model answered by itself): added to the transcript and
+  /// to the agent's memory of the conversation, so the next run knows of it. It waits for whatever
+  /// writes that memory (a run, a compaction). A conversation that has left the view ([sessionId])
+  /// gets it in its memory, and in its transcript when it is shown again. [note] is added under the
+  /// answer in the agent's MEMORY only, never shown ("no tool ran for this"). False: nothing was
+  /// taken (empty, disposed, an agent on a server).
+  bool record({String? user, String? assistant, String? note, String? sessionId}) => false;
+
+  /// The voice was cut on this answer and did not go back to it: the message shows [spoken] (its
+  /// beginning), the whole answer stays on it (`written`). Nothing changes while the answer is
+  /// being written, or when [spoken] is not a proper beginning of it. [sessionId]: the chat the
+  /// message is of (default: the one shown).
+  void showSpoken(String messageId, String spoken, {String? sessionId}) {}
+
   /// Clear the whole conversation: the view and the agent's memory of it. This is not a new saved
   /// chat: an agent on the device keeps its session id, so what is sent afterwards is saved into the
   /// chat that was shown - a host that saves chats starts a new one with `loadChat` of a new id

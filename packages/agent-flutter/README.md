@@ -646,9 +646,80 @@ await voice.start();
   [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
   that matters asks for its own approval on every call.
 
-`Endpointer` (when a turn ends) and `SentenceSegmenter` (a streamed answer cut into sentences) work
-on their own too. For another way to hear and speak, implement `VoiceTransport`. The web package's
-chained transport (speech-to-text, a model and text-to-speech as separate calls) is not included.
+`Endpointer` (when a turn ends), `SentenceSegmenter` (a streamed answer cut into sentences) and
+`SpeechQueue` (what is said, in order, and stopped when the person speaks) work on their own too.
+For another way to hear and speak, implement `VoiceTransport`.
+
+#### A conversation that drives a chat
+
+`VoiceChat` joins a session to a chat controller. What the person says and what the agent says are
+ordinary messages of the chat, as text; no sound is kept. An answer that was spoken over shows what
+was said (`ChatMessageView.written` keeps the whole).
+
+```dart
+final voice = VoiceChat(
+  chat: controller, // a LocalAgentController or a RemoteAgentController
+  transport: VoiceChatChain(
+    inputs: [VoiceInput(detector: microphone, record: microphone.record)], // yours, see below
+    transcribe: (audio, {required lang, required signal}) => mySpeechToText(audio, signal),
+    synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal),
+    createPlayer: MyPlayer.new,
+  ),
+  // or VoiceChatGeminiLive(credentials: ..., lang: 'en-US', createAudio: MyAudio.new)
+  approvals: VoiceApprovalOptions(read: classify),
+);
+
+await voice.start(); // in the tap
+```
+
+It is a `ValueListenable` too: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0
+to 1, for a wave), `autopilot`, `approval` (the call, and whether it is `announcing`, `waiting` or
+`asking`), `closed` (why it ended). Its methods: `start`, `stop`, `interrupt`, `setAutopilot`,
+`dispose`. One conversation at a time: a second one ends the first.
+
+- **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
+  agent, and the answer is read sentence by sentence as it is written. While a run goes on, an
+  utterance steers it, and "stop" stops it. Speaking over the voice stops the voice, never the run.
+- **Gemini Live**: the live model only talks; the agent does the work. Its functions send the
+  person's own words to the agent, each once, ask how the run goes, stop it (only when the person
+  has spoken since) and switch autopilot off. What the model answers by itself is added to the
+  chat, and to the agent's memory marked as said with no tool.
+- **Autopilot on** (the default; show it): a write that can be undone runs - the workspace's
+  `fs_write` and `fs_delete`, or what your `undoable` says. The workspace keeps no previous version
+  of a file: give your own `undoable` to have those announced as well. Any other write is said
+  aloud and runs after `announceMs` (four seconds), unless somebody speaks or the connection is
+  made again: then it is a question. A change of the app's settings, an app's own call, a server's
+  skill, an explicit rule and a read asked about are always a question.
+- **Autopilot off**: every request is a question: the card, and a spoken yes, whichever answers
+  first. Without `approvals.read` only the card allows. "Ask me first" or "turn off autopilot"
+  switches it off; only `setAutopilot(true)` switches it on.
+- **The chat's `approvalMode` is not changed.** An `autopilot` chat asks about its writes in the
+  runs started during the conversation (`askAboutWrites`; a run already going keeps its mode);
+  `ask-all` and `read-only` ask as ever.
+- **With an agent on a server** (`RemoteAgentController`) autopilot is off: the server's policy
+  raised the request, so it is a question for a person, and the conversation cannot make the server
+  ask about more.
+- **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared.
+  A run under way goes on in the chat.
+- **The words** (`words: VoiceChatWords(...)`): what is said and listened for, in English unless you
+  give your own.
+
+What the chain needs of the host:
+
+- `VoiceInput.detector`, a `VoiceActivityDetector`: it hands on every frame of the microphone,
+  speech or not. `EnergyVoiceDetector` makes the frames of 16-bit PCM by loudness against the
+  room's own noise. Ask for echo cancellation, or the agent hears itself and stops. One that runs
+  behind says so with `lagMs`.
+- `VoiceInput.record` starts a recording of the same microphone. It is called often: for every
+  utterance and every two seconds of quiet, and two run side by side for a moment.
+- `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
+  much was heard, so that an answer spoken over is cut at the right word. Or `speak`, a voice that
+  plays by itself (`createDeviceSpeaker`).
+- With several inputs (a call) each has its `source`; only `VoiceSource.owner` drives the agent,
+  stops it or approves.
+
+`voiceWays(googleKey:, speechToText:, textToSpeech:, pricePerMinute:)` returns the ways that can
+work with what a host has: Gemini Live first when there is a Google key, else the chain.
 
 ### Search in the panels
 
