@@ -242,7 +242,7 @@ void main() {
         expect(h.config.tools?.keys ?? const <String>[], isNot(contains(name)));
       }
       expect(await tester.runAsync(h.dump), contains('selfSettings: false'));
-      await openSettings(tester, 'app');
+      await openSettings(tester, 'tools');
       expect(state(), 'Off');
       await tap(tester, find.byKey(const ValueKey('screen-close')));
       final c = chatOf(tester).controller;
