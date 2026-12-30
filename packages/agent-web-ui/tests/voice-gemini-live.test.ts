@@ -1819,3 +1819,26 @@ test('the worklet turns any rate into 16 kHz pieces of 40 ms', () => {
     assert.equal(node.process([[]]), true)
   }
 })
+
+test('the words of both are shown as they come', async () => {
+  const partials: string[] = []
+  const t = setup({}, { onPartial: (p) => partials.push(`${p.from}: ${p.text}`) })
+  await t.start()
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(400)
+  t.socket().words('Почему небо ')
+  t.socket().words('голубое?')
+  t.socket().end('')
+  await settled()
+  t.socket().speak('Из-за ', 200)
+  t.socket().speak('света.', 200)
+  t.socket().done()
+  await t.clock.advance(1000)
+  assert.deepEqual(partials, [
+    'user: Почему небо',
+    'user: Почему небо голубое?',
+    'agent: Из-за ',
+    'agent: Из-за света.',
+  ])
+  t.session.stop()
+})

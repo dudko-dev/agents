@@ -808,3 +808,38 @@ test(
     assert.ok(whole > 16, `${whole} heard whole`)
   },
 )
+
+test('the text of the answer is shown as it is written', async () => {
+  const partials: string[] = []
+  const t = setup({}, { onPartial: (p) => partials.push(`${p.from}: ${p.text}`) })
+  await t.session.start()
+  await t.say('Hello')
+  assert.deepEqual(partials, [
+    'agent: First sentence. Second ',
+    'agent: First sentence. Second sentence here. Third one.',
+  ])
+  t.session.dispose()
+})
+
+test('the detector is started before the first recording is asked of it', async () => {
+  const order: string[] = []
+  const mic = fakeInput('owner')
+  const record = mic.input.record!
+  const transport = createChainedTransport({
+    inputs: {
+      detector: { start: () => void order.push('start'), stop: () => {} },
+      record: () => {
+        order.push('record')
+        return record()
+      },
+    },
+    transcribe: async () => '',
+    async *respond() {},
+    createAudio: () => fakeAudio().element,
+    synthesize: async () => new Blob([]),
+  })
+  const session = createVoiceSession({ transport })
+  await session.start()
+  assert.deepEqual(order, ['start', 'record'])
+  session.dispose()
+})

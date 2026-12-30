@@ -431,3 +431,51 @@ test('reconnecting is shown and is no silence; a call taken back is told', async
   assert.equal(h.snapshot().microphone, 'off')
   assert.equal(h.snapshot().reconnecting, false)
 })
+
+test('partial words reach onPartial only while they are being said or written', async () => {
+  const partials: string[] = []
+  const h = setup({ onPartial: (p) => partials.push(`${p.from} ${p.id} ${p.text}`) })
+  await h.session.start()
+  const t = h.on()
+  t.onPartialTranscript!('u', 'nobody speaks')
+  t.onTurnText!('t', 'no turn')
+  t.onUtteranceStart({ id: 'u', source: 'owner', agoMs: 0 })
+  t.onPartialTranscript!('u', 'hel')
+  t.onTranscript('u', 'hello')
+  t.onPartialTranscript!('u', 'too late')
+  t.onTurnStart('t')
+  t.onTurnText!('t', 'Hi')
+  t.onTurnEnd({ id: 't', text: 'Hi', spoken: 'Hi', interrupted: false })
+  t.onTurnText!('t', 'too late')
+  assert.deepEqual(partials, ['user u hel', 'agent t Hi'])
+  assert.deepEqual(
+    h.events.map((e) => e.type),
+    ['started', 'user', 'agent'],
+    'the events are as before',
+  )
+  h.session.stop()
+  t.onTurnText!('t', 'after the end')
+  assert.equal(partials.length, 2)
+})
+
+test('an onPartial that throws does not reach the transport', async () => {
+  const h = setup({
+    onPartial: () => {
+      throw new Error('the host’s')
+    },
+  })
+  await h.session.start()
+  const t = h.on()
+  const { error } = console
+  console.error = () => {}
+  try {
+    t.onUtteranceStart({ id: 'u', source: 'owner', agoMs: 0 })
+    assert.doesNotThrow(() => t.onPartialTranscript!('u', 'hel'))
+    t.onTranscript('u', 'hello')
+    t.onTurnStart('t')
+    assert.doesNotThrow(() => t.onTurnText!('t', 'Hi'))
+  } finally {
+    console.error = error
+    h.session.stop()
+  }
+})
