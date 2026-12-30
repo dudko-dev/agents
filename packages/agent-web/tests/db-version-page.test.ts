@@ -515,11 +515,15 @@ test('remembered: another tab’s upgrade above the page’s version shuts the p
 
 // ── Operations in flight when the page moves to a version ─────────────────────
 
-/** Run `during` once, inside the named WebCrypto call of the next operation. */
+/**
+ * Run `then` once, inside the named WebCrypto call of the next operation, which goes on after
+ * `until`: by default, time for a move that does not wait to close the connection.
+ */
 const during = async (
   method: 'encrypt' | 'generateKey',
   then: () => void,
   op: () => Promise<unknown>,
+  until: () => Promise<unknown> = () => new Promise((done) => setTimeout(done, 30)),
 ): Promise<void> => {
   const subtle = globalThis.crypto.subtle as unknown as Record<string, (...a: unknown[]) => unknown>
   const real = subtle[method]
@@ -528,8 +532,7 @@ const during = async (
     subtle[method] = real
     fired = true
     then()
-    // Time for a move that does not wait to close the connection.
-    await new Promise((done) => setTimeout(done, 30))
+    await until()
     return real.apply(globalThis.crypto.subtle, args)
   }
   try {
@@ -633,6 +636,8 @@ test('two tabs: a write in flight when ANOTHER tab upgrades fails, as before; th
       'encrypt',
       () => (theirs = tab.openAgentWebDB({ dbName: name, version: 4 })),
       () => vault.setSecret('k', 'v'),
+      // Their upgrade is through only once this page's connection is closed.
+      () => theirs!,
     ),
     { name: 'InvalidStateError' },
   )
