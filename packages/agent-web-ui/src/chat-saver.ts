@@ -1427,7 +1427,7 @@ export class ChatSaver {
    * @internal for the React hook.
    */
   storedIn(id: string): ChatRecordStore | undefined {
-    return this.chats.get(id)?.base?.store
+    return (this.chats.get(id)?.base ?? this.shelved.get(id))?.store
   }
 
   // ── the writes ─────────────────────────────────────────────────────────────

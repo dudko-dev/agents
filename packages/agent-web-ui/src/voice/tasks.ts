@@ -90,8 +90,9 @@ export interface VoiceTasksOptions {
   maxConcurrent?: number
   /**
    * Of the conversation's own board: one token budget for all its tasks. Whichever board has one,
-   * it begins anew with each `start()`; used up, the person is asked whether to go on, and until
-   * they agree nothing more is started.
+   * it is used up once, the person asked whether to go on, and nothing more started until they
+   * agree. It begins anew with their yes, and with a `start()` when no task goes and that question
+   * is not left unanswered.
    */
   limits?: TaskBoardLimits
   /** Run options of every task. How a task asks for consent is not among them: the chat says. */
@@ -287,8 +288,18 @@ interface Order {
   release: () => void
 }
 
-/** Of a host's board: the tasks of one conversation are the next one's too. */
-const known = new WeakMap<TaskBoard, { orders: Map<string, Order>; letGo?: () => void }>()
+/** Of a host's board: the tasks of one conversation are the next one's too, and their budget. */
+interface Shared {
+  orders: Map<string, Order>
+  letGo?: () => void
+  /** The shared budget: which one it is, counted from the first. */
+  budget: number
+  /** Which budget cut a task short: it ends later, perhaps under the next one. */
+  cutBy: Map<string, number>
+  /** It is used up. `'no'`: the person was asked, and did not want another. */
+  usedUp?: 'unanswered' | 'no'
+}
+const known = new WeakMap<TaskBoard, Shared>()
 
 export type VoiceTasks = NonNullable<ReturnType<typeof createVoiceTasks>>
 
@@ -326,7 +337,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     judged: deps.judged,
     isCalled: (text) => isCalled(text, deps.assistantName()),
   })
-  const shared = known.get(board) ?? { orders: new Map<string, Order>() }
+  const shared: Shared = known.get(board) ?? { orders: new Map(), budget: 0, cutBy: new Map() }
   known.set(board, shared)
   const { orders } = shared
   let starting: Order | undefined
@@ -342,8 +353,6 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   let exchangedAt = 0
   let list: readonly VoiceChatTask[] = Object.freeze([])
   let live = true
-  /** The shared budget is used up, and the person has not agreed to another. */
-  let usedUp = false
   /** A conversation goes on: there is somebody to ask. */
   let talking = false
   let askingBudget: AbortController | undefined
@@ -460,6 +469,8 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       orders.set(info.id, starting)
       starting.release = host.keep(starting.sessionId)
     }
+    if (info.budgetExceeded?.scope === 'tasks' && !shared.cutBy.has(info.id))
+      shared.cutBy.set(info.id, shared.budget)
     hold(info)
     void judge(info)
     refresh()
@@ -501,11 +512,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       origin.release()
       options.onTaskEnd?.(runOf(origin))
     }
-    // (The others end by it too: asked once.)
-    if (info.budgetExceeded?.scope === 'tasks' && !usedUp) {
-      usedUp = true
-      askBudget()
-    }
+    // Asked once: the others end by it too, and one cut by an earlier budget says nothing of this.
+    if (shared.cutBy.get(id) === shared.budget && !shared.usedUp) askBudget()
+    shared.cutBy.delete(id)
     news = news.filter((n) => n.id !== id)
     if (state !== 'stopped' && live && !origin?.signal.aborted) {
       // With trouble its answer is not said: it is in the chat, after what did not work.
@@ -516,8 +525,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     onChange()
   }
 
-  /** Asked as a question of the agent's is: read out, on the screen, answered in words or there. */
+  /**
+   * Used up: asked as a question of the agent's is - read out, on the screen, answered in words or
+   * there. With no conversation it waits for the next one's first order.
+   */
   const askBudget = () => {
+    shared.usedUp = 'unanswered'
     if (!talking || askingBudget) return
     const asking = new AbortController()
     askingBudget = asking
@@ -537,10 +550,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
         if (askingBudget === asking) askingBudget = undefined
         if (asking.signal.aborted || !('choice' in answer)) return
         if (answer.choice[0] === words.budgetMore) newBudget()
+        else shared.usedUp = 'no'
       })
   }
   const newBudget = () => {
-    usedUp = false
+    delete shared.usedUp
+    shared.budget += 1
     board.resetUsage()
   }
 
@@ -638,7 +653,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     if (!host.current()) return refuse('not-ready', 'The agent is not ready yet.')
     if (isVoicePhrase(own.latest(), [...words.stopPhrases, ...words.takeBackPhrases]))
       return refuse('not-started', 'The person said to stop: that is task_stop.')
-    if (usedUp) {
+    if (shared.usedUp) {
       askBudget()
       return refuse(
         'budget',
@@ -683,10 +698,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     if (result.ok && result.id) taken.given(result.id)
     else taken.back()
     // Used up by a task that finished all the same.
-    if (result.error === 'budget') {
-      usedUp = true
-      askBudget()
-    }
+    if (result.error === 'budget') askBudget()
     return result
   }
 
@@ -825,7 +837,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     /** A conversation begins: what the chat shows last is what it goes on from. */
     begin(messages: readonly ChatMessage[]) {
       talking = true
-      newBudget()
+      // Ending a conversation and beginning another is no yes: not to a question still open, nor
+      // for tasks that go on.
+      if (shared.usedUp !== 'unanswered' && !going().length) newBudget()
       exchange = messages.slice(-2)
       exchangedAt = deps.now()
     },

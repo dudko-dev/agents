@@ -1094,6 +1094,31 @@ test('board: without shared limits nothing is said of a budget', async () => {
   assert.equal((await board.wait(id))?.budgetExceeded, undefined)
 })
 
+test('board: another shared budget reaches the tasks that go; one that is no number changes nothing', async () => {
+  // 100 a call: the planner's is spent when the limits change.
+  const { agent } = await modelAgent(working(2))
+  const board = createTaskBoard({ agent })
+  const run = async (change: () => void) => {
+    const { id } = board.start('a', {
+      title: 'a',
+      onEvent: (e) => {
+        if (e.type === 'usage' && e.phase === 'plan') change()
+      },
+    })
+    return board.wait(id)
+  }
+  const cut = await run(() => board.setLimits({ maxTotalTokens: 50 }))
+  assert.deepEqual([cut?.budgetExceeded?.scope, cut?.budgetExceeded?.cap], ['tasks', 50])
+  // Nothing more starts under it, nor under what a wrong one would leave.
+  assert.throws(() => board.setLimits({ maxTotalTokens: NaN }), /whole number/)
+  assert.equal(board.start('b', { title: 'b' }).state, 'failed')
+  board.setLimits({ maxTotalTokens: 100_000 })
+  assert.equal((await run(() => board.setLimits(undefined)))?.budgetExceeded, undefined)
+  // Counted all the same, for the next one set.
+  board.setLimits({ maxTotalTokens: 100 })
+  assert.equal(board.start('c', { title: 'c' }).state, 'failed')
+})
+
 test('board: a message reaches the task it was sent to; stopping one leaves the other', async () => {
   const inside = deferred()
   const open = deferred()

@@ -1209,6 +1209,37 @@ void main() {
       await board.wait(second!.id);
     });
 
+    test('another shared budget reaches the tasks that go; a wrong one changes nothing', () async {
+      // 100 a call: the planner's is spent when the limits change.
+      final agent = await _agent(_Model(_working(2)));
+      final board = createTaskBoard(agent: () => agent);
+      Future<TaskInfo> run(void Function() change) async {
+        final id = board
+            .start(
+              'a',
+              title: 'a',
+              options: RunOptions(
+                onEvent: (e) {
+                  if (e is UsageEvent && e.phase == 'plan') change();
+                },
+              ),
+            )
+            .id;
+        return (await board.wait(id))!;
+      }
+
+      final cut = await run(() => board.setLimits(const TaskBoardLimits(maxTotalTokens: 50)));
+      expect((cut.budgetExceeded?.scope, cut.budgetExceeded?.cap), ('tasks', 50));
+      // Nothing more starts under it, nor under what a wrong one would leave.
+      expect(() => board.setLimits(const TaskBoardLimits(maxTotalTokens: 0)), throwsArgumentError);
+      expect(board.start('b', title: 'b').state, TaskState.failed);
+      board.setLimits(const TaskBoardLimits(maxTotalTokens: 100000));
+      expect((await run(() => board.setLimits(null))).budgetExceeded, isNull);
+      // Counted all the same, for the next one set.
+      board.setLimits(const TaskBoardLimits(maxTotalTokens: 100));
+      expect(board.start('c', title: 'c').state, TaskState.failed);
+    });
+
     test('a message reaches its task only; stopping one leaves the other', () async {
       final inside = Completer<void>();
       final open = Completer<void>();

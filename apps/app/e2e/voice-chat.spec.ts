@@ -542,6 +542,53 @@ test('several things at once: two from one sentence, asked after, one stopped, t
   expect(gemini.calls.filter((c) => c.stage === 'planner')).toHaveLength(2)
 })
 
+test('a lower token budget set while a task goes ends it early', async ({ page }) => {
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const task = script()
+  let words = 'Find hotels in Bergen.'
+  const gemini = await mockGemini(
+    page,
+    (c) => {
+      if (isTalk(c))
+        return c.functionResponses.length
+          ? { text: 'On it.' }
+          : {
+              call: {
+                name: 'task_start',
+                args: { title: 'Hotels', instructions: 'Find hotels in Bergen' },
+              },
+            }
+      // Its plan alone costs more than the budget to come, and less than the one it began with.
+      if (c.stage === 'planner') return { ...task(c), waitFor: held, tokens: 300_000 }
+      if (c.stage === 'synthesizer') return { text: 'No hotel was looked up.' }
+      return task(c)
+    },
+    {
+      transcribe: () => {
+        const now = words
+        words = ''
+        return now
+      },
+    },
+  )
+  await open(page)
+  await turnOn(page, { tasks: true })
+  await begin(page)
+  const planned = () => gemini.calls.filter((c) => c.stage === 'planner').length
+  await expect.poll(planned, { timeout: 60_000 }).toBe(1)
+
+  await openVoiceSettings(page)
+  await expect.poll(() => live(page)).toBe(0)
+  await page.getByTestId('talk-task-tokens').selectOption('250000')
+  await backToChat(page)
+  letGo()
+  const told = page.locator('.awr-msg--assistant', { hasText: 'No hotel was looked up.' })
+  await expect(told).toHaveCount(1, { timeout: 30_000 })
+  await expect(told).toContainText('not everything in it worked')
+  expect(gemini.calls.filter((c) => c.stage === 'executor' && !isTalk(c))).toEqual([])
+})
+
 test('a phone: a task’s request that the voice leaves to the screen has its buttons there', async ({
   page,
 }) => {
