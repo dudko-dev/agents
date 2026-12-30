@@ -246,6 +246,13 @@ export const catalog: AgentLabelCatalog = {
     'Bezárult a lap, ahol az asszisztens ezen a csevegésen dolgozott, mielőtt végzett volna.',
   sessionBusyTab: 'Várakozás, amíg a másik lap befejezi ezt a csevegést…',
   sessionBusyRun: 'Várakozás, amíg a csevegés másik válasza elkészül…',
+  tooManyChatsAnswering: {
+    one: 'Az asszisztens {count} csevegésben válaszol. Várja meg, amíg végez, vagy állítsa le.',
+    other:
+      'Az asszisztens {count} csevegésben válaszol. Várja meg, amíg az egyikben végez, vagy állítson le egyet.',
+  },
+  deviceModelBusy:
+    'Az eszközön futó modell egy másik csevegésben válaszol. Várja meg, amíg végez, vagy állítsa le.',
   fromAnotherTab: 'egy másik lapról',
   failed: 'sikertelen',
   toolUnfinished: 'befejezetlen',

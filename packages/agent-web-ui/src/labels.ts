@@ -382,6 +382,12 @@ export interface AgentLabels {
   /** The mark on a message written to this run from another tab (queued, and where it arrived). */
   fromAnotherTab: string
 
+  // ── several chats at once (`backgroundRuns`) ───────────────────────────────
+  /** A run was refused: `limit` chats are being answered already (`too-many-chats`). */
+  tooManyChatsAnswering: (limit: number) => string
+  /** Refused: another chat is being answered by the model on this device (`device-busy`). */
+  deviceModelBusy: string
+
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
   /** A call with no result, in a chat read again (`ToolCallView.unfinished`). */
@@ -1216,6 +1222,13 @@ export const defaultLabels: AgentLabels = {
       ? 'Waiting for the other run of this conversation to finish…'
       : 'Waiting for the other tab to finish this conversation…',
   fromAnotherTab: 'from another tab',
+
+  tooManyChatsAnswering: (n) =>
+    n === 1
+      ? '1 chat is answering. Wait for it to finish, or stop it.'
+      : `${n} chats are answering. Wait for one to finish, or stop one.`,
+  deviceModelBusy:
+    'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
 
   failed: 'failed',
   toolUnfinished: 'not finished',

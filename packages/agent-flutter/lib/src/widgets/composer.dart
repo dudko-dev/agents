@@ -702,7 +702,11 @@ class AgentComposerState extends State<AgentComposer> {
 
   /// Whether something is typed, attached, being added or being recorded and not sent: what a
   /// host asks before it closes the app.
-  bool get hasDraft => _hasContent || _adding || (_recorder?.state ?? 'idle') != 'idle';
+  bool get hasDraft =>
+      _hasContent ||
+      _adding ||
+      (_stt?.listening ?? false) ||
+      (_recorder?.state ?? 'idle') != 'idle';
 
   void _say(_Notice n) {
     if (!mounted) return;

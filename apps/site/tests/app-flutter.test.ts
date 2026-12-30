@@ -3,10 +3,21 @@
 // there (nx builds it before `test`), its headers, its OAuth redirect, and that nothing of Flutter
 // reaches the other pages.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { stampBuild } from '../scripts/flutter-app.mjs'
 
 const SITE = 'https://agent.dudko.dev'
 const root = fileURLToPath(new URL('../../..', import.meta.url))
@@ -66,9 +77,33 @@ test("the site's build compiles the app itself: for /app-flutter/, wasm, no CDN,
   assert.match(read('apps/app-flutter/.gitignore'), /^\/build\/$/m)
 })
 
+test('a build names itself in its page, by every file of it', () => {
+  const made = (main: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'flutter-build-'))
+    try {
+      mkdirSync(join(dir, 'ort'))
+      writeFileSync(join(dir, 'index.html'), '<html><head></head><body></body></html>')
+      writeFileSync(join(dir, 'ort/worker.js'), 'worker')
+      writeFileSync(join(dir, 'main.dart.wasm'), main)
+      writeFileSync(join(dir, '.last_build_id'), String(Math.random()))
+      const build = stampBuild(dir)
+      const page = readFileSync(join(dir, 'index.html'), 'utf8')
+      assert.equal(page.match(/<meta name="app-build"/g)?.length, 1)
+      assert.ok(page.includes(`<meta name="app-build" content="${build}">\n</head>`))
+      return build
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  assert.match(made('one'), /^[0-9a-f]{16}$/)
+  assert.equal(made('one'), made('one'))
+  assert.notEqual(made('two'), made('one'))
+})
+
 test('the built page: its base, its words without the canvas, no service worker, a local engine', () => {
   const page = readFileSync(join(here, 'index.html'), 'utf8')
   assert.ok(page.includes('<base href="/app-flutter/">'))
+  assert.match(page, /<meta name="app-build" content="[0-9a-f]{16}">/)
   assert.match(page, /<html lang="en">/)
   assert.match(page, /<h1>AI Agent by dudko.dev: /)
   assert.match(page, /<noscript><p>[^<]*JavaScript and WebAssembly/)

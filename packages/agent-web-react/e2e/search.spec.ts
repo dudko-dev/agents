@@ -691,7 +691,9 @@ const way = (frames: Drawn[], key: string) => {
 
 test.describe('files: the search over the tree', () => {
   const mountTree = async (page: Page, props: Record<string, unknown> = {}, height = 620) => {
-    const open = { '/reports': true }
+    // Every folder told: left out, the one with the newest file is open on the first look, and
+    // files written within a millisecond make that any of them.
+    const open = { '/archive': false, '/notes': false, '/out': false, '/reports': true }
     await mount(page, {
       files: TREE,
       props: { defaultFilesOpen: true, openFolders: open, ...props },
