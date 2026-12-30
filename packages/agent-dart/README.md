@@ -247,8 +247,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
   planner sees the catalogue grouped and shortened.
 - **Web fetch** (`egress: true` or `EgressPolicy(allow, deny, allowPrivateNetwork, protocols, ports,
-  methods, followRedirects, maxRedirects, maxResponseBytes, timeoutMs, fetch, lookup)`): OFF by
-  default; with it the model has `web_fetch` (`url`, `maxChars`) - a GET of a page as text (HTML
+  methods, followRedirects, maxRedirects, maxResponseBytes, timeoutMs, fetch, lookup, ask,
+  onAllowHost, siteHeaders)`): OFF by default; with it the model has `web_fetch` (`url`, `maxChars`) - a GET of a page as text (HTML
   becomes text; only textual content types are read), each request reported as an
   `egress.request` event (the URL without its query, `allowed`, the status or the refusal's
   reason). The boundary, on the Dart VM (mobile, desktop, server): https and port 443 only, GET
@@ -265,6 +265,21 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `checkEgressUrl`, `classifyAddress` and `createWebFetchTool` are public for a host's own tools;
   a source a run fetched is recorded in a lesson's `origin.fetched`. A helper the model starts
   never gets a `web_fetch` of its own.
+- **Asking about a site that is not on the list** (off by default):
+  `EgressPolicy(allow: ['docs.example.com'], ask: true, onAllowHost: (host) => save(host))` puts a
+  `web_fetch` of a host that is not on `allow` to the person instead of refusing it, as the browser
+  core's [`egress.ask`](../agent-web/docs/capabilities.md#asking-about-a-site-that-is-not-on-the-list)
+  does. The question goes to `toolApproval.onRequest` with `ToolApprovalRequest.site`
+  (`EgressSite`: `host` and `url`, from the validated address - show these, not the model's input),
+  in every approval mode, `autopilot` included. An approval is **Once** (this call, this address);
+  with `remember: true` it is **Always**: exactly that host for the agent's life, `onAllowHost` is
+  told and the package stores nothing. A denial is **No**: the host is not asked about again in the
+  run, and after three the run asks about no more sites. With no `onRequest` the call is refused,
+  and without an `allow` list `ask` means nothing. Only what a yes could fetch is asked about: a
+  public `https` host on a permitted port - a private or metadata address, an internal name,
+  credentials in the URL, a denied host and `http` are refused without a question. On the web a
+  page then follows no redirect; on the Dart VM every hop is judged, so a redirect to a host that is
+  not allowed is refused.
 - **A site's own headers** (keys the model never sees; off by default):
   `EgressPolicy(siteHeaders: [EgressSiteHeaders(host: 'api.github.com', headers: () async =>
   {'Authorization': 'Bearer ${await readToken()}'}, write: true)])`, the browser core's
