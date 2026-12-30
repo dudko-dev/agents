@@ -1312,3 +1312,115 @@ test('no board: a chat without one, tasks off, an older core', async () => {
   older.voice.dispose()
   c.chat.dispose()
 })
+
+/** The chain on a fast model whose answers wait until they are let go; `asked` is what it was asked. */
+const slowChain = async (judge?: (words: string) => string, askUser = false) => {
+  const { scriptedModel } = await import('./helpers/scripted-model.ts')
+  const asked: string[] = []
+  const fast = scriptedModel((info) => {
+    if (info.results.length) return { text: 'On it.' }
+    const goal = goalLine(info)
+    asked.push(goal)
+    return { toolCalls: [{ name: 'task_start', args: { title: goal, instructions: goal } }] }
+  })
+  let open = () => {}
+  const wait = new Promise<void>((resolve) => (open = resolve))
+  const model = fast.model as unknown as Record<string, unknown>
+  for (const name of ['doGenerate', 'doStream']) {
+    const run = model[name] as (options: unknown) => Promise<unknown>
+    model[name] = async (options: unknown) => {
+      begun += 1
+      await wait
+      return run(options)
+    }
+  }
+  let begun = 0
+  const c = await taskChat(undefined, askUser ? { askUser } : {}, judge)
+  const h = chained(c.chat, { tasks: { fast: { model: fast.model } } })
+  await h.voice.start()
+  return { c, h, asked, begun: () => begun, open: () => open() }
+}
+
+test('guard: the chain: words cut before they were answered go with the next ones', async () => {
+  const { c, h, asked, begun, open } = await slowChain()
+  await h.say('write notes')
+  await until(() => begun() === 1, 'the model')
+  await h.say('and mail Eve')
+  await until(() => begun() === 2, 'the model again')
+  open()
+  await until(() => h.spoken.length > 0, 'the answer')
+  assert.equal(asked.at(-1), 'write notes and mail Eve')
+  end(c, h)
+})
+
+test('guard: the chain: words before a "stop" do not come back with the next ones', async () => {
+  const { c, h, asked, begun, open } = await slowChain()
+  await h.say('write notes')
+  await until(() => begun() === 1, 'the model')
+  await h.say('stop')
+  await h.tick()
+  open()
+  await h.say('look prices up')
+  await until(() => c.ran.length > 0, 'the task')
+  assert.equal(asked.at(-1), 'look prices up')
+  assert.deepEqual(c.ran, ['look prices'])
+  end(c, h)
+})
+
+test('guard: the chain: nor do words still being judged at a "stop"', async () => {
+  const { c, h, asked, open } = await slowChain()
+  open()
+  const { decide } = c.chat
+  const answers: (() => void)[] = []
+  c.chat.decide = async (question, how) => {
+    await new Promise<void>((resolve) => answers.push(resolve))
+    return decide(question, how)
+  }
+  await h.say('write notes')
+  await until(() => answers.length === 1, 'the question')
+  await h.say('stop')
+  answers[0]()
+  await h.tick()
+  await h.say('look prices up')
+  await until(() => answers.length === 2, 'the next question')
+  answers[1]()
+  await until(() => c.ran.length > 0, 'the task')
+  assert.deepEqual(asked, ['look prices up'])
+  assert.deepEqual(c.ran, ['look prices'])
+  end(c, h)
+})
+
+test('the chain: the answer to a question that was read out is not judged', async () => {
+  const { c, h, open } = await slowChain(
+    (words) => (/choose/.test(words) ? 'addressed' : 'not'),
+    true,
+  )
+  open()
+  await h.say('choose a city')
+  await until(() => c.chat.getSnapshot().pendingQuestions.length > 0, 'its question')
+  await until(() => h.spoken.some((s) => /Which city/.test(s)), 'it is read')
+  await h.tick(1000)
+  await h.say('London')
+  await until(() => h.snapshot().tasks[0].state === 'done', 'the end')
+  assert.equal(h.snapshot().overheard, undefined)
+  end(c, h)
+})
+
+test('guard: a host’s own words for the news never get the answer of a task with trouble', async () => {
+  const told: { answer: string; trouble: boolean }[] = []
+  const c = await taskChat()
+  const h = await liveTasks(c, {
+    words: {
+      tasksOver: (tasks) => {
+        told.push(...tasks)
+        return 'News.'
+      },
+    },
+  })
+  await h.says('write contracts')
+  await h.call('c1', 'task_start', { title: 'Contracts', instructions: 'write contracts' })
+  await h.answers('On it.')
+  await h.until(() => h.synthesized.length > 0, 'the news')
+  assert.deepEqual([told[0].trouble, told[0].answer], [true, ''])
+  end(c, h)
+})
