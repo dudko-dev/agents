@@ -100,6 +100,7 @@ const talk = async (
   let sent = false
   const events: AgentEvent[] = []
   const snapshots: IRunSnapshot[] = []
+  let started: IRunSnapshot | undefined
   const journal = o.journal
   let requests: IChatRequest[] = []
   let stopped = false
@@ -131,6 +132,7 @@ const talk = async (
         toolApproval: { mode: 'autopilot' },
         tools: { mail: mail() },
         persistence: {
+          onRunStart: (s) => void (started = structuredClone(s)),
           onStepComplete: async (s) => {
             snapshots.push(structuredClone(s))
             await o.onWrite?.(s, events, stop)
@@ -175,6 +177,7 @@ const talk = async (
     calls: requests.map(callOf),
     events,
     snapshots,
+    started,
     stopped,
     undelivered,
     delivered: ofType(events, 'message.delivered').map((e) => `${e.at}:${e.text}`),
@@ -456,6 +459,21 @@ const chain = (n: number) => {
     edges: ids.slice(1).map((to, i) => ({ from: ids[i], to })),
   }
 }
+
+test('messages: one sent before the graph starts is on the first record too', async () => {
+  const first = await talk({ say: [SAID] })
+  const at = first.started as IRunSnapshot
+  assert.deepEqual(at.userUpdates, [{ text: SAID, reconciled: false }])
+  assert.deepEqual(at.orchestrator?.queued, [{}])
+  const again = await talk({ from: at, alone: true })
+  assert.deepEqual(again.delivered, [`step:${SAID}`])
+  assert.equal(editorsTold(again.requests), 1)
+  // The nodes read them with steerNodes: no queue on record, as before.
+  const steered = await talk({ say: [SAID] }, { orchestrator: { steerNodes: true } })
+  for (const s of [steered.started as IRunSnapshot, ...steered.snapshots]) {
+    assert.equal(s.orchestrator?.queued, undefined)
+  }
+})
 
 test('messages: an editor that failed twice in a row is not asked about them again', async () => {
   const off = await talk({ during: 'build', graph: chain(5), editor: down })

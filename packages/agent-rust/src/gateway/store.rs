@@ -440,7 +440,7 @@ impl OwnQueue {
 #[async_trait]
 impl RunPersistence for OwnQueue {
     async fn on_run_start(&self, snapshot: &RunSnapshot) -> Result<()> {
-        self.0.on_run_start(snapshot).await
+        self.0.on_run_start(&Self::without_queue(snapshot)).await
     }
     async fn on_step_complete(&self, snapshot: &RunSnapshot) -> Result<()> {
         self.0
@@ -584,6 +584,37 @@ mod tests {
             "dudko-agent-store-{tag}-{}",
             crate::util::random_uuid()
         ))
+    }
+
+    #[tokio::test]
+    async fn guard_a_runs_record_never_has_what_waits_in_the_sessions_queue() {
+        let snapshot: RunSnapshot = serde_json::from_value(serde_json::json!({
+            "runId": "r", "status": "executing", "input": "Go.",
+            "plan": {"thought": "", "steps": []}, "remaining": [], "trace": [],
+            "userUpdates": [
+                {"text": "taken", "reconciled": true},
+                {"text": "waits", "reconciled": false},
+            ],
+            "orchestrator": {"graph": {}, "definition": {}, "visits": [], "queued": [{}]},
+        }))
+        .unwrap();
+        for hook in ["start", "step"] {
+            let inner = Arc::new(crate::agent::MemoryRunStore::default());
+            let store = OwnQueue(inner.clone());
+            match hook {
+                "start" => store.on_run_start(&snapshot).await.unwrap(),
+                _ => store.on_step_complete(&snapshot).await.unwrap(),
+            }
+            let kept = store.load_run("r").await.unwrap().unwrap();
+            let said: Vec<_> = kept
+                .user_updates
+                .iter()
+                .flatten()
+                .map(|u| &u.text)
+                .collect();
+            assert_eq!(said, ["taken"], "{hook}");
+            assert!(kept.orchestrator.unwrap().get("queued").is_none(), "{hook}");
+        }
     }
 
     fn row(stream: Option<&str>) -> StoredRow {

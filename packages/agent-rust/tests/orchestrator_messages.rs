@@ -129,6 +129,7 @@ type OnEvent = Arc<dyn Fn(&Value, &Hand) + Send + Sync>;
 #[derive(Default)]
 struct Store {
     inner: MemoryRunStore,
+    started: Mutex<Value>,
     writes: Mutex<Vec<Value>>,
     acting: Mutex<Option<(OnWrite, Hand)>>,
 }
@@ -145,6 +146,7 @@ impl Store {
 #[async_trait]
 impl RunPersistence for Store {
     async fn on_run_start(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        *self.started.lock().unwrap() = s.to_json();
         self.inner.on_run_start(s).await
     }
     async fn on_step_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
@@ -878,6 +880,44 @@ async fn guard_a_run_cut_off_before_the_decision_has_the_message_on_its_checkpoi
     assert_eq!(alone.undelivered(), [SAID]);
     assert_eq!(on_record(&last)["userUpdates"], Value::Null);
     assert_eq!(on_record(&last)["orchestrator"]["queued"], Value::Null);
+}
+
+#[tokio::test]
+async fn guard_a_message_sent_before_the_graph_starts_is_on_the_first_record_too() {
+    let store: Arc<Store> = Arc::default();
+    let before = |store: &Arc<Store>, steer_nodes: bool| Talk {
+        during: None,
+        say: vec![SAID.into()],
+        store: store.clone(),
+        orchestrator: OrchestratorConfig {
+            steer_nodes: Some(steer_nodes),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let first = talk(before(&store, false)).await;
+    let at = store.started.lock().unwrap().clone();
+    assert_eq!(
+        at["userUpdates"],
+        json!([{"text": SAID, "reconciled": false}])
+    );
+    assert_eq!(at["orchestrator"]["queued"], json!([{}]));
+    store.inner.put(RUN, at);
+    let second = talk(Talk {
+        alone: true,
+        ..again(&store, &first)
+    })
+    .await;
+    assert_eq!(second.delivered, [format!("step:{SAID}")]);
+    assert_eq!(second.editors(SAID), 1);
+    // The nodes read them with `steer_nodes`: no queue on record, as before.
+    let steered: Arc<Store> = Arc::default();
+    talk(before(&steered, true)).await;
+    let mut all = steered.writes.lock().unwrap().clone();
+    all.push(steered.started.lock().unwrap().clone());
+    for s in all {
+        assert_eq!(s["orchestrator"]["queued"], Value::Null);
+    }
 }
 
 #[tokio::test]

@@ -991,6 +991,14 @@ struct Progress {
 type RecordMessage =
     Arc<dyn Fn(&QueuedMessage, &str, bool) -> Box<dyn FnOnce() + Send> + Send + Sync>;
 
+impl Core {
+    /// `orchestrator.steer_nodes`: the graph's nodes at work read the messages.
+    fn steer_nodes(&self) -> bool {
+        let set = self.config.orchestrator.as_ref();
+        set.and_then(|o| o.steer_nodes) == Some(true)
+    }
+}
+
 /// The messages the checkpoint of a graph still had queued (the last of its `user_updates`), with
 /// their page context; and the updates before them.
 fn queued_of(snapshot: Option<&RunSnapshot>) -> (Vec<UserUpdate>, Vec<Waiting>) {
@@ -1106,15 +1114,12 @@ impl Run<'_> {
         }
     }
 
-    /// A checkpoint while the graph runs. A message nobody decided about yet is on it as queued: a
-    /// run that dies here is resumed with it. A stop does not wait for the write: the run's
-    /// closing record has what it had.
-    async fn graph_checkpoint(&self, p: &Progress, result: &RunResult, queued: bool) {
-        if self.persistence.is_none() {
-            return;
-        }
+    /// A record of a run that is going. A message to a graph nobody decided about yet is on it as
+    /// queued: a run that dies here is resumed with it.
+    fn going(&self, p: &Progress, result: &RunResult) -> RunSnapshot {
         let mut snapshot = self.snapshot(p, result, RunStatus::Executing);
-        let waiting = self.port.as_ref().filter(|_| queued).map(|c| c.peek());
+        let steered = self.core.steer_nodes();
+        let waiting = self.port.as_ref().filter(|_| !steered).map(|c| c.peek());
         if let (Some(waiting), Some(graph)) = (
             waiting.filter(|w| !w.is_empty()),
             &mut snapshot.orchestrator,
@@ -1142,6 +1147,16 @@ impl Run<'_> {
                 reconciled: false,
             }));
         }
+        snapshot
+    }
+
+    /// A checkpoint while the graph runs. A stop does not wait for the write: the run's closing
+    /// record has what it had.
+    async fn graph_checkpoint(&self, p: &Progress, result: &RunResult) {
+        if self.persistence.is_none() {
+            return;
+        }
+        let snapshot = self.going(p, result);
         tokio::select! {
             biased;
             _ = self.persist("onStepComplete", snapshot) => {}
@@ -1168,11 +1183,7 @@ impl Run<'_> {
 
     async fn checkpoint(&self, p: &Progress, result: &RunResult) {
         if self.persistence.is_some() {
-            self.persist(
-                "onStepComplete",
-                self.snapshot(p, result, RunStatus::Executing),
-            )
-            .await;
+            self.persist("onStepComplete", self.going(p, result)).await;
         }
     }
 
@@ -2703,7 +2714,7 @@ impl Run<'_> {
         if resumed.is_none()
             && let Some(store) = &self.persistence
         {
-            let first = self.snapshot(p, result, RunStatus::Executing);
+            let first = self.going(p, result);
             if self.journal.is_some() {
                 // With a journal the first snapshot is what a resume replays against: a run
                 // that cannot write it does not go on to make calls nobody could replay.
@@ -2729,12 +2740,7 @@ impl Run<'_> {
             }
             let shared = &self.ctx.shared;
             let usage = self.usage.clone();
-            let steered = core
-                .config
-                .orchestrator
-                .as_ref()
-                .and_then(|o| o.steer_nodes)
-                == Some(true);
+            let steered = core.steer_nodes();
             let node_run = Arc::new(NodeRun {
                 deps: deps.clone(),
                 settings: core.orchestrator.clone(),
@@ -2805,7 +2811,7 @@ impl Run<'_> {
                     ran = &mut ran => break ran,
                     Some((n, taken)) = noted.recv() => {
                         let delivered = self.take_note(p, result, &state, n);
-                        self.graph_checkpoint(p, result, !steered).await;
+                        self.graph_checkpoint(p, result).await;
                         delivered.into_iter().for_each(|say| say());
                         let _ = taken.send(());
                     }

@@ -1218,6 +1218,26 @@ const runAgentLoopInner = async (
     ...extra,
   })
 
+  // A record of a run that is going. A message to a graph nobody decided about yet is on it as
+  // queued: a run that dies here is resumed with it.
+  const checkpoint = (): IRunSnapshot => {
+    const snapshot = buildSnapshot('executing')
+    const steered = ctx.config.orchestrator?.steerNodes === true
+    const queued = snapshot.orchestrator && !steered ? (port?.peek() ?? []) : []
+    if (queued.length && snapshot.orchestrator) {
+      snapshot.userUpdates = [
+        ...(snapshot.userUpdates ?? []),
+        ...queued.map((m) => ({ text: m.text, reconciled: false })),
+      ]
+      // Its context cleaned, as the run's.
+      snapshot.orchestrator.queued = queued.map((m) => {
+        const context = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+        return context ? { context: Object.fromEntries(context.entries) } : {}
+      })
+    }
+    return snapshot
+  }
+
   // Skip onRunStart on resume - the original run already fired it. We don't
   // want consumers seeing two starts for the same runId.
   if (!resumed) {
@@ -1230,7 +1250,7 @@ const runAgentLoopInner = async (
         throw held.lost
       }
       try {
-        await persistence.onRunStart(buildSnapshot('executing'))
+        await persistence.onRunStart(checkpoint())
       } catch (err) {
         const e = new Error(
           `[start] persistence.onRunStart threw while recording run ${runId}; with a call journal a run that is not on record cannot be resumed, so it stops before its first step: ${asError(err).message}`,
@@ -1244,7 +1264,7 @@ const runAgentLoopInner = async (
         throw e
       }
     } else {
-      await callPersistence('onRunStart', buildSnapshot('executing'))
+      await callPersistence('onRunStart', checkpoint())
     }
   }
 
@@ -1252,20 +1272,8 @@ const runAgentLoopInner = async (
   // iteration boundary (clean continue / replan continue / replan revise);
   // crash recovery from the last checkpoint resumes at exactly the saved
   // stepIndex / currentPlan / trace, with no re-execution of completed steps.
-  const persistCheckpoint = async (queued: readonly QueuedMessage[] = []): Promise<void> => {
-    const snapshot = buildSnapshot('executing')
-    if (queued.length && snapshot.orchestrator) {
-      snapshot.userUpdates = [
-        ...(snapshot.userUpdates ?? []),
-        ...queued.map((m) => ({ text: m.text, reconciled: false })),
-      ]
-      // Its context cleaned, as the run's.
-      snapshot.orchestrator.queued = queued.map((m) => {
-        const context = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
-        return context ? { context: Object.fromEntries(context.entries) } : {}
-      })
-    }
-    await callPersistence('onStepComplete', snapshot)
+  const persistCheckpoint = async (): Promise<void> => {
+    await callPersistence('onStepComplete', checkpoint())
   }
 
   // persistence.journal: the run as it stood at the start of the step in flight (after the loop:
@@ -1401,9 +1409,7 @@ const runAgentLoopInner = async (
     // A visit or a decision is on record: with a journal, a run stopped later is written with it.
     const persistGraph = async (): Promise<void> => {
       markBoundary()
-      // A message nobody decided about yet is on record as queued: a run that dies here is
-      // resumed with it.
-      await persistCheckpoint(steerNodes ? [] : port?.peek())
+      await persistCheckpoint()
     }
     // A stop does not wait for the snapshot's write (the store may hang, or be what stopped the
     // run): the decision is made, and the closing snapshot has it, so the messages are said to be
