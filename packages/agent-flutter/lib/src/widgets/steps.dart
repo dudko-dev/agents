@@ -683,8 +683,10 @@ class StepList extends StatelessWidget {
         : (a.reason?.isNotEmpty ?? false)
         ? l.t('consentDeniedReason', {'reason': a.reason})
         : l.t('consentDenied');
+    // A site's row names the site, whole, on as many lines as it takes.
+    final host = a.site?.host;
     return Semantics(
-      label: '${a.name}: $words',
+      label: host == null ? '${a.name}: $words' : '${a.name} $host: $words',
       excludeSemantics: true,
       child: Row(
         children: [
@@ -702,9 +704,9 @@ class StepList extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              words,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              host == null ? words : '$host · $words',
+              maxLines: host == null ? 1 : null,
+              overflow: host == null ? TextOverflow.ellipsis : null,
               style: t.text(size: 13, color: allowed ? t.muted : t.danger),
             ),
           ),

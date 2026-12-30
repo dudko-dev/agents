@@ -394,6 +394,11 @@ const Map<String, Object> catalogBe = {
   'changeDone': 'Гатова',
   'changeSince': 'З таго часу зноў зменена',
   'changeNextMessage': 'Прымяняецца з вашага наступнага паведамлення',
+  'siteLead': 'Асістэнт хоча прачытаць сайт',
+  'siteOnce': 'Адзін раз',
+  'siteAlways': 'Заўсёды',
+  'siteNo': 'Не',
+  'siteAlwaysNote': '«Заўсёды» дадасць сайт у спіс у наладах.',
   'hostSettingsTitle': 'Налады праграмы',
   'hostSettingsBuiltIn': 'Убудавана',
   'hostSettingsLead':

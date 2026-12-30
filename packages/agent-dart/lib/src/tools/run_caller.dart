@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'ask_user.dart' show AskedCount;
+import 'site_consent.dart' show SiteRun;
 
 class RunCaller {
   const RunCaller({
@@ -14,7 +15,12 @@ class RunCaller {
     this.sessionLocks = const [],
     this.elicitations,
     this.delegated,
+    this.sites,
   });
+
+  /// The answers about sites (`egress.ask`) of the run the host started: a "No" holds for
+  /// everything under it, and one question is open per site.
+  final SiteRun? sites;
 
   /// The count of the questions MCP servers have asked the user during the run the host started
   /// (`elicitation.maxPerRun`): one for it and everything under it.

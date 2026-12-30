@@ -300,7 +300,9 @@ thoughts; every tool call with its status, a preview of its arguments, ≈tokens
 whole input and output on demand; the consent decisions and helpers under their step; the answer
 as Markdown; tokens by kind and the duration), `StepList` / `ToolCallRow`, `ToolApprovalPrompt`
 (Allow once / Always allow / Deny - no "Always allow" for an explicit `ask` rule, for an agent
-on a server, or for a [change of the app](#the-agent-sets-up-your-app)), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
+on a server, or for a [change of the app](#the-agent-sets-up-your-app); a
+[site the assistant asks to read](#a-site-the-assistant-asks-to-read) has a card of its own),
+`ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
 question at a time, "1 of 2", options as buttons or toggles with Send, "Other…" for the person's
 words, Skip, the time left, keys 1-6), `AgentComposer` (Enter sends, Shift+Enter a new line;
 while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard; the
@@ -472,6 +474,20 @@ McpServersPanel(
 Leave the tools out of the agent's config while the switch is off, and nothing of the feature is in
 any request. The card and the line arrive with the chat's motion and stand still where the system
 asks for reduced motion.
+
+### A site the assistant asks to read
+
+With the core's `egress: EgressPolicy(ask: true, ...)`, a `web_fetch` of a host that is not on the
+`allow` list is put to the person: a request with `site` (`host`, `url`, from the validated URL).
+`ToolApprovalPrompt` draws it as `SiteConsentCard` - "The assistant wants to read a site", the
+host, the whole address under it (plain text, never a link; a very long one scrolls in its box) and
+**Once** (`approve(id)`: this call), **Always** (`approve(id, remember: true)`: exactly this host
+for the agent's life, `onAllowHost` told; never "always allow" for `web_fetch`) and **No**
+(`deny(id)`). Nothing on it comes from the call's input. The row in the activity names the host.
+
+Under the buttons it says "Always" adds the site to the list in settings. The library stores
+nothing: keep the host in `onAllowHost`, or set `showSiteNote: false` (on `AgentChat` or
+`ToolApprovalPrompt`). For an agent on a server there is no "Always": it takes no `remember`.
 
 ### The composer
 

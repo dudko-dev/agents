@@ -15,6 +15,7 @@ import '../abort.dart';
 import '../loop_types.dart';
 import '../mcp/skills.dart' show McpSkillGrants;
 import 'consent_mark.dart';
+import 'site_consent.dart';
 import 'tool.dart';
 
 enum ToolApprovalMode {
@@ -50,6 +51,7 @@ class ToolApprovalRequest {
     this.skill,
     this.app,
     this.change,
+    this.site,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -85,6 +87,12 @@ class ToolApprovalRequest {
   /// place of the input, and offer no "always allow": such a call is asked EVERY time, whatever
   /// the mode, a rule or `remember` say, so your handler must put it to a person.
   final ToolChangeView? change;
+
+  /// Set when `web_fetch` wants a site that is not on the allow list (`egress.ask`): its host and
+  /// full address, from the validated URL. Show these, not the input. `approved` is this call
+  /// alone, `remember` is this host from now on (never "always allow web_fetch"), a denial stands
+  /// for the run. Asked in every mode, so your handler must put it to a person.
+  final EgressSite? site;
 }
 
 /// What the gate hands `onRequest` beside the request: [signal] aborts when the question ends
@@ -394,38 +402,24 @@ Future<void> gateToolCall(
   if (!decision.approved) throw ToolDeniedError(decision.reason);
 }
 
-/// Ask the person whether an MCP server's skill may enter the model's context: the same
-/// `onRequest`, `timeoutMs` and events as a tool call (the request carries `skill`, `toolName` is
-/// `load_skill`), but no mode, no rule and no "always allow" of the tools' - a yes with `remember`
-/// is "Always for this server", kept by the caller. Answers with who gave the answer; throws only
-/// when the run was stopped.
-Future<({bool approved, bool remember, String? reason, String by})> askMcpSkillConsent(
-  ApprovalState state, {
-  required Object? input,
-  required Map<String, Object?> skill,
-  PlanStep? step,
-  ({String id, int depth})? subagent,
-  required ApprovalEvents events,
+/// Put a question no policy answers to `onRequest`, under the same `timeoutMs` and events as a tool
+/// call. Answers with who gave the answer; throws only when the run was stopped.
+Future<SiteDecision> _askPerson(
+  ApprovalState state,
+  String name,
+  ToolApprovalRequest Function(String id) request,
+  ApprovalEvents events,
   AbortSignal? signal,
-}) async {
+) async {
   _seq += 1;
   final id = 'approval-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-$_seq';
-  const name = 'load_skill';
   final onRequest = state.config.onRequest;
   if (onRequest == null) {
     const reason = 'no approval handler configured';
     events.resolved(id: id, name: name, approved: false, reason: reason, automatic: true);
     return (approved: false, remember: false, reason: reason, by: 'no-handler');
   }
-  final req = ToolApprovalRequest(
-    id: id,
-    toolName: name,
-    input: input,
-    readOnly: true,
-    step: step,
-    subagent: subagent,
-    skill: skill,
-  );
+  final req = request(id);
   events.requested(req);
   final asked = AbortController();
   final resume = events.wait?.call();
@@ -459,6 +453,64 @@ Future<({bool approved, bool remember, String? reason, String by})> askMcpSkillC
     by: 'person',
   );
 }
+
+/// Ask the person whether an MCP server's skill may enter the model's context (the request carries
+/// `skill`, `toolName` is `load_skill`): no mode, no rule and no "always allow" of the tools' - a
+/// yes with `remember` is "Always for this server", kept by the caller.
+Future<({bool approved, bool remember, String? reason, String by})> askMcpSkillConsent(
+  ApprovalState state, {
+  required Object? input,
+  required Map<String, Object?> skill,
+  PlanStep? step,
+  ({String id, int depth})? subagent,
+  required ApprovalEvents events,
+  AbortSignal? signal,
+}) => _askPerson(
+  state,
+  'load_skill',
+  (id) => ToolApprovalRequest(
+    id: id,
+    toolName: 'load_skill',
+    input: input,
+    readOnly: true,
+    step: step,
+    subagent: subagent,
+    skill: skill,
+  ),
+  events,
+  signal,
+);
+
+/// Ask the person about a site that is not on the allow list (`egress.ask`; the request carries
+/// `site`, `toolName` is the tool's): no mode, no rule and no "always allow" of the tool's answers
+/// it. A yes with `remember` is "Always for this host", kept by the caller.
+Future<SiteDecision> askSiteConsent(
+  ApprovalState state, {
+  required String toolName,
+  required Object? input,
+  required bool readOnly,
+  PlanStep? step,
+  ({String id, int depth})? subagent,
+  String? toolCallId,
+  required EgressSite site,
+  required ApprovalEvents events,
+  AbortSignal? signal,
+}) => _askPerson(
+  state,
+  toolName,
+  (id) => ToolApprovalRequest(
+    id: id,
+    toolName: toolName,
+    input: input,
+    readOnly: readOnly,
+    step: step,
+    subagent: subagent,
+    toolCallId: toolCallId,
+    site: site,
+  ),
+  events,
+  signal,
+);
 
 /// [p] bounded by [timeoutMs] (0 = no bound) and [signal]: a TimeoutError / AbortError named
 /// like the Web's.

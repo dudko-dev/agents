@@ -351,6 +351,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'U krye',
   changeSince: 'Ndryshuar sërish që atëherë',
   changeNextMessage: 'Vlen nga mesazhi juaj i ardhshëm',
+  siteLead: 'Asistenti dëshiron të lexojë një sajt',
+  siteOnce: 'Një herë',
+  siteAlways: 'Gjithmonë',
+  siteNo: 'Jo',
+  siteAlwaysNote: '“Gjithmonë” e shton sajtin në listën te cilësimet.',
   hostSettingsTitle: 'Cilësimet e aplikacionit',
   hostSettingsBuiltIn: 'I integruar',
   hostSettingsLead:

@@ -135,6 +135,15 @@ class ApprovalView extends JsonView {
     return v == null ? null : ApprovalChangeView(v);
   }
 
+  /// Set when `web_fetch` wants a site that is not on the allow list (the core's `site`,
+  /// `egress.ask`): the host as it will be connected to and the full address. The card shows these
+  /// in place of the input; "Once" is a yes, "Always" a yes with `remember` - this host, never
+  /// "always allow web_fetch" - and "No" a no.
+  ({String host, String url})? get site {
+    final v = obj(json, 'site');
+    return v == null ? null : (host: '${v['host']}', url: '${v['url']}');
+  }
+
   /// Set when an MCP App asks (not the agent): `server`, `tool` (the server's own name),
   /// `resourceUri` and the asking frame (`frame`, its app id).
   Json? get app => obj(json, 'app');

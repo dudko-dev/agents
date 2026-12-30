@@ -6,6 +6,7 @@ import 'json.dart';
 import 'limits.dart';
 import 'loop_types.dart';
 import 'tools/consent_mark.dart';
+import 'tools/site_consent.dart' show EgressSite;
 
 typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
 
@@ -376,6 +377,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     this.skill,
     this.app,
     this.change,
+    this.site,
   });
   final String id;
   final String name;
@@ -399,6 +401,10 @@ class ToolApprovalRequestedEvent extends AgentEvent {
   /// Set when the call would change the app itself: what and how, from the host's data (see
   /// `ToolApprovalRequest.change`). Asked every time.
   final ToolChangeView? change;
+
+  /// Set when `web_fetch` wants a site that is not on the allow list (see
+  /// `ToolApprovalRequest.site`).
+  final EgressSite? site;
   @override
   String get type => 'tool.approval-requested';
   @override
@@ -417,6 +423,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     'rule': rule,
     'summary': summary,
     'change': change?.toJson(),
+    'site': site?.toJson(),
   });
 }
 
