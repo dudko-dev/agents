@@ -1,3 +1,6 @@
+import { loadVoiceWords } from '@dudko.dev/agent-web-ui/locales/voice'
+import { words as english } from '@dudko.dev/agent-web-ui/locales/voice/en'
+import type { VoiceChatWords } from '@dudko.dev/agent-web-ui/voice-session'
 import { en, type Catalog } from './en.ts'
 import type { Locale } from './detect.ts'
 
@@ -42,6 +45,22 @@ export const LOADERS: Record<Exclude<Locale, 'en'>, Loader> = {
   gn: () => import('./locales/gn.ts'),
 }
 
-/** The catalog of a locale (English at once; the rest from their chunks). */
-export const loadCatalog = async (locale: Locale): Promise<Catalog> =>
-  locale === 'en' ? en : (await LOADERS[locale]()).default
+/** What a voice conversation says and listens for, of the languages loaded so far. */
+const voices = new Map<string, VoiceChatWords>([['en', english]])
+
+/** The library's words of a voice conversation in a locale, loaded with its catalog. */
+export const voiceWordsIn = (locale: string): VoiceChatWords => voices.get(locale) ?? english
+
+/**
+ * The catalog of a locale (English at once; the rest from their chunks), and the words of a voice
+ * conversation in it: without those the conversation speaks English.
+ */
+export const loadCatalog = async (locale: Locale): Promise<Catalog> => {
+  if (locale === 'en') return en
+  const [catalog, words] = await Promise.all([
+    LOADERS[locale](),
+    loadVoiceWords(locale).catch(() => undefined),
+  ])
+  if (words) voices.set(locale, words)
+  return catalog.default
+}
