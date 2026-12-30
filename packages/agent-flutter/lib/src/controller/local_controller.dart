@@ -284,7 +284,8 @@ class LocalAgentController extends AgentController {
   });
 
   /// What the writes of the chat of [lane] are judged by.
-  ToolApprovalMode _policyOf(_Lane lane) => (_background ? lane.run?.mode : null) ?? _mode;
+  ToolApprovalMode _policyOf(_Lane lane) =>
+      (_background ? lane.run?.mode ?? lane.pending?.mode : null) ?? _mode;
 
   /// The marks as they are now; true when they changed.
   bool _syncMarks() {
@@ -523,8 +524,10 @@ class LocalAgentController extends AgentController {
     if (follow != null && lane.pending == follow) lane.pending = null;
     final cleared = _cleared[lane.sessionId];
     Map<String, Object?>? pageCtx;
-    // What the person is looking at is read when a run begins (a resume has its own goal).
+    // What the person is looking at is read when a run begins (a resume has its own goal). Words
+    // of a chat not shown take none: the page in view is another chat's.
     Future<void> read() async {
+      if (follow != null && (follow.carried || lane != _shown)) return;
       final got = pageContextFor(context);
       pageCtx = got is Future ? await got : got;
     }
@@ -718,7 +721,7 @@ class LocalAgentController extends AgentController {
       text,
       device: current != null && _runsOnDevice(current),
       carried: carried,
-      mode: carried ? before.mode : null,
+      mode: carried ? before.mode : _mode,
       thinking: carried ? before.thinking : null,
     );
     lane.pending = follow;
@@ -907,17 +910,25 @@ class LocalAgentController extends AgentController {
     final before = _policyOf(_shown);
     _mode = next;
     final agents = <Agent>{?_agent};
+    final tightened = <_LaneRun>[];
     ToolApprovalMode of(_Lane lane, ToolApprovalMode now) =>
         lane == _shown ? next : _stricter(now, next);
     for (final lane in _lanes) {
-      if (lane.pending case _FollowUp(mode: final now?)) lane.pending!.mode = of(lane, now);
+      if (lane.pending case final pending?) pending.mode = of(lane, pending.mode);
       final run = lane.run;
       if (run == null) continue;
-      run.mode = of(lane, run.mode);
+      final was = run.mode;
+      run.mode = of(lane, was);
+      if (lane != _shown && run.mode != was) tightened.add(run);
       agents.add(run.agent);
     }
     for (final agent in agents) {
       agent.setToolApprovalMode(next, forRun: (runId: _shown.run?.info.runId));
+    }
+    // Named one by one: the core tightens other runs only by a choice stricter than its own mode,
+    // and a run loosened by its own choice may be looser than that.
+    for (final run in tightened) {
+      run.agent.setToolApprovalMode(next, forRun: (runId: run.info.runId));
     }
     if (_policyOf(_shown) != before) changed();
   }
@@ -1163,9 +1174,10 @@ class _FollowUp {
   final String text;
   final bool device;
 
-  /// Of a chat not shown when asked: [mode] and [thinking] are the run's before it.
+  /// Of a chat not shown when asked: [thinking] is the run's before it, and so is [mode] (else
+  /// the mode chosen then; a later choice reaches it as it reaches a run).
   final bool carried;
-  ToolApprovalMode? mode;
+  ToolApprovalMode mode;
   final String? thinking;
 
   /// Its `run` reached the controller.

@@ -25,7 +25,7 @@ class TaggedModel extends LanguageModel {
   final String provider;
 
   /// The synthesizer's answers are written by hand ([push], [end]): the only calls there are
-  /// words to watch in. The other calls then answer in one go, with no tool.
+  /// words to watch in.
   final bool streamed;
 
   @override
@@ -43,6 +43,9 @@ class TaggedModel extends LanguageModel {
 
   /// The tags asked, one per call (streamed: per answer).
   final asked = <String>[];
+
+  /// What each call was asked: its system prompt and messages.
+  final prompts = <String>[];
 
   /// Hold the next summary until [releaseSummary].
   void holdSummary() => _summary = Completer<void>();
@@ -69,15 +72,20 @@ class TaggedModel extends LanguageModel {
     final done = after.whereType<ToolResultPart>().toList();
     results.addAll([for (final r in done) jsonEncode(r.output.value)]);
     final system = options.system ?? '';
+    prompts.add([system, for (final m in options.messages) m.text].join('\n'));
     if (system.toLowerCase().contains('compress') || system.startsWith('Summarize')) {
       return _summarize();
     }
     if (streamed) {
-      if (!system.contains('You are the SYNTHESIZER')) return _say('Noted.');
+      if (system.contains('You are the SYNTHESIZER')) {
+        asked.add(tag);
+        return _stream(tag, options.abortSignal);
+      }
+      // A model on this device is prompted for its tools: it uses none here.
+      if (provider != 'test') return _say('Noted.');
+    } else {
       asked.add(tag);
-      return _stream(tag, options.abortSignal);
     }
-    asked.add(tag);
     if (tag.startsWith('f')) {
       return Stream.error(ApiCallError(message: 'the provider is gone', statusCode: 401));
     }

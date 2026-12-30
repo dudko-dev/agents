@@ -591,6 +591,59 @@ void main() {
       expect(_said(followed.views['a']!), ['[a] go', 'first', '[a2] and this', 'second']);
     });
 
+    test('words of a hidden chat are sent on without what the person looks at now', () async {
+      final model = TaggedModel(streamed: true);
+      var page = 'the page of a';
+      var read = 0;
+      final c = LocalAgentController(
+        _config(model, HeldNotes()),
+        backgroundRuns: const BackgroundRuns(),
+        pageContext: () {
+          read++;
+          return {'page': page};
+        },
+      );
+      addTearDown(c.dispose);
+      await _ready(c);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer');
+      expect(model.prompts.join(), contains('the page of a'));
+      c.send('[a2] and this');
+      _open(c, 'b');
+      page = 'the page of b';
+      final before = read;
+      model.end('a');
+      await run;
+      await _until(() => model.writing('a2'), 'the run of those words');
+      expect(read, before, reason: 'nothing is collected, nor asked for');
+      expect(model.prompts.join(), isNot(contains('the page of b')));
+      model.end('a2');
+      await _until(() => c.value.chats['a'] == ChatActivity.unseen, 'its end');
+    });
+
+    test('words of a chat left while a host holds them take no other chat\'s page', () async {
+      final model = TaggedModel(streamed: true);
+      var page = 'the page of a';
+      final c = _Gated(_config(model, HeldNotes()), pageContext: () => {'page': page});
+      addTearDown(c.dispose);
+      await _ready(c);
+      final run = _ask(c, 'a');
+      await _until(() => model.writing('a'), 'the answer');
+      c.send('[a2] and this');
+      // Sent on while its chat is still shown, and held at the gate.
+      c.gate = Completer<bool>();
+      model.end('a');
+      await run;
+      expect(c.asked, ['[a] go', '[a2] and this']);
+      _open(c, 'b');
+      page = 'the page of b';
+      c.gate!.complete(true);
+      await _until(() => model.writing('a2'), 'the run of those words');
+      expect(model.prompts.join(), isNot(contains('the page of b')));
+      model.end('a2');
+      await _until(() => c.value.chats['a'] == ChatActivity.unseen, 'its end');
+    });
+
     test('a follow-up goes through the host\'s run, into its own chat', () async {
       final model = TaggedModel(streamed: true);
       final c = _Gated(_config(model, HeldNotes()));
@@ -882,6 +935,61 @@ void main() {
       await run;
       expect(c.value.approvalMode, 'autopilot', reason: 'the next run takes the choice');
     });
+
+    test('a mode set back in another chat holds for a hidden one that was loosened', () async {
+      final note = HeldNotes();
+      // The config's own mode is the one gone back to: to the core that is no change of its own.
+      final c = await _chats(_config(TaggedModel(), note, mode: ToolApprovalMode.askWrites));
+      _open(c, 'wa');
+      c.setApprovalMode('autopilot');
+      note.hold('wa');
+      final run = c.run('[wa] go');
+      await _until(() => note.written.contains('wa'), 'the first write, unasked');
+      _open(c, 'b');
+      c.setApprovalMode('ask-writes');
+      note.release('wa');
+      await _until(() => c.value.chats['wa'] == ChatActivity.waiting, 'the hidden chat asks now');
+      expect(note.written, ['wa']);
+      _open(c, 'wa');
+      expect(c.value.approvalMode, 'ask-writes');
+      c.stop();
+      await run;
+    });
+
+    for (final held in [false, true]) {
+      test('words sent on ${held ? 'from a chat left at a host\'s gate' : 'of a hidden chat'} are '
+          'judged as their run was', () async {
+        final note = HeldNotes();
+        final model = TaggedModel(streamed: true);
+        final c = _Gated(_config(model, note, mode: ToolApprovalMode.askWrites));
+        addTearDown(c.dispose);
+        await _ready(c);
+        final run = _ask(c, 'a');
+        await _until(() => _approvals(c).length == 1, 'the consent');
+        c.approve(_approvals(c).single);
+        await _until(() => model.writing('a'), 'the answer');
+        c.send('[a2] and this');
+        if (held) c.gate = Completer<bool>();
+        if (!held) _open(c, 'b');
+        if (held) {
+          model.end('a');
+          await run;
+          expect(c.asked, ['[a] go', '[a2] and this'], reason: 'sent on, its chat still shown');
+          _open(c, 'b');
+        }
+        // Looser, for this chat and the runs started from here.
+        c.setApprovalMode('autopilot');
+        if (held) {
+          c.gate!.complete(true);
+        } else {
+          model.end('a');
+          await run;
+        }
+        await _until(() => c.value.chats['a'] == ChatActivity.waiting, 'it asks before it writes');
+        expect(note.written, ['a']);
+        c.stopAll();
+      });
+    }
 
     test('a follow-up of a hidden chat keeps the mode it ran in', () async {
       final note = HeldNotes();
@@ -1323,7 +1431,7 @@ void main() {
 
 /// A host with a gate in front of `run`, as an app with a consent has one.
 class _Gated extends LocalAgentController {
-  _Gated(super.config) : super(backgroundRuns: const BackgroundRuns());
+  _Gated(super.config, {super.pageContext}) : super(backgroundRuns: const BackgroundRuns());
 
   Completer<bool>? gate;
   final asked = <String>[];
