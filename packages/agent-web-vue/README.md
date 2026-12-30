@@ -171,6 +171,7 @@ State - all read-only, all reactive:
 | `thinking`         | `ComputedRef<ThinkingChoice>`                 | The thinking level the next run asks for: `'auto'` (default: nothing sent), `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'` (the options `thinking` / `thinkingLevels`). |
 | `thinkingLevels`   | `ComputedRef<ThinkingChoice[]>`               | The levels offered, in menu order. |
 | `agent`            | `Readonly<ShallowRef<Agent \| undefined>>`     | The built core agent, once ready.                                                                                                                                                                                                                                    |
+| `controller`       | `Readonly<ShallowRef<AgentController \| undefined>>` | The controller underneath, once made (`undefined` before the mount and on the server): for what the refs and methods do not cover (below). |
 
 **How it is reactive.** The controller keeps one frozen snapshot and makes a new one on every
 change; `useAgent` puts it into a `shallowRef` from the controller's `subscribe`. Nothing is deep:
@@ -201,6 +202,15 @@ Methods - plain functions, the same for the component's life (destructure them f
 | `approveAppToolCall(call, signal?)`, `sampleForApp(…)`      | For a host of MCP Apps: an app's tool call through the agent's consent, an app's completion through the agent's model.                             |
 
 Each is documented in full on the controller's types (`AgentControllerMethods`, re-exported here).
+
+### A conversation by voice, and the rest of the controller
+
+`controller.value` is the ui package's `AgentController`, the one these refs mirror. What a voice
+conversation of your own needs is on it: `askAboutWrites()` (while held, the run asks before every
+change; it returns the release), `record({ user, assistant })` (an exchange no run made, into the
+transcript and the memory), `showSpoken(messageId, spoken)` (an answer cut at what was said aloud)
+and `decide(question)` (a closed question to a quick model of the agent's). Call them on the
+controller you read then; the scope disposes it, so do not call `dispose` yourself.
 
 With the option `backgroundRuns` (`true` or `{ maxRuns }`; off by default) a chat goes on answering
 after `loadChat` shows another: `state.chats` says what goes on in the others (`'working'`,

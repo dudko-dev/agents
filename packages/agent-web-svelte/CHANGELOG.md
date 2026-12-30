@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The controller underneath is exposed:** the store has `controller`, for what the methods do not cover - a voice conversation's `askAboutWrites`, `record`, `showSpoken` and `decide`; the types `AgentController` and `ChatExchange` are exported
 - **Several chats answered at once:** `createAgent` takes `backgroundRuns` and has `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`; the types `RunRefusal`, `ChatActivity`, `HiddenChatFollower`, `ChatView`, `RunGoalOptions` and `AgentControllerMethods` are exported (on the next `@dudko.dev/agent-web-ui`)
 - `createAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run)` (a run is over, however it ended), for what a page keeps per run; the type `AgentRunInfo` is exported (on the next `@dudko.dev/agent-web-ui`)
 

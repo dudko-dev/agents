@@ -21,6 +21,7 @@ import {
 } from '@dudko.dev/agent-web-ui/controller'
 
 export type {
+  AgentController,
   AgentControllerActions,
   AgentControllerMethods,
   AgentControllerOptions,
@@ -31,6 +32,7 @@ export type {
   ForgetSessionOptions,
   ApproveOptions,
   ChatActivity,
+  ChatExchange,
   HiddenChatFollower,
   RunGoalOptions,
   RunRefusal,
@@ -102,6 +104,13 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
   destroy: () => void
   /** The built agent, once ready (`undefined` without a live controller). */
   readonly agent: Agent | undefined
+  /**
+   * The live controller underneath (`undefined` without one). For what the store and its methods
+   * do not cover: a voice conversation's `askAboutWrites`, `record`, `showSpoken` and `decide`.
+   * Read it where it is used: a new one is made after the last subscriber left. `dispose` is the
+   * store's to call.
+   */
+  readonly controller: AgentController | undefined
   /** Whether `destroy` was called. */
   readonly destroyed: boolean
 }
@@ -247,6 +256,9 @@ export const createAgent = (
     destroy: store.destroy,
     get agent() {
       return live()?.agent
+    },
+    get controller() {
+      return live()
     },
     get destroyed() {
       return store.destroyed
