@@ -986,6 +986,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final from = widget.controller.value;
     final ChatRecord? full;
     try {
+      // A write of this chat under way (from a view that was left) ends first.
+      await _saver.waited(header.id);
       full = await store.get(header.id);
     } catch (e, st) {
       _reportHistoryError(e, st, 'reading a saved chat');
@@ -1011,10 +1013,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (store == null) return;
     final binding = ChatBinding(
       open: (id) async {
+        // On the screen already, and further than the history: read from there, it would go back.
+        if (_saver.aheadOnScreen(id)) return true;
         if (_held(id) != null) await _saver.tryAgain(id);
+        await _saver.waited(id);
         final rec = _held(id) ?? await store.get(id);
         if (rec == null || !mounted) return false;
-        _open(rec);
+        // (It may have gone further while it was read.)
+        if (!_saver.aheadOnScreen(id)) _open(rec);
         return true;
       },
       newChat: _startNew,
@@ -1271,9 +1277,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (_saver.held(c.id) != null) {
       // Open already: what shows is what there is to save, and what is stored is older.
       if (c.id != open) unawaited(_openHeld(c));
-    } else if (c.loaded) {
+    } else if (c.loaded && !_saver.writing(c.id)) {
       _open(c);
     } else {
+      // (A listing's copy is older than a write under way.)
       unawaited(_openRead(c));
     }
     if (_narrow) setState(() => _historyChoice = false);

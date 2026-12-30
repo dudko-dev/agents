@@ -824,6 +824,20 @@ class ChatSaver implements HiddenChatFollower {
     }();
   }
 
+  /// A write of [id] is under way or waits its turn: what the history has is older.
+  bool writing(String id) {
+    final history = _history;
+    return history != null && _lines.containsKey((history, id));
+  }
+
+  /// The screen shows the chat [id] with what its history may not have yet: a run of it goes on,
+  /// or what it holds has not landed. Read from the history now, it would go back.
+  bool aheadOnScreen(String id) {
+    final view = screen();
+    if (_history == null || view.sessionId != id || view.messages.isEmpty) return false;
+    return view.isRunning || !_isSaved(id, view.json['messages']);
+  }
+
   /// Completes when the writes of [id] under way are over, or after a while: one may never end.
   Future<void> waited(String id) async {
     final history = _history;
