@@ -226,7 +226,7 @@ void main() {
       servers: [OwnServer(id: 'gw1', name: 'Gateway', url: 'https://gateway.example.test/compat')],
       gateway: GatewayConnection(
         url: 'https://ai.example.test',
-        imageModel: 'image-fake-1',
+        imageModel: '@cf/black-forest-labs/flux-1-schnell',
         models: ModelUse.all(),
       ),
     );
