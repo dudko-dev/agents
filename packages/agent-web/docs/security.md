@@ -1436,8 +1436,9 @@ is built from the run's events under these guards, each with a test (`tests/task
 - A tool is named only when it is in the agent's catalogue; an MCP server's by the label the host
   gave the server; a WebMCP tool never (the page chose its name).
 - `actions(id)` names tools by the same rule, and a call's id only when it is a plain id (letters,
-  digits, `_ . : -`, at most 128); arguments and results are never kept. `failure` is one of three
-  fixed words. That the person refused is read from the consent gate's own event, never from a
+  digits, `_ . : -`, at most 128); arguments and results are never kept (a
+  fingerprint of the arguments tells inside the board whether two calls are the same; nothing gives
+  it out). `failure` is one of five fixed words. That the person refused is read from the consent gate's own event, never from a
   result's text alone; that a call never ran, from the tool loop's own sentence for that very name.
   In the prompted tool mode an error of a tool is text as well, so a server could imitate that
   sentence: the call is then counted as one that never ran, not hidden.

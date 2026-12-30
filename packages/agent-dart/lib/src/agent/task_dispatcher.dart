@@ -54,30 +54,43 @@ class TaskCallCounts {
     this.unanswered = 0,
     this.recovered = 0,
     this.refused = 0,
+    this.retried = 0,
   });
   final int succeeded;
 
-  /// Failures that stand; a rule, a mode or a time limit that refused is one too.
+  /// Failures that stand; a rule, a mode or a time limit that refused is one too. Of a tool that
+  /// may change something also those after which only a call with OTHER arguments succeeded
+  /// ([retried]).
   final int failed;
 
   /// No answer came (yet). Once the task is over: it may have taken effect all the same.
   final int unanswered;
 
-  /// Failed "on the way": a later call of the same tool succeeded, or the failed step was planned
-  /// again and that went well ([TaskAction.failure]). Whether that made up for it is not known.
+  /// Failed "on the way": the same call, with the same arguments, succeeded on a later try. For a
+  /// read-only tool any later success of it is enough.
   final int recovered;
 
   /// Refused by the person.
   final int refused;
 
-  TaskCallCounts _plus(TaskAction a) {
-    final failure = a.ok == false ? (a.failure ?? 'failed') : null;
+  /// How many of [failed] were followed by a call of the same tool that succeeded with other
+  /// arguments: perhaps a corrected try, perhaps another person or item. Never for read-only tools.
+  final int retried;
+
+  TaskCallCounts _plus(TaskAction a, {required bool changing}) {
+    final again = a.failure == 'retried';
+    final failure = a.ok != false
+        ? null
+        : again
+        ? (changing ? 'failed' : 'recovered')
+        : (a.failure ?? 'failed');
     return TaskCallCounts(
       succeeded: succeeded + (a.ok == true ? 1 : 0),
       failed: failed + (failure == 'failed' ? 1 : 0),
       unanswered: unanswered + (a.ok == null ? 1 : 0),
       recovered: recovered + (failure == 'recovered' ? 1 : 0),
       refused: refused + (failure == 'refused' ? 1 : 0),
+      retried: retried + (again && changing ? 1 : 0),
     );
   }
 
@@ -87,6 +100,7 @@ class TaskCallCounts {
     'unanswered': unanswered,
     if (recovered > 0) 'recovered': recovered,
     if (refused > 0) 'refused': refused,
+    if (retried > 0) 'retried': retried,
   };
 }
 
@@ -167,8 +181,9 @@ class TaskReport {
   final int questions;
 
   /// What still stands against a task that is over; empty while it goes, and when nothing does.
-  /// `failed-steps`: steps that failed and were not planned again with success; `failed-calls`: a
-  /// call that may have changed something failed, and no later one of the same tool succeeded;
+  /// `failed`: its state is, the run came to nothing; `failed-steps`: steps that failed and were not
+  /// planned again with success; `failed-calls`: a call that may have changed something failed, and
+  /// the same call did not succeed later, whatever a new plan did;
   /// `failed-lookups`: every lookup failed; `unanswered-calls`: a call that may have changed
   /// something never answered; `undelivered`; `budget`. What the person refused is not trouble.
   final List<String> trouble;
@@ -247,6 +262,7 @@ const _steeredQueued = 'Accepted: the task has not started yet and reads it when
 const _notGoing = 'The task is over or stopping: it did not get the message.';
 const _stopped = 'Stopped. What was already done is not undone.';
 const _stoppedLate = 'It ended by itself before the stop took effect.';
+const _failedFirst = 'It failed before the stop took effect.';
 const _stopping =
     'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.';
 const _nothingGoing = 'No task was running or waiting.';
@@ -308,21 +324,23 @@ TaskCallDigest _digestOf(
       notRun += 1;
       continue;
     }
+    // A question is no work; the board's summary says that it got no answer.
+    if (a.failure == 'no-answer') continue;
     final tool = a.tool;
     if (tool == null) {
-      other = other._plus(a);
+      other = other._plus(a, changing: true);
       continue;
     }
     final changes = !readOnly.contains(tool);
     if (changes) {
-      changing = changing._plus(a);
+      changing = changing._plus(a, changing: true);
     } else {
-      reads = reads._plus(a);
+      reads = reads._plus(a, changing: false);
     }
     byName[tool] = TaskToolCalls(
       name: tool,
       changing: changes,
-      counts: (byName[tool]?.counts ?? const TaskCallCounts())._plus(a),
+      counts: (byName[tool]?.counts ?? const TaskCallCounts())._plus(a, changing: changes),
     );
   }
   int rank(TaskToolCalls t) =>
@@ -379,9 +397,13 @@ String _wordsOf(TaskCallDigest calls, bool over) {
   String plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
   final recovered = changing.recovered + reads.recovered + other.recovered;
   final refused = changing.refused + reads.refused + other.refused;
+  final retried = changing.retried + other.retried;
   return [
     line('Calls that may change something', changing, true),
     line('Other calls', other, false),
+    if (retried > 0)
+      'After ${plural(retried, 'failed call')}${names((c) => c.retried)} a later one with '
+          'other details worked, so it is not certain that what failed was made good.',
     if (reads.failed > 0)
       '${plural(reads.failed, 'lookup')} failed${names((c) => c.failed, changing: false)}.',
     if (recovered > 0)
@@ -580,9 +602,10 @@ class TaskDispatcher {
     // Only of a task that is over: one that goes may still put right what failed.
     final trouble = [
       if (over) ...[
+        if (info.state == TaskState.failed) 'failed',
         if (info.progress.failed > 0) 'failed-steps',
         if (changing.failed + other.failed > 0) 'failed-calls',
-        if (reads.failed > 0 && reads.succeeded == 0) 'failed-lookups',
+        if (reads.failed > 0 && reads.succeeded == 0 && calls.uncounted == 0) 'failed-lookups',
         if (changing.unanswered + other.unanswered > 0) 'unanswered-calls',
         if (info.undelivered > 0) 'undelivered',
         if (info.budgetExceeded != null) 'budget',
@@ -794,6 +817,8 @@ class TaskDispatcher {
       final task = (await _stopAndWait([_taskOf(args['id']).id], signal)).first;
       final message = task.state == TaskState.stopped
           ? _stopped
+          : task.state == TaskState.failed
+          ? _failedFirst
           : _isOver(task.state)
           ? _stoppedLate
           : _stopping;
@@ -811,11 +836,13 @@ class TaskDispatcher {
     final reports = await _stopAndWait(ids, signal);
     final stopped = reports.where((t) => t.state == TaskState.stopped).length;
     final goes = reports.where((t) => !_isOver(t.state)).length;
-    final late = reports.length - stopped - goes;
-    final message = goes + late == 0
+    final failed = reports.where((t) => t.state == TaskState.failed).length;
+    final late = reports.length - stopped - goes - failed;
+    final message = stopped == reports.length
         ? _stopped
         : [
             if (stopped > 0) '$stopped stopped.',
+            if (failed > 0) '$failed failed first.',
             if (late > 0) '$late ended by ${late == 1 ? 'itself' : 'themselves'} first.',
             if (goes > 0)
               '$goes told to stop, but not ended yet: more may still turn out to be done, check with task_status.',
