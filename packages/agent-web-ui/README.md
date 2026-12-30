@@ -1013,6 +1013,8 @@ conversation starts, and with the chain on a model that runs on the device and n
 | `board` | one of its own | your own board, over this chat's agent |
 | `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
 | `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `onTaskEvent(event, task)` | - | every event of a task's run, as the controller's `onRunEvent` for a run |
+| `onTaskEnd(task)` | - | a task's run is over, however it ended |
 | `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |
 
 ```ts
@@ -1085,10 +1087,23 @@ voice.getSnapshot().tasks
   after the core's approval timeout. A task whose chat is cleared or deleted is stopped, and
   nothing of it is kept. `chat.dispose()` stops every task; `voice.dispose()` those of its own
   board (yours goes on).
+- **With a board of yours** the tasks belong to their chat and not to the conversation: they go on
+  after `voice.dispose()`, and the next conversation given the same board takes them over, with
+  what each was asked, its chat and the question it waits with. Give a board to one conversation at
+  a time.
+- **`task` of the two hooks** is `{ id, sessionId, said }`: `sessionId` is the chat it was started
+  from (its run has a session of its own), and `said()` what the person said for THIS task: its own
+  part of the order and their corrections of it. Never the goal, which quotes the other tasks'
+  parts and the exchange. A tool that checks the person's words checks these.
+- **One budget for all** is the board's `limits` (`{ maxTotalTokens: 1_000_000 }`). It begins anew
+  with each conversation. When it is used up the tasks that go end early, and the person is asked
+  once, aloud and as a card (`words.budgetUsedUp`, `budgetMore`, `budgetEnough`), whether to go on:
+  a yes gives the same budget again, and until then `task_start` is refused. What was cut short is
+  not started again by itself. A limit in `runOptions` is for one task, and asks nothing.
 - **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
   connections and the provider's rate limits. Each has its own conversation memory. The tokens of
-  tasks and of the `fast` model are not in the chat's `totalUsage`: `tasks.limits` bounds the
-  tasks'. The chat's `onEvent` does not hear a task: use `tasks.runOptions`.
+  a task and of the `fast` model are added to `totalUsage` of the chat the task is from, not to a
+  run's `usage`. The chat's `onEvent` and `onRunEvent` do not hear a task: use `onTaskEvent`.
 
 ### The speech detector
 

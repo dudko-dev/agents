@@ -9,7 +9,14 @@ import {
   type VoiceChatTask,
   type VoiceViewState,
 } from '@dudko.dev/agent-web-ui/voice-session'
-import { useRef, useState, type FocusEvent, type MutableRefObject, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
 import {
   useLabels,
   type AgentChatVoice,
@@ -207,6 +214,18 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
 
   // Requests whose card had no room on the screen.
   const [noRoom, setNoRoom] = useState<ReadonlySet<string>>(NO_IDS)
+  // A taller window (a phone turned upright) may have it: the screen measures them again.
+  const crowded = noRoom.size > 0
+  useEffect(() => {
+    if (!crowded) return
+    let height = window.innerHeight
+    const again = () => {
+      if (window.innerHeight > height) setNoRoom(NO_IDS)
+      height = window.innerHeight
+    }
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [crowded])
   // What only the chat can show brings the chat into view, as the host's `needsChat` does.
   const chatNeeded =
     needsChat || (!ownTasks && tasksNeedChat(tasks, state.approval, stopping, noRoom))

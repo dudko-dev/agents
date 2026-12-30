@@ -24,7 +24,7 @@ export const createTaskTalk = (deps: {
   host: ChatTaskHost
   tasks: VoiceTasks
   fast: VoiceTasksOptions['fast']
-  messages: () => readonly ChatMessage[]
+  chat: () => { readonly sessionId: string; readonly messages: readonly ChatMessage[] }
   call: (name: string, args: unknown, signal: AbortSignal) => Promise<unknown>
 }): TaskTalk => {
   const { host, tasks } = deps
@@ -51,8 +51,8 @@ export const createTaskTalk = (deps: {
       memory: {
         load: async () =>
           deps
-            .messages()
-            .filter((m) => m.content.trim())
+            .chat()
+            .messages.filter((m) => m.content.trim())
             .slice(-MESSAGES)
             .map(({ role, content }) => ({ role, content: content.slice(0, MESSAGE_CHARS) })),
         append: async () => {},
@@ -92,10 +92,12 @@ export const createTaskTalk = (deps: {
     async reply(text, signal) {
       const agent = await agentOf()
       let error = ''
+      const { sessionId } = deps.chat()
       const { final, trace } = await agent.run([text, tasks.now()].filter(Boolean).join('\n\n'), {
         signal,
         onEvent: (event) => {
           if (event.type === 'error') error = event.error
+          else if (event.type === 'usage') host.spent(sessionId, event.usage)
         },
       })
       // The core's answer is then the error as the provider wrote it: nothing to say aloud.

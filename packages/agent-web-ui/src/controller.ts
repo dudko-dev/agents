@@ -20,7 +20,9 @@ import type {
   Agent,
   AgentEvent,
   AgentEventHandler,
+  AskUserContext,
   AskUserHandler,
+  AskUserRequest,
   AppSamplingRequest,
   AppSamplingResult,
   AppSamplingView,
@@ -265,6 +267,16 @@ export interface ChatTaskHost {
   hold: (id: string, event: AgentEvent) => () => void
   /** Aborted when that conversation is cleared or deleted, or the controller disposed. */
   signal: (sessionId: string) => AbortSignal
+  /**
+   * A task of that chat goes: left for another one, the chat is kept until this is taken back (the
+   * function returned), so that what is recorded in it meanwhile is saved then, not when it is
+   * opened again.
+   */
+  keep: (sessionId: string) => () => void
+  /** What a run that is not the chat's spent, counted in that chat's `totalUsage`. */
+  spent: (sessionId: string, usage: IUsage) => void
+  /** The host's own question, in `pendingQuestions` until it is answered or `signal` aborts. */
+  ask: (request: AskUserRequest, signal: AbortSignal) => Promise<AskUserAnswer>
 }
 
 /** An exchange no run made, as `record` takes it: what was said, and what was answered aloud. */
@@ -829,11 +841,31 @@ export const createAgentController = (
       if (!disposed) changed()
     },
   })
+  /** The host's own (`ask`): the core has no time limit for them. */
+  const hostQuestions = createQuestionQueue({
+    onChange: () => {
+      if (!disposed) changed()
+    },
+  })
   const taskHeld = new Map<string, ApprovalView | undefined>()
+  /** The chats a task goes in, with how many (`keep`): one that is left stays a lane. */
+  const working = new Map<string, number>()
   const taskSignals = new Map<string, AbortController>()
   const endTasksOf = (session: string): void => {
     taskSignals.get(session)?.abort()
     taskSignals.delete(session)
+    working.delete(session)
+    letLaneGo(session)
+  }
+  /** The lane of a chat that was left, and that no run and no task needs. */
+  // (With nobody to save it a chat left is let go of: what is recorded shows when it is back.)
+  const keeps = (session: string): boolean => feed.followed() && working.has(session)
+  const letLaneGo = (session: string): void => {
+    for (const lane of lanes) {
+      if (lane.sessionId !== session || lane === shown || lane.run || lane.detached) continue
+      lanes.delete(lane)
+      feed.release(session)
+    }
   }
 
   // How the chats that were answered unseen ended, until they are shown or deleted.
@@ -844,7 +876,8 @@ export const createAgentController = (
   const syncMarks = (): boolean => {
     const next = new Map<string, ChatActivity>(unseen)
     for (const lane of lanes) {
-      if (lane === shown || lane.detached) continue
+      // (One kept for its tasks is answered by nobody: no mark.)
+      if (lane === shown || lane.detached || (!lane.run && keeps(lane.sessionId))) continue
       next.set(lane.sessionId, waitsForPerson(lane.state) ? 'waiting' : 'working')
     }
     const same =
@@ -1289,10 +1322,12 @@ export const createAgentController = (
   // ── the methods ──
   /** A lane not shown whose run is over is let go of: the saved chat is what is left of it. */
   const retire = (lane: Lane, ended: LaneRun): void => {
-    lanes.delete(lane)
+    // (Unless a task of it goes: `keep`.)
+    const kept = !lane.detached && keeps(lane.sessionId)
+    if (!kept) lanes.delete(lane)
     if (!lane.detached) {
       unseen.set(lane.sessionId, ended.failed ? 'failed' : 'unseen')
-      feed.release(lane.sessionId)
+      if (!kept) feed.release(lane.sessionId)
     }
     if (syncMarks()) changed()
   }
@@ -1587,12 +1622,14 @@ export const createAgentController = (
   }
 
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
-    taskQuestions.answer(id, answer) || [...lanes].some((lane) => lane.questions.answer(id, answer))
+    taskQuestions.answer(id, answer) ||
+    hostQuestions.answer(id, answer) ||
+    [...lanes].some((lane) => lane.questions.answer(id, answer))
 
   // The shown chat is about to give way. With `backgroundRuns` its run goes on; else it is
   // stopped, since nobody could answer or stop it from here on, and nothing more is said to it.
   const leave = (): void => {
-    if (goesOn(shown)) return
+    if (goesOn(shown) || (!shown.run && keeps(shown.sessionId))) return
     shown.run?.abort.abort()
     shown.detached = true
   }
@@ -1603,7 +1640,8 @@ export const createAgentController = (
     shown = next
     snapshot = undefined
     unseen.delete(next.sessionId)
-    if (left !== next && !left.run) lanes.delete(left)
+    const kept = !left.detached && keeps(left.sessionId) && left.sessionId !== next.sessionId
+    if (left !== next && !left.run && !kept) lanes.delete(left)
     syncMarks()
     if (left === next) return
     feed.release(next.sessionId)
@@ -1698,7 +1736,10 @@ export const createAgentController = (
     if (disposed) return
     // A chat that is being answered is shown as it is: what was stored of it is older.
     const live = [...lanes].find(
-      (l) => l.sessionId === chat.sessionId && l.run && !l.detached && (l !== shown || goesOn(l)),
+      (l) =>
+        l.sessionId === chat.sessionId &&
+        !l.detached &&
+        (l.run ? l !== shown || goesOn(l) : l !== shown),
     )
     leave()
     if (live) show(live)
@@ -1890,6 +1931,7 @@ export const createAgentController = (
     for (const session of [...taskSignals.keys()]) endTasksOf(session)
     taskApprovals.settleAll({ approved: false, reason: 'the view was closed' })
     taskQuestions.dispose()
+    hostQuestions.dispose()
     disposed = true
     cancelBuild?.()
     cancelBuild = undefined
@@ -1924,6 +1966,31 @@ export const createAgentController = (
       else taskSignals.set(session, controller)
       return controller.signal
     },
+    keep: (session) => {
+      working.set(session, (working.get(session) ?? 0) + 1)
+      const { signal } = taskSignals.get(session) ?? new AbortController()
+      let held = true
+      return () => {
+        if (!held) return
+        held = false
+        // What was recorded last lands first. (Of a cleared chat nothing is left to let go of.)
+        void recording.then(() => {
+          const left = (working.get(session) ?? 0) - 1
+          if (signal.aborted || disposed) return
+          if (left > 0) return void working.set(session, left)
+          working.delete(session)
+          letLaneGo(session)
+        })
+      }
+    },
+    spent: (session, usage) =>
+      landIn(session, {
+        type: 'event',
+        event: { type: 'usage', phase: 'app', usage },
+        maxEvents: options.maxEvents,
+        at: Date.now(),
+      }),
+    ask: (request, signal) => hostQuestions.handler(request, { signal } as AskUserContext),
   }
 
   // ── start ──
@@ -1935,9 +2002,10 @@ export const createAgentController = (
     getSnapshot: () =>
       (snapshot ??= snapshotOf(shown.state, {
         sessionId: shown.sessionId,
-        pendingQuestions: taskQuestions.pending().length
-          ? [...shown.pendingQuestions, ...taskQuestions.pending()]
-          : shown.pendingQuestions,
+        pendingQuestions:
+          taskQuestions.pending().length || hostQuestions.pending().length
+            ? [...shown.pendingQuestions, ...taskQuestions.pending(), ...hostQuestions.pending()]
+            : shown.pendingQuestions,
         taskApprovals: [...taskHeld.values()].flatMap((view) => view ?? []),
         approvalMode: policy(),
         thinking: thinking.current,

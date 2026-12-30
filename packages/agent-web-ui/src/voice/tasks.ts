@@ -63,19 +63,43 @@ export interface VoiceChatTask {
   readonly sessionId?: string
 }
 
+/** A task's run, as a host that keeps something for each run is told of it. */
+export interface VoiceTaskRun {
+  /** The task's, and its run's (`RunOptions.runId`). */
+  readonly id: string
+  /** The chat it was started from. The run itself has a memory session of its own (`task-<id>`). */
+  readonly sessionId: string
+  /**
+   * What the PERSON said for this task, in their own words: its part of the order, then each
+   * correction. Whatever checks what the person asked for goes by this, never by the run's goal
+   * (`run.start`) or messages (`message.delivered`): those also quote the parts of other tasks and
+   * the exchange before, where a page may have been read out.
+   */
+  readonly said: () => readonly string[]
+}
+
 export interface VoiceTasksOptions {
   /**
    * The host's own board, over THIS chat's agent (`createTaskBoard({ agent: () => chat.agent })`):
-   * its tasks are shown and spoken of too, and go on when the conversation is disposed. Default: a
-   * board of the conversation's own.
+   * its tasks are shown and spoken of too, and go on when the conversation is disposed - to the
+   * next conversation on the same board, which takes them over. Default: a board of the
+   * conversation's own.
    */
   board?: TaskBoard
   /** Of the conversation's own board: tasks at once (default 3; 1 with a model on the device). */
   maxConcurrent?: number
-  /** Of the conversation's own board: one token budget for all its tasks. */
+  /**
+   * Of the conversation's own board: one token budget for all its tasks. Whichever board has one,
+   * it begins anew with each `start()`; used up, the person is asked whether to go on, and until
+   * they agree nothing more is started.
+   */
   limits?: TaskBoardLimits
   /** Run options of every task. How a task asks for consent is not among them: the chat says. */
   runOptions?: () => Omit<TaskStartOptions, 'title' | 'toolApprovalMode'>
+  /** Every event of a task's run. */
+  onTaskEvent?: (event: AgentEvent, task: VoiceTaskRun) => void
+  /** The task is over: however it ended, once, also after the conversation. */
+  onTaskEnd?: (task: VoiceTaskRun) => void
   /**
    * The chain's model that talks and starts the tasks: a fast one. Default: the chat's own model.
    * `credentials` and the rest come from the chat's config when absent. A live model talks itself.
@@ -129,7 +153,7 @@ const OWN_WORDS = `- This holds instead of what is said above about "instruction
 - When they ask for several things in one breath, call task_start once for EACH of them, all in the same answer, each with its own part. Never give one task two of the things and another task one of them again. "already-given" means that a task has that part: do not start it again.
 - What adds to or changes work that is going ("and also ...", "make it ...") is task_steer for that task, not a new task.
 - To stop one of several, call task_stop with its id; "all" only when they mean all of them.
-- A task's question that the app has read out is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
+- A question that the app has read out - a task's, or its own about the token budget - is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
 - The app itself asks for approvals, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
 - After a task_start say only that you have started - "I am on it", never "I have sent it": no answer, guess or advice of your own on what the task is to find or choose. While a task waits for an answer, the app asks its question: add nothing.
 - Whether something was sent, changed or found is in task_result alone, never in what you said before: call it first when they ask, also for a task that is over.
@@ -247,6 +271,25 @@ export interface VoiceTasksDeps {
   onChange: () => void
 }
 
+/** What is known of a task beside its run. */
+interface Order {
+  id: string
+  /** The chat it was started from, and whether that chat still is. */
+  sessionId: string
+  signal: AbortSignal
+  /** What the person said for it (`VoiceTaskRun.said`). */
+  said: string[]
+  /** What the person asked of it, to be said back. */
+  part: string
+  /** What it was given beside the person's words, and those words. */
+  beside: { others: string; said: string }
+  /** The chat is kept for it (`ChatTaskHost.keep`). */
+  release: () => void
+}
+
+/** Of a host's board: the tasks of one conversation are the next one's too. */
+const known = new WeakMap<TaskBoard, { orders: Map<string, Order>; letGo?: () => void }>()
+
 export type VoiceTasks = NonNullable<ReturnType<typeof createVoiceTasks>>
 
 /** Undefined where no board is possible: no agent yet, or a core without one. */
@@ -283,15 +326,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     judged: deps.judged,
     isCalled: (text) => isCalled(text, deps.assistantName()),
   })
-  /** The chat a task was started from, and whether that chat still is. */
-  const origins = new Map<string, { sessionId: string; signal: AbortSignal }>()
-  let starting: { sessionId: string; signal: AbortSignal } | undefined
+  const shared = known.get(board) ?? { orders: new Map<string, Order>() }
+  known.set(board, shared)
+  const { orders } = shared
+  let starting: Order | undefined
   const holds = new Map<string, { task: string; release: () => void }>()
   const troubled = new Set<string>()
-  /** What the person asked of a task, in their words. */
-  const parts = new Map<string, string>()
-  /** What a task was given beside the person's words, and those words. */
-  const beside = new Map<string, { others: string; said: string }>()
   /** The names of the workspace's files: "report.md" is no host. Not known yet: it may be one. */
   const files = new Set<string>()
   const watched = new Set<object>()
@@ -302,6 +342,11 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   let exchangedAt = 0
   let list: readonly VoiceChatTask[] = Object.freeze([])
   let live = true
+  /** The shared budget is used up, and the person has not agreed to another. */
+  let usedUp = false
+  /** A conversation goes on: there is somebody to ask. */
+  let talking = false
+  let askingBudget: AbortController | undefined
 
   const dispatcher = core.createTaskDispatcher({
     board,
@@ -311,9 +356,17 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     runOptions: () => {
       const given = options.runOptions?.() ?? {}
       const mode = chat.getSnapshot().approvalMode
+      const order = starting!
       return {
         ...given,
-        signal: either(starting!.signal, given.signal),
+        onEvent: (event) => {
+          // Every token of the task and its helpers passes here once.
+          if (event.type === 'usage' && !order.signal.aborted)
+            host.spent(order.sessionId, event.usage)
+          options.onTaskEvent?.(event, runOf(order))
+          given.onEvent?.(event)
+        },
+        signal: either(order.signal, given.signal),
         // The autopilot of a conversation asks too, and answers itself; a stricter mode is kept.
         toolApprovalMode: mode === 'autopilot' ? 'ask-writes' : mode,
       }
@@ -322,13 +375,19 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
 
   // ── the board ──
 
+  const runOf = ({ id, sessionId, said }: Order): VoiceTaskRun => ({
+    id,
+    sessionId,
+    said: () => [...said],
+  })
+
   const requestOf = (task: TaskInfo, id: string): AgentEvent | undefined =>
     board.requests(task.id).find((event) => 'id' in event && event.id === id)
 
   const viewOf = (info: TaskInfo): VoiceChatTask => {
     const asked = new Set(info.pending.map((p) => p.id))
     const { done, planned } = info.progress
-    const sessionId = origins.get(info.id)?.sessionId
+    const sessionId = orders.get(info.id)?.sessionId
     return {
       id: info.id,
       title: info.title,
@@ -396,7 +455,11 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   }
 
   const hear = (info: TaskInfo) => {
-    if (starting && !origins.has(info.id)) origins.set(info.id, starting)
+    if (starting && !starting.id && !orders.has(info.id)) {
+      starting.id = info.id
+      orders.set(info.id, starting)
+      starting.release = host.keep(starting.sessionId)
+    }
     hold(info)
     void judge(info)
     refresh()
@@ -414,7 +477,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       return onChange()
     }
     if (reason === 'needs-approval') return
-    const origin = origins.get(id)
+    const origin = orders.get(id)
     const state = reason === 'finished' ? 'done' : reason
     const trouble = !!task.trouble
     if (trouble) troubled.add(id)
@@ -433,7 +496,16 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
         origin.sessionId,
       )
     }
-    if (origin) void chat.forgetSession?.(`task-${id}`).catch(() => {})
+    if (origin) {
+      void chat.forgetSession?.(`task-${id}`).catch(() => {})
+      origin.release()
+      options.onTaskEnd?.(runOf(origin))
+    }
+    // (The others end by it too: asked once.)
+    if (info.budgetExceeded?.scope === 'tasks' && !usedUp) {
+      usedUp = true
+      askBudget()
+    }
     news = news.filter((n) => n.id !== id)
     if (state !== 'stopped' && live && !origin?.signal.aborted) {
       // With trouble its answer is not said: it is in the chat, after what did not work.
@@ -442,6 +514,34 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     }
     refresh()
     onChange()
+  }
+
+  /** Asked as a question of the agent's is: read out, on the screen, answered in words or there. */
+  const askBudget = () => {
+    if (!talking || askingBudget) return
+    const asking = new AbortController()
+    askingBudget = asking
+    const options = [words.budgetMore, words.budgetEnough].map((label) => ({ label }))
+    void host
+      .ask(
+        {
+          id: `budget-${globalThis.crypto.randomUUID()}`,
+          question: words.budgetUsedUp,
+          options,
+          multiple: false,
+          allowOther: false,
+        },
+        asking.signal,
+      )
+      .then((answer) => {
+        if (askingBudget === asking) askingBudget = undefined
+        if (asking.signal.aborted || !('choice' in answer)) return
+        if (answer.choice[0] === words.budgetMore) newBudget()
+      })
+  }
+  const newBudget = () => {
+    usedUp = false
+    board.resetUsage()
   }
 
   const going = (): TaskInfo[] => board.list().filter((t) => !isOver(t.state))
@@ -455,7 +555,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     for (const held of holds.values()) held.release()
     holds.clear()
   }
-  // The host's board may have tasks already.
+  // The host's board may have tasks already; those of a conversation before are this one's now.
+  shared.letGo?.()
+  delete shared.letGo
   for (const info of board.list()) {
     hold(info)
     void judge(info)
@@ -536,6 +638,13 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     if (!host.current()) return refuse('not-ready', 'The agent is not ready yet.')
     if (isVoicePhrase(own.latest(), [...words.stopPhrases, ...words.takeBackPhrases]))
       return refuse('not-started', 'The person said to stop: that is task_stop.')
+    if (usedUp) {
+      askBudget()
+      return refuse(
+        'budget',
+        'Nothing was started: the token budget for the tasks of this conversation is used up. The app itself asks the person whether to go on. Once they have agreed, they can ask for it again.',
+      )
+    }
     learnFiles()
     // Held at once: the next call of the same answer finds that part taken.
     const taken = own.take(args.instructions)
@@ -551,7 +660,18 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     const lines = inExchange()
     const spokenBy = (user: boolean) =>
       lines.flatMap((l) => ((l.role === 'user') === user ? [l.content] : []))
-    starting = { sessionId, signal: alive }
+    starting = {
+      id: '',
+      sessionId,
+      signal: alive,
+      said: [taken.part],
+      part: partOf(taken.part),
+      beside: {
+        others: [...spokenBy(false), taken.before ?? ''].join('\n'),
+        said: [...spokenBy(true), taken.text].join('\n'),
+      },
+      release: () => {},
+    }
     // Synchronous up to the start itself: the task's first change is heard inside.
     const answer = dispatcher.execute(
       'task_start',
@@ -560,14 +680,13 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     )
     starting = undefined
     const result = await answer
-    if (result.ok && result.id) {
-      taken.given(result.id)
-      parts.set(result.id, partOf(taken.part))
-      beside.set(result.id, {
-        others: [...spokenBy(false), taken.before ?? ''].join('\n'),
-        said: [...spokenBy(true), taken.text].join('\n'),
-      })
-    } else taken.back()
+    if (result.ok && result.id) taken.given(result.id)
+    else taken.back()
+    // Used up by a task that finished all the same.
+    if (result.error === 'budget') {
+      usedUp = true
+      askBudget()
+    }
     return result
   }
 
@@ -576,13 +695,19 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     const taken = own.take(args.message, id)
     if ('refused' in taken) return noWords(taken)
     await sameAnswer()
+    // Known before the task reads it.
+    const said = orders.get(id)?.said
+    said?.push(taken.part)
     const result = await dispatcher.execute(
       'task_steer',
       { id, message: goalOf(taken, '') },
       { signal },
     )
     if (result.ok) taken.given(id)
-    else taken.back()
+    else {
+      taken.back()
+      said?.splice(said.lastIndexOf(taken.part), 1)
+    }
     return result
   }
 
@@ -699,6 +824,8 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     },
     /** A conversation begins: what the chat shows last is what it goes on from. */
     begin(messages: readonly ChatMessage[]) {
+      talking = true
+      newBudget()
       exchange = messages.slice(-2)
       exchangedAt = deps.now()
     },
@@ -726,7 +853,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     hasNews: () => news.length > 0,
     list: () => list,
     /** What the person asked of a task, in their own words. */
-    askedOf: (id: string | undefined) => parts.get(id ?? ''),
+    askedOf: (id: string | undefined) => orders.get(id ?? '')?.part,
     refresh,
     going,
     /** The task a request or a question belongs to. */
@@ -741,7 +868,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
      */
     fromOthers(request: ApprovalView): boolean {
       const held = holds.get(request.id)
-      const given = held && beside.get(held.task)
+      const given = held && orders.get(held.task)?.beside
       return !!given && addressesOthers(request.input, given.others, given.said, files)
     },
     stop: (id: string): boolean => board.stop(id),
@@ -809,10 +936,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     left(sessionId: string, cleared: boolean) {
       news = []
       question = undefined
+      talking = false
+      askingBudget?.abort()
       own.mark()
       own.forget()
       const titles = going().flatMap((t) =>
-        origins.get(t.id)?.sessionId === sessionId ? [t.title] : [],
+        orders.get(t.id)?.sessionId === sessionId ? [t.title] : [],
       )
       if (titles.length && !cleared) chat.record({ assistant: words.tasksGoOn(titles) }, sessionId)
     },
@@ -821,6 +950,7 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       live = false
       news = []
       if (!options.board) board.stopAll()
+      else shared.letGo = letGo
       queueMicrotask(letGoIfOver)
     },
   }
