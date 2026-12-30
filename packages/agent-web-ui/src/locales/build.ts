@@ -431,6 +431,8 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     remoteWaitingConsent: t('remoteWaitingConsent'),
     remoteGone: t('remoteGone'),
     sessionBusy: (heldBy) => (heldBy === 'this-tab' ? t('sessionBusyRun') : t('sessionBusyTab')),
+    tooManyChatsAnswering: (count) => t('tooManyChatsAnswering', { count }),
+    deviceModelBusy: t('deviceModelBusy'),
     fromAnotherTab: t('fromAnotherTab'),
     failed: t('failed'),
     toolUnfinished: t('toolUnfinished'),

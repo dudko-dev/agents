@@ -1,7 +1,8 @@
 # agent-flutter-tts
 
 > `packages/agent-flutter-tts` — the Flutter plugin `dudko_agent_flutter_tts`: the app's
-> text-to-speech with the device's own voices. `publish_to: none`; no `package.json`.
+> text-to-speech with the device's own voices. On pub.dev (`../agent-dart/PUBLISHING.md`); no
+> `package.json`.
 
 ## Rules
 

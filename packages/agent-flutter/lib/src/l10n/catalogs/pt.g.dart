@@ -265,6 +265,15 @@ const Map<String, Object> catalogPt = {
       'O separador onde o assistente trabalhava nesta conversa fechou-se antes de ele terminar.',
   'sessionBusyTab': 'À espera de que o outro separador termine esta conversa…',
   'sessionBusyRun': 'À espera de que termine a outra resposta desta conversa…',
+  'tooManyChatsAnswering': {
+    'one': 'O assistente está a responder em {count} conversa. Aguarde que termine ou pare-o.',
+    'many':
+        'O assistente está a responder em {count} de conversas. Aguarde que termine numa ou pare uma.',
+    'other':
+        'O assistente está a responder em {count} conversas. Aguarde que termine numa ou pare uma.',
+  },
+  'deviceModelBusy':
+      'O modelo deste dispositivo está a responder noutra conversa. Aguarde que termine ou pare-o.',
   'fromAnotherTab': 'de outro separador',
   'failed': 'falhou',
   'toolUnfinished': 'não concluído',

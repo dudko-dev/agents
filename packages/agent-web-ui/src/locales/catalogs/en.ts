@@ -245,6 +245,12 @@ const read = {
   remoteGone: 'The tab where the assistant was working on this chat closed before it finished.',
   sessionBusyTab: 'Waiting for the other tab to finish this chat…',
   sessionBusyRun: 'Waiting for the other answer in this chat to finish…',
+  tooManyChatsAnswering: {
+    one: '{count} chat is answering. Wait for it to finish, or stop it.',
+    other: '{count} chats are answering. Wait for one to finish, or stop one.',
+  },
+  deviceModelBusy:
+    'Another chat is answering with the model on this device. Wait for it to finish, or stop it.',
   fromAnotherTab: 'from another tab',
   failed: 'failed',
   toolUnfinished: 'not finished',

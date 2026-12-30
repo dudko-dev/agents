@@ -35,7 +35,11 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   a recording as a speech recognizer, reading aloud with the device's voices or a provider's; and a
   hands-free conversation as a store (`./voice-session`, see [Voice session](#voice-session)).
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback; any `ChatRecordStore` of your own takes its place) and the merge of two tabs'
-  saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
+  saves of one chat. `ChatSaver` is the one writer of chats, for the chat on screen and any other:
+  a draft while an answer comes, the save once it is in and when the chat is left, a failed save kept
+  and tried again, `forget` for a delete (no late write brings the chat back) and `freeze` before a
+  restore or a wipe (nothing is written after it). `read(view)` says that what a view shows is what
+  the store holds, for a host that reads a chat again and hands over new message objects. A new chat's id (`newChatId()`) is a UUID in lower case; ids of the form
   `chat-<time>-<random>` are valid too. The list is ordered by each record's own times
   (`byRecency`: updated, then created), never by its id. `createChatBinding` binds the chat shown
   to a HOST (its state, its address - opt-in; the chat never changes an address itself): `request`
@@ -198,18 +202,20 @@ The contract:
   the config has no `model` yet) and starts following other tabs. Make one when the view appears.
 - `getSnapshot()` is everything the view draws: the `AgentUiState`, `status`, `isReady`,
   `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
-  `thinkingLevels`. It is frozen,
+  `thinkingLevels`, `chats`. It is frozen,
   the same object while nothing changes and a new one after every change.
 - `subscribe(listener)` calls `listener` after every change - never at once - and returns the
   unsubscribe (React's `useSyncExternalStore` contract).
-- The methods: `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`,
+- The methods: `run`, `stop`, `stopAll`, `runRefusal`, `followHiddenChats`, `send`,
+  `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
   `forgetSkill`, `forgetSession` (clear the memory of one conversation - a deleted chat; once more
   after a run of it under way, unless `{ stillGone }`, asked right before that, says the chat is
-  back or cannot say), and the `agent` getter (the built agent, once ready). They are what `useAgent`
-  returns, with the same meaning: see the React package's README.
-- `loadChat` and `reset` stop a run under way, and nothing of it reaches the new view (the
+  back or cannot say), and the `agent` getter (the built agent, once ready). Those `useAgent`
+  returns too mean the same there: see the React package's README.
+- `loadChat` (without `backgroundRuns`, below) and `reset` stop a run under way, and nothing of it
+  reaches the new view (the
   `onEvent` option still hears it). What was said to a run that `loadChat` stopped and it never
   took is offered in `undelivered` when its chat is loaded again, until sent or discarded; `reset`
   drops it with the conversation.
@@ -224,12 +230,37 @@ The contract:
 
 Options (`AgentControllerOptions`): `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`,
 `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`, `thinking`,
-`thinkingLevels` - the options of `useAgent` without `deps`. `onRunEvent(event, run)` is `onEvent`
+`thinkingLevels`, `backgroundRuns`. `onRunEvent(event, run)` is `onEvent`
 with the run the event is of (`AgentRunInfo`: `runId`, and the `sessionId` the run writes, shown or
 not); `onRunEnd(run)` is called once a run this controller started is over, however it ended,
 before a follow-up of it begins: keep what belongs to one run by `runId` and drop it there.
 `createInitialAgentSnapshot(config, options?)` is the snapshot before any controller exists (a
 first render that must not make one, a server render).
+
+### Several chats at once
+
+With `backgroundRuns: true` (or `{ maxRuns }`; off by default) a chat goes on answering after the
+person opens another one.
+
+- `loadChat` of another chat stops nothing. `loadChat` of a chat that is being answered shows it as
+  it is now; the messages given are not loaded over it.
+- The snapshot is the chat shown. `chats` names the others: `'working'`, `'waiting'` (for a consent
+  or an answer of the person's), `'unseen'` or `'failed'` (over, not looked at since). Listeners
+  hear nothing else of a hidden chat.
+- `stop` and `send` act on the shown chat, and `setThinking` on what is sent next; `stopAll()`
+  stops every chat (a page being frozen). `reset` clears the shown chat and stops its run; the
+  other chats go on.
+- At most `maxRuns` chats are answered at once (default 3, one that waits for the person counts),
+  and only one of them by a model on this device. A run over a limit is refused, not queued:
+  `run`'s `onRefused` says why, and `runRefusal()` says it before the text is taken from the person.
+  A compaction and an app's sampling on the device are refused meanwhile (`runRefusal('compact')`,
+  `runRefusal('sampling')`).
+- A stricter `setApprovalMode` holds for every chat at once; a looser one for the shown chat and
+  new runs.
+- Hidden chats are saved by the same `ChatSaver` as the shown one:
+  `chat.followHiddenChats(saver)`, the saver's `screen()` returning `chat.getSnapshot()`.
+- Deleting a chat: `saver.forget(id)`, then `chat.forgetSession(id)`, which stops its run.
+- An agent on a server has no hidden chats: leaving one closes its stream, and the server goes on.
 
 ### Thinking
 

@@ -380,6 +380,8 @@ struct StepObserver<'a> {
     calls: Arc<Mutex<Vec<ToolCall>>>,
     /// The stage streams its thoughts (not with `include_thoughts: Some(false)`).
     thoughts: bool,
+    /// The id of the call told next (`tool_call_id`).
+    next_call: Option<String>,
 }
 
 impl ToolLoopObserver for StepObserver<'_> {
@@ -398,11 +400,16 @@ impl ToolLoopObserver for StepObserver<'_> {
             delta: delta.into(),
         })
     }
+    fn tool_call_id(&mut self, call_id: &str) {
+        self.next_call = Some(call_id.to_string()).filter(|id| !id.is_empty());
+    }
     fn tool_call(&mut self, name: &str, input: &Value) {
+        let call_id = self.next_call.take();
         self.ctx.emit(AgentEvent::StepToolCall {
             step: self.step.clone(),
             name: name.into(),
             input: input.clone(),
+            call_id,
         });
     }
     fn tool_settled(&mut self, call: ToolCall) {
@@ -433,11 +440,13 @@ impl ToolLoopObserver for StepObserver<'_> {
         });
     }
     fn tool_result(&mut self, name: &str, output: &Value, ok: bool) {
+        let call_id = self.next_call.take();
         self.ctx.emit(AgentEvent::StepToolResult {
             step: self.step.clone(),
             name: name.into(),
             output: output.clone(),
             ok,
+            call_id,
         })
     }
 }
@@ -498,6 +507,7 @@ pub(crate) async fn execute_step(
         active_skills: (ctx.active_skills)(),
         search_mode: search && ctx.tools.contains_key(FIND_TOOLS_NAME),
         updates: ctx.updates(),
+        updates_shared: ctx.updates_shared,
         learning: ctx.learning_nudge,
         learning_fetch: ctx
             .tools
@@ -557,6 +567,7 @@ pub(crate) async fn execute_step(
     // model once, when that model reads pictures; the desk closes with the step.
     let desk = PictureDesk::open(ctx, model);
     let mut observer = StepObserver {
+        next_call: None,
         ctx,
         step,
         calls: attempt.calls.clone(),
@@ -607,6 +618,7 @@ pub(crate) async fn execute_step(
         options.should_stop = Some(over_budget);
         // A message the user sent mid-step reaches the model at the next round.
         options.take_updates = ctx.take_round_updates.as_deref();
+        options.updates_shared = ctx.updates_shared;
         options.temperature = ctx.config.temperature;
         options.cancel = ctx.cancel.clone();
         options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
@@ -736,6 +748,7 @@ pub(crate) async fn decide_replan_with_decision_model(
         active_skills: (ctx.active_skills)(),
         new_updates: 0,
         updates: vec![],
+        updates_shared: false,
         answered: false,
         tiers: ctx.tiers.is_some(),
         // As the cores: the decision model's question carries no page context.
@@ -789,6 +802,7 @@ pub(crate) async fn decide_replan(
             active_skills: (ctx.active_skills)(),
             new_updates: if updates.is_empty() { 0 } else { new_updates },
             updates: updates.clone(),
+            updates_shared: ctx.updates_shared,
             answered,
             tiers: ctx.tiers.is_some(),
             page_context: ctx.page_context_text(),
@@ -1013,6 +1027,7 @@ pub(crate) async fn synthesize_answer(
         findings: findings.to_vec(),
         active_skills: (ctx.active_skills)(),
         updates: ctx.updates(),
+        updates_shared: ctx.updates_shared,
         direct,
         history: if direct { ctx.history.clone() } else { vec![] },
         effects: effects.map(str::to_string),

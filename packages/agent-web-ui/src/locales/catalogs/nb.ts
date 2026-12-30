@@ -244,6 +244,12 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Fanen der assistenten jobbet med denne chatten, ble lukket før den var ferdig.',
   sessionBusyTab: 'Venter på at den andre fanen skal bli ferdig med denne chatten…',
   sessionBusyRun: 'Venter på at det andre svaret i denne chatten skal bli ferdig…',
+  tooManyChatsAnswering: {
+    one: 'Assistenten svarer i {count} chat. Vent til den er ferdig, eller stopp den.',
+    other: 'Assistenten svarer i {count} chatter. Vent til en av dem er ferdig, eller stopp en.',
+  },
+  deviceModelBusy:
+    'Modellen på denne enheten svarer i en annen chat. Vent til den er ferdig, eller stopp den.',
   fromAnotherTab: 'fra en annen fane',
   failed: 'mislyktes',
   toolUnfinished: 'ikke fullført',

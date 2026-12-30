@@ -503,7 +503,7 @@
   {
    "frame": {
     "id": "1:1:4",
-    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"input\":{\"query\":\"first thing\"},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"input\":{\"query\":\"first thing\"},\"callId\":\"call_0\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
    },
    "state": {
     "status": "running",
@@ -661,7 +661,7 @@
   {
    "frame": {
     "id": "1:1:5",
-    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"output\":{\"result\":\"found: first thing\"},\"ok\":true,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"output\":{\"result\":\"found: first thing\"},\"ok\":true,\"callId\":\"call_0\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
    },
    "state": {
     "status": "running",

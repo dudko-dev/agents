@@ -261,6 +261,15 @@ const Map<String, Object> catalogRo = {
       'Fila în care asistentul lucra la această conversație s-a închis înainte ca el să termine.',
   'sessionBusyTab': 'Se așteaptă ca cealaltă filă să termine această conversație…',
   'sessionBusyRun': 'Se așteaptă să se termine celălalt răspuns din această conversație…',
+  'tooManyChatsAnswering': {
+    'one': 'Asistentul răspunde în {count} conversație. Așteptați să termine sau opriți-l.',
+    'few':
+        'Asistentul răspunde în {count} conversații. Așteptați să termine într-una sau opriți una.',
+    'other':
+        'Asistentul răspunde în {count} de conversații. Așteptați să termine într-una sau opriți una.',
+  },
+  'deviceModelBusy':
+      'Modelul de pe acest dispozitiv răspunde în altă conversație. Așteptați să termine sau opriți-l.',
   'fromAnotherTab': 'din altă filă',
   'failed': 'eșuat',
   'toolUnfinished': 'neterminat',

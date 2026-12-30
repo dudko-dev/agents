@@ -52,6 +52,7 @@ const COUNT_KEYS = [
   'dictatedAsFile',
   'filesWritten',
   'filesNamed',
+  'tooManyChatsAnswering',
   'filesCount',
   'fileCut',
   'fileLines',

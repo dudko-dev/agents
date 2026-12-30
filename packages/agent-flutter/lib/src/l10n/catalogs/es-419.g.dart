@@ -263,6 +263,15 @@ const Map<String, Object> catalogEs419 = {
       'La pestaña en la que el asistente trabajaba en este chat se cerró antes de que terminara.',
   'sessionBusyTab': 'Esperando a que la otra pestaña termine este chat…',
   'sessionBusyRun': 'Esperando a que termine la otra respuesta de este chat…',
+  'tooManyChatsAnswering': {
+    'one': 'El asistente está respondiendo en {count} chat. Espera a que termine o detenlo.',
+    'many':
+        'El asistente está respondiendo en {count} de chats. Espera a que termine en uno o detén uno.',
+    'other':
+        'El asistente está respondiendo en {count} chats. Espera a que termine en uno o detén uno.',
+  },
+  'deviceModelBusy':
+      'El modelo de este dispositivo está respondiendo en otro chat. Espera a que termine o detenlo.',
   'fromAnotherTab': 'desde otra pestaña',
   'failed': 'error',
   'toolUnfinished': 'sin terminar',

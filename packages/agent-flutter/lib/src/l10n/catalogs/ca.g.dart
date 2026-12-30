@@ -265,6 +265,13 @@ const Map<String, Object> catalogCa = {
   'remoteGone': 'La pestanya on l’assistent treballava en aquest xat s’ha tancat abans que acabés.',
   'sessionBusyTab': 'S’espera que l’altra pestanya acabi aquest xat…',
   'sessionBusyRun': 'S’espera que acabi l’altra resposta d’aquest xat…',
+  'tooManyChatsAnswering': {
+    'one': 'L’assistent està responent en {count} xat. Espera que acabi o atura’l.',
+    'many': 'L’assistent està responent en {count} de xats. Espera que n’acabi un o atura’n un.',
+    'other': 'L’assistent està responent en {count} xats. Espera que n’acabi un o atura’n un.',
+  },
+  'deviceModelBusy':
+      'El model d’aquest dispositiu està responent en un altre xat. Espera que acabi o atura’l.',
   'fromAnotherTab': 'des d’una altra pestanya',
   'failed': 'error',
   'toolUnfinished': 'sense acabar',

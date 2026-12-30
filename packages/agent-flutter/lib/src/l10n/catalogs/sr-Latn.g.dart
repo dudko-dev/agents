@@ -260,6 +260,15 @@ const Map<String, Object> catalogSrLatn = {
       'Kartica u kojoj je asistent radio na ovom razgovoru zatvorila se pre nego što je završio.',
   'sessionBusyTab': 'Čeka se da druga kartica završi ovaj razgovor…',
   'sessionBusyRun': 'Čeka se da se završi drugi odgovor u ovom razgovoru…',
+  'tooManyChatsAnswering': {
+    'one': 'Asistent odgovara u {count} razgovoru. Sačekajte da završi ili ga zaustavite.',
+    'few':
+        'Asistent odgovara u {count} razgovora. Sačekajte da u jednom završi ili zaustavite jedan.',
+    'other':
+        'Asistent odgovara u {count} razgovora. Sačekajte da u jednom završi ili zaustavite jedan.',
+  },
+  'deviceModelBusy':
+      'Model na ovom uređaju odgovara u drugom razgovoru. Sačekajte da završi ili ga zaustavite.',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspelo',
   'toolUnfinished': 'nije završeno',

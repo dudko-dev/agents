@@ -146,7 +146,9 @@ screen still shows. Going on with an interrupted run is not offered.
 `useChatHistory(agent, { drafts })` sets this: `false` - none; `true` - as above; `{ intervalMs }` -
 as above with that least distance. The default is on for a `ChatHistoryStore` and **off** for a
 store of your own, or a `ChatHistoryStore` subclass with its own `save`, which was not written to be
-called while an answer is streaming (see below for what it has to honour).
+called while an answer is streaming (see below for what it has to honour). Without drafts, a chat
+left while it is answered (the screen is about to show another one) is still written with its
+question, without the answer being written.
 
 **Scrolling.** While the view is at the end of the transcript it stays there as the answer
 arrives - set before the browser paints, for every change of size (a piece of text, a picture that
@@ -1940,8 +1942,15 @@ A save that a delete or such a call overtook is not lost. While a delete is unde
 for how it ends (at most 4 s): made if it failed or did not end. One overtaken by
 `forgetUnsavedChats` is made when what it returned is called.
 
-A save that does not end holds nothing up: after 4 s another chat can be opened or deleted. Only
-words that no save has taken yet keep the screen until one does.
+A save that a store has not answered after 4 s is given up: it is said as any failure is
+(`onSaveError`, with a `TimeoutError`), the chat is held, and its next write goes - so another chat
+can be opened or deleted too. The store may still make it: a given-up write that lands after a newer
+one is followed by the newer one again. Only words that no save has taken yet keep the screen until
+one does.
+
+A save is for the store it was asked of: with another `store` given before its turn comes, it is
+still written to the first one, never to the next. A "Try again" asked of it waits until that store
+is back.
 
 All of it is in the window's memory: closing or reloading the page loses what was not saved. The
 package asks nothing on leaving; `watchUnsavedChats` is for a page that does, whatever screen it
@@ -3045,6 +3054,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
   tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
   that tab answers), `fromAnotherTab`.
+- **Several chats at once** (why a controller with `backgroundRuns` refused a run; no component
+  here reads them): `tooManyChatsAnswering` *(fn: the limit)*, `deviceModelBusy`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).

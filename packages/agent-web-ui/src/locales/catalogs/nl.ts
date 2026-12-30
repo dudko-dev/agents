@@ -251,6 +251,12 @@ export const catalog: AgentLabelCatalog = {
     'Het tabblad waarin de assistent aan deze chat werkte, is gesloten voordat hij klaar was.',
   sessionBusyTab: 'Wachten tot het andere tabblad klaar is met deze chat…',
   sessionBusyRun: 'Wachten tot het andere antwoord in deze chat klaar is…',
+  tooManyChatsAnswering: {
+    one: 'De assistent antwoordt in {count} chat. Wacht tot hij klaar is of stop hem.',
+    other: 'De assistent antwoordt in {count} chats. Wacht tot er een klaar is of stop er een.',
+  },
+  deviceModelBusy:
+    'Het model op dit apparaat antwoordt in een andere chat. Wacht tot het klaar is of stop het.',
   fromAnotherTab: 'vanuit een ander tabblad',
   failed: 'mislukt',
   toolUnfinished: 'niet voltooid',

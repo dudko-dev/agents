@@ -194,6 +194,19 @@ h1 {
   flex: none;
 }
 
+/* What the chat's own column keeps clear of. A side panel beside it (a wide chat) already stands
+   between it and the notch on that side; on a narrow chat the panels lie over the column. */
+.app .awr-chat__main {
+  --edge-left: env(safe-area-inset-left, 0px);
+  --edge-right: env(safe-area-inset-right, 0px);
+}
+.app .awr-chat:not(.awr-chat--narrow) > .awr-chat__sidebar ~ .awr-chat__main {
+  --edge-left: 0px;
+}
+.app .awr-chat:not(.awr-chat--narrow) > .awr-chat__main:has(~ .awr-chat__files) {
+  --edge-right: 0px;
+}
+
 .splash {
   height: 100%;
   min-height: 40vh;
@@ -268,8 +281,9 @@ h1 {
   box-sizing: border-box;
   height: var(--svc-bar-height);
   min-height: var(--svc-bar-height);
-  margin: var(--svc-bar-top) max(var(--svc-bar-inset), env(safe-area-inset-right, 0px)) 0
-    max(var(--svc-bar-inset), env(safe-area-inset-left, 0px));
+  margin: var(--svc-bar-top)
+    max(var(--svc-bar-inset), var(--edge-right, env(safe-area-inset-right, 0px))) 0
+    max(var(--svc-bar-inset), var(--edge-left, env(safe-area-inset-left, 0px)));
   padding: 0 8px 0 var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
@@ -321,7 +335,27 @@ h1 {
 }
 /* A box of its own line: as inline-flex it sat on the title's baseline, 3 px above the middle. */
 .app .awr-chat__header .brand {
+  --line: max(1lh, var(--svc-bar-logo));
   display: flex;
+  /* The parts wrap and only the first line shows: a word without room is left out whole, never cut
+     to a letter ("App" goes first, then "Agent", then the mark). */
+  flex-wrap: wrap;
+  gap: 0;
+  height: var(--line);
+  overflow: hidden;
+}
+.app .awr-chat__header .brand::before {
+  content: '';
+  height: var(--line);
+}
+.app .awr-chat__header .brand > span {
+  display: contents;
+}
+.app .awr-chat__header .brand svg {
+  margin-inline-end: 8px;
+}
+.app .awr-chat__header .brand b {
+  margin-inline-start: 0.28em;
 }
 @media (min-width: 430px) {
   .app .awr-chat__header {
@@ -1304,8 +1338,8 @@ button.inuse__head {
 /* A readable column on a wide screen: the transcript and the composer, centred. */
 .app .awr-chat__body,
 .app .awr-chat__footer {
-  padding-left: max(16px, calc((100% - 52rem) / 2), env(safe-area-inset-left, 0px));
-  padding-right: max(16px, calc((100% - 52rem) / 2), env(safe-area-inset-right, 0px));
+  padding-left: max(16px, calc((100% - 52rem) / 2), var(--edge-left));
+  padding-right: max(16px, calc((100% - 52rem) / 2), var(--edge-right));
 }
 
 .app .awr-messages__empty {

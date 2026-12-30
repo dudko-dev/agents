@@ -1,7 +1,7 @@
 # Publishing to pub.dev
 
-For the maintainers of the eight Dart packages of this repository: `dudko_agent` (this package), the
-four on it, and the storage packages: `dudko_agent_store` (the ports, pure Dart, which depends on
+For the maintainers of the nine Dart packages of this repository: `dudko_agent` (this package), the
+four on it, the plugin `dudko_agent_flutter_tts` (on nothing here), and the storage packages: `dudko_agent_store` (the ports, pure Dart, which depends on
 none of them), `dudko_agent_store_sqlite` (the SQLite backend, on the ports) and
 `dudko_agent_store_indexeddb` (the IndexedDB backend for the web, on the ports). This file ships in
 no archive on pub.dev (`.pubignore`).
@@ -16,6 +16,7 @@ The packages belong to the verified publisher `dudko.dev`. A release is publishe
 | `dudko_agent_quickjs`           | `packages/agent-dart-quickjs`      | `dudko_agent_quickjs-v<version>`           |
 | `dudko_agent_sqlite`            | `packages/agent-dart-sqlite`       | `dudko_agent_sqlite-v<version>`            |
 | `dudko_agent_flutter_llamadart` | `packages/agent-flutter-llamadart` | `dudko_agent_flutter_llamadart-v<version>` |
+| `dudko_agent_flutter_tts`       | `packages/agent-flutter-tts`       | `dudko_agent_flutter_tts-v<version>`       |
 | `dudko_agent_store`             | `packages/agent-store-dart`        | `dudko_agent_store-v<version>`             |
 | `dudko_agent_store_sqlite`      | `packages/agent-store-sqlite-dart` | `dudko_agent_store_sqlite-v<version>`      |
 | `dudko_agent_store_indexeddb`   | `packages/agent-store-indexeddb-dart` | `dudko_agent_store_indexeddb-v<version>` |
@@ -173,13 +174,28 @@ name is taken for good.
    Then the same as steps 2 and 3 at https://pub.dev/packages/dudko_agent_store_indexeddb/admin,
    tag pattern `dudko_agent_store_indexeddb-v{{version}}`.
 
+   7d. The plugin (`dudko_agent_flutter_tts` `0.1.0`), at any time: it depends on nothing of this
+   repository.
+
+   ```bash
+   cd packages/agent-flutter-tts
+   flutter pub get
+   flutter analyze --fatal-infos
+   flutter test
+   flutter pub publish --dry-run   # 0 warnings
+   flutter pub publish
+   ```
+
+   Then the same as steps 2 and 3 at https://pub.dev/packages/dudko_agent_flutter_tts/admin, tag
+   pattern `dudko_agent_flutter_tts-v{{version}}`.
+
 8. On GitHub, the repository's Settings → Environments → "New environment", named exactly
    `pub.dev` (it exists already for the first two packages). Recommended there: "Required
    reviewers" (a run then waits for an approval before it publishes) and "Deployment branches and
    tags" → "Selected branches and tags" with a tag rule per package: `dudko_agent-v*`,
    `dudko_agent_flutter-v*`, `dudko_agent_quickjs-v*`, `dudko_agent_sqlite-v*`,
-   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_store-v*`, `dudko_agent_store_sqlite-v*`,
-   `dudko_agent_store_indexeddb-v*`. Add the last six to the existing environment.
+   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_flutter_tts-v*`, `dudko_agent_store-v*`, `dudko_agent_store_sqlite-v*`,
+   `dudko_agent_store_indexeddb-v*`. Add the missing ones to the existing environment.
 
 9. Tag what was published by hand, so the history has it: Actions → "Tag a pub.dev release" →
    "Run workflow" on `main`. It tags every version that has a changelog entry and no tag yet on
@@ -247,7 +263,7 @@ override as a hint ("Non-dev dependencies are overridden in pubspec_overrides.ya
 conformance harness), `pubspec.lock`, the nx project and the maintainers' files - none of them can
 be used outside the monorepo. `dart pub publish --dry-run` lists the archive.
 
-### The other five
+### The others
 
 Each one's `.pubignore` keeps out `test/`, `pubspec.lock`, `project.json`, `CLAUDE.md` and the build
 output; `pub publish --dry-run` lists the rest. Native code:
@@ -274,6 +290,8 @@ output; `pub publish --dry-run` lists the rest. Native code:
   and `crypto`; no native code, no archive of anything, nothing downloaded. It is for the web only
   (`platforms: web:`). `.pubignore` keeps out `test/`, `web/` and `tool/` (they read the contract
   and drive a browser).
+- `dudko_agent_flutter_tts`: Kotlin, Swift and C++ on the platform's own speech APIs; nothing
+  third-party, no binary, nothing downloaded.
 - `dudko_agent_flutter_llamadart`: no native code of its own. `llamadart` (MIT) is a dependency;
   ITS build hook downloads prebuilt llama.cpp (MIT) libraries from the GitHub releases of
   `leehack/llamadart-native`, each archive checked against a SHA-256 pinned in llamadart's

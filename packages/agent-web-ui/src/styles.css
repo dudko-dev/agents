@@ -2428,6 +2428,7 @@
   font: inherit;
   font-size: 13px;
   appearance: none;
+  text-overflow: ellipsis;
 }
 .awr-find__input::placeholder {
   color: var(--awr-muted);
