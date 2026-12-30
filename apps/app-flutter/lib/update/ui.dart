@@ -49,15 +49,28 @@ class UpdateFrame extends StatelessWidget {
     child: child,
     builder: (context, child) {
       final restarting = updates.stage == UpdateStage.restarting;
+      // Whether the band has something to say (`UpdateBanner`).
+      final banded = switch (updates.stage) {
+        UpdateStage.idle || UpdateStage.checking =>
+          updates.failedVersion != null ||
+              (updates.updateFailed && updates.error != null) ||
+              updates.offered != null,
+        _ => true,
+      };
       // Always the same shape: the screens keep their state when the band comes and goes.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           UpdateBanner(updates: updates),
           Expanded(
-            child: ExcludeFocus(
-              excluding: restarting,
-              child: IgnorePointer(ignoring: restarting, child: child),
+            // Under the band there is no status bar left to keep clear of.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: banded,
+              child: ExcludeFocus(
+                excluding: restarting,
+                child: IgnorePointer(ignoring: restarting, child: child),
+              ),
             ),
           ),
         ],

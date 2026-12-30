@@ -66,7 +66,9 @@ double _soft(double v, double min, double max, bool gives) {
   return v;
 }
 
-/// The wide chat: the saved chats, the chat, the files - with the handles between them.
+/// The chat and its side panels: beside a wide chat the saved chats, the chat, the files - with
+/// the handles between them; over a narrow one ([over]) a panel lies on top of the chat. One tree
+/// for both: a screen turned keeps what is in the chat and in the panels.
 class ChatPanels extends StatefulWidget {
   const ChatPanels({
     super.key,
@@ -85,15 +87,23 @@ class ChatPanels extends StatefulWidget {
     this.onHistoryWidthChange,
     this.onFilesWidthChange,
     required this.coarse,
+    this.over,
+    this.scrim,
   });
 
   final Widget main;
 
-  /// The saved chats' panel, at the chat's start; null: not shown.
+  /// The saved chats' panel, at the chat's start; null: not built.
   final Widget? history;
 
-  /// The files panel, at the chat's end; null: not shown.
+  /// The files panel, at the chat's end; null: not built.
   final Widget? files;
+
+  /// Set for a narrow chat: the chat keeps the whole width and a panel lies over it, this wide.
+  final double? over;
+
+  /// The shade between a narrow chat and the panel over it.
+  final Widget? scrim;
   final double defaultHistoryWidth;
   final double defaultFilesWidth;
   final PanelLimits historyLimits;
@@ -137,6 +147,11 @@ class _ChatPanelsState extends State<ChatPanels> with SingleTickerProviderStateM
     super.didUpdateWidget(old);
     if (old.historyWidth != widget.historyWidth) _history = widget.historyWidth;
     if (old.filesWidth != widget.filesWidth) _files = widget.filesWidth;
+    // Over a narrow chat nothing moves aside: the next wide layout starts from its own widths.
+    if (widget.over != null) {
+      _now = null;
+      _dragged.value = null;
+    }
   }
 
   @override
@@ -275,23 +290,48 @@ class _ChatPanelsState extends State<ChatPanels> with SingleTickerProviderStateM
         listenable: Listenable.merge([_moving, _dragged]),
         builder: (context, _) {
           final total = box.maxWidth;
-          final w = _widths(total, motion);
-          final drag = _dragged.value;
+          final over = widget.over;
+          final wide = over == null;
+          final w = wide ? _widths(total, motion) : (history: over, files: over);
+          final drag = wide ? _dragged.value : null;
+          final line = wide ? _line : 0.0;
+          final start = !wide || history == null ? 0.0 : math.min(total, w.history + line);
+          final end = !wide || files == null ? 0.0 : math.min(total - start, w.files + line);
           return Stack(
             fit: StackFit.expand,
             children: [
               // The panels and the chat are the same widgets each time: only laid out again.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (history != null) SizedBox(width: w.history + _line, child: history),
-                  Expanded(child: main),
-                  if (files != null) SizedBox(width: w.files + _line, child: files),
-                ],
+              PositionedDirectional(
+                key: const ValueKey('chat-main'),
+                top: 0,
+                bottom: 0,
+                start: start,
+                end: end,
+                child: main,
               ),
-              if (history != null && widget.resizableHistory)
+              if (widget.scrim != null)
+                Positioned.fill(key: const ValueKey('chat-scrim'), child: widget.scrim!),
+              if (history != null)
+                PositionedDirectional(
+                  key: const ValueKey('chat-history'),
+                  top: 0,
+                  bottom: 0,
+                  start: 0,
+                  width: w.history + line,
+                  child: history,
+                ),
+              if (files != null)
+                PositionedDirectional(
+                  key: const ValueKey('chat-files'),
+                  top: 0,
+                  bottom: 0,
+                  end: 0,
+                  width: w.files + line,
+                  child: files,
+                ),
+              if (wide && history != null && widget.resizableHistory)
                 _place(_Side.history, w.history, _handle(_Side.history, total, motion, l)),
-              if (files != null && widget.resizableFiles)
+              if (wide && files != null && widget.resizableFiles)
                 _place(_Side.files, w.files, _handle(_Side.files, total, motion, l)),
               if (drag != null)
                 PositionedDirectional(

@@ -670,9 +670,15 @@ class McpServersPanel extends StatefulWidget {
     this.builtIn,
     this.prefill,
     this.onPrefillUsed,
+    this.scrolls = true,
   });
   final McpServers servers;
   final bool showAdd;
+
+  /// Whether the panel scrolls by itself. False inside a host's own scroll view: a screen that
+  /// scrolls as a whole, so a low one (a phone on its side, the keyboard up) keeps the form and
+  /// the field typed in within reach.
+  final bool scrolls;
 
   /// Offer the switch of a server's MCP Apps (only where the app hosts them: a sandbox page, an
   /// `McpAppHost` in its `AgentChat`). Default false.
@@ -750,9 +756,10 @@ class _McpServersPanelState extends State<McpServersPanel> {
       final formOpen = widget.showAdd && _adding;
       // Every part is built, not only those in view: a form opened with an address brings the
       // person to itself wherever it is, and typed text is not lost to a scroll.
-      return SingleChildScrollView(
+      final body = Padding(
         padding: EdgeInsets.all(t.gap(12)),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.showTitle) ...[
@@ -808,6 +815,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
           ],
         ),
       );
+      return widget.scrolls ? SingleChildScrollView(child: body) : body;
     },
   );
 }

@@ -128,27 +128,52 @@ ModelChoice _choiceOf(List<ComposerModelOption> options, String id) {
   return (provider: '', id: id);
 }
 
-/// The chip's label: the full one while it fits, the short one only when the full one would be
-/// cut (the web's `chipShort`, measured the same way: the room the bar leaves the chip).
-class _FitLabel extends StatelessWidget {
-  const _FitLabel(this.full, this.short);
+/// The chip's words: the model's name and, after a dot, the thinking level - the level only while
+/// the full name leaves it room. The full name while it fits, the short one only when the full
+/// one would be cut (the web's `chipShort`, measured the same way: the room the bar leaves).
+class _ChipName extends StatelessWidget {
+  const _ChipName(this.full, this.short, this.level);
   final String full;
-  final String short;
+  final String? short;
+  final String? level;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final painter = TextPainter(
-        text: TextSpan(text: full, style: DefaultTextStyle.of(context).style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final fits = painter.width <= constraints.maxWidth;
-      painter.dispose();
-      return Text(fits ? full : short, maxLines: 1, overflow: TextOverflow.ellipsis);
-    },
-  );
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        double widthOf(String text) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: DefaultTextStyle.of(context).style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
+        }
+
+        final name = widthOf(full);
+        final fits = name <= constraints.maxWidth;
+        final label = Text(
+          fits ? full : short ?? full,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+        final after = level == null ? null : '\u00b7 $level';
+        if (after == null || name + 4 + widthOf(after) > constraints.maxWidth - 0.5) return label;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            label,
+            const SizedBox(width: 4),
+            Text(after, style: TextStyle(color: t.muted)),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// The composer's model chip (`.awr-tchip`): the model's name and, after a dot, the thinking
@@ -178,10 +203,7 @@ class ModelThinkingChip extends StatelessWidget {
       if (model != null) '${l.t('model')}: ${model.label}',
       if (level != null) '${l.t('thinking')}: $level',
     ].join(', ');
-    final face = [
-      Flexible(child: model?.shortLabel == null ? Text(text) : _FitLabel(text, model!.shortLabel!)),
-      if (level != null && !compact) Text('· $level', style: TextStyle(color: t.muted)),
-    ];
+    final face = [Flexible(child: _ChipName(text, model?.shortLabel, compact ? null : level))];
     final key = ValueKey(model != null ? 'model-chip' : 'thinking-chip');
     final models = model != null && model.onSelect != null
         ? model.options
