@@ -15,6 +15,9 @@ const agent = await createAgent({
   mcpServers: {
     docs: { url: 'https://mcp.example.com/mcp' },
   },
+  maxIterations: 6,
+  maxStepsPerTask: 8,
+  logLevel: 'info',
 })
 
 const result = await agent.run({

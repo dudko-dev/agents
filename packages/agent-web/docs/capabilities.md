@@ -3861,9 +3861,9 @@ edge passes one node's output to the next, optionally on a condition, and loops 
 whole graph is plain JSON, so it can be stored, shared and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent-web'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent-web'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [
