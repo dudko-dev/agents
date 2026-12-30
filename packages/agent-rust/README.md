@@ -1924,6 +1924,11 @@ it does not do, or does otherwise:
 
 None of these is in the public API:
 
+- **Of the TypeScript cores' agent API**: background tasks (the browser and Node cores'
+  `createTaskBoard` and `createTaskDispatcher`), and the browser core's `agent.decide` (one closed
+  question outside a run; a decision model here answers the replanner's and a pipeline's route
+  calls) and self-settings tools (`createHostSettings`, by which an app lets its agent change the
+  app with consent every time).
 - **Of MCP**: the Node core's `KeyObject`
   (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
   its own `EnterpriseAssertionSigner`). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
