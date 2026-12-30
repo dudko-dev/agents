@@ -116,6 +116,9 @@ export interface CallOptions extends CallSeams {
 const WAITING_HINT =
   'Asked to join. Somebody in the call has to admit it. If they see no request: the host should look at the second list of requests in the people panel, which is turned down by default.'
 
+const UNHEARD_HINT =
+  'The call does not hear it: it is muted, or Meet is reconnecting. It cannot turn its microphone on, and it says and does nothing until it is heard. If this stays, end the call here and send the link again.'
+
 const MAX_LINES = 5000
 /** What was spoken over is said again, so often in all. */
 const TRIES = 4
@@ -149,6 +152,8 @@ export const startCall = (options: CallOptions): Call => {
   let session: VoiceSession | undefined
   /** Set by the talk: what the page showed last. */
   let onPage = (_seen: PageState): void => {}
+  /** Whether the call heard the bot when it was looked last. */
+  let audible = true
   const transcript: TranscriptLine[] = []
   const stop = Promise.withResolvers<void>()
 
@@ -230,7 +235,8 @@ export const startCall = (options: CallOptions): Call => {
     /** Whether the call hears the bot now: not while it is muted, or Meet reconnects. */
     const present = async (): Promise<boolean> => {
       const late = new Promise<false>((resolve) => setTimeout(resolve, 3000, false).unref())
-      return (await orEnd(Promise.race([page.heard(), late]).catch(() => false))) ?? false
+      audible = (await orEnd(Promise.race([page.heard(), late]).catch(() => false))) ?? false
+      return audible
     }
     /** Say it when the call can hear it: true when it was heard to its end. */
     const sayHeard = async (text: string): Promise<boolean> => {
@@ -257,6 +263,7 @@ export const startCall = (options: CallOptions): Call => {
     let away = false
     let reconnecting = false
     onPage = (seen) => {
+      void present()
       away = seen !== 'in-call'
       waits.deaf(away || reconnecting)
     }
@@ -267,7 +274,8 @@ export const startCall = (options: CallOptions): Call => {
       async (tool, input, signal) => {
         const action = actionWords(tool, input, words)
         const go = await waits.ask(fill(words.announce, { action }), signal)
-        if (!go) void tell(words.cancelled)
+        // One that was not heard was not promised either.
+        if (!go && audible) void tell(words.cancelled)
         return go
       },
       options,
@@ -296,7 +304,7 @@ export const startCall = (options: CallOptions): Call => {
     })
     const gated = onlyWhenAddressed(transport, address, {
       now,
-      opens: () => introduced,
+      opens: () => introduced && audible,
       ready: () => introduced,
     })
     session = createVoiceSession({
@@ -461,7 +469,9 @@ export const startCall = (options: CallOptions): Call => {
         ? { hint: END_REASONS[reason] }
         : state === 'waiting'
           ? { hint: WAITING_HINT }
-          : {}),
+          : state === 'in-call' && !audible
+            ? { hint: UNHEARD_HINT }
+            : {}),
       tasks: (tasks?.board.list() ?? []).map((t) => ({
         id: t.id,
         title: t.title,

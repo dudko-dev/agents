@@ -92,7 +92,8 @@ was heard it answers nothing: if somebody speaks over it, or the bot is muted, i
   rare, clear name of two or three syllables works best. If your language's speech recognition writes
   it differently, add that spelling to `alsoHeardAs`.
 - **It works on tasks** in the background and says how each one went. If somebody speaks over that, it says
-  it again, up to four times. While it is muted it waits. Anyone who speaks to it can start,
+  it again, up to four times. While it is muted it waits; it cannot turn its
+  microphone on, and the page says so. Anyone who speaks to it can start,
   change or stop a task.
 - **It leaves** when it is told to on the page, after `silenceMinutes` without a word while no task
   runs, or after `maxMinutes`.
@@ -211,14 +212,15 @@ Meet's own page is much heavier than the stand-in, so expect more and measure yo
 5. Talk to each other for a minute without its name: it should stay silent. Then ask it something by
    name, and go on without the name.
 6. Connect one MCP server with a harmless tool that changes something. Ask for it: the bot should
-   announce it and wait. Say "stop" once, let it run once, and mute the bot
-   once as the host: then it must not act. Try an action with a number and an address in it too. The voice
+   announce it and wait. Say "stop" once and let it run once. Try an action with a number and an address in it too. The voice
    may read those otherwise than they are written, and then the bot cancels the action.
 7. Two calls at once, with two people's tokens: each bot should answer only in its own call, and neither
    person should see the other's call. Remove one bot; the other should go on.
 8. Turn a request down, and let another one time out: the page should say why.
 9. Speak over the bot while it tells how a task went: it should say it again.
-10. Leave from the page: the bot should disappear from the list of participants.
+10. Ask for the action again and mute the bot as the host while it waits: it must not act, and the page
+    should say that the call does not hear it.
+11. End the call on the page: the bot should disappear from the list of participants.
 
 ## What is not there
 

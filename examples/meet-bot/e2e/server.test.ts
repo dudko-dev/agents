@@ -336,6 +336,7 @@ test('guard: a bot that is muted has said nothing: neither what it is nor how a 
   await settle()
   await talk.hears('Nova, tag it')
   assert.deepEqual([talk.said, talk.released], [[], []])
+  assert.match((await view('anna', id)).hint ?? '', /does not hear it/)
   await act(page, 'unmute')
   await until(
     () => talk.said.length,
@@ -346,6 +347,10 @@ test('guard: a bot that is muted has said nothing: neither what it is nor how a 
   await talk.hears('Nova, tag it')
   assert.equal(talk.released.length, 1)
   await act(page, 'mute')
+  await settle()
+  talk.answers()
+  await talk.hears('and lunch?')
+  assert.equal(talk.released.length, 1, 'an answer nobody heard goes on no exchange')
   await talk.calls('task_start', start('mail__tag'))
   await until(() => view('anna', id), over, 'the task')
   await settle()
@@ -356,6 +361,34 @@ test('guard: a bot that is muted has said nothing: neither what it is nor how a 
     (s) => s?.startsWith('Finished') ?? false,
     'the outcome',
   )
+})
+
+test('guard: a bot that is muted while it greets has not been heard', async (t) => {
+  const { api, pages, reaches, voice } = await setup(t)
+  const { id } = (await api('anna', 'POST', '/calls', { link: LINKS.a })).body
+  await reaches('anna', id, 'waiting')
+  const page = pages.get(id)!
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
+  voice.slowly(300)
+  await act(page, 'admit')
+  const talk = (await until(
+    () => voice.talks[0],
+    (v) => v?.said.length === 1,
+    'the greeting',
+  )) as FakeTalk
+  await act(page, 'mute')
+  await settle()
+  await talk.hears('Nova, look for it')
+  assert.deepEqual([talk.said.length, talk.released], [1, []])
+  await act(page, 'unmute')
+  await until(
+    () => talk.said.length,
+    (n) => n === 2,
+    'the greeting again',
+  )
+  await settle()
+  await talk.hears('Nova, look for it')
+  assert.equal(talk.released.length, 1)
 })
 
 test('guard: a call of the model long after it was asked starts nothing', async (t) => {
@@ -401,6 +434,8 @@ test('guard: nothing is done while the call and the bot do not hear each other',
     await on()
     await settle()
     assert.deepEqual([called('send'), announced()], [sent, 0], String(off))
+    // Told while it is heard, and not saved up while it is not.
+    assert.equal(talk.said.filter((s) => s.startsWith('Cancelled')).length, 1, String(off))
   }
   // In the pause, and over before it ends.
   let before = 0

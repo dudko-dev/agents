@@ -160,7 +160,13 @@ test('guard: a transport that calls a function unasked is answered no', async ()
 
 test('a noise after the words takes neither the call nor the answer from who asked', async () => {
   const t = await setup()
+  // On a connection that was lost before.
+  const first = t.socket()
+  first.say({ sessionResumptionUpdate: { newHandle: 'h', resumable: true } })
+  first.drop(1006)
+  await t.live.hear(3000)
   const socket = t.socket()
+  assert.notEqual(socket, first)
   const noise = async () => {
     socket.start(socket.audioMs)
     await t.live.hear(200)

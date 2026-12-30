@@ -10,6 +10,7 @@ import { tone } from '../src/page/sound.ts'
  */
 export const fakeVoice = ({ spokenOver = 0 } = {}) => {
   const talks: FakeTalk[] = []
+  let sayMs = 20
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   const createTransport = (context: VoiceContext): VoiceTransport => {
     let handlers: VoiceTransportHandlers
@@ -25,6 +26,11 @@ export const fakeVoice = ({ spokenOver = 0 } = {}) => {
       closed: false,
       /** So many of the next texts are spoken over, and not said. */
       spokenOver,
+      /** The model answers aloud. */
+      answers() {
+        handlers.onAgentSpeech(true)
+        handlers.onAgentSpeech(false)
+      },
       reconnecting: (on: boolean) => handlers.onReconnecting(on),
       /** Somebody in the call says this. */
       async hears(text: string, ms = 20) {
@@ -51,7 +57,7 @@ export const fakeVoice = ({ spokenOver = 0 } = {}) => {
     const say = async (text: string) => {
       talk.said.push(text)
       handlers.onAgentSpeech(true)
-      await pause(20)
+      await pause(sayMs)
       handlers.onAgentSpeech(false)
       if (talk.spokenOver > 0) {
         talk.spokenOver -= 1
@@ -82,7 +88,9 @@ export const fakeVoice = ({ spokenOver = 0 } = {}) => {
       sendFunctionResult: (id, output) => void talk.results.set(id, output),
     }
   }
-  return { talks, createTransport }
+  /** So long it takes to say anything from now on. */
+  const slowly = (ms: number) => void (sayMs = ms)
+  return { talks, createTransport, slowly }
 }
 
 export interface FakeTalk {
@@ -93,6 +101,7 @@ export interface FakeTalk {
   results: Map<string, unknown>
   closed: boolean
   spokenOver: number
+  answers(): void
   reconnecting(on: boolean): void
   hears(text: string, ms?: number): Promise<void>
   calls(name: string, args?: object): Promise<Record<string, any>>
