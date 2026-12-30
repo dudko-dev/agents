@@ -173,6 +173,16 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
   a `ContextStore` with `MemoryStore`; `runErrorOf`; `agent.compact()` (summarise the stored
   conversation now).
+- **Compaction**, as in the browser core: the threshold is `min(thresholdRatio × window, window −
+  reserve)`, where the reserve is what the next answer may take (the stages' output cap, plus
+  thinking when on; at most half the window). An explicit `thresholdTokens` is used as it is, and
+  the lower threshold is acted on only where folding can get under it
+  (`agent.compactionThresholdTokens`, `compactionThresholdTokens(config, window?)`). The summary
+  call asks for no thinking where the provider takes that, a model that reasons gets no default
+  cap, and an empty or failed answer is asked for once more. Without a summary the older part of
+  what the run sends is shortened without a model, saying so (`ContextCompactedEvent.fallback`):
+  the stored transcript and the checkpoints stay whole, a later run tries again, and
+  `agent.compact()` returns `compacted: false`.
 - **Files**: `VirtualFileSystem` (a port of the browser core's workspace: absolute POSIX-like
   paths, never above the root, a size cap per file, namespaces, data URLs, a change stream; where it
   keeps the files is a `VfsStore` - in memory by default, the Flutter package's on the device's

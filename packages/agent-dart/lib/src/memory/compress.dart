@@ -7,7 +7,10 @@ import '../abort.dart';
 import '../llm/generate.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
+import '../thinking.dart';
+import '../util.dart';
 import 'action_record.dart';
+import 'compaction_shared.dart';
 import 'store.dart';
 
 class CompactionConfig {
@@ -30,12 +33,19 @@ class CompactionConfig {
 
   /// The model's context window, in tokens (default 128 000).
   final int? contextWindowTokens;
+
+  /// Compact past this many estimated tokens of the whole context. Default: [thresholdRatio] of
+  /// the window, or less where the next answer would not fit after it
+  /// (`compactionThresholdTokens`).
   final int? thresholdTokens;
 
   /// The threshold as a share of the window, 0 < ratio <= 1 (default 0.85).
   final double? thresholdRatio;
   final int? keepRecentTurns;
   final int? keepRecentSteps;
+
+  /// Output cap of a summary call (default: a share of the window; none for a model that reasons,
+  /// whose thoughts count against it).
   final int? summaryMaxTokens;
 
   /// Cap on ONE tool result as the model sees it, in chars (default 20 000; 0 = no cap).
@@ -167,6 +177,13 @@ class CompressOptions {
     this.thresholdTokens,
     this.keepRecent,
     this.summaryMaxTokens,
+    this.defaultMaxTokens,
+    this.thinkingMaxTokens,
+    this.reasons = false,
+    this.onReasoned,
+    this.skipModel = false,
+    this.onSummaryFailed,
+    this.onFallback,
     this.maxInputTokens,
     this.force = false,
     this.timeoutMs,
@@ -176,7 +193,31 @@ class CompressOptions {
   final int? maxChars;
   final int? thresholdTokens;
   final int? keepRecent;
+
+  /// Output cap of the summary call, never lifted (0 = none; default 400, or 600 for steps).
   final int? summaryMaxTokens;
+
+  /// The cap when [summaryMaxTokens] sets none: lifted to try an empty answer once more.
+  final int? defaultMaxTokens;
+
+  /// The cap for a model that reasons (default none: its thoughts count against it).
+  final int? thinkingMaxTokens;
+
+  /// The model is known to reason although its id does not say so.
+  final bool reasons;
+
+  /// A summary call showed that the model reasons.
+  final void Function()? onReasoned;
+
+  /// Do not ask the model (it wrote no summary a moment ago): the fallback alone.
+  final bool skipModel;
+
+  /// The model wrote no summary (not called for a stop).
+  final void Function()? onSummaryFailed;
+
+  /// The older part was shortened without a summary ([fallbackSummary]). What comes back then is
+  /// for sending, not for storing: a later attempt wants the whole of it.
+  final void Function()? onFallback;
   final int? maxInputTokens;
   final bool force;
   final int? timeoutMs;
@@ -192,8 +233,64 @@ const _summarySystem =
     'used): keep those facts, paths verbatim, over anything an answer said about that turn. '
     'Output plain text only.';
 
+const _summaryHead = 'Summary of earlier conversation:\n';
+
+// The summary of `prompt`, at most two calls of the model (`writeSummary`). No text and not
+// `stopped`: the model wrote none.
+Future<({String? text, bool stopped})> _summarise(
+  LanguageModel model,
+  String system,
+  String prompt,
+  CompressOptions opts,
+  int defaultCap,
+) async {
+  AbortSignal? deadline;
+  bool stopped() => opts.abortSignal?.aborted ?? false;
+  if (opts.skipModel) return (text: null, stopped: stopped());
+  final written = await writeSummary(
+    model: model,
+    reasons: opts.reasons || reasonsByDefault(model),
+    summaryMaxTokens: opts.summaryMaxTokens,
+    defaultMaxTokens: opts.defaultMaxTokens ?? (opts.summaryMaxTokens == null ? defaultCap : 0),
+    thinkingMaxTokens: opts.thinkingMaxTokens,
+    call: (c) async {
+      final bound = scopedTimeout(opts.abortSignal, opts.timeoutMs);
+      deadline = bound.signal;
+      try {
+        final result = await generate(
+          model,
+          GenerateOptions(
+            system: system,
+            prompt: prompt,
+            reasoning: c.noThinking ? 'none' : null,
+            maxOutputTokens: c.maxTokens,
+            abortSignal: bound.signal,
+          ),
+        );
+        opts.onUsage?.call(result.usage);
+        return SummaryAnswer(
+          text: result.text,
+          cut: result.finishReason == 'length',
+          reasoned: result.usage.reasoningTokens > 0 || result.reasoning.isNotEmpty,
+        );
+      } finally {
+        bound.done();
+      }
+    },
+    stopped: stopped,
+    // Out of time: a second call would take as long again.
+    isFinal: (_) => deadline?.aborted ?? false,
+    onReasoned: opts.onReasoned,
+  );
+  if (written.text == null && !written.stopped) opts.onSummaryFailed?.call();
+  return written;
+}
+
 /// Summarise everything except the last `keepRecent` messages into one system message once the
-/// transcript is too long. Returns the same list when nothing is done; never throws.
+/// transcript is too long. When the model writes no summary and the transcript is over
+/// `thresholdTokens`, the older part is shortened without one (`onFallback`); a forced call, a
+/// stop and the chars threshold leave it as it is. Returns the same list when nothing is done;
+/// never throws.
 Future<List<StoredMessage>> compressHistory(
   List<StoredMessage> messages,
   LanguageModel model, [
@@ -218,30 +315,35 @@ Future<List<StoredMessage>> compressHistory(
     for (final m in head) '${m.role}: ${m.content}',
   ], opts.maxInputTokens);
   try {
-    final result = await generate(
-      model,
-      GenerateOptions(
-        system: _summarySystem,
-        prompt: transcript,
-        maxOutputTokens: opts.summaryMaxTokens ?? 400,
-        timeoutMs: opts.timeoutMs,
-        abortSignal: opts.abortSignal,
-      ),
-    );
-    opts.onUsage?.call(result.usage);
-    final clean = result.text.trim();
-    if (clean.isEmpty) return messages;
-    return [
+    final written = await _summarise(model, _summarySystem, transcript, opts, 400);
+    var body = written.text;
+    if (body == null) {
+      if (written.stopped || opts.force || opts.thresholdTokens == null) return messages;
+      final earlier = head.first.content.startsWith(_summaryHead) ? head.first : null;
+      final rest = earlier == null ? head : head.sublist(1);
+      body = fallbackSummary(
+        [for (final m in rest) '${m.role}: ${m.content}'],
+        first: rest.where((m) => m.role == 'user').firstOrNull?.content,
+        earlier: earlier?.content.substring(_summaryHead.length),
+        roomTokens: opts.thresholdTokens,
+      );
+    }
+    final out = [
       StoredMessage(
         role: 'system',
         // The model's summary may drop or bend the runner's records of the turns it folds in:
         // the newest are kept after it as they are (a look-alike it wrote is made harmless).
         content:
-            'Summary of earlier conversation:\n${neutralizeActionRecords(clean)}${carriedActionRecords(head.map((m) => m.content))}',
+            '$_summaryHead${neutralizeActionRecords(body)}${carriedActionRecords(head.map((m) => m.content))}',
         ts: head.first.ts,
       ),
       ...tail,
     ];
+    if (written.text == null) {
+      if (estimateMessagesTokens(out) >= estimateMessagesTokens(messages)) return messages;
+      opts.onFallback?.call();
+    }
+    return out;
   } catch (_) {
     return messages;
   }
@@ -251,7 +353,11 @@ const _traceSystem =
     'Summarize these completed agent steps into a compact progress note: what was done, '
     'what was found (keep names, numbers and IDs verbatim) and what failed. Plain text only.';
 
-/// Fold the oldest entries of a run's step log into one summary entry (`compactSteps`).
+final _stepsHead = RegExp(r'^Summary of \d+ earlier step\(s\): ');
+
+/// Fold the oldest entries of a run's step log into one summary entry (`compactSteps`). Without a
+/// summary from the model the older entries are shortened as [compressHistory] shortens a
+/// transcript.
 Future<List<String>> compactSteps(
   List<String> done,
   LanguageModel model,
@@ -263,22 +369,31 @@ Future<List<String>> compactSteps(
   if (!opts.force && estimateTokens(done.join('\n')) <= thresholdTokens) return done;
   final head = done.sublist(0, done.length - keepRecent);
   try {
-    final result = await generate(
+    final written = await _summarise(
       model,
-      GenerateOptions(
-        system: _traceSystem,
-        prompt: _newestWithin([
-          for (var i = 0; i < head.length; i += 1) '${i + 1}. ${head[i]}',
-        ], opts.maxInputTokens ?? 1000000000),
-        maxOutputTokens: opts.summaryMaxTokens ?? 600,
-        timeoutMs: opts.timeoutMs,
-        abortSignal: opts.abortSignal,
-      ),
+      _traceSystem,
+      _newestWithin([
+        for (var i = 0; i < head.length; i += 1) '${i + 1}. ${head[i]}',
+      ], opts.maxInputTokens ?? 1000000000),
+      opts,
+      600,
     );
-    opts.onUsage?.call(result.usage);
-    final clean = result.text.trim();
-    if (clean.isEmpty) return done;
-    return ['Summary of ${head.length} earlier step(s): $clean', ...done.sublist(head.length)];
+    var body = written.text;
+    if (body == null) {
+      if (written.stopped || opts.force) return done;
+      final earlier = _stepsHead.hasMatch(head.first) ? head.first : null;
+      body = fallbackSummary(
+        earlier == null ? head : head.sublist(1),
+        earlier: earlier?.replaceFirst(_stepsHead, ''),
+        roomTokens: thresholdTokens,
+      );
+    }
+    final out = ['Summary of ${head.length} earlier step(s): $body', ...done.sublist(head.length)];
+    if (written.text == null) {
+      if (estimateTokens(out.join('\n')) >= estimateTokens(done.join('\n'))) return done;
+      opts.onFallback?.call();
+    }
+    return out;
   } catch (_) {
     return done;
   }
