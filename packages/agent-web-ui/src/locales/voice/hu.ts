@@ -31,9 +31,8 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}”',
   please: 'kérlek, légy szíves, kérem',
   stopPhrases:
-    'stop, állj, állj le, álljon le, állítsd le, állítsa le, hagyd abba, hagyja abba, szakítsd meg, vesd el, állítsd le a feladatot',
-  takeBackPhrases:
-    'mégse, mégsem, nem érdekes, nem fontos, felejtsd el, felejtse el, hagyd, hagyd csak, hagyjuk, már nem kell',
+    'stop, állj, állj le, álljon le, állítsd le, állítsa le, hagyd abba, hagyja abba, szakítsd meg, vesd el, állítsd le a feladatot, mégse, mégsem, állj meg, álljon meg, elég volt, elég legyen',
+  takeBackPhrases: 'felejtsd el, felejtse el, hagyd, hagyd csak, hagyjuk, már nem kell',
   taskDone: 'A feladat elkészült: {title}.',
   taskAnswer: 'A válasza: {answer}',
   taskTrouble:

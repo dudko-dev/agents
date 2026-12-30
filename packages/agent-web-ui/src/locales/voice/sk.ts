@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}“',
   please: 'prosím',
   stopPhrases:
-    'stop, zastav, zastavte, zastav to, zastavte to, prestaň, prestaňte, zrušiť, zruš, zruš to, zrušte to, zastav úlohu, zruš úlohu',
+    'stop, zastav, zastavte, zastav to, zastavte to, prestaň, prestaňte, zrušiť, zruš, zruš to, zrušte to, zastav úlohu, zruš úlohu, stoj, dosť, už dosť',
   takeBackPhrases:
-    'zabudni na to, na tom nezáleží, zabudnite na to, nechaj to tak, nechajte to tak, nechaj to, už netreba',
+    'zabudni na to, zabudnite na to, nechaj to tak, nechajte to tak, nechaj to, už netreba',
   taskDone: 'Úloha {title} je dokončená.',
   taskAnswer: 'Jej odpoveď: {answer}',
   taskTrouble:

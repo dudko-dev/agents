@@ -41,6 +41,7 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionSnapshot,
 } from './session.js'
+import { optionsSaid } from './phrases.js'
 import { speakableText } from './speak.js'
 import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
@@ -435,14 +436,18 @@ const lastAnswer = (messages: readonly ChatMessage[]): ChatMessage | undefined =
 }
 
 /** The answer to the model's question in the person's words, or nothing: ask again. */
-const answerOf = (question: PendingQuestion, words: string): AskUserAnswer | undefined => {
-  const exact = question.options.filter((o) => isVoicePhrase(words, [o.label]))
-  if (exact.length === 1) return { choice: [exact[0].label] }
+const answerTo = (
+  question: PendingQuestion,
+  words: string,
+  commands: readonly string[],
+): AskUserAnswer | undefined => {
+  const said = optionsSaid(words, question.options, commands)
+  if (said.length === 1) return { choice: [said[0].label] }
   if (question.multiple) {
     const parts = words.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean)
-    const picked = parts.map((part) => question.options.find((o) => isVoicePhrase(part, [o.label])))
-    if (parts.length > 1 && picked.every(Boolean))
-      return { choice: [...new Set(picked.map((o) => o!.label))] }
+    const picked = parts.map((part) => optionsSaid(part, question.options, commands))
+    if (parts.length > 1 && picked.every((some) => some.length === 1))
+      return { choice: [...new Set(picked.map(([o]) => o.label))] }
   }
   return question.allowOther ? { other: words } : undefined
 }
@@ -450,6 +455,8 @@ const answerOf = (question: PendingQuestion, words: string): AskUserAnswer | und
 export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const { chat } = options
   const words: VoiceChatWords = { ...DEFAULT_VOICE_CHAT_WORDS, ...options.words }
+  const answerOf = (question: PendingQuestion, said: string) =>
+    answerTo(question, said, [...words.stopPhrases, ...words.takeBackPhrases])
   const now = options.now ?? (() => performance.now())
   const setTimer =
     options.setTimer ??

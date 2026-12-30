@@ -1,0 +1,40 @@
+/**
+ * What stopped a conversation in each language when these words were the app's own
+ * (`talk.stopPhrases`, recorded at 8dfbe1d5). "Stop" in English was heard beside them. A record:
+ * never changed to make a test pass.
+ */
+export const APP_STOP_PHRASES: Record<string, string> = {
+  en: 'stop, stop it, cancel, cancel it',
+  ru: 'стоп, остановись, отмена, отмени',
+  uk: 'стоп, зупинись, скасуй, відміна',
+  be: 'стоп, спыніся, адмена, адмяні',
+  pl: 'stop, przestań, anuluj, przerwij',
+  cs: 'stop, zastav, zrušit, zruš to',
+  sk: 'stop, zastav, zrušiť, zruš to',
+  hr: 'stop, stani, otkaži, prekini',
+  sr: 'стоп, стани, откажи, прекини',
+  'sr-Latn': 'stop, stani, otkaži, prekini',
+  bg: 'стоп, спри, отказ, откажи',
+  ro: 'stop, oprește, anulează, renunță',
+  hu: 'stop, állj, mégse, vesd el',
+  de: 'stopp, halt, abbrechen, brich ab',
+  fr: 'stop, arrête, annule, annuler',
+  it: 'stop, fermati, annulla, annullare',
+  es: 'para, detente, cancela, cancelar',
+  pt: 'para, pare, cancela, cancelar',
+  nl: 'stop, hou op, annuleer, annuleren',
+  da: 'stop, hold op, annuller, afbryd',
+  sv: 'stopp, sluta, avbryt, avbryt det',
+  nb: 'stopp, slutt, avbryt, avbryt det',
+  fi: 'seis, lopeta, peruuta, keskeytä',
+  el: 'στοπ, σταμάτα, ακύρωση, ακύρωσέ το',
+  sq: 'stop, ndalo, anulo, anuloje',
+  ca: 'para, atura, cancel·la, cancel·lar',
+  tr: 'dur, durdur, iptal, iptal et',
+  'es-419': 'para, detente, cancela, cancelar',
+  'pt-BR': 'para, pare, cancela, cancelar',
+  'fr-CA': 'stop, arrête, annule, annuler',
+  ht: 'sispann, kanpe, anile, anile l',
+  qu: 'sayay, sayachiy, saqiy, ama',
+  gn: 'epyta, ejoko, anive, eheja',
+}

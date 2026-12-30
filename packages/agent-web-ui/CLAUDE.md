@@ -390,8 +390,11 @@ catalogs hold no `awr.*` key any more (its `tests/i18n.test.ts` fails on one).
   keys, `{placeholders}`, lists with commas), the variants made from their base as the labels are.
   The FIRST take-back phrase is the one `gaveUp` quotes, the first stop phrase the one the app
   shows. A stop or take-back phrase must be a command when it is said ALONE: `voice-words.test.ts`
-  holds the lists apart and against each language's everyday words (`COMMON`: "yes", "enough", the
-  words left out on purpose). `tags.ts` is the list of languages both loaders share.
+  holds the lists apart and against each language's everyday words (`COMMON`: "yes", "it doesn't
+  matter", the words left out on purpose), and every stop phrase the app had (recorded in
+  `tests/helpers/app-stop-phrases.ts`) stays a stop phrase. How phrases and options are matched is
+  `src/voice/phrases.ts`: accents first, without them only for words written without any.
+  `tags.ts` is the list of languages both loaders share.
 
 Tests (`tests/locales.test.ts`): every language against the GOLDEN record
 (`tests/golden/<tag>.json`: what the app's `agentLabelsOf` gave on main at 616d64c, before the

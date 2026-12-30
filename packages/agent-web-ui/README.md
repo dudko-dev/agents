@@ -1323,15 +1323,17 @@ const voice = createVoiceChat({ ...options, words: await loadVoiceWords(navigato
 - **The commands** are lists of what a person says to stop (`stopPhrases`), to take a request back
   (`takeBackPhrases`) and to switch autopilot off (`autopilotOffPhrases`), each also with the
   language's "please" before or after it. "Stop" in English is heard in every language. No phrase
-  is in both of the first two lists, and an everyday word that is said alone ("fine", "enough") is
-  in none.
-- **Case, punctuation and accents do not matter**: "zrus to" is "Zruš to!". A phrase of your own in
-  a script without spaces (Japanese, Chinese, Thai) is found with or without them.
+  is in both of the first two lists, and an answer to a question ("yes", "it doesn't matter") is in
+  none.
+- **Case and punctuation do not matter.** Accents count, since they tell words apart ("annule" is a
+  command, "annulé" is not), but words written without any are also found without them: "zrus to" is
+  "Zruš to!". The options of a question are matched in the same way. A phrase of your own in a
+  script without spaces (Japanese, Chinese, Thai) is found with or without them.
 - **Your own wording.** Change the words you like, `{ ...words, stopPhrases: [...] }`, or build all
   of them from a catalog: `voiceWordsFromCatalog({ ...catalog, onIt: '...' })`, where `catalog` is
   that of `@dudko.dev/agent-web-ui/locales/voice/<tag>`.
-- **Not reviewed by native speakers yet:** the sentences about background tasks and the take-back
-  phrases, in every language but English. `ht`, `qu` and `gn` are machine-made as a whole.
+- **Not reviewed by native speakers yet:** the sentences about background tasks and the lists of
+  commands, in every language but English. `ht`, `qu` and `gn` are machine-made as a whole.
 
 ## Security boundaries
 

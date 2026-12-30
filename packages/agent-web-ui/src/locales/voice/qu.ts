@@ -30,9 +30,9 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'tapuway, piloto automático wichqay',
   quote: '“{text}”',
   please: 'allichu, ama hina kaychu',
-  stopPhrases: 'sayay, sayachiy, kayta sayachiy, chayta sayachiy, sayariy, ruwanata sayachiy',
-  takeBackPhrases:
-    'qunqay, qunqay chayta, qunqapuy, saqiy, saqiy chayta, saqipuy, manañan munanichu',
+  stopPhrases:
+    'sayay, sayachiy, kayta sayachiy, chayta sayachiy, sayariy, ruwanata sayachiy, saqiy, ama',
+  takeBackPhrases: 'qunqay, qunqay chayta, qunqapuy, saqiy chayta, saqipuy, manañan munanichu',
   taskDone: '{title} ruwana tukusqa.',
   taskAnswer: 'Kayqa kutichiynin: {answer}',
   taskTrouble:

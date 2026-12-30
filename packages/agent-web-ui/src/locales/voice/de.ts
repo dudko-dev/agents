@@ -31,9 +31,9 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}“',
   please: 'bitte',
   stopPhrases:
-    'stopp, stop, halt, anhalten, hör auf, hören Sie auf, abbrechen, brich ab, brich das ab, brechen Sie ab, stopp das, stoppe die Aufgabe, brich die Aufgabe ab',
+    'stopp, stop, halt, anhalten, hör auf, hören Sie auf, abbrechen, brich ab, brich das ab, brechen Sie ab, stopp das, stoppe die Aufgabe, brich die Aufgabe ab, aufhören, hör auf damit, stopp jetzt, es reicht, Schluss, Schluss jetzt',
   takeBackPhrases:
-    'vergiss es, ist egal, vergiss das, vergessen Sie es, vergessen Sie das, lass es, lass das, lassen Sie es, lass gut sein, nicht mehr nötig',
+    'vergiss es, vergiss das, vergessen Sie es, vergessen Sie das, lass es, lass das, lassen Sie es, lass gut sein, nicht mehr nötig',
   taskDone: 'Die Aufgabe {title} ist fertig.',
   taskAnswer: 'Ihre Antwort: {answer}',
   taskTrouble:

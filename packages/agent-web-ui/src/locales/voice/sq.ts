@@ -31,9 +31,8 @@ export const catalog: VoiceWordsCatalog = {
   quote: '«{text}»',
   please: 'të lutem, ju lutem',
   stopPhrases:
-    'stop, ndalo, ndaloni, ndaloje, ndale, ndalo tani, anulo, anuloje, anulojeni, ndërprite, ndalo detyrën, anulo detyrën',
-  takeBackPhrases:
-    'harroje, s’ka rëndësi, nuk ka rëndësi, harrojeni, harroje fare, lëre, lëre fare, lëreni, nuk duhet më',
+    'stop, ndalo, ndaloni, ndaloje, ndale, ndalo tani, anulo, anuloje, anulojeni, ndërprite, ndalo detyrën, anulo detyrën, mjaft',
+  takeBackPhrases: 'harroje, harrojeni, harroje fare, lëre, lëre fare, lëreni, nuk duhet më',
   taskDone: 'Detyra {title} përfundoi.',
   taskAnswer: 'Përgjigjja e saj: {answer}',
   taskTrouble:
