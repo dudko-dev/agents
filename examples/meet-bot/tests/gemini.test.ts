@@ -4,11 +4,13 @@ import {
   createGeminiLiveTransport,
   createVoiceSession,
   type VoiceSessionEvent,
+  type VoiceTransport,
+  type VoiceTransportHandlers,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import { fakeLive } from '../../../packages/agent-web-ui/tests/helpers/gemini-live.ts'
 import { fakeClock, settled } from '../../../packages/agent-web-ui/tests/helpers/voice.ts'
 import { createAddress } from '../src/address.ts'
-import { onlyWhenAddressed } from '../src/voice/addressed.ts'
+import { NOT_ASKED, onlyWhenAddressed } from '../src/voice/addressed.ts'
 
 // The real transport of Gemini Live, in Node, with a scripted server at the other end: that model
 // answers whatever it hears, so what was not said to the bot has to be thrown away here.
@@ -122,9 +124,36 @@ test('guard: an answer to words that were lost with the connection is not heard,
 test('guard: an answer that comes before any words is not heard, its calls are not made', async () => {
   const t = await setup()
   t.socket().call('early', 'task_start', {})
+  await t.live.hear(1000)
+  assert.equal(t.started(), 0, 'a call and no word')
   t.socket().speak('Sure.', 500)
   t.socket().done()
   await t.live.hear(1500)
   assert.deepEqual([t.given(), t.started()], [0, 0])
   t.session.dispose()
+})
+
+test('guard: a transport that calls a function unasked is answered no', async () => {
+  let given: VoiceTransportHandlers | undefined
+  const results: unknown[] = []
+  const calls: string[] = []
+  const transport = onlyWhenAddressed(
+    {
+      open: async (handlers) => void (given = handlers),
+      respond() {},
+      sendFunctionResult: (id, output) => void results.push([id, output]),
+    } as Partial<VoiceTransport> as VoiceTransport,
+    createAddress({ names: ['Nova'], exchangeMs: 0 }),
+    { now: () => 0, opens: () => true, ready: () => true },
+  )
+  const handlers = {
+    onTranscript: (id: string, text: string) =>
+      transport.respond({ id, text, source: 'other' as const }),
+    onFunctionCall: ({ id }: { id: string }) => void calls.push(id),
+  } as Partial<VoiceTransportHandlers> as VoiceTransportHandlers
+  await transport.open(handlers, { echoGuardMs: 0 })
+  given!.onFunctionCall({ id: '1', name: 'task_start', arguments: {} })
+  given!.onTranscript('a', 'Nova, go')
+  given!.onFunctionCall({ id: '2', name: 'task_start', arguments: {} })
+  assert.deepEqual([calls, results], [['2'], [['1', NOT_ASKED]]])
 })
