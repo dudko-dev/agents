@@ -6,6 +6,7 @@
 
 mod common;
 mod pg_support;
+mod steered_support;
 
 use common::{Reply, Seen, openai_json, openai_text, serve_with};
 use dudko_agent::gateway::postgres::{
@@ -19,7 +20,7 @@ use dudko_agent::{
     AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, StoredMessage, Synthesize,
     ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
 };
-use futures::StreamExt;
+use futures::{FutureExt, StreamExt};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -512,6 +513,32 @@ async fn a_killed_gateway_s_turn_goes_on_in_another_process_once_its_leases_run_
         events.iter().any(|e| e.to_string().contains("after all")),
         "{events:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_session_taken_over_after_a_delivery_loses_no_steered_message() {
+    let db = database!();
+    // One after another: the gateways of one database take each other's sessions.
+    steered_support::never_lost(1, |_| {
+        let db = db.clone();
+        Arc::new(move |config| {
+            let db = db.clone();
+            async move {
+                let store = PostgresGatewayStore::connect_with(&db, 1_000)
+                    .await
+                    .unwrap();
+                let gateway = Gateway::builder(config, GatewayOptions::default())
+                    .shared_store(Arc::new(store))
+                    .open()
+                    .await
+                    .unwrap();
+                let url = steered_support::served(&gateway).await;
+                (gateway, url)
+            }
+            .boxed()
+        })
+    })
+    .await;
 }
 
 // ── visitors across gateways ─────────────────────────────────────────────
