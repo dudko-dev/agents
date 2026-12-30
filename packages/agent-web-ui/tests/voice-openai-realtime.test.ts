@@ -790,6 +790,170 @@ test('a connection lost after a blocking function’s result: the result is told
   }
 })
 
+test('a result that comes before the end of the answer that called: told though the connection is lost', async () => {
+  // The words before the call: none, heard to the end, still being said.
+  for (const [wordsMs, waitMs] of [
+    [0, 0],
+    [200, 500],
+    [3000, 100],
+  ]) {
+    const t = setup(wait)
+    await t.start()
+    await t.ask('Сколько?')
+    if (wordsMs) t.socket().speak('Минуту.', wordsMs)
+    t.socket().call('w', 'wait')
+    t.session.sendFunctionResult('w', 42)
+    await t.clock.advance(waitMs)
+    t.socket().drop(1006)
+    await t.live.hear(4000)
+    assert.equal(t.socket().of('response.create').length, 1, `${wordsMs}`)
+    assert.equal(t.socket().of('response.cancel').length, 0)
+    assert.match(JSON.stringify(t.socket().answering!.context), /"output":"42"/)
+    t.socket().speak('Сорок два.', 300)
+    t.socket().done()
+    await t.clock.advance(1000)
+    assert.deepEqual(t.said().at(-1), ['Сорок два.', false])
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
+test('a noise while the agent is silent takes nothing back; words do', async () => {
+  // The function still runs; its result is sent and the answer to it has not begun.
+  for (const sent of [false, true]) {
+    for (const words of ['', 'Нет, стой']) {
+      const t = setup(wait)
+      await t.start()
+      await t.ask('Сколько?')
+      t.socket().speak('Минуту.', 300)
+      t.socket().call('w', 'wait')
+      t.socket().done()
+      // Right after its last sound, and long after.
+      await t.clock.advance(sent ? 400 : 1000)
+      if (sent) {
+        t.session.sendFunctionResult('w', 42)
+        await settled()
+      }
+      t.socket().start()
+      assert.equal(t.session.getSnapshot().status, 'thinking')
+      await t.live.hear(400)
+      t.socket().end(words)
+      await settled()
+      assert.equal(t.of('barge-in').length, 0)
+      assert.equal(t.of('function-call-cancelled').length, words && !sent ? 1 : 0)
+      if (words) {
+        assert.deepEqual(t.said(), [['Минуту.', true]])
+        assert.ok(t.socket().memory.includes(words))
+      } else {
+        assert.equal(t.of('agent').length, 0)
+        if (!sent) t.session.sendFunctionResult('w', 42)
+        await settled()
+        t.socket().speak('Сорок два.', 300)
+        t.socket().done()
+        await t.clock.advance(1000)
+        assert.deepEqual(t.said(), [['Минуту. Сорок два.', false]])
+      }
+      assert.deepEqual(t.live.errors, [])
+      t.session.dispose()
+    }
+  }
+})
+
+test('what the host says ends, though a noise or a question comes before its end is known', async () => {
+  for (const how of ['noise', 'question']) {
+    const t = setup()
+    await t.start()
+    let first: unknown
+    void t.session.say('Всё готово').then((said) => (first = said))
+    const second = t.session.say('Пока')
+    await settled()
+    t.socket().speak('Всё готово', 300, t.socket().reading)
+    await t.clock.advance(400)
+    const { reading } = t.socket()
+    if (how === 'noise') await t.ask('')
+    else {
+      void t.session.requestApproval({ id: 'a', question: 'Удалить?' })
+      await t.clock.advance(100)
+    }
+    assert.equal(first, undefined, 'more of it may come')
+    t.socket().done(reading)
+    await settled()
+    assert.deepEqual(first, { completed: true, spoken: 'Всё готово' }, how)
+    t.session.cancelApproval('a')
+    await settled()
+    t.socket().speak(
+      'Пока',
+      300,
+      t.socket().responses.find((r) => !r.over)!,
+    )
+    t.socket().done(t.socket().responses.find((r) => !r.over)!)
+    await t.clock.advance(1000)
+    assert.deepEqual(await second, { completed: true, spoken: 'Пока' })
+    t.session.dispose()
+  }
+})
+
+test('speech in the very moment after the last sound: the answer was said', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('?')
+  t.socket().speak('Готово.', 498)
+  await t.clock.advance(495)
+  t.socket().done()
+  await t.clock.advance(4)
+  assert.deepEqual(t.said(), [])
+  t.socket().start()
+  assert.deepEqual(t.said(), [['Готово.', false]])
+})
+
+test('a noise in a hesitation of the model lets it go on', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('?')
+  t.socket().speak('Сейчас', 400)
+  // Its last sound was a moment ago.
+  await t.clock.advance(450)
+  t.socket().start()
+  assert.notEqual(t.session.getSnapshot().status, 'speaking')
+  t.socket().speak(' скажу.', 400)
+  await t.live.hear(500)
+  assert.notEqual(t.session.getSnapshot().status, 'speaking', 'not over the person')
+  t.socket().end('')
+  await settled()
+  t.socket().done()
+  await t.clock.advance(500)
+  assert.deepEqual(t.said(), [['Сейчас скажу.', false]])
+})
+
+test('words without a sound of them when the connection is lost are asked for again', async () => {
+  // Of an answer, and of what goes on with a result: that turn ends at once, not later.
+  for (const result of [false, true]) {
+    const t = setup(wait)
+    await t.start()
+    await t.ask('Сколько?')
+    if (result) {
+      t.socket().speak('Минуту.', 200)
+      t.socket().call('w', 'wait')
+      t.socket().done()
+      await t.clock.advance(400)
+      t.session.sendFunctionResult('w', 42)
+      await settled()
+    }
+    t.socket().speak('Сорок', 0)
+    t.socket().drop(1006)
+    await settled()
+    assert.deepEqual(t.said(), result ? [['Минуту.', false]] : [])
+    await t.live.hear(4000)
+    t.socket().speak('Сорок два.', 300)
+    t.socket().done()
+    await t.clock.advance(1000)
+    assert.deepEqual(t.said().at(-1), ['Сорок два.', false])
+    assert.equal(t.of('agent').at(-1)!.text, 'Сорок два.')
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
 test('a call of an answer the connection was lost in is made once, and not asked for again', async () => {
   const t = setup(find)
   await t.start()

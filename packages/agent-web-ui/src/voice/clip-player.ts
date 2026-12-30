@@ -178,8 +178,10 @@ export const createClipPlayer = (deps: {
     complete(clip) {
       if (clip.complete) return
       clip.complete = true
-      if (playing?.clip === clip) tick()
-      else pump()
+      if (playing?.clip === clip) return tick()
+      // Stopped after its last sound: there is nothing left to play that would tell its end.
+      if (clip.heard >= clip.samples) clip.onHeard()
+      pump()
     },
     pump,
     halt,

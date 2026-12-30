@@ -377,8 +377,10 @@ export const createOpenAIRealtimeTransport = (
           turn: Turn
           event: string
           id?: string
-          /** Something of it has come. */
+          /** Sound or a call of it has come. */
           begun: boolean
+          /** How many messages the turn had before it. */
+          after: number
           cancelled: boolean
           stopWaiting?: () => void
         }
@@ -541,6 +543,7 @@ export const createOpenAIRealtimeTransport = (
         turn,
         event: `dd-${turn.id}-${++ids}`,
         begun: false,
+        after: turn.said.length,
         cancelled: false,
       }
       expect(active)
@@ -645,10 +648,12 @@ export const createOpenAIRealtimeTransport = (
       }
       handlers.onUtteranceStart({ id: u.id, source, agoMs })
       if (closed || !spokenOver || player.clip !== clip) return u
-      if (clip.complete && heardOf(clip) >= clip.samples) {
-        // They spoke after its last sound.
+      if (heardOf(clip) >= clip.samples) {
+        // They spoke after its last sound: words will take the place of what is still to come, a
+        // noise will not.
         player.halt()
-        clip.onHeard()
+        player.setSpeaking(false)
+        if (clip.complete) clip.onHeard()
         return u
       }
       drop()
@@ -838,7 +843,11 @@ export const createOpenAIRealtimeTransport = (
         response?.stopWaiting?.()
         if (response && !response.turn.over) {
           const { turn } = response
+          // Words without a sound of them: they come again.
+          if (!response.begun) turn.said.length = response.after
           if (response.begun) {
+            // The result of its call came already: that is told by itself.
+            if (!turn.asked) turn.asked = owed = true
             turn.cut = true
             finishTurn(turn)
           } else if (turn.said.length) {
@@ -959,7 +968,6 @@ export const createOpenAIRealtimeTransport = (
         return
       }
       const part = () => {
-        response.begun = true
         let said = turn.said.find((s) => s.id === id)
         if (!said) {
           for (const earlier of turn.said) earlier.done = true
@@ -980,7 +988,9 @@ export const createOpenAIRealtimeTransport = (
           if (turn.over) return
           const pcm = soundOf(turn, event.delta)
           said.samples += pcm.length
-          if (pcm.length) player.push(turn.clip, pcm)
+          if (!pcm.length) return
+          response.begun = true
+          player.push(turn.clip, pcm)
           return
         }
         case 'response.output_item.done':
