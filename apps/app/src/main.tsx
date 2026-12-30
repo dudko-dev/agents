@@ -16,6 +16,7 @@ import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
 import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
 import { noteReload, pageOutdated } from './state/outdated.ts'
+import { followTyping } from './state/reload-safety.ts'
 import {
   followSettings,
   onSettingsWritten,
@@ -32,6 +33,8 @@ import { applyAppearance } from './ui/appearance.ts'
 
 // For public/recover.js: the page's scripts arrived and run.
 document.documentElement.dataset.appStarted = ''
+// What the person types is not lost to an update (`state/reload-safety.ts`).
+followTyping(document)
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
 // before anything else runs.
 const signedIn = captureOAuthReturn()
