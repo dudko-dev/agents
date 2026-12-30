@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Teljes képernyő",
   "fl.menu.contact": "Kapcsolat",
   "fl.menu.quit": "Kilépés: {name}",
-  "fl.menu.backup": "Biztonsági mentés és visszaállítás"
+  "fl.menu.backup": "Biztonsági mentés és visszaállítás",
+  "fl.talk.readDevice": "Az eszköz hangjai olvassák fel a válaszokat.",
+  "fl.talk.micDenied": "A mikrofon le van tiltva ennél az alkalmazásnál. Engedélyezze a rendszer beállításaiban, majd próbálja újra.",
+  "fl.talk.hintOpening": "Engedélyezze a mikrofont, ha a rendszer kéri",
+  "fl.talk.hintSpeaking": "Újra figyel, amint a válasz véget ér"
 }

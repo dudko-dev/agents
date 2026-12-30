@@ -298,5 +298,9 @@
   "fl.menu.fullScreen": "Ceo ekran",
   "fl.menu.contact": "Kontaktirajte nas",
   "fl.menu.quit": "Zatvori {name}",
-  "fl.menu.backup": "Rezervna kopija i vraćanje"
+  "fl.menu.backup": "Rezervna kopija i vraćanje",
+  "fl.talk.readDevice": "Glasovi vašeg uređaja čitaju odgovore naglas.",
+  "fl.talk.micDenied": "Mikrofon je blokiran za ovu aplikaciju. Dozvolite ga u podešavanjima sistema i pokušajte ponovo.",
+  "fl.talk.hintOpening": "Dozvolite mikrofon ako sistem pita",
+  "fl.talk.hintSpeaking": "Ponovo sluša kad se odgovor završi"
 }

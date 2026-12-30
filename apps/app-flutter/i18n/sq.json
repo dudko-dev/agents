@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Ekran i plotë",
   "fl.menu.contact": "Na kontaktoni",
   "fl.menu.quit": "Mbyll {name}",
-  "fl.menu.backup": "Kopje rezervë dhe rikthim"
+  "fl.menu.backup": "Kopje rezervë dhe rikthim",
+  "fl.talk.readDevice": "Zërat e pajisjes suaj i lexojnë përgjigjet me zë.",
+  "fl.talk.micDenied": "Mikrofoni është bllokuar për këtë aplikacion. Lejojeni te cilësimet e sistemit dhe provoni përsëri.",
+  "fl.talk.hintOpening": "Lejoni mikrofonin nëse sistemi pyet",
+  "fl.talk.hintSpeaking": "Dëgjon përsëri kur përgjigjja mbaron"
 }

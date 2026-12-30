@@ -298,5 +298,9 @@
   "fl.menu.fullScreen": "Pantalla completa",
   "fl.menu.contact": "Contacta amb nosaltres",
   "fl.menu.quit": "Surt de {name}",
-  "fl.menu.backup": "Còpia de seguretat i restauració"
+  "fl.menu.backup": "Còpia de seguretat i restauració",
+  "fl.talk.readDevice": "Les veus del vostre dispositiu llegeixen les respostes en veu alta.",
+  "fl.talk.micDenied": "El micròfon està bloquejat per a aquesta aplicació. Permeteu-lo a la configuració del sistema i torneu-ho a provar.",
+  "fl.talk.hintOpening": "Permeteu el micròfon si el sistema ho demana",
+  "fl.talk.hintSpeaking": "Torna a escoltar quan acaba la resposta"
 }

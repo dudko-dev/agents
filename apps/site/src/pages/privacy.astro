@@ -200,8 +200,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           key, or a model on your device (nothing sent).
         </li>
         <li>
-          <strong>A conversation by voice</strong> (the web app; off until you turn it on in Settings
-          → Voice → Conversation). While one runs, the sound of your microphone goes to what turns
+          <strong>A conversation by voice</strong> (the web app and the mobile app; off until you
+          turn it on in Settings → Voice → Conversation). While one runs, the sound of your microphone goes to what turns
           it into words. With streaming that is Google, with your Google key, and Google's voice
           answers. With recognition and read aloud it is the speech to text you chose: a provider
           with your key, your own server, or a model on your device, which sends nothing; the
@@ -211,7 +211,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           your decision model) reads what is heard to tell whether it was said to the assistant.
           What was said to it becomes ordinary messages of the chat; the rest is shown to you to
           send, and is not kept as a message. An answer you give aloud to a request for your
-          approval is read by a quick model of your provider, which receives only your answer.
+          approval is read by a quick model of your provider, which receives only your answer. In the
+          mobile app a conversation ends when you leave the app or open another screen over the chat:
+          nothing listens in the background.
         </li>
       </ul>
       <p>Nothing of this goes to us.</p>
@@ -242,8 +244,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       <ul>
         <li>
           <strong>Microphone</strong> (and speech recognition on iOS): asked the first time you tap
-          the microphone to dictate a message or start a conversation by voice. Used only while you
-          dictate or a conversation runs. You can turn it off in your system's settings at any
+          the microphone to dictate a message, record a voice message or start a conversation by
+          voice. Used only while you dictate, record or a conversation runs. You can turn it off in your system's settings at any
           time.
         </li>
         <li>

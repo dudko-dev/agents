@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Hunt’a pantalla",
   "fl.menu.contact": "Rimaykuwayku",
   "fl.menu.quit": "{name} nisqamanta lluqsiy",
-  "fl.menu.backup": "Waqaychay, kutichiy"
+  "fl.menu.backup": "Waqaychay, kutichiy",
+  "fl.talk.readDevice": "Aparatoykipa kunkankunam kutichiyta sinchi ñawinchan.",
+  "fl.talk.micDenied": "Kay app nisqapaq micrófono harkasqa. Sistemapa allichayninpi saqiy, hinaspa yapamanta ruway.",
+  "fl.talk.hintOpening": "Sistema tapusuptiyki micrófonota saqiy",
+  "fl.talk.hintSpeaking": "Kutichiy tukuptin yapamanta uyarin"
 }

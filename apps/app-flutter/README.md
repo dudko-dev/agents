@@ -76,7 +76,7 @@ Switching keeps the conversation; the next run is on the choice.
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill under review) is asked about first. The tabs of what this app
-has (the app's Voice is not here yet):
+has:
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server); your servers, each its own row.
@@ -1249,8 +1249,8 @@ What the platforms need for it (already in this app):
 
 `lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
 `package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
-`platformLiveAudio()`). Nothing in the app opens a microphone through it: the app has
-no voice screen.
+`platformLiveAudio()`). Only [a conversation by voice](#a-conversation-by-voice) opens the
+microphone through it.
 
 No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
 only, so what the agent says goes to each system's own player for raw samples:
@@ -1279,6 +1279,44 @@ only, so what the agent says goes to each system's own player for raw samples:
 - iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
   for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
 - A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
+## A conversation by voice
+
+Speak to the agent and hear it answer, with the chat going on underneath: your words and its
+answers are ordinary messages of the chat. **Off** until you turn it on in Settings → Voice →
+Conversation. Nothing listens before you press the conversation's button in the composer, a bar
+says that it listens for as long as it does, and no sound is stored. It works with an agent on
+this device, not with a server you connected.
+
+Two ways, chosen there:
+
+- **Streaming** (with your Google key): the microphone goes to Google's live model, which hears,
+  answers and speaks in one voice.
+- **Recognition and read aloud**: your speech to text turns what you say into words (a provider
+  with your key, your own server, or a model on this device, which sends nothing), the chat's
+  agent answers, and your read aloud choice reads the answer (the device's voices, a model on
+  this device, or a provider, which receives the text).
+
+The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
+counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
+two switches: **autopilot** (on: it acts without asking while you talk, with a badge that says so,
+and one warning if the chat's own mode was different) and **strict** (it answers only what is
+plainly said to it). With autopilot off, a request to allow something is asked aloud and you
+answer aloud.
+
+Before the first conversation that sends sound to a provider the app asks, naming who gets the
+sound and who reads the answers. That permission is kept in this setting, apart from the consent
+for your messages, and is forgotten when you switch the conversation off. A backup restores none
+of the two, nor the switch itself.
+
+It ends when you press End, when you open Settings or another screen over the chat, when you
+switch or remove the provider it runs on, and - on Android, iOS, macOS, Linux and Windows - when
+you leave the app. The web build keeps it while the tab is hidden. Other programs' sound is not
+paused for it. Where nothing cancels the echo (see
+[The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
+button instead of speaking over it.
+
+**Not yet run on a device with a microphone**, nor against Google's servers.
 
 ## Voice
 

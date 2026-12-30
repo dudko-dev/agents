@@ -298,5 +298,9 @@
   "fl.menu.fullScreen": "Ecrã inteiro",
   "fl.menu.contact": "Contacte-nos",
   "fl.menu.quit": "Sair do {name}",
-  "fl.menu.backup": "Cópia de segurança e restauro"
+  "fl.menu.backup": "Cópia de segurança e restauro",
+  "fl.talk.readDevice": "As vozes do seu dispositivo leem as respostas em voz alta.",
+  "fl.talk.micDenied": "O microfone está bloqueado para esta aplicação. Autorize-o nas definições do sistema e tente novamente.",
+  "fl.talk.hintOpening": "Autorize o microfone se o sistema pedir",
+  "fl.talk.hintSpeaking": "Volta a ouvir quando a resposta terminar"
 }

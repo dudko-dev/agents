@@ -2,7 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The agent calls its model provider, or the agent's server. -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Dictation (the composer's microphone button): asked when the button is first tapped. -->
+    <!-- Dictation, voice messages and a conversation by voice: asked when the person first starts
+         one of them. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- A voice conversation: the mode of a call, for which the system cancels the echo, and the
          loudspeaker. Granted with the app; nobody is asked. -->

@@ -295,7 +295,11 @@ packages and the Rust crate, private apps and private examples (with their share
   through a provider's speech-to-text - recording by `record` (BSD-3-Clause: 16-bit PCM in memory
   as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
   a recording goes - the sound of a voice conversation (`lib/engines/live_audio/`: agent-flutter's `GeminiLiveAudio`
-  for every platform, NO screen uses it yet - the voice screen brings its consent and `/privacy/` -;
+  for every platform, used by a conversation by voice (`lib/voice_chat/`, Settings → Voice →
+  Conversation: off by default, an agent on the device only; its own consent for SOUND before the
+  microphone opens, apart from the message consent and never restored from a backup; ended when a
+  screen covers the chat or a native app is left; what it does with sound is in `/privacy/` - a
+  security boundary, a test and a mutation check per guard) -;
   the microphone by `record`, `parecord` on Linux, the page's own on the web (agent-web-ui's
   `gemini-live-audio.ts` ported, its worklet copied character for character); the loudspeaker each
   system's own C API for raw samples by `dart:ffi` - AAudio, Audio Queue Services, `waveOut` -,

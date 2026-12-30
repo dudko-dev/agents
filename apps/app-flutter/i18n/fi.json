@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Koko näyttö",
   "fl.menu.contact": "Ota yhteyttä",
   "fl.menu.quit": "Lopeta {name}",
-  "fl.menu.backup": "Varmuuskopiointi ja palautus"
+  "fl.menu.backup": "Varmuuskopiointi ja palautus",
+  "fl.talk.readDevice": "Laitteesi äänet lukevat vastaukset ääneen.",
+  "fl.talk.micDenied": "Mikrofoni on estetty tältä sovellukselta. Salli se järjestelmän asetuksissa ja yritä uudelleen.",
+  "fl.talk.hintOpening": "Salli mikrofoni, jos järjestelmä kysyy",
+  "fl.talk.hintSpeaking": "Kuuntelee taas, kun vastaus päättyy"
 }

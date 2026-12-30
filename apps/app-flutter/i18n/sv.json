@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Helskärm",
   "fl.menu.contact": "Kontakta oss",
   "fl.menu.quit": "Avsluta {name}",
-  "fl.menu.backup": "Säkerhetskopiera och återställ"
+  "fl.menu.backup": "Säkerhetskopiera och återställ",
+  "fl.talk.readDevice": "Enhetens röster läser upp svaren.",
+  "fl.talk.micDenied": "Mikrofonen är blockerad för den här appen. Tillåt den i systemets inställningar och försök igen.",
+  "fl.talk.hintOpening": "Tillåt mikrofonen om systemet frågar",
+  "fl.talk.hintSpeaking": "Lyssnar igen när svaret är klart"
 }

@@ -17,8 +17,10 @@ import 'dart:math' as math;
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -49,6 +51,13 @@ import 'app/unsaved.dart';
 import 'app/version_line.dart';
 import 'app/voice.dart';
 import 'app/voice_ui.dart';
+import 'engines/live_audio/live_audio.dart';
+import 'voice_chat/consent_dialog.dart';
+import 'voice_chat/conversation.dart';
+import 'voice_chat/logic.dart';
+import 'voice_chat/session.dart';
+import 'voice_chat/settings_block.dart';
+import 'voice_chat/words.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
 import 'memory/memory_section.dart';
@@ -142,6 +151,8 @@ class DemoDeps {
     this.capture,
     this.speechEngine,
     this.audioPlayer,
+    this.liveAudio,
+    this.talkPlayer,
     this.voiceWords,
     this.options = const {},
     this.linked = const {},
@@ -240,6 +251,14 @@ class DemoDeps {
 
   /// Plays a provider's voice, one player per reading (null: no provider's voice here).
   final SpeechAudioPlayer Function()? audioPlayer;
+
+  /// The microphone and loudspeaker of a conversation by voice (null: the platform's,
+  /// `engines/live_audio/`).
+  final GeminiLiveAudio Function()? liveAudio;
+
+  /// Plays a provider's voice in a conversation, beside the open microphone (null:
+  /// [audioPlayer]).
+  final SpeechAudioPlayer Function()? talkPlayer;
 
   /// The words about the device's voices on this platform (null: the browser's).
   final DeviceVoiceWords? voiceWords;
@@ -483,7 +502,13 @@ class DemoAppState extends State<DemoApp> {
   Set<String>? _savedKeys;
   bool _loaded = false;
 
-  AgentController? _controller;
+  AgentController? _agent;
+  AgentController? get _controller => _agent;
+  set _controller(AgentController? next) {
+    // Another chat's agent, or none: a conversation held with this one ends first.
+    if (!identical(next, _agent)) _endTalk();
+    _agent = next;
+  }
 
   /// The chat's host of MCP Apps (`mcp_apps.dart`), for [_appHostOf] - an agent on this device.
   McpAppHost? _appHost;
@@ -587,6 +612,9 @@ class DemoAppState extends State<DemoApp> {
     super.initState();
     _stopHearingStorageFull = StorageFull.listen(_tellStorageFull);
     _lifecycle = AppLifecycleListener(
+      // Left for another app, or minimized: nothing goes on listening where the person cannot see
+      // it. A browser shows its own mark on a tab in the background, as for the web app.
+      onHide: kIsWeb ? null : () => _talk?.stop(),
       onResume: () {
         if (_loaded && _deps.listOnOpen) _refreshOld();
         if (_loaded) unawaited(_deps.mcp.retryFailed());
@@ -2538,6 +2566,8 @@ class DemoAppState extends State<DemoApp> {
     setState(() => _settings = _settings.update(patch));
     if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
+    // Switched off in Settings: what goes on ends.
+    if (!_settings.voiceChat) _endTalk();
     if (apply) _apply();
   }
 
@@ -3037,6 +3067,7 @@ class DemoAppState extends State<DemoApp> {
 
   @override
   void dispose() {
+    _endTalk();
     _stopHearingStorageFull?.call();
     for (final t in _readTimers.values) {
       t.cancel();
@@ -3736,6 +3767,10 @@ class DemoAppState extends State<DemoApp> {
   /// one page each: the system's Back (the Android gesture, the iOS swipe) goes one level up, as
   /// the Back button does.
   Widget _screens(BuildContext context, Map<String, String> tokens) {
+    // A screen over the chat: a conversation ends, its indicator would be hidden.
+    if (_stack.isNotEmpty && _talk != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _talk?.stop());
+    }
     final connected = _connected;
     final home = connected.isEmpty && _controller is! RemoteAgentController
         ? StartScreen(
@@ -3745,7 +3780,7 @@ class DemoAppState extends State<DemoApp> {
             tools: [_language(compact: true)],
             restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
           )
-        : _chat(context, tokens);
+        : _talkLabels(context, _chat(context, tokens));
     final screens = Navigator(
       key: _screensKey,
       pages: [
@@ -4388,6 +4423,262 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// Settings → Voice (always shown, as the app's tab).
+  // ── a conversation by voice (Settings → Voice → Conversation) ─────────────
+
+  /// The conversation of the shown chat, made when the chat is first drawn with one offered.
+  Conversation? _talk;
+
+  Conversation _talkOf(AgentController chat) {
+    if (_talk case final talk?) return talk;
+    final talk = Conversation(
+      chat: chat,
+      host: ConversationHost(
+        settings: () => _talkSettings,
+        save: (patch) {
+          if (mounted) _update(patch, apply: false);
+        },
+        route: () => _talkRoute,
+        nameOf: _nameOf,
+        approvalModeName: _modeName,
+        allowed: _talkAllowed,
+        allow: _allowTalk,
+        askSound: _askSound,
+        transport: _talkTransport,
+      ),
+    );
+    talk.kind.addListener(_changed);
+    return _talk = talk;
+  }
+
+  /// What a conversation says where the chat's own words are a browser's, or too vague. [child]
+  /// is built before the call: it makes the conversation.
+  Widget _talkLabels(BuildContext context, Widget child) {
+    final labels = AgentLabels.of(context);
+    final talk = _talk;
+    return AgentLabelsScope(
+      labels: talk == null ? labels : labels.withOverrides(talk.labelOverrides),
+      child: child,
+    );
+  }
+
+  /// The conversation closed, its microphone with it.
+  void _endTalk() {
+    final talk = _talk;
+    if (talk == null) return;
+    _talk = null;
+    talk.kind.removeListener(_changed);
+    talk.dispose();
+  }
+
+  ConversationSettings get _talkSettings => (
+    on: _settings.voiceChat,
+    way: _settings.voiceChatWay,
+    name: _settings.voiceChatName,
+    silenceMinutes: _settings.voiceChatSilenceMinutes,
+    maxMinutes: _settings.voiceChatMaxMinutes,
+    strict: _settings.voiceChatStrict,
+    autopilot: _settings.voiceChatAutopilot,
+    autopilotSeen: _settings.voiceChatAutopilotSeen,
+    consent: _settings.voiceChatConsent,
+    approvalMode: _settings.approvalMode,
+  );
+
+  /// What a conversation can run on now: Google's key for the streamed way, else the speech to
+  /// text and the voice chosen above it.
+  ConversationRoute get _talkRoute => (
+    googleKey: _cloudConnected.contains('google'),
+    chain: (stt: _talkHearing, tts: _talkReading),
+    canSpeak: _deps.speechEngine != null,
+  );
+
+  Hearing? get _talkHearing {
+    if (_deviceStt case final device?) {
+      final phase = device.status.phase;
+      return phase == 'missing' || phase == 'downloading' ? null : (provider: null, own: false);
+    }
+    final stt = _sttChoice;
+    return stt == null ? null : (provider: stt.provider, own: isServerProvider(stt.provider));
+  }
+
+  SpeechAudioPlayer Function()? get _talkPlayer => _deps.talkPlayer ?? _deps.audioPlayer;
+
+  Reading? get _talkReading {
+    if (_talkPlayer != null) {
+      if (_ttsChoice case final tts?) {
+        return (engine: 'provider', provider: tts.provider, own: isServerProvider(tts.provider));
+      }
+      if (_readModel != null) return (engine: 'model', provider: null, own: false);
+    }
+    return _deps.speechEngine == null ? null : (engine: 'device', provider: null, own: false);
+  }
+
+  String _modeName() {
+    final key = switch (_settings.approvalMode) {
+      'ask-writes' => 'askWrites',
+      'ask-all' => 'askAll',
+      'read-only' => 'readOnly',
+      _ => 'autopilot',
+    };
+    return AgentLabels.forLocale(_settings.lang).t('mode.$key');
+  }
+
+  /// Who gets the answers' text to read it in a conversation this way; none: nobody new.
+  Recipient? _talkReader(String way) {
+    final reading = way == voiceWayChain ? _talkReading : null;
+    return reading?.engine == 'provider' ? _recipientOf(reading!.provider!) : null;
+  }
+
+  bool _talkAllowed(String way) => [..._recipients(), ?_talkReader(way)].every(_consent.has);
+
+  /// Everything a conversation sends text to, allowed before its microphone opens: the run's
+  /// recipients and a provider's voice. A conversation takes a run that waits for one as refused.
+  Future<bool> _allowTalk(String way) async {
+    if (!await _gate.ensure()) return false;
+    final reader = _talkReader(way);
+    return reader == null || await _consentTo(reader);
+  }
+
+  /// What a conversation's own gates give, for their tests: each refuses what was not allowed,
+  /// whatever called it.
+  @visibleForTesting
+  Future<String?> talkKey() => _liveKey();
+  @visibleForTesting
+  Future<String> talkHeard(RecordedAudio audio) =>
+      _transcribeTalk(audio, lang: 'en-US', signal: AbortController().signal, onProblem: (_) {});
+  @visibleForTesting
+  SynthesizeSpeech? talkVoice() => _talkSynthesize((_) {});
+
+  /// The question before the first sound goes to a provider.
+  Future<bool> _askSound(String way, List<String> providers) async {
+    final context = _navigator.currentContext;
+    if (context == null || !mounted) return false;
+    final chain = _talkRoute.chain;
+    return askVoiceSound(
+      context,
+      lines: [soundSentence(way, chain, _nameOf), readSentence(way, chain, _nameOf)],
+    );
+  }
+
+  VoiceChatTransport _talkTransport(
+    String way,
+    bool Function() agentSpeaks,
+    void Function(String? words) onProblem,
+  ) {
+    final lang = speechLang(_settings.lang, [
+      for (final l in WidgetsBinding.instance.platformDispatcher.locales) l.toLanguageTag(),
+    ], way);
+    final audio = _deps.liveAudio ?? platformLiveAudio;
+    if (way == voiceWayLive) {
+      return liveTransport(
+        apiKey: _liveKey,
+        lang: lang,
+        providerName: _nameOf('google'),
+        audio: audio,
+      );
+    }
+    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    return chainTransport(
+      transcribe: (recording, {required lang, required signal}) =>
+          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      synthesize: synthesize,
+      createPlayer: synthesize == null ? null : _talkPlayer,
+      speak: synthesize == null ? _talkSpeaker() : null,
+      lang: lang,
+      agentSpeaks: agentSpeaks,
+      audio: audio,
+    );
+  }
+
+  /// Google's key for the streamed way, from the vault at each connection - and only while its
+  /// sound is allowed.
+  Future<String?> _liveKey() async {
+    if (!_settings.voiceChatConsent.contains('google')) return null;
+    final spec = _specOn('google', 'live');
+    final ref = spec?.credentialRef;
+    if (spec == null || ref == null) return null;
+    return _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
+  }
+
+  /// The chain's speech to text: on this device, or a provider's - which gets no sound the person
+  /// did not allow it.
+  Future<String> _transcribeTalk(
+    RecordedAudio audio, {
+    required String lang,
+    required AbortSignal signal,
+    required void Function(String? words) onProblem,
+  }) async {
+    try {
+      final String text;
+      if (_deviceStt case final device?) {
+        text = await device.transcribe(audio.bytes, locale: _settings.lang, signal: signal);
+      } else {
+        final stt = _sttChoice;
+        final model = stt == null ? null : _transcriptionOf(stt.provider, stt.modelId);
+        if (stt == null || model == null) throw Exception(dictationNoProvider);
+        if (!_settings.voiceChatConsent.contains(stt.provider)) {
+          throw Exception(dictationNotAllowed(_nameOf(stt.provider)));
+        }
+        text = await transcribeWith(model)(audio, lang: lang, signal: signal);
+      }
+      onProblem(null);
+      return text;
+    } catch (error) {
+      if (!signal.aborted) onProblem('$error'.replaceFirst('Exception: ', ''));
+      rethrow;
+    }
+  }
+
+  /// A provider's voice for the chain; null when it cannot be built (the device's voices read).
+  SynthesizeSpeech? _talkSynthesize(void Function(String? words) onProblem) {
+    final tts = _ttsChoice;
+    final spec = tts == null ? null : _specOn(tts.provider, tts.modelId);
+    final to = tts == null ? null : _recipientOf(tts.provider);
+    if (tts == null || spec == null || to == null) return null;
+    final synthesize = synthesizeWith(
+      tts,
+      spec,
+      _keys,
+      client: _imageClient,
+      build: isGatewayProvider(tts.provider) ? _gatewaySpeech : null,
+      models: _voiceModels,
+    );
+    return (text, {lang, required signal}) async {
+      // The answer's text goes to the provider only once the person allowed it (before the
+      // start).
+      if (!_consent.has(to)) throw SpeechFailure(readNotAllowed(to.name));
+      try {
+        final audio = await synthesize(text, lang: lang, signal: signal);
+        onProblem(null);
+        return audio;
+      } catch (error) {
+        if (!signal.aborted) onProblem('$error');
+        rethrow;
+      }
+    };
+  }
+
+  /// The device's voices, or the voice model on this device, for the chain.
+  SpeakText _talkSpeaker() {
+    final engine = _deps.speechEngine;
+    SpeakText device() => createDeviceSpeaker(
+      engine!,
+      voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
+    );
+    final reader = _readModel;
+    final player = _talkPlayer;
+    if (reader == null || player == null) return device();
+    final own = createAudioSpeaker(
+      synthesize: reader.synthesize(
+        reader.model.voiceOf(_settings.readModelVoice),
+        locale: _settings.lang,
+      ),
+      player: player,
+    );
+    return byModelLanguage(reader.model, own, engine == null ? own : device(), _settings.lang, () {
+      if (mounted && _readOther == null) setState(() => _readOther = reader.model.label);
+    });
+  }
+
   Widget _voiceSection() {
     final s = _settings;
     final stt = resolveVoiceProvider(
@@ -4844,7 +5135,17 @@ class DemoAppState extends State<DemoApp> {
           ),
         ];
       case 'voice':
-        return [_voiceSection()];
+        return [
+          _voiceSection(),
+          // A conversation is held by an agent on this device, with the app's own keys.
+          if (_controller is! RemoteAgentController)
+            ConversationBlock(
+              settings: _talkSettings,
+              route: _talkRoute,
+              nameOf: _nameOf,
+              onChange: (patch) => _update(patch, apply: false),
+            ),
+        ];
       case 'tools':
         return [
           ToolsSection(
@@ -5081,9 +5382,18 @@ class DemoAppState extends State<DemoApp> {
             final server? => _chooseNote(server, at: 'chat', bar: true),
             null => null,
           };
+    // A conversation by voice with an agent on this device, once Settings → Voice switched it on.
+    final talk = c is ConsentedAgentController && _settings.voiceChat ? _talkOf(c) : null;
+    if (talk != null) {
+      // What the settings and the chat say now: after this frame, as it draws the chat again.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_talk, talk)) talk.refresh();
+      });
+    }
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
+        voice: talk,
         actions: _chatActions,
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,

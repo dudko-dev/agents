@@ -1,0 +1,426 @@
+// A conversation by voice in the shown chat (apps/app's voice-chat/Conversation.tsx): the
+// package's `VoiceChat` and screen, joined to the app's ways, its consent and its settings.
+//
+// The rules it holds, each with a test (test/voice_conversation_test.dart):
+// - nothing is opened but by the person's own tap (the screen's `onStart` and Retry);
+// - the sound goes to a provider only after the person agreed to it, asked before the first sound
+//   and kept in the settings; a "no" starts nothing;
+// - everything the chat's run sends to is allowed before the microphone opens, so a conversation
+//   never waits on a question in the middle;
+// - the conversation ends when the chat is left or hidden.
+
+import 'dart:async';
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_screen.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/widgets.dart';
+
+import '../app/controls.dart';
+import '../app/i18n.dart';
+import 'logic.dart';
+import 'words.dart';
+
+/// Settings → Voice → Conversation, and what of the chat a conversation asks.
+typedef ConversationSettings = ({
+  bool on,
+  String way,
+  String name,
+  int silenceMinutes,
+  int maxMinutes,
+  bool strict,
+  bool autopilot,
+  bool autopilotSeen,
+  List<String> consent,
+  String approvalMode,
+});
+
+/// What a conversation runs on now: the ways' providers and voices.
+typedef ConversationRoute = ({bool googleKey, ChainRoute chain, bool canSpeak});
+
+/// What the app gives a conversation; read at each use.
+class ConversationHost {
+  const ConversationHost({
+    required this.settings,
+    required this.save,
+    required this.route,
+    required this.nameOf,
+    required this.approvalModeName,
+    required this.allowed,
+    required this.allow,
+    required this.askSound,
+    required this.transport,
+  });
+
+  final ConversationSettings Function() settings;
+  final void Function(Map<String, Object?> changes) save;
+  final ConversationRoute Function() route;
+  final String Function(String provider) nameOf;
+  final String Function() approvalModeName;
+
+  /// Everything a conversation this way sends text to was allowed already.
+  final bool Function(String way) allowed;
+
+  /// Ask what was not; false when the person said no.
+  final Future<bool> Function(String way) allow;
+
+  /// May the sound go to [providers]? Asked once, before the first sound.
+  final Future<bool> Function(String way, List<String> providers) askSound;
+
+  /// How a conversation this way hears and speaks. [agentSpeaks]: whether the agent is heard now.
+  /// [onProblem]: a call for speech failed, in the app's words; null: one worked again.
+  final VoiceChatTransport Function(
+    String way,
+    bool Function() agentSpeaks,
+    void Function(String? words) onProblem,
+  )
+  transport;
+}
+
+const _idle = VoiceViewState();
+
+/// The conversation of one chat: what `AgentChat(voice: ...)` draws, and what stands behind it.
+class Conversation extends ChangeNotifier implements AgentChatVoice {
+  Conversation({required this.chat, required this.host}) {
+    screen = VoiceScreenController(
+      state: state,
+      levels: level,
+      onStart: _start,
+      onEnd: stop,
+      // The person's tap, and nothing else, answers on the screen.
+      onAnswer: (id, decision) =>
+          decision == VoiceApprovalDecision.allow ? chat.approve(id) : chat.deny(id),
+      onAutopilotOff: () => _voice?.setAutopilot(false),
+      onSendOverheard: (id) => _voice?.sendOverheard(id),
+      onRetry: _retry,
+      onDismiss: _dismiss,
+      onWayChange: (id) => host.save({'voiceChatWay': id}),
+    );
+    screen.addListener(notifyListeners);
+    problem.addListener(notifyListeners);
+    chat.addListener(_chatChanged);
+    refresh();
+  }
+
+  final AgentController chat;
+  final ConversationHost host;
+  late final VoiceScreenController screen;
+
+  /// What the screen is drawn from.
+  final ValueNotifier<VoiceViewState> state = ValueNotifier(_idle);
+  final ValueNotifier<double> level = ValueNotifier(0);
+
+  /// A call for speech that failed, said over the message box while the conversation goes on.
+  final ValueNotifier<String?> problem = ValueNotifier(null);
+
+  /// Why the last conversation failed, as [failure] says it: the app's words for it go into the
+  /// chat's labels, which are above the chat.
+  final ValueNotifier<String?> kind = ValueNotifier(null);
+
+  VoiceChat? _voice;
+  ({String way, bool autopilot})? _begun;
+  var _asking = false;
+  var _disposed = false;
+
+  /// A conversation holds the microphone.
+  bool get active => state.value.microphone != VoiceMicrophone.off;
+
+  /// Why the last conversation failed, where the app knows better than the screen: 'key' - the
+  /// provider refused it; 'start' - it did not begin, for no reason the screen can name.
+  String? get failure {
+    final s = state.value;
+    if (active || s.error == null) return null;
+    if (refusedKey(s.error)) return 'key';
+    return s.elapsedSeconds == 0 && voiceProblemOf(s.error) == VoiceViewProblem.unknown
+        ? 'start'
+        : null;
+  }
+
+  /// The chat's sentences as this conversation says them: why it failed, and what an app on a
+  /// device says where the web speaks of a browser.
+  Map<String, Object> get labelOverrides => {
+    ...voiceLabelOverrides(
+      halfDuplex: (_begun?.way ?? wayOf(host.settings().way, _ways)) == voiceWayChain,
+    ),
+    if (failure == 'key') 'voice.errorUnknown': tr('talk.errorKey', {'provider': 'Google'}),
+    if (failure == 'start') 'voice.errorUnknown': tr('talk.errorStart'),
+  };
+
+  @override
+  AgentChatVoiceParts parts(BuildContext context, {required bool compact}) {
+    final parts = screen.parts(context, compact: compact);
+    final words = problem.value;
+    if (words == null || !active) return parts;
+    return AgentChatVoiceParts(
+      active: parts.active,
+      approvalId: parts.approvalId,
+      header: parts.header,
+      screen: parts.screen,
+      dock: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppNote(words, key: const ValueKey('voice-problem')),
+          ?parts.dock,
+        ],
+      ),
+      dockAlone: parts.dockAlone,
+      extra: parts.extra,
+    );
+  }
+
+  var _waiting = false;
+
+  /// A question of the chat's own waits for the person: the voice screen gives way to it.
+  void _chatChanged() {
+    final waiting = chat.value.pendingQuestions.isNotEmpty;
+    if (waiting == _waiting) return;
+    _waiting = waiting;
+    refresh();
+  }
+
+  List<String> get _ways {
+    final route = host.route();
+    return waysFor(googleKey: route.googleKey, chain: route.chain, canSpeak: route.canSpeak);
+  }
+
+  /// A conversation can be offered here.
+  bool get offered => active || (host.settings().on && _ways.isNotEmpty);
+
+  /// Tell the screen what the settings and the chat say now.
+  void refresh() {
+    if (_disposed) return;
+    final talk = host.settings();
+    final route = host.route();
+    final ways = _ways;
+    final snapshot = chat.value;
+    screen.options = VoiceScreenOptions(
+      ways: [
+        for (final way in ways)
+          VoiceScreenWay(
+            id: way,
+            title: wayTitle(way),
+            price: switch (priceOf(way, route.chain)) {
+              final price? => priceText(price),
+              null => null,
+            },
+            note:
+                '${soundSentence(way, route.chain, host.nameOf)} '
+                        '${readSentence(way, route.chain, host.nameOf)}'
+                    .trim(),
+          ),
+      ],
+      way: wayOf(talk.way, ways),
+      limits: VoiceScreenLimits(
+        silenceMinutes: talk.silenceMinutes,
+        maxMinutes: talk.maxMinutes,
+        inSettings: true,
+      ),
+      warnAutopilot: warnsAutopilot(
+        setting: talk.autopilot,
+        mode: talk.approvalMode,
+        seen: talk.autopilotSeen,
+      ),
+      approvalModeName: host.approvalModeName(),
+      needsChat: snapshot.pendingQuestions.isNotEmpty,
+      disabled: !talk.on || ways.isEmpty,
+    );
+    // Switched off in Settings: what goes on ends.
+    if (!talk.on) stop();
+    if (_voice != null) _show();
+  }
+
+  void _start(VoiceStartChoice choice) {
+    final talk = host.settings();
+    final ways = _ways;
+    final way = wayOf(choice.way ?? talk.way, ways);
+    if (way == null || !talk.on) return;
+    _askThenBegin(
+      way,
+      autopilotFor(
+        setting: talk.autopilot,
+        mode: talk.approvalMode,
+        seen: talk.autopilotSeen,
+        accepted: choice.autopilot,
+      ),
+    );
+  }
+
+  void _retry() {
+    final last = _begun;
+    final talk = host.settings();
+    if (last == null || !talk.on || !_ways.contains(last.way)) return;
+    _askThenBegin(last.way, last.autopilot && talk.autopilot && carries(talk.approvalMode));
+  }
+
+  void _askThenBegin(String way, bool autopilot) {
+    if (_asking) return;
+    final talk = host.settings();
+    final warned = warnsAutopilot(
+      setting: talk.autopilot,
+      mode: talk.approvalMode,
+      seen: talk.autopilotSeen,
+    );
+    final providers = notAgreed(soundTo(way, host.route().chain.stt), talk.consent);
+    // Nothing to ask: begun at once, inside the tap.
+    if (providers.isEmpty && host.allowed(way)) return _begin(way, autopilot, warned);
+    _asking = true;
+    unawaited(() async {
+      try {
+        if (providers.isNotEmpty) {
+          if (!await host.askSound(way, providers) || _disposed) return;
+          host.save({
+            'voiceChatConsent': {...host.settings().consent, ...providers}.toList(),
+          });
+        }
+        if (!host.allowed(way) && !await host.allow(way)) return;
+        // Left, or switched off, while the person was asked.
+        if (!_disposed && host.settings().on) _begin(way, autopilot, warned);
+      } finally {
+        _asking = false;
+      }
+    }());
+  }
+
+  void _begin(String way, bool autopilot, bool warned) {
+    _end();
+    problem.value = null;
+    kind.value = null;
+    _begun = (way: way, autopilot: autopilot);
+    final talk = host.settings();
+    VoiceChat? made;
+    final VoiceChat voice;
+    try {
+      voice = made = VoiceChat(
+        chat: chat,
+        transport: host.transport(
+          way,
+          () => made?.value.session.status == VoiceSessionStatus.speaking,
+          (words) {
+            if (!_disposed) problem.value = words;
+          },
+        ),
+        autopilot: autopilot,
+        approvals: VoiceApprovalOptions(
+          read: replyReaderOf((question, {signal}) => chat.decide(question, signal: signal)),
+          strict: talk.strict ? VoiceApprovalStrictness.code : VoiceApprovalStrictness.off,
+        ),
+        words: voiceWords(),
+        assistantName: talk.name.isEmpty ? null : talk.name,
+        silenceTimeoutMs: talk.silenceMinutes * 60000,
+        maxDurationMs: talk.maxMinutes * 60000,
+      );
+    } catch (error) {
+      state.value = VoiceViewState(error: error);
+      kind.value = failure;
+      notifyListeners();
+      return;
+    }
+    _voice = voice;
+    voice.addListener(_show);
+    unawaited(
+      voice.start().then(
+        (_) {
+          // The warning is shown once: accepted, and the conversation began.
+          if (warned && autopilot && !_disposed) host.save({'voiceChatAutopilotSeen': true});
+        },
+        // The state says why (the microphone refused, no connection).
+        onError: (Object _) {},
+      ),
+    );
+    _show();
+  }
+
+  /// What the screen is drawn from, as the conversation stands.
+  void _show() {
+    final voice = _voice;
+    if (voice == null || _disposed) return;
+    final s = voice.value;
+    final talk = host.settings();
+    level.value = s.level;
+    var next = voiceViewStateOf(
+      s.session,
+      elapsedSeconds: s.seconds,
+      heard: s.heard,
+      said: s.saying,
+      level: 0,
+      autopilot: s.autopilot && carries(talk.approvalMode),
+      assistantName: s.assistantName,
+      overheard: s.overheard,
+    );
+    // The request in hand: said in words on its card, also while it is only announced.
+    final request = s.approval;
+    final call = request == null
+        ? null
+        : chat.value.pendingApprovals.where((a) => a.id == request.id).firstOrNull;
+    if (request != null && call != null) {
+      final words = describeCall()(call);
+      final detail = words.isEmpty
+          ? words
+          : String.fromCharCode(words.runes.first).toUpperCase() +
+                String.fromCharCodes(words.runes.skip(1));
+      final asked = next.approval;
+      if (asked != null) {
+        next = next.copyWith(approval: asked.withDetail(detail));
+      } else if (request.stage != VoiceChatApprovalStage.asking) {
+        final stop = stopWord();
+        final wait = request.waitMs;
+        next = next.copyWith(
+          approval: VoiceViewApproval(
+            id: request.id,
+            question: detail,
+            attempt: 0,
+            waiting: false,
+            title: tr('talk.autoTitle'),
+            detail: detail,
+            auto: (
+              line: wait == null || wait == 0
+                  ? tr('talk.autoSoon', {'stop': stop})
+                  : tr('talk.autoIn', {'seconds': (wait / 1000).ceil(), 'stop': stop}),
+              stop: tr('talk.stop'),
+            ),
+          ),
+        );
+      }
+    }
+    // Switched off by the button or the phrase: a retry keeps it off.
+    if (!s.autopilot && _begun != null) _begun = (way: _begun!.way, autopilot: false);
+    if (state.value != next) {
+      final was = active;
+      state.value = next;
+      kind.value = failure;
+      if (was != active) notifyListeners();
+    }
+  }
+
+  /// End the conversation: the person's button, or the chat left, hidden or switched.
+  void stop() => _voice?.stop();
+
+  void _dismiss() {
+    state.value = _idle;
+    kind.value = null;
+    problem.value = null;
+    notifyListeners();
+  }
+
+  void _end() {
+    final voice = _voice;
+    _voice = null;
+    voice?.removeListener(_show);
+    voice?.dispose();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    chat.removeListener(_chatChanged);
+    _end();
+    screen.removeListener(notifyListeners);
+    screen.dispose();
+    state.dispose();
+    level.dispose();
+    problem.dispose();
+    kind.dispose();
+    super.dispose();
+  }
+}

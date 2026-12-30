@@ -298,5 +298,9 @@
   "fl.menu.fullScreen": "Ecran complet",
   "fl.menu.contact": "Contactați-ne",
   "fl.menu.quit": "Închideți {name}",
-  "fl.menu.backup": "Backup și restaurare"
+  "fl.menu.backup": "Backup și restaurare",
+  "fl.talk.readDevice": "Vocile dispozitivului dvs. citesc răspunsurile cu voce tare.",
+  "fl.talk.micDenied": "Microfonul este blocat pentru această aplicație. Permiteți-l din setările sistemului și încercați din nou.",
+  "fl.talk.hintOpening": "Permiteți microfonul dacă sistemul întreabă",
+  "fl.talk.hintSpeaking": "Ascultă din nou după ce se termină răspunsul"
 }

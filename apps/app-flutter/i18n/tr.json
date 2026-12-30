@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Tam ekran",
   "fl.menu.contact": "Bize ulaşın",
   "fl.menu.quit": "{name} Uygulamasından Çık",
-  "fl.menu.backup": "Yedekle ve geri yükle"
+  "fl.menu.backup": "Yedekle ve geri yükle",
+  "fl.talk.readDevice": "Yanıtları cihazınızın sesleri yüksek sesle okur.",
+  "fl.talk.micDenied": "Mikrofon bu uygulama için engellendi. Sistem ayarlarından izin verip yeniden deneyin.",
+  "fl.talk.hintOpening": "Sistem sorarsa mikrofona izin verin",
+  "fl.talk.hintSpeaking": "Yanıt bitince yeniden dinler"
 }

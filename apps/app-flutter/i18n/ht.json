@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Ekran konplè",
   "fl.menu.contact": "Kontakte nou",
   "fl.menu.quit": "Kite {name}",
-  "fl.menu.backup": "Sovgade ak restore"
+  "fl.menu.backup": "Sovgade ak restore",
+  "fl.talk.readDevice": "Vwa aparèy ou a li repons yo awotvwa.",
+  "fl.talk.micDenied": "Mikwofòn nan bloke pou aplikasyon sa a. Pèmèt li nan paramèt sistèm nan, epi eseye ankò.",
+  "fl.talk.hintOpening": "Pèmèt mikwofòn nan si sistèm nan mande",
+  "fl.talk.hintSpeaking": "L ap koute ankò lè repons lan fini"
 }

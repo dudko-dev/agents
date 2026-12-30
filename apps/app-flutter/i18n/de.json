@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Vollbild",
   "fl.menu.contact": "Kontakt",
   "fl.menu.quit": "{name} beenden",
-  "fl.menu.backup": "Sichern und wiederherstellen"
+  "fl.menu.backup": "Sichern und wiederherstellen",
+  "fl.talk.readDevice": "Die Stimmen Ihres Geräts lesen die Antworten vor.",
+  "fl.talk.micDenied": "Das Mikrofon ist für diese App gesperrt. Erlauben Sie es in den Systemeinstellungen und versuchen Sie es erneut.",
+  "fl.talk.hintOpening": "Erlauben Sie das Mikrofon, wenn das System fragt",
+  "fl.talk.hintSpeaking": "Hört wieder zu, sobald die Antwort zu Ende ist"
 }

@@ -298,5 +298,9 @@
   "fl.menu.fullScreen": "Plein écran",
   "fl.menu.contact": "Nous joindre",
   "fl.menu.quit": "Quitter {name}",
-  "fl.menu.backup": "Sauvegarde et restauration"
+  "fl.menu.backup": "Sauvegarde et restauration",
+  "fl.talk.readDevice": "Les voix de votre appareil lisent les réponses à voix haute.",
+  "fl.talk.micDenied": "Le microphone est bloqué pour cette application. Autorisez-le dans les réglages du système, puis réessayez.",
+  "fl.talk.hintOpening": "Autorisez le microphone si le système le demande",
+  "fl.talk.hintSpeaking": "Écoute de nouveau quand la réponse est terminée"
 }

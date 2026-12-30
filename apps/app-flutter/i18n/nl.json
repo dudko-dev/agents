@@ -293,5 +293,9 @@
   "fl.menu.fullScreen": "Volledig scherm",
   "fl.menu.contact": "Contact",
   "fl.menu.quit": "Stop {name}",
-  "fl.menu.backup": "Back-up en herstel"
+  "fl.menu.backup": "Back-up en herstel",
+  "fl.talk.readDevice": "De stemmen van uw apparaat lezen de antwoorden voor.",
+  "fl.talk.micDenied": "De microfoon is geblokkeerd voor deze app. Sta hem toe in de systeeminstellingen en probeer het opnieuw.",
+  "fl.talk.hintOpening": "Sta de microfoon toe als het systeem erom vraagt",
+  "fl.talk.hintSpeaking": "Luistert weer zodra het antwoord klaar is"
 }

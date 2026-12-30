@@ -188,15 +188,15 @@ const Map<String, String> _notCarried = {
   'cloneModel': 'the model that clones them',
   'deviceEmbeddingModel': 'this app embeds on the device with one model',
   'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
-  'voiceChat': 'this app has no conversation by voice',
-  'voiceChatWay': 'how one is held',
-  'voiceChatName': 'what its assistant is called',
-  'voiceChatSilenceMinutes': 'when one ends for silence',
-  'voiceChatMaxMinutes': 'how long one may be',
-  'voiceChatStrict': 'how a spoken yes is taken',
-  'voiceChatAutopilot': 'what runs without questions in one',
-  'voiceChatAutopilotSeen': 'its warning was seen there',
-  'voiceChatConsent': 'who was agreed to get its sound',
+  'voiceChat': 'a backup switches no conversation by voice on: the person does that here',
+  'voiceChatWay': 'how one is held is chosen from what this device has',
+  'voiceChatName': 'chosen again here, with the conversation',
+  'voiceChatSilenceMinutes': 'when one ends is chosen here, with the conversation',
+  'voiceChatMaxMinutes': 'how long one may be, too',
+  'voiceChatStrict': 'how a spoken yes is taken, too',
+  'voiceChatAutopilot': 'what runs without questions in one, too',
+  'voiceChatAutopilotSeen': 'its warning was seen on the other device',
+  'voiceChatConsent': 'who may get its sound is agreed to on each device',
 };
 
 /// The fields of the web app's `agentPrefs`.
@@ -265,7 +265,16 @@ void main() {
     expect(result['settings']!.ok, isTrue);
     expect(result['models']!.ok, isTrue);
     // The skills kept in the settings by an earlier version have a store of their own.
-    expect(await _storedSettings(w), {...set}..remove('customSkills'));
+    // GUARD: a backup switches no conversation by voice on, agrees to no sound for the person,
+    // and does not say the warning about autopilot was seen.
+    expect(
+      await _storedSettings(w),
+      {...set}
+        ..remove('customSkills')
+        ..remove('voiceChat')
+        ..remove('voiceChatConsent')
+        ..remove('voiceChatAutopilotSeen'),
+    );
     expect(await w.io.roleChoices(), everyRoleChoice);
     expect(await w.io.tunings(), everyTuning);
     expect(await w.io.currentModel(), choice.toStored());

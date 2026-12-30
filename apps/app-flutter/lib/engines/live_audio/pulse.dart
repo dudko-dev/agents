@@ -9,7 +9,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MicError;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 

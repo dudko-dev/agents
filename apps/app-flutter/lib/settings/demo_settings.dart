@@ -19,6 +19,7 @@ import '../search/embed.dart' show embeddingProviderIds;
 import '../distribution.dart';
 import '../servers/gateway.dart';
 import '../servers/own_server.dart';
+import '../voice_chat/logic.dart' show voiceNameChars, voiceWayChain, voiceWayLive;
 import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../storage/records.dart' show Records;
@@ -191,6 +192,20 @@ class DemoSettings {
   /// `deviceImageModel`; LCM-Dreamshaper, the one that runs everywhere, by default). A model this
   /// platform does not run is kept (a backup from another device) and LCM-Dreamshaper used here.
   String get deviceImageModel => _v('deviceImageModel');
+
+  /// Settings → Voice → Conversation, as the app's: talking hands free. OFF until the person
+  /// turns it on; the way ('' : the first that works), the assistant's name, the two limits, and
+  /// what approvals do while talking. [voiceChatConsent]: the providers the person agreed to send
+  /// the SOUND to (asked before the first sound, forgotten when the conversation is switched off).
+  bool get voiceChat => _v('voiceChat');
+  String get voiceChatWay => _v('voiceChatWay');
+  String get voiceChatName => _v('voiceChatName');
+  int get voiceChatSilenceMinutes => _v('voiceChatSilenceMinutes');
+  int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
+  bool get voiceChatStrict => _v('voiceChatStrict');
+  bool get voiceChatAutopilot => _v('voiceChatAutopilot');
+  bool get voiceChatAutopilotSeen => _v('voiceChatAutopilotSeen');
+  List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
 
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
   /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
@@ -404,6 +419,16 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'ttsModel': '',
   'ttsVoice': '',
   'deviceVoice': '',
+  // A conversation by voice: off, and nothing agreed to.
+  'voiceChat': false,
+  'voiceChatWay': '',
+  'voiceChatName': '',
+  'voiceChatSilenceMinutes': 3,
+  'voiceChatMaxMinutes': 30,
+  'voiceChatStrict': false,
+  'voiceChatAutopilot': true,
+  'voiceChatAutopilotSeen': false,
+  'voiceChatConsent': const <String>[],
   'lang': 'en',
   // Glass is the look of a first start (`Appearance.glass`: this skin, no preset, dark). Only what
   // the person changed is stored, so someone who never picked a look gets Glass too; a look picked
@@ -513,6 +538,14 @@ bool _valid(String key, Object? value) => switch (key) {
   'ttsModel' ||
   'ttsVoice' ||
   'deviceVoice' => value is String && value.length <= 200 && findSecret(value) == null,
+  'voiceChatWay' => _oneOf(value, const ['', voiceWayLive, voiceWayChain]),
+  'voiceChatName' => value is String && value.length <= voiceNameChars && findSecret(value) == null,
+  'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
+  'voiceChatMaxMinutes' => _intIn(value, 1, 120),
+  'voiceChatConsent' =>
+    value is List &&
+        value.length <= 16 &&
+        value.every((p) => p is String && p.length <= 100 && findSecret(p) == null),
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),

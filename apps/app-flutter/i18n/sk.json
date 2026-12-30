@@ -303,5 +303,9 @@
   "fl.menu.fullScreen": "Celá obrazovka",
   "fl.menu.contact": "Kontaktujte nás",
   "fl.menu.quit": "Ukončiť {name}",
-  "fl.menu.backup": "Zálohovanie a obnovenie"
+  "fl.menu.backup": "Zálohovanie a obnovenie",
+  "fl.talk.readDevice": "Odpovede čítajú nahlas hlasy vášho zariadenia.",
+  "fl.talk.micDenied": "Mikrofón je pre túto aplikáciu zablokovaný. Povoľte ho v nastaveniach systému a skúste to znova.",
+  "fl.talk.hintOpening": "Ak sa systém opýta, povoľte mikrofón",
+  "fl.talk.hintSpeaking": "Znova počúva, keď odpoveď skončí"
 }

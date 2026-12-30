@@ -12,6 +12,7 @@ import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:web/web.dart' as web;
 
 import 'capture_worklet.dart';
+import 'mic_errors.dart';
 
 /// The sound of one voice session (`GeminiLiveTransport.createAudio`).
 GeminiLiveAudio platformLiveAudio() => WebLiveAudio();
@@ -91,18 +92,23 @@ class WebLiveAudio extends GeminiLiveAudio {
     for (final context in contexts) {
       context.resume().toDart.ignore();
     }
-    final stream = _stream = await web.window.navigator.mediaDevices
-        .getUserMedia(
-          web.MediaStreamConstraints(
-            audio: web.MediaTrackConstraints(
-              echoCancellation: true.toJS,
-              noiseSuppression: true.toJS,
-              autoGainControl: true.toJS,
-              channelCount: 1.toJS,
+    final web.MediaStream stream;
+    try {
+      stream = _stream = await web.window.navigator.mediaDevices
+          .getUserMedia(
+            web.MediaStreamConstraints(
+              audio: web.MediaTrackConstraints(
+                echoCancellation: true.toJS,
+                noiseSuppression: true.toJS,
+                autoGainControl: true.toJS,
+                channelCount: 1.toJS,
+              ),
             ),
-          ),
-        )
-        .toDart;
+          )
+          .toDart;
+    } catch (error) {
+      throw microphoneRefused('$error');
+    }
     // Closed while the browser asked: the microphone goes at once.
     if (_closed) return _release();
     final url = web.URL.createObjectURL(
