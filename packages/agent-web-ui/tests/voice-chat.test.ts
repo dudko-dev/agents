@@ -428,6 +428,34 @@ test('at its longest it says why and closes', async () => {
   c.chat.dispose()
 })
 
+test('a server agent’s requests are a person’s: nothing is announced or run by itself', async () => {
+  const c = await chatOf()
+  const hold = c.chat.askAboutWrites
+  // As the controller of an agent on a server answers: it cannot be made to ask.
+  ;(c.chat as { askAboutWrites: typeof hold }).askAboutWrites = () => {
+    hold()
+    return undefined
+  }
+  const h = chained(c.chat)
+  await h.voice.start()
+  assert.equal(h.snapshot().autopilot, false)
+  h.voice.setAutopilot(true)
+  assert.equal(h.snapshot().autopilot, false, 'it cannot be switched on either')
+  for (const request of ['write the notes', 'mail Bob']) {
+    await h.say(request)
+    await h.tick()
+    await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+    assert.equal(h.snapshot().approval?.stage, 'asking', request)
+    await h.tick(10_000)
+    assert.deepEqual(c.kit.ran, [], request)
+    c.chat.deny(c.chat.getSnapshot().pendingApprovals[0].id)
+    await rest(h, c.chat)
+  }
+  assert.ok(!h.spoken.some((s) => s.startsWith('I am about to')))
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('leaving the chat lets everything go, once; a cleared chat gets nothing', async () => {
   for (const leave of ['switch', 'reset', 'dispose'] as const) {
     const c = await chatOf()
@@ -435,7 +463,7 @@ test('leaving the chat lets everything go, once; a cleared chat gets nothing', a
     let releases = 0
     const hold = c.chat.askAboutWrites
     ;(c.chat as { askAboutWrites: typeof hold }).askAboutWrites = () => {
-      const release = hold()
+      const release = hold()!
       return () => {
         releases++
         release()
@@ -949,7 +977,7 @@ test('an answer cut while it is written is trimmed once it is written', async ()
   const { f, h, written } = await cutWhileWriting()
   assert.deepEqual(trimmed(f), [])
   await written()
-  assert.deepEqual(trimmed(f), ['showSpoken a1 One thing.'])
+  assert.deepEqual(trimmed(f), ['showSpoken a1 One thing. fake'])
   h.voice.dispose()
 })
 
@@ -965,4 +993,49 @@ test('words over it read on from what was heard, and then nothing is trimmed', a
   await h.tick(1000)
   assert.deepEqual(trimmed(f), [])
   h.voice.dispose()
+})
+
+// ── several chats at once (`backgroundRuns`) ──
+
+test('lanes: opening another chat ends the conversation; its run goes on there and still asks', async () => {
+  const c = await chatOf({}, undefined, { backgroundRuns: true })
+  const h = chained(c.chat)
+  await h.voice.start()
+  await h.say('mail Bob')
+  await h.tick()
+  await until(() => h.snapshot().approval?.stage === 'waiting', 'the wait')
+  c.chat.loadChat({ sessionId: 'another', messages: [] })
+  assert.equal(h.snapshot().closed?.reason, 'left')
+  assert.equal(h.snapshot().session.microphone, 'off')
+  assert.equal(h.mic.state.stops, 1)
+  await h.clock.advance(20_000)
+  assert.deepEqual(c.kit.ran, [], 'the announced call waits for the person now')
+  assert.equal(c.chat.getSnapshot().chats[c.sessionId], 'waiting')
+  // The chat shown has nothing of the conversation, and its runs write as its mode says.
+  assert.deepEqual(c.said(), [])
+  await c.chat.run('write it')
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  c.chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await until(() => !c.chat.getSnapshot().isRunning, 'its end')
+  assert.deepEqual(c.said(), ['user: mail Bob', `assistant: ${ANSWER}`])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('lanes: a run refused because another chat is answered keeps what was said', async () => {
+  const c = await chatOf({}, undefined, { backgroundRuns: { maxRuns: 1 } })
+  c.kit.hold()
+  void c.chat.run('write it')
+  await until(() => c.kit.ran.length === 1, 'the tool')
+  c.chat.loadChat({ sessionId: 'another', messages: [] })
+  const h = chained(c.chat)
+  await h.voice.start()
+  await h.say('mail Bob')
+  await h.tick()
+  await until(() => c.said().length === 2, 'the words')
+  assert.deepEqual(c.said(), ['user: mail Bob', 'assistant: That did not work.'])
+  c.kit.release()
+  h.voice.dispose()
+  c.chat.dispose()
 })

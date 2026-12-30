@@ -262,6 +262,14 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'La scheda in cui l’assistente lavorava a questa chat si è chiusa prima che finisse.',
   sessionBusyTab: 'In attesa che l’altra scheda finisca questa chat…',
   sessionBusyRun: 'In attesa che finisca l’altra risposta di questa chat…',
+  tooManyChatsAnswering: {
+    one: 'L’assistente sta rispondendo in {count} chat. Aspetta che finisca o interrompilo.',
+    many: 'L’assistente sta rispondendo in {count} di chat. Aspetta che finisca in una o interrompine una.',
+    other:
+      'L’assistente sta rispondendo in {count} chat. Aspetta che finisca in una o interrompine una.',
+  },
+  deviceModelBusy:
+    'Il modello su questo dispositivo sta rispondendo in un’altra chat. Aspetta che finisca o interrompilo.',
   fromAnotherTab: 'da un’altra scheda',
   failed: 'non riuscita',
   toolUnfinished: 'non completata',

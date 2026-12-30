@@ -68,7 +68,8 @@ export interface VoiceChatOptions {
   /**
    * Autopilot in the conversation (default true): a call that can be undone runs, one that cannot
    * is announced and runs after `announceMs` unless the owner speaks. Off: every request is asked.
-   * The chat's own `approvalMode` is not changed, and a stricter one is kept.
+   * The chat's own `approvalMode` is not changed, and a stricter one is kept. Always off with an
+   * agent on a server: its policy raised the request, a person answers it.
    */
   autopilot?: boolean
   /** The wait after an announcement (default 4000). */
@@ -212,6 +213,8 @@ interface Talk {
   why?: VoiceChatCloseReason
   replace: () => void
   release: () => void
+  /** Requests are this conversation's to decide: not those a server's policy raised. */
+  decides: boolean
   unsubscribe: () => void
   timers: Set<() => void>
   /** Who waits for the chat to change. */
@@ -325,7 +328,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       heard,
       saying,
       level,
-      autopilot,
+      autopilot: autopilot && talk?.decides !== false,
       approval,
       closed,
     }
@@ -406,7 +409,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   const stepOf = (t: Talk, request: ApprovalView) =>
     voiceAutopilotStep(request, {
-      autopilot,
+      autopilot: autopilot && t.decides,
       mode: chat.getSnapshot().approvalMode,
       undoable: undoable(request),
       earlier: t.earlier.has(request.id),
@@ -596,8 +599,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     } else {
       if (!s.isReady) return yield answered(text, words.notReady)
       void chat.run(text).catch(() => {})
-      // Refused at once: the chat shows why.
-      if (!chat.getSnapshot().isRunning) return yield fixed(words.failed)
+      // Refused at once (too many chats answer at once, say): what was said stays in the chat.
+      if (!chat.getSnapshot().isRunning) return yield answered(text, words.failed)
     }
     yield* follow(t, signal)
   }
@@ -690,7 +693,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const message = chat.getSnapshot().messages.find((m) => m.id === id)
       if (message?.pending) continue
       t.cuts.delete(id)
-      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd())
+      if (message) chat.showSpoken(id, message.content.slice(0, at).trimEnd(), t.sessionId)
     }
   }
 
@@ -851,11 +854,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         }
         const before = s.messages.length
         void chat.run(said).catch(() => {})
-        if (!chat.getSnapshot().isRunning)
+        if (!chat.getSnapshot().isRunning) {
+          chat.record({ user: said }, t.sessionId)
           return reply({
             state: 'failed',
             error: chat.getSnapshot().error ?? 'The task could not be started.',
           })
+        }
         if (await runOver(t, signal)) reply(outcomeOf(before))
         return
       }
@@ -1099,12 +1104,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       // Another conversation lets the microphone go first.
       active?.()
       const s = chat.getSnapshot()
+      const release = chat.askAboutWrites()
       const t: Talk = {
         sessionId: s.sessionId,
         messages: s.messages,
         startedAt: now(),
         replace: () => end(t, 'replaced'),
-        release: chat.askAboutWrites(),
+        release: release ?? (() => {}),
+        decides: !!release,
         unsubscribe: () => {},
         timers: new Set(),
         waiting: new Set(),

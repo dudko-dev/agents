@@ -131,14 +131,22 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i += 1) await new Promise<void>((r) => setImmediate(r))
 }
 
-// What a client keeps of the controller's snapshot: everything but the raw event log and the
+// What a client keeps of the controller's snapshot: everything but the raw event log, the
 // person's settings for the next turn (`thinking`, `thinkingLevels`: the controller's options,
-// not state folded from the frames).
+// not state folded from the frames) and the marks of the chats not on screen (`chats`: the
+// client's own, of no stream).
 const stateOf = (snapshot: Record<string, unknown>): unknown => {
-  const { events: _events, thinking: _thinking, thinkingLevels: _levels, ...rest } = snapshot
+  const {
+    events: _events,
+    thinking: _thinking,
+    thinkingLevels: _levels,
+    chats: _chats,
+    ...rest
+  } = snapshot
   void _events
   void _thinking
   void _levels
+  void _chats
   return JSON.parse(JSON.stringify(rest))
 }
 
