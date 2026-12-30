@@ -69,6 +69,7 @@ What no test sees: a real keyboard, a real notch, a platform's own views.
 | --- | --- |
 | The web app's header at every size above | `apps/app/e2e/header-room.spec.ts` |
 | The composer full (6 attachments, a long draft, messages waiting), a question and an approval: the header and Send on screen, a transcript, the card reachable - 320 x 568, 568 x 320, 844 x 390, 390 x 844, 1280 x 800, 568 x 160 | `apps/app/e2e/layout.spec.ts` |
+| A phone on its side with a notch and both panels open (844, 852 and 932 px wide): the header's buttons inside it, the column's full width used, no word of the name cut | `apps/app/e2e/pwa-layout.spec.ts`, `packages/agent-flutter/test/panels_test.dart` |
 | A folder six deep: the file's name readable, its size over no button | the same |
 | A notch on a phone on its side: menus, the graph, the model picker and a dialog inside it | the same |
 | Settings at 320 px in Russian, in German and with text at 200 %: no word broken in two, no field under a dialog's buttons | the same |

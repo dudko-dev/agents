@@ -537,6 +537,9 @@ pub(crate) struct SpawnSeed {
     pub elicitations: Arc<AtomicU32>,
     /// The control of the run the host started: helpers at any depth register there.
     pub control: Option<crate::agent::RunControl>,
+    /// A node of a graph (`orchestrator.steer_nodes`): what the person sent the run since this node
+    /// last asked, for its next tool-calling round. The run's own queue is not touched.
+    pub steer: Option<Arc<crate::agent::NodeSteer>>,
     /// The caller's skills (its book, read when the helper is made): the helper is given them in
     /// place of its config's - the lessons and the MCP servers' ones among them.
     pub skills: Option<Arc<crate::skills::SkillBook>>,
@@ -715,6 +718,7 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 },
                 elicitations: run.shared.elicitations.clone(),
                 control: run.shared.control.clone(),
+                steer: None,
                 // A lesson is a plain skill to a helper: it reads it, it cannot change it.
                 skills: deps.book.clone(),
             });

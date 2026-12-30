@@ -1,5 +1,9 @@
 # Unreleased
 
+### :tada: Enhancements
+- **A message can reach the graph's nodes at work**: `orchestrator.steerNodes: true` (off by default) lets the running nodes of the Orchestrator mode read `control.send` at their next tool-calling round, not only at the end of the wave. A node is told to change only its own task and start no new work; the graph editor is told which nodes read it and which tools that change something they called since. That is an instruction, not a guarantee: a small model may still act on the message in several nodes
+- **Change to events**: `step.tool-call` / `step.tool-result` carry `callId`, the id the tool was called with. A host that compares or stores these events whole sees one more field
+
 ### :bug: Fixes
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the variation selectors and tags outside the BMP too
 

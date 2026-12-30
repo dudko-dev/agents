@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **A chat goes on answering after another one is opened:** the controller's `backgroundRuns` (`true` or `{ maxRuns }`, off by default). The snapshot's `chats` marks the other chats, `stopAll` stops every one, `runRefusal` and `run`'s `onRefused` say why a run over a limit is refused (3 chats at once, one of them on the device's model), and `followHiddenChats` hands the hidden ones to `ChatSaver` (`RunRefusal`, `ChatActivity`, `HiddenChatFollower`)
 - Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run)` is called when a run is over, however it ended (`AgentRunInfo`)
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
 - **A voice session, `./voice-session`:** the logic of a hands-free conversation, with no UI. `createVoiceSession` (listening, thinking, speaking, background work, a silence and a duration limit, the microphone's state at every moment), `createChainedTransport` (your speech-to-text, answer and text-to-speech), `VoiceTransport` for another one, and the parts: `createEndpointer`, `createSentenceSegmenter`, `createSpeechQueue`. The person can speak over the agent, and the session says which part of the answer was said
@@ -9,6 +10,7 @@
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
 ### :bug: Fixes
+- The placeholder of the search in the side panels ends with an ellipsis in a narrow panel instead of being cut
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
 - **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)
 - A file deep in the folders keeps its name readable
