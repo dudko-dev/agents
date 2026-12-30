@@ -92,6 +92,7 @@ class ChatHistoryList extends StatelessWidget {
     this.listError,
     this.onOpenResult,
     this.marks,
+    this.showChatActivity = true,
   });
   final List<ChatRecord> chats;
   final String? activeId;
@@ -137,6 +138,10 @@ class ChatHistoryList extends StatelessWidget {
   /// The chats answering while another is shown, by id (`AgentSnapshot.chats`). With it, also
   /// empty, every row keeps a place for a mark, so nothing moves when one appears.
   final Map<String, ChatActivity>? marks;
+
+  /// Mark each chat by what goes on in it ([marks]): answering, waiting for you, a new answer,
+  /// failed (default true). Off: no marks and no place for them.
+  final bool showChatActivity;
 
   void _openResult(ChatSearchHit hit) {
     final open = onOpenResult;
@@ -213,8 +218,8 @@ class ChatHistoryList extends StatelessWidget {
                         onOpen: disabled || active ? null : () => onSelect(c),
                         onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
                         showDelete: onDelete != null,
-                        marked: marks != null,
-                        mark: marks?[c.id],
+                        marked: showChatActivity && marks != null,
+                        mark: showChatActivity ? (marks?[c.id]) : null,
                       );
                       return chatBuilder?.call(context, c, active, row) ?? row;
                     },
@@ -407,6 +412,78 @@ class _ChatMark extends StatelessWidget {
   }
 }
 
+/// The list's button while a chat that is not shown waits for the person (`.awr-iconbtn >
+/// .awr-chatmark`): the question mark in a dot of the chat's own colour, at its corner.
+class _WaitsBehindMark extends StatelessWidget {
+  const _WaitsBehindMark(this.waits);
+  final bool waits;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return AnimatedSwitcher(
+      duration: ChatMotion.of(context).fade,
+      child: !waits
+          ? const SizedBox.shrink()
+          : Container(
+              key: const ValueKey('history-waiting'),
+              width: 14,
+              height: 14,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: t.bg, shape: BoxShape.circle),
+              child: AwrIcon(AwrIcons.question, size: 12, color: t.warn),
+            ),
+    );
+  }
+}
+
+/// The cards that ask the person, under the name of the chat they are of (`.awr-cards`): with
+/// several chats answered at once. The name is there while something is asked.
+class _CardsOfChat extends StatelessWidget {
+  const _CardsOfChat({
+    required this.name,
+    required this.asked,
+    required this.cards,
+    this.listenable,
+  });
+  final String name;
+  final bool Function() asked;
+
+  /// What else changes [asked] (the MCP servers' questions).
+  final Listenable? listenable;
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    Widget column(BuildContext context, Widget? _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (asked())
+          Padding(
+            padding: EdgeInsets.only(bottom: t.gap(6)),
+            child: Text(
+              name,
+              key: const ValueKey('cards-chat'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.text(size: t.fontSize * 0.85, weight: FontWeight.w600, color: t.muted),
+            ),
+          ),
+        for (var i = 0; i < cards.length; i++) ...[
+          if (i > 0) SizedBox(height: t.gap(12)),
+          cards[i],
+        ],
+      ],
+    );
+    final changes = listenable;
+    return changes == null
+        ? column(context, null)
+        : ListenableBuilder(listenable: changes, builder: column);
+  }
+}
+
 /// The chat panel.
 /// What a host does to the chat from outside it (a menu bar's "New Chat"): give one to
 /// [AgentChat.actions].
@@ -450,6 +527,11 @@ class AgentChat extends StatefulWidget {
     this.showTotalUsage = true,
     this.showHistory = true,
     this.showApprovalMode = true,
+    this.showChatActivity = true,
+    this.confirmDeleteAnswering,
+    this.showCardChat = true,
+    this.showStopAll = true,
+    this.showRunRefusal = true,
     this.defaultHistoryOpen,
     this.defaultFilesOpen = false,
     this.stoppableSubagents = true,
@@ -574,6 +656,26 @@ class AgentChat extends StatefulWidget {
   final bool showTotalUsage;
   final bool showHistory;
   final bool showApprovalMode;
+
+  // Chats answered at once ([AgentController.backgroundRuns]).
+
+  /// In the list, what goes on in each chat (answering, waiting for you, a new answer, failed), and
+  /// on the list's button while a chat that is not shown waits for you (default true).
+  final bool showChatActivity;
+
+  /// Your own question before a chat that is still being answered is deleted: false keeps it. Null:
+  /// the chat's own dialog.
+  final FutureOr<bool> Function(ChatRecord chat)? confirmDeleteAnswering;
+
+  /// The chat's name over the cards that ask you something (default true).
+  final bool showCardChat;
+
+  /// "Stop all" beside Send while more than one chat is answered (default true).
+  final bool showStopAll;
+
+  /// Why a run was not started, when a limit of chats answered at once refuses it (default true).
+  /// The message stays in the box either way.
+  final bool showRunRefusal;
 
   /// Whether the saved chats' panel starts open (default: open beside a wide chat, closed over
   /// a narrow one - the web's `defaultHistoryOpen`).
@@ -966,14 +1068,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     ChatActivity.unseen || ChatActivity.failed || null => false,
   };
 
-  /// Why nothing more can be started now, in words ([AgentController.runRefusal]).
-  String? _refusal(AgentLabels l, [RefusedWork of = RefusedWork.run]) =>
-      switch (widget.controller.runRefusal(of)) {
-        TooManyChatsRefusal(:final limit) => l.n('tooManyChatsAnswering', limit),
-        DeviceBusyRefusal() => l.t('deviceModelBusy'),
-        MessagePendingRefusal() => l.t('notSentUnavailable'),
-        null => null,
-      };
+  /// A saved chat's title, as the list has it; empty for one it does not list.
+  String _titleOf(String id) => _rows.where((c) => c.id == id).firstOrNull?.title ?? '';
 
   /// When the run of the chat shown began: its own answer says so. One sent or resumed that has
   /// not begun has none yet, and takes no earlier run's.
@@ -1576,13 +1672,19 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (_narrow) setState(() => _historyChoice = false);
   }
 
+  /// Open the chat [id] that is being answered (a refusal's button).
+  void _openChat(String id) => _select(
+    _rows.where((c) => c.id == id).firstOrNull ??
+        ChatRecord.header(id: id, title: '', createdAt: 0, updatedAt: 0),
+  );
+
   Future<void> _delete(BuildContext context, ChatRecord rec) async {
     final c = widget.controller;
     final several = _several;
     final v = c.value;
     if (several && (_answering(rec.id) || (rec.id == v.sessionId && v.isRunning))) {
       // Said first: deleting it stops the answer.
-      if (_asking || !await _sureToStop(context) || !mounted) return;
+      if (_asking || !await _sureToStop(context, rec) || !mounted) return;
     }
     _binding?.intend(ChatChangeCause.delete, rec.id);
     // (One being read is not shown after.)
@@ -1608,10 +1710,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
   }
 
-  Future<bool> _sureToStop(BuildContext context) async {
+  Future<bool> _sureToStop(BuildContext context, ChatRecord rec) async {
     final l = AgentLabels.of(context);
     _asking = true;
     try {
+      if (widget.confirmDeleteAnswering case final ask?) return await ask(rec);
       return await showDeviceModelDialog(
             context,
             maxWidth: 360,
@@ -1625,6 +1728,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             ),
           ) ??
           false;
+    } catch (e, st) {
+      _reportHistoryError(e, st, 'asking before a chat is deleted');
+      return false;
     } finally {
       _asking = false;
     }
@@ -1780,6 +1886,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       // for chats that answer on their own.
                       disabled: s.isRunning && !_several,
                       marks: _several ? s.chats : null,
+                      showChatActivity: widget.showChatActivity,
                       headerEnd: narrow
                           ? close(() => setState(() => _historyChoice = false))
                           : null,
@@ -1972,10 +2079,35 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       approvals,
       folds: s.pendingApprovals.any((a) => a.change != null || a.site != null),
     );
-    final waiting =
+    var waiting =
         (consent != null || questions != null || elicitations != null || appRequests != null)
         ? [?consent, ?questions, ?elicitations, ?appRequests]
         : const <Widget>[];
+    // With several chats at once, the cards say which chat asks.
+    if (several && widget.showCardChat && waiting.isNotEmpty) {
+      final title = _titleOf(s.sessionId);
+      waiting = [
+        _CardsOfChat(
+          name: title.isNotEmpty
+              ? title
+              : chatTitle(objs(s.json, 'messages'), fallback: l.t('newChat')),
+          listenable: elicitations == null ? null : mcp,
+          asked: () =>
+              consent != null ||
+              questions != null ||
+              appRequests != null ||
+              (elicitations != null && mcp!.pendingElicitations.any((e) => c.asksShownChat(e.id))),
+          cards: waiting,
+        ),
+      ];
+    }
+    final answering = !several
+        ? const <AnsweringChat>[]
+        : [
+            for (final MapEntry(key: id, value: mark) in s.chats.entries)
+              if (mark == ChatActivity.working || mark == ChatActivity.waiting)
+                AnsweringChat(id: id, title: _titleOf(id)),
+          ];
     final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
       running: s.isRunning,
@@ -1986,8 +2118,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       onSend: (text, attachments) async {
         // Whether this message shares the page context: the chip's switch as it is NOW.
         final share = _sharing.value;
-        // Over a limit of chats answering at once: said, and the box keeps the message.
-        if (_refusal(l) case final why?) return why;
         final chat = c.value.sessionId;
         // The host's gate first: refused, the box keeps the message (no notice: the host said why).
         final gate = widget.beforeSend;
@@ -2009,7 +2139,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         if (!mounted) return null;
         // Another chat is on screen by now: the message stays in its own box, not sent here.
         if (several && c.value.sessionId != chat) return '';
-        if (_refusal(l) case final why?) return why;
+        // A limit reached meanwhile: the box keeps the message and says why.
+        if (several && c.runRefusal() != null) return '';
         unawaited(
           c.run(
             message.goal,
@@ -2076,10 +2207,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       refusalOf: !several
           ? null
           : (command) => command == null || command.startsRun
-                ? _refusal(l)
+                ? c.runRefusal()
                 : command.name == 'compact'
-                ? _refusal(l, RefusedWork.compact)
+                ? c.runRefusal(RefusedWork.compact)
                 : null,
+      answering: answering,
+      onOpenChat: several && widget.history != null ? _openChat : null,
+      onStopAll: several ? c.stopAll : null,
+      showStopAll: widget.showStopAll,
+      showRunRefusal: widget.showRunRefusal,
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
@@ -2364,23 +2500,63 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     required bool low,
   }) {
     final status = s.isRunning ? 'running' : s.status;
+    // The chats that are not shown and wait for the person, for the list's button and what a
+    // screen reader is told.
+    final activity = history && _several && widget.showChatActivity;
+    final elsewhere = [
+      if (activity)
+        for (final MapEntry(key: id, value: mark) in s.chats.entries)
+          if (mark == ChatActivity.waiting) _titleOf(id),
+    ];
+    // (With the list open its rows say it.)
+    final waitsBehind = elsewhere.isNotEmpty && !historyOpen;
+    Widget toggle() {
+      final button = ChatIconButton(
+        key: const ValueKey('history-toggle'),
+        icon: AwrIcons.history,
+        on: historyOpen,
+        radius: widget.headerStyle?.buttonRadius,
+        toggled: historyOpen,
+        tooltip: waitsBehind ? '${l.t('showHistory')}, ${l.t('appWaiting')}' : l.t('showHistory'),
+        onPressed: () => setState(() {
+          _historyChoice = !historyOpen;
+          if (historyOpen) return;
+          _filesOnTop = false;
+          if (narrow) _filesOpen = false;
+        }),
+      );
+      if (!activity) return button;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          button,
+          PositionedDirectional(
+            top: -3,
+            end: -3,
+            child: IgnorePointer(child: _WaitsBehindMark(waitsBehind)),
+          ),
+          if (elsewhere.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Semantics(
+                  key: const ValueKey('waiting-elsewhere'),
+                  container: true,
+                  liveRegion: true,
+                  label: [
+                    for (final title in elsewhere)
+                      title.isEmpty ? l.t('appWaiting') : '$title: ${l.t('appWaiting')}',
+                  ].join('. '),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
     // `.awr-chat__header`: 8 px between its parts, 8 12 around them, at least 44 px, a line under.
     final parts = <Widget>[
-      if (history)
-        ChatIconButton(
-          key: const ValueKey('history-toggle'),
-          icon: AwrIcons.history,
-          on: historyOpen,
-          radius: widget.headerStyle?.buttonRadius,
-          toggled: historyOpen,
-          tooltip: l.t('showHistory'),
-          onPressed: () => setState(() {
-            _historyChoice = !historyOpen;
-            if (historyOpen) return;
-            _filesOnTop = false;
-            if (narrow) _filesOpen = false;
-          }),
-        ),
+      if (history) toggle(),
       // A host's brand: cut (its own ellipsis) when a phone has no room for every part.
       if (widget.headerStart case final start?) HeaderPart(fit: HeaderFit.shrink, child: start),
       // `.awr-chat__header .awr-chat__title`: `flex: 1 1 auto; min-width: 0`, cut first.
