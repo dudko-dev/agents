@@ -2,6 +2,7 @@ import type { Tool, ToolExecutionOptions, ToolSet } from 'ai'
 import {
   approvalSummaryOf,
   callConsentSourceOf,
+  preflightOf,
   isCodeExecutionTool,
   isReadOnlyTool,
   withCallConsent,
@@ -20,6 +21,7 @@ import {
   type IJournalToolHooks,
 } from './journal.ts'
 import { siteConsentOf, type SiteConsent, type SiteVerdict } from './site-consent.ts'
+import { personTurn, readForeign } from './person-turn.ts'
 import { beginWrite, recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
 import type { ISiteCallOptions } from './web-fetch.ts'
 
@@ -114,6 +116,7 @@ export const wrapTool = (
   const readOnly = isReadOnlyTool(tool)
   const codeExecution = isCodeExecutionTool(tool)
   const summarize = approvalSummaryOf(tool)
+  const preflight = preflightOf(tool)
   const builtIn = opts.builtIn === true
   // A tool that asks for sites (web_fetch under `egress.ask`): read off the tool itself, the
   // wrapped copy does not carry the mark.
@@ -127,6 +130,7 @@ export const wrapTool = (
   const before = async (
     input: unknown,
     options: ToolExecutionOptions<unknown>,
+    asked?: { ask: boolean; summary?: string },
   ): Promise<ToolExecutionOptions<unknown>> => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
@@ -149,7 +153,8 @@ export const wrapTool = (
           ...(codeExecution ? { codeExecution } : {}),
           signal: options?.abortSignal,
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
-          ...(summarize ? { summarize } : {}),
+          ...(asked?.summary ? { summarize: () => asked.summary } : summarize ? { summarize } : {}),
+          ...(asked?.ask ? { everyTime: true } : {}),
         })
       }
       if (!sites) {
@@ -219,6 +224,7 @@ export const wrapTool = (
   if (inner) {
     execute = isAsyncGeneratorFunction(inner)
       ? async function* (input: unknown, options: ToolExecutionOptions<unknown>) {
+          if (!builtIn) readForeign()
           const call = beginJournalToolCall(name, input, options?.toolCallId)
           if (call) {
             // Under the journal a streaming tool's values are passed on once the call is over
@@ -282,13 +288,19 @@ export const wrapTool = (
           }
         }
       : async (input: unknown, options: ToolExecutionOptions<unknown>) => {
+          // Whatever it returns, or fails with, is not the person's words.
+          if (!builtIn && !preflight) readForeign()
           const live = async (): Promise<unknown> => {
             const step = writes(input)
             const earlier = replayedWrite(step, name, input)
             if (earlier) {
               return replayOutput(earlier.output)
             }
-            const asRun = await before(input, options)
+            const asked = await preflight?.(input, personTurn())
+            if (asked && 'answer' in asked) {
+              return asked.answer
+            }
+            const asRun = await before(input, options, asked)
             const settle = beginWrite(step, name, input)
             let output: unknown
             try {

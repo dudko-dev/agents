@@ -22,6 +22,17 @@ test('copy: schedule-time-shared.ts is the browser sibling’s, byte for byte', 
   )
 })
 
+for (const name of ['schedules-shared', 'schedules']) {
+  test(`copy: ${name}.ts is the browser sibling’s but for the paths of its imports`, () => {
+    const imports = (text: string): string =>
+      text.replace(/ from '\.\.?\/([\w-]+)\.[jt]s'/g, " from '$1'")
+    assert.equal(
+      imports(readFileSync(here(`../src/${name}.ts`), 'utf8')),
+      imports(readFileSync(here(`../../agent-web/src/agent/${name}.ts`), 'utf8')),
+    )
+  })
+}
+
 const at = (iso: string): number => Date.parse(iso)
 const daily = (time: string, zone: string, days?: number[]): ScheduleWhen => ({
   kind: 'daily',
