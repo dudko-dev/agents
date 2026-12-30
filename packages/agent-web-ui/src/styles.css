@@ -5597,6 +5597,904 @@ button.awr-frame__state:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* ── A conversation by voice (`<AgentChat voice>`) ────────────────────────── */
+/* Its parts stand in the chat's own places: the header's button and indicator, a bar above or
+   instead of the message box, a screen instead of the transcript on a narrow or low chat, and a
+   dialog before a start. Sizes of text are in em (they grow with the chat's text), of circles
+   and targets in px. */
+.awr-voiceslot {
+  display: contents;
+}
+.awr-voicesr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.awr-voicereserve {
+  display: grid;
+  min-width: 0;
+}
+.awr-voicereserve > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.awr-voicereserve > [data-word] {
+  visibility: hidden;
+}
+.awr-voicereserve > [data-word]::before {
+  content: attr(data-word);
+}
+
+/* The header: the way in, then the indicator and "Autopilot". */
+.awr-voicehead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.93em;
+}
+.awr-iconbtn.awr-voiceentry,
+.awr-iconbtn.awr-voiceentry:hover:not(:disabled) {
+  color: var(--awr-accent);
+}
+.awr-voicechip,
+.awr-voiceauto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+button.awr-voicechip,
+button.awr-voiceauto {
+  cursor: pointer;
+}
+.awr-voicechip {
+  border-radius: 999px;
+  color: var(--awr-accent);
+}
+.awr-voicechip__face {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  box-sizing: border-box;
+  min-height: 2.3em;
+  padding: 0 0.95em;
+  border: 1px solid var(--awr-accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--awr-accent) 12%, transparent);
+}
+.awr-voicechip__dot {
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* A place of its own: the header does not move as the time grows. */
+.awr-voicechip__time {
+  display: inline-block;
+  min-width: 4.5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.awr-voiceauto {
+  gap: 0.35em;
+  border-radius: var(--awr-radius-control);
+  color: var(--awr-warn);
+}
+.awr-voicechip:focus-visible,
+.awr-voiceauto:focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: 1px;
+}
+/* Narrow or low: the shield, the dot and the time in one pill. */
+.awr-voicehead.is-compact:has(.awr-voicechip) {
+  gap: 0;
+  box-sizing: border-box;
+  min-height: 2.3em;
+  border: 1px solid var(--awr-accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--awr-accent) 12%, transparent);
+}
+.awr-voicehead.is-compact .awr-voicechip__face {
+  min-height: 0;
+  padding: 0 0.7em;
+  border: 0;
+  background: none;
+}
+.awr-voicehead.is-compact .awr-voiceauto {
+  padding-inline: 0.7em 0;
+}
+@media (pointer: coarse) {
+  .awr-voicechip,
+  button.awr-voiceauto,
+  .awr-iconbtn.awr-voiceentry {
+    min-width: 44px;
+    min-height: 44px;
+    /* The target is 44 px; the header stays as high as it was. */
+    margin-block: -7px;
+  }
+}
+/* While a conversation is on, its indicator says what the status would. */
+.awr-chat__header:has(.awr-voicechip) .awr-status,
+:is(.awr-chat--narrow, .awr-chat--short) .awr-chat__header:has(.awr-voicechip) .awr-chat__usage {
+  display: none;
+}
+/* A header of the host's own, or none: a row for the voice parts. */
+.awr-chat__main > .awr-voicehead {
+  justify-content: flex-end;
+  padding: 6px 12px;
+}
+/* A side panel or a sheet lies over the header: the indicator moves over it. */
+.awr-voicefloat {
+  position: absolute;
+  z-index: 6;
+  inset-block-end: 10px;
+  inset-inline-end: 10px;
+  display: none;
+  border-radius: 999px;
+  background: var(--awr-bg);
+  font-size: 0.93em;
+  pointer-events: none;
+}
+.awr-chat:has(> :is(.awr-chat__scrim, .awr-sheet__scrim)) > .awr-voicefloat {
+  display: flex;
+}
+
+/* The colour of what is going on. */
+:is(.awr-voiceorb, .awr-voicewave).is-listening {
+  color: var(--awr-accent);
+}
+:is(.awr-voiceorb, .awr-voicewave).is-thinking {
+  color: var(--awr-warn);
+}
+:is(.awr-voiceorb, .awr-voicewave).is-speaking {
+  color: var(--awr-ok);
+}
+.awr-voiceorb.is-idle,
+.awr-voicewave.is-flat {
+  color: var(--awr-muted);
+}
+.awr-voiceorb.is-error {
+  color: var(--awr-danger);
+}
+
+/* The circle. */
+.awr-voiceorb {
+  --awr-voice-level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--awr-voice-orb, 168px);
+  height: var(--awr-voice-orb, 168px);
+}
+.awr-voiceorb__ring,
+.awr-voiceorb__halo {
+  position: absolute;
+  inset: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.awr-voiceorb.is-thinking .awr-voiceorb__ring {
+  border-style: dashed;
+}
+/* What moves is selected lightly (`:where`): the rules for less motion, at the end, win. */
+:where(.awr-voiceorb.is-thinking) .awr-voiceorb__ring {
+  animation: awr-voice-turn 14s linear infinite;
+}
+.awr-voiceorb__halo {
+  inset: -10%;
+  border-width: 1px;
+  opacity: 0.3;
+  transform: scale(calc(1 + var(--awr-voice-level) * 0.07));
+  transition: transform var(--awr-motion-duration-fast) var(--awr-motion-ease-out);
+}
+.awr-voiceorb__core {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, currentColor 50%, transparent),
+    color-mix(in srgb, currentColor 12%, transparent)
+  );
+}
+.awr-voiceorb__core i {
+  width: calc(var(--awr-voice-orb, 168px) * 5 / 168);
+  height: calc(var(--awr-voice-orb, 168px) * var(--awr-voice-bar) / 168);
+  border-radius: 999px;
+  background: currentColor;
+}
+:where(.awr-voiceorb.is-listening) .awr-voiceorb__core i {
+  transform: scaleY(calc(0.7 + var(--awr-voice-level) * 0.6));
+  transition: transform var(--awr-motion-duration-fast) var(--awr-motion-ease-out);
+}
+:where(.awr-voiceorb.is-speaking) .awr-voiceorb__core i {
+  animation: awr-voice-talk 640ms ease-in-out calc(var(--awr-voice-i) * -170ms) infinite alternate;
+}
+:where(.awr-voiceorb.is-thinking) .awr-voiceorb__core i {
+  animation: awr-voice-blink 700ms ease-in-out calc(var(--awr-voice-i) * -230ms) infinite alternate;
+}
+.awr-voiceorb__core svg {
+  width: 40%;
+  height: 40%;
+}
+@keyframes awr-voice-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes awr-voice-talk {
+  from {
+    transform: scaleY(0.55);
+  }
+  to {
+    transform: scaleY(1.12);
+  }
+}
+@keyframes awr-voice-blink {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* The screen: instead of the transcript and the message box, which stay as they are, unseen. */
+.awr-chat__main:has(> .awr-voiceslot > .awr-voicescreen) {
+  position: relative;
+}
+.awr-chat__main:has(> .awr-voiceslot > .awr-voicescreen) > :is(.awr-chat__body, .awr-chat__footer) {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.awr-chat__main:has(> .awr-voiceslot > .awr-voicescreen) > .awr-chat__body {
+  top: 0;
+}
+.awr-voicescreen {
+  --awr-voice-copy: 10.5em;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  container: awr-voicescreen / size;
+  animation: awr-fade-in var(--awr-motion-duration-base) var(--awr-motion-ease-out);
+}
+.awr-voicescreen:focus,
+.awr-voicebar:focus {
+  outline: none;
+}
+.awr-voicescreen:focus-visible,
+.awr-voicebar:focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: -2px;
+}
+.awr-voicescreen__in {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 14px 16px 0;
+}
+.awr-voicescreen__stage {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  /* The smallest circle and its words: under it the screen scrolls. */
+  min-height: calc(134px + var(--awr-voice-copy));
+  container-type: size;
+}
+/* As large as what the words leave, the same whatever is going on. */
+.awr-voicescreen__orb {
+  --awr-voice-orb: clamp(96px, (100cqh - 18px - var(--awr-voice-copy)) / 1.2, 168px);
+  flex: none;
+  margin: calc(var(--awr-voice-orb) * 0.1);
+  margin-block-end: 0;
+}
+.awr-voicescreen__copy {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9em;
+  width: 100%;
+  height: var(--awr-voice-copy);
+  text-align: center;
+}
+.awr-voicescreen__state {
+  flex: none;
+  max-width: 100%;
+  font-size: 1.43em;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.awr-voicescreen__caption {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: min(30ch, 100%);
+  overflow: hidden auto;
+  font-size: 1.21em;
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.awr-voicescreen__interim {
+  color: var(--awr-muted);
+}
+.awr-voicescreen__hint {
+  flex: none;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.awr-voicescreen.has-card .awr-voicescreen__stage {
+  min-height: calc(96px + 3em);
+  gap: 12px;
+}
+.awr-voicescreen.has-card .awr-voicescreen__orb {
+  --awr-voice-orb: clamp(64px, (100cqh - 12px - 2em) / 1.2, 112px);
+}
+.awr-voicescreen.has-card .awr-voicescreen__copy {
+  height: auto;
+}
+.awr-voicescreen.has-card :is(.awr-voicescreen__caption, .awr-voicescreen__hint) {
+  display: none;
+}
+/* Always in reach, over what scrolls under them. */
+.awr-voicescreen__controls {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px 20px;
+  padding-block: 4px 16px;
+  background: var(--awr-bg);
+}
+.awr-voicescreen__controls .awr-btn {
+  min-height: 44px;
+  padding-inline: 18px;
+  font-size: 1em;
+}
+.awr-voicectl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 64px;
+  max-width: 10em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--awr-radius-control);
+  background: transparent;
+  color: var(--awr-muted);
+  font: inherit;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+button.awr-voicectl,
+button.awr-voicebar__mic {
+  cursor: pointer;
+}
+.awr-voicectl__word {
+  font-size: 0.86em;
+}
+.awr-voicectl__circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--awr-border);
+  border-radius: 50%;
+  background: var(--awr-subtle);
+  color: var(--awr-fg);
+}
+.is-on > .awr-voicectl__circle {
+  border-color: var(--awr-accent);
+  background: color-mix(in srgb, var(--awr-accent) 14%, transparent);
+  color: var(--awr-accent);
+}
+.is-busy > .awr-voicectl__circle {
+  opacity: 0.6;
+}
+.awr-voicectl--end .awr-voicectl__circle {
+  border-color: var(--awr-danger);
+  background: var(--awr-danger);
+  color: var(--awr-danger-fg);
+}
+.awr-voicectl:focus-visible,
+.awr-voicebar__mic:focus-visible {
+  outline: none;
+}
+:is(.awr-voicectl, .awr-voicebar__mic):focus-visible > .awr-voicectl__circle,
+.awr-voicebar__action:focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: 2px;
+}
+
+/* A phone on its side: the circle, the words and the buttons in one row. */
+@container awr-voicescreen (min-width: 560px) and (max-height: 430px) {
+  .awr-voicescreen__in {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 4cqw, 36px);
+    padding-block: 8px;
+  }
+  .awr-voicescreen__stage {
+    flex: 0 1 auto;
+    flex-direction: row;
+    gap: clamp(12px, 4cqw, 36px);
+    min-width: 0;
+    min-height: 0;
+    container-type: normal;
+  }
+  .awr-voicescreen__orb {
+    --awr-voice-orb: clamp(80px, 38cqh, 120px);
+    margin-block: calc(var(--awr-voice-orb) * 0.1);
+  }
+  .awr-voicescreen__copy {
+    flex: 0 1 15em;
+    align-items: flex-start;
+    justify-content: center;
+    min-width: 0;
+    width: 15em;
+    height: min(var(--awr-voice-copy), 100cqh - 16px);
+    gap: 0.5em;
+    text-align: start;
+  }
+  .awr-voicescreen__hint {
+    display: none;
+  }
+  .awr-voicescreen__controls {
+    position: static;
+    flex-wrap: nowrap;
+    gap: clamp(8px, 2cqw, 20px);
+    padding: 0;
+  }
+  /* A request: the circle and the state, the card, the buttons one under another. */
+  .awr-voicescreen.has-card .awr-voicescreen__stage {
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 12em;
+  }
+  .awr-voicescreen.has-card .awr-voicescreen__orb {
+    --awr-voice-orb: 64px;
+  }
+  .awr-voicescreen.has-card .awr-voicescreen__copy {
+    flex: none;
+    align-items: center;
+    width: auto;
+    height: auto;
+    text-align: center;
+  }
+  .awr-voicescreen.has-card .awr-voiceask {
+    flex: 0 1 26em;
+    align-self: center;
+    max-height: calc(100cqh - 16px);
+    overflow: hidden auto;
+  }
+  .awr-voicescreen.has-card .awr-voicescreen__controls {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .awr-voicescreen.has-card .awr-voicectl {
+    gap: 2px;
+  }
+  .awr-voicescreen.has-card .awr-voicectl__circle {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* The bar. */
+.awr-voicedock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-voicedock.is-alone ~ :not(.awr-chat__error) {
+  display: none;
+}
+.awr-voicebar {
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--awr-border);
+  border-radius: 16px;
+  background: var(--awr-composer-bg);
+  container: awr-voicebar / inline-size;
+  animation: awr-rise-in var(--awr-motion-duration-base) var(--awr-motion-ease-out);
+}
+.awr-voicebar__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.awr-voicebar__mic {
+  flex: none;
+  min-width: 0;
+}
+.awr-voicebar__mic .awr-voicectl__circle {
+  width: 44px;
+  height: 44px;
+}
+.awr-voicebar__copy {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-voicebar__state {
+  font-weight: 600;
+}
+.awr-voicebar__hint {
+  color: var(--awr-muted);
+  font-size: 0.86em;
+}
+.awr-voicebar__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.awr-voicebar__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--awr-border);
+  border-radius: 10px;
+  background: var(--awr-subtle);
+  color: var(--awr-fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.awr-voicebar__action svg {
+  display: none;
+}
+.awr-voicebar__end {
+  border-color: var(--awr-danger);
+  background: transparent;
+  color: var(--awr-danger);
+}
+.awr-voicebar__retry {
+  border-color: var(--awr-accent);
+  background: var(--awr-accent);
+  color: var(--awr-accent-fg);
+}
+@media (pointer: coarse) {
+  .awr-voicebar__action {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* A narrow bar: round buttons with their signs. */
+@container awr-voicebar (max-width: 37em) {
+  :is(.awr-voicebar__text, .awr-voicebar__voice, .awr-voicebar__end) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  :is(.awr-voicebar__text, .awr-voicebar__voice, .awr-voicebar__end) svg {
+    display: block;
+  }
+  :is(.awr-voicebar__text, .awr-voicebar__voice, .awr-voicebar__end) .awr-voicebar__word {
+    display: none;
+  }
+  .awr-voicebar__end {
+    background: var(--awr-danger);
+    color: var(--awr-danger-fg);
+  }
+}
+.awr-voicewave {
+  --awr-voice-level: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+}
+/* No room for a wave: the state and the buttons stay. */
+@container awr-voicebar (max-width: 22em) {
+  .awr-voicewave {
+    visibility: hidden;
+  }
+}
+.awr-voicewave__bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+  transform: scaleY(calc(0.45 + var(--awr-voice-level) * 0.55));
+  transition: transform var(--awr-motion-duration-fast) var(--awr-motion-ease-out);
+}
+.awr-voicewave__bars i {
+  flex: none;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+:where(.awr-voicewave.is-speaking) .awr-voicewave__bars {
+  animation: awr-voice-talk 520ms ease-in-out infinite alternate;
+}
+:where(.awr-voicewave.is-thinking) .awr-voicewave__bars {
+  animation: awr-voice-blink 700ms ease-in-out infinite alternate;
+  transform: scaleY(0.3);
+}
+:where(.awr-voicewave.is-flat) .awr-voicewave__bars {
+  transform: scaleY(0.15);
+}
+.awr-chat--short .awr-voicebar {
+  padding-block: 3px;
+}
+
+/* A request for approval. */
+.awr-voiceask {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.75em;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1em;
+  border: 1px solid color-mix(in srgb, var(--awr-accent) 50%, var(--awr-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--awr-accent) 8%, var(--awr-bg));
+  text-align: start;
+  animation: awr-rise-in var(--awr-motion-duration-base) var(--awr-motion-ease-out);
+}
+.awr-voiceask__title {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: 1.07em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-voiceask__title svg {
+  flex: none;
+  color: var(--awr-accent);
+}
+.awr-voiceask__detail,
+.awr-voiceask__question {
+  flex: none;
+  max-height: 8em;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.awr-voiceask__detail {
+  display: block;
+  padding: 0.65em 0.8em;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: var(--awr-bg);
+  font-family: var(--awr-mono);
+  font-size: 0.93em;
+  white-space: pre-wrap;
+}
+.awr-voiceask__say {
+  margin: 0;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  overflow-wrap: anywhere;
+}
+.awr-voiceask__say b {
+  color: var(--awr-fg);
+}
+.awr-voiceask__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65em;
+}
+.awr-voiceask__actions .awr-btn {
+  min-height: 36px;
+  padding-inline: 14px;
+  font-size: 1em;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .awr-voiceask__actions .awr-btn {
+    min-height: 44px;
+  }
+}
+
+/* Before a conversation. */
+.awr-voicedialog {
+  box-sizing: border-box;
+  width: min(37em, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--awr-border);
+  border-radius: 18px;
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  line-height: 1.45;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.awr-voicedialog[open] {
+  animation: awr-pop-in var(--awr-motion-duration-base) var(--awr-motion-ease-out);
+}
+.awr-voicedialog::backdrop {
+  background: var(--awr-scrim, rgb(0 0 0 / 0.55));
+}
+.awr-voicedialog__in {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  padding: clamp(14px, 5vw, 22px);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.awr-voicedialog__title {
+  margin: 0;
+  font-size: 1.36em;
+  line-height: 1.3;
+}
+.awr-voicedialog__lead,
+.awr-voicedialog__notes,
+.awr-voicedialog__warn p {
+  margin: 0;
+}
+.awr-voicedialog__notes,
+.awr-voicedialog__warn p {
+  color: var(--awr-muted);
+  font-size: 0.93em;
+}
+.awr-voicedialog__ways {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65em;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.awr-voiceway {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15em 0.8em;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.85em 0.95em;
+  border: 1px solid var(--awr-border);
+  border-radius: 12px;
+}
+.awr-voiceway.is-choice {
+  grid-template-columns: auto minmax(0, 1fr);
+  cursor: pointer;
+}
+.awr-voiceway.is-on {
+  border-color: var(--awr-accent);
+  background: color-mix(in srgb, var(--awr-accent) 9%, transparent);
+}
+.awr-voiceway input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--awr-accent);
+}
+.awr-voiceway:has(input:focus-visible) {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: 1px;
+}
+.awr-voiceway__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75em;
+}
+.awr-voiceway__title {
+  font-weight: 600;
+}
+.awr-voiceway__price {
+  font-variant-numeric: tabular-nums;
+}
+.awr-voiceway__note {
+  color: var(--awr-muted);
+  font-size: 0.93em;
+}
+.awr-voiceway.is-choice .awr-voiceway__note {
+  grid-column: 2;
+}
+.awr-voicedialog__warn {
+  padding: 0.8em 0.95em;
+  border: 1px solid color-mix(in srgb, var(--awr-warn) 55%, transparent);
+  border-radius: 12px;
+}
+.awr-voicedialog__warn strong {
+  display: block;
+  color: var(--awr-warn);
+}
+.awr-voicedialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65em;
+}
+.awr-voicedialog__actions .awr-btn {
+  min-height: 40px;
+  max-width: 100%;
+  padding-inline: 1.15em;
+  font-size: 1em;
+}
+.awr-voicedialog__actions .awr-btn--primary {
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  .awr-voicedialog__actions .awr-btn {
+    min-height: 44px;
+  }
+}
+
+/* No movement: the levels show as light and dark, nothing turns, grows or slides. */
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  :is(.awr-voiceorb, .awr-voicewave)
+  :is(span, i) {
+  animation: none;
+  transform: none;
+  transition: none;
+}
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  :is(.awr-voiceorb__core, .awr-voicewave__bars) {
+  opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
+}
+:where(.awr-chat, .awr-theme)[data-awr-motion='none']
+  :is(.awr-voicescreen, .awr-voicebar, .awr-voiceask, .awr-voicedialog) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.awr-voiceorb, .awr-voicewave) :is(span, i) {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+  :is(.awr-voiceorb__core, .awr-voicewave__bars) {
+    opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
+  }
+}
+
 /* ── Motion ───────────────────────────────────────────────────────────────── */
 /* Every part that comes, goes, opens or closes moves softly - by default, and only with
  * `transform` and `opacity` (and a disclosure's height, by the browser: no script measures).
