@@ -60,6 +60,7 @@ import '../tools/wrap.dart';
 import '../util.dart';
 import '../wait_clock.dart';
 import 'control.dart';
+import 'decide.dart';
 import 'executor.dart';
 import 'internal.dart';
 import 'orchestrator.dart';
@@ -876,6 +877,44 @@ class Agent implements HelperAgent, TaskAgent {
       usage: usage,
       events: events,
     );
+  }
+
+  /// A closed question about a text, outside any run, for a host's own judgement:
+  /// `config.decisionModel` first, else the light tier's model (`executorTiers`), else the
+  /// planner's; no tools, no memory, nothing of the agent's context. Its tokens count in [usage] /
+  /// [sessionUsage] - of [sessionId], by default `config.sessionId` - and reach [onEvent] as
+  /// `usage` events of phase `'app'`. [timeoutMs] is for the whole of it (default `chatTimeoutMs`;
+  /// 0 = no limit). Answers the id of the chosen option, or null: an answer that is none, a
+  /// failure, a stop or the time up. It never throws.
+  Future<String?> decide(
+    ClosedQuestion question, {
+    AbortSignal? signal,
+    int? timeoutMs,
+    String? sessionId,
+    void Function(AgentEvent event)? onEvent,
+  }) async {
+    final sid = sessionId ?? _cfg.sessionId;
+    final bounded = timeoutSignal(signal, timeoutMs ?? _cfg.chatTimeoutMs);
+    try {
+      return await decideClosed(
+        model: tiers?.byTier[ModelTier.light]?.model ?? plannerModel,
+        decisionModel: decisionModel,
+        decision: config.decision,
+        temperature: _cfg.temperature,
+        question: question,
+        spend: (usage) {
+          _charge(sid, usage);
+          try {
+            onEvent?.call(UsageEvent('app', usage));
+          } catch (_) {
+            // A bad handler must not lose the answer.
+          }
+        },
+        signal: bounded,
+      );
+    } finally {
+      if (!identical(bounded, signal)) bounded?.dispose();
+    }
   }
 
   void _charge(String sessionId, Usage u) {

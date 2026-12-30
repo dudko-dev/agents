@@ -14,7 +14,8 @@ typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
 enum Phase { plan, execute, replan, synthesize }
 
 /// What a `usage` event is charged to (`UsagePhase`): the stages plus compaction, subagents,
-/// the decision model, media, search and an app's completion.
+/// the decision model, media, search, and `'app'`: a call outside any run - an MCP App's completion
+/// (`sampleForApp`), `decide`.
 typedef UsagePhase = String;
 
 /// An event of a run. `seq` / `attempt` order a run's events (set by the runner when it emits:

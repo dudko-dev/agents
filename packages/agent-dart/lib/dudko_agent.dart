@@ -17,6 +17,7 @@ export 'src/agent/orchestrator.dart'
         visitAsStep,
         singleTerminal,
         isTierWorker;
+export 'src/agent/decide.dart' show ClosedQuestion;
 export 'src/agent/orchestrator_shared.dart';
 export 'src/agent/runner.dart';
 export 'src/app_sampling.dart';
