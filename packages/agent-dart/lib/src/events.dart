@@ -13,7 +13,8 @@ typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
 enum Phase { plan, execute, replan, synthesize }
 
 /// What a `usage` event is charged to (`UsagePhase`): the stages plus compaction, subagents,
-/// the decision model, media, search and an app's completion.
+/// the decision model, media, search, and `'app'`: a call outside any run - an MCP App's completion
+/// (`sampleForApp`), `decide`.
 typedef UsagePhase = String;
 
 /// An event of a run. `seq` / `attempt` order a run's events (set by the runner when it emits:
@@ -530,7 +531,8 @@ class MessageDeliveredEvent extends AgentEvent {
   final String id;
   final String text;
 
-  /// 'round' | 'step' | 'final'
+  /// 'round' | 'step' | 'final'. In a graph 'step' is the end of a wave, once the graph editor's
+  /// decision about the message is on record.
   final String at;
 
   /// 'another-tab': another instance of the app sent it (the session relay), not this host.

@@ -14,8 +14,9 @@
 // gstatic.com - the page loads nothing from another host. --enforce-lockfile: the packages are
 // the ones pubspec.lock names.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { flutterEnv, resolveFlutter } from './flutter-sdk.mjs'
 
@@ -24,6 +25,35 @@ const app = resolve(here, '../../app-flutter')
 /** Where the app answers on the site, and where its build is written (apps/app-flutter/build/site). */
 export const BASE = '/app-flutter/'
 export const OUT = resolve(app, 'build/site')
+
+/**
+ * Names the build in its own page (`<meta name="app-build">`): a window left open compares it with
+ * the server's (apps/app-flutter/lib/update/web_update.dart). Made of every file's name and bytes,
+ * so it changes with the build and not with a deployment that built the same.
+ */
+export const stampBuild = (dir) => {
+  const hash = createHash('sha256')
+  const add = (at) => {
+    const entries = readdirSync(join(dir, at), { withFileTypes: true })
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      // The tool's own notes (`.last_build_id`) are no part of the app.
+      if (entry.name.startsWith('.')) continue
+      const name = at ? `${at}/${entry.name}` : entry.name
+      if (entry.isDirectory()) add(name)
+      else hash.update(`${name}\0`).update(readFileSync(join(dir, name)))
+    }
+  }
+  add('')
+  const build = hash.digest('hex').slice(0, 16)
+  const page = join(dir, 'index.html')
+  const html = readFileSync(page, 'utf8')
+  if (!html.includes('</head>')) throw new Error(`${page} has no </head> to name the build in`)
+  writeFileSync(
+    page,
+    html.replace('</head>', `  <meta name="app-build" content="${build}">\n</head>`),
+  )
+  return build
+}
 
 const log = (line) => console.log(`[flutter-app] ${line}`)
 const seconds = (since) => `${((Date.now() - since) / 1000).toFixed(0)} s`
@@ -147,6 +177,7 @@ const main = async () => {
   if (!readFileSync(resolve(OUT, 'index.html'), 'utf8').includes(`<base href="${BASE}">`)) {
     throw new Error(`the built index.html does not carry <base href="${BASE}">`)
   }
+  log(`build ${stampBuild(OUT)}`)
   log(`built ${OUT} in ${seconds(started)}`)
 }
 

@@ -4,9 +4,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dudko_agent/dudko_agent.dart' show DecisionOption;
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show ClosedQuestion, LocalAgentController;
+import 'package:dudko_agent/dudko_agent.dart' show ClosedQuestion, DecisionOption;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show LocalAgentController;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -396,7 +395,7 @@ void main() {
     final c = await TestChat.open();
     final chat = LocalAgentController(c.chat.config);
     addTearDown(chat.dispose);
-    const question = (
+    const question = ClosedQuestion(
       question: 'q',
       options: [
         DecisionOption(id: 'a'),
@@ -406,5 +405,24 @@ void main() {
     );
     expect(await chat.decide(question), isNull);
     expect(c.model.calls, isEmpty);
+  });
+
+  test('the agent itself is asked: its quick model starts the run, or does not', () async {
+    var verdict = 'addressed';
+    final c = await TestChat.open(
+      answer: (goal) => goal.contains('The new words (JSON)') ? verdict : 'Done.',
+    );
+    c.chat.judge = null;
+    final h = Chained(c.chat);
+    await h.voice.start();
+    await h.say('tell me something');
+    await until(() => c.said.length == 2, 'the answer');
+    expect(c.said, ['user: tell me something', 'assistant: Done.']);
+    await _rest(h, c);
+    verdict = 'not';
+    await h.say('the news at nine');
+    await until(() => h.voice.value.overheard != null, 'the verdict');
+    expect(h.voice.value.overheard?.text, 'the news at nine');
+    expect(c.said, hasLength(2));
   });
 }

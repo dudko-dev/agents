@@ -182,8 +182,10 @@ class FakePlayer extends PositionedAudioPlayer {
   void pause() {}
   @override
   Future<void> resume() async {}
+  var stops = 0;
   @override
   Future<void> stop() {
+    stops++;
     playing = false;
     if (_sound.now == this) _sound.now = null;
     if (_sound.refuse case final error?) throw error;

@@ -14,11 +14,27 @@
   and start no new work; the graph editor is told which nodes read it and which tools that change
   something they called since. That is an instruction, not a guarantee: a small model may still act
   on the message in several nodes.
+- **A message sent to a graph's run is no longer lost with the graph editor's call**, as in the
+  browser core. In the Orchestrator mode `message.delivered` came before the editor was asked: a stop
+  during its call, a stop while its edit waited for approval, or a failed call lost the message, and a
+  resume did not ask again. It is now delivered once the editor's decision about it is on record and
+  the checkpoint is written; until then it is pending, and comes back in `RunResult.undelivered` (a
+  task's too) when the run is stopped. An editor whose call failed is asked at the end of the next
+  wave; after two failures in a row a message alone does not make it asked again. A checkpoint of the
+  running graph keeps the pending messages (`queued` in `RunSnapshot.orchestrator`), and a resume
+  after a crash queues them again. With `'message'` out of `reviseOn`, or no edits left, the message
+  is delivered with the answer (`at: 'final'`, no longer `'step'`), or is in `undelivered` when no
+  answer is written. With `steerNodes: true` the order is as it was: the message is taken, and said to
+  be delivered, before the editor is asked.
+- "No edits left" (`maxEdits`) is logged once a run, not at every wave.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
 - **Change to events, with or without a task board**: `StepToolCallEvent` / `StepToolResultEvent`
   carry `callId`, the id the tool was called with (null in the prompted tool mode);
   `ToolLoopCallbacks.onToolCallId`.
+- **One closed question outside a run**, as in the browser core: `agent.decide(ClosedQuestion(...))`
+  answers one of the options' ids, or null when there is no clear answer (it never throws). The
+  decision model first, else a small model call; counted in `usage`.
 - **The agent sets up its own app**, as the browser core's `host-settings` does:
   `package:dudko_agent/host_settings.dart` (`createHostSettings`, `HostSetting`, `HostAction`,
   `HostField`) gives the tools `get_app_settings`, `set_app_setting` and `run_app_action` for what a

@@ -16,9 +16,11 @@
   and asked about when somebody speaks; off, every request is asked. With it `EnergyVoiceDetector`,
   `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
-  `RunOptions.toolApprovalMode`.
+  `RunOptions.toolApprovalMode` and `agent.decide`.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too.
+- `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while
+  it records.
 - `LocalAgentController(onRunEvent:, onRunEnd:)`, as the web controller has them: each event of a
   run it starts with that run's id and session (`AgentRunInfo`), after `onEvent`; and the run's
   end, however it ended, before a follow-up begins.

@@ -246,4 +246,14 @@ void main() {
     expect(queue.speaking, isFalse);
     expect(log.last, 'quiet');
   });
+
+  test('guard: a readied player nothing was said with is stopped, and one that throws', () {
+    queueOf()
+      ..unlock()
+      ..dispose();
+    expect(sound.players.single.stops, 1);
+    sound.refuse = StateError('the player is gone');
+    final queue = queueOf()..unlock();
+    expect(queue.dispose, returnsNormally);
+  });
 }

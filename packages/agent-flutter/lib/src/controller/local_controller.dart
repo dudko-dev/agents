@@ -300,6 +300,24 @@ class LocalAgentController extends AgentController {
     return result;
   }
 
+  @override
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async {
+    // (A disposed controller has no agent.)
+    final current = _agent;
+    if (current == null) return null;
+    final view = _view;
+    return current.decide(
+      question,
+      signal: signal,
+      timeoutMs: timeoutMs,
+      sessionId: _sessionId,
+      // The only events: what it cost. For the chat that was asked.
+      onEvent: (event) {
+        if (!disposed && view == _view) _dispatchEvent(event.toJson());
+      },
+    );
+  }
+
   /// Continue a run that was checkpointed and did not finish (`persistence`: an app that was
   /// killed, a stop, a failure) - its goal, plan and finished steps come from the checkpoint
   /// (`PortRunStore.interrupted` lists them), only what is left runs. Resolves null when it

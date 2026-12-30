@@ -69,6 +69,11 @@ class FakeEngine implements DeviceSpeechEngine {
 }
 
 /// A player that records what it played; the test ends each piece.
+class _Gone extends FakePlayer {
+  @override
+  Future<void> stop() => throw StateError('the player is gone');
+}
+
 class FakePlayer extends SpeechAudioPlayer {
   final played = <SpeechAudio>[];
   void Function()? _ended;
@@ -329,6 +334,22 @@ void main() {
     expect(signals.every((s) => s.aborted), isTrue, reason: 'the calls are aborted on stop');
     expect(states.first, ReadAloudState.loading);
     expect(states, contains(ReadAloudState.playing));
+  });
+
+  test('guard: a player whose stop throws ends the reading all the same', () async {
+    AbortSignal? made;
+    final speak = createAudioSpeaker(
+      player: _Gone.new,
+      synthesize: (text, {lang, required signal}) async {
+        made = signal;
+        return SpeechAudio(Uint8List.fromList([1]), 'audio/mpeg');
+      },
+    );
+    final play = speak('Hello.', onState: (_) {});
+    await _turns();
+    expect(play.stop, returnsNormally);
+    await play.done;
+    expect(made!.aborted, isTrue);
   });
 
   test("a provider's voice that fails ends with the host's error (its words are shown)", () async {

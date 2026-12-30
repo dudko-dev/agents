@@ -688,9 +688,10 @@ with an `id`), `assistantName`. Its methods: `start`, `stop`, `interrupt`, `setA
   to approves nothing.
   - Gemini Live: the live model judges, and stays silent.
   - The chain asks the controller (`AgentController.decide`) about each utterance, and no clear yes
-    within two seconds starts nothing. Neither controller of this package answers yet, on the device
-    or on a server: use `VoiceListenFor.everything` with the chain, or give your controller a
-    `decide` of its own.
+    within two seconds starts nothing. An agent on the device answers with its decision model or a
+    quick model, and what it costs is in the chat's total usage. An agent on a server cannot be asked:
+    use `VoiceListenFor.everything` with the chain there, or give your controller a `decide` of its
+    own.
 - **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
   agent, and the answer is read sentence by sentence as it is written. While a run goes on, an
   utterance steers it, and "stop" stops it. Speaking over the voice stops the voice, never the run.

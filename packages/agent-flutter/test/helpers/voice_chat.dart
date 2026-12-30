@@ -75,7 +75,10 @@ class Scripted extends LanguageModel {
     } else {
       yield TextDeltaPart(answer.text!);
     }
-    yield FinishPart(finishReason: answer.tool == null ? 'stop' : 'tool-calls', usage: Usage.empty);
+    yield FinishPart(
+      finishReason: answer.tool == null ? 'stop' : 'tool-calls',
+      usage: const Usage(inputTokens: 3, outputTokens: 1, totalTokens: 4),
+    );
   }
 }
 
@@ -208,11 +211,15 @@ class CountingChat extends LocalAgentController {
 
   /// Every question whether words were for the assistant, and what answers it.
   final judged = <ClosedQuestion>[];
-  FutureOr<String?> Function(ClosedQuestion question) judge = (_) => 'addressed';
+
+  /// (Null: the agent itself.)
+  FutureOr<String?> Function(ClosedQuestion question)? judge = (_) => 'addressed';
   @override
-  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, num? timeoutMs}) async {
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async {
     judged.add(question);
-    return judge(question);
+    return judge == null
+        ? super.decide(question, signal: signal, timeoutMs: timeoutMs)
+        : judge!(question);
   }
 
   /// As an agent on a server answers: it cannot be made to ask.
@@ -402,7 +409,7 @@ class NotingChat extends FakeController {
   }
 
   @override
-  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, num? timeoutMs}) async =>
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async =>
       'addressed';
 
   @override

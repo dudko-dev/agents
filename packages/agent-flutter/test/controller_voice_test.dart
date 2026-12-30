@@ -4,7 +4,18 @@
 // `forgetSession` and "core without a mode per run" cases have no counterpart here.
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show AgentConfig, MemoryStore, ToolApprovalMode;
+import 'package:dudko_agent/dudko_agent.dart'
+    show
+        AbortController,
+        AbortError,
+        AgentConfig,
+        ClosedQuestion,
+        DecisionOption,
+        LanguageModel,
+        MemoryStore,
+        ModelCallOptions,
+        StreamPart,
+        ToolApprovalMode;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' hide Json;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -293,4 +304,58 @@ void main() {
     expect(await last, isNull);
     expect(await memory.load('first'), isEmpty);
   });
+
+  test(
+    'decide: asked of the agent, its cost in the total, nothing in the chat or memory',
+    () async {
+      final c = await TestChat.open(answer: (_) => 'Addressed.');
+      c.chat.judge = null;
+      expect(await c.chat.decide(_question), 'addressed');
+      expect(c.chat.value.totalUsage.totalTokens, greaterThan(0));
+      expect(c.said, isEmpty);
+      expect(await c.remembered(), isEmpty);
+      expect(c.chat.value.isRunning, isFalse);
+      expect(await c.chat.decide(_question, signal: (AbortController()..abort()).signal), isNull);
+      c.chat.dispose();
+      expect(await c.chat.decide(_question), isNull);
+    },
+  );
+
+  test('guard: what decide cost another chat is not shown in this one', () async {
+    final c = await TestChat.open(answer: (_) => 'not');
+    c.chat.judge = null;
+    final answer = c.chat.decide(_question);
+    c.chat.reset();
+    expect(await answer, 'not');
+    expect(c.chat.value.totalUsage.totalTokens, 0);
+  });
+
+  test('decide: no answer in the time given is no answer', () async {
+    final chat = LocalAgentController(AgentConfig(model: _Silent(), logLevel: 'silent'));
+    addTearDown(chat.dispose);
+    await until(() => chat.value.isReady, 'the agent');
+    expect(await chat.decide(_question, timeoutMs: 50), isNull);
+  }, timeout: const Timeout(Duration(seconds: 10)));
 }
+
+/// A model that says nothing until it is stopped.
+class _Silent extends LanguageModel {
+  @override
+  String get provider => 'test';
+  @override
+  String get modelId => 'silent';
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    await options.abortSignal!.whenAborted;
+    throw AbortError();
+  }
+}
+
+const _question = ClosedQuestion(
+  question: 'Was it said to you?',
+  options: [
+    DecisionOption(id: 'addressed', description: 'it was'),
+    DecisionOption(id: 'not', description: 'it was not'),
+  ],
+  context: 'The new words (JSON): "Hello"',
+);

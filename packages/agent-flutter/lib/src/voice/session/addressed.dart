@@ -6,10 +6,9 @@
 
 import 'dart:convert';
 
-import 'package:dudko_agent/dudko_agent.dart' show DecisionOption;
+import 'package:dudko_agent/dudko_agent.dart' show ClosedQuestion, DecisionOption;
 import 'package:unorm_dart/unorm_dart.dart' show nfkc;
 
-import '../../controller/controller.dart' show ClosedQuestion;
 import '../../state/types.dart' show ChatMessageView;
 
 /// How long the chain waits to learn whether words were said to the assistant.
@@ -56,7 +55,7 @@ ClosedQuestion addressedQuestion({
     for (final m in talk.skip(talk.length > _messages ? talk.length - _messages : 0))
       {'who': m.role == 'user' ? 'person' : 'assistant', 'said': _clip(m.content, _messageChars)},
   ];
-  return (
+  return ClosedQuestion(
     question: [
       'A voice assistant hears everything near its microphone. Were the new words said to the assistant? One person alone at the app, talking to it, is the ordinary case and needs no name.',
       if (assistantName != null)

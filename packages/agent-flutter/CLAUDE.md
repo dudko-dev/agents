@@ -179,9 +179,8 @@ avoided goes in the README.
   `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
   `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
   `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
-  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (null
-  until the Dart core has the browser core's `agent.decide`: `LocalAgentController` asks it then,
-  and the README's `VoiceListenFor.everything` for the chain goes). Their
+  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (the core's
+  `Agent.decide` on the device, null on a server). Their
   TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
   `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
   `controller_voice` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a

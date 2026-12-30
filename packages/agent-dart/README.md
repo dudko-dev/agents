@@ -224,6 +224,14 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   fails, it plans. Event `triage.decided`. `agent.chooseMode(input:, history:, sessionId:,
   signal:)` asks the same question alone, for a host that runs the stages itself (`ModeChoice`:
   `mode`, `planning`, `reason`, `by`, `usage`, `events`).
+- **One closed question, outside a run**: `agent.decide(ClosedQuestion(question:, options:, context:),
+  signal:, timeoutMs:, sessionId:, onEvent:)` answers one of the options' ids, or null when there is
+  no clear answer, the call failed, was stopped or ran out of time (`timeoutMs`, by default
+  `chatTimeoutMs`; 0 = no limit); it never throws. For a host that has to judge something before it acts (were
+  these words meant for the assistant?). The decision model first, else the light tier or the
+  planner's model. `context` is data: say what is quoted in it, never put it into `question`.
+  Nothing is read from or written to memory; the cost is in `usage` / `sessionUsage` (event `usage`,
+  phase `app`).
 - **Tool search** (`toolSelectionStrategy: 'search'`, or `'auto'` above `toolSearchThreshold` (40)
   tools or a quarter of the window): the executor starts with `find_tools` (keyword search over the
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
@@ -347,7 +355,14 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   keep, edit or finish the rest of the graph: nodes that ran are frozen, an edit is checked like a
   planned graph, one that widens what the run does (a tool that writes or reads the open web, a
   subagent worker, more visits) or follows untrusted input passes the consent gate as
-  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). With
+  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). A message
+  sent to the run is decided first, then delivered: `message.delivered` comes once the editor's
+  decision about it is on record and the checkpoint is written, so a run stopped before that returns
+  it in `undelivered`, and an editor whose call failed is asked at the next pause (after two failures
+  in a row a message alone asks it no more). A checkpoint of the running graph keeps the pending
+  messages, and a run resumed after a crash queues them again by itself: do not send them again. A
+  resume with `steerNodes` turned on does not write the messages it put back into its own checkpoints
+  again: a second crash before they are delivered loses them. With
   `steerNodes: true` (off by default) a message sent to the run also reaches the nodes at work, each
   at its next tool-calling round, told to change only its own task: new work is the graph editor's
   to add, which is told what they did since (an instruction, not a guarantee: a small model may

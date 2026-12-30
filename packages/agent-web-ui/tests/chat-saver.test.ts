@@ -641,7 +641,8 @@ test('after stop() no draft is scheduled, and a saver started again schedules th
   assert.equal(store.writes, writes)
   at.saver.start()
   at.saver.update()
-  await sleep(120)
+  // In its time, which grows with how long the last write took: waited for, not timed.
+  for (let i = 0; i < 100 && store.writes === writes; i++) await sleep(50)
   await at.idle()
   assert.deepEqual(contents(await store.get('a')), ['ask a', 'half'])
 })
