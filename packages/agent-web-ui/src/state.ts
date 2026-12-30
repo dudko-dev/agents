@@ -66,6 +66,10 @@ export type AgentAction =
   | { type: 'notebook'; lessons: LessonView[] }
   /** Replace the transcript with a saved conversation (chat history). */
   | { type: 'load'; messages: ChatMessage[]; totalUsage?: IUsage }
+  /** Words said and answered that no run made (a live voice model): two finished messages. */
+  | { type: 'exchange'; user?: string; assistant?: string; at: number }
+  /** The voice was cut on this answer: show `spoken`, keep the whole in `written`. */
+  | { type: 'spoken'; id: string; spoken: string }
   /**
    * The run is over and these messages never reached the model (`RunResult.undelivered`,
    * or what was still queued when it was stopped). Clears the queue. An empty list
@@ -739,6 +743,7 @@ const applySubagent = (
                 },
                 ...(inner.skill ? { skill: inner.skill } : {}),
                 ...(inner.rule ? { rule: inner.rule } : {}),
+                ...(inner.mcpSkills?.length ? { mcpSkills: inner.mcpSkills } : {}),
                 ...summaryOf(inner.summary),
                 ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
@@ -1685,6 +1690,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.app ? { app: event.app } : {}),
             ...(event.skill ? { skill: event.skill } : {}),
             ...(event.rule ? { rule: event.rule } : {}),
+            ...(event.mcpSkills?.length ? { mcpSkills: event.mcpSkills } : {}),
             ...summaryOf(event.summary),
             ...changeOf(event),
             // Asked in the tab that runs the tool: shown here, answered there.
@@ -2077,6 +2083,29 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         seq: maxSeq,
         learned: state.learned,
       }
+    }
+    case 'exchange': {
+      let seq = state.seq
+      const said = (role: ChatMessage['role'], content: string): ChatMessage[] =>
+        content ? [{ id: `msg-${seq++}`, role, content, pending: false, startedAt: action.at }] : []
+      const added = [
+        ...said('user', action.user ?? ''),
+        ...said('assistant', action.assistant ?? ''),
+      ]
+      return added.length ? { ...state, messages: [...state.messages, ...added], seq } : state
+    }
+    case 'spoken': {
+      const messages = mapped(state.messages, (m) =>
+        m.id === action.id &&
+        m.role === 'assistant' &&
+        !m.pending &&
+        action.spoken.trim() &&
+        action.spoken.length < m.content.length &&
+        m.content.startsWith(action.spoken)
+          ? { ...m, content: action.spoken, written: m.written ?? m.content }
+          : m,
+      )
+      return messages === state.messages ? state : { ...state, messages }
     }
     default:
       return state

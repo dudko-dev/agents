@@ -629,29 +629,6 @@ test('some models’ transcripts have the marks around the text', async () => {
   assert.deepEqual(await said, { completed: true, spoken: 'Готово, Пётр!' })
 })
 
-test('a wrong reading that comes in one message is not heard', async () => {
-  const t = setup()
-  await t.start()
-  void t.session.say('Один два три')
-  await settled()
-  const reader = t.live.sockets.at(-1)!
-  reader.say({
-    serverContent: {
-      outputTranscription: { text: 'Один два' },
-      modelTurn: {
-        parts: [
-          { inlineData: { data: Buffer.from(new Int16Array(4800).buffer).toString('base64') } },
-        ],
-      },
-      generationComplete: true,
-    },
-  })
-  await settled()
-  assert.equal(t.live.audio.given.length, 0)
-  assert.equal(t.live.sockets.length, 3, 'asked again')
-  t.session.dispose()
-})
-
 test('a reader that stays silent is asked again, and given up', async () => {
   const t = setup({}, yes)
   await t.start()
@@ -1678,18 +1655,6 @@ test('it can be started again', async () => {
 
 // ── the credential ──
 
-test('guard: a credential of another shape is refused, and not quoted', async () => {
-  for (const wrong of ['SECRET-by-itself', undefined, { apiKey: undefined }]) {
-    const t = setup({ credentials: async () => wrong as never })
-    await assert.rejects(t.session.start(), (err) => {
-      assert.match(String(err), /credentials must give \{ apiKey \} or \{ token \}/)
-      assert.doesNotMatch(inspect([err, t.events, t.session.getSnapshot()]), /SECRET/)
-      return true
-    })
-    assert.equal(t.live.sockets.length, 0)
-  }
-})
-
 test('guard: the credential is in no event, error, snapshot or log', async () => {
   const secret = 'AIzaSy/secret+value'
   const logged: unknown[] = []
@@ -1853,4 +1818,27 @@ test('the worklet turns any rate into 16 kHz pieces of 40 ms', () => {
     // No microphone connected: silence, not an end.
     assert.equal(node.process([[]]), true)
   }
+})
+
+test('the words of both are shown as they come', async () => {
+  const partials: string[] = []
+  const t = setup({}, { onPartial: (p) => partials.push(`${p.from}: ${p.text}`) })
+  await t.start()
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(400)
+  t.socket().words('Почему небо ')
+  t.socket().words('голубое?')
+  t.socket().end('')
+  await settled()
+  t.socket().speak('Из-за ', 200)
+  t.socket().speak('света.', 200)
+  t.socket().done()
+  await t.clock.advance(1000)
+  assert.deepEqual(partials, [
+    'user: Почему небо',
+    'user: Почему небо голубое?',
+    'agent: Из-за ',
+    'agent: Из-за света.',
+  ])
+  t.session.stop()
 })

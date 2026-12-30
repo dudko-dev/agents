@@ -1,5 +1,3 @@
-import { credentialOf } from './credential.js'
-
 /**
  * One WebSocket to Google's Live API: its address, its setup, its messages, its end. Written
  * against https://ai.google.dev/api/live and https://aistudio.google.com/docs/live-api (December
@@ -149,20 +147,19 @@ export const connectGeminiLive = (
   }
 
   void (async () => {
-    let credential: ReturnType<typeof credentialOf>
+    let credential: GeminiLiveCredential
     try {
-      credential = credentialOf(await deps.credentials(), 'Gemini Live')
+      credential = await deps.credentials()
     } catch (err) {
       return fail(err)
     }
     if (over) return
-    const { kind, secret } = credential
+    const token = 'token' in credential
+    const secret = 'token' in credential ? credential.token : credential.apiKey
     // A token has a method of its own: https://ai.google.dev/api/live#ephemeral-auth-tokens
     const url =
       HOST +
-      (kind === 'token'
-        ? 'BidiGenerateContentConstrained?access_token='
-        : 'BidiGenerateContent?key=') +
+      (token ? 'BidiGenerateContentConstrained?access_token=' : 'BidiGenerateContent?key=') +
       encodeURIComponent(secret)
     try {
       socket = new deps.WebSocket(url)
@@ -196,4 +193,20 @@ export const connectGeminiLive = (
       if (!over) release()
     },
   }
+}
+
+/** 16-bit little-endian PCM, as the API has it both ways. */
+export const encodePcm = (pcm: Int16Array): string => {
+  const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(text)
+}
+
+export const decodePcm = (base64: string): Int16Array<ArrayBuffer> => {
+  const text = atob(base64)
+  const bytes = new Uint8Array(text.length & ~1)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i)
+  return new Int16Array(bytes.buffer)
 }

@@ -84,6 +84,11 @@ export interface ChatMessage {
    * was reloaded or closed, the chat left): it holds what had been answered by then.
    */
   interrupted?: true
+  /**
+   * Assistant turn of a voice conversation, cut by the person speaking over it: `content` is what
+   * was said aloud, this is the whole answer as it was written (the agent's memory has it too).
+   */
+  written?: string
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */
@@ -410,6 +415,11 @@ export interface ApprovalView {
    * `<ToolApprovalPrompt>` offers no "Always allow" on it by default.
    */
   rule?: string
+  /**
+   * Set when the core asks because code would run while the run acts on an MCP server's skill
+   * (`ToolApprovalRequest.mcpSkills`): a person decides, whatever the mode says.
+   */
+  mcpSkills?: string[]
   /**
    * Set when the call would change the app itself (the core's `change`): the card shows it in
    * place of the input, and offers no "always allow" - such a call is asked every time.

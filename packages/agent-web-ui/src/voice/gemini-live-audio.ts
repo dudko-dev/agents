@@ -1,21 +1,200 @@
-import {
-  captureWorklet,
-  createRealtimeAudio,
-  type RealtimeAudio,
-  type RealtimeAudioOptions,
-} from './realtime-audio.js'
+/**
+ * The microphone and the loudspeaker of the Gemini Live transport, as a seam: raw PCM both ways.
+ * `createGeminiLiveAudio` is the browser's.
+ */
+
+import { keepRunning } from './audio-context.js'
 
 /** What the Live API hears: 16-bit PCM, mono, at this rate. */
-const GEMINI_LIVE_INPUT_RATE = 16_000
-const NAME = 'dd-gemini-live-capture'
+export const GEMINI_LIVE_INPUT_RATE = 16_000
+/** What it speaks. */
+export const GEMINI_LIVE_OUTPUT_RATE = 24_000
 
-/** The microphone (pieces at 16 kHz) and the loudspeaker (24 kHz) of the Gemini Live transport. */
-export type GeminiLiveAudio = RealtimeAudio
+export interface GeminiLiveAudio {
+  /**
+   * Open the microphone and hand on what it hears, all of it, silence too, in pieces of some 40 ms
+   * at 16 kHz. Called inside the person's tap; may be closed while it is pending.
+   */
+  open(handlers: {
+    onAudio: (pcm: Int16Array) => void
+    /** The microphone was lost. */
+    onLost: (err: unknown) => void
+  }): Promise<void>
+  /** Play at 24 kHz, right after what was given before. */
+  play(pcm: Int16Array): void
+  /** How much of what was given since the last `silence()` has been HEARD, in ms. */
+  playedMs(): number
+  /** Stop the sound at once and forget the rest. */
+  silence(): void
+  /** A provider's audio file as PCM at 24 kHz; needed for `synthesize` only. */
+  decode?(audio: Blob): Promise<Int16Array>
+  /** Let the microphone and everything else go, at once. */
+  close(): void
+}
 
-export type GeminiLiveAudioOptions = RealtimeAudioOptions
+export interface GeminiLiveAudioOptions {
+  /**
+   * The microphone (default: `getUserMedia` with echo cancellation, noise suppression and gain
+   * control). Its tracks are stopped at the end: hand out a clone of a stream you keep. Without
+   * echo cancellation the agent hears itself and stops.
+   */
+  getStream?: () => Promise<MediaStream>
+  /**
+   * Where your page serves `GEMINI_LIVE_CAPTURE_WORKLET`. Needed only when its
+   * Content-Security-Policy has no `blob:` for scripts; by default it is loaded from a `blob:` URL.
+   */
+  workletUrl?: string
+}
 
 /** The AudioWorklet that turns the microphone into 16 kHz PCM; for `workletUrl`. */
-export const GEMINI_LIVE_CAPTURE_WORKLET = captureWorklet(NAME, GEMINI_LIVE_INPUT_RATE)
+export const GEMINI_LIVE_CAPTURE_WORKLET = `registerProcessor('dd-gemini-live-capture', class extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.step = sampleRate / ${GEMINI_LIVE_INPUT_RATE}
+    this.sum = 0
+    this.need = this.step
+    this.out = new Int16Array(${(GEMINI_LIVE_INPUT_RATE * 40) / 1000})
+    this.at = 0
+  }
+  process([input]) {
+    const samples = input[0]
+    for (let i = 0; i < 128; i++) {
+      const value = samples ? samples[i] : 0
+      let left = 1
+      while (left >= this.need) {
+        this.sum += value * this.need
+        left -= this.need
+        this.push(this.sum / this.step)
+        this.sum = 0
+        this.need = this.step
+      }
+      this.sum += value * left
+      this.need -= left
+    }
+    return true
+  }
+  push(value) {
+    this.out[this.at++] = Math.max(-1, Math.min(1, value)) * 32767
+    if (this.at < this.out.length) return
+    this.port.postMessage(this.out)
+    this.at = 0
+  }
+})
+`
 
-export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): GeminiLiveAudio =>
-  createRealtimeAudio({ name: NAME, code: GEMINI_LIVE_CAPTURE_WORKLET }, options)
+/** Sound given now starts this much later, so that the next piece arrives in time. */
+const LEAD_S = 0.05
+
+export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): GeminiLiveAudio => {
+  let closed = false
+  let stream: MediaStream | undefined
+  let input: AudioContext | undefined
+  let output: AudioContext | undefined
+  let nodes: { node: AudioBufferSourceNode; at: number; duration: number }[] = []
+  /** What has played out and is no longer in `nodes`. */
+  let past = 0
+  let next = 0
+
+  const microphone = () =>
+    navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
+    })
+  const release = () => {
+    stream?.getTracks().forEach((track) => track.stop())
+    for (const context of [input, output])
+      if (context && context.state !== 'closed') void context.close().catch(() => {})
+  }
+  /** The moment of the output's clock that is being heard. */
+  const heardAt = () =>
+    output ? output.currentTime - (output.outputLatency || output.baseLatency || 0) : 0
+
+  const silence = () => {
+    for (const { node } of nodes) {
+      node.stop()
+      node.disconnect()
+    }
+    nodes = []
+    past = 0
+    next = 0
+  }
+
+  return {
+    async open({ onAudio, onLost }) {
+      // In the tap's own task: a context made later stays silent on iOS.
+      input = new AudioContext({ latencyHint: 'interactive' })
+      // At the model's rate: pieces resampled one by one would click where they meet.
+      output = new AudioContext({
+        latencyHint: 'interactive',
+        sampleRate: GEMINI_LIVE_OUTPUT_RATE,
+      })
+      for (const context of [input, output]) context.resume().catch(() => {})
+      stream = await (options.getStream ?? microphone)()
+      // Closed while the browser asked: the microphone goes at once.
+      if (closed) return release()
+      const url =
+        options.workletUrl ??
+        URL.createObjectURL(new Blob([GEMINI_LIVE_CAPTURE_WORKLET], { type: 'text/javascript' }))
+      try {
+        await input.audioWorklet.addModule(url)
+      } finally {
+        if (!options.workletUrl) URL.revokeObjectURL(url)
+      }
+      if (closed) return
+      const capture = new AudioWorkletNode(input, 'dd-gemini-live-capture', {
+        channelCount: 1,
+        channelCountMode: 'explicit',
+      })
+      capture.port.onmessage = ({ data }) => {
+        if (!closed) onAudio(data as Int16Array)
+      }
+      input.createMediaStreamSource(stream).connect(capture)
+      // It writes silence; a node that leads nowhere may not run.
+      capture.connect(input.destination)
+      for (const track of stream.getAudioTracks())
+        track.addEventListener('ended', () => {
+          if (!closed) onLost(new Error('The microphone was lost'))
+        })
+      await keepRunning([input, output], { closed: () => closed, onLost })
+    },
+    play(pcm) {
+      if (closed || !output || !pcm.length) return
+      const buffer = output.createBuffer(1, pcm.length, GEMINI_LIVE_OUTPUT_RATE)
+      buffer.copyToChannel(
+        Float32Array.from(pcm, (v) => v / 0x8000),
+        0,
+      )
+      const node = output.createBufferSource()
+      node.buffer = buffer
+      node.connect(output.destination)
+      const { currentTime } = output
+      if (next < currentTime) next = currentTime + LEAD_S
+      node.start(next)
+      nodes.push({ node, at: next, duration: buffer.duration })
+      next += buffer.duration
+    },
+    playedMs() {
+      const now = heardAt()
+      while (nodes.length && nodes[0].at + nodes[0].duration <= now) past += nodes.shift()!.duration
+      const [first] = nodes
+      return (past + (first ? Math.max(0, now - first.at) : 0)) * 1000
+    },
+    silence,
+    async decode(audio) {
+      if (!output) return new Int16Array()
+      // Resampled to the context's rate.
+      const buffer = await output.decodeAudioData(await audio.arrayBuffer())
+      return Int16Array.from(buffer.getChannelData(0), (v) => Math.max(-1, Math.min(1, v)) * 0x7fff)
+    },
+    close() {
+      if (closed) return
+      silence()
+      closed = true
+      release()
+    },
+  }
+}

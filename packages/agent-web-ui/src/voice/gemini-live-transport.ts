@@ -1,5 +1,4 @@
 import type { VoiceSource } from './approvals.js'
-import { CHARACTER, createClipPlayer, newClip, wordsUpTo, type Clip } from './clip-player.js'
 import {
   createGeminiLiveAudio,
   type GeminiLiveAudio,
@@ -7,6 +6,8 @@ import {
 } from './gemini-live-audio.js'
 import {
   connectGeminiLive,
+  decodePcm,
+  encodePcm,
   GeminiLiveError,
   type GeminiLiveCredential,
   type GeminiLiveSocket,
@@ -15,10 +16,8 @@ import {
   type LiveServerMessage,
 } from './gemini-live-connection.js'
 import { readWithGeminiLive } from './gemini-live-reader.js'
-import { createHostSpeech } from './host-speech.js'
-import { decodePcm, encodePcm } from './realtime-audio.js'
 import type { SynthesizeSpeech } from './speak.js'
-import type { VoiceTransport, VoiceTransportHandlers } from './transport.js'
+import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
 
 /** What the model does with a function's result when it comes. */
 export type GeminiLiveScheduling =
@@ -93,9 +92,12 @@ export interface GeminiLiveTransportOptions extends GeminiLiveAudioOptions {
 
 export const GEMINI_LIVE_MODEL = 'gemini-live-1'
 
-/** Samples in a ms of the microphone. */
+/** Samples in a ms, of the microphone and of the model's voice. */
 const IN = 16
+const OUT = 24
 const PREFIX_MS = 300
+/** Samples a written character takes, about. */
+const CHARACTER = 70 * OUT
 /** The words of an utterance come with its end; without them by then there are none. */
 const WORDS_MS = 3000
 /** An answer that has not begun by then never will. */
@@ -114,6 +116,10 @@ const APPROVAL_LATE_MS = 5000
 const REST_MS = 10_000
 /** Google does not always tell that the model has finished: silent for this long, it has. */
 const IDLE_MS = 10_000
+/** No sound for this long: the agent is not heard any more, though more may come. */
+const DRAINED_MS = 300
+/** Held up, the voice stops at its next pause within this. */
+const PAUSE_WITHIN_MS = 2000
 /** Speech kept while the connection is made anew. */
 const KEEP_AUDIO_MS = 15_000
 const RECONNECT_MS = [0, 500, 1000, 2000, 4000]
@@ -121,6 +127,19 @@ const RECONNECT_MS = [0, 500, 1000, 2000, 4000]
 const STABLE_MS = 10_000
 /** Before the announced end of the connection. */
 const LEAVE_EARLY_MS = 5000
+
+/** Sound in the order it is said. */
+interface Clip {
+  pcm: Int16Array[]
+  samples: number
+  /** Heard before it was held up. */
+  heard: number
+  /** No more will come. */
+  complete: boolean
+  onStart?: () => void
+  /** Heard to its end. */
+  onHeard: () => void
+}
 
 /** What the model says between two silences of its own; the session's turn once `told`. */
 interface Turn {
@@ -147,6 +166,12 @@ interface Turn {
   stopWaiting?: () => void
 }
 
+interface Saying {
+  text: string
+  clip: Clip
+  settle: (completed: boolean) => void
+}
+
 interface Utterance {
   id: string
   text: string
@@ -162,6 +187,43 @@ interface Utterance {
   /** Google tells when it ends. */
   bounded: boolean
   stopWaiting?: () => void
+}
+
+const newClip = (onHeard: () => void): Clip => ({
+  pcm: [],
+  samples: 0,
+  heard: 0,
+  complete: false,
+  onHeard,
+})
+
+/** `text` up to the last whole word before `part` (0-1) of it. */
+const wordsUpTo = (text: string, part: number): string => {
+  if (part >= 1) return text
+  let end = Math.floor(text.length * Math.max(0, part))
+  while (end > 0 && !/\s/.test(text[end]) && !/[\u3040-\u30ff\u3400-\u9fff]/.test(text[end - 1]))
+    end--
+  return text.slice(0, end)
+}
+
+/**
+ * The sample of the first pause in the voice after `from`, or of the latest moment to stop;
+ * `Infinity` while the sound that has come shows neither.
+ */
+const pauseAfter = (clip: Clip, from: number): number => {
+  const window = 80 * OUT
+  const last = from + PAUSE_WITHIN_MS * OUT
+  let at = 0
+  let quiet = 0
+  for (const pcm of clip.pcm) {
+    if (at + pcm.length > from)
+      for (let i = Math.max(0, from - at); i < pcm.length; i++) {
+        quiet = Math.abs(pcm[i]) < 400 ? quiet + 1 : 0
+        if (quiet >= window || at + i >= last) return at + i
+      }
+    at += pcm.length
+  }
+  return Infinity
 }
 
 /**
@@ -279,41 +341,114 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
 
     // ── the sound ──
 
+    /** The clip being played, `base` samples into it. */
+    let playing: { clip: Clip; base: number; pauseFrom?: number } | undefined
+    let speaking = false
+    let stopTick: (() => void) | undefined
     let held = false
     /** The session's turns, in the order they are said. */
     let turns: Turn[] = []
-    const player = createClipPlayer({
-      audio,
-      timer,
-      closed: () => closed,
-      onSpeaking: (on) => handlers.onAgentSpeech(on),
-      next: () => {
-        // Never over the person.
-        if (utterance && !utterance.ended) return undefined
-        const question = host.question()
-        const clip = question ?? (held ? undefined : (turns[0]?.clip ?? host.first()))
-        return clip && clip.samples > clip.heard ? clip : undefined
-      },
-    })
-    const { heardOf, halt, push, complete, pump, setSpeaking } = player
-    const host = createHostSpeech({
-      player,
-      audio,
-      closed: () => closed,
-      lang: options.lang,
-      synthesize: options.synthesize,
-      read: (text, _question, output) => readWithGeminiLive(deps, voiceSetup(), text, output),
-      onQuestion: () => {
-        askedAt = now()
-      },
-      note: (text) => note(text),
-      onError: (err) => handlers.onError(err, { fatal: false }),
-    })
+    let sayings: Saying[] = []
+    let questions: Saying[] = []
 
     /** What plays now is a question for approval: nobody speaks over it. */
-    const { asking } = host
+    const asking = () => questions.some((q) => q.clip === playing?.clip)
+    const setSpeaking = (on: boolean) => {
+      if (speaking === on) return
+      speaking = on
+      handlers.onAgentSpeech(on)
+    }
+    const heardOf = (clip: Clip) =>
+      playing?.clip === clip
+        ? Math.min(clip.samples, playing.base + Math.round(audio.playedMs() * OUT))
+        : clip.heard
+
     /** Something that may be spoken over is being heard right now. */
-    const audible = () => !!player.clip && !asking() && heardOf(player.clip) < player.clip.samples
+    const audible = () => !!playing && !asking() && heardOf(playing.clip) < playing.clip.samples
+
+    /** Stop what plays, to go on from there or not at all. */
+    const halt = () => {
+      if (!playing) return
+      stopTick?.()
+      const { clip } = playing
+      clip.heard = heardOf(clip)
+      playing = undefined
+      audio.silence()
+    }
+
+    const start = (clip: Clip) => {
+      playing = { clip, base: clip.heard }
+      setSpeaking(true)
+      const begin = clip.onStart
+      clip.onStart = undefined
+      begin?.()
+      // A listener may have stopped it.
+      if (playing?.clip !== clip) return
+      let at = 0
+      for (const pcm of clip.pcm) {
+        if (at + pcm.length > clip.heard) audio.play(pcm.subarray(Math.max(0, clip.heard - at)))
+        at += pcm.length
+      }
+      tick()
+    }
+
+    /** Look at the clip that plays again when something is due. */
+    const tick = () => {
+      stopTick?.()
+      stopTick = undefined
+      if (!playing) return
+      const { clip, pauseFrom } = playing
+      const heard = heardOf(clip)
+      const pauseAt = pauseFrom === undefined ? Infinity : pauseAfter(clip, pauseFrom)
+      if (
+        heard >= pauseAt ||
+        (pauseFrom !== undefined && heard >= clip.samples && !clip.complete)
+      ) {
+        halt()
+        return pump()
+      }
+      const left = (Math.min(clip.samples, pauseAt) - heard) / OUT
+      if (left > 0) stopTick = timer(tick, Math.max(5, Math.ceil(left)))
+      else if (clip.complete) {
+        halt()
+        clip.onHeard()
+        pump()
+      } else stopTick = timer(() => setSpeaking(false), DRAINED_MS)
+    }
+
+    const push = (clip: Clip, pcm: Int16Array) => {
+      clip.pcm.push(pcm)
+      clip.samples += pcm.length
+      if (playing?.clip !== clip) return pump()
+      audio.play(pcm)
+      setSpeaking(true)
+      tick()
+    }
+    const complete = (clip: Clip) => {
+      if (clip.complete) return
+      clip.complete = true
+      if (playing?.clip === clip) tick()
+      else pump()
+    }
+
+    /** Say what may be said next. */
+    const pump = () => {
+      if (closed || playing) return
+      // Never over the person.
+      if (!utterance || utterance.ended) {
+        const ready = (clip: Clip | undefined) => clip && clip.samples > clip.heard
+        const [question] = questions
+        if (question) {
+          if (ready(question.clip)) return start(question.clip)
+        } else if (!held) {
+          const [turn] = turns
+          if (turn) {
+            if (ready(turn.clip)) return start(turn.clip)
+          } else if (sayings[0] && ready(sayings[0].clip)) return start(sayings[0].clip)
+        }
+      }
+      setSpeaking(false)
+    }
 
     // ── answers ──
 
@@ -358,10 +493,16 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       return turn
     }
     /** From here on it is the session's. */
+    /** The words of a turn the session knows of, as far as they have come. */
+    const showWords = (turn: Turn) => {
+      if (turn.told && !turn.over && turn.words.length)
+        handlers.onTurnText?.(turn.id, turn.words.map((w) => w.text).join(''))
+    }
     const tell = (turn: Turn) => {
       turn.told = true
       turns.push(turn)
       handlers.onTurnStart(turn.id)
+      showWords(turn)
       if (turn.noCalls) refuseHeld(turn)
       for (const call of turn.calls.splice(0)) if (!turn.over) callFunction(call)
       if (turn.clip.complete && turn.clip.samples === 0) endTurn(turn, turn.cut)
@@ -402,7 +543,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (!turn.told) return
       const spoken = spokenOf(turn)
       turns = turns.filter((t) => t !== turn)
-      if (player.clip === turn.clip) halt()
+      if (playing?.clip === turn.clip) halt()
       handlers.onTurnEnd({
         id: turn.id,
         text: turn.words.map((w) => w.text).join(''),
@@ -410,6 +551,13 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         interrupted,
         ...(error === undefined ? {} : { error }),
       })
+    }
+
+    const endSaying = (saying: Saying, completed: boolean) => {
+      sayings = sayings.filter((s) => s !== saying)
+      questions = questions.filter((s) => s !== saying)
+      if (playing?.clip === saying.clip) halt()
+      saying.settle(completed)
     }
 
     const dropParked = () => {
@@ -423,7 +571,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (current || lostQuestion) answers = 'kept'
       lostQuestion = false
       for (const turn of [...turns]) endTurn(turn, true)
-      host.drop()
+      for (const saying of [...sayings]) endSaying(saying, false)
       if (current && !current.told) endTurn(current, true)
     }
 
@@ -483,7 +631,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     const cutSpeech = () => {
       const byResult = resultInterrupts
       resultInterrupts = false
-      const heard = !held && !!current && player.clip === current.clip && audible()
+      const heard = !held && !!current && playing?.clip === current.clip && audible()
       // What has come of a held answer is still to be said.
       if (heard) endTurn(current!, true)
       finishSpeech(true)
@@ -598,8 +746,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         // What they asked before is answered together with this, if at all.
         for (const turn of turns.filter((t) => !t.begun)) endTurn(turn, true)
         // The answer waits; so does its sound, while they speak.
-        if (player.clip && !asking()) halt()
-        if (!player.clip) setSpeaking(false)
+        if (playing && !asking()) halt()
+        if (!playing) setSpeaking(false)
         // What the model says from here on answers this, whether Google tells of the end or not.
         if (bounded || !bounds) finishSpeech(true)
         return handlers.onUtteranceStart({ id, source, agoMs })
@@ -719,6 +867,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       const u = utterance
       if (!u) return
       u.text += text
+      handlers.onPartialTranscript?.(u.id, u.text.trim())
       // Its sound is long over.
       if (u.late) u.ended = true
       if (u.ended) waitForWords(u)
@@ -890,7 +1039,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (content?.outputTranscription?.text) {
         const turn = speech()
         turn.words.push({ text: content.outputTranscription.text, at: turn.clip.samples })
-        tellOwn(turn)
+        if (turn.told) showWords(turn)
+        else tellOwn(turn)
       }
       for (const { inlineData } of content?.modelTurn?.parts ?? [])
         if (inlineData?.data && !closed) {
@@ -928,6 +1078,83 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       }
     }
 
+    // ── the host's own words ──
+
+    /** Have `saying` spoken into its clip; gives what stops the making. */
+    const voice = ({ text, clip }: Saying, failed: (err: unknown) => void): (() => void) => {
+      if (options.synthesize) {
+        const controller = new AbortController()
+        void (async () => {
+          const blob = await options.synthesize!(text, {
+            lang: options.lang,
+            signal: controller.signal,
+          })
+          if (!audio.decode) throw new Error('This audio cannot decode what synthesize gives')
+          const pcm = await audio.decode(blob)
+          if (controller.signal.aborted) return
+          if (!pcm.length) throw new Error('synthesize gave no sound')
+          push(clip, pcm)
+          complete(clip)
+        })().catch((err) => {
+          if (!controller.signal.aborted) failed(err)
+        })
+        return () => controller.abort()
+      }
+      return readWithGeminiLive(deps, voiceSetup(), text, {
+        push: (pcm) => push(clip, pcm),
+        end: (exact, err) => (exact ? complete(clip) : failed(err)),
+      })
+    }
+
+    const sayText = (
+      text: string,
+      {
+        question,
+        onStart,
+        signal,
+      }: { question: boolean; onStart?: () => void; signal?: AbortSignal },
+    ): Promise<SpokenText> =>
+      new Promise((resolve) => {
+        if (closed || signal?.aborted || !text.trim())
+          return resolve({ completed: !text.trim() && !question, spoken: '' })
+        const stop = () => {
+          endSaying(saying, false)
+          pump()
+        }
+        const saying: Saying = {
+          text,
+          clip: newClip(() => endSaying(saying, true)),
+          settle: (completed) => {
+            saying.settle = () => {}
+            stopMaking()
+            signal?.removeEventListener('abort', stop)
+            const { heard, samples } = saying.clip
+            const spoken = completed
+              ? text
+              : wordsUpTo(text, samples ? (heard / samples) * 0.99 : 0)
+            if (completed)
+              note(
+                question
+                  ? `[The app asked the person aloud: "${text}". The app itself hears their reply; do not act on it.]`
+                  : `[The app said to the person aloud: "${text}"]`,
+              )
+            resolve({ completed, spoken })
+          },
+        }
+        saying.clip.onStart = () => {
+          if (question) askedAt = now()
+          onStart?.()
+        }
+        ;(question ? questions : sayings).push(saying)
+        signal?.addEventListener('abort', stop, { once: true })
+        const stopMaking = voice(saying, (err) => {
+          endSaying(saying, false)
+          if (closed) return
+          if (err !== undefined) handlers.onError(err, { fatal: false })
+          pump()
+        })
+      })
+
     return {
       async open() {
         // The microphone first, in the tap's own task; Google only once it may listen.
@@ -950,10 +1177,13 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         connection?.close()
         for (const cancel of [...timers]) cancel()
         const turnsLeft = [...turns]
-        player.end([...turnsLeft.map((turn) => turn.clip), ...host.clips()])
+        const sayingsLeft = [...sayings, ...questions]
+        for (const turn of turnsLeft) turn.clip.heard = heardOf(turn.clip)
+        for (const { clip } of sayingsLeft) clip.heard = heardOf(clip)
+        playing = undefined
         audio.close()
         for (const turn of turnsLeft) endTurn(turn, true)
-        host.end()
+        for (const saying of sayingsLeft) endSaying(saying, false)
         setSpeaking(false)
         opening?.reject(new Error('The voice transport was closed'))
         opening = undefined
@@ -997,9 +1227,9 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         }
         pump()
       },
-      say: (text: string) => host.say(text, { question: false }),
+      say: (text: string) => sayText(text, { question: false }),
       ask: (text: string, context: { signal: AbortSignal; onStart: () => void }) =>
-        host.say(text, { question: true, ...context }),
+        sayText(text, { question: true, ...context }),
       hold(on: boolean) {
         if (on && !held) {
           sayRest()
@@ -1008,7 +1238,13 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         }
         held = on
         if (!on) askedAt = undefined
-        if (!on || !asking()) player.pauseSoon(on)
+        if (on && playing && !asking()) {
+          playing.pauseFrom ??= heardOf(playing.clip)
+          tick()
+        } else if (!on && playing) {
+          playing.pauseFrom = undefined
+          tick()
+        }
         pump()
       },
       interrupt() {

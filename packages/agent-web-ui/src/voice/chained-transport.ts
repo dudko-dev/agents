@@ -218,6 +218,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
           }
           if (chunk.done) break
           t.text += chunk.value
+          handlers.onTurnText?.(t.id, t.text)
           say(segmenter.push(chunk.value))
         }
         say(segmenter.flush())
@@ -392,13 +393,12 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
           if (utterance) utterance.bargedIn = true
         },
         async open() {
+          // The detector first: a `record` of its own stream needs it running.
+          const listening = input.detector.start(push, (err) => {
+            if (!closed()) handlers.onError(err, { fatal: true })
+          })
           start()
-          await Promise.all([
-            takes[0].recording,
-            input.detector.start(push, (err) => {
-              if (!closed()) handlers.onError(err, { fatal: true })
-            }),
-          ])
+          await Promise.all([takes[0].recording, listening])
           opened = true
         },
         close() {

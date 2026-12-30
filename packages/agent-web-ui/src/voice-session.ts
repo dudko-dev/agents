@@ -1,7 +1,8 @@
 // The `./voice-session` entry: a hands-free conversation as a store - the session, its parts (the
-// end of a turn, sentences, the speech queue, approvals by voice) and the transports. Its own
-// entry: a chat without the voice mode carries none of it. No framework, no core; only the
-// realtime transports open a connection (to Google, to OpenAI), once the session is started.
+// end of a turn, sentences, the speech queue, approvals by voice, the speech detector), the
+// transports and `createVoiceChat`, which joins them to a chat. Its own entry: a chat without the
+// voice mode carries none of it. No framework, no core; only the realtime transports open a
+// connection (to Google, to OpenAI), once the session is started.
 export * from './voice/endpointer.js'
 export * from './voice/sentences.js'
 export * from './voice/speech-queue.js'
@@ -32,3 +33,8 @@ export {
 } from './voice/openai-realtime-connection.js'
 export * from './voice/openai-realtime-transport.js'
 export * from './voice/session.js'
+export * from './voice/chat.js'
+export * from './voice/chat-words.js'
+export * from './voice/autopilot.js'
+export * from './voice/choose.js'
+export * from './voice/detector.js'

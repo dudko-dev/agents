@@ -189,6 +189,14 @@ export interface RunGoalOptions {
   mode?: 'plan' | 'orchestrator' | 'auto'
 }
 
+/** An exchange no run made, as `record` takes it: what was said, and what was answered aloud. */
+export interface ChatExchange {
+  user?: string
+  assistant?: string
+  /** Added under the answer in the agent's MEMORY only, never shown ("no tool ran for this"). */
+  note?: string
+}
+
 /** `send`'s options. */
 export interface SendOptions {
   /** As `RunGoalOptions.context`; absent = collected now (the location only if already known). */
@@ -417,6 +425,26 @@ export interface AgentController extends AgentControllerActions {
    * every method is then a no-op (`run` resolves `undefined`). Idempotent.
    */
   dispose: () => void
+  /**
+   * While held, a run of this chat started from now on asks about every write, also when the
+   * chat's mode is `'autopilot'` (a stricter mode stays as it is): for a view that answers the
+   * requests itself, a voice conversation. `approvalMode` does not change. Returns the release.
+   * A core without a mode per run (`RunOptions.toolApprovalMode`) refuses such a run.
+   */
+  askAboutWrites: () => () => void
+  /**
+   * An exchange no run made (a live voice model answered by itself): added to the transcript and
+   * to the agent's memory of the conversation, so the next run knows of it. It waits for whatever
+   * writes that memory (a run, a compaction). A conversation that has left the view (`sessionId`)
+   * gets it in its memory only. `false`: nothing was taken (empty, disposed, an agent on a server).
+   */
+  record: (exchange: ChatExchange, sessionId?: string) => boolean
+  /**
+   * The voice was cut on this answer and did not go back to it: the message shows `spoken` (its
+   * beginning), the whole answer stays on it (`written`). Nothing changes while the answer is
+   * being written, or when `spoken` is not a proper beginning of it.
+   */
+  showSpoken: (messageId: string, spoken: string) => void
   /** The built agent, once ready (`undefined` while building, after a failure or `dispose`). */
   readonly agent: Agent | undefined
   /** Whether `dispose` was called. */
@@ -754,12 +782,80 @@ export const createAgentController = (
   // compaction - and the session it writes.
   const writing = new Map<Promise<unknown>, string>()
 
+  // How many views answer the consent requests themselves (`askAboutWrites`).
+  let asking = 0
+  const askAboutWrites = (): (() => void) => {
+    let held = true
+    asking += 1
+    return () => {
+      if (held) asking -= 1
+      held = false
+    }
+  }
+
+  // Exchanges no run made, written one after another; which of `writing` they are.
+  let recording: Promise<unknown> = Promise.resolve()
+  const records = new Set<Promise<unknown>>()
+  // Bumped when a conversation is dropped (`reset`, `forgetSession`): what waited for it goes too.
+  const dropped = new Map<string, number>()
+  const drop = (id: string): void => void dropped.set(id, (dropped.get(id) ?? 0) + 1)
+  // Exchanges of a chat that was not in view: shown when it is again, for its writer to save.
+  const unshown = new Map<string, { user: string; assistant: string; at: number }[]>()
+
+  const record = (exchange: ChatExchange, of: string = sessionId): boolean => {
+    const user = exchange.user?.trim() ?? ''
+    const assistant = exchange.assistant?.trim() ?? ''
+    if (disposed || (!user && !assistant)) return false
+    const generation = dropped.get(of) ?? 0
+    const at = Date.now()
+    const runs = () =>
+      [...writing].filter(([work, s]) => s === of && !records.has(work)).map(([work]) => work)
+    const work = recording.then(async () => {
+      // After the run or compaction under way (and a follow-up run it starts).
+      for (let busy = runs(); busy.length; busy = runs()) await Promise.allSettled(busy)
+      if ((dropped.get(of) ?? 0) !== generation) return
+      if (of === sessionId) dispatch({ type: 'exchange', user, assistant, at })
+      else unshown.set(of, [...(unshown.get(of) ?? []), { user, assistant, at }])
+      const memory = config.memory
+      if (!memory) return
+      // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
+      const { neutralizeActionRecords: plain } = await loadAgentCore()
+      if (user) await memory.append(of, { role: 'user', content: plain(user) })
+      if (assistant) {
+        const kept = plain(assistant)
+        const content = exchange.note ? `${kept}\n${exchange.note}` : kept
+        await memory.append(of, { role: 'assistant', content })
+      }
+    })
+    // A memory that fails is warned about, as a run's failure to write it is.
+    const done: Promise<void> = work
+      .catch((err) => console.warn('the exchange was not kept in memory:', errMessage(err)))
+      .finally(() => {
+        records.delete(done)
+        writing.delete(done)
+      })
+    recording = done
+    records.add(done)
+    writing.set(done, of)
+    return true
+  }
+
+  const showSpoken = (messageId: string, spoken: string): void =>
+    dispatch({ type: 'spoken', id: messageId, spoken })
+
   // ── the methods ──
   const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
     const current = agent
     // An agent was built: the core is loaded.
     const core = agentCoreIfLoaded()
     if (disposed || !current || abort || !core) return undefined // not ready, or already running
+    const mustAsk = asking > 0 && mode === 'autopilot'
+    // A core without a mode per run would run the writes unseen: refused rather than let through.
+    if (mustAsk && typeof current.toolApprovalModeOf !== 'function') {
+      const error = 'This version of @dudko.dev/agent-web cannot ask about one run’s writes'
+      dispatch({ type: 'event', event: { type: 'error', phase: 'run', error } })
+      return undefined
+    }
     const controller = new AbortController()
     abort = controller
     const runControl = core.createRunControl()
@@ -813,6 +909,8 @@ export const createAgentController = (
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
         // The person's pick for this run (`setThinking`); 'auto' sends nothing.
         ...(thinking.runLevel() ? { thinking: thinking.runLevel() } : {}),
+        // Somebody answers the requests (`askAboutWrites`): this run's own mode, not the chat's.
+        ...(mustAsk ? { toolApprovalMode: 'ask-writes' as const } : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // Without WebCrypto the core names the run.
@@ -977,6 +1075,8 @@ export const createAgentController = (
     if (disposed) return
     if (live?.session === sessionId) live.dropped = true
     owed.delete(sessionId)
+    unshown.delete(sessionId)
+    drop(sessionId)
     leaveView()
     dispatch({ type: 'reset' })
     // "New conversation" means the agent forgets it too, not just the view.
@@ -984,6 +1084,8 @@ export const createAgentController = (
   }
 
   const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
+    drop(id)
+    unshown.delete(id)
     const memory = config.memory
     if (!memory) return
     const under = [...writing].filter(([, of]) => of === id).map(([work]) => work)
@@ -1034,6 +1136,8 @@ export const createAgentController = (
     dispatch({ type: 'load', messages: chat.messages ?? [], totalUsage: chat.totalUsage })
     // The session is part of the snapshot: a switch is a change even when the view is not.
     if (switched && state === before) changed()
+    for (const exchange of unshown.get(sessionId) ?? []) dispatch({ type: 'exchange', ...exchange })
+    unshown.delete(sessionId)
     offerOwed()
     syncWatch()
   }
@@ -1227,6 +1331,9 @@ export const createAgentController = (
     sampleForApp,
     compact,
     loadChat,
+    askAboutWrites,
+    record,
+    showSpoken,
   }
 }
 
