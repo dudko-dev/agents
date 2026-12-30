@@ -40,7 +40,6 @@ import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
   createVoiceTasks,
   geminiFunctionsOf,
-  NOT_FOR_ME,
   type VoiceChatTask,
   type VoiceTasks,
   type VoiceTasksOptions,
@@ -265,6 +264,12 @@ const PARTICIPANT_FUNCTIONS: GeminiLiveFunction[] = [
   },
 ]
 
+/** With background tasks a "stop" is not taken for the talk of others: then the model answers. */
+const LET_PASS: GeminiLiveFunction = {
+  ...PARTICIPANT_FUNCTIONS.find((f) => f.name === 'not_for_me')!,
+  scheduling: (result) => ((result as { ok?: boolean })?.ok ? 'SILENT' : 'WHEN_IDLE'),
+}
+
 /** The request being handled. */
 interface Current {
   id: string
@@ -338,8 +343,8 @@ interface Talk {
   asking?: string
   /** What was heard last was not said to the agent: it says nothing until somebody speaks again. */
   silent?: boolean
-  /** The person sent these words by hand: the model cannot let them pass. */
-  forIt?: boolean
+  /** The chain's words for the agent that no turn has answered. */
+  carried: string[]
   /** The chain's model called a function in this turn. */
   called?: boolean
   newsDue?: boolean
@@ -764,7 +769,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       words: text,
       before: [...t.unjudged],
       messages: s.messages,
-      working: s.isRunning,
+      working: s.isRunning || !!t.tasks?.going().length,
       assistantName,
     })
     const controller = new AbortController()
@@ -905,36 +910,47 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     signal: AbortSignal,
     pressed: boolean,
   ): AsyncGenerator<string> {
-    t.asking = text
-    if (pressed) {
-      // They were forgotten when they were let pass.
-      of.own.heard(text)
-      t.silent = false
-    }
-    t.forIt = pressed
-    // What is said from now on is for the next answer.
-    of.own.mark()
     const s = chat.getSnapshot()
-    if (isVoicePhrase(text, words.stopPhrases)) {
+    const stop = isVoicePhrase(text, words.stopPhrases)
+    if (stop) {
+      t.stops++
+      t.carried = []
+      of.own.mark()
+      of.own.forget()
       const going = of.going().length + (s.isRunning ? 1 : 0)
       // Which of several is the model's to ask.
       if (going < 2) {
+        t.asking = text
         of.stopAll()
         if (going) yield words.stopped
         return
       }
     }
-    const question = s.pendingQuestions[0]
-    const picked = question && answerOf(question, text)
+    // Only now are they words a task may get.
+    const act = () => {
+      of.own.heard(text)
+      of.own.mark()
+      t.carried.push(text)
+    }
+    // Not asked after a "stop", nor when a question was read out: what comes is its answer.
+    if (participant && !pressed && !stop && !of.asked()) {
+      if ((await judge(t, text, act)) === 'dropped') return
+    } else act()
+    // More was said meanwhile: the next turn takes these words along.
+    if (signal.aborted || !t.carried.length) return
+    const said = (t.asking = t.carried.splice(0).join(' '))
+    t.called = false
+    const question = chat.getSnapshot().pendingQuestions[0]
+    const picked = question && answerOf(question, said)
     // The very words of an option need no model.
-    if (picked && 'choice' in picked && of.answer().ok) return
+    if (picked && 'choice' in picked && of.answer().ok) return void (t.called = true)
     if (!chat.taskHost?.current()) return yield words.notReady
     try {
-      t.called = false
-      const said = await talkOf!.reply(text, signal, pressed)
+      const reply = await talkOf!.reply(said, signal)
+      if (signal.aborted || talk !== t) return
+      if (reply.trim()) yield reply
       // Nothing done and nothing said: the model let it pass.
-      if (participant && !said.trim() && !t.called && !signal.aborted && talk === t) letPass(t, of)
-      if (said && !t.silent) yield said
+      else if (participant && !pressed && !stop && !t.called) letPass(t, of)
     } catch (err) {
       if (signal.aborted) return
       console.error(err)
@@ -943,14 +959,17 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   }
 
   /** What was said, and what of the answer was heard: messages of the chat. */
-  const conversed = (t: Talk, spoken: string) => {
+  const conversed = (t: Talk, spoken: string, interrupted: boolean) => {
     const user = t.asking
     t.asking = undefined
     if (user === undefined) return
+    // Cut before anything came of it: the next turn answers it too.
+    if (interrupted && !t.called && !spoken) return void t.carried.unshift(user)
     t.tasks?.own.forget()
-    if (t.silent) return
     t.tasks?.exchanged(user, spoken)
-    chat.record({ user, assistant: spoken.trim(), note: TASKS_NOTE }, t.sessionId)
+    // Its words may be in the chat already (`beforeRecord`).
+    if (user || spoken.trim())
+      chat.record({ user, assistant: spoken.trim(), note: TASKS_NOTE }, t.sessionId)
   }
 
   async function* follow(t: Talk, signal: AbortSignal): AsyncGenerator<string> {
@@ -1189,7 +1208,6 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** What was heard was not said to the agent: not kept, not answered, never a task's. */
   const letPass = (t: Talk, of: VoiceTasks) => {
-    if (t.forIt) return { ok: false, message: 'The person pressed a button: it is for you.' }
     if (isVoicePhrase(of.own.latest(), words.stopPhrases))
       return { ok: false, message: 'They said to stop: that is always for you.' }
     const passed = chained ? t.asking : t.unsent.join(' ') || t.answered?.user
@@ -1197,6 +1215,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (t.unsent.length) recordAnswered(t)
     t.answered = undefined
     t.unsent = []
+    t.asking = undefined
     of.overheard()
     t.silent = true
     if (passed) keep(passed)
@@ -1226,7 +1245,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (signal.aborted) return { ok: false }
     if (talk) talk.called = true
     if (name === 'autopilot_off') return autopilotOff()
-    if (name === NOT_FOR_ME && participant && talk?.tasks) return letPass(talk, talk.tasks)
+    if (name === 'not_for_me' && participant && talk?.tasks) return letPass(talk, talk.tasks)
     return tasks!.execute(name, args, signal)
   }
 
@@ -1247,7 +1266,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const result = await taskCall(call.name, call.arguments, signal)
       if (talk !== t || signal.aborted) return
       // As below: an answer to it would be spoken to.
-      if (call.name === NOT_FOR_ME && t.silent && !silentAnswers) t.calls.delete(call.id)
+      if (call.name === 'not_for_me' && t.silent && !silentAnswers) t.calls.delete(call.id)
       else reply(result)
       return
     }
@@ -1381,8 +1400,6 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           if (event.source === 'owner') {
             if (!event.forApproval) {
               t.silent = false
-              t.forIt = false
-              if (chained) t.tasks?.own.heard(event.text)
             }
             // A clear phrase works also when no model calls for it (the chain's own words are
             // read in `respond`).
@@ -1405,7 +1422,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         case 'agent':
           if (event.id === sayingId) saying = ''
           if (!event.interrupted) heard = ''
-          if (chained && t.tasks) conversed(t, event.spoken)
+          if (chained && t.tasks) conversed(t, event.spoken, event.interrupted)
           else if (chained) turnEnded(t, event)
           else liveTurnEnded(t, event.spoken)
           publish()
@@ -1450,6 +1467,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (!(reason === 'left' && chat.getSnapshot().sessionId === t.sessionId)) {
       recordAnswered(t)
       const user = t.unsent.splice(0).join(' ')
+      if (t.carried.length) chat.record({ user: t.carried.splice(0).join(' ') }, t.sessionId)
       // Words nothing showed to be for the assistant are not kept.
       if (user && !participant) chat.record({ user }, t.sessionId)
     }
@@ -1559,10 +1577,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         const own =
           options.liveInstructions ??
           (of ? undefined : liveInstructions(assistantName, participant))
-        return [own, of?.prompt(), instructions].filter(Boolean).join('\n\n')
+        return [own, of?.prompt(participant), instructions].filter(Boolean).join('\n\n')
       },
       functions: of
-        ? geminiFunctionsOf(of.tools)
+        ? [...geminiFunctionsOf(of.tools), ...(participant ? [LET_PASS] : [])]
         : participant
           ? PARTICIPANT_FUNCTIONS
           : LIVE_FUNCTIONS,
@@ -1622,13 +1640,19 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       chat,
       host,
       options: options.tasks ?? {},
-      participant,
       assistantName: () => assistantName,
       words,
       now,
       answerOf,
       beforeRecord: () => {
-        if (talk) keepAnswered(talk)
+        if (!talk) return
+        keepAnswered(talk)
+        // The answer is still being said: the words that began the task go before its end.
+        if (chained && talk.called && talk.asking) {
+          chat.record({ user: talk.asking }, talk.sessionId)
+          talk.tasks?.exchanged(talk.asking, '')
+          talk.asking = ''
+        }
       },
       onChange: () => {
         if (talk) onChat(talk)
@@ -1705,6 +1729,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         unsentAt: now(),
         spoke: false,
         quiet: false,
+        carried: [],
         calls: new Map(),
         ...(several ? { tasks: several } : {}),
         hearings: 0,

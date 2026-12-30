@@ -765,7 +765,7 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
   or to memory: `overheard` shows the last one until the next words or the end, and
   `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
   speech still pauses an announced action, and being spoken to approves nothing.
-  - Chain, without background tasks: before each utterance one short question goes to a small model (`controller.decide`,
+  - Chain: before each utterance one short question goes to a small model (`controller.decide`,
     counted in the chat's usage), except while the assistant waits for an answer. No clear yes
     within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
     overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
@@ -835,10 +835,10 @@ voice.getSnapshot().tasks
 `stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
 `chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
 
-- **Whether it is spoken to** the model that talks judges in the same answer (the chain asks no
-  second question). Words it says were not for it (its function `not_for_me`), or answers with
-  nothing, get no answer and reach no task. `sendOverheard` gives them to the chain's model as said
-  to it; with Gemini Live they become a task of their own, or the answer to a question read out.
+- **Words that were not said to it** (`listenFor`, above) start no task and go to none. So do
+  words the model answers with nothing: they are `overheard`, and nothing is played.
+  `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
+  own, or the answer to a question read out.
 - **"Stop"** stops the one thing that goes at once. Of several the model asks or picks which.
 - **What a task is asked** are the person's own words. The model that talks picks which part of
   them is for which task; a text the person did not say is replaced by the utterance it resembles,

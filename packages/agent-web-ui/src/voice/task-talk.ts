@@ -17,7 +17,7 @@ const WORDLESS = /^(Executed \d+ tool call\(s\)\.|Step produced no output\.)/
 
 export interface TaskTalk {
   /** What to say to `text`; '' when the model said nothing. */
-  reply: (text: string, signal: AbortSignal, pressed: boolean) => Promise<string>
+  reply: (text: string, signal: AbortSignal) => Promise<string>
 }
 
 export const createTaskTalk = (deps: {
@@ -36,7 +36,7 @@ export const createTaskTalk = (deps: {
     const { core, config } = current
     // Another model was picked for the chat: this one follows.
     const of = deps.fast ?? config
-    const prompt = tasks.prompt()
+    const prompt = tasks.prompt(false)
     if (made?.of === of && made.prompt === prompt) return made.agent
     const { model, credentials, thinking } = { ...config, ...deps.fast }
     const { toolMode } = of
@@ -89,14 +89,9 @@ export const createTaskTalk = (deps: {
   }
 
   return {
-    async reply(text, signal, pressed) {
+    async reply(text, signal) {
       const agent = await agentOf()
-      const { final, trace } = await agent.run(
-        `${text}\n\n[The app: ${pressed ? 'The person pressed a button to send you these words: they are for you.' : tasks.addressing()}]`,
-        {
-          signal,
-        },
-      )
+      const { final, trace } = await agent.run(text, { signal })
       // The core has a sentence of its own for a run without words ("the changes have been applied").
       return trace.some(({ summary }) => summary.trim() && !WORDLESS.test(summary)) ? final : ''
     },

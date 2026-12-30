@@ -10,7 +10,7 @@ import {
 import { fakeLive } from './gemini-live.ts'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './scripted-model.ts'
 import { fakeClock, settled } from './voice.ts'
-import { turn, until } from './voice-chat.ts'
+import { judgedWords, turn, until } from './voice-chat.ts'
 
 const anyObject = {
   [Symbol.for('vercel.ai.schema')]: true,
@@ -20,6 +20,8 @@ const anyObject = {
 
 /** The first line of what a run was asked. */
 export const goalLine = (info: CallInfo) => /GOAL:\s*([^\n]*)/i.exec(info.user)?.[1] ?? info.user
+/** The question whether words were for the assistant. */
+export const isJudge = (info: CallInfo) => info.system.startsWith('You answer one closed question')
 /** A call of the chain's fast model, not of a task. */
 export const isTalk = (info: CallInfo) => info.system.includes('You talk with the person')
 
@@ -32,6 +34,8 @@ let uid = 0
 export const taskChat = async (
   talk: (info: CallInfo) => Reply = () => ({ text: 'Fine.' }),
   over: Partial<BrowserAgentConfig> = {},
+  /** Whether words were for the assistant, as the chain asks it. */
+  judge: (words: string) => string = () => 'addressed',
 ) => {
   const ran: string[] = []
   const gates = new Map<string, { wait: Promise<void>; open: () => void }>()
@@ -48,6 +52,7 @@ export const taskChat = async (
       },
     })
   const { model, calls } = scriptedModel((info): Reply => {
+    if (isJudge(info)) return { text: judge(judgedWords(info.user)) }
     if (isTalk(info)) return talk(info)
     const goal = goalLine(info)
     switch (stageOf(info)) {
@@ -115,7 +120,9 @@ export const taskChat = async (
     release: (text: string) => gates.get(text)?.open(),
     /** What the tasks were asked, in the order they were planned. */
     goals: () =>
-      calls.filter((c) => !isTalk(c) && stageOf(c) === 'planner').map((c) => c.user as string),
+      calls
+        .filter((c) => !isJudge(c) && !isTalk(c) && stageOf(c) === 'planner')
+        .map((c) => c.user as string),
   }
 }
 export type TaskChat = Awaited<ReturnType<typeof taskChat>>

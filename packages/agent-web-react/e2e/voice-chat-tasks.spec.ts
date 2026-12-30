@@ -84,6 +84,11 @@ test('two tasks at once, how they are by voice, and what became of them', async 
     .poll(spoken, { timeout: 30_000 })
     .toEqual(['I have started both.', 'Both are still going.'])
 
+  // How much of an answer was heard is known at its end: only then is it a message.
+  await expect
+    .poll(() => page.evaluate(() => window.voiceChat.chat().messages.length), { timeout: 30_000 })
+    .toBe(4)
+
   await page.evaluate(() => window.voiceChat.letGo())
   await expect
     .poll(() => page.evaluate(() => window.voiceChat.tasks()))

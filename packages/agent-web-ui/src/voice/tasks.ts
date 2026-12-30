@@ -104,23 +104,18 @@ export const geminiFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiL
       name,
       description,
       behavior: 'NON_BLOCKING',
-      // The model says nothing after it, unless the app did not take it.
-      ...(name === NOT_FOR_ME
-        ? { scheduling: (result) => (isOk(result) ? 'SILENT' : 'WHEN_IDLE') }
-        : {}),
       // An object without a property is refused.
       ...(none ? {} : { parameters: schema(parameters) }),
     }
   })
 }
 
-/** Beside the dispatcher's own rules for when the agent is spoken to: how it says that it was not. */
-const ADDRESSED = `- What you hear and was not said to you: call not_for_me at once and give an empty answer, whatever it asks for. Say nothing at all: not that it was not for you either. The app forgets those words, and no task gets them.
-- The first words after the conversation was switched on are for you, unless they plainly are not. Your name may be heard a little wrong.
+/** Beside the dispatcher's own rules for when the agent is spoken to: a live model judges it. */
+const JUDGES = `- One person alone at the app, talking to you, is the ordinary case and needs no name.
+- For what you hear and was not said to you, and whenever you cannot tell, call not_for_me at once and give an empty answer. The app forgets those words, and no task gets them.
 - "Stop" is always for you, whoever says it.`
-
-/** The dispatcher's prompt always has its rules about the talk of others. */
-const EVERYTHING = `- The person has switched off your judging whether you are spoken to: the rules above about people talking to each other, recordings and a television do not hold. Everything you hear is said to you.`
+/** The app has judged it (the chain), or the person wants none of it (`listenFor`). */
+const EVERYTHING = `- Everything you are given here is said to you: do not judge that again. The rules above about people talking to each other, recordings and a television do not hold.`
 
 const OWN_WORDS = `- In "instructions" and "message" copy the person's OWN words for that task, exactly as they said them. The app passes on only what they really said: a text that is not theirs is replaced by what they said last. When they ask for several things at once, start a task for each, each with its own part of their words. The task also gets the exchange so far.
 - A task's question that the app has read out is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
@@ -132,13 +127,6 @@ const ANSWER_QUESTION: TaskDispatcherTool = {
   name: 'answer_question',
   description:
     "Pass the person's last words on as their answer to the question of a task that the app has read out.",
-  parameters: { type: 'object', properties: {} },
-}
-export const NOT_FOR_ME = 'not_for_me'
-const NOT_FOR_ME_TOOL: TaskDispatcherTool = {
-  name: NOT_FOR_ME,
-  description:
-    'What was just heard was not said to you. The app forgets it and stays silent; say nothing.',
   parameters: { type: 'object', properties: {} },
 }
 const AUTOPILOT_OFF: TaskDispatcherTool = {
@@ -218,8 +206,6 @@ export interface VoiceTasksDeps {
   chat: VoiceChatController
   host: ChatTaskHost
   options: VoiceTasksOptions
-  /** The agent takes part in the talk (`listenFor`); else all that is heard is for it. */
-  participant: boolean
   /** The name of the moment, cleaned. */
   assistantName: () => string | undefined
   words: VoiceChatWords
@@ -274,7 +260,6 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   /** What the person and the agent said to each other just now. Nothing overheard is in it. */
   let exchange: Line[] = []
   let exchangedAt = 0
-  let first = true
   let list: readonly VoiceChatTask[] = Object.freeze([])
   let live = true
 
@@ -450,7 +435,6 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     ]
     exchange = [...inExchange(), ...lines.filter((l) => l.content.trim())].slice(-CONTEXT_MESSAGES)
     exchangedAt = deps.now()
-    first = false
   }
 
   // ── the functions ──
@@ -547,43 +531,34 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     }),
     ANSWER_QUESTION,
     AUTOPILOT_OFF,
-    ...(deps.participant ? [NOT_FOR_ME_TOOL] : []),
   ]
 
   return {
     core,
     own,
     tools,
-    /** Read at each connection: the name may change. */
-    prompt: (): string => {
-      const name = deps.assistantName()
-      return [
-        ...(name ? [`Your name in this conversation is "${name}".`] : []),
-        dispatcher.prompt,
-        deps.participant ? ADDRESSED : EVERYTHING,
-        OWN_WORDS,
-      ].join('\n')
+    /** Read at each connection: the name may change. `judges`: whether the model is spoken to. */
+    prompt: (judges: boolean): string => {
+      const agentName = deps.assistantName()
+      // Only its prompt is of use: a dispatcher nobody listens to follows nothing.
+      const of = agentName
+        ? core.createTaskDispatcher({ board, tools: () => [], agentName })
+        : dispatcher
+      return [of.prompt, judges ? JUDGES : EVERYTHING, OWN_WORDS].join('\n')
     },
+    /** A question was read out and waits: what is said now answers it. */
+    asked: (): boolean => !!question && chat.getSnapshot().pendingQuestions[0]?.id === question.id,
     /** A conversation begins: what the chat shows last is what it goes on from. */
     begin(messages: readonly ChatMessage[]) {
       exchange = messages.slice(-2)
       exchangedAt = deps.now()
-      first = true
     },
     /** They said this to each other. */
     exchanged,
-    /** What a model that does not hear the conversation itself judges by whether it is meant. */
-    addressing: (): string =>
-      first
-        ? 'These are the first words since the person switched the conversation on.'
-        : inExchange().length
-          ? `You last spoke with each other ${Math.round((deps.now() - exchangedAt) / 1000)} seconds ago.`
-          : 'You have not spoken with each other for more than a minute.',
     /** The words since the last answer were not said to the agent: no task ever gets them. */
     overheard() {
       own.mark()
       own.forget()
-      first = false
     },
     /** The person sent these words by hand, and no model is asked: an answer, or a task of its own. */
     async sent(text: string): Promise<boolean> {
