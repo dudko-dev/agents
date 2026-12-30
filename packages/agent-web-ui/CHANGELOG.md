@@ -23,6 +23,7 @@
 - **ElevenLabs in the voice session, `createElevenLabsSpeech`** (`./voice-session`): speech to text and text to speech for `createChainedTransport`, with the person's key or single-use tokens of your server. An utterance is recognized while it is spoken; when that fails its whole recording is uploaded. Quiet stays on the device
 
 ### :bug: Fixes
+- A chat's header with the button of a voice conversation and a long usage, in a narrow column (a phone on its side with both panels open), no longer pushes its last button out: the token count gives way last
 - An agent on a server: a message stopped while its page context was still read was given back and sent all the same
 - **One focus ring, not two:** on a page with its own `:focus-visible` rule the search of a side panel and the message box had a second, square ring inside the rounded one
 - **A chat binding says a chat is not on this device only when it is not:** a chat asked for and passed over by a newer request was reported as `not-here`. One the store no longer has is said to be not here, also while the list still shows it (`ChatSaver.open`'s `onMissing`; `open` of `createChatBinding` may resolve `'missing'`)
