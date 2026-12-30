@@ -1,7 +1,7 @@
 import type { Skill } from '@dudko.dev/agent-web'
 
 /**
- * The three tool features of Settings → App and data → Tools, each a switch the person can turn
+ * The three tool features of Settings → Tools, each a switch the person can turn
  * off (all ON by default, `state/settings.ts`):
  *
  * - `runJs` - JavaScript in the sandbox (`run_js`, the core's `sandbox`);

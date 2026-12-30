@@ -262,6 +262,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Kay aparatopi modeloqa huk chatpim kutichichkan. Tukunankama suyay utaq sayachiy.',
+  chatNewAnswer: 'musuq kutichiy',
+  deleteAnsweringChat: 'Kay chatqa kutichichkanraqmi. Pichaptiykiqa kutichiyqa sayanqa.',
   fromAnotherTab: 'huk pestañamanta',
   failed: 'pantasqa',
   toolUnfinished: 'mana tukusqa',

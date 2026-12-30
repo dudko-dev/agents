@@ -12,6 +12,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:dudko_agent/dudko_agent.dart' show RunFile;
@@ -260,6 +261,34 @@ class _Notice {
   final List<String> examples;
 }
 
+/// What is typed and attached in each of the chats one composer serves ([AgentComposer.drafts],
+/// [AgentComposer.chat]): kept by whoever owns the composer, so it outlives it.
+class ComposerDrafts {
+  final _kept = <String, _ChatDraft>{};
+  final _gone = <String>{};
+  // The last [AgentComposer.draft] put into a box: a composer built again does not take it twice.
+  String? _taken;
+
+  /// Something is typed or attached, and not sent, in a chat whose box is not shown.
+  bool get isNotEmpty => _kept.values.any((d) => !d.isEmpty);
+
+  /// The chat [chat] is gone, and what was typed for it.
+  void forget(String chat) {
+    _gone.add(chat);
+    _kept.remove(chat);
+  }
+
+  _ChatDraft? _of(String chat) =>
+      _gone.contains(chat) ? null : _kept.putIfAbsent(chat, _ChatDraft.new);
+}
+
+class _ChatDraft {
+  TextEditingValue text = TextEditingValue.empty;
+  final attachments = <ComposerAttachment>[];
+  final notices = <_Notice>[];
+  bool get isEmpty => text.text.trim().isEmpty && attachments.isEmpty;
+}
+
 /// The message box.
 class AgentComposer extends StatefulWidget {
   const AgentComposer({
@@ -310,6 +339,11 @@ class AgentComposer extends StatefulWidget {
     this.dropZone,
     this.pageContext,
     this.showPageContext = true,
+    this.chat,
+    this.drafts,
+    this.runStartedAt,
+    this.lastRunMs,
+    this.refusalOf,
   });
 
   final bool running;
@@ -441,6 +475,21 @@ class AgentComposer extends StatefulWidget {
   /// The "Sharing: …" chip (default true).
   final bool showPageContext;
 
+  /// The chat the box writes to, where one composer serves several that answer at once: with
+  /// [drafts], each keeps its own text, attachments and notices, and the run's clock is that
+  /// chat's ([runStartedAt], [lastRunMs]). Null: one box for whatever is shown.
+  final String? chat;
+  final ComposerDrafts? drafts;
+
+  /// When the run of [chat] began (milliseconds), and how long its last one took.
+  final int? runStartedAt;
+  final int? lastRunMs;
+
+  /// Why something cannot be done now, in words, or null: asked before a command that runs at
+  /// once, and (with a null command) before what was not delivered is sent. What is said is shown
+  /// and nothing is done.
+  final String? Function(SlashCommand? command)? refusalOf;
+
   @override
   State<AgentComposer> createState() => AgentComposerState();
 }
@@ -455,7 +504,11 @@ class AgentComposerState extends State<AgentComposer> {
   bool _paletteDismissed = false;
   int _active = 0;
   bool _waiting = false;
-  bool _adding = false;
+  // The chats files are being added to.
+  final _addingIn = <String?>{};
+  // The chats a dictation and a recording began in.
+  String? _sttChat;
+  String? _recChat;
   bool _dragging = false;
   final _dropNote = OverlayPortalController();
   bool _dropListening = false;
@@ -464,12 +517,70 @@ class AgentComposerState extends State<AgentComposer> {
   String? _sttDismissed;
   AudioRecorderController? _recorder;
 
+  // The chat the box shows ([AgentComposer.chat]): what is still on its way for another one goes
+  // to that one's draft.
+  String? get _chat => widget.drafts == null ? null : widget.chat;
+
+  bool _shows(String? chat) => chat == _chat;
+
+  _ChatDraft? _draftOf(String? chat) => chat == null ? null : widget.drafts?._of(chat);
+
+  bool get _adding => _addingIn.contains(_chat);
+
+  /// What is in the box, put away as [chat]'s.
+  void _keep(ComposerDrafts? drafts, String chat) {
+    final d = drafts?._of(chat);
+    if (d == null) return;
+    d.text = _text.value;
+    d.attachments
+      ..clear()
+      ..addAll(_own);
+    d.notices
+      ..clear()
+      ..addAll(_notices);
+  }
+
+  /// [chat]'s own taken into the box.
+  void _take(String? chat) {
+    final d = chat == null ? null : widget.drafts?._kept.remove(chat);
+    _own
+      ..clear()
+      ..addAll(d?.attachments ?? const []);
+    _notices
+      ..clear()
+      ..addAll(d?.notices ?? const []);
+    _text.value = d?.text ?? TextEditingValue.empty;
+  }
+
+  /// The box is another chat's from here: what is in it is put away as [before]'s and the new
+  /// one's taken out. The microphone stops; what it still brings goes to where it began.
+  void _turn(ComposerDrafts? drafts, String before) {
+    if (_stt?.listening ?? false) {
+      _sttChat ??= before;
+      _stt!.stop();
+    }
+    final rec = _recorder;
+    if (rec?.state == 'recording') {
+      _recChat ??= before;
+      unawaited(_finishRecording());
+    } else if (rec?.state == 'starting') {
+      rec?.cancel();
+    }
+    _keep(drafts, before);
+    _take(_chat);
+    _waiting = false;
+    _paletteOpen = false;
+    _paletteDismissed = false;
+    _active = 0;
+  }
+
   @override
   void initState() {
     super.initState();
     _openSpeech();
     _openRecorder();
     _syncDropAndPaste();
+    if (_chat != null) _take(_chat);
     _takeDraft(null);
     _text.addListener(_syncCommandMenu);
   }
@@ -519,7 +630,11 @@ class AgentComposerState extends State<AgentComposer> {
   /// A final phrase: into the box when it fits there, else all of it as an attachment.
   void _heard(String heard) {
     if (!mounted || heard.isEmpty) return;
-    final now = _text.text;
+    final chat = _sttChat ?? _chat;
+    final box = _shows(chat) ? _text.text : _draftOf(chat)?.text.text;
+    // (Of a chat that is gone.)
+    if (box == null) return;
+    final now = box;
     final sep = now.trim().isEmpty ? '' : ' ';
     final max = widget.longText?.maxInputChars;
     final route = longTextRoute(
@@ -532,11 +647,19 @@ class AgentComposerState extends State<AgentComposer> {
     );
     switch (route) {
       case 'insert':
-        _setText(now.trim().isEmpty ? heard : '${now.trimRight()} $heard');
+        final next = now.trim().isEmpty ? heard : '${now.trimRight()} $heard';
+        if (_shows(chat)) {
+          _setText(next);
+        } else {
+          _draftOf(chat)?.text = TextEditingValue(
+            text: next,
+            selection: TextSelection.collapsed(offset: next.length),
+          );
+        }
       case 'attach':
-        _attachLong(heard, 'dictation');
+        _attachLong(heard, 'dictation', chat: chat);
       default:
-        _say(_Notice(AgentLabels.of(context).n('longTextRefused', max ?? 0), tone: 'warn'));
+        _sayIn(chat, _Notice(AgentLabels.of(context).n('longTextRefused', max ?? 0), tone: 'warn'));
     }
   }
 
@@ -566,7 +689,7 @@ class AgentComposerState extends State<AgentComposer> {
     final limited = _recorder?.limited;
     if (limited != null) {
       _recorder!.clear();
-      _say(_Notice(AgentLabels.of(context).t('recordingLimit')));
+      _sayIn(_recChat ?? _chat, _Notice(AgentLabels.of(context).t('recordingLimit')));
       _addRecording(limited);
       return;
     }
@@ -584,6 +707,7 @@ class AgentComposerState extends State<AgentComposer> {
   /// same bounds as any file sent as it is: its own size, then the message's total.
   void _addRecording(RecordedAudio audio) {
     if (!mounted || audio.bytes.isEmpty) return;
+    final chat = _recChat ?? _chat;
     final l = AgentLabels.of(context);
     final bounds = (widget.attachmentOptions ?? const ComposerAttachmentOptions()).bounds;
     final name = voiceMessageName(DateTime.now(), audioExtensionOf(audio.mediaType));
@@ -594,7 +718,8 @@ class AgentComposerState extends State<AgentComposer> {
       bounds: bounds,
     );
     if (over != null) {
-      _say(
+      _sayIn(
+        chat,
         _Notice(
           l.t('tooLarge', {'name': l.t('voiceMessage'), 'mb': _mb(over.limit)}),
           tone: 'warn',
@@ -610,12 +735,13 @@ class AgentComposerState extends State<AgentComposer> {
       note: formatClock(audio.durationMs),
     );
     final total = messageOverLimit(
-      [for (final a in _all) (kind: a.kind, bytes: a.size ?? 0)],
+      [for (final a in _allOf(chat)) (kind: a.kind, bytes: a.size ?? 0)],
       (kind: item.kind, bytes: audio.bytes.length),
       bounds: bounds,
     );
     if (total == 'bytes') {
-      _say(
+      _sayIn(
+        chat,
         _Notice(
           l.t('messageTooLarge', {'names': l.t('voiceMessage'), 'mb': _mb(bounds.maxTotalBytes)}),
           tone: 'warn',
@@ -623,7 +749,7 @@ class AgentComposerState extends State<AgentComposer> {
       );
       return;
     }
-    setState(() => _own.add(item));
+    _addTo(chat, item);
   }
 
   @override
@@ -648,6 +774,13 @@ class AgentComposerState extends State<AgentComposer> {
       _stt?.lang = widget.speech?.lang;
     }
     _syncDropAndPaste();
+    final before = oldWidget.drafts == null ? null : oldWidget.chat;
+    if (before != null && before != _chat) {
+      _turn(oldWidget.drafts, before);
+    } else if (before == null && _chat != null) {
+      // (One box until now: what is in it stays as this chat's.)
+      widget.drafts?._kept.remove(_chat);
+    }
     _takeDraft(oldWidget.draft?.id);
     if (_waiting) {
       final step = waitingSendStep(
@@ -671,7 +804,8 @@ class AgentComposerState extends State<AgentComposer> {
 
   void _takeDraft(String? before) {
     final d = widget.draft;
-    if (d == null || d.id == before) return;
+    if (d == null || d.id == before || d.id == widget.drafts?._taken) return;
+    widget.drafts?._taken = d.id;
     final now = _text.text;
     final next = now.trim().isEmpty ? d.text : '$now\n\n${d.text}';
     final max = widget.longText?.maxInputChars;
@@ -685,6 +819,7 @@ class AgentComposerState extends State<AgentComposer> {
 
   @override
   void dispose() {
+    if (_chat case final chat?) _keep(widget.drafts, chat);
     _stopDropAndPaste();
     _closeSpeech();
     _closeRecorder();
@@ -695,6 +830,18 @@ class AgentComposerState extends State<AgentComposer> {
 
   List<ComposerAttachment> get _all => [...widget.attachments, ..._own];
 
+  /// What [chat] has attached: the host's are the shown one's.
+  List<ComposerAttachment> _allOf(String? chat) =>
+      _shows(chat) ? _all : [...?_draftOf(chat)?.attachments];
+
+  void _addTo(String? chat, ComposerAttachment item) {
+    if (_shows(chat)) {
+      setState(() => _own.add(item));
+    } else {
+      _draftOf(chat)?.attachments.add(item);
+    }
+  }
+
   bool get _canAttach =>
       !widget.textOnly && (widget.onAttach != null || widget.attachmentOptions != null);
 
@@ -704,17 +851,33 @@ class AgentComposerState extends State<AgentComposer> {
   /// host asks before it closes the app.
   bool get hasDraft =>
       _hasContent ||
-      _adding ||
+      _addingIn.isNotEmpty ||
       (_stt?.listening ?? false) ||
-      (_recorder?.state ?? 'idle') != 'idle';
+      (_recorder?.state ?? 'idle') != 'idle' ||
+      (widget.drafts?.isNotEmpty ?? false);
 
-  void _say(_Notice n) {
+  void _say(_Notice n) => _sayIn(_chat, n);
+
+  /// A notice over [chat]'s box: said now when it is the one shown.
+  void _sayIn(String? chat, _Notice n) {
     if (!mounted) return;
-    setState(() {
-      _notices.removeWhere((x) => x.text == n.text);
-      _notices.add(n);
-      if (_notices.length > 4) _notices.removeAt(0);
-    });
+    final into = _shows(chat) ? _notices : _draftOf(chat)?.notices;
+    if (into == null) return;
+    void add() {
+      into.removeWhere((x) => x.text == n.text);
+      into.add(n);
+      if (into.length > 4) into.removeAt(0);
+    }
+
+    _shows(chat) ? setState(add) : add();
+  }
+
+  /// A command that runs at once, unless it cannot now: then that is said, and the box stays.
+  bool _refused(SlashCommand? command) {
+    final why = widget.refusalOf?.call(command);
+    if (why == null) return false;
+    _say(_Notice(why, tone: 'error'));
+    return true;
   }
 
   // ── commands ──────────────────────────────────────────────────────────────────
@@ -771,6 +934,7 @@ class AgentComposerState extends State<AgentComposer> {
       if (c.kind != 'prefix' || c.argsHint != null || c.examples.isNotEmpty) _needsText(c);
       return;
     }
+    if (_refused(c)) return;
     _setText('');
     unawaited(c.run?.call(''));
   }
@@ -840,6 +1004,7 @@ class AgentComposerState extends State<AgentComposer> {
           _needsText(c!);
           return;
         case 'run':
+          if (_refused(c)) return;
           _setText('');
           unawaited(c!.run?.call(s.args));
           return;
@@ -883,15 +1048,23 @@ class AgentComposerState extends State<AgentComposer> {
     // The message goes: the mic stops listening (its last words stay in the box).
     if (_stt?.listening ?? false) _stt!.stop();
     final attachments = _all;
+    final chat = _chat;
     final sent = widget.onSend(text, attachments);
     if (sent is Future<String?>) {
       unawaited(
         sent.then((refused) {
           if (!mounted) return;
           if (refused != null) {
-            if (refused.isNotEmpty) _say(_Notice(refused, tone: 'error'));
-          } else {
+            if (refused.isNotEmpty) _sayIn(chat, _Notice(refused, tone: 'error'));
+          } else if (_shows(chat)) {
             _clearSent();
+          } else {
+            // Another chat is shown by now: that one's box is not the one to clear.
+            _contextSent();
+            final d = widget.drafts?._kept[chat];
+            d?.text = TextEditingValue.empty;
+            d?.attachments.clear();
+            d?.notices.clear();
           }
         }),
       );
@@ -931,13 +1104,14 @@ class AgentComposerState extends State<AgentComposer> {
     }
     final opts = widget.attachmentOptions;
     if (opts == null) return;
+    final chat = _chat;
     List<PickedFile> files;
     try {
       files = await (opts.pick ?? pickComposerFiles)();
     } catch (_) {
       return; // the picker could not open: nothing picked
     }
-    await addFiles(files);
+    await _addFiles(files, chat);
   }
 
   String _mb(int bytes) {
@@ -947,15 +1121,19 @@ class AgentComposerState extends State<AgentComposer> {
 
   /// Add picked files (the picker, a drop, a paste): each judged by the model's inputs, the
   /// bounds of a file and of one message; what does not go is said, never dropped in silence.
-  Future<void> addFiles(List<PickedFile> files) async {
+  Future<void> addFiles(List<PickedFile> files) => _addFiles(files, _chat);
+
+  // [chat]: the chat they are for, also when another is shown before they are read.
+  Future<void> _addFiles(List<PickedFile> files, String? chat) async {
+    if (!mounted) return;
     final opts = widget.attachmentOptions ?? const ComposerAttachmentOptions();
     final bounds = opts.bounds;
     final l = AgentLabels.of(context);
-    if (widget.running) {
+    if (widget.running && _shows(chat)) {
       _say(_Notice(l.t('noAttachmentsWhileBusy'), tone: 'warn'));
       return;
     }
-    setState(() => _adding = true);
+    setState(() => _addingIn.add(chat));
     final tooMany = <String>[];
     final tooBig = <String>[];
     try {
@@ -968,7 +1146,7 @@ class AgentComposerState extends State<AgentComposer> {
                 (kind == 'file' && caps?.files == false));
         final refusal = attachmentRefusal(kind, caps, widget.convertFile != null);
         if (refusal != null) {
-          _say(_Notice(refusal, tone: 'warn'));
+          _sayIn(chat, _Notice(refusal, tone: 'warn'));
           continue;
         }
         final transform = attachmentTransformOf(
@@ -986,7 +1164,8 @@ class AgentComposerState extends State<AgentComposer> {
           bounds: bounds,
         );
         if (original != null) {
-          _say(
+          _sayIn(
+            chat,
             _Notice(
               original.bound == 'pixels'
                   ? l.t('tooManyPixels', {'name': f.name, 'mp': original.limit ~/ 1000000})
@@ -998,7 +1177,8 @@ class AgentComposerState extends State<AgentComposer> {
         }
         if (f.size != null) {
           // Not read (too large to be worth it) yet within the bounds now: refused all the same.
-          _say(
+          _sayIn(
+            chat,
             _Notice(l.t('tooLarge', {'name': f.name, 'mb': _mb(bounds.maxBytes)}), tone: 'warn'),
           );
           continue;
@@ -1009,12 +1189,12 @@ class AgentComposerState extends State<AgentComposer> {
           try {
             converted = await widget.convertFile!(f);
           } on ConvertRefused catch (e) {
-            _say(_Notice(e.message, tone: 'warn'));
+            _sayIn(chat, _Notice(e.message, tone: 'warn'));
             continue;
           }
           if (converted == null) {
             final r = attachmentRefusal(kind, caps);
-            if (r != null) _say(_Notice(r, tone: 'warn'));
+            if (r != null) _sayIn(chat, _Notice(r, tone: 'warn'));
             continue;
           }
           item = ComposerAttachment(
@@ -1031,11 +1211,11 @@ class AgentComposerState extends State<AgentComposer> {
           try {
             text = utf8.decode(f.bytes);
           } on FormatException {
-            _say(_Notice(l.t('binaryText', {'name': f.name}), tone: 'warn'));
+            _sayIn(chat, _Notice(l.t('binaryText', {'name': f.name}), tone: 'warn'));
             continue;
           }
           if (text.contains('\u0000')) {
-            _say(_Notice(l.t('binaryText', {'name': f.name}), tone: 'warn'));
+            _sayIn(chat, _Notice(l.t('binaryText', {'name': f.name}), tone: 'warn'));
             continue;
           }
           item = ComposerAttachment(
@@ -1076,11 +1256,14 @@ class AgentComposerState extends State<AgentComposer> {
           bounds: bounds,
         );
         if (sent != null) {
-          _say(_Notice(l.t('tooLarge', {'name': f.name, 'mb': _mb(sent.limit)}), tone: 'warn'));
+          _sayIn(
+            chat,
+            _Notice(l.t('tooLarge', {'name': f.name, 'mb': _mb(sent.limit)}), tone: 'warn'),
+          );
           continue;
         }
         final over = messageOverLimit(
-          [for (final a in _all) (kind: a.kind, bytes: a.size ?? 0)],
+          [for (final a in _allOf(chat)) (kind: a.kind, bytes: a.size ?? 0)],
           (kind: item.kind, bytes: item.size ?? 0),
           bounds: bounds,
         );
@@ -1092,13 +1275,14 @@ class AgentComposerState extends State<AgentComposer> {
           tooBig.add(f.name);
           continue;
         }
-        setState(() => _own.add(item!));
+        _addTo(chat, item);
       }
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) setState(() => _addingIn.remove(chat));
     }
     if (tooMany.isNotEmpty) {
-      _say(
+      _sayIn(
+        chat,
         _Notice(
           l.t('tooManyImages', {'names': tooMany.join(', '), 'max': bounds.maxImages}),
           tone: 'warn',
@@ -1106,7 +1290,8 @@ class AgentComposerState extends State<AgentComposer> {
       );
     }
     if (tooBig.isNotEmpty) {
-      _say(
+      _sayIn(
+        chat,
         _Notice(
           l.t('messageTooLarge', {'names': tooBig.join(', '), 'mb': _mb(bounds.maxTotalBytes)}),
           tone: 'warn',
@@ -1117,23 +1302,25 @@ class AgentComposerState extends State<AgentComposer> {
 
   /// A text over the box's limit, attached whole (`pasted-<date-time>.txt`), or refused in words
   /// when the composer takes no attachments.
-  void _attachLong(String text, String kind) {
+  void _attachLong(String text, String kind, {String? chat}) {
+    final into = chat ?? _chat;
     final l = AgentLabels.of(context);
     final max = widget.longText?.maxInputChars ?? 0;
     if (!_canAttach || widget.onAttach != null && widget.attachmentOptions == null) {
-      _say(_Notice(l.n('longTextRefused', max), tone: 'warn'));
+      _sayIn(into, _Notice(l.n('longTextRefused', max), tone: 'warn'));
       return;
     }
     final bounds = (widget.attachmentOptions ?? const ComposerAttachmentOptions()).bounds;
-    final name = longTextName(DateTime.now(), kind, [for (final a in _all) a.name]);
+    final name = longTextName(DateTime.now(), kind, [for (final a in _allOf(into)) a.name]);
     final bytes = Uint8List.fromList(utf8.encode(text));
     final over = messageOverLimit(
-      [for (final a in _all) (kind: a.kind, bytes: a.size ?? 0)],
+      [for (final a in _allOf(into)) (kind: a.kind, bytes: a.size ?? 0)],
       (kind: 'text', bytes: bytes.length),
       bounds: bounds,
     );
     if (bytes.length > bounds.maxBytes || over != null) {
-      _say(
+      _sayIn(
+        into,
         _Notice(
           l.t('messageTooLarge', {'names': name, 'mb': _mb(bounds.maxTotalBytes)}),
           tone: 'warn',
@@ -1141,19 +1328,18 @@ class AgentComposerState extends State<AgentComposer> {
       );
       return;
     }
-    setState(() {
-      _own.add(
-        ComposerAttachment(
-          name: name,
-          mediaType: 'text/plain',
-          kind: 'text',
-          text: text,
-          size: bytes.length,
-          note: l.n(kind == 'pasted' ? 'pastedText' : 'dictatedText', text.length),
-        ),
-      );
-    });
-    _say(_Notice(l.n(kind == 'pasted' ? 'pastedAsFile' : 'dictatedAsFile', text.length)));
+    _addTo(
+      into,
+      ComposerAttachment(
+        name: name,
+        mediaType: 'text/plain',
+        kind: 'text',
+        text: text,
+        size: bytes.length,
+        note: l.n(kind == 'pasted' ? 'pastedText' : 'dictatedText', text.length),
+      ),
+    );
+    _sayIn(into, _Notice(l.n(kind == 'pasted' ? 'pastedAsFile' : 'dictatedAsFile', text.length)));
   }
 
   // ── drop and paste ────────────────────────────────────────────────────────────
@@ -1239,8 +1425,9 @@ class AgentComposerState extends State<AgentComposer> {
   }
 
   Future<void> _addDropped(List<DropItem> items) async {
+    final chat = _chat;
     final files = await droppedComposerFiles(items, readCap: _readCap);
-    if (mounted && files.isNotEmpty) await addFiles(files);
+    if (files.isNotEmpty) await _addFiles(files, chat);
   }
 
   void _setDragging(bool on) {
@@ -1269,6 +1456,7 @@ class AgentComposerState extends State<AgentComposer> {
   /// paste of the text, with its limit (`longText`) as ever.
   Future<void> _paste() async {
     final opts = widget.attachmentOptions;
+    final chat = _chat;
     var files = const <PickedFile>[];
     if (opts != null) {
       try {
@@ -1279,6 +1467,8 @@ class AgentComposerState extends State<AgentComposer> {
     }
     if (!mounted) return;
     if (files.isEmpty) {
+      // (Another chat by now: its box is not the one pasted into.)
+      if (_chat != chat) return;
       final at = _focus.context;
       if (at != null) {
         Actions.maybeInvoke(at, const PasteTextIntent(SelectionChangedCause.keyboard));
@@ -1286,7 +1476,7 @@ class AgentComposerState extends State<AgentComposer> {
       return;
     }
     if (!widget.enabled) return;
-    await addFiles(files);
+    await _addFiles(files, chat);
   }
 
   /// Content a phone's keyboard inserts (Android: a picture from the keyboard's clipboard, a GIF).
@@ -1548,7 +1738,12 @@ class AgentComposerState extends State<AgentComposer> {
               '${l.n('undelivered', widget.undelivered.length)}: ${widget.undelivered.join(' · ')}',
           actions: [
             if (widget.onSendUndelivered != null)
-              ChatLinkButton(label: l.t('sendUndelivered'), onPressed: widget.onSendUndelivered),
+              ChatLinkButton(
+                label: l.t('sendUndelivered'),
+                onPressed: () {
+                  if (!_refused(null)) widget.onSendUndelivered!();
+                },
+              ),
             if (widget.onDiscardUndelivered != null)
               ChatLinkButton(
                 label: l.t('discardUndelivered'),
@@ -1664,7 +1859,10 @@ class AgentComposerState extends State<AgentComposer> {
                 toggled: recordingOn,
                 color: recordingOn ? t.danger : null,
                 onPressed: widget.enabled && !recordingOn && !(stt?.listening ?? false)
-                    ? () => unawaited(rec.start())
+                    ? () {
+                        _recChat = _chat;
+                        unawaited(rec.start());
+                      }
                     : null,
               ),
             ),
@@ -1692,7 +1890,13 @@ class AgentComposerState extends State<AgentComposer> {
               'timer',
               role: DeckRole.middle,
               give: DeckGive.clock,
-              _RunTimer(running: running, compact: compact),
+              _RunTimer(
+                running: running,
+                compact: compact,
+                chat: widget.chat,
+                startedAt: widget.runStartedAt,
+                lastMs: widget.lastRunMs,
+              ),
             ),
           if (widget.showAgents)
             tool(
@@ -1879,6 +2083,7 @@ class AgentComposerState extends State<AgentComposer> {
                     enabled: widget.enabled && !micBusy && !recordingOn,
                     onPressed: () {
                       _sttDismissed = null;
+                      if (!stt.listening) _sttChat = _chat;
                       stt.toggle();
                     },
                   ),
@@ -2141,9 +2346,21 @@ class _SendButton extends StatelessWidget {
 /// last one took. On a narrow bar only while a run goes. Its own widget: the clock - not the
 /// composer - is what is drawn every second.
 class _RunTimer extends StatefulWidget {
-  const _RunTimer({required this.running, required this.compact});
+  const _RunTimer({
+    required this.running,
+    required this.compact,
+    this.chat,
+    this.startedAt,
+    this.lastMs,
+  });
   final bool running;
   final bool compact;
+
+  /// The chat the time is of, where one composer serves several: then it is that chat's run's,
+  /// from [startedAt], or [lastMs] once it is over.
+  final String? chat;
+  final int? startedAt;
+  final int? lastMs;
 
   @override
   State<_RunTimer> createState() => _RunTimerState();
@@ -2173,7 +2390,10 @@ class _RunTimerState extends State<_RunTimer> {
   @override
   void didUpdateWidget(_RunTimer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.running == oldWidget.running) return;
+    // Another chat's run, or the next one begun between two frames: counted from here until it
+    // says when it began.
+    final another = widget.chat != oldWidget.chat || widget.startedAt != oldWidget.startedAt;
+    if (widget.running == oldWidget.running && !(widget.running && another)) return;
     if (widget.running) {
       _start();
     } else {
@@ -2193,7 +2413,18 @@ class _RunTimerState extends State<_RunTimer> {
   @override
   Widget build(BuildContext context) {
     final l = AgentLabels.of(context);
-    final elapsed = widget.running ? _watch.elapsed : _last;
+    final Duration? elapsed;
+    if (widget.chat == null) {
+      elapsed = widget.running ? _watch.elapsed : _last;
+    } else if (widget.running) {
+      final from = widget.startedAt;
+      elapsed = from == null
+          ? _watch.elapsed
+          : Duration(milliseconds: math.max(0, DateTime.now().millisecondsSinceEpoch - from));
+    } else {
+      final last = widget.lastMs;
+      elapsed = last == null ? null : Duration(milliseconds: last);
+    }
     if (elapsed == null || (!widget.running && widget.compact)) return const SizedBox.shrink();
     final text = formatElapsed(elapsed.inMilliseconds);
     final title = l.t(widget.running ? 'timerRunning' : 'timerLast');

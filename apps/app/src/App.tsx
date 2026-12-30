@@ -114,6 +114,7 @@ import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
 import { ChooseModelsNote, ModelsInUseCard } from './ui/ModelsInUseNote.tsx'
 import { useOnline } from './ui/use-online.ts'
 import type { ToolFeatures } from './agent/features.ts'
+import { egressHosts } from './agent/egress.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
@@ -272,12 +273,22 @@ export const App = ({
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
   const setSubagents = useCallback((subagents: boolean) => update({ subagents }), [update])
-  // App and data → Tools: each switch is a field of its own in the settings (absent = on).
+  // Settings → Tools: each switch is a field of its own in the settings (absent = on).
   const features = useMemo<ToolFeatures>(
     () => ({ runJs: settings.runJs, runSql: settings.runSql, workspace: settings.workspace }),
     [settings.runJs, settings.runSql, settings.workspace],
   )
   const setFeatures = useCallback((patch: Partial<ToolFeatures>) => update(patch), [update])
+  // Settings → Tools: what `web_fetch` may read, and the switch. Only Settings writes them.
+  const readHosts = useMemo(
+    () => (settings.egress ? egressHosts(settings.egressAllow) : undefined),
+    [settings.egress, settings.egressAllow],
+  )
+  const setEgress = useCallback(
+    (patch: { egress?: boolean; egressAllow?: string }) => update(patch),
+    [update],
+  )
+  const setAskUser = useCallback((askUser: boolean) => update({ askUser }), [update])
   // The chat's thinking chip: 'auto' is stored as nothing (a record without it is 'auto').
   const setThinking = useCallback(
     (level: ThinkingChoice) => update({ thinking: level === 'auto' ? undefined : level }),
@@ -1128,6 +1139,8 @@ export const App = ({
         memory={settings.memory}
         subagents={settings.subagents}
         features={features}
+        egress={readHosts}
+        askUser={settings.askUser}
         localSearch={settings.localSearch}
         approvalMode={settings.approvalMode}
         onApprovalMode={setApprovalMode}
@@ -1336,6 +1349,12 @@ export const App = ({
             onSubagents={setSubagents}
             features={features}
             onFeatures={setFeatures}
+            egress={settings.egress}
+            egressAllow={settings.egressAllow}
+            onEgress={setEgress}
+            askUser={settings.askUser}
+            onAskUser={setAskUser}
+            onApprovalMode={setApprovalMode}
             localSearch={settings.localSearch}
             onLocalSearch={setLocalSearch}
             semantic={semanticSettings}

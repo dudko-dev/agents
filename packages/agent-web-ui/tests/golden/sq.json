@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "Asistenti po përgjigjet në ⟦sq: 1234⟧ biseda. Prisni të mbarojë njëra ose ndaloni njërën.",
  "tooManyChatsAnswering([1234567])": "Asistenti po përgjigjet në ⟦sq: 1234567⟧ biseda. Prisni të mbarojë njëra ose ndaloni njërën.",
  "deviceModelBusy": "Modeli në këtë pajisje po përgjigjet në një bisedë tjetër. Prisni të mbarojë ose ndaleni.",
+ "chatNewAnswer": "përgjigje e re",
+ "deleteAnsweringChat": "Kjo bisedë është ende duke marrë përgjigje. Fshirja e saj e ndal përgjigjen.",
  "fromAnotherTab": "nga një skedë tjetër",
  "failed": "dështoi",
  "toolUnfinished": "pa përfunduar",

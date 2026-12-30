@@ -29,9 +29,6 @@ String factProblemText(FactProblem p) => switch (p) {
   FactProblem.missing => tr('mem.err.missing'),
 };
 
-/// How many lessons the notebook keeps (the core's default, the app's `LESSON_LIMITS`).
-const maxLessons = defaultMaxLearnedSkills;
-
 /// `formatDateTime`: "Dec 15, 2026, 3:04 PM" in English (Intl's medium date, short time), the
 /// language's own way in another.
 String memoryDate(int ms) => trDateTime(DateTime.fromMillisecondsSinceEpoch(ms));

@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controller/controller.dart';
+import '../controller/hidden_chats.dart';
 import '../controller/remote_controller.dart';
 import '../l10n/labels.dart';
 import '../mcp/elicitation_form.dart';
@@ -36,6 +37,7 @@ import '../theme/theme.dart';
 import '../composer/save_attachments.dart';
 import 'chat_search_body.dart';
 import 'composer.dart';
+import 'device_models.dart';
 import 'file_list.dart';
 import 'files.dart';
 import '../files/sandboxed_surface.dart';
@@ -69,7 +71,8 @@ String chatTimeOf(int ms, {DateTime? now}) {
 
 /// The saved chats (`ChatHistoryList`): a heading and New chat, then one row per chat (newest
 /// first) - its title, when it was last changed and its messages - the one in view marked,
-/// delete; [disabled] while a run goes.
+/// delete; [disabled] (in `AgentChat`: while a run goes that leaving would stop), and the
+/// [marks] of the chats that answer meanwhile.
 class ChatHistoryList extends StatelessWidget {
   const ChatHistoryList({
     super.key,
@@ -88,6 +91,7 @@ class ChatHistoryList extends StatelessWidget {
     this.readChat,
     this.listError,
     this.onOpenResult,
+    this.marks,
   });
   final List<ChatRecord> chats;
   final String? activeId;
@@ -129,6 +133,10 @@ class ChatHistoryList extends StatelessWidget {
   /// A result was picked (default: [onSelect] with its chat; a result of the chat in view does
   /// nothing). [ChatSearchHit.messageId] names the message the result shows.
   final ValueChanged<ChatSearchHit>? onOpenResult;
+
+  /// The chats answering while another is shown, by id (`AgentSnapshot.chats`). With it, also
+  /// empty, every row keeps a place for a mark, so nothing moves when one appears.
+  final Map<String, ChatActivity>? marks;
 
   void _openResult(ChatSearchHit hit) {
     final open = onOpenResult;
@@ -205,6 +213,8 @@ class ChatHistoryList extends StatelessWidget {
                         onOpen: disabled || active ? null : () => onSelect(c),
                         onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
                         showDelete: onDelete != null,
+                        marked: marks != null,
+                        mark: marks?[c.id],
                       );
                       return chatBuilder?.call(context, c, active, row) ?? row;
                     },
@@ -244,6 +254,8 @@ class _HistoryRow extends StatefulWidget {
     required this.onOpen,
     required this.onDelete,
     required this.showDelete,
+    this.marked = false,
+    this.mark,
   });
   final ChatRecord chat;
   final bool active;
@@ -252,12 +264,26 @@ class _HistoryRow extends StatefulWidget {
   final VoidCallback? onDelete;
   final bool showDelete;
 
+  /// The row keeps a place for a mark, and what stands in it.
+  final bool marked;
+  final ChatActivity? mark;
+
   @override
   State<_HistoryRow> createState() => _HistoryRowState();
 }
 
 class _HistoryRowState extends State<_HistoryRow> {
   var _hovered = false;
+
+  Widget _marked(Widget words) => !widget.marked
+      ? words
+      : Row(
+          children: [
+            Expanded(child: words),
+            const SizedBox(width: 8),
+            _ChatMark(widget.mark),
+          ],
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -288,27 +314,29 @@ class _HistoryRowState extends State<_HistoryRow> {
                     padding: bar
                         ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
                         : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          c.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.text(
-                            size: bar ? null : 13,
-                            weight: widget.active ? FontWeight.w600 : null,
+                    child: _marked(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            c.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.text(
+                              size: bar ? null : 13,
+                              weight: widget.active ? FontWeight.w600 : null,
+                            ),
                           ),
-                        ),
-                        if (bar) const SizedBox(height: 2),
-                        Text(
-                          widget.meta,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.text(size: bar ? 12 : 11, color: t.muted),
-                        ),
-                      ],
+                          if (bar) const SizedBox(height: 2),
+                          Text(
+                            widget.meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.text(size: bar ? 12 : 11, color: t.muted),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -327,6 +355,54 @@ class _HistoryRowState extends State<_HistoryRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A row's mark for a chat that answers unseen, in a place of one size whatever it says.
+class _ChatMark extends StatelessWidget {
+  const _ChatMark(this.activity);
+  final ChatActivity? activity;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final mark = activity;
+    Widget child = const SizedBox.shrink();
+    if (mark != null) {
+      final (words, sign) = switch (mark) {
+        ChatActivity.working => (
+          l.t('subagentStatus.running'),
+          AwrSpinner(size: 14, color: t.accent) as Widget,
+        ),
+        ChatActivity.waiting => (
+          l.t('appWaiting'),
+          AwrIcon(AwrIcons.question, size: 14, color: t.warn),
+        ),
+        ChatActivity.unseen => (
+          l.t('chatNewAnswer'),
+          DecoratedBox(
+            decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+            child: const SizedBox.square(dimension: 8),
+          ),
+        ),
+        ChatActivity.failed => (l.t('failed'), AwrIcon(AwrIcons.alert, size: 14, color: t.danger)),
+      };
+      child = Tooltip(
+        key: ValueKey('chat-mark-${mark.name}'),
+        message: words,
+        excludeFromSemantics: true,
+        child: Semantics(
+          label: words,
+          child: Center(child: sign),
+        ),
+      );
+    }
+    return SizedBox.square(
+      dimension: 16,
+      // Comes and goes by fading, never by moving.
+      child: AnimatedSwitcher(duration: ChatMotion.of(context).fade, child: child),
     );
   }
 }
@@ -827,7 +903,21 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   late final bool _named = widget.chatId != null;
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
-  bool _compacting = false;
+  // The chats being compacted.
+  final _compactingIn = <String>{};
+  // With chats that answer while another is shown ([AgentController.backgroundRuns]): the saver
+  // follows the hidden ones, and what is typed and where each is read is kept per chat.
+  void Function()? _unfollow;
+  var _drafts = ComposerDrafts();
+  final _places = <String, TranscriptPlace>{};
+  // The new chat nothing was said in yet: "New chat" goes back to it, and to what was typed.
+  String? _blank;
+  // The chat [_open] shows is answered: the controller has it further than any history.
+  bool _openingLive = false;
+  // A delete of an answering chat is being asked about.
+  bool _asking = false;
+  // The chat the consent cards on screen are of.
+  String? _consentChat;
   // The chat's own page-context collector (`AgentChat.pageContext`), else the controller's.
   PageContextCollector? _ownContext;
   final _sharing = ValueNotifier(true);
@@ -835,6 +925,32 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   /// The approval cards as last drawn, kept while a change card folds away.
   Widget? _leaving;
   final _approvalsKey = GlobalKey(debugLabel: 'chat-approvals');
+
+  bool get _several => widget.controller.backgroundRuns != null;
+
+  /// A chat that is not shown is being answered.
+  bool _answering(String id) => switch (widget.controller.value.chats[id]) {
+    ChatActivity.working || ChatActivity.waiting => true,
+    ChatActivity.unseen || ChatActivity.failed || null => false,
+  };
+
+  /// Why nothing more can be started now, in words ([AgentController.runRefusal]).
+  String? _refusal(AgentLabels l, [RefusedWork of = RefusedWork.run]) =>
+      switch (widget.controller.runRefusal(of)) {
+        TooManyChatsRefusal(:final limit) => l.n('tooManyChatsAnswering', limit),
+        DeviceBusyRefusal() => l.t('deviceModelBusy'),
+        MessagePendingRefusal() => l.t('notSentUnavailable'),
+        null => null,
+      };
+
+  /// When the run of the chat shown began: its own answer says so. One sent or resumed that has
+  /// not begun has none yet, and takes no earlier run's.
+  static int? _runStartedAt(AgentSnapshot s) =>
+      s.messages.where((m) => m.role == 'assistant' && m.pending).lastOrNull?.startedAt;
+
+  /// How long the last answer of the chat shown took.
+  static int? _lastRunMs(AgentSnapshot s) =>
+      s.messages.where((m) => m.role == 'assistant').lastOrNull?.durationMs;
 
   /// The host's cards, and under them the line of each change of the app the assistant made.
   ToolCardBuilder? _toolCards() {
@@ -934,11 +1050,19 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       changed: _unsavedChanged,
     )..start();
     widget.controller.addListener(_onChange);
+    _follow();
     widget.mcpApps?.addListener(_bound);
     _watchHistory();
     _bind();
     // After this frame: a controller told during a build would tell its host during it too.
     WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
+  }
+
+  /// The hidden chats are followed while there is somewhere to save them: a run that ended unseen
+  /// is handed to one follower, once.
+  void _follow() {
+    _unfollow?.call();
+    _unfollow = widget.history == null ? null : widget.controller.followHiddenChats(_saver);
   }
 
   bool get _begun {
@@ -973,6 +1097,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
   }
 
+  /// Whether something was said in the chat on screen between [was] and [now]: a message sent (the
+  /// run's message is then another one), or one put into the run that goes.
+  static bool _saidSince(AgentSnapshot was, AgentSnapshot now) {
+    Object? turn(AgentSnapshot s) =>
+        obj(s.json, 'submitted')?['assistantId'] ?? s.json['runMessageId'];
+    int into(AgentSnapshot s) => list(s.json, 'queued').length + list(s.json, 'notes').length;
+    return turn(now) != turn(was) || into(now) > into(was);
+  }
+
   /// Show a chat from a listing that did not read its messages (`ChatRecord.loaded`): read them
   /// first. A chat that is gone by then, or - with [whenEmpty] false - has none, is not shown;
   /// neither is one when another one was asked for meanwhile ([_asked]);
@@ -986,6 +1119,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final from = widget.controller.value;
     final ChatRecord? full;
     try {
+      // A write of this chat under way (from a view that was left) ends first.
+      await _saver.waited(header.id);
       full = await store.get(header.id);
     } catch (e, st) {
       _reportHistoryError(e, st, 'reading a saved chat');
@@ -994,8 +1129,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (full == null || !mounted || widget.history != store) return;
     // Something else was asked for since, or the person went on in the chat on screen.
     final now = widget.controller.value;
-    if (mine != _asked || now.isRunning) return;
-    if (now.sessionId != from.sessionId || now.messages.length != from.messages.length) return;
+    // (A run that goes on unseen is no reason to stay: it is not stopped by leaving.)
+    final went = _several && from.isRunning;
+    if (mine != _asked || (now.isRunning && !went)) return;
+    if (now.sessionId != from.sessionId) return;
+    if (now.messages.length != from.messages.length && !went) return;
+    if (went && _saidSince(from, now)) return;
     // The first listing opens the latest chat unless it has no messages, or a message was sent
     // while it was read: that conversation is the open one.
     if (!whenEmpty && (full.messages.isEmpty || _begun)) return;
@@ -1011,10 +1150,18 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (store == null) return;
     final binding = ChatBinding(
       open: (id) async {
+        // On the screen already, and further than the history: read from there, it would go back.
+        if (_saver.aheadOnScreen(id)) return true;
+        if (_answering(id)) {
+          _open(ChatRecord.header(id: id, title: '', createdAt: 0, updatedAt: 0));
+          return true;
+        }
         if (_held(id) != null) await _saver.tryAgain(id);
+        await _saver.waited(id);
         final rec = _held(id) ?? await store.get(id);
         if (rec == null || !mounted) return false;
-        _open(rec);
+        // (It may have gone further while it was read.)
+        if (!_saver.aheadOnScreen(id)) _open(rec);
         return true;
       },
       newChat: _startNew,
@@ -1067,6 +1214,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       widget.actions?._chat = this;
     }
     if (old.controller != widget.controller) {
+      // Its hidden chats are written whole before they are left: what they still had to tell is
+      // heard, and then saved without waiting for the next step of their runs.
+      if (old.controller.backgroundRuns != null) {
+        old.controller.flushHiddenChats();
+        // (Not `saveNow`: the screen is the new controller's by now.)
+        unawaited(_saver.saveFollowed());
+      }
+      _unfollow?.call();
+      _unfollow = null;
       // The chat left with its controller: what its run did so far is saved.
       if (old.controller.value.isRunning) unawaited(_saver.leave(old.controller.value));
       old.controller.removeListener(_onChange);
@@ -1087,8 +1243,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _ownContext = null;
     }
     _saver.use(widget.history);
+    // (Once the saver has its history.)
+    if (old.controller != widget.controller || (old.history == null) != (widget.history == null)) {
+      _follow();
+    }
     // Compared by value: a new store over the same database is the same history.
     if (old.history != widget.history) {
+      // Other chats: nothing typed for the ones before is kept among them.
+      _drafts = ComposerDrafts();
       _listed = false;
       _started = false;
       _chatSearch = SearchMemory();
@@ -1139,8 +1301,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     // A chat drawn in this one's place may have them already.
     if (widget.actions?._chat == this) widget.actions?._chat = null;
-    // The chat closed mid-run: what the run did so far is saved.
+    // The chat closed mid-run: what the run did so far is saved - and, with several, what each
+    // chat answering unseen did: nothing follows them from here on.
     if (widget.controller.value.isRunning) unawaited(_saver.leave());
+    if (_several) {
+      widget.controller.flushHiddenChats();
+      unawaited(_saver.saveNow());
+    }
+    _unfollow?.call();
     _saver.stop();
     widget.controller.removeListener(_onChange);
     widget.mcpApps?.removeListener(_bound);
@@ -1161,10 +1329,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // with what it had (a reopened chat shows the messages finished: the reducer's `load`).
   void _onChange() {
     _tellBinding();
+    // Something was said in the new chat: it is not the one to go back to any more.
+    if (widget.controller.value case final v when v.sessionId == _blank && v.messages.isNotEmpty) {
+      _blank = null;
+    }
     final opening = _opening;
     if (opening != null) {
-      // A saved chat opened: nothing new to save. (What is said of the chat left is not it.)
-      if (widget.controller.value.sessionId == opening) _saver.read();
+      // A saved chat opened: nothing new to save. (What is said of the chat left is not it.) One
+      // still being answered is shown as the controller has it, which no history has yet.
+      if (widget.controller.value.sessionId == opening) {
+        _openingLive ? _saver.update() : _saver.read();
+      }
       return;
     }
     _saver.update();
@@ -1175,7 +1350,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Leaving the screen (the app switcher, the home screen, a call): the system may end the app
     // without another word - what the run did so far is saved now.
-    if (state != AppLifecycleState.resumed) unawaited(_saver.leave());
+    if (state == AppLifecycleState.resumed) return;
+    if (_several) {
+      widget.controller.flushHiddenChats();
+      unawaited(_saver.saveNow());
+    } else {
+      unawaited(_saver.leave());
+    }
   }
 
   /// Another window saved this chat since this one read it, and the save put this view's own
@@ -1241,10 +1422,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   /// Show a saved chat.
   void _open(ChatRecord c) {
     // The chat that is left is written first.
-    if (c.id != widget.controller.value.sessionId) unawaited(_saver.leave());
+    if (c.id != widget.controller.value.sessionId) {
+      _rememberBlank();
+      unawaited(_saver.leave());
+    }
     if (_mergedPending == c.id) _mergedPending = null;
     _opened++;
     _opening = c.id;
+    _openingLive = _answering(c.id);
     try {
       widget.controller.loadChat(c.id, messages: c.messages, totalUsage: c.totalUsage);
     } finally {
@@ -1252,15 +1437,24 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
   }
 
+  // A new chat with nothing said is in no list: "New chat" is the way back to it.
+  void _rememberBlank() {
+    final v = widget.controller.value;
+    if (!_several || v.isRunning || v.messages.isNotEmpty) return;
+    if (!_chats.any((c) => c.id == v.sessionId)) _blank = v.sessionId;
+  }
+
   /// A new, empty conversation.
   void _startNew() {
+    _rememberBlank();
     // The chat that is left is written first.
     unawaited(_saver.leave());
     final c = widget.controller;
     if (c is RemoteAgentController) {
       c.reset();
     } else {
-      c.loadChat(newChatId(), messages: const []);
+      // The one left empty before, with what was typed there; else a chat of its own.
+      c.loadChat(_blank ?? newChatId(), messages: const []);
     }
   }
 
@@ -1268,12 +1462,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     _reveal = null;
     final open = widget.controller.value.sessionId;
     if (c.id != open) _binding?.intend(ChatChangeCause.pick, c.id);
-    if (_saver.held(c.id) != null) {
+    if (c.id != open && _answering(c.id)) {
+      // Still being answered: the controller shows it as it is. (One being read is not shown.)
+      _asked++;
+      _open(c);
+    } else if (_saver.held(c.id) != null) {
       // Open already: what shows is what there is to save, and what is stored is older.
       if (c.id != open) unawaited(_openHeld(c));
-    } else if (c.loaded) {
+    } else if (c.loaded && !_saver.writing(c.id)) {
       _open(c);
     } else {
+      // (A listing's copy is older than a write under way.)
       unawaited(_openRead(c));
     }
     if (_narrow) setState(() => _historyChoice = false);
@@ -1283,13 +1482,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   /// while it still is not saved, else as it is stored.
   Future<void> _openHeld(ChatRecord row) async {
     final store = widget.history;
-    final from = widget.controller.value.sessionId;
+    final from = widget.controller.value;
+    final went = _several && from.isRunning;
     final mine = ++_asked;
     await _saver.tryAgain(row.id);
     if (!mounted || widget.history != store || mine != _asked) return;
     // The person went elsewhere meanwhile, or sent a message.
     final v = widget.controller.value;
-    if (v.sessionId != from || v.isRunning) return;
+    if (v.sessionId != from.sessionId || (v.isRunning && !went)) return;
+    if (went && _saidSince(from, v)) return;
     final held = _saver.held(row.id);
     if (held != null) {
       _open(held);
@@ -1338,14 +1539,58 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (_narrow) setState(() => _historyChoice = false);
   }
 
-  Future<void> _delete(ChatRecord rec) async {
+  Future<void> _delete(BuildContext context, ChatRecord rec) async {
+    final c = widget.controller;
+    final several = _several;
+    final v = c.value;
+    if (several && (_answering(rec.id) || (rec.id == v.sessionId && v.isRunning))) {
+      // Said first: deleting it stops the answer.
+      if (_asking || !await _sureToStop(context) || !mounted) return;
+    }
     _binding?.intend(ChatChangeCause.delete, rec.id);
     // (One being read is not shown after.)
     if (_reading == rec.id) _asked++;
+    // Its run is stopped and over before the chat goes: nothing of it is written after. (A tool
+    // that does not end by itself is not waited for.)
+    if (several) await c.stopSession(rec.id).timeout(const Duration(seconds: 10), onTimeout: () {});
     await _saver.forget(rec.id);
+    if (several) {
+      _drafts.forget(rec.id);
+      _places.remove(rec.id);
+      // The agent's memory of it goes too.
+      unawaited(
+        c
+            .forgetSession(rec.id)
+            .catchError(
+              (Object e, StackTrace st) => _reportHistoryError(e, st, 'forgetting a deleted chat'),
+            ),
+      );
+    }
     // The open chat deleted: a new one in its place (as the web chat does), unless the person
     // went to another one meanwhile.
     if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
+  }
+
+  Future<bool> _sureToStop(BuildContext context) async {
+    final l = AgentLabels.of(context);
+    _asking = true;
+    try {
+      return await showDeviceModelDialog(
+            context,
+            maxWidth: 360,
+            builder: (_) => DeviceModelQuestion(
+              key: const ValueKey('chat-delete-answering'),
+              title: l.t('deleteChat'),
+              text: l.t('deleteAnsweringChat'),
+              confirm: l.t('delete'),
+              confirmKey: const ValueKey('chat-delete-answering-yes'),
+              danger: true,
+            ),
+          ) ??
+          false;
+    } finally {
+      _asking = false;
+    }
   }
 
   @override
@@ -1493,9 +1738,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       activeId: s.sessionId,
                       onSelect: _select,
                       onNew: _newChat,
-                      onDelete: (rec) => unawaited(_delete(rec)),
-                      // Switching while a run goes would leave it writing into another chat.
-                      disabled: s.isRunning,
+                      onDelete: (rec) => unawaited(_delete(context, rec)),
+                      // Switching while a run goes would leave it writing into another chat - but
+                      // for chats that answer on their own.
+                      disabled: s.isRunning && !_several,
+                      marks: _several ? s.chats : null,
                       headerEnd: narrow
                           ? close(() => setState(() => _historyChoice = false))
                           : null,
@@ -1627,6 +1874,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool filesOpen,
   ) {
     final c = widget.controller;
+    final several = _several;
+    // A card folding away is its chat's: it does not follow into another one.
+    if (several && _consentChat != s.sessionId) {
+      _consentChat = s.sessionId;
+      _leaving = null;
+    }
     final approvals = widget.showApprovals && s.pendingApprovals.isNotEmpty
         ? (() {
             final fallback = ToolApprovalPrompt(
@@ -1656,14 +1909,18 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         ? ListenableBuilder(
             listenable: mcp,
             builder: (context, _) {
+              // A question of a chat that is not shown waits there.
+              final mine = [
+                for (final e in mcp.pendingElicitations)
+                  if (c.asksShownChat(e.id)) e,
+              ];
               final fallback = ElicitationPrompt(
-                elicitations: mcp.pendingElicitations,
+                elicitations: mine,
                 outcomes: s.elicitations,
                 onAnswer: mcp.answerElicitation,
                 onOpenLink: widget.onOpenElicitationLink,
               );
-              return widget.elicitationBuilder?.call(context, mcp.pendingElicitations, fallback) ??
-                  fallback;
+              return widget.elicitationBuilder?.call(context, mine, fallback) ?? fallback;
             },
           )
         : null;
@@ -1691,6 +1948,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       onSend: (text, attachments) async {
         // Whether this message shares the page context: the chip's switch as it is NOW.
         final share = _sharing.value;
+        // Over a limit of chats answering at once: said, and the box keeps the message.
+        if (_refusal(l) case final why?) return why;
+        final chat = c.value.sessionId;
         // The host's gate first: refused, the box keeps the message (no notice: the host said why).
         final gate = widget.beforeSend;
         if (gate != null && !await gate(text)) return '';
@@ -1709,6 +1969,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         final toSend = _contextToSend(share);
         final pageCtx = toSend is Future ? await toSend : toSend;
         if (!mounted) return null;
+        // Another chat is on screen by now: the message stays in its own box, not sent here.
+        if (several && c.value.sessionId != chat) return '';
+        if (_refusal(l) case final why?) return why;
         unawaited(
           c.run(
             message.goal,
@@ -1729,6 +1992,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           skills: widget.skillCommands,
           // Saved chats: "/new" is the list's "New chat", whether the list is shown or not.
           onNewChat: widget.history == null ? null : _newChat,
+          newChatDisabled: several ? false : null,
         ),
         ...widget.commands,
       ],
@@ -1766,6 +2030,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           ? ComposerPageContext(preview: _contexts.preview, sharing: _sharing)
           : null,
       showPageContext: widget.showPageContext,
+      chat: several ? s.sessionId : null,
+      drafts: several ? _drafts : null,
+      runStartedAt: several ? _runStartedAt(s) : null,
+      lastRunMs: several ? _lastRunMs(s) : null,
+      refusalOf: !several
+          ? null
+          : (command) => switch (command?.name) {
+              null => _refusal(l),
+              'compact' => _refusal(l, RefusedWork.compact),
+              _ => null,
+            },
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
@@ -1796,6 +2071,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     Widget transcriptOf(double inset) => s.restoring || (binding?.opening ?? false)
         ? Semantics(liveRegion: true, label: l.t('restoring'), child: const RestoringPlaceholder())
         : MessageList(
+            // With chats that answer meanwhile, a transcript each: a reading aloud stops on
+            // leaving, an app's frame goes with its chat, and each keeps its place.
+            key: several ? ValueKey('messages-${s.sessionId}') : null,
+            place: several ? _places[s.sessionId] : null,
+            onPlace: several ? (at) => _places[s.sessionId] = at : null,
             inset: inset,
             state: s,
             reveal: _revealChat == s.sessionId ? _reveal : null,
@@ -1931,14 +2211,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
                       budget: s.budget,
                       compactions: s.compactions,
-                      compacting: _compacting,
-                      onCompact: s.isRunning || remote
+                      compacting: several
+                          ? _compactingIn.contains(s.sessionId)
+                          : _compactingIn.isNotEmpty,
+                      onCompact: s.isRunning || remote || c.runRefusal(RefusedWork.compact) != null
                           ? null
                           : () {
-                              setState(() => _compacting = true);
+                              final chat = s.sessionId;
+                              setState(() => _compactingIn.add(chat));
                               unawaited(
                                 widget.controller.compact().whenComplete(() {
-                                  if (mounted) setState(() => _compacting = false);
+                                  if (mounted) setState(() => _compactingIn.remove(chat));
                                 }),
                               );
                             },

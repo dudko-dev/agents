@@ -217,13 +217,13 @@ describe('what is declared', () => {
     )
   })
 
-  test('nothing of consent, secrets, data or budgets, and not its own switch', () => {
+  test('nothing of consent, secrets, data, budgets or what it may read, and not its own switch', () => {
     const { declaration } = app()
     const all = [...declaration.settings!, ...declaration.actions!]
     for (const { id } of all)
       assert.doesNotMatch(
         id,
-        /approv|permission|consent|key|header|secret|delete|backup|restore|budget|limit|token|steps|thinking|self|app_settings/i,
+        /approv|permission|consent|key|header|secret|delete|backup|restore|budget|limit|token|steps|thinking|self|app_settings|egress|fetch|hosts/i,
       )
     for (const action of declaration.actions!)
       for (const name of Object.keys(action.input ?? {}))
@@ -248,8 +248,10 @@ describe('what is declared', () => {
     )
   })
 
-  test('writing every value of every setting leaves consent, budgets and keys as they were', async () => {
+  test('writing every value of every setting leaves consent, budgets, keys and egress as they were', async () => {
     const a = app()
+    // Neither value is the default: a write of either would show.
+    a.set({ egress: false, egressAllow: 'a.example' })
     const before = a.stored()
     for (const s of a.declaration.settings!) {
       const values: HostSettingValue[] =
@@ -259,6 +261,8 @@ describe('what is declared', () => {
     const after = a.stored()
     for (const key of [
       'approvalMode',
+      'egress',
+      'egressAllow',
       'agentPrefs',
       'modelTuning',
       'thinking',

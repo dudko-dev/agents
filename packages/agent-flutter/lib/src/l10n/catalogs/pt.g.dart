@@ -274,6 +274,9 @@ const Map<String, Object> catalogPt = {
   },
   'deviceModelBusy':
       'O modelo deste dispositivo está a responder noutra conversa. Aguarde que termine ou pare-o.',
+  'chatNewAnswer': 'nova resposta',
+  'deleteAnsweringChat':
+      'Esta conversa ainda está a ser respondida. Eliminá-la interrompe a resposta.',
   'fromAnotherTab': 'de outro separador',
   'failed': 'falhou',
   'toolUnfinished': 'não concluído',
