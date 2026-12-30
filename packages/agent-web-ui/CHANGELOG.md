@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **What a conversation by voice is drawn from** (`./voice-session`): `VoiceViewState`, `voiceViewStateOf`, `voicePhaseOf`, `voiceProblemOf` and the texts of each state; the `voice` group of the labels in all 33 languages (`microphone` translated too) and the styles of the voice screen, bar, dialog and header indicator
 - Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run)` is called when a run is over, however it ended (`AgentRunInfo`)
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
 - **A voice session, `./voice-session`:** the logic of a hands-free conversation, with no UI. `createVoiceSession` (listening, thinking, speaking, background work, a silence and a duration limit, the microphone's state at every moment), `createChainedTransport` (your speech-to-text, answer and text-to-speech), `VoiceTransport` for another one, and the parts: `createEndpointer`, `createSentenceSegmenter`, `createSpeechQueue`. The person can speak over the agent, and the session says which part of the answer was said
