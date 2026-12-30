@@ -1081,6 +1081,7 @@ const AgentChatInner = ({
     agent.messages.filter((m) => m.role === 'user').length,
     arriving,
     openedRef.current.count,
+    agent.backgroundRuns ? agent.sessionId : undefined,
   )
   // A message the chats' search found: brought into view once its chat is the one shown.
   const reveal = useRevealMessage(bodyRef, chats?.currentId, agent.messages, followScroll.release)
@@ -1362,8 +1363,7 @@ const AgentChatInner = ({
   )
 
   // A chat that waits for the person, while the list that would say so is closed.
-  const waitsBehind =
-    showChatActivity && lanes && !historyOpen && elsewhere.waiting.length > 0
+  const waitsBehind = showChatActivity && lanes && !historyOpen && elsewhere.waiting.length > 0
   const header =
     slots.header === false ? null : slots.header !== undefined ? (
       slots.header

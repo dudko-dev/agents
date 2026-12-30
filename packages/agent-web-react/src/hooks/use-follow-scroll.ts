@@ -48,6 +48,26 @@ const anchorOf = (el: HTMLElement): Anchor | undefined => {
   return marks.length ? { marks, top: el.scrollTop } : undefined
 }
 
+/** The message at the top of the view and where it is in it: a place that outlives the drawing. */
+interface Place {
+  id: string
+  offset: number
+}
+
+const messagesOf = (el: HTMLElement): HTMLElement[] => [
+  ...el.querySelectorAll<HTMLElement>('[data-awr-message]'),
+]
+
+const placeOf = (el: HTMLElement): Place | undefined => {
+  const top = el.getBoundingClientRect().top
+  const first = messagesOf(el).find((m) => m.getBoundingClientRect().bottom > top)
+  const id = first?.getAttribute('data-awr-message')
+  return first && id ? { id, offset: first.getBoundingClientRect().top - top } : undefined
+}
+
+/** How long what another chat draws at once stays without an entrance of its own (ms). */
+const SWITCH_STILL_MS = 300
+
 /** Keys that scroll a scroller (the person's own doing). */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
@@ -81,6 +101,8 @@ export interface FollowScroll {
  *
  * The position is set at once, never animated: there is no motion to reduce.
  *
+ * `chat`: the conversation drawn, while several are answered at once. Each keeps its place: back
+ * to it, the view is at its end again, or on the message it was left at.
  * `turn`: a value that changes when the person sends a message - the view goes to the end.
  * `live`: whether content is arriving (a run is under way); default true - every change of size
  * is followed.
@@ -101,6 +123,7 @@ export const useFollowScroll = (
   turn?: unknown,
   live = true,
   opened?: unknown,
+  chat?: string,
 ): FollowScroll => {
   const following = useRef(true)
   const settling = useRef(false)
@@ -110,6 +133,16 @@ export const useFollowScroll = (
   const settle = useRef<() => void>(() => {})
   const arriving = useRef(live)
   arriving.current = live
+  /** The chat drawn, and where each chat read above its end was left. */
+  const drawn = useRef<string | undefined>(undefined)
+  const places = useRef(new Map<string, Place>())
+  const remember = useCallback((el: HTMLElement) => {
+    const of = drawn.current
+    if (of === undefined) return
+    const place = following.current ? undefined : placeOf(el)
+    if (place) places.current.set(of, place)
+    else places.current.delete(of)
+  }, [])
 
   useIsoLayoutEffect(() => {
     const el = ref.current
@@ -168,6 +201,7 @@ export const useFollowScroll = (
       }
       last.current = measure(el)
       if (!following.current) anchor.current = anchorOf(el)
+      remember(el)
     }
     settle.current = () => keep(true)
 
@@ -182,6 +216,7 @@ export const useFollowScroll = (
       else if (following.current) toEnd()
       last.current = measure(el)
       anchor.current = following.current ? undefined : anchorOf(el)
+      remember(el)
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     // The person's own doing ends the settling of what was opened: from then on a part that
@@ -235,7 +270,7 @@ export const useFollowScroll = (
       sizes.disconnect()
       parts?.disconnect()
     }
-  }, [ref])
+  }, [ref, remember])
 
   // A new turn of the person's own (`turn` changed) is followed, wherever they were reading.
   useIsoLayoutEffect(() => {
@@ -257,6 +292,31 @@ export const useFollowScroll = (
       settleTimer.current = undefined
     }
   }, [opened])
+  // Another chat is drawn in the place of the one shown (after the two above: its turns and its
+  // opening are not the reader's doing here).
+  const still = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useIsoLayoutEffect(() => {
+    const el = ref.current
+    const was = drawn.current
+    drawn.current = chat
+    if (!el || chat === undefined || was === undefined || was === chat) return
+    // What is there already is shown as it is: no entrance for each part of it.
+    el.setAttribute('data-awr-switched', '')
+    clearTimeout(still.current)
+    still.current = setTimeout(() => el.removeAttribute('data-awr-switched'), SWITCH_STILL_MS)
+    const place = places.current.get(chat)
+    const mark = place && messagesOf(el).find((m) => m.dataset.awrMessage === place.id)
+    following.current = !mark
+    anchor.current = undefined
+    if (mark) {
+      settling.current = false
+      el.scrollTop +=
+        mark.getBoundingClientRect().top - el.getBoundingClientRect().top - place.offset
+      anchor.current = anchorOf(el)
+    } else el.scrollTop = el.scrollHeight - el.clientHeight
+    last.current = measure(el)
+  }, [chat, ref])
+  useEffect(() => () => clearTimeout(still.current), [])
   // Every render that changed the transcript, before it is painted.
   useIsoLayoutEffect(() => settle.current())
 

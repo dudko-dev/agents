@@ -5886,6 +5886,12 @@ button.awr-frame__state:focus-visible {
     backwards;
 }
 
+/* Another chat drawn in the place of the one shown: what it holds already is simply there. */
+.awr-chat__body[data-awr-switched]
+  :is(.awr-approval, .awr-question, .awr-elicit, .awr-msg.is-pending *) {
+  animation-duration: 0s !important;
+}
+
 /* An MCP App's consent arms itself only once it is shown, uncovered and still (`ArmedButton`):
  * it arrives with a fade alone - it never travels. */
 .awr-approval--app,
