@@ -346,6 +346,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Toujou',
   siteNo: 'Non',
   siteAlwaysNote: '“Toujou” ajoute sit la nan lis ki nan paramèt yo.',
+  siteWritePost: 'Asistan an vle voye done nan yon sit',
+  siteWritePut: 'Asistan an vle ranplase done sou yon sit',
+  siteWritePatch: 'Asistan an vle chanje done sou yon sit',
+  siteWriteDelete: 'Asistan an vle efase done sou yon sit',
+  siteWriteBody: 'Sa yo pral voye',
+  siteWriteKeys: 'Ak kle ou: {names}',
+  siteWriteAlways: 'Toujou sou {host}',
   hostSettingsTitle: 'Paramèt aplikasyon an',
   hostSettingsBuiltIn: 'Entegre',
   hostSettingsLead:

@@ -354,6 +354,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Aina',
   siteNo: 'Ei',
   siteAlwaysNote: '”Aina” lisää sivuston asetusten luetteloon.',
+  siteWritePost: 'Avustaja haluaa lähettää tietoja verkkosivustolle',
+  siteWritePut: 'Avustaja haluaa korvata tietoja verkkosivustolla',
+  siteWritePatch: 'Avustaja haluaa muuttaa tietoja verkkosivustolla',
+  siteWriteDelete: 'Avustaja haluaa poistaa tietoja verkkosivustolta',
+  siteWriteBody: 'Lähetettävä sisältö',
+  siteWriteKeys: 'Avaimellasi: {names}',
+  siteWriteAlways: 'Aina sivustolla {host}',
   hostSettingsTitle: 'Sovelluksen asetukset',
   hostSettingsBuiltIn: 'Sisäänrakennettu',
   hostSettingsLead:

@@ -350,6 +350,13 @@ const Map<String, Object> catalogEn = {
   'siteAlways': 'Always',
   'siteNo': 'No',
   'siteAlwaysNote': '“Always” adds the site to the list in settings.',
+  'siteWritePost': 'The assistant wants to send data to a site',
+  'siteWritePut': 'The assistant wants to replace data on a site',
+  'siteWritePatch': 'The assistant wants to change data on a site',
+  'siteWriteDelete': 'The assistant wants to delete data on a site',
+  'siteWriteBody': 'What will be sent',
+  'siteWriteKeys': 'With your key: {names}',
+  'siteWriteAlways': 'Always on {host}',
   'hostSettingsTitle': 'App settings',
   'hostSettingsBuiltIn': 'Built in',
   'hostSettingsLead':

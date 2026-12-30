@@ -45,6 +45,7 @@ const SHADOW_SPECS = [
   'voice-screen.spec.ts',
   'lanes.spec.ts',
   'site.spec.ts',
+  'site-write.spec.ts',
 ]
 
 export default defineConfig<{ shadow: boolean }>({

@@ -382,6 +382,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Sempre',
   siteNo: 'No',
   siteAlwaysNote: '«Sempre» afegeix el lloc a la llista de la configuració.',
+  siteWritePost: 'L’assistent vol enviar dades a un lloc web',
+  siteWritePut: 'L’assistent vol substituir dades en un lloc web',
+  siteWritePatch: 'L’assistent vol canviar dades en un lloc web',
+  siteWriteDelete: 'L’assistent vol suprimir dades en un lloc web',
+  siteWriteBody: 'Què s’enviarà',
+  siteWriteKeys: 'Amb la teva clau: {names}',
+  siteWriteAlways: 'Sempre a {host}',
   hostSettingsTitle: 'Configuració de l’aplicació',
   hostSettingsBuiltIn: 'Integrat',
   hostSettingsLead:

@@ -394,6 +394,13 @@ const Map<String, Object> catalogFr = {
   'siteAlways': 'Toujours',
   'siteNo': 'Non',
   'siteAlwaysNote': '« Toujours » ajoute le site à la liste dans les réglages.',
+  'siteWritePost': 'L’assistant veut envoyer des données à un site',
+  'siteWritePut': 'L’assistant veut remplacer des données sur un site',
+  'siteWritePatch': 'L’assistant veut modifier des données sur un site',
+  'siteWriteDelete': 'L’assistant veut supprimer des données sur un site',
+  'siteWriteBody': 'Ce qui sera envoyé',
+  'siteWriteKeys': 'Avec votre clé : {names}',
+  'siteWriteAlways': 'Toujours sur {host}',
   'hostSettingsTitle': 'Réglages de l’application',
   'hostSettingsBuiltIn': 'Intégré',
   'hostSettingsLead':

@@ -310,6 +310,19 @@ export interface AgentLabels {
   /** What `siteAlways` does. */
   siteAlwaysNote: string
 
+  // ── a change to a site with access set up (`ApprovalView.siteWrite`) ──────
+  /** What the request does, in plain words, by its method (shown beside it). */
+  siteWritePost: string
+  siteWritePut: string
+  siteWritePatch: string
+  siteWriteDelete: string
+  /** Names the box of what the request sends. */
+  siteWriteBody: string
+  /** The headers added for the person, by name - never a value. */
+  siteWriteKeys: (names: string) => string
+  /** "Always": the changes on this one site. */
+  siteWriteAlways: (host: string) => string
+
   // ── the built-in "App settings" card beside a list of servers ──────────────
   hostSettingsTitle: string
   hostSettingsBuiltIn: string
@@ -1112,6 +1125,13 @@ export const defaultLabels: AgentLabels = {
   siteAlways: 'Always',
   siteNo: 'No',
   siteAlwaysNote: '“Always” adds the site to the list in settings.',
+  siteWritePost: 'The assistant wants to send data to a site',
+  siteWritePut: 'The assistant wants to replace data on a site',
+  siteWritePatch: 'The assistant wants to change data on a site',
+  siteWriteDelete: 'The assistant wants to delete data on a site',
+  siteWriteBody: 'What will be sent',
+  siteWriteKeys: (names) => `With your key: ${names}`,
+  siteWriteAlways: (host) => `Always on ${host}`,
   hostSettingsTitle: 'App settings',
   hostSettingsBuiltIn: 'Built in',
   hostSettingsLead:

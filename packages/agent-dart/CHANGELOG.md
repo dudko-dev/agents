@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Asking about a site that is not on the list**, as in the browser core:
+  `EgressPolicy(ask: true, onAllowHost: ...)` (off by default) puts a `web_fetch` of a host that is
+  not on the `allow` list to the person instead of refusing it - Once, Always (that host for the
+  agent's life; the library stores nothing) or No. The approval request and its event carry `site`
+  (`EgressSite`: `host`, `url`, from the validated URL).
 - **Background tasks**, as in the browser core: `createTaskBoard(agent: () => agent)` runs goals as
   background tasks (`TaskBoard.start`, `list`, `get`, `send`, `stop`, `stopSubagent`, `wait`,
   `outcome`, `actions`: the calls a task made, kept after a stop), at most `maxConcurrent` (3) at once, under one budget they share (`limits`:

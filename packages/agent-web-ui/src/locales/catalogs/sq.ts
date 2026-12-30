@@ -357,6 +357,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Gjithmonë',
   siteNo: 'Jo',
   siteAlwaysNote: '“Gjithmonë” e shton sajtin në listën te cilësimet.',
+  siteWritePost: 'Asistenti dëshiron të dërgojë të dhëna në një sajt',
+  siteWritePut: 'Asistenti dëshiron të zëvendësojë të dhëna në një sajt',
+  siteWritePatch: 'Asistenti dëshiron të ndryshojë të dhëna në një sajt',
+  siteWriteDelete: 'Asistenti dëshiron të fshijë të dhëna në një sajt',
+  siteWriteBody: 'Çfarë do të dërgohet',
+  siteWriteKeys: 'Me çelësin tuaj: {names}',
+  siteWriteAlways: 'Gjithmonë në {host}',
   hostSettingsTitle: 'Cilësimet e aplikacionit',
   hostSettingsBuiltIn: 'I integruar',
   hostSettingsLead:

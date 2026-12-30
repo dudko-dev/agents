@@ -402,6 +402,13 @@ export const catalog: AgentLabelCatalog = {
   siteAlways: 'Zawsze',
   siteNo: 'Nie',
   siteAlwaysNote: '„Zawsze” dodaje stronę do listy w ustawieniach.',
+  siteWritePost: 'Asystent chce wysłać dane na stronę',
+  siteWritePut: 'Asystent chce zastąpić dane na stronie',
+  siteWritePatch: 'Asystent chce zmienić dane na stronie',
+  siteWriteDelete: 'Asystent chce usunąć dane na stronie',
+  siteWriteBody: 'Co zostanie wysłane',
+  siteWriteKeys: 'Z Twoim kluczem: {names}',
+  siteWriteAlways: 'Zawsze na {host}',
   hostSettingsTitle: 'Ustawienia aplikacji',
   hostSettingsBuiltIn: 'Wbudowane',
   hostSettingsLead:

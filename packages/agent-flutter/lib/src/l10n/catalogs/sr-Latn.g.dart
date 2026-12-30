@@ -377,6 +377,13 @@ const Map<String, Object> catalogSrLatn = {
   'siteAlways': 'Uvek',
   'siteNo': 'Ne',
   'siteAlwaysNote': '„Uvek“ dodaje sajt na spisak u podešavanjima.',
+  'siteWritePost': 'Asistent želi da pošalje podatke na sajt',
+  'siteWritePut': 'Asistent želi da zameni podatke na sajtu',
+  'siteWritePatch': 'Asistent želi da izmeni podatke na sajtu',
+  'siteWriteDelete': 'Asistent želi da izbriše podatke na sajtu',
+  'siteWriteBody': 'Šta će biti poslato',
+  'siteWriteKeys': 'Sa vašim ključem: {names}',
+  'siteWriteAlways': 'Uvek na {host}',
   'hostSettingsTitle': 'Podešavanja aplikacije',
   'hostSettingsBuiltIn': 'Ugrađeno',
   'hostSettingsLead':

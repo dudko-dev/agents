@@ -2294,6 +2294,28 @@ carries the helper mark. The row in the activity names the host. Text of your ow
 request - a notification, what a voice session asks aloud - should name `approval.site.host` too,
 not `input`. Labels: `siteLead`, `siteOnce`, `siteAlways`, `siteNo`, `siteAlwaysNote`.
 
+**A change to a site with access set up.** With the core's `egress.siteHeaders`, a `web_fetch`
+that writes to a site you gave keys for (`write: true`) is put to the person as the chat's consent
+rules say ([the core's rules](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#a-sites-own-headers-keys-the-model-never-sees)):
+a request with `approval.siteWrite`, `{ method, url, host, body?, contentType?, headers }`. Its
+card says what is done in plain words with the method beside it, then the host, the whole
+address, the body (JSON laid out on lines; a long one scrolls in its box, whole) and "With your
+key:" with the names of the headers added - never a value - and:
+
+| Button | Sends | What the core does |
+| --- | --- | --- |
+| **Allow once** | `approve(id)` | this request |
+| **Always on `<host>`** | `approve(id, { remember: true })` | the writes to exactly this host, for the agent's life. It never records "always allow" for `web_fetch` |
+| **No** | `deny(id)` | nothing is sent |
+
+A `DELETE` is drawn as a warning. Nothing on the card comes from the call's `input` or `summary`,
+and the library stores nothing for "Always", so no line speaks of settings. `allowRemember={false}`
+leaves "Allow once" and "No", and an agent on a server, which keeps no "Always", offers none. A
+helper's question carries the helper mark. The row in the activity names the host and the method,
+and the call's own row reads as `POST host/path`. Labels: `siteWritePost`, `siteWritePut`,
+`siteWritePatch`, `siteWriteDelete`, `siteWriteBody` (names the body's box), `siteWriteKeys`,
+`siteWriteAlways`, with `approve` and `siteNo`.
+
 **A request nobody answers** is denied by the core after `toolApproval.timeoutMs` (default five
 minutes; `0` or `Infinity`: it waits until the run is stopped). Its card turns into a denial (the
 core's own event says why) and the hook drops it: the core hands `onRequest` a `signal` that

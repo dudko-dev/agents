@@ -41,7 +41,7 @@ import {
   type ISpawnTokenLimits,
 } from '../subagent/dynamic-shared.js'
 import { seedHelperConfig, type SpawnRun, type SpawnSeed } from '../subagent/dynamic.js'
-import { isReadOnlyTool } from '../tools/approval.js'
+import { isReadOnlyCall, isReadOnlyTool } from '../tools/approval.js'
 import type { ToolCatalogEntry } from '../tools/search.js'
 import type { AgentToolSet } from '../tools/types.js'
 import type { ToolRunContext } from '../tools/wrap.js'
@@ -601,6 +601,8 @@ export const runAgentNode = async (
   try {
     const agent = await deps.createAgent(config)
     let runError: string | undefined
+    // What each call was given: whether it changed something can depend on it.
+    const inputs = new Map<string, unknown>()
     const result = await agent.run(prompt, {
       signal: controller.signal,
       onEvent: (event) => {
@@ -614,9 +616,11 @@ export const runAgentNode = async (
           // Its own call, or one of a helper it started.
           let e = event
           while (e.type === 'subagent.event') e = e.event
+          if (e.type === 'step.tool-call') inputs.set(e.callId ?? e.name, e.input)
           if (e.type === 'step.tool-result' && e.ok) {
             const tool = parentTools[e.name]
-            if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !isReadOnlyTool(tool)) steer.acted(e.name)
+            const reads = isReadOnlyCall(tool, inputs.get(e.callId ?? e.name))
+            if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !reads) steer.acted(e.name)
           }
         }
         const inner = relabel(event)

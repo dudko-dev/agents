@@ -339,9 +339,10 @@ const snapshotOf = (
     isRunning: state.status === 'running',
     isReady: state.status === 'ready',
     // A request answered here waits for the stream to say so: not offered twice meanwhile.
-    pendingApprovals: state.approvals.filter(
-      (a) => a.status === 'pending' && !a.remote && !answering.has(a.id),
-    ),
+    pendingApprovals: state.approvals
+      .filter((a) => a.status === 'pending' && !a.remote && !answering.has(a.id))
+      // A server keeps no "Always" (`approve`): a write's card must not offer one.
+      .map((a) => (a.siteWrite ? { ...a, siteWrite: { ...a.siteWrite, once: true as const } } : a)),
     // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts the answer.
     pendingQuestions: pendingQuestionsOf(state, answering),
     // The server's policy decides; a view hides the switch for a remote agent.

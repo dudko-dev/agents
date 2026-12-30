@@ -2123,3 +2123,59 @@ test('a site question (`egress.ask`) keeps its host and address for the card, wh
   })
   assert.deepEqual(s.approvals[0].site, site)
 })
+
+test('a write question (`egress.siteHeaders`) keeps what the card needs, whole or not at all', () => {
+  const siteWrite = {
+    method: 'POST',
+    url: 'https://api.example.com/v1/issues',
+    host: 'api.example.com',
+    body: '{"title":"x"}',
+    contentType: 'application/json',
+    headers: ['Authorization'],
+  }
+  const asked = (id: string, extra: object): AgentEvent =>
+    ({
+      type: 'tool.approval-requested',
+      id,
+      name: 'web_fetch',
+      input: { url: siteWrite.url, method: 'POST', body: siteWrite.body },
+      readOnly: false,
+      ...extra,
+    }) as AgentEvent
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  s = event(s, asked('a1', { siteWrite }))
+  assert.deepEqual(s.approvals[0].siteWrite, siteWrite)
+  // A helper's question carries it too; a DELETE has no body.
+  const { body: _body, contentType: _type, ...bare } = siteWrite
+  const helper = event(s, {
+    type: 'subagent.event',
+    id: 'h1',
+    name: 'helper',
+    event: asked('a2', { siteWrite: bare, subagent: { id: 'h1', depth: 1 } }),
+  } as AgentEvent)
+  assert.deepEqual(helper.approvals[1].siteWrite, bare)
+  // Half of one is none: the card falls back to the ordinary one.
+  for (const half of [
+    { ...siteWrite, host: undefined },
+    { ...siteWrite, url: 1 },
+    { ...siteWrite, method: undefined },
+    { ...siteWrite, headers: 'Authorization' },
+    { ...siteWrite, headers: [1] },
+    { ...siteWrite, body: {} },
+    { ...siteWrite, contentType: 1 },
+    null,
+    'POST',
+  ]) {
+    const other = event(s, asked('a3', { siteWrite: half }))
+    assert.equal(other.approvals[1].siteWrite, undefined, JSON.stringify(half))
+  }
+  // It stays once answered.
+  s = event(s, {
+    type: 'tool.approval-resolved',
+    id: 'a1',
+    name: 'web_fetch',
+    approved: true,
+    automatic: false,
+  })
+  assert.deepEqual(s.approvals[0].siteWrite, siteWrite)
+})
