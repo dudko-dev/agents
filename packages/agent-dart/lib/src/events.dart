@@ -174,22 +174,34 @@ class StepReasoningDeltaEvent extends AgentEvent {
 }
 
 class StepToolCallEvent extends AgentEvent {
-  StepToolCallEvent(this.step, this.name, this.input);
+  StepToolCallEvent(this.step, this.name, this.input, {this.callId});
   final PlanStep step;
   final String name;
   final Object? input;
+
+  /// The id the tool is called with (`toolCallId`), the same in the call's result. Null in the
+  /// prompted tool mode, where a call has none.
+  final String? callId;
   @override
   String get type => 'step.tool-call';
   @override
-  Map<String, Object?> body() => {'step': step.toJson(), 'name': name, 'input': toJsonValue(input)};
+  Map<String, Object?> body() => {
+    'step': step.toJson(),
+    'name': name,
+    'input': toJsonValue(input),
+    'callId': ?callId,
+  };
 }
 
 class StepToolResultEvent extends AgentEvent {
-  StepToolResultEvent(this.step, this.name, this.output, this.ok);
+  StepToolResultEvent(this.step, this.name, this.output, this.ok, {this.callId});
   final PlanStep step;
   final String name;
   final Object? output;
   final bool ok;
+
+  /// The call's ([StepToolCallEvent.callId]).
+  final String? callId;
   @override
   String get type => 'step.tool-result';
   @override
@@ -198,6 +210,7 @@ class StepToolResultEvent extends AgentEvent {
     'name': name,
     'output': toJsonValue(output),
     'ok': ok,
+    'callId': ?callId,
   };
 }
 

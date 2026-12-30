@@ -12,7 +12,7 @@
 // Web Worker cannot be handed live tools or the consent gate, which is what a static subagent
 // (`createSubagentTool` with `worker`) is for.
 import { jsonSchema, tool } from 'ai'
-import type { RunControlPort } from '../agent/control.js'
+import type { QueuedMessage, RunControlPort } from '../agent/control.js'
 import { addUsage, emptyUsage, type IUsage } from '../agent/loop-types.js'
 import type { BrowserAgentConfig } from '../config.js'
 import type { ThinkingSetting } from '../thinking.js'
@@ -95,6 +95,12 @@ export interface SpawnSeed {
    * it the helper has no `ask_user`, whatever its config says.
    */
   askUser?: AskUserChannel
+  /**
+   * A node of a graph (the Orchestrator mode): what the person sent the run since this node last
+   * asked, for the node's next tool-calling round. The run's own queue is not touched - the graph
+   * editor takes the messages at the wave's boundary as ever.
+   */
+  steer?: () => QueuedMessage[]
 }
 
 const seeds = new WeakMap<object, SpawnSeed>()

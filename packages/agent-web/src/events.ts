@@ -89,8 +89,19 @@ type AgentEventBody =
   | { type: 'step.text-delta'; step: IPlanStep; delta: string }
   /** The executor model's streamed thoughts (thinking enabled + provider support). */
   | { type: 'step.reasoning-delta'; step: IPlanStep; delta: string }
-  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown }
-  | { type: 'step.tool-result'; step: IPlanStep; name: string; output: unknown; ok: boolean }
+  /**
+   * `callId`: the id the tool is called with (`toolCallId`), the same in the call's result. Absent in
+   * the prompted tool mode, where a call has none.
+   */
+  | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown; callId?: string }
+  | {
+      type: 'step.tool-result'
+      step: IPlanStep
+      name: string
+      output: unknown
+      ok: boolean
+      callId?: string
+    }
   | { type: 'step.complete'; step: IPlanStep; result: IStepResult }
   /**
    * `byUser`: the replanner ran because the user sent a message (`RunControl.send`), not because a
@@ -177,7 +188,8 @@ type AgentEventBody =
   | { type: 'usage'; phase: UsagePhase; usage: IUsage }
   | { type: 'retry'; phase: Phase; attempt: number; error: string }
   /** A run-level limit was reached; the run stops executing and writes its answer. */
-  | { type: 'budget.exceeded'; kind: LimitKind; tokens: number; cap: number }
+  /** `scope: 'tasks'`: it is the budget the tasks of a board share (`createTaskBoard`), not the run's. */
+  | { type: 'budget.exceeded'; kind: LimitKind; tokens: number; cap: number; scope?: 'tasks' }
   /** Older context was summarised to fit the window. */
   | {
       type: 'context.compacted'

@@ -104,7 +104,12 @@ Dart port differs").
   normalize, checks, secrets, the definition, `lastPassRoute`, `judgeNodeVisit`,
   `renderGraphFailure`, edits, what widens, the prompts - the port of the file both TypeScript cores
   share, word for word) and `orchestrator.dart` (the graph plan call, a node as a helper of the run,
-  the graph on the engine, the reviser at the waves' pauses); the runner wires `mode`.
+  the graph on the engine, the reviser at the waves' pauses); the runner wires `mode`. The person's
+  message reaches the nodes at work through `SpawnSeed.steer` (`RunControl.peek`: the queue stays for
+  the wave's boundary); `OrchestratorConfig.steerNodes`, which only the browser core has too.
+- `lib/src/agent/tasks.dart` and `task_progress.dart` - ports of the browser core's `agent/tasks.ts`
+  and `task-progress.ts`: `createTaskBoard`, runs as background tasks. The shared budget is
+  `RunControl.budget`, asked by the runner's `breach`. `test/tasks_test.dart`, the same cases.
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
@@ -279,5 +284,7 @@ base, the window, the server id, no key no header, the header names and values a
 `ServerClient` refusing outside the base, a region not the provider's) and the session lock's
 (two holders never at once, a dead holder's lock freed, a notice never the data and of the right
 shape, the relay's caps, rate and checks, only the holder's answers believed -
-`test/session_lock_test.dart`):
+`test/session_lock_test.dart`) and what a dispatcher model reads of a background task
+(`agent/task_progress.dart`: counts, the first plan's titles cleaned and capped, catalogue names, an
+MCP tool by its server's label, nothing else - `test/tasks_test.dart`, `guard: ...`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

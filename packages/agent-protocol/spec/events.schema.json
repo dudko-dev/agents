@@ -1959,7 +1959,11 @@
             "name": {
               "type": "string"
             },
-            "input": {}
+            "input": {},
+            "callId": {
+              "type": "string",
+              "description": "The id the tool was called with, the same in the call and its result. Absent in the prompted tool mode."
+            }
           }
         }
       ]
@@ -1995,6 +1999,10 @@
             "output": {},
             "ok": {
               "type": "boolean"
+            },
+            "callId": {
+              "type": "string",
+              "description": "The id the tool was called with, the same in the call and its result. Absent in the prompted tool mode."
             }
           }
         }
@@ -2501,6 +2509,10 @@
             },
             "cap": {
               "type": "number"
+            },
+            "scope": {
+              "const": "tasks",
+              "description": "Set when it is the budget the tasks of a board share (`createTaskBoard`), not the run's own."
             }
           }
         }

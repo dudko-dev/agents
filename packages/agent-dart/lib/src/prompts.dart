@@ -66,6 +66,7 @@ class ExecutorPromptContext {
     this.activeSkills,
     this.searchMode = false,
     this.updates,
+    this.updatesShared = false,
     this.learning,
     this.sandbox,
     this.subagents,
@@ -88,6 +89,9 @@ class ExecutorPromptContext {
   final bool searchMode;
   final List<String>? updates;
 
+  /// The messages went to every node at work and to the graph editor: this is one of the nodes.
+  final bool updatesShared;
+
   /// Set when the executor keeps a notebook of lessons: `fetch` = web_fetch is mounted.
   final ({bool fetch})? learning;
   final String? sandbox;
@@ -106,6 +110,7 @@ class ReplannerPromptContext {
     required this.mode,
     this.activeSkills,
     this.updates,
+    this.updatesShared = false,
     this.newUpdates = 0,
     this.answered = false,
     this.tiers = false,
@@ -118,6 +123,9 @@ class ReplannerPromptContext {
   final ToolCallMode mode;
   final String? activeSkills;
   final List<String>? updates;
+
+  /// The messages went to every node at work and to the graph editor: this is one of the nodes.
+  final bool updatesShared;
   final int newUpdates;
   final bool answered;
   final bool tiers;
@@ -132,6 +140,7 @@ class SynthesizerPromptContext {
     this.findings,
     this.activeSkills,
     this.updates,
+    this.updatesShared = false,
     this.sandbox,
     this.direct = false,
     this.history,
@@ -145,6 +154,9 @@ class SynthesizerPromptContext {
   final List<String>? findings;
   final String? activeSkills;
   final List<String>? updates;
+
+  /// The messages went to every node at work and to the graph editor: this is one of the nodes.
+  final bool updatesShared;
   final String? sandbox;
   final bool direct;
   final List<HistoryMessage>? history;
@@ -222,21 +234,40 @@ String _section(String title, String? body) =>
 
 String _quoted(String text) => text.trim().replaceAll('\n', '\n  ');
 
-String _updatesBlock(List<String>? updates, [int fresh = 0, String advice = '']) {
+/// What a node of a graph is told with the user's messages: every node at work and the graph editor
+/// get the same ones, so new work they ask for would be done once by each.
+const _sharedUpdatesRule =
+    'This is a copy: the PLANNER has it and gives out the work it asks for, once, to a step of its own. You use it only for HOW you do what you were already asked: stop, narrow it, correct it, take a new fact. Anything more is NEW WORK, not yours, also when it is about your own result - sending it to someone, one more recipient, a copy, another place. If you do it too, it happens twice. Start no new work and take no new outward action (send, write, delete, buy, book) because of it, though you have the tool.';
+
+String _updatesBlock(
+  List<String>? updates, [
+  int fresh = 0,
+  String advice = '',
+  bool shared = false,
+]) {
   if (updates == null || updates.isEmpty) return '';
   final firstNew = fresh > 0 ? updates.length - fresh : updates.length;
   final lines = [
     for (var i = 0; i < updates.length; i += 1)
       '${i + 1}. ${_quoted(updates[i])}${i >= firstNew ? '   [NEW — not yet reflected in the plan]' : ''}',
   ];
+  if (shared) {
+    return 'THE USER WROTE TO THE PLANNER while the agent was working (oldest first):\n${lines.join('\n')}\n$_sharedUpdatesRule';
+  }
   final head =
       'MESSAGES FROM THE USER, sent while the agent was working (oldest first; they speak for the user and win over the original goal where they conflict):\n${lines.join('\n')}';
   return advice.isNotEmpty ? '$head\n$advice' : head;
 }
 
-/// The message a model gets in the MIDDLE of a step, after a round of tool calls.
-String renderUserMessages(List<String> texts) =>
-    'NEW MESSAGE FROM THE USER, sent while you were working:\n${texts.map((t) => '- ${_quoted(t)}').join('\n')}\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.';
+/// The message a model gets in the MIDDLE of a step, after a round of tool calls. [shared]: the model
+/// is a node of a graph (`_sharedUpdatesRule`).
+String renderUserMessages(List<String> texts, {bool shared = false}) {
+  final list = texts.map((t) => '- ${_quoted(t)}').join('\n');
+  if (shared) {
+    return 'THE USER WROTE TO THE PLANNER while you were working:\n$list\n$_sharedUpdatesRule Now carry on with your own task - or finish it if the message makes the rest of it pointless.';
+  }
+  return 'NEW MESSAGE FROM THE USER, sent while you were working:\n$list\nIt speaks for the user and wins over the goal and the plan where they conflict. Take it into account from here on, then carry on with this step — or finish the step now if the message makes the rest of it pointless.';
+}
 
 // --- planner ---------------------------------------------------------------
 
@@ -393,7 +424,7 @@ PromptParts _executor(ExecutorPromptContext ctx) => PromptParts(
     ctx.direct ? _historyBlock(ctx.history, _directHistoryChars).trimLeft() : '',
     _stateBlock(ctx.state).trimLeft(),
     ctx.mode == 'prompted' ? 'TOOLS:\n${ctx.toolCatalog}' : '',
-    _updatesBlock(ctx.updates),
+    _updatesBlock(ctx.updates, 0, '', ctx.updatesShared),
     ctx.done.isNotEmpty ? 'Already done:\n${_numbered(ctx.done, '')}' : '',
     ctx.direct ? _executorDirectStep : 'STEP ${ctx.index}/${ctx.total}: ${ctx.step}',
   ]),
@@ -408,7 +439,7 @@ PromptParts _replanner(ReplannerPromptContext ctx) => PromptParts(
     'GOAL: ${ctx.goal}',
     ctx.pageContext ?? '',
     _stateBlock(ctx.state).trimLeft(),
-    _updatesBlock(ctx.updates, ctx.newUpdates, _replannerUpdatesAdvice),
+    _updatesBlock(ctx.updates, ctx.newUpdates, _replannerUpdatesAdvice, ctx.updatesShared),
     ctx.answered ? replannerAnswerAdvice : '',
     'Already done:\n${_numbered(ctx.done, '(nothing yet)')}',
     'Remaining plan:\n${_numbered(ctx.remaining, '(none)')}',
@@ -427,7 +458,7 @@ PromptParts _synthesizer(SynthesizerPromptContext ctx) => PromptParts(
           ctx.pageContext ?? '',
           _historyBlock(ctx.history, _directHistoryChars).trimLeft(),
           _stateBlock(ctx.state).trimLeft(),
-          _updatesBlock(ctx.updates, 0, _synthesizerUpdatesAdvice),
+          _updatesBlock(ctx.updates, 0, _synthesizerUpdatesAdvice, ctx.updatesShared),
           ctx.effects ?? '',
           'Write the answer for the user.',
         ])
@@ -435,7 +466,7 @@ PromptParts _synthesizer(SynthesizerPromptContext ctx) => PromptParts(
           'GOAL: ${ctx.goal}${_noteLine(ctx.attachments)}',
           ctx.pageContext ?? '',
           _stateBlock(ctx.state).trimLeft(),
-          _updatesBlock(ctx.updates, 0, _synthesizerUpdatesAdvice),
+          _updatesBlock(ctx.updates, 0, _synthesizerUpdatesAdvice, ctx.updatesShared),
           'What was done:\n${_numbered(ctx.done, '(no changes)')}',
           ctx.findings != null && ctx.findings!.isNotEmpty
               ? 'FINDINGS (tool results):\n${ctx.findings!.join('\n')}'

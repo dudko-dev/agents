@@ -173,6 +173,8 @@ export interface AgentContext {
   attachmentsNote?: string
   /** Everything the user said while the run was going (`RunControl.send`), oldest first. */
   userUpdates?: () => string[]
+  /** A node of a graph: its `userUpdates` went to the other nodes at work and the editor too. */
+  updatesShared?: boolean
   /**
    * The page context in force, rendered for a user prompt ('' / absent without one). Only the
    * stage PROMPTS read it - never approval, egress, tool choice or the sandbox.

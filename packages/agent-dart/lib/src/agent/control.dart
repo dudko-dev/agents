@@ -7,10 +7,11 @@
 
 import '../events.dart';
 import '../json.dart';
+import '../limits.dart';
 import '../page_context.dart';
 
 class QueuedMessage {
-  const QueuedMessage(this.id, this.text, {this.context, this.origin});
+  QueuedMessage(this.id, this.text, {this.context, this.origin});
   final String id;
   final String text;
 
@@ -19,6 +20,12 @@ class QueuedMessage {
 
   /// 'another-tab' when another instance of the app sent it (the session relay), not this host.
   final String? origin;
+
+  /// Internal: the nodes of the graph that read it while it waits for the wave's boundary.
+  final Set<String> told = {};
+
+  /// Internal: tools that change something, called with success by such a node after it read this.
+  final Map<String, Set<String>> acted = {};
 }
 
 /// One running subagent, as the host sees it (`SubagentInfo`).
@@ -132,8 +139,17 @@ class RunControl {
     _emit = null;
     _ended = true;
     _children.clear();
+    // One that a node read is not undelivered, though the run ended before its wave did.
+    _queue.removeWhere((m) => m.told.isNotEmpty);
     return pending();
   }
+
+  /// The messages still queued, left in the queue: what a node at work is told
+  /// (`SpawnSeed.steer`).
+  List<QueuedMessage> peek() => List.of(_queue);
+
+  /// The budget the run shares with others (a task board's), checked with its own limits.
+  SharedRunBudget? budget;
 
   /// Take every queued message, oldest first.
   List<QueuedMessage> drain() {

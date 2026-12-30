@@ -35,8 +35,9 @@ export interface ToolLoopCallbacks {
   onTextDelta?: (delta: string) => void
   /** The model's streamed thoughts (native mode, thinking enabled). */
   onReasoningDelta?: (delta: string) => void
-  onToolCall?: (name: string, input: unknown) => void
-  onToolResult?: (name: string, output: unknown, ok: boolean) => void
+  /** `callId`: the provider's id of the call; the prompted mode has none. */
+  onToolCall?: (name: string, input: unknown, callId?: string) => void
+  onToolResult?: (name: string, output: unknown, ok: boolean, callId?: string) => void
   /** Older tool results were replaced with stubs (see `clearToolResults`). */
   onToolResultsCleared?: (info: ClearedInfo) => void
   /**
@@ -99,6 +100,8 @@ export interface ToolLoopOptions {
    * the first round, and not at all once the model has stopped calling tools.
    */
   takeUpdates?: () => string[]
+  /** The updates went to other agents at work too (the nodes of a graph): worded for that. */
+  updatesShared?: boolean
   callbacks?: ToolLoopCallbacks
 }
 
@@ -196,7 +199,10 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
             // carries forward to the later rounds, so it is added once.
             const said = steered && stepNumber > 0 ? steered() : []
             let next: ModelMessage[] = said.length
-              ? [...messages, { role: 'user', content: renderUserMessages(said) }]
+              ? [
+                  ...messages,
+                  { role: 'user', content: renderUserMessages(said, opts.updatesShared) },
+                ]
               : messages
             // A picture shown before is out of the request before its size is judged; one that
             // waits goes in after the clearing.
@@ -232,7 +238,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
         break
       case 'tool-call':
         pending.set(part.toolCallId, { name: part.toolName, input: part.input })
-        opts.callbacks?.onToolCall?.(part.toolName, part.input)
+        opts.callbacks?.onToolCall?.(part.toolName, part.input, part.toolCallId)
         break
       case 'tool-result': {
         const known = pending.get(part.toolCallId)
@@ -242,7 +248,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
           output: part.output,
           ok: true,
         })
-        opts.callbacks?.onToolResult?.(part.toolName, part.output, true)
+        opts.callbacks?.onToolResult?.(part.toolName, part.output, true, part.toolCallId)
         pending.delete(part.toolCallId)
         break
       }
@@ -254,7 +260,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
           output: part.error,
           ok: false,
         })
-        opts.callbacks?.onToolResult?.(part.toolName, part.error, false)
+        opts.callbacks?.onToolResult?.(part.toolName, part.error, false, part.toolCallId)
         pending.delete(part.toolCallId)
         break
       }
@@ -288,14 +294,14 @@ const asJson = (value: unknown): string => {
 }
 
 /** One round's results + the continue-or-finish contract for the next round. */
-const toolResultsPrompt = (results: IToolCall[], newTools: string, said: string[]): string => {
+const toolResultsPrompt = (results: IToolCall[], newTools: string, said: string): string => {
   const lines = results.map(
     (r) =>
       `- ${r.name} ${clip(asJson(r.input), 160)} → ${r.ok ? 'ok' : 'FAILED'}: ${clip(asJson(r.output), 400)}`,
   )
   return `TOOL RESULTS:
 ${lines.join('\n')}
-${newTools ? `\nTOOLS NOW AVAILABLE (call them by these exact names):\n${newTools}\n` : ''}${said.length ? `\n${renderUserMessages(said)}\n` : ''}
+${newTools ? `\nTOOLS NOW AVAILABLE (call them by these exact names):\n${newTools}\n` : ''}${said ? `\n${said}\n` : ''}
 Continue THIS step using the results above. Reply with a single JSON object, nothing else:
 { "reply": string, "actions": [ { "tool": string, "args": object } ] }
 - If the step is now complete: "actions": [] and a short outcome in "reply".
@@ -393,13 +399,14 @@ const runPrompted = async (
 
     if (round === maxRounds || signal?.aborted) break
     const added = Object.keys(callable()).filter((n) => !before.has(n))
+    const said = opts.takeUpdates?.() ?? []
     messages.push({ role: 'assistant', content: result.text })
     messages.push({
       role: 'user',
       content: toolResultsPrompt(
         results,
         added.length && opts.describeTools ? opts.describeTools(added) : '',
-        opts.takeUpdates?.() ?? [],
+        said.length ? renderUserMessages(said, opts.updatesShared) : '',
       ),
     })
   }

@@ -60,6 +60,7 @@ export const synthesizeAnswer = async (
     findings,
     activeSkills: active.length ? renderActiveSkills(active) : undefined,
     updates: ctx.userUpdates?.(),
+    ...(ctx.updatesShared ? { updatesShared: true } : {}),
     ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.synthesizer } : {}),
     ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
