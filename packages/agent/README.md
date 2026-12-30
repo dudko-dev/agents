@@ -152,6 +152,9 @@ Three ways, from the simplest:
      baseURL: 'http://localhost:11434/v1', // Ollama; LM Studio :1234/v1, llama-server :8080/v1, vLLM :8000/v1
      model: 'qwen3:8b', // the model's name on that server
      mcpServers: {},
+     maxIterations: 6,
+     maxStepsPerTask: 8,
+     logLevel: 'info',
    })
    ```
 
@@ -594,6 +597,7 @@ const agent = await createAgent({
   mcpServers: {},
   maxIterations: 6,
   maxStepsPerTask: 8,
+  logLevel: 'info',
 })
 ```
 
