@@ -116,6 +116,8 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
+| `@dudko.dev/agent-web-ui/locales/voice` | what a voice conversation says and listens for in your language, loaded on demand: `loadVoiceWords(tag)`, `voiceWordsFromCatalog` | nothing |
+| `@dudko.dev/agent-web-ui/locales/voice/<tag>` | one language's words (`words`) and their catalog (`catalog`) | nothing |
 | `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createElevenLabsSpeech`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
@@ -932,7 +934,7 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
 | `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
-| `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
+| `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`; [33 languages](#the-words-of-a-voice-conversation)) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
 
@@ -1463,6 +1465,30 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
   the Flutter package draws from the same catalogs) are optional in your catalog.
 - **Machine translations:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) - the app
   marks them so. Corrections are welcome. The other 30 are reviewed.
+
+### The words of a voice conversation
+
+What a conversation by voice says aloud and listens for (`words` of `createVoiceChat`) is translated
+too, in files apart from the labels: a page that never talks downloads none of them.
+
+```ts
+import { loadVoiceWords } from '@dudko.dev/agent-web-ui/locales/voice'
+
+const voice = createVoiceChat({ ...options, words: await loadVoiceWords(navigator.language) })
+```
+
+- **The commands** are lists of what a person says to stop (`stopPhrases`), to take a request back
+  (`takeBackPhrases`) and to switch autopilot off (`autopilotOffPhrases`), each also with the
+  language's "please" before or after it. "Stop" in English is heard in every language. No phrase
+  is in both of the first two lists, and an everyday word that is said alone ("fine", "enough") is
+  in none.
+- **Case, punctuation and accents do not matter**: "zrus to" is "Zruš to!". A phrase of your own in
+  a script without spaces (Japanese, Chinese, Thai) is found with or without them.
+- **Your own wording.** Change the words you like, `{ ...words, stopPhrases: [...] }`, or build all
+  of them from a catalog: `voiceWordsFromCatalog({ ...catalog, onIt: '...' })`, where `catalog` is
+  that of `@dudko.dev/agent-web-ui/locales/voice/<tag>`.
+- **Not reviewed by native speakers yet:** the sentences about background tasks and the take-back
+  phrases, in every language but English. `ht`, `qu` and `gn` are machine-made as a whole.
 
 ## Security boundaries
 
