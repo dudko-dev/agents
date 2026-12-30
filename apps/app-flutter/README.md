@@ -1227,6 +1227,35 @@ unchanged, and `record_darwin` ships its own privacy manifest with no required-r
 app's `PrivacyInfo.xcprivacy` gains nothing: the app writes no file of it). Store builds
 (`STORE=true`) record the same way: the audio goes to a provider only after its consent.
 
+### The sound of a voice conversation
+
+`lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
+`package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
+`platformLiveAudio()`). Nothing in the app opens a microphone through it: the app has
+no voice screen.
+
+No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
+only, so what the agent says goes to each system's own player for raw samples:
+
+| Platform   | Microphone                                      | Echo cancelled by                                  | Loudspeaker (24 kHz)                              |
+| ---------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| Web        | `getUserMedia` and an AudioWorklet              | the browser                                        | Web Audio                                         |
+| Android    | `record_android`, the source and mode of a call | the system (`AcousticEchoCanceler`)                | AAudio by `dart:ffi`; Android 8.0 or newer        |
+| iOS, macOS | `record_darwin`                                 | Apple's voice processing                           | Audio Queue Services by `dart:ffi`                |
+| Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
+| Linux      | `parecord`                                      | PulseAudio (`module-filter-apply`); PipeWire: none | `pacat` (`pulseaudio-utils`, as for the recorder) |
+
+- **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
+  the microphone would hear the agent and stop it: there what is heard while the agent sounds is
+  replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
+- **An open microphone hears.** Five seconds without a sound from it (a phone call, another program
+  that took it) end the session. A shorter interruption is waited out.
+- Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
+- Android: the sound stays in a headset that is there when the conversation starts, and comes from
+  the loudspeaker otherwise. `MODIFY_AUDIO_SETTINGS` is for that and for the mode of a call; it is
+  granted with the app.
+- A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
 What the platforms need for it (already in this app):
 
 - Android, `AndroidManifest.xml`: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`

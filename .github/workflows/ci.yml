@@ -1124,6 +1124,10 @@ jobs:
           package: '@dudko.dev/agent-web-react'
       - if: matrix.part != 'app'
         run: pnpm nx run agent-flutter:flutter:test-tabs
+      # test/live_audio_pulse_test.dart starts a sound server of its own.
+      - name: Install PulseAudio
+        if: matrix.part != 'package'
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils
       - if: matrix.part != 'package'
         run: pnpm nx run app-flutter:flutter:test
       # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.

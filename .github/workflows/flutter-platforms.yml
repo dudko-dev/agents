@@ -170,6 +170,11 @@ jobs:
         if: matrix.platform == 'macos' || matrix.platform == 'windows'
         run: flutter test integration_test/tts_test.dart -d ${{ matrix.platform }}
 
+      # The loudspeaker of a voice conversation: the system's player for raw samples by dart:ffi.
+      - name: The voice conversation's loudspeaker
+        if: matrix.platform == 'macos' || matrix.platform == 'windows'
+        run: flutter test integration_test/live_audio_test.dart -d ${{ matrix.platform }}
+
       # The self-update's helpers (lib/update/scripts.dart) on the systems they swap the app on:
       # Windows PowerShell 5.1, and macOS's own sh, mv and df (codesign, ditto and open stood in).
       - name: The self-update's helper

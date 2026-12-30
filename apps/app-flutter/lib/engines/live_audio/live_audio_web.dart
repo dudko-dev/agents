@@ -1,0 +1,219 @@
+// The microphone and the loudspeaker of a voice conversation in the browser: `createGeminiLiveAudio`
+// of agent-web-ui (`voice/gemini-live-audio.ts`) in Dart, line for line; a change there is made
+// here too.
+
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:web/web.dart' as web;
+
+import 'capture_worklet.dart';
+
+/// The sound of one voice session (`GeminiLiveTransport.createAudio`).
+GeminiLiveAudio platformLiveAudio() => WebLiveAudio();
+
+/// The person can speak over the agent: the browser cancels its echo.
+bool liveAudioBargeIn(GeminiLiveAudio audio) => true;
+
+/// A context that does not run for this long hears and says nothing: the session must end.
+const _stuck = Duration(seconds: 5);
+
+/// Sound given now starts this much later, so that the next piece arrives in time.
+const _lead = 0.05;
+
+class WebLiveAudio extends GeminiLiveAudio {
+  bool _closed = false;
+  web.MediaStream? _stream;
+  web.AudioContext? _input;
+  web.AudioContext? _output;
+  final _nodes = <({web.AudioBufferSourceNode node, double at, double duration})>[];
+
+  /// What has played out and is no longer in [_nodes].
+  double _past = 0;
+  double _next = 0;
+
+  /// Keep a context running: a phone call or the system suspends it, and nothing would be heard
+  /// while the page shows an open microphone. Completes when it runs, or with an error when it does
+  /// not.
+  Future<void> _run(web.AudioContext context) {
+    final done = Completer<void>();
+    late final StreamSubscription<web.Event> changes;
+    late final Timer timer;
+    void look([Object? _]) {
+      if (done.isCompleted || (!_closed && context.state != 'running')) return;
+      timer.cancel();
+      unawaited(changes.cancel());
+      done.complete();
+    }
+
+    timer = Timer(_stuck, () {
+      unawaited(changes.cancel());
+      done.completeError(StateError('The sound was stopped by the browser or the system'));
+    });
+    changes = _stateChanges(context).listen(look);
+    context.resume().toDart.then(look, onError: (Object _) {});
+    look();
+    return done.future;
+  }
+
+  static Stream<web.Event> _stateChanges(web.AudioContext context) =>
+      const web.EventStreamProvider<web.Event>('statechange').forTarget(context);
+
+  void _release() {
+    for (final track in _stream?.getTracks().toDart ?? const <web.MediaStreamTrack>[]) {
+      track.stop();
+    }
+    for (final context in [_input, _output]) {
+      if (context != null && context.state != 'closed') {
+        context.close().toDart.ignore();
+      }
+    }
+  }
+
+  @override
+  Future<void> open({
+    required void Function(Int16List pcm) onAudio,
+    required void Function(Object error) onLost,
+  }) async {
+    // In the tap's own task: a context made later stays silent on iOS.
+    final input = _input = web.AudioContext(
+      web.AudioContextOptions(latencyHint: 'interactive'.toJS),
+    );
+    // At the model's rate: pieces resampled one by one would click where they meet.
+    final output = _output = web.AudioContext(
+      web.AudioContextOptions(latencyHint: 'interactive'.toJS, sampleRate: geminiLiveOutputRate),
+    );
+    final contexts = [input, output];
+    for (final context in contexts) {
+      context.resume().toDart.ignore();
+    }
+    final stream = _stream = await web.window.navigator.mediaDevices
+        .getUserMedia(
+          web.MediaStreamConstraints(
+            audio: web.MediaTrackConstraints(
+              echoCancellation: true.toJS,
+              noiseSuppression: true.toJS,
+              autoGainControl: true.toJS,
+              channelCount: 1.toJS,
+            ),
+          ),
+        )
+        .toDart;
+    // Closed while the browser asked: the microphone goes at once.
+    if (_closed) return _release();
+    final url = web.URL.createObjectURL(
+      web.Blob([captureWorklet.toJS].toJS, web.BlobPropertyBag(type: 'text/javascript')),
+    );
+    try {
+      await input.audioWorklet.addModule(url).toDart;
+    } finally {
+      web.URL.revokeObjectURL(url);
+    }
+    if (_closed) return;
+    final capture = web.AudioWorkletNode(
+      input,
+      'dd-gemini-live-capture',
+      web.AudioWorkletNodeOptions(channelCount: 1, channelCountMode: 'explicit'),
+    );
+    capture.port.onmessage = ((web.MessageEvent event) {
+      if (!_closed) onAudio((event.data! as JSInt16Array).toDart);
+    }).toJS;
+    input.createMediaStreamSource(stream).connect(capture);
+    // It writes silence; a node that leads nowhere may not run.
+    capture.connect(input.destination);
+    for (final track in stream.getAudioTracks().toDart) {
+      track.addEventListener(
+        'ended',
+        ((web.Event _) {
+          if (!_closed) onLost(StateError('The microphone was lost'));
+        }).toJS,
+      );
+    }
+    await Future.wait(contexts.map(_run));
+    if (_closed) return;
+    for (final context in contexts) {
+      var trying = false;
+      _stateChanges(context).listen((_) async {
+        if (_closed || trying || context.state == 'running') return;
+        trying = true;
+        try {
+          await _run(context);
+        } catch (err) {
+          if (!_closed) onLost(err);
+        } finally {
+          trying = false;
+        }
+      });
+    }
+  }
+
+  @override
+  void play(Int16List pcm) {
+    final output = _output;
+    if (_closed || output == null || pcm.isEmpty) return;
+    final buffer = output.createBuffer(1, pcm.length, geminiLiveOutputRate);
+    final samples = Float32List(pcm.length);
+    for (var i = 0; i < pcm.length; i++) {
+      samples[i] = pcm[i] / 0x8000;
+    }
+    buffer.copyToChannel(samples.toJS, 0);
+    final node = output.createBufferSource()
+      ..buffer = buffer
+      ..connect(output.destination);
+    final now = output.currentTime;
+    if (_next < now) _next = now + _lead;
+    node.start(_next);
+    _nodes.add((node: node, at: _next, duration: buffer.duration));
+    _next += buffer.duration;
+  }
+
+  /// The moment of the output's clock that is being heard.
+  double _heardAt() {
+    final output = _output;
+    if (output == null) return 0;
+    final late = output.outputLatency;
+    return output.currentTime - (late > 0 ? late : output.baseLatency);
+  }
+
+  @override
+  num playedMs() {
+    final now = _heardAt();
+    while (_nodes.isNotEmpty && _nodes.first.at + _nodes.first.duration <= now) {
+      _past += _nodes.removeAt(0).duration;
+    }
+    return (_past + (_nodes.isEmpty ? 0 : math.max(0, now - _nodes.first.at))) * 1000;
+  }
+
+  @override
+  void silence() {
+    for (final (:node, at: _, duration: _) in _nodes) {
+      node
+        ..stop()
+        ..disconnect();
+    }
+    _nodes.clear();
+    _past = 0;
+    _next = 0;
+  }
+
+  @override
+  Future<Int16List> decode(SpeechAudio audio) async {
+    final output = _output;
+    if (output == null) return Int16List(0);
+    // Resampled to the context's rate. A copy: the browser takes the buffer it is given.
+    final buffer = await output.decodeAudioData(Uint8List.fromList(audio.bytes).buffer.toJS).toDart;
+    final samples = buffer.getChannelData(0).toDart;
+    return Int16List.fromList([for (final v in samples) (v.clamp(-1, 1) * 0x7fff).truncate()]);
+  }
+
+  @override
+  void close() {
+    if (_closed) return;
+    silence();
+    _closed = true;
+    _release();
+  }
+}
