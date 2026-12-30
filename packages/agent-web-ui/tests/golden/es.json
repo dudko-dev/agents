@@ -513,6 +513,8 @@
  "tooManyChatsAnswering([1234])": "El asistente está respondiendo en ⟦es: 1234⟧ chats. Espera a que termine en uno o detén uno.",
  "tooManyChatsAnswering([1234567])": "El asistente está respondiendo en ⟦es: 1234567⟧ chats. Espera a que termine en uno o detén uno.",
  "deviceModelBusy": "El modelo de este dispositivo está respondiendo en otro chat. Espera a que termine o detenlo.",
+ "chatNewAnswer": "respuesta nueva",
+ "deleteAnsweringChat": "Este chat todavía se está respondiendo. Al eliminarlo, la respuesta se detiene.",
  "fromAnotherTab": "desde otra pestaña",
  "failed": "error",
  "toolUnfinished": "sin terminar",

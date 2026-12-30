@@ -255,6 +255,9 @@ const Map<String, Object> catalogSv = {
   },
   'deviceModelBusy':
       'Modellen på den här enheten svarar i en annan chatt. Vänta tills den är klar eller stoppa den.',
+  'chatNewAnswer': 'nytt svar',
+  'deleteAnsweringChat':
+      'Det svaras fortfarande i den här chatten. Om du raderar den stoppas svaret.',
   'fromAnotherTab': 'från en annan flik',
   'failed': 'misslyckades',
   'toolUnfinished': 'inte slutfört',

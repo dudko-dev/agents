@@ -22,6 +22,15 @@ ModelInfo m(String id, {String? label, double? price, int? created}) => ModelInf
 // Shaped like a key, made here: no real credential is in this file.
 final key = 'sk-${'Tq4w' * 10}';
 
+class _NoModel extends LanguageModel {
+  @override
+  String get provider => 'google.generative-ai';
+  @override
+  String get modelId => 'none';
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) => Stream.error(StateError('no'));
+}
+
 class Sent {
   Sent(this.request);
   final EgressRequest request;
@@ -282,6 +291,46 @@ void main() {
         )),
         SearchFailureKind.noBalance,
       );
+    });
+  });
+
+  group('beside web_fetch', () {
+    final search = SearchConfig(
+      engine: (query, options) async => [
+        for (final url in [
+          'https://en.wikipedia.org/wiki/A',
+          'https://news.example.com/b',
+          'https://denied.example.org/c',
+          'https://router.local/d',
+        ])
+          {'title': url, 'url': url},
+      ],
+    );
+    Future<List<Object?>> found(AgentTool tool) async {
+      final out = await tool.execute!({'query': 'q'}, ToolCallOptions(toolCallId: 'c'));
+      return [for (final r in (out as Map)['results'] as List) (r as Map)['url']];
+    }
+
+    test('a search is not cut to the hosts to read; denied and internal ones stay out', () async {
+      final config = withWebSearch(
+        AgentConfig(
+          model: _NoModel(),
+          egress: const EgressPolicy(allow: ['en.wikipedia.org'], deny: ['denied.example.org']),
+        ),
+        search,
+        null,
+      );
+      expect(config.search, isNull, reason: 'the core would filter by `egress`');
+      expect(await found(config.tools![webSearchTool]!), [
+        'https://en.wikipedia.org/wiki/A',
+        'https://news.example.com/b',
+      ]);
+    });
+
+    test('without it the search is the core\'s own', () {
+      final config = withWebSearch(AgentConfig(model: _NoModel()), search, null);
+      expect(config.search, same(search));
+      expect(config.tools, isNull);
     });
   });
 

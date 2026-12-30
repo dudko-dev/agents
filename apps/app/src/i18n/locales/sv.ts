@@ -546,17 +546,34 @@ const sv: Catalog = {
   'set.subagentsLead':
     'Assistenten kan starta hjälpare för delar av en uppgift. De körs på samma modeller, använder den här chattens budget och frågar före ändringar, precis som assistenten.',
   'set.tools': 'Verktyg',
-  'set.toolsLead':
-    'Det assistenten kan använda i den här webbläsaren. Allt är gratis och körs här. Stänger du av något får assistenten det inte alls.',
+  'set.toolsLead': 'Det assistenten kan göra själv. Det du stänger av får den inte.',
   'set.runJs': 'Kör JavaScript',
-  'set.runJsLead':
-    'Små program i en sandlåda för exakta resultat: räkning, datum, räknande, tolkning av data. Ett program har ingen nätverksåtkomst.',
+  'set.runJsLead': 'Exakta beräkningar, datum och tolkning av data. Utan nätåtkomst.',
   'set.runSql': 'SQL-tabeller',
   'set.runSqlLead':
-    'En databas i minnet för data i rader och kolumner: summor, gruppering, rangordning. Dess tabeller finns kvar under en uppgift.',
+    'En databas i minnet för summor, gruppering och rangordning. Den finns under en uppgift.',
   'set.workspace': 'Filer',
   'set.workspaceLead':
-    'Det du bifogar sparas i den här webbläsaren, assistenten kan läsa dina filer och spara nya, och panelen Filer visar dem. Av: en bilaga följer fortfarande med meddelandet men sparas inte, och assistenten kan inte läsa eller spara filer. Att stänga av raderar inget: filerna finns kvar och är tillbaka när du slår på det.',
+    'Assistenten läser dina filer och sparar nya. De stannar på den här enheten. Att stänga av det raderar ingenting.',
+  'set.webFetch': 'Läsning av webbplatser',
+  'set.webFetchLead': 'Assistenten öppnar sidor och läser dem.',
+  'set.hosts': 'Webbplatsens adress',
+  'set.hostsNote':
+    '{wildcard} omfattar underdomäner. I en webbläsare kan bara webbplatser som tillåter det läsas.',
+  'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
+  'set.onlyAllowed': 'Bara tillåtna',
+  'set.anySite': 'Alla',
+  'set.anySiteWarn':
+    'Då kan assistenten läsa vilken offentlig webbplats som helst, och en sida kan ha text som är skriven för att styra den.',
+  'set.hostBad': 'Ange en webbadress, till exempel en.wikipedia.org.',
+  'set.hostDuplicate': '{host} finns redan i listan.',
+  'set.hostsFull': 'Listan är full. Ta bort en webbplats för att lägga till en annan.',
+  'set.hostLast':
+    'Den sista webbplatsen stannar i listan. Stäng av läsningen om ingen webbplats ska läsas.',
+  'set.ask': 'Frågor till dig',
+  'set.askLead': 'Assistenten kan fråga dig när den saknar något.',
+  'set.approvals': 'Godkännanden',
+  'set.approvalsLead': 'När den ska fråga före en åtgärd. Samma sak växlas i chatten.',
   'set.data': 'Dina data',
   'set.dataText':
     'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till de leverantörer vars modeller svarar i chatten, var och en med sin egen nyckel.',
@@ -628,7 +645,7 @@ const sv: Catalog = {
   'bk.fl.server': 'Din servers adress kommer bara tillbaka med nycklarna.',
   'bk.fl.gateway': 'Gatewayens adress kommer bara tillbaka med nycklarna.',
   'bk.fl.settings':
-    'Flutter-appens egna reglage, tillåtna webbvärdar och modeller inskrivna för hand.',
+    'Flutter-appens egna reglage, dess kontextfönster och rundor per steg, den enhetens röst och modeller inskrivna för hand.',
   'bk.fl.keysLeft': 'Nycklar utan leverantör här, utelämnade: {count}',
   'bk.unread': 'Utelämnade, eftersom en återställning inte kan ta emot dem: {count}',
   'bk.leftOut':

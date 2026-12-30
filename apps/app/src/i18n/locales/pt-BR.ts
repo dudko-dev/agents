@@ -556,17 +556,33 @@ const ptBR: Catalog = {
   'set.subagentsLead':
     'O assistente pode iniciar ajudantes para partes de uma tarefa. Eles usam os mesmos modelos, gastam o orçamento deste chat e pedem permissão antes de fazer alterações, assim como o assistente.',
   'set.tools': 'Ferramentas',
-  'set.toolsLead':
-    'O que o assistente pode usar neste navegador. Tudo é gratuito e roda aqui. Se você desligar uma, o assistente não a recebe de jeito nenhum.',
+  'set.toolsLead': 'O que o assistente faz sozinho. O que você desligar ele não recebe.',
   'set.runJs': 'Executar JavaScript',
-  'set.runJsLead':
-    'Pequenos programas em um ambiente isolado para resultados exatos: contas, datas, contagens, leitura de dados. Um programa não tem acesso à rede.',
+  'set.runJsLead': 'Cálculos exatos, datas e análise de dados. Sem acesso à rede.',
   'set.runSql': 'Tabelas SQL',
   'set.runSqlLead':
-    'Um banco de dados na memória para dados em linhas e colunas: totais, agrupamentos, rankings. Suas tabelas duram uma tarefa.',
+    'Um banco de dados na memória para totais, agrupamentos e classificações. Dura uma tarefa.',
   'set.workspace': 'Arquivos',
   'set.workspaceLead':
-    'O que você anexa fica guardado neste navegador, o assistente pode ler seus arquivos e salvar novos, e o painel Arquivos os mostra. Desligado, um anexo ainda vai com sua mensagem, mas não é guardado, e o assistente não pode ler nem salvar arquivos. Desligar não apaga nada: seus arquivos ficam e voltam quando você ligar de novo.',
+    'O assistente lê seus arquivos e salva novos. Eles ficam neste dispositivo. Desligar não apaga nada.',
+  'set.webFetch': 'Leitura de sites',
+  'set.webFetchLead': 'O assistente abre páginas e as lê.',
+  'set.hosts': 'Endereço do site',
+  'set.hostsNote':
+    '{wildcard} inclui os subdomínios. Em um navegador, só é possível ler os sites que permitem isso.',
+  'set.hostsSecret': 'Isto parece uma senha ou uma chave.',
+  'set.onlyAllowed': 'Só os permitidos',
+  'set.anySite': 'Qualquer um',
+  'set.anySiteWarn':
+    'Então o assistente pode ler qualquer site público, e uma página pode conter texto escrito para conduzi-lo.',
+  'set.hostBad': 'Digite o endereço de um site, por exemplo en.wikipedia.org.',
+  'set.hostDuplicate': '{host} já está na lista.',
+  'set.hostsFull': 'A lista está cheia. Remova um site para adicionar outro.',
+  'set.hostLast': 'O último site fica na lista. Para não ler site nenhum, desligue a leitura.',
+  'set.ask': 'Perguntas para você',
+  'set.askLead': 'O assistente pode perguntar quando faltar alguma coisa.',
+  'set.approvals': 'Aprovações',
+  'set.approvalsLead': 'Quando perguntar antes de uma ação. O mesmo se muda no chat.',
   'set.data': 'Seus dados',
   'set.dataText':
     'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para os provedores cujos modelos respondem no chat, cada um com a própria chave.',
@@ -639,7 +655,7 @@ const ptBR: Catalog = {
   'bk.fl.server': 'O endereço do seu servidor só volta com as chaves.',
   'bk.fl.gateway': 'O endereço do gateway só volta com as chaves.',
   'bk.fl.settings':
-    'Os interruptores próprios do app Flutter, os hosts da web permitidos e os modelos digitados à mão.',
+    'Os interruptores próprios do app Flutter, a janela de contexto e as rodadas por etapa, a voz daquele dispositivo e os modelos digitados à mão.',
   'bk.fl.keysLeft': 'Chaves sem provedor aqui, deixadas de fora: {count}',
   'bk.unread': 'Deixados de fora, porque uma restauração não consegue aceitá-los: {count}',
   'bk.leftOut': 'Não estão no arquivo, porque uma restauração não os aceitaria ({count}): {names}',

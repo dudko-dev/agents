@@ -105,6 +105,31 @@ held until it is in: `restoring`); `headers:` adds auth to every request (a func
 time); `onSessionId:` tells the host the id to keep. It is the web UI's remote controller, frame
 for frame (the client traces).
 
+### Several chats at once
+
+`LocalAgentController(config, backgroundRuns: const BackgroundRuns())` lets a chat go on answering
+while another one is shown. It is off by default: then a chat is left once its run is over, or the
+run is stopped. One agent serves all the chats; each run keeps its own approval mode (a stricter
+one chosen later reaches it too) and the page it was asked about.
+
+- At most `maxRuns` chats answer at once (3), one that waits for the person included, and only one
+  of them with a model on the device. `runRefusal()` says why no other can start
+  (`TooManyChatsRefusal`, `DeviceBusyRefusal`), or that a message of this chat is still on its
+  way (`MessagePendingRefusal`: a follow-up a host's gate holds): `run` then resolves null.
+- `value.chats` names the chats that are not shown: `working`, `waiting` (an approval or a question
+  waits there), `unseen` (a new answer, until the app is closed) or `failed`.
+- `stop()` stops the chat shown, `stopAll()` every chat, `stopSession(id)` one;
+  `forgetSession(id)` also drops the agent's memory of it.
+- `AgentChat` opens any chat in its list, marks the ones above, keeps each chat's draft,
+  attachments, place and run time, saves the hidden ones, asks before it deletes a chat that is
+  answering, and says in the composer why a message cannot go. Leaving a chat stops reading
+  aloud, dictation and a recording; the words heard and the recording stay with that chat.
+- The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
+  controller, in memory only, and saved when one is mounted with a history again.
+- A host with a composer or a list of its own has the same parts: `AgentComposer(chat:, drafts:,
+  runStartedAt:, lastRunMs:, refusalOf:)` with a `ComposerDrafts`, `ChatHistoryList(marks:)`,
+  `MessageList(place:, onPlace:)`, and `followHiddenChats` to save hidden chats.
+
 ### Page context
 
 What the person is looking at, read when a message is sent and passed with it - the web UI's page
@@ -288,7 +313,8 @@ chat's language (`SubagentView.doing`) - or its answer, the model's Markdown as 
 with the cache's hit rate, a bar against `showContext`'s budget, the limit that stopped a run, the
 last compaction, Compact - `controller.compact()`), `PlanStepsView`, `StatusDot`, `ChatHistoryList`
 (a heading and New chat, each chat's title, time - the hour today, else the date - and messages,
-the one in view marked and not opened again, delete named by the chat; off while a run goes;
+the one in view marked and not opened again, delete named by the chat; off while a run goes,
+unless [several chats answer at once](#several-chats-at-once);
 `chatBuilder`, `formatTime`, `headerEnd`), `ImageViewer` (`showImageViewer`: a picture over the
 chat - the workspace's pictures open in it from their chips and previews -, the others of its
 answer one button, arrow key or swipe away, "2 of 5", zoom by a pinch, a double tap or Full size
@@ -459,7 +485,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). Where chats
   are saved (`history:`), `/new` is the chat list's "New chat", and named so: a new, empty chat,
   the one left whole in the list with the agent's memory of it; not offered while a run goes, as
-  the button. Without a history it is `controller.reset()`: the view and the agent's memory of the
+  the button (with `backgroundRuns` both stay). Without a history it is `controller.reset()`: the view and the agent's memory of the
   session cleared. A composer of your own gives `agentCommands(..., onNewChat:)` to say what a
   new chat is (`newChatDisabled:` to say when there is none). A command
   with `args: 'required'` (the Flutter app's `/orchestrate`, which runs one message as a graph of agents:

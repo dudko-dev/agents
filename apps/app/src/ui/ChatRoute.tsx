@@ -108,8 +108,12 @@ export default function ChatRoute(props: {
   subagents: boolean
   /** Search my files and chats (Settings → Memory): the local index and its three tools. */
   localSearch: boolean
-  /** run_js, SQL and the workspace (Settings → App and data → Tools): each on or off. */
+  /** run_js, SQL and the workspace (Settings → Tools): each on or off. */
   features: ToolFeatures
+  /** The hosts `web_fetch` may read (`agent/egress.ts`); undefined: the switch is off. */
+  egress: readonly string[] | undefined
+  /** Questions to the person (`ask_user`), on or off. */
+  askUser: boolean
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
@@ -144,7 +148,7 @@ export default function ChatRoute(props: {
   useEffect(() => void skillStore.load().catch(() => {}), [skillStore])
   const own = useUserSkills(skillStore)
   const off = props.skillsOff.join('\n')
-  // A built-in skill of a tool switched off (Settings → App and data → Tools) is not offered.
+  // A built-in skill of a tool switched off (Settings → Tools) is not offered.
   const featureKey = featuresKey(props.features)
   const skills = useMemo(
     () => ({
@@ -229,6 +233,8 @@ export default function ChatRoute(props: {
     thinking: thinking.level,
     subagents: props.subagents,
     features: props.features,
+    egress: props.egress,
+    askUser: props.askUser,
     pictures: props.pictures,
     self,
     locale,

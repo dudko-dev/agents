@@ -554,17 +554,33 @@ const pl: Catalog = {
   'set.subagentsLead':
     'Asystent może uruchamiać pomocników do części zadania. Działają na tych samych modelach, zużywają budżet tego czatu i pytają przed zmianami, tak jak sam asystent.',
   'set.tools': 'Narzędzia',
-  'set.toolsLead':
-    'Z czego asystent może korzystać w tej przeglądarce. Wszystko jest bezpłatne i działa tutaj. Gdy coś wyłączysz, asystent w ogóle tego nie dostanie.',
+  'set.toolsLead': 'Co asystent potrafi sam. Tego, co wyłączysz, nie dostanie.',
   'set.runJs': 'Uruchamianie JavaScriptu',
-  'set.runJsLead':
-    'Małe programy w odizolowanym środowisku dla dokładnych wyników: obliczenia, daty, liczenie, analiza danych. Program nie ma dostępu do sieci.',
+  'set.runJsLead': 'Dokładne obliczenia, daty i analiza danych. Bez dostępu do sieci.',
   'set.runSql': 'Tabele SQL',
-  'set.runSqlLead':
-    'Baza danych w pamięci dla danych w wierszach i kolumnach: sumy, grupowanie, rankingi. Jej tabele istnieją przez jedno zadanie.',
+  'set.runSqlLead': 'Baza danych w pamięci do sum, grupowania i rankingów. Trwa jedno zadanie.',
   'set.workspace': 'Pliki',
   'set.workspaceLead':
-    'To, co załączasz, jest przechowywane w tej przeglądarce, asystent może czytać Twoje pliki i zapisywać nowe, a panel Pliki je pokazuje. Wyłączone: załącznik nadal idzie z wiadomością, ale nie jest przechowywany, a asystent nie może czytać ani zapisywać plików. Wyłączenie niczego nie usuwa: pliki zostają i wrócą, gdy je włączysz.',
+    'Asystent czyta Twoje pliki i zapisuje nowe. Zostają na tym urządzeniu. Wyłączenie niczego nie usuwa.',
+  'set.webFetch': 'Czytanie stron',
+  'set.webFetchLead': 'Asystent otwiera strony i je czyta.',
+  'set.hosts': 'Adres witryny',
+  'set.hostsNote':
+    '{wildcard} obejmuje subdomeny. Z przeglądarki można czytać tylko witryny, które na to pozwalają.',
+  'set.hostsSecret': 'To wygląda na hasło lub klucz.',
+  'set.onlyAllowed': 'Tylko dozwolone',
+  'set.anySite': 'Dowolne',
+  'set.anySiteWarn':
+    'Asystent może wtedy czytać każdą publiczną witrynę, a na stronie może być tekst napisany, by nim sterować.',
+  'set.hostBad': 'Wpisz adres witryny, na przykład en.wikipedia.org.',
+  'set.hostDuplicate': '{host} jest już na liście.',
+  'set.hostsFull': 'Lista jest pełna. Usuń witrynę, aby dodać inną.',
+  'set.hostLast':
+    'Ostatnia witryna zostaje na liście. Aby nie czytać żadnych witryn, wyłącz czytanie.',
+  'set.ask': 'Pytania do Ciebie',
+  'set.askLead': 'Asystent może dopytać, gdy czegoś mu brakuje.',
+  'set.approvals': 'Zatwierdzanie',
+  'set.approvalsLead': 'Kiedy pytać przed działaniem. To samo przełącza się w czacie.',
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',
@@ -635,7 +651,7 @@ const pl: Catalog = {
   'bk.fl.server': 'Adres Twojego serwera wraca tylko razem z kluczami.',
   'bk.fl.gateway': 'Adres bramy wraca tylko razem z kluczami.',
   'bk.fl.settings':
-    'Własne przełączniki aplikacji we Flutterze, dozwolone hosty WWW i modele wpisane ręcznie.',
+    'Własne przełączniki aplikacji we Flutterze, jej okno kontekstu i rundy na krok, głos tamtego urządzenia i modele wpisane ręcznie.',
   'bk.fl.keysLeft': 'Klucze bez dostawcy tutaj, pominięte: {count}',
   'bk.unread': 'Pominięte, bo przywracanie nie może ich przyjąć: {count}',
   'bk.leftOut': 'Nie ma w pliku, bo przywracanie by ich nie przyjęło ({count}): {names}',

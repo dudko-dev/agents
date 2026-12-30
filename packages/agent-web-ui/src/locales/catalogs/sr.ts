@@ -261,6 +261,8 @@ export const catalog: AgentLabelCatalog = {
   },
   deviceModelBusy:
     'Модел на овом уређају одговара у другом разговору. Сачекајте да заврши или га зауставите.',
+  chatNewAnswer: 'нови одговор',
+  deleteAnsweringChat: 'У овом разговору одговор још траје. Брисање зауставља одговор.',
   fromAnotherTab: 'из друге картице',
   failed: 'није успело',
   toolUnfinished: 'није завршено',

@@ -24,6 +24,8 @@ import { memoryOf, restoreBackup, type RestoreChoice } from '../src/backup/resto
 import { decryptKeys, KeysError } from '../src/backup/keys.ts'
 import { BackupError, makeBackup, packFor } from '../src/backup/write.ts'
 import { FILE_LIMITS } from '../src/files/limits.ts'
+import { MEMORY_LIMITS } from '../src/memory/facts.ts'
+import { LESSON_LIMITS } from '../src/memory/lessons.ts'
 import { listZip } from '../src/files/unzip.ts'
 import { ZIP_LIMITS } from '../src/files/zip.ts'
 import { legacyRoleModels } from '../src/models/roles.ts'
@@ -1245,7 +1247,7 @@ describe("the memory's facts in a backup", () => {
       ['not a list', { facts: [good] }],
       [
         'over the cap',
-        Array.from({ length: 101 }, (_, i) => ({
+        Array.from({ length: MEMORY_LIMITS.maxFacts + 1 }, (_, i) => ({
           ...good,
           id: `fbackup${String(i).padStart(5, '0')}`,
           text: `F${i}`,
@@ -1281,12 +1283,12 @@ describe("the memory's facts in a backup", () => {
       counts: { added: 0, kept: 2, full: 0 },
     })
     const full = new World()
-    for (let i = 0; i < 99; i++) await full.facts.add(`F${i}`, 'person')
+    for (let i = 0; i < MEMORY_LIMITS.maxFacts - 1; i++) await full.facts.add(`F${i}`, 'person')
     assert.deepEqual((await restoreInto(full, opened)).facts, {
       ok: true,
       counts: { added: 1, kept: 0, full: 1 },
     })
-    assert.equal(full.facts.list().length, 100)
+    assert.equal(full.facts.list().length, MEMORY_LIMITS.maxFacts)
   })
 
   test('a write that fails half way undoes the facts this restore added', async () => {
@@ -1397,7 +1399,13 @@ describe("the assistant's lessons in a backup", () => {
       ['a field unknown', [{ ...good, files: [] }]],
       ['an origin field unknown', [{ ...good, origin: { ...good.origin, policy: 'autopilot' } }]],
       ['not a list', { lessons: [good] }],
-      ['over the cap', Array.from({ length: 51 }, (_, i) => ({ ...good, name: `lesson-${i}` }))],
+      [
+        'over the cap',
+        Array.from({ length: LESSON_LIMITS.maxLessons + 1 }, (_, i) => ({
+          ...good,
+          name: `lesson-${i}`,
+        })),
+      ],
     ]
     for (const [what, lessons] of poisoned) {
       const opened = await open(await withLessons(archive, lessons))
@@ -1432,12 +1440,13 @@ describe("the assistant's lessons in a backup", () => {
       counts: { added: 0, kept: 2, full: 0 },
     })
     const full = new World()
-    for (let i = 0; i < 49; i++) await full.lessons.putBack({ ...LESSON_CSV, name: `lesson-${i}` })
+    for (let i = 0; i < LESSON_LIMITS.maxLessons - 1; i++)
+      await full.lessons.putBack({ ...LESSON_CSV, name: `lesson-${i}` })
     assert.deepEqual((await restoreInto(full, opened)).lessons, {
       ok: true,
       counts: { added: 1, kept: 0, full: 1 },
     })
-    assert.equal((await full.lessons.list()).length, 50)
+    assert.equal((await full.lessons.list()).length, LESSON_LIMITS.maxLessons)
   })
 
   test('a write that fails half way undoes the lessons this restore added', async () => {
