@@ -18,6 +18,23 @@ Json fold(List<Json> events, {Json? from}) {
 const step = {'id': 's1', 'description': 'Do it'};
 
 void main() {
+  test('a compaction without a summary says so', () {
+    final s = AgentUiState(
+      fold([
+        {'type': 'context.compacted', 'scope': 'history', 'beforeTokens': 9, 'afterTokens': 3},
+        {
+          'type': 'context.compacted',
+          'scope': 'trace',
+          'beforeTokens': 9,
+          'afterTokens': 3,
+          'fallback': true,
+        },
+      ]),
+    );
+    expect([for (final c in s.compactions) c.fallback], [false, true]);
+    expect(s.compactions.first.json.containsKey('fallback'), isFalse);
+  });
+
   test('a run: user turn, steps, tool calls with timing, the answer on its message', () {
     final s = AgentUiState(
       fold([

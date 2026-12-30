@@ -6,6 +6,8 @@
   `ToolApprovalPrompt` draws `SiteConsentCard` - the host and the whole address, with Once, Always
   (that host) and No; `showSiteNote` (on `AgentChat` and `ToolApprovalPrompt`) hides the line
   saying "Always" adds the site to settings, and the row in the activity names the host.
+- `CompactionView.fallback`: the compaction could write no summary, and the older part was
+  shortened without one.
 - **A chat goes on answering while you read another**
   (`LocalAgentController(backgroundRuns: const BackgroundRuns())`, off by default; needs the core
   release that has it). The chat list opens any chat and marks the ones answering, waiting for

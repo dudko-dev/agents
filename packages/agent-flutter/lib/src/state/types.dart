@@ -441,6 +441,9 @@ class CompactionView extends JsonView {
   String get scope => s('scope') ?? '';
   int get beforeTokens => i('beforeTokens');
   int get afterTokens => i('afterTokens');
+
+  /// No summary could be written: the older part was shortened without one.
+  bool get fallback => b('fallback');
 }
 
 /// The most recent replan decision.
