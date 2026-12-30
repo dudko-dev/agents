@@ -28,7 +28,7 @@ import {
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { createRunControl, portOf, type QueuedMessage, type RunControlPort } from './control.ts'
-import { isReadOnlyTool } from './approval.ts'
+import { isReadOnlyCall } from './approval.ts'
 import { runContext } from './context.ts'
 import { createSiteRun } from './site-consent.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
@@ -540,6 +540,7 @@ export const runAgentLoop = async (
         sandboxOwner,
         rootRunId,
         sites,
+        ...(ctx.approval ? { approval: ctx.approval } : {}),
         ...(sharedLimits ? { sharedLimits } : {}),
         ...(port ? { control: port } : {}),
         ...(journal ? { journal } : {}),
@@ -1501,7 +1502,7 @@ const runAgentLoopInner = async (
     const tool = ctx.tools[c.name]
     return (
       c.name === SPAWN_SUBAGENT_TOOL ||
-      (!ctx.builtinTools?.[c.name] && !(tool && isReadOnlyTool(tool)))
+      (!ctx.builtinTools?.[c.name] && !(tool && isReadOnlyCall(tool, c.input)))
     )
   }
 

@@ -1,8 +1,10 @@
 import type { Tool, ToolExecutionOptions, ToolSet } from 'ai'
 import {
   approvalSummaryOf,
+  callConsentSourceOf,
   isCodeExecutionTool,
   isReadOnlyTool,
+  withCallConsent,
   type IApprovalController,
 } from './approval.ts'
 import { defaultModelOutput, withToolOutputLimit } from './compaction.ts'
@@ -116,6 +118,9 @@ export const wrapTool = (
   // A tool that asks for sites (web_fetch under `egress.ask`): read off the tool itself, the
   // wrapped copy does not carry the mark.
   const sites = builtIn ? undefined : siteConsentOf(tool)
+  // A tool that says call by call whether it only reads (web_fetch with a site it can write to).
+  const perCall = builtIn ? undefined : callConsentSourceOf(tool)
+  const readsOf = (input: unknown): boolean => perCall?.(input).readOnly ?? readOnly
   const inner = tool.execute as
     ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
   // The budget, then the consent: resolves to the options the call runs with.
@@ -125,17 +130,21 @@ export const wrapTool = (
   ): Promise<ToolExecutionOptions<unknown>> => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
+      const own = perCall?.(input)
+      const reads = own?.readOnly ?? readOnly
       const askSite = (consent: SiteConsent, asked: unknown) =>
         deps.approval.askSite(name, consent, asked, {
-          readOnly,
+          readOnly: reads,
           ...(options?.abortSignal ? { signal: options.abortSignal } : {}),
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
         })
       const site = sites ? await askSite(sites, input) : undefined
       if (!site?.covered) {
         await deps.approval.gate(name, input, {
-          readOnly,
+          readOnly: reads,
           builtIn,
+          ...(own?.grant !== undefined ? { grant: own.grant } : {}),
+          ...(own?.siteWrite ? { describeWrite: own.siteWrite } : {}),
           ...(codeExecution ? { codeExecution } : {}),
           signal: options?.abortSignal,
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
@@ -159,7 +168,8 @@ export const wrapTool = (
   }
   // The writes of the step in flight (undefined outside a step, and then nothing below does
   // anything). A read-only or built-in tool is never held back or recorded.
-  const writes = () => (readOnly || builtIn ? undefined : runContext.getStore()?.state?.stepWrites)
+  const writes = (input: unknown) =>
+    builtIn || readsOf(input) ? undefined : runContext.getStore()?.state?.stepWrites
   // persistence.journal: what this call is to the journal (journal.ts). A built-in runs again on
   // a replay (its effects are on the run's own state), and so does a tool that runs a run inside
   // it (that run replays); every other result is recorded and replayed.
@@ -190,7 +200,7 @@ export const wrapTool = (
     modelOutput: (output) => modelOutputOf(output, options?.toolCallId, input),
     shown: async () => (deps.sanitize ? deps.sanitize(name, input) : input),
     wrote: (output) => {
-      const w = writes()
+      const w = writes(input)
       if (w && !w.done.has(toolCallKey(name, input))) {
         recordWrite(w, name, input, output)
       }
@@ -216,7 +226,7 @@ export const wrapTool = (
             const result = await runJournaledToolCall(
               call,
               hooksOf(input, options, async () => {
-                const step = writes()
+                const step = writes(input)
                 const earlier = replayedWrite(step, name, input)
                 if (earlier) {
                   return replayOutput(earlier.output)
@@ -247,7 +257,7 @@ export const wrapTool = (
             return
           }
           // Before the budget and the consent gate: a call that is not made costs neither.
-          const step = writes()
+          const step = writes(input)
           const earlier = replayedWrite(step, name, input)
           if (earlier) {
             yield replayOutput(earlier.output)
@@ -272,7 +282,7 @@ export const wrapTool = (
         }
       : async (input: unknown, options: ToolExecutionOptions<unknown>) => {
           const live = async (): Promise<unknown> => {
-            const step = writes()
+            const step = writes(input)
             const earlier = replayedWrite(step, name, input)
             if (earlier) {
               return replayOutput(earlier.output)
@@ -321,6 +331,10 @@ export const wrapTool = (
       }
     : limited
   Object.defineProperty(wrapped, WRAPPED, { value: true, enumerable: false })
+  // The wrapped tool is asked the same: what a run tells of a failed step goes by it.
+  if (perCall) {
+    withCallConsent(wrapped, perCall)
+  }
   return wrapped
 }
 

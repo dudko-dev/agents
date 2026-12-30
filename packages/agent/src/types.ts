@@ -15,6 +15,7 @@ import type {
 } from './orchestrator-shared.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
 import type { EgressSite } from './site-consent.ts'
+import type { EgressSiteWrite } from './site-keys.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
 import type { IMediaConfig, IRunFile } from './media.ts'
@@ -318,6 +319,12 @@ export interface IToolApprovalRequest {
   // approve with `remember: true` for "Always" - that host, exactly, for the agent's life. A "no"
   // is kept for the run.
   site?: EgressSite
+  // Set when the question is about a write by `web_fetch` to a site with access set up
+  // (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of the
+  // headers that hold a key (never their values); `inputSanitizer` applies to the address and the
+  // body as to the input's. Approve with `remember: true` for "Always" - writes to this host, for
+  // the agent's life, and nothing else.
+  siteWrite?: EgressSiteWrite
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -1122,6 +1129,9 @@ type AgentEventBody =
       summary?: string
       // See IToolApprovalRequest.site: the request is about a site off the allow list.
       site?: EgressSite
+      // See IToolApprovalRequest.siteWrite: a write to a site with access set up - method,
+      // address, body and header names.
+      siteWrite?: EgressSiteWrite
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

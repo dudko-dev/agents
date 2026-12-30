@@ -2691,6 +2691,9 @@
             },
             "site": {
               "$ref": "#/$defs/EgressSite"
+            },
+            "siteWrite": {
+              "$ref": "#/$defs/EgressSiteWrite"
             }
           }
         }
@@ -2711,6 +2714,45 @@
         "url": {
           "description": "The full address that would be requested (no fragment).",
           "type": "string"
+        }
+      }
+    },
+    "EgressSiteWrite": {
+      "description": "The question is about a write by `web_fetch` to a site with access set up (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of the headers that hold a key, never their values. \"Always\" is that host's writes and nothing else. Optional - a client that does not know it shows the call by its name and input.",
+      "type": "object",
+      "required": [
+        "method",
+        "url",
+        "host",
+        "headers"
+      ],
+      "properties": {
+        "method": {
+          "description": "POST, PUT, PATCH or DELETE.",
+          "type": "string"
+        },
+        "url": {
+          "description": "The full address that would be requested (no fragment).",
+          "type": "string"
+        },
+        "host": {
+          "description": "The host it goes to.",
+          "type": "string"
+        },
+        "body": {
+          "description": "What is sent.",
+          "type": "string"
+        },
+        "contentType": {
+          "description": "The media type of the body.",
+          "type": "string"
+        },
+        "headers": {
+          "description": "The names of the headers that hold a key (never their values).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

@@ -22,6 +22,7 @@ import {
   type SiteRun,
   type SiteVerdict,
 } from './site-consent.ts'
+import { SITE_MASK, type EgressSiteWrite } from './site-keys.ts'
 import type {
   EventHandler,
   IToolApprovalConfig,
@@ -72,6 +73,37 @@ export const markReadOnly = <T extends object>(tool: T, readOnly = true): T => {
 
 export const isReadOnlyTool = (tool: unknown): boolean =>
   Boolean(tool) && typeof tool === 'object' && (tool as { readOnly?: unknown }).readOnly === true
+
+/**
+ * What one call of a tool means for the gate, where that depends on the input (internal:
+ * `web_fetch` with a site it can write to). The tool's own `readOnly` mark says `false` then.
+ */
+export interface CallConsent {
+  /** This call changes nothing. */
+  readOnly: boolean
+  /** What "Always" is remembered under, in place of the tool's name. */
+  grant?: string
+  /**
+   * What the request says of the call (`IToolApprovalRequest.siteWrite`). Throws when the call
+   * cannot be made, and then nobody is asked.
+   */
+  siteWrite?: (signal?: AbortSignal) => Promise<EgressSiteWrite>
+}
+
+export type CallConsentSource = (input: unknown) => CallConsent
+
+/** Give a tool a per-call consent. Not enumerable, so a spread copy has to carry it over. */
+export const withCallConsent = <T extends object>(tool: T, of: CallConsentSource): T =>
+  Object.defineProperty(tool, 'callConsent', { value: of, configurable: true })
+
+export const callConsentSourceOf = (tool: unknown): CallConsentSource | undefined => {
+  const f = (tool as { callConsent?: unknown } | undefined)?.callConsent
+  return typeof f === 'function' ? (f as CallConsentSource) : undefined
+}
+
+/** Whether this call of `tool` changes nothing: what the tool says of it, else its mark. */
+export const isReadOnlyCall = (tool: unknown, input: unknown): boolean =>
+  callConsentSourceOf(tool)?.(input).readOnly ?? isReadOnlyTool(tool)
 
 // Code-execution metadata on a tool object: the call runs code (the sandbox's run_js has it; a
 // host marks its own with markCodeExecution). While a run acts on skills an MCP server served,
@@ -169,6 +201,8 @@ export interface IToolDecisionInput {
   mode: ToolApprovalMode
   rules?: Record<string, ToolPermission>
   remembered?: ReadonlySet<string>
+  // What `remembered` holds for this call, when not the tool's name (CallConsent.grant).
+  grant?: string
   // Built-in tools (load_skill, read_skill_file, find_tools) are always allowed.
   builtIn?: boolean
   // The tool runs code (isCodeExecutionTool).
@@ -212,7 +246,7 @@ const decideByPolicy = (input: IToolDecisionInput): IToolDecision => {
     return { permission: rule.permission, source: 'rule', rule: rule.pattern }
   }
   const byMode = modeDecision(input.mode, input.readOnly)
-  if (byMode !== 'deny' && input.remembered?.has(input.name)) {
+  if (byMode !== 'deny' && input.remembered?.has(input.grant ?? input.name)) {
     return { permission: 'allow', source: 'remembered' }
   }
   return { permission: byMode, source: 'mode' }
@@ -242,6 +276,13 @@ export interface IApprovalGateOptions {
   toolCallId?: string
   // The tool's approval summary (withApprovalSummary).
   summarize?: ApprovalSummarizer
+  // "Always" is remembered under this, not under the tool's name (CallConsent).
+  grant?: string
+  // What the request says of a write to a site with access set up (CallConsent).
+  describeWrite?: CallConsent['siteWrite']
+  // The question is not one of this run's tool calls (a write made for a subagent): it is not
+  // journaled, and cannot park.
+  unjournaled?: boolean
 }
 
 // The MCP skills the run of this call acts on - its own and those of every run above it (a
@@ -412,6 +453,30 @@ export const createApprovalController = (
   const timeoutMs = resolveApprovalTimeout(config?.timeoutMs)
   const remembered = new Set<string>()
 
+  // The write as a request shows it: what inputSanitizer takes out of an input's `url` or `body`
+  // is taken out of it too. The method, the host and the header names are always the real ones.
+  const shownWrite = async (
+    name: string,
+    input: unknown,
+    write: EgressSiteWrite,
+  ): Promise<EgressSiteWrite> => {
+    if (!deps.sanitize) {
+      return write
+    }
+    const clean = (await deps.sanitize(name, {
+      ...(input as object),
+      url: write.url,
+      ...(write.body !== undefined ? { body: write.body } : {}),
+    })) as { url?: unknown; body?: unknown } | null | undefined
+    return {
+      ...write,
+      url: typeof clean?.url === 'string' ? clean.url : `${new URL(write.url).origin}/`,
+      ...(write.body !== undefined
+        ? { body: typeof clean?.body === 'string' ? clean.body : SITE_MASK }
+        : {}),
+    }
+  }
+
   const gate = async (name: string, input: unknown, opts: IApprovalGateOptions): Promise<void> => {
     const store = runContext.getStore()
     const mcpSkills = opts.codeExecution && !opts.builtIn ? mcpSkillsActing(store?.state) : []
@@ -421,6 +486,7 @@ export const createApprovalController = (
       mode,
       rules: config?.rules,
       remembered,
+      ...(opts.grant !== undefined ? { grant: opts.grant } : {}),
       builtIn: opts.builtIn,
       ...(opts.codeExecution ? { codeExecution: true } : {}),
       ...(mcpSkills.length ? { mcpSkills } : {}),
@@ -432,9 +498,12 @@ export const createApprovalController = (
     // persistence.journal: a question has a stable id (its place in the run) and may be on
     // record already - answered, or parked on - from an earlier attempt.
     const { q, refusal } =
-      decision.permission === 'ask'
+      decision.permission === 'ask' && !opts.unjournaled
         ? questionOf({ kind: 'tool', toolName: name, input })
-        : { q: undefined, refusal: '' }
+        : {
+            q: undefined,
+            refusal: opts.unjournaled ? 'a call made for a subagent cannot wait' : '',
+          }
     const id = q?.id ?? randomUUID()
     const deny = (reason: string, automatic: boolean): never => {
       emit({ type: 'tool.approval-resolved', id, name, approved: false, reason, automatic })
@@ -479,6 +548,10 @@ export const createApprovalController = (
         summary = undefined
       }
     }
+    // Unlike the summary, part of what is decided: without it the call is not put at all.
+    const siteWrite = opts.describeWrite
+      ? await shownWrite(name, input, await opts.describeWrite(opts.signal))
+      : undefined
     emit({
       type: 'tool.approval-requested',
       id,
@@ -490,6 +563,7 @@ export const createApprovalController = (
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
       ...(summary ? { summary } : {}),
+      ...(siteWrite ? { siteWrite } : {}),
     })
     const request: IToolApprovalRequest = {
       id,
@@ -503,6 +577,7 @@ export const createApprovalController = (
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
+      ...(siteWrite ? { siteWrite } : {}),
     }
     // The run parks at the end of the tool round with this question (journal.ts).
     const park = async (question: IJournalQuestion): Promise<never> => {
@@ -577,7 +652,7 @@ export const createApprovalController = (
     // An "always allow" given to a call asked because of an MCP skill is remembered as usual; it
     // does not lift the rule above, which asks again next time.
     if (d.approved && d.remember) {
-      remembered.add(name)
+      remembered.add(opts.grant ?? name)
     }
     emit({
       type: 'tool.approval-resolved',

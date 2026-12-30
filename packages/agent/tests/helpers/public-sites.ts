@@ -125,7 +125,8 @@ export const publicSites = async (t: TestContext, route?: Route): Promise<ISites
         }
       })
     }
-    const asked = Number(options.port) === 443 ? port : options.port
+    // 8443 too, for what another port of a site is sent.
+    const asked = [443, 8443].includes(Number(options.port)) ? port : options.port
     return real.call(https, { ...options, port: asked, lookup } as never, cb)
   }) as typeof https.request)
   t.after(
