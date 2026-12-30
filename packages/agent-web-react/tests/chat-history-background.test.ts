@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { test, type TestContext } from 'node:test'
 import { defineTool, MemoryStore } from '@dudko.dev/agent-web'
-import { ChatHistoryStore, useAgent, useChatHistory } from '../dist/index.js'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ChatHistoryList, ChatHistoryStore, useAgent, useChatHistory } from '../dist/index.js'
 import { scriptedModel, stageOf, type Reply } from './helpers/scripted-model.ts'
 
 let dbs = 0
@@ -304,4 +306,47 @@ test('a chat gone elsewhere while answered unseen is named by its own title', as
   await view.settle(() => now().history.notForgotten !== undefined, 'it is said')
   assert.equal(now().history.notForgotten?.title, '[a] go')
   assert.equal(await store.get(a.id), undefined)
+})
+
+test('the open chat answered in another tab keeps its delete switched off', async (t) => {
+  const db = `background-${process.pid}-${(dbs += 1)}`
+  const store = inTab('A', () => new Chats({ dbName: db }))
+  const config = { model: tagged().model, toolMode: 'native' as const }
+  const view = renderHook(
+    (props: { background: boolean; elsewhere: boolean }) => {
+      const agent = useAgent(config, { backgroundRuns: props.background })
+      const shown = { ...agent, ...(props.elsewhere ? { remote: { running: true } } : {}) }
+      return useChatHistory(shown as typeof agent, { store })
+    },
+    { background: true, elsewhere: true },
+    { within: (fn) => inTab('A', fn) },
+  )
+  t.after(() => view.unmount())
+  await view.settle(() => !view.result.current.loading, 'ready')
+  const open = view.result.current.currentId
+  assert.equal(view.result.current.answeredElsewhere, open)
+  await view.commit({ background: true, elsewhere: false })
+  await view.flush()
+  assert.equal(view.result.current.answeredElsewhere, undefined)
+  // Without the option the whole list is off meanwhile, as it was.
+  await view.commit({ background: false, elsewhere: true })
+  await view.flush()
+  assert.equal(view.result.current.answeredElsewhere, undefined)
+
+  const chats = ['a', 'b'].map((id) => ({ id, title: id, updatedAt: 1, messageCount: 1 }))
+  const drawn = renderToStaticMarkup(
+    createElement(ChatHistoryList, {
+      history: {
+        ...view.result.current,
+        chats,
+        currentId: 'a',
+        answeredElsewhere: 'a',
+      } as never,
+    }),
+  )
+  const deletes = drawn.match(/<button[^>]*awr-history__delete[^>]*>/g)!
+  assert.deepEqual(
+    deletes.map((button) => button.includes('disabled')),
+    [true, false],
+  )
 })

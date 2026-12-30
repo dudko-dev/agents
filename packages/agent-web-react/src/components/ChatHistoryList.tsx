@@ -157,7 +157,8 @@ export const ChatHistoryList = ({
                     yes ? history.remove(c.id) : undefined,
                   )
                 }}
-                disabled={disabled}
+                // (Written in another tab now: deleted here, its next save would bring it back.)
+                disabled={disabled || c.id === history.answeredElsewhere}
               >
                 <XIcon size={14} />
               </button>
@@ -176,6 +177,7 @@ export const ChatHistoryList = ({
       history.currentId,
       history.select,
       history.remove,
+      history.answeredElsewhere,
       disabled,
       renderChat,
       formatTime,

@@ -124,6 +124,12 @@ export interface UseChatHistoryReturn {
    */
   activity?: Readonly<Record<string, ChatActivity>>
   /**
+   * The open chat while its answer is written in another tab, with `backgroundRuns` (the list
+   * then stays in use): it must not be deleted here, or that tab's next save would bring it back.
+   * `<ChatHistoryList>` switches its delete button off. Absent otherwise.
+   */
+  answeredElsewhere?: string
+  /**
    * Search the saved chats of the store, on this device: the titles and what was said
    * (`searchChats`). `<ChatHistoryList>` shows its field when this is there.
    */
@@ -649,6 +655,7 @@ export const useChatHistory = (
     currentId: sessionId,
     loading,
     activity,
+    answeredElsewhere: backgroundRuns && remote?.running ? sessionId : undefined,
     search: enabled ? search : undefined,
     select,
     newChat: askedNewChat,

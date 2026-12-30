@@ -2024,7 +2024,9 @@ the person opens another one:
   voice recording ends when another chat is shown; the recording is kept in its own chat.
 - **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
   stops every one.
-- **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted.
+- **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted. The
+  open chat cannot be deleted while its answer is written in another tab
+  (`useChatHistory().answeredElsewhere`).
 - **Going back to a chat that is answering** shows the answer as far as it has come.
 
 What the host can hide, replace or ask its own way:
