@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Mba’erechaha tuichavéva",
   "fl.menu.contact": "Eñe’ẽ orendive",
   "fl.menu.quit": "Esẽ {name}-gui",
-  "fl.menu.backup": "Ñongatu ha jeguerujey"
+  "fl.menu.backup": "Ñongatu ha jeguerujey",
+  "fl.stop.title": "Ombopyta ñembohovái?",
+  "fl.stop.text": "Pytyvõhára ombohovái gueteri ne ñomongetápe. Eku’ejeýramo, opyta.",
+  "fl.stop.history": "Ñomongeta ñongatupyre’ỹre ndaikatúi ojepe’a ambue ñomongeta: iñembohovái opyta ha ojehaiva’ekue ipype oñemboguéta.",
+  "fl.stop.also": "Ñembohovái ojehaíva opyta.",
+  "fl.quit.title": "Esẽ ko’ág̃a?",
+  "fl.quit.text": "Ñembohovái ha ñemboguejy opyta, ha ehai vaekue ha neremondóiva okañýta.",
+  "fl.leave.title": "Esẽ tembipuru’ígui?",
+  "fl.drop.title": "Emboguéta ehaiva’ekue?",
+  "fl.drop.text": "Ehaiva’ekue ambue ñomongetápe okañýta."
 }

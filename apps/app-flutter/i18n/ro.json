@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Ecran complet",
   "fl.menu.contact": "Contactați-ne",
   "fl.menu.quit": "Închideți {name}",
-  "fl.menu.backup": "Backup și restaurare"
+  "fl.menu.backup": "Backup și restaurare",
+  "fl.stop.title": "Opriți răspunsurile?",
+  "fl.stop.text": "Asistentul încă răspunde în conversațiile dumneavoastră. Dacă continuați, se oprește.",
+  "fl.stop.history": "Fără conversații salvate, celelalte conversații nu pot fi deschise: răspunsurile lor se opresc, iar ce ați scris în ele se pierde.",
+  "fl.stop.also": "Răspunsurile care se scriu se opresc.",
+  "fl.quit.title": "Ieșiți acum?",
+  "fl.quit.text": "Răspunsurile și descărcările se opresc, iar ce ați scris și nu ați trimis se pierde.",
+  "fl.leave.title": "Părăsiți aplicația?",
+  "fl.drop.title": "Renunțați la ce ați scris?",
+  "fl.drop.text": "Ce ați scris în alte conversații se pierde."
 }

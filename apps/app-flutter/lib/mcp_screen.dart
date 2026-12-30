@@ -18,8 +18,18 @@ Future<void> openElicitationLink(Uri url) async {
 }
 
 class McpScreen extends StatelessWidget {
-  const McpScreen({super.key, required this.servers, this.tryAtStart, this.callAtStart = false});
+  const McpScreen({
+    super.key,
+    required this.servers,
+    this.tryAtStart,
+    this.callAtStart = false,
+    this.asks,
+  });
   final McpServers servers;
+
+  /// Whether a server's request to the person is for here: one of a chat that is not shown waits
+  /// in that chat (`AgentController.asksShownChat`). Null: every one.
+  final bool Function(String id)? asks;
 
   /// A tool picked once its server is connected (a start-up option, for a link or a screenshot).
   final String? tryAtStart;
@@ -40,6 +50,7 @@ class McpScreen extends StatelessWidget {
             final panel = McpServersPanel(servers: servers, showTitle: false);
             final tryIt = _TryTool(
               servers: servers,
+              asks: asks,
               tryAtStart: tryAtStart,
               callAtStart: callAtStart,
             );
@@ -69,8 +80,9 @@ class McpScreen extends StatelessWidget {
 }
 
 class _TryTool extends StatefulWidget {
-  const _TryTool({required this.servers, this.tryAtStart, required this.callAtStart});
+  const _TryTool({required this.servers, this.asks, this.tryAtStart, required this.callAtStart});
   final McpServers servers;
+  final bool Function(String id)? asks;
   final String? tryAtStart;
   final bool callAtStart;
 
@@ -142,15 +154,19 @@ class _TryToolState extends State<_TryTool> {
       final t = AgentChatTheme.of(context);
       final names = widget.servers.tools.keys.toList();
       final tool = names.contains(_tool) ? _tool : null;
+      final questions = [
+        for (final e in widget.servers.pendingElicitations)
+          if (widget.asks?.call(e.id) ?? true) e,
+      ];
       return ListView(
         padding: EdgeInsets.all(t.gap(12)),
         children: [
           ElicitationPrompt(
-            elicitations: widget.servers.pendingElicitations,
+            elicitations: questions,
             onAnswer: widget.servers.answerElicitation,
             onOpenLink: openElicitationLink,
           ),
-          if (widget.servers.pendingElicitations.isNotEmpty) SizedBox(height: t.gap(8)),
+          if (questions.isNotEmpty) SizedBox(height: t.gap(8)),
           ChatCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

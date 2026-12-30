@@ -73,6 +73,27 @@ provider for everything (planner, every step, the answer - until an Auto is chos
 across a restart), All models… (every model of every connected provider, your servers among them, searchable: one pressed answers), then the model on the device.
 Switching keeps the conversation; the next run is on the choice.
 
+**Several chats at once**: a chat goes on answering while you read another. Up to three chats
+answer at a time, one with a model on this device; one more message is refused in words and stays
+in the box, its attachments with it. The list of chats marks each: working, waits for you, a new
+answer, failed. A consent card or a question waits in its own chat. A change of model or of a
+setting does not stop a run: it goes on with the agent it began with, and the next one is on the
+new choice. The chats share the files of the workspace: when two of them write the same file, the
+last write wins.
+
+What ends the answers is asked about first, and what was answered so far is saved: removing a key,
+a server or the gateway, connecting an agent on a server, Restore from a backup, Delete everything,
+turning saved chats off while another chat answers or holds typed text (the chat on the screen
+goes on), quitting on a computer (closing the window too), Android's Back from the chat, and
+closing or reloading the web page (the browser's own question). Connecting a server and turning
+saved chats off ask about text typed in the other chats too, answers or none. An agent on a server
+goes on without the app, so quitting does not ask about it. An update and a newer web build wait
+until no chat answers, the one on screen from a server too, and nothing is typed and unsent in any
+chat. While
+everything is deleted the app takes no press. A backup has every chat with what it has so far. On
+a phone the chats run in the background as the one on the screen does, and what each has answered
+is saved as the app leaves the screen.
+
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill under review) is asked about first. The tabs of what this app
@@ -402,9 +423,10 @@ store before it waited, so that no file is held open under the other window): th
 have moved, or deleted everything, in between. The lock is let go when the launch ends or, after
 "Delete everything", when the fresh store is made.
 
-**Delete everything on this device** empties what the app keeps, in this order: the page lets go of
-the agent (a run in flight cannot save its chat into what is being erased), the stored data goes,
-and only then the keys and the MCP servers. On a device the new files and the blobs directory (and
+**Delete everything on this device** empties what the app keeps, in this order: no chat is saved
+any more, every run is stopped and waited for (a tool that does not end is waited for 10 seconds),
+the page lets go of the agent (nothing can save a chat into what is being erased), the stored data
+goes, and only then the keys and the MCP servers. On a device the new files and the blobs directory (and
 sembast's `~<name>` compacting file, and the old database file) are removed, and an empty store
 marked complete is opened. **The old database goes first**, while the new store is still open,
 complete and untouched: if it cannot be removed (it is in use) the erase stops there and tells so
@@ -1593,9 +1615,9 @@ download) a band offers **Reload**, and the page is loaded by itself as soon as 
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
 switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**
-downloads, verifies, unpacks, quits and starts the new version. It does not quit while an answer is
-being written, something is typed or attached and not sent, or a model is downloading: the band
-says so and waits for **Restart now**.
+downloads, verifies, unpacks, quits and starts the new version. It does not quit while a chat (any
+of them) is being answered, something is typed or attached and not sent in any chat, or a model is
+downloading: the band says so and waits for **Restart now**.
 
 **What the server publishes.** `/api/version` answers
 `{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, `url` on the same

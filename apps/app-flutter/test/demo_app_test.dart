@@ -218,6 +218,7 @@ Future<DemoAppState> pumpApp(
   UpdateInstaller? updater,
   Future<String> Function()? appVersion,
   WebBuild? webBuild,
+  void Function()? Function(bool Function() losing)? askBeforeLeaving,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -266,6 +267,7 @@ Future<DemoAppState> pumpApp(
     updater: updater,
     appVersion: appVersion,
     webBuild: webBuild,
+    askBeforeLeaving: askBeforeLeaving,
     createAgentWith: (config) {
       h.built.add(config);
       return createAgent(alter?.call(config) ?? config);

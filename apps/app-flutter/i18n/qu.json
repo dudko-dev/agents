@@ -293,5 +293,14 @@
   "fl.menu.fullScreen": "Hunt’a pantalla",
   "fl.menu.contact": "Rimaykuwayku",
   "fl.menu.quit": "{name} nisqamanta lluqsiy",
-  "fl.menu.backup": "Waqaychay, kutichiy"
+  "fl.menu.backup": "Waqaychay, kutichiy",
+  "fl.stop.title": "Kutichiykunata sayachinaykichu?",
+  "fl.stop.text": "Yanapaqqa rimanakuyniykikunapi kutichichkanraqmi. Qatipaspaykiqa sayanmi.",
+  "fl.stop.history": "Waqaychasqa rimanakuykuna mana kaptinqa, huk rimanakuykunata mana kichayta atikunchu: kutichiyninkunam sayanqa, chaypi qillqasqaykitaq chinkanqa.",
+  "fl.stop.also": "Qillqakuchkaq kutichiykuna sayanqa.",
+  "fl.quit.title": "Kunan lluqsinkichu?",
+  "fl.quit.text": "Kutichiykunawan urayachiykunam sayanqa, qillqasqayki mana apachisqaykitaq chinkanqa.",
+  "fl.leave.title": "Aplicacionmanta lluqsinkichu?",
+  "fl.drop.title": "Qillqasqaykita wischunkichu?",
+  "fl.drop.text": "Huk rimanakuykunapi qillqasqaykim chinkanqa."
 }

@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Plein écran",
   "fl.menu.contact": "Nous joindre",
   "fl.menu.quit": "Quitter {name}",
-  "fl.menu.backup": "Sauvegarde et restauration"
+  "fl.menu.backup": "Sauvegarde et restauration",
+  "fl.stop.title": "Arrêter les réponses?",
+  "fl.stop.text": "L’assistant répond encore dans vos discussions. Si vous continuez, il s’arrête.",
+  "fl.stop.history": "Sans discussions enregistrées, les autres discussions ne peuvent pas être ouvertes : leurs réponses s’arrêtent et ce qui y est saisi est abandonné.",
+  "fl.stop.also": "Les réponses en cours d’écriture s’arrêtent.",
+  "fl.quit.title": "Quitter maintenant?",
+  "fl.quit.text": "Les réponses et les téléchargements s’arrêtent, et ce qui est saisi sans être envoyé est perdu.",
+  "fl.leave.title": "Quitter l’application?",
+  "fl.drop.title": "Abandonner ce qui est saisi?",
+  "fl.drop.text": "Ce qui est saisi dans les autres discussions est perdu."
 }

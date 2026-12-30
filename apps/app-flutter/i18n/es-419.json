@@ -298,5 +298,14 @@
   "fl.menu.fullScreen": "Pantalla completa",
   "fl.menu.contact": "Contáctanos",
   "fl.menu.quit": "Salir de {name}",
-  "fl.menu.backup": "Copia de seguridad y restauración"
+  "fl.menu.backup": "Copia de seguridad y restauración",
+  "fl.stop.title": "¿Detener las respuestas?",
+  "fl.stop.text": "El asistente todavía está respondiendo en tus chats. Si continúas, se detiene.",
+  "fl.stop.history": "Sin chats guardados no se pueden abrir los demás chats: sus respuestas se detienen y lo escrito en ellos se descarta.",
+  "fl.stop.also": "Las respuestas que se están escribiendo se detienen.",
+  "fl.quit.title": "¿Salir ahora?",
+  "fl.quit.text": "Las respuestas y las descargas se detienen, y lo escrito sin enviar se pierde.",
+  "fl.leave.title": "¿Salir de la aplicación?",
+  "fl.drop.title": "¿Descartar lo escrito?",
+  "fl.drop.text": "Lo escrito en otros chats se pierde."
 }

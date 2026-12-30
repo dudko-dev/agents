@@ -303,5 +303,14 @@
   "fl.menu.fullScreen": "Celá obrazovka",
   "fl.menu.contact": "Kontaktujte nás",
   "fl.menu.quit": "Ukončit {name}",
-  "fl.menu.backup": "Zálohování a obnovení"
+  "fl.menu.backup": "Zálohování a obnovení",
+  "fl.stop.title": "Zastavit odpovědi?",
+  "fl.stop.text": "Asistent ve vašich chatech ještě odpovídá. Budete-li pokračovat, přestane.",
+  "fl.stop.history": "Bez uložených chatů nelze ostatní chaty otevřít: jejich odpovědi se zastaví a text v nich napsaný se zahodí.",
+  "fl.stop.also": "Rozepsané odpovědi se zastaví.",
+  "fl.quit.title": "Ukončit teď?",
+  "fl.quit.text": "Odpovědi a stahování se zastaví a napsaný a neodeslaný text se ztratí.",
+  "fl.leave.title": "Opustit aplikaci?",
+  "fl.drop.title": "Zahodit napsaný text?",
+  "fl.drop.text": "Text napsaný v ostatních chatech se ztratí."
 }
