@@ -253,6 +253,48 @@ void main() {
     semantics.dispose();
   });
 
+  for (final (width, height, scale) in [(568.0, 320.0, 1.0), (320.0, 568.0, 2.0)]) {
+    testWidgets('the chat at ${width.toInt()} x ${height.toInt()}, text at ${scale}x: the box '
+        'stays, every button can be reached', (tester) async {
+      tester.view.physicalSize = Size(width, height) * 2;
+      tester.view.devicePixelRatio = 2;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = FakeController(status: 'running')
+        ..events([
+          {'type': 'run.start', 'goal': 'What do they charge?'},
+          {
+            'type': 'tool.approval-requested',
+            'id': 'a1',
+            'name': 'web_fetch',
+            'input': {'url': longUrl},
+            'readOnly': true,
+            'site': {'host': longHost, 'url': longUrl},
+          },
+        ]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: AgentChat(controller: c)),
+        ),
+      );
+      Future<void> frames() => tester.pump(const Duration(seconds: 1));
+      await frames();
+      await frames();
+      expect(tester.takeException(), isNull);
+      final box = find.byType(TextField);
+      expect(tester.getRect(box).bottom, lessThanOrEqualTo(height));
+      expect(find.text(longUrl), findsOneWidget);
+      for (final label in ['Once', 'Always', 'No']) {
+        final button = find.widgetWithText(ChatButton, label);
+        await tester.ensureVisible(button);
+        await frames();
+        await tester.tap(button);
+      }
+      expect(c.calls, ['approve:a1:false', 'approve:a1:true', 'deny:a1']);
+    });
+  }
+
   testWidgets('dark theme: the card passes the guidelines at 320 px', (tester) async {
     tester.view.physicalSize = const Size(320, 900) * 2;
     tester.view.devicePixelRatio = 2;
