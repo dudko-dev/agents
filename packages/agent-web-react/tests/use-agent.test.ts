@@ -325,3 +325,22 @@ test('useAgent: a chat deleted after it ended unseen is told to nobody', async (
   assert.deepEqual(late.told, [])
   await hook.unmount()
 })
+
+test('useAgent: after the chat is gone, what is asked is the chat as it was, not an empty one', async () => {
+  const config = { model: asking().model, toolMode: 'native' as const, sessionId: 'kept' }
+  const hook = renderHook(() => useAgent(config), undefined)
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  hook.result.current.loadChat({
+    sessionId: 'kept',
+    messages: [{ id: 'm', role: 'user', content: 'said', pending: false }],
+  })
+  await hook.settle(() => hook.result.current.messages.length === 1, 'the chat')
+  const { getSnapshot } = hook.result.current
+  await hook.unmount()
+  // (A save still waiting its turn reads it: an empty chat of the same id would drop the write.)
+  assert.equal(getSnapshot().sessionId, 'kept')
+  assert.deepEqual(
+    getSnapshot().messages.map((m) => m.content),
+    ['said'],
+  )
+})

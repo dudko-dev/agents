@@ -193,6 +193,43 @@ test('a chat just left counts as unsaved while it is answered', async (t) => {
   await a.done
 })
 
+test('with the option off, what the host hands the history is what is saved', async (t) => {
+  const db = `background-${process.pid}-${(dbs += 1)}`
+  const store = inTab('A', () => new Chats({ dbName: db }))
+  const config = {
+    model: tagged().model,
+    toolMode: 'native' as const,
+    tools: { save_note: notes().tool },
+  }
+  const view = renderHook(
+    () => {
+      const agent = useAgent(config)
+      // The host's own words for what was asked: what it hands in, not the controller's.
+      const shown = {
+        ...agent,
+        messages: agent.messages.map((m) =>
+          m.role === 'user' ? { ...m, content: 'as the host has it' } : m,
+        ),
+      }
+      return { agent, history: useChatHistory(shown, { store }) }
+    },
+    undefined,
+    { within: (fn) => inTab('A', fn) },
+  )
+  t.after(() => view.unmount())
+  const now = () => view.result.current
+  await view.settle(() => now().agent.status === 'ready' && !now().history.loading, 'ready')
+  await now().agent.run('[a] go')
+  await view.settle(() => now().history.chats.length === 1, 'listed')
+  await view.settle(() => !now().agent.isRunning, 'over')
+  assert.equal(await now().history.saveNow!(), true)
+  const [chat] = await store.list()
+  assert.deepEqual(
+    (await store.get(chat!.id))?.messages.map((m) => m.content),
+    ['as the host has it', 'Answer a.'],
+  )
+})
+
 test('without backgroundRuns there are no marks, and a chat left is stopped', async (t) => {
   const { view, now, note, ask } = await mount(t, { background: false })
   note.hold('a')

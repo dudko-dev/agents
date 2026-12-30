@@ -155,6 +155,9 @@ export const useControllerStore = (
   // order: they reach it as soon as it is made, as they reached the hook's state before.
   const early = useRef<((made: AgentController) => void)[]>([])
   const [relay] = useState(createHiddenRelay)
+  // The last of a controller that is gone: what is asked after (a save still waiting its turn at
+  // unmount) sees the chat as it was, not an empty one.
+  const gone = useRef<AgentControllerSnapshot | undefined>(undefined)
   useEffect(() => {
     const made = makeRef.current()
     current.current = made
@@ -163,6 +166,7 @@ export const useControllerStore = (
     for (const call of early.current.splice(0)) call(made)
     setController(made)
     return () => {
+      gone.current = made.getSnapshot()
       // (`dispose` tells the last of each chat first.)
       made.dispose()
       unfollow()
@@ -197,7 +201,7 @@ export const useControllerStore = (
       // Before there is a controller nothing runs: no limit refuses.
       runRefusal: (of) => c()?.runRefusal(of),
       followHiddenChats: (follower) => relay.follow(follower),
-      getSnapshot: () => c()?.getSnapshot() ?? initial,
+      getSnapshot: () => c()?.getSnapshot() ?? gone.current ?? initial,
       stopRemote: () => c()?.stopRemote(),
       send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
       previewPageContext: () => c()?.previewPageContext(),

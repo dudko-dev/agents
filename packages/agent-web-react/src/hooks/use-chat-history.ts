@@ -341,7 +341,9 @@ export const useChatHistory = (
       const { sessionId, messages } = agentRef.current
       // (Of a chat answered unseen the screen's messages are another's.)
       const title =
-        id === sessionId ? chatTitle(messages, textsRef.current) : (titlesRef.current.get(id) ?? '')
+        agentRef.current.backgroundRuns && id !== sessionId
+          ? (titlesRef.current.get(id) ?? '')
+          : chatTitle(messages, textsRef.current)
       // Put back since: its memory stays (and stays too when the store cannot say). Looked, then
       // cleared: nothing is awaited between the two.
       await from.get(id).then(
@@ -358,8 +360,12 @@ export const useChatHistory = (
   const [saver] = useState(
     () =>
       new ChatSaver(store, {
-        // As it is now: a chat just left is not the one on screen, before the render that says so.
-        screen: () => agentRef.current.getSnapshot?.() ?? agentRef.current,
+        // With several chats answered at once, as it is now: a chat just left is not the one on
+        // screen, before the render that says so. Else what the host hands in, as it hands it in.
+        screen: () => {
+          const { backgroundRuns, getSnapshot } = agentRef.current
+          return (backgroundRuns ? getSnapshot?.() : undefined) ?? agentRef.current
+        },
         load: (chat) => {
           leaving(chat.sessionId)
           agentRef.current.loadChat(chat)
