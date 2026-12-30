@@ -130,7 +130,7 @@ packages and the Rust crate, private apps and private examples (with their share
   package's reducer, remote controller, Markdown parser or canvas maths it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-flutter-tts` — `agent-flutter-tts` (the Flutter plugin `dudko_agent_flutter_tts`;
-  no `package.json`, `publish_to: none`, never published): the app's text-to-speech with the
+  no `package.json`; published to pub.dev by its own tag, it depends on nothing here): the app's text-to-speech with the
   device's own voices - Android (`TextToSpeech`), iOS and macOS (one Swift package,
   `AVSpeechSynthesizer`), Windows (WinRT). Only what the app uses. Its own `CLAUDE.md` has the
   rules. Every plugin of the app with iOS or macOS code has a `Package.swift`
@@ -953,7 +953,7 @@ owner by hand, and its Trusted Publisher set -; a package whose
   both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
   version that has a changelog entry and no tag yet, of a package pub.dev already has, and starts `publish-pub.yml` on the tag - the
   core first, the four packages on it after it, the storage package by itself; it publishes nothing itself); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>`, `dudko_agent_flutter_llamadart-v<version>`, `dudko_agent_store_sqlite-v<version>` or `dudko_agent_store_indexeddb-v<version>` tag, pushed or dispatched on: the one Dart package the tag
+  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>`, `dudko_agent_flutter_llamadart-v<version>`, `dudko_agent_flutter_tts-v<version>`, `dudko_agent_store_sqlite-v<version>` or `dudko_agent_store_indexeddb-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
   on `main`, with a changelog entry; the package's analyze and tests, every package on the core also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the

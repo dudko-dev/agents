@@ -7,6 +7,7 @@ name: Publish to pub.dev
 #   dudko_agent_quickjs-v<version>            packages/agent-dart-quickjs      (run_js on the VM)
 #   dudko_agent_sqlite-v<version>             packages/agent-dart-sqlite       (the SQL tools)
 #   dudko_agent_flutter_llamadart-v<version>  packages/agent-flutter-llamadart (llama.cpp runtime)
+#   dudko_agent_flutter_tts-v<version>        packages/agent-flutter-tts       (the device's voices, a plugin)
 #   dudko_agent_store-v<version>              packages/agent-store-dart        (the storage ports, pure Dart)
 #   dudko_agent_store_sqlite-v<version>       packages/agent-store-sqlite-dart (the storage ports on SQLite)
 #   dudko_agent_store_indexeddb-v<version>    packages/agent-store-indexeddb-dart (the storage ports on IndexedDB)
@@ -15,7 +16,7 @@ name: Publish to pub.dev
 # core (the Flutter package, QuickJS, SQLite, llamadart) after the core, the SQLite and IndexedDB
 # stores after the ports, and the Flutter package after the ports and the SQLite store too (its
 # tests use it).
-# The core and the ports depend on no other package of this repository: each goes by its own tag,
+# The core, the ports and the plugin depend on no other package of this repository: each goes by its own tag,
 # at any time.
 #
 # It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
@@ -38,7 +39,7 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the eight packages above.
+      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the nine packages above.
       # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
@@ -50,6 +51,8 @@ on:
       - 'dudko_agent_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_flutter_tts-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_flutter_tts-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_store-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_store-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+'
@@ -108,6 +111,8 @@ jobs:
           case "$TAG" in
             dudko_agent_flutter_llamadart-v*)
               PACKAGE=dudko_agent_flutter_llamadart; DIR=packages/agent-flutter-llamadart; PROJECT=agent-flutter-llamadart; SDK=dart ;;
+            dudko_agent_flutter_tts-v*)
+              PACKAGE=dudko_agent_flutter_tts; DIR=packages/agent-flutter-tts; PROJECT=agent-flutter-tts; SDK=flutter ;;
             dudko_agent_flutter-v*)
               PACKAGE=dudko_agent_flutter; DIR=packages/agent-flutter; PROJECT=agent-flutter; SDK=flutter ;;
             dudko_agent_quickjs-v*)
@@ -225,9 +230,9 @@ jobs:
           dart pub get
           dart analyze --fatal-infos
 
-      # The Flutter package.
+      # The Flutter package and the plugin.
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
-        if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        if: needs.plan.outputs.sdk == 'flutter'
         run: |
           set -euo pipefail
           curl -sSfL -o "$RUNNER_TEMP/flutter.tar.xz" \
@@ -236,10 +241,10 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" --version
-      - if: needs.plan.outputs.package == 'dudko_agent_flutter'
-        run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter --parallel=1
-      - if: needs.plan.outputs.package == 'dudko_agent_flutter'
-        run: pnpm nx run agent-flutter:flutter:test
+      - if: needs.plan.outputs.sdk == 'flutter'
+        run: pnpm nx run-many -t flutter:analyze flutter:format-check -p ${{ needs.plan.outputs.project }} --parallel=1
+      - if: needs.plan.outputs.sdk == 'flutter'
+        run: pnpm nx run ${{ needs.plan.outputs.project }}:flutter:test
       - if: needs.plan.outputs.package == 'dudko_agent_flutter'
         run: pnpm nx run agent-flutter:flutter:test-web
       # Everything above ran on the monorepo's copy of the Dart core, the ports and the SQLite store
