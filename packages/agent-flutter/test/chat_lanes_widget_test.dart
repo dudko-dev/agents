@@ -1135,6 +1135,7 @@ void main() {
     await settle();
     c.turn('one');
     c.status('running');
+    c.submitted('go');
     await settle();
     history.gate = Completer<void>();
     await tester.tap(_row(id));
@@ -1148,6 +1149,107 @@ void main() {
     await settle();
     expect(c.session, id);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final said in ['a new message', 'words put into the run']) {
+    testWidgets('a slow read does not leave the chat after $said', (tester) async {
+      final c = _Lanes();
+      addTearDown(c.dispose);
+      final backend = SqliteBackend.open();
+      addTearDown(backend.dispose);
+      final history = _Slow(PortChatStore(backend));
+      const id = '1c8d2e73-4a1f-4d9b-8e5f-2b3c4d5e6f70';
+      await tester.runAsync(
+        () => history.inner.save(id, [
+          {'id': 'u', 'role': 'user', 'content': 'an older chat'},
+        ]),
+      );
+      Future<void> settle() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AgentChat(controller: c, history: history),
+          ),
+        ),
+      );
+      await settle();
+      c.turn('one');
+      c.status('running');
+      c.events([
+        {'type': 'run.start', 'goal': 'go'},
+      ]);
+      await settle();
+      history.gate = Completer<void>();
+      await tester.tap(_row(id));
+      await tester.pump();
+      if (said == 'a new message') {
+        c.events([
+          {'type': 'final', 'text': 'ok'},
+        ]);
+        c.status('ready');
+        c.status('running');
+        c.submitted('and more');
+      } else {
+        c.events([
+          {'type': 'message.queued', 'id': 'q1', 'text': 'and more'},
+        ]);
+      }
+      await settle();
+      history.gate!.complete();
+      await settle();
+      expect(c.session, 'one');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('a slow retry of a held chat does not leave the chat after a new message', (
+    tester,
+  ) async {
+    final rig = await _rig(tester);
+    final reported = <Object>[];
+    final before = FlutterError.onError;
+    FlutterError.onError = (details) => reported.add(details.exception);
+    String? failing;
+    Completer<void>? slow;
+    rig.backend.interceptor = (op, args) {
+      if (op != 'messages.saveChat' || failing == null || !'$args'.contains(failing)) return null;
+      final wait = slow;
+      return wait == null
+          ? Future<Object?>.error(StorageError('invalid_argument', 'the disk is full'))
+          : wait.future.then((_) {
+              rig.backend.interceptor = null;
+              return rig.backend.call(op, args);
+            });
+    };
+    // (Restored before a failed check is reported, which would else hang the run.)
+    addTearDown(() => FlutterError.onError = before);
+    failing = rig.shown;
+    final b = await rig.ask('b');
+    await rig.finish('b');
+    await rig.until(() => !rig.c.value.isRunning, 'b over');
+    await rig.newChat();
+    final a = await rig.ask('a');
+    slow = Completer<void>();
+    await rig.history();
+    await rig.tap(_row(b));
+    expect(rig.shown, a, reason: 'being saved first');
+    await rig.finish('a');
+    await rig.until(() => !rig.c.value.isRunning, 'a over');
+    await rig.ask('a2');
+    slow.complete();
+    await rig.settle();
+    final shown = rig.shown;
+    await rig.finish('a2');
+    await rig.close();
+    FlutterError.onError = before;
+    expect(shown, a);
+    expect(reported, everyElement(isA<StorageError>()));
   });
 
   testWidgets('deleting a chat stops what answers in it and forgets it', (tester) async {

@@ -1097,6 +1097,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
   }
 
+  /// Whether something was said in the chat on screen between [was] and [now]: a message sent (the
+  /// run's message is then another one), or one put into the run that goes.
+  static bool _saidSince(AgentSnapshot was, AgentSnapshot now) {
+    Object? turn(AgentSnapshot s) =>
+        obj(s.json, 'submitted')?['assistantId'] ?? s.json['runMessageId'];
+    int into(AgentSnapshot s) => list(s.json, 'queued').length + list(s.json, 'notes').length;
+    return turn(now) != turn(was) || into(now) > into(was);
+  }
+
   /// Show a chat from a listing that did not read its messages (`ChatRecord.loaded`): read them
   /// first. A chat that is gone by then, or - with [whenEmpty] false - has none, is not shown;
   /// neither is one when another one was asked for meanwhile ([_asked]);
@@ -1125,6 +1134,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (mine != _asked || (now.isRunning && !went)) return;
     if (now.sessionId != from.sessionId) return;
     if (now.messages.length != from.messages.length && !went) return;
+    if (went && _saidSince(from, now)) return;
     // The first listing opens the latest chat unless it has no messages, or a message was sent
     // while it was read: that conversation is the open one.
     if (!whenEmpty && (full.messages.isEmpty || _begun)) return;
@@ -1472,14 +1482,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   /// while it still is not saved, else as it is stored.
   Future<void> _openHeld(ChatRecord row) async {
     final store = widget.history;
-    final from = widget.controller.value.sessionId;
-    final went = _several && widget.controller.value.isRunning;
+    final from = widget.controller.value;
+    final went = _several && from.isRunning;
     final mine = ++_asked;
     await _saver.tryAgain(row.id);
     if (!mounted || widget.history != store || mine != _asked) return;
     // The person went elsewhere meanwhile, or sent a message.
     final v = widget.controller.value;
-    if (v.sessionId != from || (v.isRunning && !went)) return;
+    if (v.sessionId != from.sessionId || (v.isRunning && !went)) return;
+    if (went && _saidSince(from, v)) return;
     final held = _saver.held(row.id);
     if (held != null) {
       _open(held);
