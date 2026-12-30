@@ -1,3 +1,5 @@
+import { credentialOf } from './credential.js'
+
 /**
  * One WebSocket to Google's Live API: its address, its setup, its messages, its end. Written
  * against https://ai.google.dev/api/live and https://aistudio.google.com/docs/live-api (December
@@ -147,19 +149,20 @@ export const connectGeminiLive = (
   }
 
   void (async () => {
-    let credential: GeminiLiveCredential
+    let credential: ReturnType<typeof credentialOf>
     try {
-      credential = await deps.credentials()
+      credential = credentialOf(await deps.credentials(), 'Gemini Live')
     } catch (err) {
       return fail(err)
     }
     if (over) return
-    const token = 'token' in credential
-    const secret = 'token' in credential ? credential.token : credential.apiKey
+    const { kind, secret } = credential
     // A token has a method of its own: https://ai.google.dev/api/live#ephemeral-auth-tokens
     const url =
       HOST +
-      (token ? 'BidiGenerateContentConstrained?access_token=' : 'BidiGenerateContent?key=') +
+      (kind === 'token'
+        ? 'BidiGenerateContentConstrained?access_token='
+        : 'BidiGenerateContent?key=') +
       encodeURIComponent(secret)
     try {
       socket = new deps.WebSocket(url)

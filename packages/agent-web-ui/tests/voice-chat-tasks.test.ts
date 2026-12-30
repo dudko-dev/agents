@@ -161,12 +161,12 @@ test('a task gets the chat before it as data, and works in a memory of its own',
 
 test('guard: words not said to the agent start nothing, get no answer and are kept nowhere', async () => {
   const c = await taskChat()
-  const h = await liveTasks(c, { agentName: 'Aster' })
+  const h = await liveTasks(c, { assistantName: 'Aster' })
   assert.match(
     h.socket().setup.systemInstruction.parts[0].text,
     /Your name in this conversation is "Aster"/,
   )
-  assert.equal(h.voice.getSnapshot().agentName, 'Aster')
+  assert.equal(h.voice.getSnapshot().assistantName, 'Aster')
   await h.says('we should mail Eve the prices')
   h.socket().call('c1', 'not_for_me')
   // A model that changes its mind has no words to go by.
@@ -256,7 +256,7 @@ test('guard: words the model let pass are not joined to a later request', async 
 test('guard: “stop” is for the agent, with no name and whatever the model thinks', async () => {
   const c = await taskChat()
   c.hold('notes')
-  const h = await liveTasks(c, { agentName: 'Aster' })
+  const h = await liveTasks(c, { assistantName: 'Aster' })
   await h.says('Aster, write notes')
   const { id } = await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
@@ -363,6 +363,85 @@ test('guard: an empty answer of the live model is silence, and keeps nothing', a
   await h.quiet(3000)
   assert.equal(h.live.audio.sounding(), false)
   assert.deepEqual([h.synthesized, c.said(), await c.remembered()], [[], [], []])
+  end(c, h)
+})
+
+test('what was let pass is shown, and sent by hand it is a task of its own', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'not_for_me')
+  const { overheard } = h.voice.getSnapshot()
+  assert.equal(overheard!.text, 'write notes')
+  assert.deepEqual([c.said(), h.voice.getSnapshot().tasks], [[], []])
+  assert.equal(h.voice.sendOverheard(overheard!.id), true)
+  assert.equal(h.voice.sendOverheard(overheard!.id), false, 'once')
+  await h.until(() => c.ran.length > 0, 'the task')
+  assert.equal(h.task('write notes')!.state, 'running')
+  assert.match(c.goals()[0], /write notes/)
+  assert.deepEqual(c.said(), ['user: write notes'])
+  assert.equal(h.voice.getSnapshot().overheard, undefined)
+  end(c, h)
+})
+
+test('a name given in the conversation is the live model’s at its next connection', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { assistantName: 'Aster' })
+  h.voice.setAssistantName('Vega"\n{x}')
+  assert.equal(h.voice.getSnapshot().assistantName, 'Vega x')
+  h.voice.stop()
+  await h.start()
+  const { setup } = h.socket()
+  assert.match(
+    setup.systemInstruction.parts[0].text,
+    /^Your name in this conversation is "Vega x"\./,
+  )
+  end(c, h)
+})
+
+test('listenFor everything: the model has no way to let words pass', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, { listenFor: 'everything' })
+  const { setup } = h.socket()
+  assert.equal(JSON.stringify(setup.tools).includes('not_for_me'), false)
+  assert.match(setup.systemInstruction.parts[0].text, /Everything you hear is said to you/)
+  await h.says('write notes')
+  assert.equal((await h.call('c1', 'not_for_me')).ok, false)
+  const started = await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  assert.equal(started.ok, true)
+  end(c, h)
+})
+
+test('guard: above minimal thinking not_for_me gets no answer that would be spoken to', async () => {
+  const c = await taskChat()
+  const h = await liveTasks(c, {}, { thinkingLevel: 'low' })
+  await h.says('did you call Eve')
+  h.socket().call('c1', 'not_for_me')
+  h.socket().done()
+  await h.quiet(1000)
+  assert.equal(JSON.stringify(h.live.sockets.flatMap((s) => s.messages)).includes('"c1"'), false)
+  assert.deepEqual(c.said(), [])
+  end(c, h)
+})
+
+test('a bare "stop" stops the one task at once, and of two none', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  c.hold('prices')
+  const h = await liveTasks(c)
+  await h.says('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  await h.answers('On it.')
+  await h.says('write prices')
+  await h.call('c2', 'task_start', { title: 'Prices', instructions: 'write prices' })
+  await h.answers('On it.')
+  await h.says('Stop!')
+  assert.deepEqual(states(h), ['Notes: running', 'Prices: running'])
+  await h.call('c3', 'task_stop', { id: h.task('Notes')!.id })
+  await h.answers('I stopped the notes.')
+  await h.says('Stop!')
+  assert.deepEqual(states(h), ['Notes: stopped', 'Prices: stopped'])
   end(c, h)
 })
 
@@ -1032,7 +1111,7 @@ test('guard: the chain: people who talk to each other get no task and no answer'
       ? { text: 'On it.' }
       : { toolCalls: [{ name: 'task_start', args: { title: goal, instructions: goal } }] }
   })
-  const h = chained(c.chat, { tasks: {}, agentName: 'Aster' })
+  const h = chained(c.chat, { tasks: {}, assistantName: 'Aster' })
   await h.voice.start()
   const calls = () => judged.length
   await h.say('write notes')
@@ -1085,6 +1164,35 @@ test('guard: the chain: a task started without a word is not told of as done', a
   end(c, h)
 })
 
+test('the chain: words let pass and sent by hand are for the agent, whatever its model says', async () => {
+  const asked: string[] = []
+  const c = await taskChat((info) => {
+    asked.push(info.user)
+    if (info.results.length) return { text: 'Started.' }
+    if (!/pressed a button/.test(info.user)) return { text: '' }
+    return {
+      toolCalls: [
+        { name: 'not_for_me', args: {} },
+        { name: 'task_start', args: { title: 'Notes', instructions: 'write notes' } },
+      ],
+    }
+  })
+  const h = chained(c.chat, { tasks: {} })
+  await h.voice.start()
+  await h.say('write notes')
+  await until(() => !!h.snapshot().overheard, 'the words let pass')
+  assert.equal(h.snapshot().overheard!.text, 'write notes')
+  assert.deepEqual(c.said(), [])
+  assert.equal(h.voice.sendOverheard(h.snapshot().overheard!.id), true)
+  await until(() => h.spoken.length > 0, 'the answer')
+  await until(() => c.chat.getSnapshot().pendingApprovals.length > 0, 'the task')
+  await h.tick()
+  await until(() => c.ran.length > 0, 'its write')
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  assert.equal(h.spoken[0], 'Started.')
+  end(c, h)
+})
+
 test('guard: the chain passes on the person’s words too', async () => {
   const c = await taskChat((info) =>
     info.results.length
@@ -1127,7 +1235,7 @@ test('no board: a chat without one, tasks off, an older core', async () => {
   const c = await taskChat()
   const off = await liveTasks(c, { tasks: false })
   const names = off.socket().setup.tools[0].functionDeclarations.map((x: any) => x.name)
-  assert.deepEqual(names, ['request', 'status', 'stop', 'autopilot_off'])
+  assert.deepEqual(names, ['request', 'status', 'stop', 'autopilot_off', 'not_for_me'])
   off.voice.dispose()
 
   const old = {

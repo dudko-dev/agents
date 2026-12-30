@@ -9,6 +9,7 @@ import type { AgentController, AgentControllerSnapshot } from '../controller.js'
 import type { PendingQuestion } from '../questions.js'
 import type { ApprovalView, ChatMessage } from '../types.js'
 import type { VoiceApprovalOptions } from './approvals.js'
+import { addressedQuestion, cleanAssistantName, VOICE_ADDRESSED_MS } from './addressed.js'
 import { voiceAutopilotStep, VOICE_UNDOABLE_TOOLS } from './autopilot.js'
 import {
   createChainedTransport,
@@ -34,6 +35,7 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionSnapshot,
 } from './session.js'
+import { speakableText } from './speak.js'
 import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
   createVoiceTasks,
@@ -61,6 +63,7 @@ export type VoiceChatController = Pick<
   | 'record'
   | 'showSpoken'
   | 'askAboutWrites'
+  | 'decide'
   | 'agent'
   | 'disposed'
 > &
@@ -97,7 +100,19 @@ export interface VoiceChatOptions {
   goodbyeMs?: number
   /** What is said and listened for, in the person's language (default English). */
   words?: Partial<VoiceChatWords>
-  /** Instead of the default system instruction of the live model. */
+  /**
+   * `'addressed'` (default): the assistant is one of those talking and acts only when it is spoken
+   * to - a live model is told so, and the chain asks a quick model about every utterance (the
+   * chat's `decide`). Words that are not for it are no message and are not kept: they show as
+   * `overheard`, for the person to send after all. `'everything'`: whatever is heard is for it.
+   */
+  listenFor?: 'addressed' | 'everything'
+  /**
+   * The assistant's name, as the person set it: being called by it is a strong sign that the words
+   * are for it. Cleaned by `cleanAssistantName`; see `setAssistantName`.
+   */
+  assistantName?: string
+  /** Instead of the default system instruction of the live model, the name and the rule included. */
   liveInstructions?: string
   /**
    * Background tasks, ON by default with an agent in the page: several requests go on at once, each
@@ -105,11 +120,6 @@ export interface VoiceChatOptions {
    * with an agent on a server.
    */
   tasks?: false | VoiceTasksOptions
-  /**
-   * What people call the agent (one line, 60 characters): with background tasks it is how it knows
-   * that it is spoken to. A rare, clear name is recognized best.
-   */
-  agentName?: string
   onEvent?: (event: VoiceSessionEvent) => void
   /** A monotonic clock in ms and its timers (tests). */
   now?: () => number
@@ -149,8 +159,10 @@ export interface VoiceChatSnapshot {
    * array until one changes. They outlive the conversation: show them while there are any.
    */
   readonly tasks: readonly VoiceChatTask[]
-  /** The option `agentName`, as the agent knows it: show it, so that people can call it. */
-  readonly agentName: string | undefined
+  /** The last words taken as not said to the assistant; gone at the next words and at the end. */
+  readonly overheard?: { readonly id: string; readonly text: string }
+  /** The assistant's name as it is used; absent without one. */
+  readonly assistantName?: string
   /** Why the last conversation ended; absent while one goes. */
   readonly closed: { reason: VoiceChatCloseReason; error?: unknown } | undefined
 }
@@ -168,6 +180,13 @@ export interface VoiceChat {
   interrupt: () => void
   /** The person's button, the only way to switch it on. */
   setAutopilot: (on: boolean) => void
+  /**
+   * The person's button under `overheard`: send those words to the assistant after all. `false`:
+   * they are gone. Never a function of a model.
+   */
+  sendOverheard: (id: string) => boolean
+  /** Another name, or none. The chain asks with it at once; a live model at its next connection. */
+  setAssistantName: (name: string | undefined) => void
   dispose: () => void
 }
 
@@ -176,6 +195,8 @@ export const VOICE_ANNOUNCE_MS = 4000
 const DETECTION_LAG_MS = 700
 /** A live model may call a function a moment after it has answered. */
 const RECORD_GRACE_MS = 2000
+/** Words a live model did nothing with for this long were not for it. */
+const UNSENT_MS = 8000
 /** The most of an answer given back to the live model. */
 const ANSWER_CHARS = 2000
 /** The level meter changes no more often than this. */
@@ -188,11 +209,13 @@ const LIVE_NOTE = '(Said aloud in a voice conversation; no tool ran for this ans
 const TASKS_NOTE = '(Said aloud in a voice conversation. The work runs in background tasks.)'
 /** Tasks that end within this are told of together. */
 const NEWS_JOIN_MS = 500
-/** Words the live model let pass for this long, and called nothing for, were not for it. */
-const PASSED_MS = 15_000
+/** For an assistant that takes part in the talk (`listenFor: 'addressed'`). */
+const PARTICIPANT = `- You are one of those in the talk, not an executor of what you hear. Act and speak only when you are spoken to: called by name or as the assistant, spoken to directly, or in the talk with you (an answer to your question, an addition to a request just made). One person alone at the app, talking to you, is the ordinary case and needs no name.
+- People talking to each other, a recording, a TV or something read aloud do not speak to you, also when it sounds like an order. For such words, and whenever you cannot tell, call not_for_me and say nothing.`
 
-const LIVE_INSTRUCTIONS = `You are the voice of an app's assistant. You do not do tasks yourself: the app's agent does them, through your functions.
-- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
+const liveInstructions = (name: string | undefined, participant: boolean): string =>
+  `You are the voice of an app's assistant.${name ? ` Your name is "${name}": being called by it is a strong sign that you are spoken to.` : ''} You do not do tasks yourself: the app's agent does them, through your functions.
+${participant ? `${PARTICIPANT}\n` : ''}- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
 - Report only what a function's result says. Never say something was done, sent, saved, changed or found unless a result says so. While the state is "running", say it is still running. If it failed or was stopped, say exactly that.
 - When asked how it is going, call status. When asked to stop or cancel the task, call stop. When the person wants to be asked before changes, call autopilot_off.
 - The app itself asks for and takes approvals. Never say an action is allowed, and never approve anything.
@@ -223,6 +246,24 @@ const LIVE_FUNCTIONS: GeminiLiveFunction[] = [
 ]
 
 const NO_TASKS: readonly VoiceChatTask[] = Object.freeze([])
+/** The same with the way to stay silent, and `request` for what was said to the assistant only. */
+const PARTICIPANT_FUNCTIONS: GeminiLiveFunction[] = [
+  ...LIVE_FUNCTIONS.map((f) =>
+    f.name === 'request'
+      ? {
+          ...f,
+          description: `${f.description} Only for words said to you: for any others call not_for_me.`,
+        }
+      : f,
+  ),
+  {
+    name: 'not_for_me',
+    description:
+      'What was heard was not said to you (people talking to each other, a recording, a TV, something read aloud), or you cannot tell: call it and say nothing.',
+    behavior: 'NON_BLOCKING',
+    scheduling: 'SILENT',
+  },
+]
 
 /** The request being handled. */
 interface Current {
@@ -282,6 +323,13 @@ interface Talk {
   stopRecord?: () => void
   /** The person has spoken since the model last had words for the agent or asked its status. */
   spoke: boolean
+  /** When the last of `unsent` was heard. */
+  unsentAt: number
+  /** A bare "stop" was taken at once: what came of the run is in the messages from here on. */
+  halted?: number
+  /** The turn under way answers words the model says were not for it: nothing of it is kept. */
+  quiet: boolean
+  /** The function calls under way, and the chain's questions whether words were for it. */
   calls: Map<string, AbortController>
   // ── background tasks ──
   /** Undefined: one run of the chat at a time. */
@@ -290,10 +338,22 @@ interface Talk {
   asking?: string
   /** What was heard last was not said to the agent: it says nothing until somebody speaks again. */
   silent?: boolean
+  /** The person sent these words by hand: the model cannot let them pass. */
+  forIt?: boolean
   /** The chain's model called a function in this turn. */
   called?: boolean
-  heardAt?: number
   newsDue?: boolean
+  // ── for the assistant or not ──
+  /** How many times words were heard: what is older than the last is not shown as overheard. */
+  hearings: number
+  /** Bumped by a bare "stop": what was being judged then is dropped. */
+  stops: number
+  /** Resolves when everything judged before has been acted on: words act in the order said. */
+  judged: Promise<void>
+  /** Words being judged. */
+  unjudged: string[]
+  /** Words the person sent by hand: not judged. */
+  pressed?: string
 }
 
 /** The conversation that goes on in this page: one microphone, one at a time. */
@@ -336,9 +396,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const timer = setTimeout(run, ms)
       return () => clearTimeout(timer)
     })
-  const agentName = options.agentName?.replace(/\s+/g, ' ').trim().slice(0, 60).trim() || undefined
   const announceMs = options.announceMs ?? VOICE_ANNOUNCE_MS
   const chained = options.transport.kind === 'chain'
+  const participant = (options.listenFor ?? 'addressed') === 'addressed'
+  let assistantName = cleanAssistantName(options.assistantName)
+  let overheard: VoiceChatSnapshot['overheard']
+  /** Numbers what is overheard and what is asked. */
+  let ids = 0
   const listeners = new Set<() => void>()
   let talk: Talk | undefined
   let disposed = false
@@ -390,11 +454,16 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       autopilot: autopilot && talk?.decides !== false,
       approval,
       tasks: tasks?.list() ?? NO_TASKS,
-      agentName,
+      ...(overheard ? { overheard } : {}),
+      ...(assistantName ? { assistantName } : {}),
       closed,
     }
     const keys = Object.keys(state) as (keyof VoiceChatSnapshot)[]
-    if (snapshot && keys.every((key) => state[key] === snapshot![key])) return
+    const same =
+      snapshot &&
+      keys.length === Object.keys(snapshot).length &&
+      keys.every((key) => state[key] === snapshot![key])
+    if (same) return
     snapshot = Object.freeze(state)
     for (const listener of [...listeners]) safely(listener)
   }
@@ -681,6 +750,102 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     void say(words.stopped)
   }
 
+  // ── for the assistant or not ──
+
+  const keep = (text: string) => {
+    overheard = Object.freeze({ id: `overheard-${++ids}`, text })
+    publish()
+  }
+
+  /** Whether words were said to the assistant: only a "yes" of the quick model, in time, is one. */
+  const addressed = async (t: Talk, text: string): Promise<boolean> => {
+    const s = chat.getSnapshot()
+    const question = addressedQuestion({
+      words: text,
+      before: [...t.unjudged],
+      messages: s.messages,
+      working: s.isRunning,
+      assistantName,
+    })
+    const controller = new AbortController()
+    const id = `addressed-${++ids}`
+    t.calls.set(id, controller)
+    const { signal } = controller
+    const stop = later(t, () => controller.abort(), VOICE_ADDRESSED_MS)
+    const given = new Promise<undefined>((resolve) =>
+      signal.addEventListener('abort', () => resolve(undefined), { once: true }),
+    )
+    try {
+      const asked = chat.decide(question, { signal, timeoutMs: VOICE_ADDRESSED_MS })
+      return (await Promise.race([asked, given])) === 'addressed'
+    } catch (err) {
+      console.warn('could not ask whether the words were for the assistant:', err)
+      return false
+    } finally {
+      stop()
+      t.calls.delete(id)
+    }
+  }
+
+  /**
+   * Ask, then `act` if the words are for the assistant - in the order they were said, however long
+   * each question takes. `kept`: not for it, they show as overheard. `dropped`: a "stop" or the end
+   * came meanwhile.
+   */
+  const judge = async (
+    t: Talk,
+    text: string,
+    act: () => void,
+  ): Promise<'acted' | 'kept' | 'dropped'> => {
+    const { stops, hearings } = t
+    const before = t.judged
+    let done = () => {}
+    t.judged = new Promise<void>((resolve) => (done = resolve))
+    const asked = addressed(t, text)
+    t.unjudged.push(text)
+    try {
+      const yes = await asked
+      await before
+      if (talk !== t || t.stops !== stops) return 'dropped'
+      if (yes) {
+        act()
+        return 'acted'
+      }
+      if (t.hearings === hearings) keep(text)
+      return 'kept'
+    } finally {
+      t.unjudged.splice(t.unjudged.indexOf(text), 1)
+      done()
+    }
+  }
+
+  /**
+   * Give the person's words to the chat; returns what the voice says when there is nothing to
+   * follow. No waiting in it: words reach the chat in the order they were said.
+   */
+  const give = (t: Talk, text: string): string | undefined => {
+    const recorded = (assistant: string) => {
+      chat.record({ user: text, assistant }, t.sessionId)
+      return assistant
+    }
+    const s = chat.getSnapshot()
+    const question = s.pendingQuestions[0]
+    if (question) {
+      const answer = answerOf(question, text)
+      // A re-ask is the voice's own: recorded, it would land after the run's answer.
+      if (!answer) return words.chooseOption(question.options.map((o) => o.label))
+      chat.answerQuestion(question.id, answer)
+    } else if (s.isRunning) {
+      if (!steer(s, text)) return recorded(words.notReady)
+    } else {
+      if (!s.isReady) return recorded(words.notReady)
+      void chat.run(text).catch(() => {})
+      // Refused at once (too many chats answer at once, say): what was said stays in the chat.
+      if (!chat.getSnapshot().isRunning) return recorded(words.failed)
+    }
+    return undefined
+  }
+
   /** The chained answer: the text of the chat's answer as it is written. */
   async function* respond(
     text: string,
@@ -688,6 +853,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   ): AsyncGenerator<string> {
     const t = talk
     if (!t) return
+    const pressed = t.pressed === text
+    if (pressed) t.pressed = undefined
     t.segments = []
     t.turnLength = 0
     // Only the owner drives the agent.
@@ -708,26 +875,25 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         return yield answered(text, words.autopilotOff)
     }
     const s = chat.getSnapshot()
-    if (t.tasks) return yield* converse(t, t.tasks, text, signal)
+    if (t.tasks) return yield* converse(t, t.tasks, text, signal, pressed)
+    // A bare "stop" is taken at once: neither a name nor a question is waited for.
     if (isVoicePhrase(text, words.stopPhrases)) {
+      t.stops++
       if (!s.isRunning) return
       stopRun(s)
       return yield answered(text, words.stopped)
     }
-    const question = s.pendingQuestions[0]
-    if (question) {
-      const answer = answerOf(question, text)
-      // A re-ask is the voice's own: recorded, it would land after the run's answer.
-      if (!answer) return yield fixed(words.chooseOption(question.options.map((o) => o.label)))
-      chat.answerQuestion(question.id, answer)
-    } else if (s.isRunning) {
-      if (!steer(s, text)) return yield answered(text, words.notReady)
-    } else {
-      if (!s.isReady) return yield answered(text, words.notReady)
-      void chat.run(text).catch(() => {})
-      // Refused at once (too many chats answer at once, say): what was said stays in the chat.
-      if (!chat.getSnapshot().isRunning) return yield answered(text, words.failed)
-    }
+    let reply: string | undefined
+    const act = () => void (reply = give(t, text))
+    // Not asked when the assistant waits for an answer of theirs: what comes is it.
+    if (participant && !pressed && !s.pendingQuestions.length) {
+      const judged = await judge(t, text, act)
+      // Another turn began meanwhile: it says what there is to say.
+      if (judged === 'dropped' || signal.aborted) return
+      // Not for the assistant: it goes on telling of a task under way.
+      if (judged === 'kept' && !chat.getSnapshot().isRunning) return
+    } else act()
+    if (reply !== undefined) return yield fixed(reply)
     yield* follow(t, signal)
   }
 
@@ -737,8 +903,15 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     of: VoiceTasks,
     text: string,
     signal: AbortSignal,
+    pressed: boolean,
   ): AsyncGenerator<string> {
     t.asking = text
+    if (pressed) {
+      // They were forgotten when they were let pass.
+      of.own.heard(text)
+      t.silent = false
+    }
+    t.forIt = pressed
     // What is said from now on is for the next answer.
     of.own.mark()
     const s = chat.getSnapshot()
@@ -758,9 +931,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (!chat.taskHost?.current()) return yield words.notReady
     try {
       t.called = false
-      const said = await talkOf!.reply(text, signal)
+      const said = await talkOf!.reply(text, signal, pressed)
       // Nothing done and nothing said: the model let it pass.
-      if (!said.trim() && !t.called && talk === t) overheard(t, of)
+      if (participant && !said.trim() && !t.called && !signal.aborted && talk === t) letPass(t, of)
       if (said && !t.silent) yield said
     } catch (err) {
       if (signal.aborted) return
@@ -886,10 +1059,53 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     t.tasks?.own.forget()
   }
 
+  /** The person's words, as a live model has them too. */
+  const liveHeard = (t: Talk, text: string) => {
+    // What the model did not act on in a while was not for it.
+    if (participant && t.unsent.length && now() - t.unsentAt > UNSENT_MS) {
+      t.unsent.length = 0
+      t.tasks?.overheard()
+    }
+    t.tasks?.own.heard(text)
+    t.spoke = true
+    t.halted = undefined
+    // A bare "stop" is taken at once: neither a name nor the model's call is waited for.
+    const s = chat.getSnapshot()
+    if (t.tasks) {
+      // Which of several is the model's to ask.
+      const going = t.tasks.going().length + (s.isRunning ? 1 : 0)
+      if (going === 1 && isVoicePhrase(text, words.stopPhrases))
+        later(t, () => t.tasks!.stopAll(), 0)
+    } else if (s.isRunning && isVoicePhrase(text, words.stopPhrases)) {
+      t.halted = Math.max(0, s.messages.length - 1)
+      // Not from inside the session's event.
+      later(t, () => stopAtOnce(t, text), 0)
+      return
+    }
+    t.unsent.push(text)
+    t.unsentAt = now()
+  }
+
+  const stopAtOnce = (t: Talk, text: string) => {
+    const s = chat.getSnapshot()
+    if (s.isRunning) stopRun(s)
+    chat.record({ user: text }, t.sessionId)
+  }
+
+  /** The live model says what it heard was not said to it: nothing of it is kept or sent. */
+  const notForIt = (t: Talk) => {
+    // Its turn may still say something: that is no answer to record.
+    t.quiet = true
+    t.spoke = false
+    if (t.unsent.length) keep(t.unsent.splice(0).join(' '))
+  }
+
   /** The model answered by itself: recorded unless a `request` call takes the words. */
   const liveTurnEnded = (t: Talk, spoken: string) => {
     const said = spoken.trim()
-    if (!said) return
+    const { quiet } = t
+    t.quiet = false
+    if (!said || quiet) return
     if (t.unsent.length) {
       // The one before it is its own exchange.
       recordAnswered(t)
@@ -972,15 +1188,18 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   }
 
   /** What was heard was not said to the agent: not kept, not answered, never a task's. */
-  const overheard = (t: Talk, of: VoiceTasks) => {
+  const letPass = (t: Talk, of: VoiceTasks) => {
+    if (t.forIt) return { ok: false, message: 'The person pressed a button: it is for you.' }
     if (isVoicePhrase(of.own.latest(), words.stopPhrases))
       return { ok: false, message: 'They said to stop: that is always for you.' }
+    const passed = chained ? t.asking : t.unsent.join(' ') || t.answered?.user
     // The words before these were answered; without newer ones it is what the model just said.
     if (t.unsent.length) recordAnswered(t)
     t.answered = undefined
     t.unsent = []
     of.overheard()
     t.silent = true
+    if (passed) keep(passed)
     hush(t)
     return { ok: true }
   }
@@ -1004,9 +1223,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** A function of a conversation with background tasks, called by either model. */
   const taskCall = async (name: string, args: unknown, signal: AbortSignal) => {
+    if (signal.aborted) return { ok: false }
     if (talk) talk.called = true
     if (name === 'autopilot_off') return autopilotOff()
-    if (name === NOT_FOR_ME && talk?.tasks) return overheard(talk, talk.tasks)
+    if (name === NOT_FOR_ME && participant && talk?.tasks) return letPass(talk, talk.tasks)
     return tasks!.execute(name, args, signal)
   }
 
@@ -1025,17 +1245,29 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (talk !== t || signal.aborted) return
     if (t.tasks) {
       const result = await taskCall(call.name, call.arguments, signal)
-      if (talk === t && !signal.aborted) reply(result)
+      if (talk !== t || signal.aborted) return
+      // As below: an answer to it would be spoken to.
+      if (call.name === NOT_FOR_ME && t.silent && !silentAnswers) t.calls.delete(call.id)
+      else reply(result)
       return
     }
     const s = chat.getSnapshot()
     const halt = async () => {
-      if (!s.isRunning) return reply({ state: 'nothing running' })
-      const before = Math.max(0, s.messages.length - 1)
-      stopRun(s)
+      // Stopped already, when "stop" was heard: what came of it is what is told.
+      const { halted } = t
+      t.halted = undefined
+      if (halted === undefined && !s.isRunning) return reply({ state: 'nothing running' })
+      const before = halted ?? Math.max(0, s.messages.length - 1)
+      if (s.isRunning) stopRun(s)
       if (await runOver(t, signal)) reply(outcomeOf(before))
     }
     switch (call.name) {
+      case 'not_for_me':
+        // Silently. Above `minimal` thinking Google takes no scheduling, and an answer would be
+        // spoken to: then it gets none.
+        if (silentAnswers) return reply({ state: 'ignored' })
+        t.calls.delete(call.id)
+        return
       case 'status':
         t.spoke = false
         return reply(statusOf())
@@ -1049,8 +1281,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       case 'request': {
         t.spoke = false
         const said = takeWords(t)
-        if (!said)
+        if (!said) {
+          if (t.halted !== undefined) return halt()
           return reply({ state: 'not started', reason: 'The person has said nothing new.' })
+        }
         if (isVoicePhrase(said, words.stopPhrases)) {
           chat.record({ user: said }, t.sessionId)
           return halt()
@@ -1140,16 +1374,15 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           break
         case 'user':
           heard = event.text
+          // The next words: what was not for the assistant before them is gone.
+          overheard = undefined
+          t.hearings++
           if (t.current) t.current.spoke = true
           if (event.source === 'owner') {
-            if (!event.forApproval && t.tasks) {
-              if (!chained && t.unsent.length && now() - (t.heardAt ?? 0) > PASSED_MS) {
-                t.unsent = []
-                t.tasks.overheard()
-              }
-              t.heardAt = now()
+            if (!event.forApproval) {
               t.silent = false
-              t.tasks.own.heard(event.text)
+              t.forIt = false
+              if (chained) t.tasks?.own.heard(event.text)
             }
             // A clear phrase works also when no model calls for it (the chain's own words are
             // read in `respond`).
@@ -1157,10 +1390,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
               if (hasVoicePhrase(event.text, words.autopilotOffPhrases)) setAutopilot(false)
             }
             if (!event.forApproval) {
-              if (!chained) {
-                t.unsent.push(event.text)
-                t.spoke = true
-              }
+              if (!chained) liveHeard(t, event.text)
             } else if (isVoicePhrase(event.text, words.stopPhrases))
               later(t, stopByReply.bind(undefined, t, event.text, t.current?.taskId), 0)
           }
@@ -1181,6 +1411,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           publish()
           break
         case 'function-call':
+          // At once: its turn may end before anything else is done.
+          if (participant && !t.tasks && event.name === 'not_for_me') notForIt(t)
           void onCall(t, event)
           break
         case 'function-call-cancelled':
@@ -1218,7 +1450,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (!(reason === 'left' && chat.getSnapshot().sessionId === t.sessionId)) {
       recordAnswered(t)
       const user = t.unsent.splice(0).join(' ')
-      if (user) chat.record({ user }, t.sessionId)
+      // Words nothing showed to be for the assistant are not kept.
+      if (user && !participant) chat.record({ user }, t.sessionId)
     }
     const cleared = reason === 'left' && chat.getSnapshot().sessionId === t.sessionId
     t.tasks?.left(t.sessionId, cleared || (disposing && !t.tasks.hosted))
@@ -1230,6 +1463,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     heard = ''
     saying = ''
     level = 0
+    overheard = undefined
     publish()
   }
 
@@ -1238,6 +1472,37 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     t.why = why
     session.stop()
     finish(t, why)
+  }
+
+  // ── what was overheard, sent after all ──
+
+  /** To a live conversation: the model is not asked again; the agent's answer is said. */
+  const deliver = async (t: Talk, text: string) => {
+    if (t.tasks) {
+      chat.record({ user: text }, t.sessionId)
+      if (!(await t.tasks.sent(text))) void say(words.failed)
+      return
+    }
+    const { isRunning, messages } = chat.getSnapshot()
+    const reply = give(t, text)
+    if (reply !== undefined) return void say(reply)
+    // A task already under way is told of by whoever waits for it.
+    if (isRunning || !(await runOver(t, new AbortController().signal))) return
+    const last = lastAnswer(chat.getSnapshot().messages.slice(messages.length))
+    if (last && !last.stopped) void say(last.error ? words.failed : speakableText(last.content))
+  }
+
+  const sendOverheard = (id: string): boolean => {
+    const t = talk
+    if (!t || overheard?.id !== id || session.getSnapshot().closing) return false
+    const { text } = overheard
+    overheard = undefined
+    publish()
+    if (chained) {
+      t.pressed = text
+      transport.respond({ text, source: 'owner' })
+    } else void deliver(t, text)
+    return true
   }
 
   // ── the transport ──
@@ -1289,16 +1554,24 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       setTimer: options.setTimer,
       ...live,
       createAudio: () => meteredAudio(createAudio ? createAudio() : createGeminiLiveAudio(live)),
-      instructions: [
-        options.liveInstructions ?? (of ? undefined : LIVE_INSTRUCTIONS),
-        of?.prompt,
-        instructions,
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-      functions: of ? geminiFunctionsOf(of.tools) : LIVE_FUNCTIONS,
+      // Read at every connection: the name of the moment.
+      get instructions() {
+        const own =
+          options.liveInstructions ??
+          (of ? undefined : liveInstructions(assistantName, participant))
+        return [own, of?.prompt(), instructions].filter(Boolean).join('\n\n')
+      },
+      functions: of
+        ? geminiFunctionsOf(of.tools)
+        : participant
+          ? PARTICIPANT_FUNCTIONS
+          : LIVE_FUNCTIONS,
     })
   }
+  const silentAnswers =
+    options.transport.kind !== 'gemini-live' ||
+    !options.transport.thinkingLevel ||
+    options.transport.thinkingLevel === 'minimal'
 
   /** The live transport is told its functions when it is made: made anew when these change. */
   const liveTransport = (): VoiceTransport => {
@@ -1319,8 +1592,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     }
   }
 
+  const transport = chained ? transportOf() : liveTransport()
   const session = createVoiceSession({
-    transport: chained ? transportOf() : liveTransport(),
+    transport,
     approvals: options.approvals,
     silenceTimeoutMs: options.silenceTimeoutMs,
     maxDurationMs: options.maxDurationMs,
@@ -1348,7 +1622,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       chat,
       host,
       options: options.tasks ?? {},
-      agentName,
+      participant,
+      assistantName: () => assistantName,
       words,
       now,
       answerOf,
@@ -1427,9 +1702,15 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         turnLength: 0,
         cuts: new Map(),
         unsent: [],
+        unsentAt: now(),
         spoke: false,
+        quiet: false,
         calls: new Map(),
         ...(several ? { tasks: several } : {}),
+        hearings: 0,
+        stops: 0,
+        judged: Promise.resolve(),
+        unjudged: [],
       }
       talk = t
       several?.begin(s.messages)
@@ -1452,6 +1733,12 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     stopTask: (id) => !disposed && !!tasks?.stop(id),
     interrupt: () => session.interrupt(),
     setAutopilot,
+    sendOverheard,
+    setAssistantName(name) {
+      if (disposed) return
+      assistantName = cleanAssistantName(name)
+      publish()
+    },
     dispose() {
       if (disposed) return
       disposing = true

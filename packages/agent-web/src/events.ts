@@ -29,7 +29,7 @@ export type Phase = 'plan' | 'execute' | 'replan' | 'synthesize'
  * the google provider (`config.search`): the grounding call is a model call, and these are the
  * tokens its API reported.
  */
-/** `'app'`: a completion an MCP App asked for (`Agent.sampleForApp`), outside any run. */
+/** `'app'`: a call outside any run - an MCP App's completion (`sampleForApp`), `decide`. */
 export type UsagePhase = Phase | 'compact' | 'subagent' | 'decision' | 'media' | 'search' | 'app'
 
 /**

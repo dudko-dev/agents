@@ -809,6 +809,65 @@ test(
   },
 )
 
+test('partial words are handed on while an utterance is open and the transport is', async () => {
+  const mic = fakeInput('owner')
+  const clock = fakeClock()
+  const order: string[] = []
+  const shown: string[] = []
+  let words!: (text: string) => void
+  const transport = createChainedTransport({
+    inputs: {
+      ...mic.input,
+      partials: (onWords) => {
+        order.push('partials')
+        words = onWords
+      },
+      detector: {
+        start: (frame, error) => {
+          order.push('detector')
+          return mic.input.detector.start(frame, error)
+        },
+        stop: () => {},
+      },
+    },
+    transcribe: async () => '',
+    async *respond() {},
+    createAudio: () => fakeAudio().element,
+    synthesize: async () => new Blob([]),
+    now: clock.now,
+  })
+  const handlers = new Proxy(
+    {
+      onPartialTranscript: (id: string, text: string) => void shown.push(`${id} ${text}`),
+    } as Record<string, unknown>,
+    { get: (own, name: string) => own[name] ?? (() => {}) },
+  )
+  const feed = async (speech: boolean, ms: number) => {
+    for (const f of frames(speech, ms)) {
+      await clock.advance(f.ms)
+      mic.frame(f)
+    }
+    await settled()
+  }
+  await transport.open(handlers as never, { echoGuardMs: 0 })
+  assert.deepEqual(order, ['partials', 'detector'])
+  words('before')
+  await feed(true, 400)
+  words('what is')
+  words('what is new')
+  await feed(false, 800)
+  words('between')
+  await feed(true, 400)
+  words('and then')
+  transport.close()
+  words('after the end')
+  assert.deepEqual(shown, [
+    'utterance-1 what is',
+    'utterance-1 what is new',
+    'utterance-2 and then',
+  ])
+})
+
 test('the text of the answer is shown as it is written', async () => {
   const partials: string[] = []
   const t = setup({}, { onPartial: (p) => partials.push(`${p.from}: ${p.text}`) })

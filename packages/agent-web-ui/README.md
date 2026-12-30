@@ -497,7 +497,7 @@ rest is still being written.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `inputs` | - | one `{ detector, record?, source? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
+| `inputs` | - | one `{ detector, record?, source?, partials? }` or several. `source` is `'owner'` or `'other'`: another participant of a call. Only an `'owner'` input stops the agent or approves. With several inputs each must have one (it throws otherwise); a single one is `'owner'` |
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
@@ -512,6 +512,11 @@ thrown away; two run side by side for a moment - so give it clones of one stream
 the stream itself in your detector's `stop`. A detector that opens a stream of its own beside the
 default `record` means two `getUserMedia` calls; with one shared stream there is one. Ask for `echoCancellation` on it: without that the
 agent hears itself and stops.
+
+`partials(onWords)` is for a recognizer of yours that gives words while they are spoken. It is
+called once as the session starts; what you pass to `onWords` while somebody speaks reaches
+`onPartial` (the voice chat's `heard`) and nothing else - `transcribe` gives the words that count.
+End the recognizer in the detector's `stop`.
 
 What to know about it:
 
@@ -736,30 +741,47 @@ button.onclick = () => voice.start() // from the tap
 The snapshot: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0 to 1, for a
 wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `waiting` with
 `waitMs`, or `asking`; `taskId` when a background task asks), `tasks` (the background tasks),
-`closed` (why: a session's reason, `left` or `replaced`). The methods: `start`, `stop`,
-`interrupt`, `setAutopilot`, `stopTask`, `dispose`.
+`closed` (why: a session's reason, `left` or `replaced`), `overheard` (`id`, `text`: the last words
+not taken as said to the assistant) and `assistantName`. The methods: `start`, `stop`, `interrupt`,
+`setAutopilot`, `stopTask(id)`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
 
 | Option | Default | What |
 | --- | --- | --- |
 | `chat`, `transport` | - | the controller, and `chain` or `gemini-live` with the transport's options |
 | `autopilot` | `true` | see below |
+| `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
+| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`). Show it: people have to know it. A rare, clear one is recognized best |
 | `announceMs` | 4000 | the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
 | `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
-| `agentName` | - | what people call the agent, also in the snapshot: show it. A rare, clear name is recognized best |
 | `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
+
+- **It acts when it is spoken to:** by name, directly, or as the talk with it goes on. One person
+  alone at the app needs no name. People talking to each other, a TV, a recording or text read
+  aloud start nothing, and when it is unclear, nothing starts. Such words are not added to the chat
+  or to memory: `overheard` shows the last one until the next words or the end, and
+  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
+  speech still pauses an announced action, and being spoken to approves nothing.
+  - Chain, without background tasks: before each utterance one short question goes to a small model (`controller.decide`,
+    counted in the chat's usage), except while the assistant waits for an answer. No clear yes
+    within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
+    overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
+    `listenFor: 'everything'` there.
+  - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
+    `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
+    Words the model did nothing with are not kept.
 
 Without background tasks (`tasks: false`, or an agent on a server):
 
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
   stops the voice, never the run.
-- **Gemini Live:** the live model only talks; the agent does the work. The model has four
-  functions: `request` (sends the person's own words, each once), `status`, `stop` (only when the
-  person has spoken since) and `autopilot_off`. A result says what was done or that it still runs,
+- **Gemini Live:** the live model only talks; the agent does the work. Its functions:
+  `request` (sends the person's own words, each once), `status`, `stop` (only when the
+  person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
   and the model is told to add nothing. What the model answers by itself is added to the chat, and
   to memory marked as said with no tool.
 
@@ -813,12 +835,11 @@ voice.getSnapshot().tasks
 `stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
 `chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
 
-- **The agent is a participant**, not an executor of all it hears. It acts and answers when it is
-  spoken to: by `agentName`, by a request plainly for it, or in an exchange that goes on. The model
-  judges that. Words it says were not for it (its function `not_for_me`), or answers with nothing,
-  get no answer, are not
-  written into the chat and reach no task. "Stop" needs no name, and any speech, for the agent or
-  not, stops an announced change.
+- **Whether it is spoken to** the model that talks judges in the same answer (the chain asks no
+  second question). Words it says were not for it (its function `not_for_me`), or answers with
+  nothing, get no answer and reach no task. `sendOverheard` gives them to the chain's model as said
+  to it; with Gemini Live they become a task of their own, or the answer to a question read out.
+- **"Stop"** stops the one thing that goes at once. Of several the model asks or picks which.
 - **What a task is asked** are the person's own words. The model that talks picks which part of
   them is for which task; a text the person did not say is replaced by the utterance it resembles,
   or the newest, and nothing new said starts nothing. A task given a part also gets the whole

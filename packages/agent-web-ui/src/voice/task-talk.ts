@@ -17,7 +17,7 @@ const WORDLESS = /^(Executed \d+ tool call\(s\)\.|Step produced no output\.)/
 
 export interface TaskTalk {
   /** What to say to `text`; '' when the model said nothing. */
-  reply: (text: string, signal: AbortSignal) => Promise<string>
+  reply: (text: string, signal: AbortSignal, pressed: boolean) => Promise<string>
 }
 
 export const createTaskTalk = (deps: {
@@ -28,7 +28,7 @@ export const createTaskTalk = (deps: {
   call: (name: string, args: unknown, signal: AbortSignal) => Promise<unknown>
 }): TaskTalk => {
   const { host, tasks } = deps
-  let made: { of: unknown; agent: Promise<Agent> } | undefined
+  let made: { of: unknown; prompt: string; agent: Promise<Agent> } | undefined
 
   const agentOf = (): Promise<Agent> => {
     const current = host.current()
@@ -36,7 +36,8 @@ export const createTaskTalk = (deps: {
     const { core, config } = current
     // Another model was picked for the chat: this one follows.
     const of = deps.fast ?? config
-    if (made?.of === of) return made.agent
+    const prompt = tasks.prompt()
+    if (made?.of === of && made.prompt === prompt) return made.agent
     const { model, credentials, thinking } = { ...config, ...deps.fast }
     const { toolMode } = of
     const agent = core.createAgent({
@@ -46,7 +47,7 @@ export const createTaskTalk = (deps: {
       ...(thinking === undefined ? {} : { thinking }),
       planning: false,
       synthesize: false,
-      systemPrompt: tasks.prompt,
+      systemPrompt: prompt,
       memory: {
         load: async () =>
           deps
@@ -79,7 +80,7 @@ export const createTaskTalk = (deps: {
         ]),
       ),
     })
-    made = { of, agent }
+    made = { of, prompt, agent }
     // A failed build is tried again.
     agent.catch(() => {
       if (made?.agent === agent) made = undefined
@@ -88,11 +89,14 @@ export const createTaskTalk = (deps: {
   }
 
   return {
-    async reply(text, signal) {
+    async reply(text, signal, pressed) {
       const agent = await agentOf()
-      const { final, trace } = await agent.run(`${text}\n\n[The app: ${tasks.addressing()}]`, {
-        signal,
-      })
+      const { final, trace } = await agent.run(
+        `${text}\n\n[The app: ${pressed ? 'The person pressed a button to send you these words: they are for you.' : tasks.addressing()}]`,
+        {
+          signal,
+        },
+      )
       // The core has a sentence of its own for a run without words ("the changes have been applied").
       return trace.some(({ summary }) => summary.trim() && !WORDLESS.test(summary)) ? final : ''
     },

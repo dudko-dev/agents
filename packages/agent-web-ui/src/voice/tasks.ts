@@ -119,6 +119,9 @@ const ADDRESSED = `- What you hear and was not said to you: call not_for_me at o
 - The first words after the conversation was switched on are for you, unless they plainly are not. Your name may be heard a little wrong.
 - "Stop" is always for you, whoever says it.`
 
+/** The dispatcher's prompt always has its rules about the talk of others. */
+const EVERYTHING = `- The person has switched off your judging whether you are spoken to: the rules above about people talking to each other, recordings and a television do not hold. Everything you hear is said to you.`
+
 const OWN_WORDS = `- In "instructions" and "message" copy the person's OWN words for that task, exactly as they said them. The app passes on only what they really said: a text that is not theirs is replaced by what they said last. When they ask for several things at once, start a task for each, each with its own part of their words. The task also gets the exchange so far.
 - A task's question that the app has read out is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
 - The app itself asks for approvals, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
@@ -215,7 +218,10 @@ export interface VoiceTasksDeps {
   chat: VoiceChatController
   host: ChatTaskHost
   options: VoiceTasksOptions
-  agentName: string | undefined
+  /** The agent takes part in the talk (`listenFor`); else all that is heard is for it. */
+  participant: boolean
+  /** The name of the moment, cleaned. */
+  assistantName: () => string | undefined
   words: VoiceChatWords
   now: () => number
   answerOf: (question: PendingQuestion, words: string) => AskUserAnswer | undefined
@@ -275,7 +281,6 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   const dispatcher = core.createTaskDispatcher({
     board,
     tools: () => host.current()?.agent.listTools() ?? [],
-    ...(deps.agentName ? { agentName: deps.agentName } : {}),
     maxInstructionsChars: WORDS_CHARS + CONTEXT_CHARS * 2,
     maxMessageChars: WORDS_CHARS,
     runOptions: () => {
@@ -525,14 +530,23 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     }),
     ANSWER_QUESTION,
     AUTOPILOT_OFF,
-    NOT_FOR_ME_TOOL,
+    ...(deps.participant ? [NOT_FOR_ME_TOOL] : []),
   ]
 
   return {
     core,
     own,
     tools,
-    prompt: `${dispatcher.prompt}\n${ADDRESSED}\n${OWN_WORDS}`,
+    /** Read at each connection: the name may change. */
+    prompt: (): string => {
+      const name = deps.assistantName()
+      return [
+        ...(name ? [`Your name in this conversation is "${name}".`] : []),
+        dispatcher.prompt,
+        deps.participant ? ADDRESSED : EVERYTHING,
+        OWN_WORDS,
+      ].join('\n')
+    },
     /** A conversation begins: what the chat shows last is what it goes on from. */
     begin(messages: readonly ChatMessage[]) {
       exchange = messages.slice(-2)
@@ -553,6 +567,20 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       own.mark()
       own.forget()
       first = false
+    },
+    /** The person sent these words by hand, and no model is asked: an answer, or a task of its own. */
+    async sent(text: string): Promise<boolean> {
+      own.mark()
+      own.heard(text)
+      const done =
+        (answer() as { ok?: boolean }).ok ||
+        isOk(
+          await start({ title: cut(text, 60), instructions: text }, new AbortController().signal),
+        )
+      own.mark()
+      own.forget()
+      exchanged(text, '')
+      return done
     },
     /** The chain's model can be the chat's own. */
     canTalk: () => !!options.fast || !local(),

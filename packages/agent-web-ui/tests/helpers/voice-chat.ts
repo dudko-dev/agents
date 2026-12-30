@@ -65,12 +65,21 @@ export const tools = () => {
 
 export const ANSWER = 'It is done. Anything else?'
 
+/** The words a question whether they were for the assistant is about. */
+export const judgedWords = (context: string): string =>
+  JSON.parse(/The new words \(JSON\): (.*)$/m.exec(context)![1]) as string
+
 /**
  * The goal says what the step does: "write" calls `fs_write`, "mail" `mail__send`, "choose" asks
- * the person; anything else only answers.
+ * the person; anything else only answers. `judge` answers whether words were for the assistant.
  */
-export const scripted = (answer: (goal: string) => string = () => ANSWER) =>
+export const scripted = (
+  answer: (goal: string) => string = () => ANSWER,
+  judge: (words: string) => string = () => 'addressed',
+) =>
   scriptedModel((info): Reply => {
+    if (info.system.startsWith('You answer one closed question'))
+      return { text: judge(judgedWords(info.user)) }
     const goal = /GOAL:\s*([^\n]*)/i.exec(info.user)?.[1] ?? info.user
     switch (stageOf(info)) {
       case 'planner':
@@ -109,9 +118,10 @@ export const chatOf = async (
   over: Partial<BrowserAgentConfig> = {},
   answer?: (g: string) => string,
   options?: AgentControllerOptions,
+  judge?: (words: string) => string,
 ) => {
   const kit = tools()
-  const { model, calls } = scripted(answer)
+  const { model, calls } = scripted(answer, judge)
   const memory = new MemoryStore()
   const sessionId = `voice-${process.pid}-${(uid += 1)}`
   const chat = createAgentController(
@@ -130,8 +140,17 @@ export const fakeMic = () => {
   let onFrame: ((f: VoiceFrame) => void) | undefined
   let onError: ((err: unknown) => void) | undefined
   const running = new Set<{ words: string[] }>()
-  const state = { starts: 0, stops: 0, refuse: undefined as unknown }
+  const state = {
+    starts: 0,
+    stops: 0,
+    refuse: undefined as unknown,
+    /** What the transport gave for words while they are spoken. */
+    partial: (_: string) => {},
+  }
   const input: VoiceInput = {
+    partials: (onWords) => {
+      state.partial = onWords
+    },
     detector: {
       start: (frame, error) => {
         if (state.refuse) throw state.refuse
@@ -331,6 +350,7 @@ export const fakeChat = (over: Partial<AgentControllerSnapshot> = {}) => {
     record: note('record'),
     showSpoken: note('showSpoken'),
     askAboutWrites: () => () => {},
+    decide: async () => 'addressed',
     agent: {} as VoiceChatController['agent'],
     disposed: false,
   }

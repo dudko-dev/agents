@@ -2,7 +2,11 @@
 // Gemini Live conversation over it with the background tasks on, as they are by default.
 import { defineTool, MemoryStore, type BrowserAgentConfig } from '@dudko.dev/agent-web'
 import { createAgentController } from '../../dist/controller.js'
-import { createVoiceChat, type VoiceChatOptions } from '../../dist/voice-session.js'
+import {
+  createVoiceChat,
+  type GeminiLiveTransportOptions,
+  type VoiceChatOptions,
+} from '../../dist/voice-session.js'
 import { fakeLive } from './gemini-live.ts'
 import { scriptedModel, stageOf, type CallInfo, type Reply } from './scripted-model.ts'
 import { fakeClock, settled } from './voice.ts'
@@ -120,6 +124,7 @@ export type TaskChat = Awaited<ReturnType<typeof taskChat>>
 export const liveTasks = async (
   c: TaskChat,
   over: Omit<Partial<VoiceChatOptions>, 'chat' | 'transport'> = {},
+  transport: Partial<GeminiLiveTransportOptions> = {},
 ) => {
   const clock = fakeClock()
   const live = fakeLive(clock)
@@ -138,6 +143,7 @@ export const liveTasks = async (
         synthesized.push(text)
         return new Blob([text.slice(0, 20)])
       },
+      ...transport,
     },
     now: clock.now,
     setTimer: clock.setTimer,
