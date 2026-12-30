@@ -14,6 +14,17 @@ export const resolveLimits = (
   }
 }
 
+/**
+ * A budget several runs share, asked by each of them wherever it checks its own limits. `run` tells
+ * the runs apart (an object per run); `extra` is what the run has spent inside the model call it is
+ * in, not charged to anybody yet.
+ */
+export interface ISharedRunBudget {
+  breach(run: object, extra?: IUsage): ILimitBreach | undefined
+  /** What `run` had in flight is charged now (its `usage` event follows), or the run is over. */
+  settle(run: object): void
+}
+
 const isCap = (cap: number | undefined): cap is number =>
   typeof cap === 'number' && Number.isFinite(cap) && cap > 0
 

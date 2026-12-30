@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { actionRecordOf, cleanActionText } from './action-record.ts'
 import {
   createRunControl,
+  portOf,
   type RunControl,
   type RunControlSendOptions,
   type SubagentInfo,
 } from './control.ts'
+import { checkLimits, type ISharedRunBudget } from './limits.ts'
 import {
   createTaskTracker,
   renderTaskSummary,
@@ -17,7 +19,15 @@ import {
   type TaskToolName,
   type TaskTracker,
 } from './task-progress.ts'
-import type { AgentEvent, BudgetKind, IAgentRunOptions, IAgentRunResult, IUsage } from './types.ts'
+import type {
+  AgentEvent,
+  BudgetKind,
+  IAgentRunOptions,
+  IAgentRunResult,
+  ILimitBreach,
+  ITokenLimits,
+  IUsage,
+} from './types.ts'
 import { addUsage, emptyUsage } from './utils.ts'
 
 /**
@@ -29,8 +39,7 @@ import { addUsage, emptyUsage } from './utils.ts'
  * until a host makes one with `createTaskBoard`, and an agent without one is what it always was.
  *
  * The browser sibling is `packages/agent-web/src/agent/tasks.ts` (and the Dart port's): the same
- * names, states and limits - change them together. Not here yet: `limits`, the budget all tasks of a
- * board share, which the runner has to ask; a board given one is refused, never left without it.
+ * names, states and limits - change them together.
  */
 
 /** What a board needs of an agent (`createAgent`'s answer is one). */
@@ -38,6 +47,12 @@ export interface TaskAgent {
   run(options: IAgentRunOptions): Promise<IAgentRunResult>
   listTools(): readonly TaskToolName[]
 }
+
+/** The token caps of `ITokenLimits` a board's tasks can share. */
+export type TaskBoardLimits = Pick<
+  ITokenLimits,
+  'maxInputTokens' | 'maxOutputTokens' | 'maxReasoningTokens' | 'maxTotalTokens'
+>
 
 export interface TaskBoardOptions {
   /**
@@ -49,6 +64,13 @@ export interface TaskBoardOptions {
   maxConcurrent?: number
   /** Tasks waiting at once (default 20): `start` throws beyond it. */
   maxQueued?: number
+  /**
+   * One budget for all tasks of the board together, on top of each run's own `limits`. Reached, it
+   * ends each task as a run's own limit does - `budget.exceeded` (with `scope: 'tasks'`), then the
+   * answer from what was done - and a task still waiting fails without being started. None by
+   * default.
+   */
+  limits?: TaskBoardLimits
   /** Finished tasks kept, with their results, to be reported later (default 20, the newest). */
   keepFinished?: number
 }
@@ -80,7 +102,7 @@ export interface TaskInfo {
   /** What it waits for a person with, oldest first. */
   pending: TaskPending[]
   /** The limit that ended it early (`limits`, `maxToolCalls`). */
-  budgetExceeded?: { kind: BudgetKind; tokens: number; cap: number }
+  budgetExceeded?: { kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' }
   /**
    * Messages `send` accepted that the run never read: it was already writing its answer, or ended
    * first. Set on a finished task only; the texts are in `outcome(id).undelivered`.
@@ -157,7 +179,7 @@ export interface TaskBoard {
   subscribe(listener: (task: TaskInfo) => void): () => void
   /** Tokens the board's tasks have spent since it was made or `resetUsage()` was called. */
   readonly usage: IUsage
-  /** Zero that counter. */
+  /** Start the shared budget anew: what is spent already no longer counts against `limits`. */
   resetUsage(): void
 }
 
@@ -165,6 +187,12 @@ const TITLE_CHARS = 120
 export const DEFAULT_MAX_CONCURRENT_TASKS = 3
 export const DEFAULT_MAX_QUEUED_TASKS = 20
 export const DEFAULT_KEEP_FINISHED_TASKS = 20
+const LIMIT_NAMES = [
+  'maxInputTokens',
+  'maxOutputTokens',
+  'maxReasoningTokens',
+  'maxTotalTokens',
+] as const
 
 const whole = (
   value: number | undefined,
@@ -191,6 +219,8 @@ interface Task {
   finishedAt?: number
   finished?: 'done' | 'failed' | 'stopped'
   usage: IUsage
+  /** Spent inside model calls still going, by run (the task's and its helpers'). */
+  inFlight: Map<object, IUsage>
   tracker: TaskTracker
   budgetExceeded?: TaskInfo['budgetExceeded']
   outcome: TaskOutcome
@@ -208,10 +238,9 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   )
   const maxQueued = whole(options.maxQueued, DEFAULT_MAX_QUEUED_TASKS, 0, 'maxQueued')
   const keepFinished = whole(options.keepFinished, DEFAULT_KEEP_FINISHED_TASKS, 0, 'keepFinished')
-  if ((options as { limits?: unknown }).limits !== undefined) {
-    throw new Error(
-      'createTaskBoard: a shared budget (limits) is not supported in this package yet; set `limits` on the agent, which caps each run',
-    )
+  const limits = options.limits ? { ...options.limits } : undefined
+  for (const name of LIMIT_NAMES) {
+    if (limits?.[name] !== undefined) whole(limits[name], 0, 1, `limits.${name}`)
   }
 
   const tasks = new Map<string, Task>()
@@ -221,6 +250,24 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   const listeners = new Set<(task: TaskInfo) => void>()
   let active = 0
   let spent = emptyUsage()
+
+  const breachNow = (): ILimitBreach | undefined => {
+    if (!limits) return undefined
+    let total = spent
+    for (const t of tasks.values()) for (const u of t.inFlight.values()) total = addUsage(total, u)
+    const breach = checkLimits(total, limits)
+    return breach ? { ...breach, scope: 'tasks' } : undefined
+  }
+  const budgetOf = (task: Task): ISharedRunBudget => ({
+    breach: (run, extra) => {
+      if (extra) task.inFlight.set(run, extra)
+      else task.inFlight.delete(run)
+      return breachNow()
+    },
+    settle: (run) => {
+      task.inFlight.delete(run)
+    },
+  })
 
   const infoOf = (t: Task): TaskInfo => {
     const pending = t.tracker.pending()
@@ -285,9 +332,16 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       spent = addUsage(spent, event.usage)
       news = true
     }
-    // A subagent's own limit is not the task's end.
-    if (event.type === 'budget.exceeded') {
-      t.budgetExceeded ??= { kind: event.kind, tokens: event.tokens, cap: event.cap }
+    // The shared budget may end a node or a helper, not the run itself: it is the task's end too.
+    let inner = event
+    while (inner.type === 'subagent.event') inner = inner.event
+    if (inner.type === 'budget.exceeded' && (inner === event || inner.scope === 'tasks')) {
+      t.budgetExceeded ??= {
+        kind: inner.kind,
+        tokens: inner.tokens,
+        cap: inner.cap,
+        ...(inner.scope ? { scope: inner.scope } : {}),
+      }
       news = true
     }
     if (news) changed(t)
@@ -336,6 +390,12 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
   const pump = (): void => {
     while (active < maxConcurrent && queue.length) {
       const t = queue.shift() as Task
+      const breach = breachNow()
+      if (breach) {
+        t.budgetExceeded = breach
+        finish(t, 'failed', { error: `the tasks' shared budget is used up (${breach.kind})` })
+        continue
+      }
       active += 1
       t.startedAt = Date.now()
       changed(t)
@@ -387,11 +447,14 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
         abort: new AbortController(),
         createdAt: Date.now(),
         usage: emptyUsage(),
+        inFlight: new Map(),
         tracker: createTaskTracker(new Map()),
         outcome: {},
         settled,
         settle,
       }
+      const port = portOf(t.control)
+      if (port && limits) port.budget = budgetOf(t)
       tasks.set(t.id, t)
       queue.push(t)
       const signal = runOptions.signal

@@ -169,6 +169,8 @@ export interface ILimitBreach {
   kind: TokenLimitKind
   tokens: number
   cap: number
+  // Set when it is the budget the tasks of a board share (`createTaskBoard`), not the run's own.
+  scope?: 'tasks'
 }
 
 // Context compaction. Everything has a default; pass `{ auto: false }` to
@@ -1074,7 +1076,8 @@ type AgentEventBody =
     }
   // A run-level cap was crossed; the run stops executing steps and
   // synthesizes. For kind 'tool-calls', `tokens` is the tool-call count.
-  | { type: 'budget.exceeded'; kind: BudgetKind; tokens: number; cap: number }
+  // `scope: 'tasks'`: the budget the tasks of a board share (`createTaskBoard`), not the run's own.
+  | { type: 'budget.exceeded'; kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' }
   | {
       type: 'context.compacted'
       // tool-results = stale results inside a step's tool loop.

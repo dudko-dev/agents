@@ -3,6 +3,7 @@ import type { LanguageModel, ToolSet } from 'ai'
 import type { IApprovalController } from './approval.ts'
 import type { IAskUserChannel } from './ask-user.ts'
 import type { QueuedMessage, RunControlPort } from './control.ts'
+import type { ISharedRunBudget } from './limits.ts'
 import type { ISpawnReservation } from './subagent-dynamic-shared.ts'
 import type { McpSkillConsent, McpSkillRunConsent } from './mcp-skills.ts'
 import type { IMedia } from './media.ts'
@@ -56,6 +57,8 @@ export interface ISpawnScope {
 export interface IRunState {
   // Live usage accumulator of the run (the object the result returns).
   usage: IUsage
+  // The budget this run shares with others (a task board's): a helper's is its caller's.
+  sharedBudget?: ISharedRunBudget
   // The run's own thinking (IAgentRunOptions.thinking), when it set one: the helpers it starts
   // think as it does.
   thinking?: ThinkingSetting

@@ -168,11 +168,8 @@ test('tasks: a goal, a title and sane options are asked for', () => {
   assert.throws(() => board.start('c', { title: 'c' }), /maxQueued/)
   for (const bad of [{ maxConcurrent: 0 }, { maxQueued: -1 }, { keepFinished: 1.5 }])
     assert.throws(() => createTaskBoard({ agent, ...bad }), /whole number/)
-  // A shared budget nobody would check is refused, not ignored.
-  assert.throws(
-    () => createTaskBoard({ agent, limits: { maxTotalTokens: 5 } } as never),
-    /not supported/,
-  )
+  for (const name of ['maxInputTokens', 'maxOutputTokens', 'maxReasoningTokens', 'maxTotalTokens'])
+    assert.throws(() => createTaskBoard({ agent, limits: { [name]: NaN } }), /whole number/)
 })
 
 test('tasks: three at once by default, the others in order; one stopped while it waits never runs', async () => {
@@ -256,6 +253,15 @@ test('tasks: one stopped while its agent is being built runs nothing', async () 
   built.resolve()
   assert.equal((await board.wait(id))?.state, 'stopped')
   assert.equal(runs.length, 0)
+})
+
+test("tasks: a subagent's own limit is not the task's end, the shared budget is", async () => {
+  const { run, info } = await start()
+  const own = { type: 'budget.exceeded', kind: 'total', tokens: 5, cap: 5 }
+  run.emit(within('s1', own))
+  assert.equal(info().budgetExceeded, undefined)
+  run.emit(within('s1', within('s2', { ...own, scope: 'tasks' })))
+  assert.deepEqual(info().budgetExceeded, { kind: 'total', tokens: 5, cap: 5, scope: 'tasks' })
 })
 
 test("tasks: a subagent's own limit is not the task's end, the run's is", async () => {
@@ -1102,6 +1108,166 @@ test("board: a run's own limit ends it early, and that is said", async () => {
     assert.equal(done?.budgetExceeded?.kind, 'total')
     assert.match(done?.summary ?? '', /budget was used up/)
   })
+})
+
+// Every scripted call costs 15 tokens.
+test('board: tasks share one budget, and the run ends as with a limit of its own', async () => {
+  await withAgent(working(4), {}, async (agent) => {
+    const board = createTaskBoard({ agent, limits: { maxTotalTokens: 120 }, maxConcurrent: 2 })
+    const events: AgentEvent[] = []
+    const onEvent = (e: AgentEvent) => void events.push(e)
+    const ids = ['a', 'b', 'c'].map((t) => board.start(t, { title: t, onEvent }).id)
+    const [a, b, c] = await Promise.all(ids.map((id) => board.wait(id)))
+    for (const t of [a, b]) {
+      assert.equal(t?.state, 'done')
+      assert.equal(t?.budgetExceeded?.scope, 'tasks')
+      assert.equal(t?.budgetExceeded?.cap, 120)
+      assert.match(t?.summary ?? '', /budget was used up/)
+      assert.equal(board.outcome(t?.id as string)?.result?.text, 'The answer.')
+      assert.ok((t?.usage.totalTokens ?? 0) < 120, 'neither reached it alone')
+    }
+    const said = events.filter((e) => e.type === 'budget.exceeded')
+    assert.equal(said.length, 2)
+    assert.ok(said.every((e) => e.type === 'budget.exceeded' && e.scope === 'tasks'))
+    // The third never started.
+    assert.equal(c?.state, 'failed')
+    assert.equal(c?.usage.totalTokens, 0)
+    assert.equal(c?.budgetExceeded?.scope, 'tasks')
+    assert.match(board.outcome(ids[2])?.error ?? '', /shared budget/)
+    // Started anew, there is room again.
+    board.resetUsage()
+    assert.equal(board.usage.totalTokens, 0)
+    const again = board.start('d', { title: 'd' })
+    assert.notEqual(again.state, 'failed')
+    board.stop(again.id)
+    await board.wait(again.id)
+  })
+})
+
+// One step of many rounds, held inside the tool of its third: 30 tokens are in flight then.
+const heldStep = () => {
+  const held = deferred()
+  const inRound = deferred()
+  let looks = 0
+  const route = (info: CallInfo): IScriptedReply =>
+    info.stage === 'executor' && info.user.includes('[[A]]')
+      ? info.toolResults < 3
+        ? { toolCalls: [{ name: 'look', args: {} }] }
+        : { text: 'Done.' }
+      : working(2)(info)
+  const tools = {
+    look: look(async () => {
+      looks += 1
+      if (looks === 3) {
+        inRound.resolve()
+        await held.promise
+      }
+      return 'ok'
+    }),
+  }
+  return { held, inRound, route, tools }
+}
+
+test("board: what another task has in flight counts, before its step's usage is charged", async () => {
+  const { held, inRound, route, tools } = heldStep()
+  await withAgent(route, { tools }, async (agent) => {
+    const board = createTaskBoard({ agent, limits: { maxTotalTokens: 75 } })
+    const a = board.start('[[A]] go', { title: 'a', planning: false }).id
+    await inRound.promise
+    assert.equal(board.get(a)?.usage.totalTokens, 0, 'nothing is charged yet')
+    // B is stopped by the board well before 75 of its own.
+    const ended = await board.wait(board.start('b', { title: 'b' }).id)
+    assert.equal(ended?.budgetExceeded?.scope, 'tasks')
+    assert.ok((ended?.usage.totalTokens ?? 0) < 75)
+    held.resolve()
+    await board.wait(a)
+  })
+})
+
+test('board: what a step had in flight is not counted twice once it is charged', async () => {
+  await withAgent(working(1), {}, async (agent) => {
+    const board = createTaskBoard({ agent, limits: { maxTotalTokens: 52 } })
+    let second: TaskInfo | undefined
+    const { id } = board.start('a', {
+      title: 'a',
+      onEvent: (e) => {
+        // 45 of 52 are spent: the planner's call and the step's two.
+        if (e.type === 'usage' && e.phase === 'execute') second = board.start('b', { title: 'b' })
+      },
+    })
+    await board.wait(id)
+    assert.equal(second?.state, 'running')
+    await board.wait(second?.id as string)
+  })
+})
+
+test('board: a stopped task has nothing in flight any more', async () => {
+  const { held, inRound, route, tools } = heldStep()
+  await withAgent(route, { tools }, async (agent) => {
+    const board = createTaskBoard({ agent, limits: { maxTotalTokens: 31 } })
+    const a = board.start('[[A]] go', { title: 'a', planning: false }).id
+    await inRound.promise
+    board.stop(a)
+    held.resolve()
+    assert.equal((await board.wait(a))?.state, 'stopped')
+    // 30 were in flight; one more token of anybody's would be refused with them still counted.
+    const b = board.start('b', { title: 'b' })
+    const done = await board.wait(b.id)
+    assert.equal(done?.budgetExceeded?.tokens, 45, 'b alone reached it')
+  })
+})
+
+test('board: without shared limits nothing is said of a budget', async () => {
+  await withAgent(working(2), {}, async (agent) => {
+    const board = createTaskBoard({ agent, limits: undefined })
+    const { id } = board.start('a', { title: 'a' })
+    assert.equal((await board.wait(id))?.budgetExceeded, undefined)
+  })
+})
+
+test('board: the shared budget is asked by a helper and by the nodes of a graph', async () => {
+  const deep = (info: CallInfo): IScriptedReply =>
+    info.toolResults < 6 ? { toolCalls: [{ name: 'look', args: {} }] } : { text: 'Done.' }
+  const inner = (events: AgentEvent[]) =>
+    events.filter(
+      (e) =>
+        e.type === 'subagent.event' &&
+        e.event.type === 'budget.exceeded' &&
+        e.event.scope === 'tasks',
+    )
+  // A helper the model starts.
+  await withAgent(
+    (info) => {
+      if (info.stage !== 'executor') return working(1)(info)
+      if (!info.tools.includes('spawn_subagent')) return deep(info)
+      return info.toolResults
+        ? { text: 'Done.' }
+        : { toolCalls: [{ name: 'spawn_subagent', args: { task: 'go', tools: ['look'] } }] }
+    },
+    { subagents: { dynamic: true } },
+    async (agent) => {
+      const board = createTaskBoard({ agent, limits: { maxTotalTokens: 75 } })
+      const events: AgentEvent[] = []
+      const { id } = board.start('Go', { title: 'Go', onEvent: (e) => void events.push(e) })
+      assert.equal((await board.wait(id))?.budgetExceeded?.scope, 'tasks')
+      assert.equal(inner(events).length, 1)
+    },
+  )
+  // The nodes of a graph: the run itself does not end on a limit, the task says it.
+  await withAgent(
+    (info) => {
+      if (isPlanner(info)) return { text: JSON.stringify(GRAPH) }
+      return nodeOf(info) ? deep(info) : { text: 'The answer.' }
+    },
+    { mode: 'orchestrator' },
+    async (agent) => {
+      const board = createTaskBoard({ agent, limits: { maxTotalTokens: 60 } })
+      const events: AgentEvent[] = []
+      const { id } = board.start('Go', { title: 'Go', onEvent: (e) => void events.push(e) })
+      assert.equal((await board.wait(id))?.budgetExceeded?.scope, 'tasks')
+      assert.ok(inner(events).length >= 1)
+    },
+  )
 })
 
 const GRAPH = {

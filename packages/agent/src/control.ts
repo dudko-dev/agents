@@ -1,3 +1,4 @@
+import type { ISharedRunBudget } from './limits.ts'
 import { copyPageContext, type PageContext } from './page-context-shared.ts'
 import type { AgentEvent } from './types.ts'
 
@@ -101,6 +102,8 @@ export interface RunControlPort {
   peek(): readonly QueuedMessage[]
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
+  /** The budget the run shares with others (a task board's), checked with its own limits. */
+  budget?: ISharedRunBudget
 }
 
 const ports = new WeakMap<RunControl, RunControlPort>()

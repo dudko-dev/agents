@@ -27,7 +27,7 @@ import {
   showWaitingPictures,
   viewsGeneratedPictures,
 } from './media-shared.ts'
-import { hasTokenLimits, limitsStopCondition, resolveLimits } from './limits.ts'
+import { hasTokenLimits, limitsStopCondition, resolveLimits, sumStepUsage } from './limits.ts'
 import { effectiveToolStrategy } from './planner.ts'
 import { WEB_FETCH_TOOL } from './web-fetch.ts'
 import {
@@ -341,6 +341,16 @@ const runOnce = async (
         },
       ),
     )
+  }
+  const shared = run?.sharedBudget
+  if (run && shared) {
+    stopWhen.push(({ steps }) => {
+      if (shared.breach(run, sumStepUsage(steps))) {
+        stoppedBy = 'tokens'
+        return true
+      }
+      return false
+    })
   }
   const maxToolCalls = ctx.config.maxToolCalls
   if (run && typeof maxToolCalls === 'number' && maxToolCalls > 0) {

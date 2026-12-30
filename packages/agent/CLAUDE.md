@@ -217,7 +217,8 @@
     own: a stop THROWS (`outcome.actionRecord` instead of `result.trace`), a run may park, a graph's
     node starts as a `subagent.start` without `nodeId`, `listTools()` leaves the built-ins out
     (`BUILT_IN` in `task-progress.ts`: a new built-in tool goes there). `limits` (one budget for all
-    tasks) is refused until the runner asks a budget on `RunControlPort`, as the sibling's does.
+    tasks) is on the control's port (`RunControlPort.budget`), asked by `budgetBreach` in `runner.ts`
+    and the executor's `stopWhen` of the run, its helpers and nodes.
     `task-progress.ts` is a security boundary: what a dispatcher model reads of a task. A new event
     or field read there needs a `guard:` test and a mutation check.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks

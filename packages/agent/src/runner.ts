@@ -580,6 +580,9 @@ export const runAgentLoop = async (
               // A run that threw cannot return `undelivered`; detaching here makes control.send
               // refuse from now on and leaves the leftovers readable through control.pending().
               port?.detach()
+              // Nothing of a run that is over is in flight.
+              const ended = runContext.getStore()?.state
+              ended?.sharedBudget?.settle(ended)
               // Best-effort cleanup. If the run never wrote anything, rm with
               // force:true is a no-op; if it did, we drop the whole subtree. The
               // catch is intentional - we'd rather leak a temp dir than throw on
@@ -720,6 +723,10 @@ const runAgentLoopInner = async (
   }
   // The line a conversation keeps of the context the run was asked with.
   const pageNote = pageContextNote(state.pageContext)
+  const sharedBudget = (port ?? ctx.spawn?.control)?.budget
+  if (sharedBudget) {
+    state.sharedBudget = sharedBudget
+  }
 
   // proxiedCtx must be in scope BEFORE callPersistence so the persistence
   // error log carries the runId tag (the proxy attaches it; ctx.emit alone
@@ -740,6 +747,10 @@ const runAgentLoopInner = async (
         personAnswers += 1
       }
       if (event.type === 'usage') {
+        // What the step had in flight is charged from here on, not counted twice.
+        if (event.phase === 'execute') {
+          sharedBudget?.settle(state)
+        }
         accumulateUsage(totalUsage, event.usage)
         ctx.onUsage?.(event.usage)
         // What the replayed calls cost when they ran: in the run's total once, at the moment the
@@ -1010,7 +1021,8 @@ const runAgentLoopInner = async (
   // Run-level budgets: token limits (legacy maxTotalTokens included) and the
   // tool-call cap. Reported once per run.
   let budgetReported = false
-  const budgetBreach = (): { kind: BudgetKind; tokens: number; cap: number } | undefined => {
+  const budgetBreach = ():
+    { kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' } | undefined => {
     const tokens = checkLimits(totalUsage, limits)
     if (tokens) {
       return tokens
@@ -1018,7 +1030,7 @@ const runAgentLoopInner = async (
     if (typeof maxToolCalls === 'number' && maxToolCalls > 0 && state.toolCalls >= maxToolCalls) {
       return { kind: 'tool-calls', tokens: state.toolCalls, cap: maxToolCalls }
     }
-    return undefined
+    return sharedBudget?.breach(state)
   }
   const reportBudget = (): boolean => {
     const breach = budgetBreach()

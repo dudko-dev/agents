@@ -1353,6 +1353,7 @@ and `answers`, which are the board's. With `config.memory` it runs in a session 
 | `agent` | required | the agent, or a function that answers with one, asked at every start (a host that rebuilds its agent keeps the board) |
 | `maxConcurrent` | 3 | tasks running at once; the others wait in order. A task that waits for a person keeps its place |
 | `maxQueued` | 20 | tasks waiting at once; `start` throws beyond it |
+| `limits` | none | one token budget for all tasks together (`maxInputTokens`, `maxOutputTokens`, `maxReasoningTokens`, `maxTotalTokens`), on top of each run's own |
 | `keepFinished` | 20 | finished tasks kept with their results, the newest |
 
 `list()` and `get(id)` answer with snapshots (`TaskInfo`): `id`, `title`, `state`, `createdAt` /
@@ -1362,13 +1363,18 @@ and `answers`, which are the board's. With `config.memory` it runs in a session 
 `subscribe(listener)` hears every change; `subagents(id)` / `stopSubagent(id, subagentId)` are the
 run's; `stopAll()` ends everything. `requests(id)` gives the pending consent requests and questions
 whole, for your screen; they are answered where they always are (`toolApproval.onRequest`,
-`askUser.onQuestion`). `board.usage` is what the tasks spent, `board.resetUsage()` zeroes it. Tasks
+`askUser.onQuestion`). Tasks
 live in the process's memory: a restart ends them.
 
-**A budget for all tasks together** (`limits` of the browser sibling's board) is not supported here
-yet: `createTaskBoard` refuses the option instead of ignoring it. The agent's own `limits` cap each
-task as they cap any run. In Orchestrator mode a limit stops the nodes, not the run itself: such a task
-may have failed steps and never has `budgetExceeded`; compare its `usage` with your limit.
+**The shared budget** (`limits`) is checked wherever a run checks its own - between steps and at every
+tool-calling round, by the task's helpers and graph nodes too, with what the other tasks have in
+flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
+writes its answer from what was done; a task still waiting becomes `failed` without starting.
+`board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
+soft: calls already sent may take it past the number. The agent's own `limits` cap each task as they
+cap any run. In Orchestrator mode a limit of the agent's own stops the nodes, not the run itself: such
+a task may have failed steps and has no `budgetExceeded` (the shared budget sets it there too);
+compare its `usage` with your limit.
 
 **Failed steps** are not counted as done: `progress.failed` has the steps that ended blocked or in an
 error (a graph's nodes whose last visit failed). A task in which some steps failed is `done` with the
