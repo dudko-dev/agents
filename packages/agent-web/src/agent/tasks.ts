@@ -127,8 +127,8 @@ export interface TaskBoard {
   /** The events that ask the person something now (`pending`), whole: for the host's screen. */
   requests(id: string): AgentEvent[]
   /**
-   * What the task did, in the order it was called: its tool calls and its subagents', the newest
-   * `TASK_MAX_ACTIONS`, kept with the finished (or stopped) task. Names, ids and times under the
+   * What the task did, in the order it was called: its tool calls and its subagents', at most
+   * `TASK_MAX_ACTIONS` (the rest: `progress.dropped`), kept with the finished (or stopped) task. Names, ids and times under the
    * rules of the summary, never an argument or a result, so a model may be given it.
    */
   actions(id: string): TaskAction[]
