@@ -636,7 +636,7 @@ void main() {
   );
 
   test('digest: a question that got no answer is no success, one that did is', () async {
-    final s = _SetUp();
+    final s = _SetUp(catalog: const [ToolCatalogEntry(name: 'ask_user', readOnly: true)]);
     Future<_Json> asks(String? action, {bool automatic = true}) => s.played((run) {
       final base = {'step': _step, 'name': 'ask_user', 'callId': 'q'};
       run.json({'type': 'step.tool-call', 'input': <String, Object?>{}, ...base});
@@ -655,11 +655,12 @@ void main() {
     // Out of time; a handler that failed; never put to the person (too many questions).
     for (final action in ['timeout', 'declined', null]) {
       final task = await asks(action);
-      expect((task['calls']! as _Json)['other'], _counts());
+      final calls = task['calls']! as _Json;
+      expect([calls['reads'], calls['tools']], [_counts(), <Object?>[]]);
       expect(task['summary'], '| Finished. 1 question to the person got no answer.');
     }
     final answered = await asks('choice', automatic: false);
-    expect((answered['calls']! as _Json)['other'], _counts(1));
+    expect((answered['calls']! as _Json)['reads'], _counts(1));
     expect(answered['summary'], isNot(contains('question')));
   });
 
@@ -863,6 +864,25 @@ void main() {
       }),
       {..._counts(0, 1), 'refused': 1},
     );
+    expect(
+      await ended((run) {
+        refusal(run, 'a', automatic: false);
+        final base = {'step': _step, 'name': 'mail'};
+        for (final id in ['1', '2']) {
+          run.json({'type': 'step.tool-call', 'input': <String, Object?>{}, 'callId': id, ...base});
+        }
+        for (final id in ['1', '2']) {
+          run.json({
+            'type': 'step.tool-result',
+            'output': denied,
+            'ok': false,
+            'callId': id,
+            ...base,
+          });
+        }
+      }),
+      {..._counts(0, 1), 'refused': 1},
+    );
     // Two at once: the arguments say which one the person refused.
     expect(
       await ended((run) {
@@ -879,7 +899,7 @@ void main() {
         for (final to in ['bob', 'ann']) {
           run.json({
             'type': 'step.tool-result',
-            'output': denied,
+            'output': to == 'bob' ? '503' : denied,
             'ok': false,
             'callId': to,
             ...base,
@@ -920,6 +940,7 @@ void main() {
       await ended((run) {
         run.json({
           ..._ask('app'),
+          'input': <String, Object?>{},
           'app': {'server': 's', 'tool': 't', 'resourceUri': 'ui://x'},
         });
         refusal(run, 'app', automatic: false);

@@ -352,7 +352,6 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   ): void => {
     const key = keyOf(path, name, callId)
     const call = calls.find((c) => c.key === key && c.action.ok === undefined)
-    early = early.filter((r) => r.path !== path || r.name !== name)
     if (!call) {
       const at = droppedOpen.indexOf(key)
       if (at < 0) return

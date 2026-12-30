@@ -451,7 +451,8 @@ test('digest: lookups that failed are not called all when a good one is no longe
 })
 
 test('digest: a question that got no answer is no success, one that did is', async () => {
-  const { board, call, start, runs } = setUp()
+  const catalog = [{ name: 'ask_user', readOnly: true }]
+  const { board, call, start, runs } = setUp({ tools: () => catalog }, {}, false, catalog)
   const asks = async (action?: string, automatic = true) => {
     const id = await start()
     const run = runs.at(-1) as Playing
@@ -469,11 +470,11 @@ test('digest: a question that got no answer is no success, one that did is', asy
   // Out of time; a handler that failed; never put to the person (too many questions).
   for (const action of ['timeout', 'declined', undefined]) {
     const task = await asks(action)
-    assert.deepEqual(task?.calls.other, counts())
+    assert.deepEqual([task?.calls.reads, task?.calls.tools], [counts(), []])
     assert.equal(task?.summary, '| Finished. 1 question to the person got no answer.')
   }
   const answered = await asks('choice', false)
-  assert.deepEqual(answered?.calls.other, counts(1))
+  assert.deepEqual(answered?.calls.reads, counts(1))
   assert.doesNotMatch(answered?.summary ?? '', /question/)
 })
 
@@ -647,6 +648,17 @@ test('digest: a refusal is of its own call, not of a later one', async () => {
     }),
     { ...counts(0, 1), refused: 1 },
   )
+  assert.deepEqual(
+    await ended((run) => {
+      refusal(run, 'a', false)
+      const base = { step, name: 'mail' }
+      for (const callId of ['1', '2'])
+        run.emit({ type: 'step.tool-call', input: {}, callId, ...base })
+      for (const callId of ['1', '2'])
+        run.emit({ type: 'step.tool-result', output: denied, ok: false, callId, ...base })
+    }),
+    { ...counts(0, 1), refused: 1 },
+  )
   // Two at once: the arguments say which one the person refused.
   assert.deepEqual(
     await ended((run) => {
@@ -654,7 +666,7 @@ test('digest: a refusal is of its own call, not of a later one', async () => {
       for (const to of ['bob', 'ann'])
         run.emit({ type: 'step.tool-call', input: { to }, callId: to, ...base })
       refusal(run, 'a', false, { to: 'ann' })
-      run.emit({ type: 'step.tool-result', output: denied, ok: false, callId: 'bob', ...base })
+      run.emit({ type: 'step.tool-result', output: '503', ok: false, callId: 'bob', ...base })
       run.emit({ type: 'step.tool-result', output: denied, ok: false, callId: 'ann', ...base })
     }),
     { ...counts(0, 1), refused: 1 },
@@ -682,7 +694,7 @@ test('digest: a refusal is of its own call, not of a later one', async () => {
   // An app's call is not the model's.
   assert.deepEqual(
     await ended((run) => {
-      run.emit({ ...ask('app'), app: { server: 's', tool: 't', resourceUri: 'ui://x' } })
+      run.emit({ ...ask('app'), input: {}, app: { server: 's', tool: 't', resourceUri: 'ui://x' } })
       refusal(run, 'app', false)
       use(run, 'mail', false, { output: denied })
     }),

@@ -443,7 +443,6 @@ class TaskTracker {
   void _answered(String path, String name, Object? callId, bool succeeded, Object? output) {
     final key = _keyOf(path, name, callId);
     final call = _calls.where((c) => c.key == key && c.action.ok == null).firstOrNull;
-    _early.removeWhere((r) => r.path == path && r.name == name);
     if (call == null) {
       if (!_droppedOpen.remove(key)) return;
       if (succeeded) {
