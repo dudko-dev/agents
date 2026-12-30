@@ -626,6 +626,14 @@ for (const how of ['cancel', 'pause'] as const) {
     assert.equal(during, undefined)
     assert.equal(q.runs.length, 0)
     assert.deepEqual(q.types(), ['created', how === 'cancel' ? 'ended' : 'paused'])
+    const left = await q.schedules.list()
+    assert.equal(left.length, how === 'cancel' ? 0 : 1)
+    if (how === 'pause') {
+      assert.deepEqual([left[0].fired, left[0].running], [0, undefined])
+      await q.schedules.resume(other)
+      const [back] = await q.schedules.list()
+      assert.equal(back.missed?.count, 1, 'its time passed meanwhile: the person says')
+    }
   })
 }
 
@@ -792,4 +800,27 @@ test('a store that fails is told of, and does not end the schedules', async () =
   broken = false
   await p.clock.pass(2 * MIN)
   assert.equal(p.types().at(-1), 'fired')
+})
+
+test('guard: a store that keeps nothing it is given does not make the page spin', async () => {
+  const store = createMemoryScheduleStore()
+  const maker = page({ store })
+  await maker.set('every 5 minutes', every5)
+  await maker.schedules.dispose()
+  let looks = 0
+  const clock = makeClock()
+  const p = page({
+    clock,
+    store: {
+      list: async () => {
+        looks += 1
+        assert.ok(looks < 1000)
+        return store.list()
+      },
+      update: async (_id, change) => void change(structuredClone((await store.list())[0])),
+    },
+  })
+  await clock.pass(5 * MIN + 1000)
+  assert.ok(looks < 200, `${looks}`)
+  await p.schedules.dispose()
 })

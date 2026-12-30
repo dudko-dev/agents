@@ -1468,6 +1468,32 @@ the conversation, a page context and the servers' instructions and tool descript
 summary to a model as data. `title` is the caller's own text; `outcome(id)` and `requests(id)` are
 unfiltered and are not for a model that acts on them.
 
+## Schedules: who may set one, and what it may do
+
+A [schedule](capabilities.md#schedules-reports-and-runs-at-a-time) acts when nobody watches, so text
+that is not the person's must not become one. Each guard has a test (`tests/schedule-runs.test.ts`; the
+engine's in the Node package, `tests/schedules.test.ts`, on the same source) and a mutation check:
+
+- **Only the person's words.** `schedule_set` and `schedule_cancel` answer `not-asked` unless the host gave
+  `personWords`. A helper, a background task and a schedule's own run never have them, so a run
+  cannot set, change or prolong a schedule.
+- **Text of others means a question.** Once a tool was called, or a page context, a file, a picture, an
+  MCP skill or a resumed run's past is in the run, setting one is asked in every mode, a rule that
+  allows it included. The same when the model's title or note names an address, a link or a number
+  that is not in the person's words. MCP servers' instructions and tool descriptions are not counted.
+- **Words and additions apart.** The record keeps what the person said; the model may only point at a part
+  of it (`words` must be found in it). Its note is marked "NOT said by you", every line quoted.
+- **Rights.** At each call: a tool outside the grant is asked, whatever the mode, a rule or an earlier
+  "always allow" say; one inside it still goes through the chat's mode and rules. What the chat no longer
+  has when the time comes is not granted. The schedule tools are never part of a grant.
+- **Once.** The claim is in the store before anything is done, and only the holder of the record's lease
+  writes to it: two pages, or a restart, do not do the same twice.
+- **Ending.** Cancel, pause and stop reach a run that goes and one just being started, from another page too.
+- **A record** read from the store is checked field by field; one that does not fit never fires.
+
+What is left: the model writes the title and chooses the tools, in autopilot without a card. Tell the
+person what was set (`schedule.created`), with its tools.
+
 ## The dispatcher: tools for a model that only listens
 
 [`createTaskDispatcher`](capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks) lets a

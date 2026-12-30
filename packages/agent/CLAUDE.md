@@ -235,6 +235,16 @@
     mutation check. Never an "approve" / "answer" tool, never a run option the model sets. What counts as
     trouble rests on `TaskAction.failure` (`task-progress.ts`): a failure is never hidden, only told
     in softer words, and a change is made good by the same call (same arguments) only. Its prompt and descriptions are in `prompts.ts`.
+  - `schedules.ts` + `schedules-shared.ts` + `schedule-time-shared.ts` (`createSchedules`, `config.schedules`):
+    reports and runs at a time. The three files are the browser sibling's but for the paths of imports
+    (`tests/schedules-shared.test.ts` compares them): change both. No timer or store of its own beyond the
+    defaults: board, store and clock are handed in; a firing is claimed in the store before it is done.
+    `schedule-tools.ts` mounts the tools (`withPreflight`: the call is checked before the consent gate, may
+    answer without a card or force a question). A security boundary: who began the turn
+    (`personWords`, `person-turn.ts`, marked `foreign` in `tool-wrap.ts` by any tool call), and what a run may use
+    (`toolGrant`: only ever tightens). A new way text reaches a run must mark the turn foreign. A `guard:` test
+    and a mutation check per guard: `tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
+    (real runs, both packages). Dart and Rust have no schedules yet.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
     the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
     handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`

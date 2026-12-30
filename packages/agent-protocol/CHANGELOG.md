@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `tool.approval-requested` describes `beyondGrant`: the call is outside the tools the run may use without the person
+
 # 0.1.0 / 2026-12-29
 
 ### :tada: Enhancements
