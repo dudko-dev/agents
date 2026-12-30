@@ -14,6 +14,7 @@ export type {
 } from './hooks/use-remote-agent.js'
 export type {
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ApproveOptions,
   ChatActivity,

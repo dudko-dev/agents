@@ -6,6 +6,7 @@ export type {
   AgentControllerOptions,
   AgentControllerSnapshot,
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ForgetSessionOptions,
   ApproveOptions,

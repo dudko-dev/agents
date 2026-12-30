@@ -76,3 +76,47 @@ test('a chat goes on behind a new one; over the limit the message stays; stopAll
   await expect(box).toHaveValue('second')
   release()
 })
+
+test('a run the element did not start is told once when it ends behind another chat', async ({
+  page,
+}) => {
+  const gate = () => {
+    let open = () => {}
+    const wait = new Promise<void>((resolve) => (open = resolve))
+    return { wait, open }
+  }
+  const first = gate()
+  const second = gate()
+  // What is typed too late for a run is sent by the chat itself once it ends.
+  const calls = await mockGemini(page, (c) => {
+    const next = c.user.includes('too late for it')
+    if (c.stage === 'planner' || c.stage === 'replanner')
+      return { ...plan('Answer'), ...(next ? { waitFor: second.wait } : {}) }
+    return { text: 'Done.', ...(c.stage === 'synthesizer' && !next ? { waitFor: first.wait } : {}) }
+  })
+  await openPage(page, site, 'background-late.html', {
+    body: `<dd-agent-chat id="chat" background-runs></dd-agent-chat>`,
+  })
+  const chat = page.locator('#chat')
+  const box = chat.getByRole('textbox').first()
+  const ends = async () => (await events(page)).filter((e) => e.name === 'dd-agent-run-end')
+  await send(chat, 'first')
+  await expect.poll(() => calls.some((c) => c.stage === 'synthesizer')).toBe(true)
+  await box.fill('too late for it')
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  first.open()
+  await expect.poll(() => calls.some((c) => c.user.includes('too late for it'))).toBe(true)
+  await expect.poll(async () => (await ends()).length).toBe(1)
+
+  await box.fill('/new')
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  second.open()
+  await expect.poll(async () => (await ends()).length).toBe(2)
+  await page.waitForTimeout(300)
+  expect((await ends()).map((e) => (e.detail as { stopped?: boolean }).stopped)).toEqual([
+    false,
+    false,
+  ])
+})

@@ -232,8 +232,9 @@ Options (`AgentControllerOptions`): `onEvent`, `onRunEvent`, `onRunEnd`, `autoSt
 `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`, `thinking`,
 `thinkingLevels`, `backgroundRuns`. `onRunEvent(event, run)` is `onEvent`
 with the run the event is of (`AgentRunInfo`: `runId`, and the `sessionId` the run writes, shown or
-not); `onRunEnd(run)` is called once a run this controller started is over, however it ended,
-before a follow-up of it begins: keep what belongs to one run by `runId` and drop it there.
+not); `onRunEnd(run, outcome)` is called once a run this controller started is over, however it
+ended (`outcome`: `stopped`, and `error` when it failed), before a follow-up of it begins: keep
+what belongs to one run by `runId` and drop it there.
 `createInitialAgentSnapshot(config, options?)` is the snapshot before any controller exists (a
 first render that must not make one, a server render).
 

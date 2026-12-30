@@ -14,6 +14,7 @@ import { createHiddenRelay } from './hidden-chats.js'
 
 export type {
   AgentRunInfo,
+  AgentRunOutcome,
   AppToolCall,
   ApproveOptions,
   ChatActivity,

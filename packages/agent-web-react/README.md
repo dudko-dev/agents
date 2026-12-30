@@ -280,7 +280,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 
 **Options:** `deps` (rebuild the agent when these change — e.g. on a model
 switch), `onEvent` (tap the raw event stream), `onRunEvent` (the same with `{ runId, sessionId }`,
-the run the event is of), `onRunEnd` (a run is over, however it ended), `autoStart`, `maxEvents`,
+the run the event is of), `onRunEnd` (a run is over, however it ended, and how), `autoStart`, `maxEvents`,
 `approvals` (route consent requests into the hook; default true), `questions` (answer the
 model's `ask_user` questions in the hook when `askUser` is on without an `onQuestion` of the
 host's; default true), `followUp` (a message that came too late for the run, while the answer
