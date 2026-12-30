@@ -6,6 +6,9 @@ set -euo pipefail
 image='system-images;android-34;google_apis;x86_64'
 log="$(mktemp)"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+# avdmanager and the emulator look for it in different places by default when XDG_CONFIG_HOME is set.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 yes | "$tools/sdkmanager" --install 'platform-tools' 'emulator' "$image" >/dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name test --package "$image" --device pixel_6

@@ -1,9 +1,9 @@
 // The loudspeaker of a voice conversation for real: the system's own player for raw samples, bound
-// by dart:ffi (flutter-platforms.yml: macOS, Windows, and an Android emulator). No microphone: a runner has none that
-// may be asked for.
+// by dart:ffi (flutter-platforms.yml: macOS, Windows, and an Android emulator). No microphone: a
+// runner has none that may be asked for.
 //
-// A runner may have no sound device: then `open` or `play` must fail with the player's own error,
-// and nothing else may happen.
+// A Mac or Windows runner may have no sound device: then `open` or `play` must fail with the
+// player's own error, and nothing else may happen.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -35,6 +35,8 @@ void main() {
         await player.open();
         player.play(_tone(100));
       } on StateError catch (err) {
+        // An emulator always has a loudspeaker.
+        if (defaultTargetPlatform == TargetPlatform.android) rethrow;
         debugPrint('LIVE AUDIO: no sound device here: ${err.message}');
         player.close();
         return;

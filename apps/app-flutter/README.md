@@ -1253,9 +1253,12 @@ only, so what the agent says goes to each system's own player for raw samples:
   in the middle of an answer, end the session. A shorter interruption is waited out.
 - Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
 - Android: the sound stays in headphones that are there when the conversation starts, and comes from
-  the loudspeaker otherwise. An answer goes on in the device that is plugged in meanwhile.
+  the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
+  conversation on: until then it stays on the loudspeaker.
   `MODIFY_AUDIO_SETTINGS` is for that and for the mode of a call; it is
   granted with the app.
+- iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
+  for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
 - A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
 
 What the platforms need for it (already in this app):

@@ -309,7 +309,8 @@ packages and the Rust crate, private apps and private examples (with their share
   whether Apple's voice processing, which `record` runs with nothing to play, cancels what an Audio
   Queue plays and how much it turns it down (it is "other audio" to it); a system that refuses to
   cancel does so without a word (a Mac's combined device, an Android phone without the effect);
-  closing while Android connects a Bluetooth headset opens the microphone for a moment before it
+  headphones connected during a conversation on Android do not get its sound, and A2DP-only ones may
+  leave it to the earpiece; closing while Android connects a Bluetooth headset opens the microphone for a moment before it
   closes - `record` does one thing after another, nothing it hears is handed on) - and a Listen button - the device's voices (`packages/agent-flutter-tts`;
   speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
   `audioplayers` (MIT) - and search by meaning ON THIS DEVICE (`lib/search/device/`):
