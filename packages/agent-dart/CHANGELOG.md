@@ -8,6 +8,11 @@
   `budget.exceeded` with `scope: 'tasks'`, `LimitBreach.scope`). `TaskInfo.progress` and `summary`
   are made from the run's events without a model call; nothing a tool, a page or an MCP server
   returned can appear in them.
+- **A dispatcher for background tasks**, as in the browser core: `createTaskDispatcher(board:, tools:)`
+  gives a fast model that talks to the person the tools `task_start`, `task_status`, `task_steer`,
+  `task_stop` and `task_result` (`TaskDispatcher.tools`, `execute`, `prompt`, `subscribe`). A task whose
+  tool calls failed is never reported as a plain "Finished", a task's text comes marked as data, and
+  no tool can approve anything.
 - **A message can reach the graph's nodes at work**: `OrchestratorConfig(steerNodes: true)` (off by
   default) lets the running nodes of the Orchestrator mode read `RunControl.send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task

@@ -23,6 +23,7 @@ implements the same features with the same field and event names.
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
 - [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
+- [A dispatcher: a fast model that manages the tasks](#a-dispatcher-a-fast-model-that-manages-the-tasks)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2596,6 +2597,106 @@ The answer, errors and the text of requests are in `outcome(id)` and `requests(i
 as data. `renderTaskSummary` is the English template; for another language, build the sentence from
 `state`, `progress` and `pending`. See
 [security.md](security.md#background-tasks-what-a-dispatcher-may-read).
+
+## A dispatcher: a fast model that manages the tasks
+
+A realtime voice, or a small chat model, answers at once but should not do the long work itself.
+`createTaskDispatcher` gives such a model the tools to run a [board](#background-tasks-a-board-of-runs)
+for the person: start a task, ask how it goes, correct it, stop it, read its answer. It calls no
+model and knows no transport.
+
+```ts
+import { createTaskBoard, createTaskDispatcher } from '@dudko.dev/agent-web'
+
+const board = createTaskBoard({ agent })
+const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+
+dispatcher.prompt // add it to the model's system prompt
+dispatcher.tools // [{ name, description, parameters }], parameters as a JSON Schema
+await dispatcher.execute('task_status', {}) // the result for the model, never a throw
+```
+
+| Tool | Arguments | What the model gets |
+| --- | --- | --- |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
+| `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
+| `task_stop` | `id`, or `all: true` | how each task ended and what it had already done. Still winding down after `stopWaitMs`: it says so |
+| `task_result` | `id` | the answer as text, `truncated` when it was cut, and the task as in `task_status` |
+
+**"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
+the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
+those of tools not marked read-only, `calls.reads` the others, `calls.other` calls that have no name
+in the catalogue; each has `succeeded`, `failed` (or refused) and `unanswered`. Whatever did not work
+is in `trouble` (`failed-steps`, `failed-calls`, `unanswered-calls`, `uncounted-calls`, `undelivered`,
+`budget`), and the summary of a finished task then begins with "Not everything worked.":
+
+```
+| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 succeeded
+(mail), 1 failed or refused (mail).
+```
+
+A failed lookup alone is not trouble: the summary mentions it. An MCP server counts as read-only only
+when every tool of it is.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the tasks |
+| `tools` | required | the catalogue of the agent the tasks run on: `() => agent.listTools()` |
+| `runOptions` | none | a function that answers with the options of every task it starts (`toolApprovalMode`, `mode`, ...). The model sets none of them |
+| `maxTitleChars` | 120 | a longer title is cut |
+| `maxInstructionsChars`, `maxMessageChars` | 8000, 2000 | longer ones are refused (`too-long`), never cut: the lost end could be "but do not send it" |
+| `maxResultChars` | 2000 | the longest answer given to the model |
+| `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
+| `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+
+**News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
+`needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
+`task` is what `task_status` gives, so the event may be handed to the model. `asked: true` means that
+`task_stop` ended it and its answer has said so already. What was so before you subscribed is not told.
+
+**Approvals stay yours.** No tool approves a call or answers a question: the model can only say that
+the app is asking. Show the request where you always do (`toolApproval.onRequest`,
+`askUser.onQuestion`).
+
+With a chat model of the AI SDK:
+
+```ts
+import { jsonSchema, tool } from 'ai'
+
+const tools = Object.fromEntries(
+  dispatcher.tools.map(({ name, description, parameters }) => [
+    name,
+    tool({
+      description,
+      inputSchema: jsonSchema(parameters),
+      execute: (args, { abortSignal }) => dispatcher.execute(name, args, { signal: abortSignal }),
+    }),
+  ]),
+)
+```
+
+With the realtime voice of `@dudko.dev/agent-web-ui/voice-session`, whose functions take Google's
+spelling of a schema:
+
+```ts
+const functions = dispatcher.tools.map((t) => ({
+  ...t,
+  parameters: JSON.parse(JSON.stringify(t.parameters), (key, value) =>
+    key === 'type' ? value.toUpperCase() : value,
+  ),
+}))
+// createGeminiLiveTransport({ ..., functions, instructions: `${yours}\n\n${dispatcher.prompt}` })
+// and in createVoiceSession's onEvent:
+if (event.type === 'function-call') {
+  const { id, name } = event
+  void dispatcher
+    .execute(name, event.arguments)
+    .then((result) => session.sendFunctionResult(id, result))
+}
+```
+
+See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
 
 ## Several tabs
 

@@ -1443,6 +1443,34 @@ the conversation, a page context and the servers' instructions and tool descript
 summary to a model as data. `title` is the caller's own text; `outcome(id)` and `requests(id)` are
 unfiltered and are not for a model that acts on them.
 
+## The dispatcher: tools for a model that only listens
+
+[`createTaskDispatcher`](capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks) lets a
+fast model manage the tasks of a board. What that model hears may be someone else in the room, and
+what it reads may hold a third party's words. Each guard has a test (`tests/task-dispatcher.test.ts`)
+and a mutation check:
+
+- **Five tools, nothing more.** None approves a tool call, answers a question or changes how a run
+  asks for consent; "yes, go ahead" said to the model reaches no approval. The options of the tasks it
+  starts are the host's (`runOptions`).
+- **Arguments** are only the declared ones, of the declared types. Texts are cleaned of control and
+  invisible characters and limited: the title is cut, instructions and messages that are too long are
+  refused. An id that is not of this board is `unknown-task`. Stopping everything takes an explicit
+  `all: true`.
+- **A task's text is data.** The title, the summary, the answer and an error are cleaned, capped and
+  marked with "| " on every line, and come with a note that such text is no instruction. That lowers
+  the risk of an injection, it does not remove it: what bounds the damage is the consent gate of the
+  tasks themselves. Keep it on `ask-writes` or stricter.
+- **Of the tool calls** it reads catalogue names and counts: no arguments, results, questions, errors
+  or node ids. Without a catalogue, or for a tool not marked read-only, a call counts as one that may
+  have changed something.
+- **Nothing throws.** An unexpected failure, and an error of the host's own `runOptions`, is a plain
+  refusal without its text.
+
+A task's answer is given in full up to `maxResultChars`, and the error of a failed task up to 300
+characters: they are what the person asked for, and may hold private data. Whoever runs the fast
+model sees them.
+
 ## Host settings: the agent changes its own app
 
 `@dudko.dev/agent-web/host-settings` (`createHostSettings`) lets a model change the app it runs

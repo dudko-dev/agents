@@ -43,6 +43,7 @@ export 'src/images.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
 export 'src/learning.dart';
 export 'src/agent/task_progress.dart' hide TaskTracker, taskToolLabels;
+export 'src/agent/task_dispatcher.dart';
 export 'src/agent/tasks.dart';
 export 'src/limits.dart' hide SharedRunBudget;
 export 'src/llm/context_editing.dart';

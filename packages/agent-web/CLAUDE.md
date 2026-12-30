@@ -109,6 +109,14 @@ behind every decision.
   the Rust port have no board yet; `orchestrator.steerNodes` (a node at work reads the person's
   message: `SpawnSeed.steer`, `RunControlPort.peek`) all four cores have. Docs: `docs/capabilities.md`
   ("Background tasks"), `docs/security.md`, `docs/design.md`.
+- `src/agent/task-dispatcher.ts` — `createTaskDispatcher`: the tools of a fast model (a voice, a small
+  chat model) over a board's PUBLIC API: declarations, `execute`, `subscribe`, no model call, no UI. A
+  security boundary in both directions (the header says which): every guard has a test in
+  `tests/task-dispatcher.test.ts` and a mutation check. Never an "approve" / "answer" tool, never a
+  run option the model sets. Its prompt and descriptions are in `prompts.ts`. The Dart port
+  (`agent/task_dispatcher.dart`) has the same names, words and decisions: change both, and
+  `packages/agent-dart/test/fixtures/task_dispatcher.json` (the prompt and the declarations), which
+  both tests read; the Rust crate's `texts.rs` is generated from the Dart strings.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
   names): no planner call - `directPlan(goal)` is the plan, ONE step marked `direct`
   (`IPlanStep.direct`, set by the runner only, kept in the checkpoint; its description is the
