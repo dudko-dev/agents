@@ -97,3 +97,4 @@ export 'src/widgets/prompts.dart';
 export 'src/widgets/reveal.dart' show MessageReveal;
 export 'src/widgets/steps.dart';
 export 'src/widgets/subagents.dart';
+export 'src/widgets/voice_slot.dart';
