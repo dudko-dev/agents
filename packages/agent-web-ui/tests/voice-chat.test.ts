@@ -483,6 +483,97 @@ test('guard: an option that is a command answers the question; no option of it s
   }
 })
 
+/** A run whose questions have stop phrases among their options, and what came of each. */
+const stopOptions = async (over: Parameters<typeof chained>[1] = {}) => {
+  const f = fakeChat({ isRunning: true })
+  const done: string[] = []
+  f.chat.answerQuestion = (id, given) => {
+    done.push(`${id}: ${(given as { choice: string[] }).choice[0]}`)
+    f.set({ pendingQuestions: [] })
+    return true
+  }
+  f.chat.stop = () => {
+    done.push('stopped')
+    f.set({ isRunning: false, pendingQuestions: [] })
+  }
+  const h = chained(f.chat, { tasks: false, ...over })
+  await h.voice.start()
+  const ask = (id: string) => {
+    const options = ['Go on', 'Ask me first', 'Stop', 'Cancel'].map((label) => ({ label }))
+    const question = { id, question: `${id}?`, options, multiple: false, allowOther: false }
+    f.set({ pendingQuestions: [question] as never })
+  }
+  return { f, h, done, ask }
+}
+
+test('guard: a stop phrase answers one question: said again it stops, whatever is asked', async () => {
+  const cases: [said: string[], done: string[]][] = [
+    [
+      ['stop', 'cancel'],
+      ['q1: Stop', 'stopped'],
+    ],
+    // Other words between them: it is an answer again, once.
+    [
+      ['stop', 'go on', 'stop', 'stop'],
+      ['q1: Stop', 'q2: Go on', 'q3: Stop', 'stopped'],
+    ],
+    // These are no answer, and no other matter.
+    [
+      ['stop', 'I said stop!', 'stop'],
+      ['q1: Stop', 'stopped'],
+    ],
+  ]
+  for (const [said, expected] of cases) {
+    const { f, h, done, ask } = await stopOptions()
+    for (const [i, words] of said.entries()) {
+      if (!f.chat.getSnapshot().pendingQuestions.length) ask(`q${i + 1}`)
+      await h.tick()
+      await h.say(words)
+      await h.tick()
+    }
+    assert.deepEqual(done, expected, said.join(', '))
+    h.voice.dispose()
+  }
+})
+
+test('guard: a stop phrase begun before its question was read out stops', async () => {
+  const cases: [said: string, when: 'before' | 'over' | 'after' | 'unread', done: string][] = [
+    ['stop', 'before', 'stopped'],
+    ['stop', 'over', 'stopped'],
+    ['stop', 'unread', 'stopped'],
+    ['stop', 'after', 'q: Stop'],
+    ['go on', 'before', 'q: Go on'],
+    ['go on', 'over', 'q: Go on'],
+    ['ask me first', 'before', 'q: Ask me first'],
+  ]
+  for (const [said, when, expected] of cases) {
+    const { h, done, ask } = await stopOptions()
+    if (when === 'unread') h.broken.matches = /./
+    if (when === 'before') {
+      await h.feed(true, 200)
+      h.mic.say(said)
+      ask('q')
+      await h.feed(true, 400)
+      await h.feed(false, 800)
+    } else {
+      h.audio.state.manual = when === 'over'
+      ask('q')
+      await h.tick()
+      if (when === 'over') {
+        // The question was heard, and its options are being read.
+        h.audio.end()
+        await h.tick()
+      }
+      assert.equal(h.snapshot().session.status, when === 'over' ? 'speaking' : 'listening')
+      h.audio.element.currentTime = 9
+      await h.say(said)
+    }
+    await h.tick()
+    assert.deepEqual(done, [expected], `${said}, ${when}`)
+    h.voice.dispose()
+  }
+})
+
 test('guard: of several options said at once, each must be clear', async () => {
   for (const [said, choice] of [
     ['avó, pai', ['Avó', 'Pai']],

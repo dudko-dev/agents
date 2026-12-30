@@ -961,16 +961,21 @@ Without background tasks (`tasks: false`, or an agent on a server):
 
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. While its question
-  waits, the words of an option are the answer, also when the option is called "Cancel". Speaking over the voice
-  stops the voice, never the run.
+  waits, the words of an option are the answer. A stop phrase that is an option ("Cancel") is the
+  answer only when the person began to say it after the question was read out. Speaking over the
+  voice stops the voice, never the run.
 - **Gemini Live:** the live model only talks; the agent does the work. Its functions:
   `request` (sends the person's own words, each once), `status`, `stop` (only when the
-  person has spoken since; words that are an option of a waiting question answer it), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
-  and the model is told to add nothing. What the model answers by itself is added to the chat, and
-  to memory marked as said with no tool.
+  person has spoken since; words that are an option of a waiting question answer it, as with the
+  chain), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs, and
+  the model is told to add nothing. What the model answers by itself is added to the chat, and to
+  memory marked as said with no tool.
 
 With them and without:
 
+- **A stop wins at the latest the second time.** A stop phrase answers a question it is an option
+  of once. Said again as the next words, any stop phrase is an option of no question: it stops
+  everything, whatever is asked by then. Other words in between, and it can be an answer again.
 - **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
   `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
   workspace keeps no previous version of a file, so a host that wants writes announced gives its
@@ -1025,7 +1030,7 @@ voice.getSnapshot().tasks
   `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
   own, or the answer to a question read out.
 - **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
-  or picks which.
+  or picks which; the second "stop" in a row stops them all.
 - **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
   take back only what the person asked just before: a request that is not handled yet or was kept,
   and the one task started from it when they spoke before its answer was over. Another task goes
