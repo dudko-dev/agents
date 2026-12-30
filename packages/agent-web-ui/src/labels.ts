@@ -956,6 +956,35 @@ export interface VoiceLabels {
   say: (allow: string, deny: string) => string
   sayCode: string
   buttonOnly: string
+  // The background tasks of a conversation: the list's name, and the state of each in words.
+  tasks: string
+  taskQueued: string
+  taskWorking: string
+  taskApproval: string
+  taskAnswer: string
+  taskDone: string
+  /** It ended, and something in it did not work. */
+  taskTrouble: string
+  taskFailed: string
+  taskStopped: string
+  taskStopping: string
+  /** On a request's card: which task asks. */
+  taskOf: (title: string) => string
+  /** The conversation is over and tasks still work. */
+  tasksGoOn: string
+  taskSteps: (done: number, planned: number) => string
+  /** The same while the number of steps is not known. */
+  taskStepsDone: (done: number) => string
+  // The parts of the line that sums the tasks up ("2 working, 1 needs you").
+  tasksWorking: (count: number) => string
+  tasksNeedYou: (count: number) => string
+  tasksQueued: (count: number) => string
+  tasksDone: (count: number) => string
+  tasksTrouble: (count: number) => string
+  tasksFailed: (count: number) => string
+  tasksStopped: (count: number) => string
+  /** The button for the ended tasks that are folded. */
+  tasksMore: (count: number) => string
 }
 
 /**
@@ -1832,6 +1861,28 @@ export const defaultLabels: AgentLabels = {
     say: (allow, deny) => `Say “${allow}” or “${deny}”`,
     sayCode: 'Say “yes” and the code you hear, or “no”',
     buttonOnly: 'Only the button can allow this. Say “no” to refuse.',
+    tasks: 'Background tasks',
+    taskQueued: 'Queued',
+    taskWorking: 'Working',
+    taskApproval: 'Needs your approval',
+    taskAnswer: 'Needs an answer',
+    taskDone: 'Done',
+    taskTrouble: 'Done with problems',
+    taskFailed: 'Failed',
+    taskStopped: 'Stopped',
+    taskStopping: 'Stopping…',
+    taskOf: (title) => `Task: ${title}`,
+    tasksGoOn: 'The conversation is over, the tasks go on',
+    taskSteps: (done, planned) => `${done} of ${planned} ${planned === 1 ? 'step' : 'steps'}`,
+    taskStepsDone: (done) => `${done} ${done === 1 ? 'step' : 'steps'} done`,
+    tasksWorking: (count) => `${count} working`,
+    tasksNeedYou: (count) => `${count} ${count === 1 ? 'needs' : 'need'} you`,
+    tasksQueued: (count) => `${count} queued`,
+    tasksDone: (count) => `${count} done`,
+    tasksTrouble: (count) => `${count} with problems`,
+    tasksFailed: (count) => `${count} failed`,
+    tasksStopped: (count) => `${count} stopped`,
+    tasksMore: (count) => `${count} more finished`,
   },
 }
 

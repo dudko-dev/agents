@@ -1,8 +1,12 @@
 import { nothingFocused } from '@dudko.dev/agent-web-ui'
 import {
+  isVoiceTaskOver,
   voiceHintText,
   voicePhaseOf,
   voiceStatusText,
+  voiceTaskOfApproval,
+  voiceTaskTitle,
+  type VoiceChatTask,
   type VoiceViewState,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import { useRef, useState, type FocusEvent, type MutableRefObject, type ReactNode } from 'react'
@@ -20,6 +24,7 @@ import { VoiceButton } from './VoiceButton.js'
 import { VoiceAutopilot, VoiceTimer } from './VoiceHeader.js'
 import { VoiceScreen } from './VoiceScreen.js'
 import { VoiceStartDialog } from './VoiceStartDialog.js'
+import { useStoppedTasks, VoiceTasks, VoiceTasksNews } from './VoiceTasks.js'
 import {
   cx,
   useIsoLayoutEffect,
@@ -63,7 +68,12 @@ export interface UseVoiceChatOptions {
    * question, a form): the screen gives way to the chat. */
   needsChat?: boolean
   levels?: VoiceLevels
-  /** Your list of background tasks, `null` when there is none. A running conversation keeps its
+  /** The background tasks (`VoiceChatSnapshot.tasks`): shown by `<VoiceTasks>`, unless you draw
+   * them in `renderTasks`. With none there is no list and no place for one. */
+  tasks?: readonly VoiceChatTask[]
+  /** The person's Stop on a task (`voice.stopTask`). */
+  onStopTask?: (id: string) => boolean | void
+  /** Your own list of background tasks, `null` when there is none. A running conversation keeps its
    * place either way, so what you add moves neither the circle nor the buttons; with no
    * conversation the place is there only while you return something. */
   renderTasks?: (place: VoiceTasksPlace) => ReactNode
@@ -75,6 +85,9 @@ export interface VoiceChat extends AgentChatVoice {
   /** What the header's button does, for a host's own button. Call it from a tap. */
   open: () => void
 }
+
+const NO_TASKS: readonly VoiceChatTask[] = []
+const NO_IDS: ReadonlySet<string> = new Set()
 
 /** The line a screen reader is told: the state, never each word heard or said. */
 const announced = (state: VoiceViewState, L: AgentLabels, wasOn: boolean): string => {
@@ -115,7 +128,7 @@ const FocusKeeper = ({
  */
 export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
   const {
-    state,
+    state: given,
     onStart,
     onEnd,
     onAnswer,
@@ -133,11 +146,19 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     confirm = true,
     needsChat,
     levels,
-    renderTasks,
+    tasks = NO_TASKS,
+    onStopTask,
+    renderTasks: ownTasks,
     disabled,
     labels,
   } = options
   const L = useLabels(labels)
+  // The card of a request says which task it is of.
+  const asks = voiceTaskOfApproval(tasks, given.approval)
+  const state: VoiceViewState =
+    asks && given.approval
+      ? { ...given, approval: { ...given.approval, task: voiceTaskTitle(asks) } }
+      : given
   const phase = voicePhaseOf(state)
   // The one rule of the indicator: whatever else is shown, it is there while this is true.
   const on = state.microphone !== 'off'
@@ -158,6 +179,31 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     setText(false)
     setChat(false)
   }
+
+  const [stopping, stopTask] = useStoppedTasks(onStopTask)
+  // Ended tasks the person has put away; new ones are shown again.
+  const [away, setAway] = useState<ReadonlySet<string>>(NO_IDS)
+  const listed = tasks.filter((task) => !away.has(task.id) || !isVoiceTaskOver(task))
+  const renderTasks =
+    ownTasks ??
+    (listed.length
+      ? (place: VoiceTasksPlace) => (
+          <VoiceTasks
+            tasks={listed}
+            {...(onStopTask ? { onStop: stopTask } : {})}
+            stopping={stopping}
+            compact={place === 'dock'}
+            ended={!on}
+            // Beside the transcript the chat's own card is in view.
+            {...(place === 'screen' ? { onAnswer } : {})}
+            asking={state.approval}
+            {...(on ? {} : { onDismiss: () => setAway(new Set(tasks.map(({ id }) => id))) })}
+            announce={false}
+            {...(labels ? { labels } : {})}
+          />
+        )
+      : undefined)
+
   const active = phase !== 'off' && !(failure !== undefined && failure === closed)
 
   const lastChoice = useRef<VoiceStartChoice>(undefined)
@@ -312,6 +358,9 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
           <div className="awr-voicesr" role="status" aria-live="polite">
             {announced(state, L, wasOn)}
           </div>
+          {options.tasks && !ownTasks && (
+            <VoiceTasksNews tasks={tasks} stopping={stopping} {...(labels ? { labels } : {})} />
+          )}
           {/* Over a side panel, which lies over the header: the indicator stays in view. */}
           {on && (
             <div className="awr-voicefloat" aria-hidden="true">

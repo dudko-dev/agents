@@ -500,6 +500,13 @@ the words heard and said, the level, autopilot, `assistantName`, `overheard`);
 what follows from it. The components are
 `@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
 
+For the list of background tasks: `voiceTasksViewOf(tasks)` puts them in order and folds the ended
+ones (`{ shown, folded }`; one that failed is never folded), `voiceTaskPhaseOf(task, stopping?)` and
+`voiceTaskStateText(phase, labels)` say the state (a finished task with `trouble` is not "Done"),
+`voiceTaskProgressText`, `voiceTaskTitle` (plain text on one line), `voiceTasksSummary(tasks, labels)`
+("2 working, 1 needs you"), `voiceTasksNews` (what to tell a screen reader), and
+`voiceTaskOfApproval(tasks, approval)` finds the task a request is of.
+
 ### The chained transport
 
 `createChainedTransport` makes a conversation of separate calls: the recording of an utterance,
@@ -1007,7 +1014,8 @@ voice.getSnapshot().tasks
 
 `state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `failed` or
 `stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
-`chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it.
+`chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it
+(`<VoiceTasks>` of `@dudko.dev/agent-web-react/voice`, or [its logic](#what-a-screen-draws)).
 
 - **Words that were not said to it** (`listenFor`, above) start no task and go to none. So do
   words the model answers with nothing: they are `overheard`, and nothing is played.

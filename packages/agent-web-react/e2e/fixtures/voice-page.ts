@@ -5,7 +5,12 @@ import { labels as el } from '@dudko.dev/agent-web-ui/locales/el'
 import { labels as ru } from '@dudko.dev/agent-web-ui/locales/ru'
 import { AgentChat, useAgent, type AgentChatProps } from '../../dist/index.js'
 import styles from '../../dist/styles.css'
-import { useVoiceChat, type UseVoiceChatOptions, type VoiceViewState } from '../../dist/voice.js'
+import {
+  useVoiceChat,
+  type UseVoiceChatOptions,
+  type VoiceChatTask,
+  type VoiceViewState,
+} from '../../dist/voice.js'
 import { scriptedModel } from '../../../agent-web/tests/helpers/scripted-model.ts'
 import { addStyles, mountPoint } from './mount.ts'
 
@@ -44,11 +49,13 @@ export interface VoicePageOptions {
   /** A list of the host's own (`renderTasks`): as many rows as `set({ tasks })` says, `null`
    * while it says none. */
   tasks?: boolean
+  /** The package's own list (`tasks`), of what `set({ list })` says. */
+  list?: readonly VoiceChatTask[]
 }
 
 export interface VoicePageApi {
   mount: (options: VoicePageOptions) => void
-  set: (patch: Partial<VoiceViewState> & { needsChat?: boolean; tasks?: number }) => void
+  set: (patch: Partial<State>) => void
   /** What the host was told, in order. */
   calls: () => string[]
   /** The level, past React (`levels`). */
@@ -123,12 +130,20 @@ const model = () =>
     return { text: 'Понял, беру только декабрь.' }
   }).model
 
-type State = VoiceViewState & { needsChat?: boolean; tasks?: number }
+type State = VoiceViewState & {
+  needsChat?: boolean
+  tasks?: number
+  list?: readonly VoiceChatTask[]
+}
 
 const Page = ({ options }: { options: VoicePageOptions }) => {
   const config = useMemo(() => ({ model: model() }), [])
   const agent = useAgent(config)
-  const [state, setState] = useState<State>({ ...IDLE, ...options.state })
+  const [state, setState] = useState<State>({
+    ...IDLE,
+    ...options.state,
+    ...(options.list ? { list: options.list } : {}),
+  })
   const patch = (next: Partial<State>) => setState((s) => ({ ...s, ...next }))
   useEffect(() => {
     dispatch = patch
@@ -154,6 +169,9 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
     needsChat: state.needsChat,
     levels,
     ...(options.tasks ? { renderTasks } : {}),
+    ...(state.list
+      ? { tasks: state.list, onStopTask: (id: string) => void calls.push(`stop ${id}`) }
+      : {}),
     ...options.options,
     onStart: (choice) => {
       // Recorded with the event under way: `click` only when called inside the person's tap.
