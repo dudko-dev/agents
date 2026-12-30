@@ -221,11 +221,11 @@ void main() {
       expect(find.byKey(const ValueKey('host-tool-connect_mcp_server')), findsOneWidget);
     });
 
-    testWidgets('its switch is the one in App and data → Tools: one stored value', (tester) async {
+    testWidgets('its switch is the one in Settings → Tools: one stored value', (tester) async {
       final h = await harness(tester);
       final rec = ScriptedCalls();
       final app = await pumpApp(tester, h, alter: scripted(rec));
-      await openSettings(tester, 'app');
+      await openSettings(tester, 'tools');
       final line = find.byKey(const ValueKey('self-settings-line'));
       String state() =>
           tester.widget<Text>(find.byKey(const ValueKey('self-settings-state'))).data!;

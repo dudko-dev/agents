@@ -206,18 +206,21 @@ has (the app's Voice is not here yet):
 - **The layout is kept**: the widths the chats and files panels were given (the handle on their
   inner edge, wide windows) and the folders of the files panel left open or closed are remembered
   on the device (`ChatLayout`, the settings store's `layout` record).
+- **Tools**: a tab of Settings with what the assistant can do by itself, as the app's: "Reading
+  sites" (`web_fetch` under the core's egress policy, from the sites on a list - a row each, a
+  pasted address kept as its host name, the last row never removed - `en.wikipedia.org` and
+  `api.github.com` to start with, or "Any" public site, said with a warning); "Run JavaScript",
+  "SQL tables" and "Files" (below); "Questions to you" (`ask_user`, a question with buttons) -
+  each on until you switch it off: off, the assistant does not get the tool at all; "Approvals",
+  the chat's own consent modes (Auto / Ask / Ask always / Read only: one setting, applied at once,
+  mid-run even; this app starts on "Ask"); and a line saying whether the assistant may change
+  settings, leading to its card. For an agent on a server, reading sites and questions are not
+  shown.
 - **App and data**: the language (the 33 below), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
   never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
-  or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files",
-  below; "Let it read the web" - `web_fetch` under the core's egress policy, from the hosts you
-  list, `en.wikipedia.org, api.github.com` to start with; "Let it ask you" - `ask_user`, a
-  question with buttons: each on until you switch it off - off, the assistant does not get the
-  tool at all; for an agent on a server the last two are not shown; and a line saying whether the
-  assistant may change settings, leading to its card), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
-  applied at once, mid-run even; the composer's own switch is the same setting; this app starts
-  on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
+  or, in a browser, for less transparency -, a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
   dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
   Backup (below), Reset the settings, and Delete everything on this device (the keys, the
@@ -578,7 +581,7 @@ It is on by default. Its switch and the list of what it may do are on **Settings
 servers**, in the card **App settings** - built into the app, not a server: no address, not
 counted among your servers, and no server of yours can take its name. Each row there is "Ask
 every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
-no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+no tool and no word of it. Settings → Tools says whether it is on and leads
 there. It belongs to an agent on this device: with an agent on a server it is not offered.
 
 Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
@@ -609,7 +612,7 @@ and sources; `flutter-platforms.yml` builds them).
 
 ## Files
 
-The workspace, as the app has it (Settings → App and data → Tools → Files, on by default): what
+The workspace, as the app has it (Settings → Tools → Files, on by default): what
 you attach (with "+", files dropped onto the chat - on a computer, the web and Android - or pasted into the box:
 files copied in the file manager, a screenshot; the same checks for all three, and the
 attachments switch turns all three off) is kept in the app's files, the assistant reads and saves files (`fs_*`), and the Files

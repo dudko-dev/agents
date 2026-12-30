@@ -1,6 +1,6 @@
 // The agent's settings as Settings' tabs draw them (`apps/app/src/ui/Settings.tsx`): one group
-// per call ([SettingsGroup]) - tool consent, what the agent can do (each capability says whether
-// it is IN EFFECT), the model tiers, the loop's limits (Advanced), the memory, the chat's parts,
+// per call ([SettingsGroup]) - what the agent can do (each capability says whether it is IN
+// EFFECT), the model tiers, the loop's limits (Advanced), the memory, the chat's parts,
 // the skills, the MCP switches. A switch is the app's (`.switch`); a capability this demo does
 // not have yet (run code, web search, media) has no switch here - it is not faked. An agent on a
 // server shows "Set by the server." where the server decides.
@@ -37,7 +37,7 @@ String shortTokens(int n) {
 }
 
 /// The groups of the agent's settings, each drawn where its tab puts it.
-enum SettingsGroup { consent, abilities, advanced, memory, chatUi, mcp, skills }
+enum SettingsGroup { abilities, advanced, memory, chatUi, mcp, skills }
 
 class AgentSettingsPanel extends StatefulWidget {
   const AgentSettingsPanel({
@@ -145,10 +145,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget build(BuildContext context) {
     final local = !widget.remote;
     return switch (widget.group) {
-      SettingsGroup.consent => KeyedSubtree(
-        key: const ValueKey('group-consent'),
-        child: _consent(context),
-      ),
       SettingsGroup.abilities => KeyedSubtree(
         key: const ValueKey('group-caps'),
         child: local ? _capabilities(context) : _byServer(tr('fl.caps.title')),
@@ -200,46 +196,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     stateOn: stateOn,
     tooltip: tooltip,
   );
-
-  // ── Tool consent ──────────────────────────────────────────────────────────
-
-  Widget _consent(BuildContext context) {
-    final s = _s;
-    final mode = s.approvalMode;
-    final hosts = s.egressHosts;
-    // What the agent may do without asking, in the consent mode it is in.
-    final can = widget.remote
-        ? const <String>[]
-        : [
-            if (s.learning) tr('fl.can.lessons'),
-            if (s.egress)
-              hosts.isEmpty ? tr('fl.can.webAny') : trn('fl.can.webHosts', hosts.length),
-            if (s.helpers && !widget.onDevice) tr('fl.can.helpers'),
-            if (s.askUser) tr('fl.can.ask'),
-          ];
-    return AppSection(
-      title: tr('fl.consent.title'),
-      children: [
-        ModeSwitch(mode: mode, onChanged: (m) => _set('approvalMode', m)),
-        Lead(
-          '${switch (mode) {
-            'autopilot' => tr('fl.consent.autopilot'),
-            'ask-writes' => tr('fl.consent.askWrites'),
-            'ask-all' => tr('fl.consent.askAll'),
-            _ => tr('fl.consent.readOnly'),
-          }} ${tr('fl.consent.atOnce')}',
-        ),
-        if (!widget.remote)
-          Lead(
-            can.isEmpty
-                ? tr('fl.consent.nothing')
-                : tr(mode == 'autopilot' ? 'fl.consent.canAuto' : 'fl.consent.canAsk', {
-                    'list': can.join('; '),
-                  }),
-          ),
-      ],
-    );
-  }
 
   // ── What the agent can do ─────────────────────────────────────────────────
 

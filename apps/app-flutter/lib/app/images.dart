@@ -206,14 +206,14 @@ String picturesLines({required bool runJs}) =>
     'to change it. If the user wants a photo or a generated image and nothing else, do not draw: '
     'say that it cannot be made here and why.\n';
 
-/// The files lines with Files OFF (the app's `NO_FILES_LINES`, Settings → App and data → Tools):
+/// The files lines with Files OFF (the app's `NO_FILES_LINES`, Settings → Tools):
 /// no file tool, no file kept - an attachment is in the message only -, no picture drawn as a
 /// file. (Its sentence about an attached PDF comes with the demo's PDF reader.)
 const noFilesLines =
     "- Files are switched off in the user's settings: what they attach reaches you in their "
     'message only and is not kept, and you have no tools to list, read or save files. When they '
     'want something as a file, give its content in your answer and say that files are off in '
-    'Settings → App and data.\n'
+    'Settings → Tools.\n'
     '- $generateSentence\n'
     '- When the user asks for a picture and you have no generate_image, or generate_image failed '
     'for good (refused again after the reworded attempt, no quota for images on this key, no '
@@ -253,8 +253,8 @@ const devicePictureLine =
 
 /// What the assistant does when the person asks for a picture (`pictureRule`, a provider's image
 /// model or the one on this device - [device]): one fixed sentence per choice and model. Empty
-/// without an image model.
-String pictureRule(String choice, String? imageModel, {bool device = false}) {
+/// without an image model. [asks]: the run has `ask_user` (Settings → Tools → Questions to you).
+String pictureRule(String choice, String? imageModel, {bool device = false, bool asks = true}) {
   if (imageModel == null) return '';
   final model = _modelName(imageModel);
   final made = device
@@ -271,6 +271,13 @@ String pictureRule(String choice, String? imageModel, {bool device = false}) {
           "picture could not be made - drawing is the user's setting. Use generate_image (the "
           'image model $model) only when they ask in so many words for a generated image or a '
           'photo.',
+    // With no question card there is nobody to ask: draw, which costs nothing, and say so.
+    _ when !asks =>
+      '- When the user asks for a picture and has not said how it should be made, draw it '
+          'yourself as SVG the way the rule above says (an SVG file in /media), without asking and '
+          'without the sentence about why a generated picture could not be made, and say in a few '
+          'words that it can also be generated ($made). Use generate_image when they ask for a '
+          'generated image or a photo.',
     _ =>
       '- When the user asks for a picture and has not said how it should be made, ask them ONCE '
           'with ask_user before making anything: one short question in their language with two '
@@ -314,11 +321,12 @@ String imagesInstruction({
   ImageChoice? image,
   required bool runJs,
   bool files = true,
+  bool asks = true,
 }) {
   final device = image?.provider == deviceImageProvider;
   final rules = files
       ? [
-          pictureRule(choice, image?.label, device: device),
+          pictureRule(choice, image?.label, device: device, asks: asks),
           if (device) devicePictureLine,
           referenceRule(image?.label, image?.references ?? false),
         ]

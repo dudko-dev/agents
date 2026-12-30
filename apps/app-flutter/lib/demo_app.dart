@@ -448,6 +448,9 @@ class DemoAppState extends State<DemoApp> {
   /// Settings' tab.
   String _tab = 'providers';
 
+  /// The list of sites "Any" replaced, in this visit of Settings (Settings → Tools).
+  final _sitesBefore = SitesBefore();
+
   /// The searches that did not run, per run: said under its answer.
   final Map<String, List<SearchFailure>> _searchFailures = {};
 
@@ -1463,13 +1466,13 @@ class DemoAppState extends State<DemoApp> {
         memory: _deps.storage.context,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
-        // and data the person opens from the chat. Files off (Settings → App and data → Tools):
+        // and data the person opens from the chat. Files off (Settings → Tools):
         // none of them, nor a tool on a file of it (`sql_load_file`, `search_files`).
         tools: withWorkspace({
           ...createFileTools(_files),
           // The assistant's notes, with memory on (the app's `remember_fact` / `forget_fact`).
           if (_settings.learning) ...createMemoryTools(_facts),
-          // SQL tables, unless switched off in Settings → App and data → Tools.
+          // SQL tables, unless switched off in Settings → Tools.
           if (_settings.runSql) ..._sql.tools,
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
           if (_settings.localSearch) ...createLocalSearchTools(_searchIndex),
@@ -1802,6 +1805,7 @@ class DemoAppState extends State<DemoApp> {
       image: image,
       runJs: _settings.runJs,
       files: _settings.workspace,
+      asks: _settings.askUser,
     );
     final head = config.systemPrompt;
     return config.copyWith(
@@ -3139,6 +3143,7 @@ class DemoAppState extends State<DemoApp> {
       setState(() {});
       return;
     }
+    _sitesBefore.hosts = '';
     _open2(const (name: 'settings', provider: null));
   }
 
@@ -4188,8 +4193,8 @@ class DemoAppState extends State<DemoApp> {
     }),
   );
 
-  /// Settings → App and data → Tools: the same switch as the card's (one stored value), which is
-  /// on the MCP servers tab, where this leads.
+  /// Settings → Tools: the same switch as the card's (one stored value), which is on the MCP
+  /// servers tab, where this leads.
   Widget _selfLine(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -4752,6 +4757,34 @@ class DemoAppState extends State<DemoApp> {
         ];
       case 'voice':
         return [_voiceSection()];
+      case 'tools':
+        return [
+          ToolsSection(
+            runJs: _settings.runJs,
+            onRunJs: (on) => _update({'runJs': on}),
+            runSql: _settings.runSql,
+            onRunSql: (on) => _update({'runSql': on}),
+            workspace: _settings.workspace,
+            onWorkspace: (on) => _update({'workspace': on}),
+            web: remote
+                ? null
+                : (
+                    on: _settings.egress,
+                    hosts: _settings.egressAllow,
+                    before: _sitesBefore,
+                    onSwitch: (on) => _update({'egress': on}),
+                    onHosts: (text) => _update({'egressAllow': text}),
+                  ),
+            askUser: remote
+                ? null
+                : (value: _settings.askUser, onChanged: (on) => _update({'askUser': on})),
+            approvals: (
+              mode: _settings.approvalMode,
+              onChanged: (mode) => _update({'approvalMode': mode}),
+            ),
+          ),
+          if (!remote) _selfLine(context),
+        ];
       case 'memory':
         return [_group(SettingsGroup.memory, snapshot, remote)];
       case 'skills':
@@ -4807,27 +4840,6 @@ class DemoAppState extends State<DemoApp> {
               ),
             ],
           ),
-          ToolsSection(
-            runJs: _settings.runJs,
-            onRunJs: (on) => _update({'runJs': on}),
-            runSql: _settings.runSql,
-            onRunSql: (on) => _update({'runSql': on}),
-            workspace: _settings.workspace,
-            onWorkspace: (on) => _update({'workspace': on}),
-            web: remote
-                ? null
-                : (
-                    on: _settings.egress,
-                    hosts: _settings.egressAllow,
-                    onSwitch: (on) => _update({'egress': on}),
-                    onHosts: (text) => _update({'egressAllow': text}),
-                  ),
-            askUser: remote
-                ? null
-                : (value: _settings.askUser, onChanged: (on) => _update({'askUser': on})),
-          ),
-          if (!remote) _selfLine(context),
-          _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(key: _backupKey, deps: _backup),
           if (_updates case final updates?) UpdateSection(key: _updatesKey, updates: updates),
@@ -5128,7 +5140,7 @@ class DemoAppState extends State<DemoApp> {
             ? (f) => _convertFile(f, s)
             : null,
         convert: 'always',
-        // Files off (Settings → App and data → Tools): no Files panel nor its button, and an
+        // Files off (Settings → Tools): no Files panel nor its button, and an
         // attachment goes with its message only; the pictures an answer made still show.
         showFiles: s.filesPanel && s.workspace,
         showChatSearch: s.chatSearch,

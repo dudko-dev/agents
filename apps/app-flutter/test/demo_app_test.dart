@@ -593,7 +593,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('search-on')));
     expect(h.config.tools?.keys ?? const [], isNot(contains(webSearchTool)));
     // Without `web_fetch` it is the core's own `search`.
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     await tap(tester, find.byKey(const ValueKey('check-egress')));
     await openSettings(tester, 'search');
     await tap(tester, find.byKey(const ValueKey('search-on')));
@@ -990,9 +990,10 @@ void main() {
         return true;
       },
     );
-    await openSettings(tester, 'app');
     // A setting of the person's own, to see it come back.
-    await tap(tester, find.text('Autopilot'));
+    await openSettings(tester, 'tools');
+    await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
+    await openSettings(tester, 'app');
     expect(find.text('Last backup: never'), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('backup-open')));
     expect(find.textContaining('Without a passphrase the keys are not'), findsOneWidget);
@@ -1139,7 +1140,7 @@ void main() {
     }
     expect(h.config.systemPrompt, contains(computeAllInstruction));
     expect(h.config.tools![runSqlTool]!.description, runSqlDescription());
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     expect(find.byKey(const ValueKey('tools-setting')), findsOneWidget);
     expect(find.text(toolsTitle.toUpperCase()), findsOneWidget);
     expect(find.text(toolsLead), findsOneWidget);
@@ -1174,7 +1175,7 @@ void main() {
     expect(sandbox.worker, isNotNull);
     expect(h.config.excludedTools ?? const <String>[], isNot(contains(runJsTool)));
     expect(h.config.systemPrompt, contains(computeAllInstruction));
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     expect(find.text(runJsName), findsOneWidget);
     expect(find.text(runJsLead), findsOneWidget);
     // The app's order: Run JavaScript, then SQL tables.
@@ -1216,12 +1217,12 @@ void main() {
     expect(chatOf(tester).convert, 'always');
     expect(await converted(), contains("with run_js (await fs.readFile('/attachments/big.md')"));
     // run_js off: fs_read.
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     await tap(tester, find.byKey(const ValueKey('runjs-switch')));
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(await converted(), contains("with fs_read ('/attachments/big.md', a range of lines)"));
     // Files off: nothing kept.
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     await tap(tester, find.byKey(const ValueKey('workspace-switch')));
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(await converted(), contains('The rest is not kept: files are off'));
@@ -1259,7 +1260,7 @@ void main() {
     expect((chat.showFiles, chat.keepAttachments), (true, true));
     expect(chat.longText?.excerptChars, 4000);
     await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     expect(find.text(workspaceName), findsOneWidget);
     expect(find.text(workspaceLead), findsOneWidget);
     // The app's order: Run JavaScript, SQL tables, Files.
@@ -1296,7 +1297,7 @@ void main() {
     // Deletes nothing: the file is there, and back in the tools when Files is on again.
     expect(chat.files, isNotNull);
     expect((await tester.runAsync(() => chat.files!.read('/notes/kept.md')))!.content, 'mine');
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     await tap(tester, find.byKey(const ValueKey('workspace-switch')));
     expect(h.config.tools!.keys, containsAll(['fs_read', 'sql_load_file', searchFilesTool]));
     expect(h.config.systemPrompt, contains(computeAllInstruction));
@@ -1308,15 +1309,26 @@ void main() {
     final built = h.built.length;
     expect(built, greaterThan(0));
     expect(h.config.toolApproval?.mode, ToolApprovalMode.askWrites);
-    await openSettings(tester, 'app');
-    await tap(tester, find.text('Autopilot'));
+    await openSettings(tester, 'tools');
+    bool chosen(String mode) =>
+        tester.widget<RadioOption>(find.byKey(ValueKey('approval-$mode'))).selected;
+    String hint() => tester.widget<Note>(find.byKey(const ValueKey('approvals-hint'))).text;
+    expect([for (final m in approvalModes) chosen(m)], [false, true, false, false]);
+    // The chat's words.
+    for (final word in ['Auto', 'Ask', 'Ask always', 'Read only']) {
+      expect(find.text(word), findsOneWidget, reason: word);
+    }
+    await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
     expect(app.settings.approvalMode, 'autopilot');
     expect(app.controller!.value.approvalMode, 'autopilot');
+    expect(hint(), contains('a rule set for a tool still applies'));
     expect(h.built, hasLength(built));
-    // The chat's own switch is the same setting.
+    // The chat's own switch is the same setting, seen here at once.
     app.controller!.setApprovalMode('read-only');
     await settle(tester);
     expect(app.settings.approvalMode, 'read-only');
+    expect([for (final m in approvalModes) chosen(m)], [false, false, false, true]);
+    expect(hint(), startsWith('Only tools that read'));
   });
 
   testWidgets('Search my files and chats: on by default, its switch takes the tools away', (
@@ -1360,7 +1372,7 @@ void main() {
     expect(prompt, contains('- Note 299 of what was said'));
     expect(prompt, isNot(contains('- Note 0 of what was said')));
     expect(prompt, contains('Older notes not shown here, to leave room for the conversation:'));
-    expect(h.config.learning!.maxSkills, maxLessons);
+    expect((h.config.learning! as LearningConfig).maxSkills, maxLessons);
   });
 
   testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
@@ -1391,52 +1403,101 @@ void main() {
     expect(h.config.subagents, isNull);
     await tap(tester, find.byKey(const ValueKey('check-decision')));
     expect(h.config.decisionModel, isNull);
-    // Reading the web and asking are tools: on App and data, not among the models.
-    const tools = ['check-egress', 'input-egressAllow', 'check-askUser'];
+    // Reading the web and asking are tools: on their tab, not among the models.
+    const tools = ['check-egress', 'check-askUser', 'approvals-setting'];
     for (final key in tools) {
       expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
     }
-    await openSettings(tester, 'app');
+    await openSettings(tester, 'tools');
     for (final key in tools) {
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('tools-setting')),
-          matching: find.byKey(ValueKey(key)),
-        ),
-        findsOneWidget,
-        reason: key,
-      );
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
-    // The web: the hosts typed are the policy's list; the switch takes the tool away.
-    expect((h.config.egress! as EgressPolicy).allow, ['en.wikipedia.org', 'api.github.com']);
-    expect(find.text('on: 2 hosts'), findsOneWidget);
-    await type(tester, 'input-egressAllow', 'example.com');
-    expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
-    expect(find.text('on: 1 host'), findsOneWidget);
-    // The box keeps its text and the focus: the card is not made again while it is typed in.
-    EditableText box() => tester.widget<EditableText>(
-      find.descendant(
-        of: find.byKey(const ValueKey('input-egressAllow')),
-        matching: find.byType(EditableText),
-      ),
-    );
-    expect((box().controller.text, box().focusNode.hasFocus), ('example.com', true));
-    // A key pasted into it is said and not kept.
-    final secret = 'sk-ant-api03-${'Tq4w' * 10}';
-    await type(tester, 'input-egressAllow', secret);
-    expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
-    expect(find.text('This looks like a password or a key.'), findsOneWidget);
-    expect(box().controller.text, secret);
-    // Dots alone name no host: any public one, and it says so.
-    await type(tester, 'input-egressAllow', '. .');
-    expect((h.config.egress! as EgressPolicy).allow, isEmpty);
-    expect(find.text('on: any host'), findsOneWidget);
-    expect(find.text('This looks like a password or a key.'), findsNothing);
-    await tap(tester, find.byKey(const ValueKey('check-egress')));
-    expect(h.config.egress, isNull);
-    expect(find.byKey(const ValueKey('input-egressAllow')), findsNothing);
     await tap(tester, find.byKey(const ValueKey('check-askUser')));
     expect(h.config.askUser, isNull);
+  });
+
+  testWidgets('Reading sites: a row each; a site is pasted, refused and removed; the last stays; '
+      '"Any" is only chosen, and the list comes back', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    List<String> allow() => (h.config.egress! as EgressPolicy).allow!;
+    final rows = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('site-') &&
+          w is Padding,
+    );
+    List<String> listed() => [
+      for (final w in tester.widgetList(rows)) (w.key! as ValueKey<String>).value.substring(5),
+    ];
+    Finder radio(String key) => find.byKey(ValueKey(key));
+    bool chosen(String key) => tester.widget<RadioOption>(radio(key)).selected;
+    String? refused() {
+      final note = find.byKey(const ValueKey('site-refused'));
+      return note.evaluate().isEmpty ? null : tester.widget<Note>(note).text;
+    }
+
+    Future<void> add(String text) async {
+      await type(tester, 'input-site', text);
+      await tap(tester, find.byKey(const ValueKey('site-add')));
+    }
+
+    String typed() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('input-site')),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+    Future<void> remove(String site) => tap(tester, find.byKey(ValueKey('site-remove-$site')));
+
+    await openSettings(tester, 'tools');
+    expect(listed(), ['en.wikipedia.org', 'api.github.com']);
+    expect(allow(), listed());
+    expect((chosen('sites-listed'), chosen('sites-any')), (true, false));
+    // Refused, and said: a key, what is no site, a site listed already.
+    final secret = 'sk-ant-api03-${'Tq4w' * 10}';
+    await add(secret);
+    expect(refused(), 'This looks like a password or a key.');
+    expect(typed(), secret);
+    await add('nonsense');
+    expect(refused(), startsWith('Enter a site address'));
+    await add('API.github.com');
+    expect(refused(), 'API.github.com is already on the list.');
+    expect(listed(), ['en.wikipedia.org', 'api.github.com']);
+    // A pasted address is cut to its host.
+    await add('https://Example.org:443/some/page?x=1#top');
+    expect(refused(), isNull);
+    expect(typed(), '');
+    expect(listed(), ['en.wikipedia.org', 'api.github.com', 'example.org']);
+    expect(allow(), listed());
+    expect(app.settings.egressAllow, 'en.wikipedia.org, api.github.com, example.org');
+    // The last site is not removed: a list with none would mean any site.
+    await remove('en.wikipedia.org');
+    await remove('api.github.com');
+    await remove('example.org');
+    expect(refused(), startsWith('The last site stays on the list.'));
+    expect(listed(), ['example.org']);
+    expect(allow(), ['example.org']);
+    expect(app.settings.egressAllow, 'example.org');
+    expect(chosen('sites-listed'), isTrue);
+    // "Any": said with a warning; the list comes back in the same visit of Settings.
+    await tap(tester, radio('sites-any'));
+    expect(allow(), isEmpty);
+    expect(app.settings.egressAllow, '');
+    expect(find.byKey(const ValueKey('any-site-warning')), findsOneWidget);
+    expect(find.byKey(const ValueKey('input-site')), findsNothing);
+    await openSettings(tester, 'memory');
+    await openSettings(tester, 'tools');
+    await tap(tester, radio('sites-listed'));
+    expect(allow(), ['example.org']);
+    // Off: no tool.
+    await tap(tester, find.byKey(const ValueKey('check-egress')));
+    expect(h.config.egress, isNull);
+    expect(radio('sites-any'), findsNothing);
+    expect(find.byKey(const ValueKey('input-site')), findsNothing);
   });
 
   testWidgets('the roles: Fast and Smart as the tiers, escalation from one to the other', (
@@ -1659,8 +1720,9 @@ void main() {
     await openSettings(tester, 'models');
     await tap(tester, find.text('Advanced'));
     await type(tester, 'input-maxIterations', '9');
+    await openSettings(tester, 'tools');
+    await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
     await openSettings(tester, 'app');
-    await tap(tester, find.text('Autopilot'));
     expect(h.config.maxIterations, 9);
     await tap(tester, find.byKey(const ValueKey('reset')));
     expect(app.settings.overrides, isEmpty);
@@ -1673,8 +1735,9 @@ void main() {
   ) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
+    await openSettings(tester, 'tools');
+    await tap(tester, find.byKey(const ValueKey('approval-autopilot')));
     await openSettings(tester, 'app');
-    await tap(tester, find.text('Autopilot'));
     await tap(tester, find.byKey(const ValueKey('delete-all')));
     expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('confirm-yes')));
@@ -2644,10 +2707,11 @@ void main() {
     }
     expect(find.byKey(const ValueKey('mcp-by-server')), findsOneWidget);
     expect(find.byType(McpServersPanel), findsNothing);
-    await openSettings(tester, 'app');
-    expect(find.byKey(const ValueKey('group-consent')), findsOneWidget);
+    await openSettings(tester, 'tools');
+    expect(find.byKey(const ValueKey('approvals-setting')), findsOneWidget);
     expect(find.byKey(const ValueKey('check-egress')), findsNothing);
     expect(find.byKey(const ValueKey('check-askUser')), findsNothing);
+    await openSettings(tester, 'app');
     expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
     expect(find.byKey(const ValueKey('check-filesPanel')), findsNothing);
     expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);

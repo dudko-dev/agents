@@ -1,10 +1,9 @@
-// Settings → App and data → Tools, as the app has it (`ui/Settings.tsx`' `ToolsSection`): a card
-// per tool the person can switch off - "Run JavaScript" (`run_js`, the core's sandbox), "SQL
-// tables" (`run_sql`, `sql_tables`, `sql_load_file`), "Files" (the workspace: `features.ts`'
-// `workspace`), reading the web (`web_fetch` and its hosts, the web app's `WebFetchCard`) and
-// asking the person (`ask_user`). OFF MEANS ABSENT: the agent does not get the tool, and the
-// instruction does not name it. Files off deletes nothing: the files stay and are back when it is
-// on again.
+// Settings → Tools (the web app's `ToolsSection`): a card for reading sites (`web_fetch`), one per
+// tool the person can switch off - "Run JavaScript" (`run_js`, the core's sandbox), "SQL tables"
+// (`run_sql`, `sql_tables`, `sql_load_file`), "Files" (the workspace: `features.ts`'
+// `workspace`), questions to the person (`ask_user`) - and the approvals. OFF MEANS ABSENT: the
+// agent does not get the tool, and the instruction does not name it. Files off deletes nothing:
+// the files stay and are back when it is on again.
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/controls.dart';
 import '../settings/demo_settings.dart';
 import '../settings/look.dart';
+import '../settings/sites.dart';
 import 'controls.dart';
 import 'i18n.dart';
 
@@ -104,14 +104,24 @@ final sqlInstruction = computeInstruction(runJs: false, runSql: true);
 /// The lines with both on (the default).
 final computeAllInstruction = computeInstruction(runJs: true, runSql: true);
 
-/// Reading the web as the settings hold it: the switch, the hosts' text, and their changes.
+/// The list "Any" replaced, for the person's way back in the same visit of Settings.
+class SitesBefore {
+  String hosts = '';
+}
+
+/// Reading the web as the settings hold it: the switch, the sites' text, and their changes.
 typedef WebReading = ({
   bool on,
   String hosts,
+  SitesBefore before,
   ValueChanged<bool> onSwitch,
   ValueChanged<String> onHosts,
 });
 
+/// The consent mode: the stored value of the chat's own switch.
+typedef Approvals = ({String mode, ValueChanged<String> onChanged});
+
+/// Settings → Tools: what the assistant can do by itself, a card each.
 class ToolsSection extends StatelessWidget {
   const ToolsSection({
     super.key,
@@ -121,6 +131,7 @@ class ToolsSection extends StatelessWidget {
     required this.onRunSql,
     required this.workspace,
     required this.onWorkspace,
+    required this.approvals,
     this.web,
     this.askUser,
   });
@@ -130,6 +141,7 @@ class ToolsSection extends StatelessWidget {
   final ValueChanged<bool> onRunSql;
   final bool workspace;
   final ValueChanged<bool> onWorkspace;
+  final Approvals approvals;
 
   /// Reading the web and asking the person: null for an agent on a server, which has its own
   /// tools.
@@ -144,6 +156,7 @@ class ToolsSection extends StatelessWidget {
         title: toolsTitle,
         children: [
           Lead(toolsLead),
+          if (web case final web?) _ReadingSitesCard(web),
           _ToolRow(id: 'runjs', name: runJsName, lead: runJsLead, value: runJs, onChanged: onRunJs),
           _ToolRow(
             id: 'runsql',
@@ -159,20 +172,29 @@ class ToolsSection extends StatelessWidget {
             value: workspace,
             onChanged: onWorkspace,
           ),
-          if (web case final web?) _WebFetchCard(web),
           if (askUser case final ask?)
             _ToolRow(
               id: 'askuser',
               switchKey: const ValueKey('check-askUser'),
-              name: tr('fl.caps.ask'),
-              lead: tr('fl.caps.askLead'),
+              name: tr('set.ask'),
+              lead: tr('set.askLead'),
               value: ask.value,
               onChanged: ask.onChanged,
             ),
+          _ApprovalsCard(approvals),
         ],
       ),
     );
   }
+}
+
+/// A card's name (`h3.across__name.tier__name`: the h3's 1.17em, 650, accent-strong).
+Widget _cardName(BuildContext context, String name) {
+  final look = DemoLook.read(context);
+  return Text(
+    name,
+    style: look.text(size: 18.72, weight: const FontWeight(650), color: look.accentStrong),
+  );
 }
 
 /// A tool's card (`section.card.tier`): its name, its switch, a sentence about it.
@@ -198,7 +220,6 @@ class _ToolRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
     return AppCard(
       key: ValueKey('$id-setting'),
       child: Column(
@@ -209,18 +230,10 @@ class _ToolRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               children: [
-                // `h3.across__name.tier__name`: the h3's 1.17em and margins, 650, accent-strong.
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 18.72),
-                    child: Text(
-                      name,
-                      style: look.text(
-                        size: 18.72,
-                        weight: const FontWeight(650),
-                        color: look.accentStrong,
-                      ),
-                    ),
+                    child: _cardName(context, name),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -242,66 +255,163 @@ class _ToolRow extends StatelessWidget {
   }
 }
 
-/// Reading the web: the switch and, with it on, the hosts. The box keeps what is typed; a text
-/// that looks like a key is said and not kept.
-class _WebFetchCard extends StatefulWidget {
-  const _WebFetchCard(this.web);
+/// Reading sites: the switch, the choice between the listed sites and any, and the list. An
+/// empty text of sites means ANY site: only "Any" writes it, so the last site is not removed.
+class _ReadingSitesCard extends StatefulWidget {
+  const _ReadingSitesCard(this.web);
   final WebReading web;
 
   @override
-  State<_WebFetchCard> createState() => _WebFetchCardState();
+  State<_ReadingSitesCard> createState() => _ReadingSitesCardState();
 }
 
-class _WebFetchCardState extends State<_WebFetchCard> {
-  late String _text = widget.web.hosts;
+class _ReadingSitesCardState extends State<_ReadingSitesCard> {
+  String _typed = '';
 
-  @override
-  void didUpdateWidget(_WebFetchCard old) {
-    super.didUpdateWidget(old);
-    // A change made elsewhere (a reset, a restored backup) is shown as it is stored.
-    if (widget.web.hosts != old.web.hosts) _text = widget.web.hosts;
+  /// Why the last change was not made, and the site it was about.
+  ({SiteRefusal why, String site})? _said;
+
+  List<String> get _sites => egressHostsOf(widget.web.hosts);
+
+  void _choose(bool any) {
+    if (any == _sites.isEmpty) return;
+    final web = widget.web;
+    setState(() => _said = null);
+    if (any) web.before.hosts = web.hosts;
+    final back = web.before.hosts.isEmpty ? defaultEgressAllow : web.before.hosts;
+    web.onHosts(any ? '' : back);
   }
 
-  void _type(String text) {
-    setState(() => _text = text);
-    if (isEgressAllow(text)) widget.web.onHosts(text);
+  void _add() {
+    final typed = _typed.trim();
+    if (typed.isEmpty) return;
+    final next = addSite(widget.web.hosts, typed);
+    final hosts = next.hosts;
+    setState(() {
+      _said = hosts == null ? (why: next.refused!, site: typed) : null;
+      if (hosts != null) _typed = '';
+    });
+    if (hosts != null) widget.web.onHosts(hosts);
   }
 
-  Widget _hosts(BuildContext context) {
-    final count = DemoSettings({'egressAllow': widget.web.hosts}).egressHosts.length;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Field(
-        label: tr('set.hosts'),
-        below: Gapped(
-          gap: 4,
+  void _remove(int at) {
+    final next = removeSite(widget.web.hosts, at);
+    final site = _sites[at];
+    setState(() => _said = next == null ? (why: SiteRefusal.last, site: site) : null);
+    if (next != null) widget.web.onHosts(next);
+  }
+
+  String _words(({SiteRefusal why, String site}) said) => switch (said.why) {
+    SiteRefusal.secret => tr('set.hostsSecret'),
+    SiteRefusal.bad => tr('set.hostBad'),
+    SiteRefusal.duplicate => tr('set.hostDuplicate', {'host': said.site}),
+    SiteRefusal.full => tr('set.hostsFull'),
+    SiteRefusal.last => tr('set.hostLast'),
+  };
+
+  Widget _list(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (at, site) in _sites.indexed)
+          Padding(
+            key: ValueKey('site-$site'),
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(site, textDirection: TextDirection.ltr, style: bodyText(look)),
+                ),
+                const SizedBox(width: 12),
+                AppButton(
+                  key: ValueKey('site-remove-$site'),
+                  small: true,
+                  label: tr('mcp.remove'),
+                  semanticLabel: '${tr('mcp.remove')} $site',
+                  onPressed: () => _remove(at),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Row(
           children: [
-            if (!isEgressAllow(_text)) Note(tr('set.hostsSecret'), tone: NoteTone.warn),
-            Builder(
-              builder: (context) => Note(
-                '',
-                // A browser cannot pin DNS and reads only what CORS lets it; an app on a
-                // device has neither limit.
-                spans: withCode(context, tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'), const {
-                  'wildcard': '*.host',
+            Expanded(
+              child: TextBox(
+                key: const ValueKey('input-site'),
+                app: true,
+                maxLength: egressAllowMax,
+                keyboardType: TextInputType.url,
+                semanticLabel: tr('set.hosts'),
+                placeholder: tr('set.hosts'),
+                value: _typed,
+                onChanged: (text) => setState(() {
+                  _typed = text;
+                  _said = null;
                 }),
+                onSubmitted: _add,
               ),
             ),
-            Note(
-              count == 0 ? tr('set.webFetchAny') : trn('set.webFetchHosts', count),
-              key: const ValueKey('webfetch-state'),
-            ),
+            const SizedBox(width: 10),
+            AppButton(key: const ValueKey('site-add'), label: tr('mem.add'), onPressed: _add),
           ],
         ),
-        child: TextBox(
-          key: const ValueKey('input-egressAllow'),
-          app: true,
-          maxLength: egressAllowMax,
-          semanticLabel: tr('set.hosts'),
-          value: _text,
-          placeholder: 'en.wikipedia.org, *.github.com',
-          onChanged: _type,
+        if (_said case final said?) ...[
+          const SizedBox(height: 6),
+          Note(_words(said), key: const ValueKey('site-refused'), tone: NoteTone.warn),
+        ],
+        const SizedBox(height: 6),
+        Builder(
+          builder: (context) => Note(
+            '',
+            // A browser reads only what CORS lets it; an app on a device has no such limit.
+            spans: withCode(context, tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'), const {
+              'wildcard': '*.host',
+            }),
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _choice(BuildContext context) {
+    final any = _sites.isEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: tr('set.webFetch'),
+            child: Wrap(
+              spacing: 20,
+              children: [
+                RadioOption(
+                  key: const ValueKey('sites-listed'),
+                  label: tr('set.onlyAllowed'),
+                  selected: !any,
+                  onSelect: () => _choose(false),
+                ),
+                RadioOption(
+                  key: const ValueKey('sites-any'),
+                  label: tr('set.anySite'),
+                  selected: any,
+                  onSelect: () => _choose(true),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (any)
+            AppNote(tr('set.anySiteWarn'), key: const ValueKey('any-site-warning'))
+          else
+            _list(context),
+        ],
       ),
     );
   }
@@ -309,7 +419,7 @@ class _WebFetchCardState extends State<_WebFetchCard> {
   @override
   Widget build(BuildContext context) {
     final motion = ChatMotion.of(context);
-    final hosts = widget.web.on ? _hosts(context) : const SizedBox(width: double.infinity);
+    final choice = widget.web.on ? _choice(context) : const SizedBox(width: double.infinity);
     return _ToolRow(
       id: 'webfetch',
       switchKey: const ValueKey('check-egress'),
@@ -318,13 +428,62 @@ class _WebFetchCardState extends State<_WebFetchCard> {
       value: widget.web.on,
       onChanged: widget.web.onSwitch,
       below: motion.move == Duration.zero
-          ? hosts
+          ? choice
           : AnimatedSize(
               duration: motion.move,
               curve: motion.curve,
               alignment: AlignmentDirectional.topStart,
-              child: hosts,
+              child: choice,
             ),
+    );
+  }
+}
+
+/// "Approvals": the chat's consent modes, in its words; the chosen one's sentence under them.
+class _ApprovalsCard extends StatelessWidget {
+  const _ApprovalsCard(this.approvals);
+  final Approvals approvals;
+
+  static String _words(String mode) => switch (mode) {
+    'ask-writes' => 'mode.askWrites',
+    'ask-all' => 'mode.askAll',
+    'read-only' => 'mode.readOnly',
+    _ => 'mode.autopilot',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AgentLabels.of(context);
+    return AppCard(
+      key: const ValueKey('approvals-setting'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _cardName(context, tr('set.approvals')),
+          const SizedBox(height: 8),
+          Lead(tr('set.approvalsLead')),
+          const SizedBox(height: 6),
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: tr('set.approvals'),
+            child: Wrap(
+              spacing: 20,
+              children: [
+                for (final mode in approvalModes)
+                  RadioOption(
+                    key: ValueKey('approval-$mode'),
+                    label: labels.t(_words(mode)),
+                    selected: mode == approvals.mode,
+                    onSelect: () => approvals.onChanged(mode),
+                  ),
+              ],
+            ),
+          ),
+          Note(labels.t('${_words(approvals.mode)}Hint'), key: const ValueKey('approvals-hint')),
+        ],
+      ),
     );
   }
 }

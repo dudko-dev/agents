@@ -158,16 +158,16 @@ class DemoSettings {
   /// The model may search the web (`web_search`) through a connected provider's own search.
   bool get webSearch => _v('webSearch');
 
-  /// Run JavaScript (`run_js`, the core's sandbox): Settings → App and data → Tools, as the app's
+  /// Run JavaScript (`run_js`, the core's sandbox): Settings → Tools, as the app's
   /// `runJs` - on unless switched off; off, the agent gets no sandbox at all.
   bool get runJs => _v('runJs');
 
-  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → App and data → Tools, as
+  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → Tools, as
   /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
   bool get runSql => _v('runSql');
 
   /// Files (the workspace: the `fs_*` tools and every tool on a file of it, the Files panel,
-  /// attachments kept as files): Settings → App and data → Tools, as the app's `workspace` - on
+  /// attachments kept as files): Settings → Tools, as the app's `workspace` - on
   /// unless switched off. Off, an attachment still goes with its message but is not kept, and the
   /// files already there are NOT deleted (on again, every one is back).
   bool get workspace => _v('workspace');
@@ -242,12 +242,8 @@ class DemoSettings {
   /// The hosts as the person typed them (commas or spaces between).
   String get egressAllow => _v('egressAllow');
 
-  /// The allowed hosts; none = any public https host. An entry of nothing but dots and brackets
-  /// names no host (the core drops it).
-  List<String> get egressHosts => [
-    for (final host in parseHosts(egressAllow))
-      if (RegExp(r'[^.\[\]]').hasMatch(host)) host,
-  ];
+  /// The allowed hosts; none = any public https host.
+  List<String> get egressHosts => egressHostsOf(egressAllow);
 
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
@@ -347,7 +343,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'semanticModel': '',
   'semanticOff': '',
   'egress': true,
-  'egressAllow': 'en.wikipedia.org, api.github.com',
+  'egressAllow': defaultEgressAllow,
   'helpers': true,
   'askUser': true,
   'decision': true,
@@ -376,7 +372,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'webSearch': false,
   'searchProvider': '',
   'searchModel': '',
-  // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
+  // The app's tools the person can switch off (Settings → Tools): on by default.
   'runJs': true,
   'runSql': true,
   'workspace': true,
@@ -414,6 +410,9 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'theme': 'dark',
 });
 
+/// The sites `web_fetch` reads until the person chooses others.
+const defaultEgressAllow = 'en.wikipedia.org, api.github.com';
+
 /// The most of the hosts' text that is kept (the web app's bound).
 const egressAllowMax = 500;
 
@@ -425,6 +424,13 @@ bool isEgressAllow(Object? value) =>
 List<String> parseHosts(String text) => [
   for (final h in text.split(RegExp(r'[\s,;]+')))
     if (h.trim().isNotEmpty) h.trim(),
+];
+
+/// The hosts the policy holds: an entry of nothing but dots and brackets names no host (the core
+/// drops it).
+List<String> egressHostsOf(String text) => [
+  for (final host in parseHosts(text))
+    if (RegExp(r'[^.\[\]]').hasMatch(host)) host,
 ];
 
 Skill? _skillOf(Object? raw) {
