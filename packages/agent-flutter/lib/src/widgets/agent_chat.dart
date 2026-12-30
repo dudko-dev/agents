@@ -942,6 +942,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         null => null,
       };
 
+  /// When the run of the chat shown began: its own answer says so. One sent or resumed that has
+  /// not begun has none yet, and takes no earlier run's.
+  static int? _runStartedAt(AgentSnapshot s) =>
+      s.messages.where((m) => m.role == 'assistant' && m.pending).lastOrNull?.startedAt;
+
   /// How long the last answer of the chat shown took.
   static int? _lastRunMs(AgentSnapshot s) =>
       s.messages.where((m) => m.role == 'assistant').lastOrNull?.durationMs;
@@ -2003,7 +2008,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       showPageContext: widget.showPageContext,
       chat: several ? s.sessionId : null,
       drafts: several ? _drafts : null,
-      runStartedAt: several ? s.runStartedAt : null,
+      runStartedAt: several ? _runStartedAt(s) : null,
       lastRunMs: several ? _lastRunMs(s) : null,
       refusalOf: !several
           ? null

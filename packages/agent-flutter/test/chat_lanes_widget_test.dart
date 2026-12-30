@@ -520,6 +520,50 @@ void main() {
     await rig.close();
   });
 
+  testWidgets('a message sent or resumed is not timed by the run before it', (tester) async {
+    final c = _Lanes();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: AgentChat(controller: c)),
+      ),
+    );
+    int ago(int ms) => DateTime.now().millisecondsSinceEpoch - ms;
+    AgentComposer composer() => tester.widget<AgentComposer>(find.byType(AgentComposer));
+    Finder shows(String time) => find.descendant(
+      of: find.byKey(const ValueKey('composer-timer')),
+      matching: find.text(time),
+    );
+    void began(String goal, int ms) => c.at({'type': 'run.start', 'goal': goal}, ago(ms));
+    void over() {
+      c.at({'type': 'final', 'text': 'ok'}, ago(0));
+      c.status('ready');
+    }
+
+    c.status('running');
+    began('one', 65000);
+    await tester.pump();
+    expect(shows('1m 5s'), findsOneWidget);
+    over();
+    c.status('running');
+    c.submitted('two');
+    await tester.pump();
+    expect(composer().runStartedAt, isNull);
+    expect(shows('0s'), findsOneWidget);
+    began('two', 5000);
+    await tester.pump();
+    expect(shows('5s'), findsOneWidget);
+    // A resume shows no new message.
+    over();
+    await tester.pump();
+    c.status('running');
+    await tester.pump();
+    expect(composer().runStartedAt, isNull);
+    expect(shows('0s'), findsOneWidget);
+    over();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('reading aloud stops when its chat is left', (tester) async {
     final engine = FakeEngine();
     final speak = createDeviceSpeaker(engine);
@@ -1304,6 +1348,12 @@ class _Lanes extends FakeController {
   ]);
 
   void undelivered(List<String> words) => apply(UndeliveredAction(words));
+
+  /// A message sent whose run has not begun.
+  void submitted(String goal) => apply(SubmittedAction(goal));
+
+  /// An event of the run at [time].
+  void at(Json event, int time) => apply(EventAction(event, at: time));
 
   void turn(String id, [List<Json>? messages]) {
     session = id;

@@ -431,6 +431,41 @@ void main() {
     expect(timer, findsNothing);
   });
 
+  testWidgets('a run that has not begun is not timed by another one', (tester) async {
+    int? began;
+    final host = _Host(
+      tester,
+      (chat, drafts) => AgentComposer(
+        chat: chat,
+        drafts: drafts,
+        running: true,
+        runStartedAt: began,
+        onSend: (_, _) => null,
+      ),
+    );
+    final timer = find.byKey(const ValueKey('composer-timer'));
+    Finder shows(String time) => find.descendant(of: timer, matching: find.text(time));
+    Future<void> wait() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await host.show();
+    await wait();
+    expect(shows('1s'), findsOneWidget);
+    // Another chat, answering too.
+    await host.go('b');
+    expect(shows('0s'), findsOneWidget);
+    began = DateTime.now().millisecondsSinceEpoch - 65000;
+    await host.go('b');
+    expect(shows('1m 5s'), findsOneWidget);
+    await wait();
+    // Over, and the next one sent, between two frames.
+    began = null;
+    await host.go('b');
+    expect(shows('0s'), findsOneWidget);
+  });
+
   testWidgets('what cannot be done now is said, and nothing is done', (tester) async {
     final ran = <String>[];
     final host = _Host(

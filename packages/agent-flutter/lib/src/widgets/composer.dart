@@ -2390,7 +2390,10 @@ class _RunTimerState extends State<_RunTimer> {
   @override
   void didUpdateWidget(_RunTimer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.running == oldWidget.running) return;
+    // Another chat's run, or the next one begun between two frames: counted from here until it
+    // says when it began.
+    final another = widget.chat != oldWidget.chat || widget.startedAt != oldWidget.startedAt;
+    if (widget.running == oldWidget.running && !(widget.running && another)) return;
     if (widget.running) {
       _start();
     } else {
