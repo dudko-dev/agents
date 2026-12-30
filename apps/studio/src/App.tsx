@@ -10,6 +10,7 @@ import { LocalStudio } from './LocalStudio.tsx'
 import { initialMode, readStoredMode, saveMode, type StudioMode } from './mode.ts'
 import { parseStudioPath } from './routes.ts'
 import { readConnection } from './settings.ts'
+import { StaleNotice } from './stale-chunks.tsx'
 import { SITE } from './ui.tsx'
 
 const MODES: { id: StudioMode; label: string; short: string; title: string }[] = [
@@ -109,6 +110,7 @@ export const App = () => {
       {/* The page's one h1, for screen readers and crawlers; the brand above says it on screen. */}
       <h1 className="st-sr">Pipeline Studio</h1>
       <main className="st-body">
+        <StaleNotice running={busy} />
         {mode === undefined ? (
           <p className="st-muted st-pad">Opening…</p>
         ) : mode === 'local' ? (

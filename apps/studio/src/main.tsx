@@ -7,6 +7,10 @@ import '@dudko.dev/agent-web-react/styles.css'
 import '@dudko.dev/agent-web-react/pipeline.css'
 import './studio.css'
 import { App } from './App.tsx'
+import { watchStaleChunks } from './stale-chunks.tsx'
+
+// A tab left open across a deploy: see stale-chunks.tsx.
+watchStaleChunks()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
