@@ -1,6 +1,8 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The screen of a conversation by voice**, `./voice`: `useVoiceChat` for `<AgentChat voice>` (the header's button and indicator, the bar in the message box's place, the screen on a narrow or low chat, the start dialog) and its parts, with `renderTasks` for a list of your own (also after the conversation). The assistant is named, and `overheard` words have a "Send" (`onSendOverheard`). Off unless passed, and not in the main entry (needs `./voice-session` of the next `@dudko.dev/agent-web-ui`)
+- A message box microphone that is put away (dictation, a voice message) stops
 - **Several chats answered at once:** `useAgent` takes `backgroundRuns` and gives `chats`, `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`. `<AgentChat>` keeps the list in use while an answer comes and marks each chat (answering, waiting for you, a new answer, failed), marks the list's button while a chat not shown waits for you, names the chat over its consent and question cards, keeps each chat's unsent message, files, voice recording and place in the transcript, offers "Stop all", and asks before it deletes a chat that is being answered. A run over a limit leaves the message in the box and says why. New props: `showChatActivity`, `renderChatActivity`, `confirmDeleteAnswering`, `showCardChat`, `showStopAll`, `showRunRefusal`, `renderRunRefusal` (on `@dudko.dev/agent-web-ui` with `backgroundRuns`)
 - `useChatHistory` saves the chats answered while another is shown and gives `activity`
 - The minimal `<Composer>` keeps the text when `onSubmit` returns `false`

@@ -112,6 +112,29 @@ export interface AgentChatClassNames {
   scrim?: string
 }
 
+/** What `voice` of `<AgentChat>` takes: `useVoiceChat` of the `./voice` entry makes it. */
+export interface AgentChatVoice {
+  parts: (shape: AgentChatVoiceShape) => AgentChatVoiceParts
+}
+
+export interface AgentChatVoiceShape {
+  /** A narrow or low chat: a conversation takes its whole column. */
+  compact: boolean
+}
+
+export interface AgentChatVoiceParts {
+  /** The microphone of a conversation is on: the message box's own are put away. */
+  active: boolean
+  /** In the header: the way in, or the indicator. */
+  header: ReactNode
+  /** Over the transcript and the footer. */
+  screen: ReactNode
+  /** Right before the message box. */
+  dock: ReactNode
+  /** Beside the column: the dialog, what screen readers are told, the host's tasks. */
+  extra: ReactNode
+}
+
 export interface AgentChatProps {
   /**
    * An explicit controller from {@link useAgent}. If omitted, the component
@@ -412,6 +435,8 @@ export interface AgentChatProps {
   /** A question of the agent's (gets the built-in card as `fallback`, and `answer`). */
   renderQuestion?: QuestionPromptProps['renderQuestion']
   slots?: AgentChatSlots
+  /** A conversation by voice (off by default): `useVoiceChat` of the `./voice` entry. */
+  voice?: AgentChatVoice
   /**
    * How a picture in the transcript opens: in the image viewer over the chat (default true),
    * or - `false` - as a link in a new tab, as it used to.
@@ -740,6 +765,7 @@ const AgentChatInner = ({
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
+  voice,
   showThinking = false,
   renderContent,
   renderMessage,
@@ -1300,6 +1326,9 @@ const AgentChatInner = ({
       </>
     ) : undefined
 
+  // A conversation by voice: its own entry draws it, these are the places.
+  const talk = voice?.parts({ compact: narrow === true || low !== undefined })
+
   // Asked of the user, in this order: tool calls (the agent's and an app's), the model's own
   // questions, what an app asks besides (a link, a message), then a server's questions.
   const cardApprovals =
@@ -1409,6 +1438,7 @@ const AgentChatInner = ({
             <UsageBadge usage={agent.totalUsage} compact={narrow !== false} />
           </span>
         )}
+        {talk?.header}
         {panelFiles && (
           <button
             type="button"
@@ -1512,6 +1542,9 @@ const AgentChatInner = ({
 
       <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
         {header}
+        {/* A header of the host's own, or none: the indicator still has its row. */}
+        {slots.header !== undefined && talk?.header}
+        {talk?.screen}
 
         <div
           className={cx('awr-chat__body', restored && 'is-restored', classNames.body)}
@@ -1635,6 +1668,7 @@ const AgentChatInner = ({
               compacting={compacting.has(agent.sessionId)}
             />
           )}
+          {talk?.dock}
           {composer === false ? (
             agent.error &&
             agent.status === 'error' && (
@@ -1667,6 +1701,7 @@ const AgentChatInner = ({
                   }
                 : {})}
               {...composer}
+              {...(talk?.active ? { speech: false, voiceMessage: false } : {})}
             />
           )}
         </div>
@@ -1767,6 +1802,7 @@ const AgentChatInner = ({
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}
         </aside>
       )}
+      {talk?.extra}
     </div>
   )
 }

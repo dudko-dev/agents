@@ -49,6 +49,13 @@ test('decide: one word of the language model, the context as data, its tokens co
   )
 })
 
+test('decide: an option without a description is listed by its id alone', async () => {
+  const { agent, calls } = await make(() => ({ text: 'not' }))
+  const options = [{ id: 'addressed', description: 'it was' }, { id: 'not' }]
+  assert.equal(await agent.decide({ ...QUESTION, options }), 'not')
+  assert.match(calls[0].system, /^- "not"$/m)
+})
+
 test('decide: the light tier answers when one is named', async () => {
   const light = scriptedModel(() => ({ text: 'not' }))
   const { agent, calls } = await make(() => ({ text: 'addressed' }), {

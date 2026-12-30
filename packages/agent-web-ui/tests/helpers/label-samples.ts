@@ -188,6 +188,14 @@ export const SAMPLES: Record<string, Args[]> = {
   'deviceModels.total': text,
   'deviceModels.overLimit': [['5.1 GB', S]],
   'deviceModels.overLimitAfter': [['5.1 GB', S]],
+  'voice.endsBoth': [[S, 'x']],
+  'voice.endsOne': text,
+  'voice.afterSilence': counts,
+  'voice.afterTime': counts,
+  'voice.autopilotWarningNote': text,
+  'voice.speakerLine': text,
+  'voice.notSent': text,
+  'voice.say': [[S, 'x']],
 }
 
 /**
