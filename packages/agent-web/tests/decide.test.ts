@@ -83,9 +83,13 @@ test('decide: what is not an answer, a failure, a stop and the time are no answe
     } as never,
     toolMode: 'native',
   })
+  // A request under way keeps the process alive; this model has none, and the time limit's own
+  // timer does not (Node 22 would end the file here).
+  const alive = setTimeout(() => {}, 5000)
   const from = Date.now()
   assert.equal(await slow.decide(QUESTION, { timeoutMs: 100 }), undefined)
   assert.ok(Date.now() - from < 5000)
+  clearTimeout(alive)
 })
 
 test('decide: the decision model answers first; below its threshold the language model', async () => {
