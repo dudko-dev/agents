@@ -537,26 +537,33 @@ const tr: Catalog = {
   'set.subagentsLead':
     'Asistan, bir görevin bölümleri için yardımcılar başlatabilir. Aynı modellerde çalışırlar, bu sohbetin bütçesini harcarlar ve değişiklik yapmadan önce sorarlar; tıpkı asistan gibi.',
   'set.tools': 'Araçlar',
-  'set.toolsLead':
-    'Asistanın bu tarayıcıda kullanabildikleri. Hepsi ücretsizdir ve burada çalışır. Birini kapatırsanız asistan onu hiç almaz.',
+  'set.toolsLead': 'Asistanın kendi başına yapabildikleri. Kapattığınızı alamaz.',
   'set.runJs': 'JavaScript çalıştırma',
-  'set.runJsLead':
-    'Kesin sonuçlar için korumalı alanda küçük programlar: aritmetik, tarihler, sayma, veri ayrıştırma. Bir programın ağ erişimi yoktur.',
+  'set.runJsLead': 'Kesin hesaplar, tarihler ve veri ayrıştırma. Ağ erişimi yok.',
   'set.runSql': 'SQL tabloları',
   'set.runSqlLead':
-    'Satır ve sütunlardaki veriler için bellekte bir veritabanı: toplamlar, gruplama, sıralama. Tabloları bir görev boyunca kalır.',
+    'Toplamlar, gruplama ve sıralama için bellekte bir veritabanı. Bir görev boyunca yaşar.',
   'set.workspace': 'Dosyalar',
   'set.workspaceLead':
-    'Eklediğiniz dosyalar bu tarayıcıda saklanır, asistan dosyalarınızı okuyabilir ve yenilerini kaydedebilir, Dosyalar paneli de onları gösterir. Kapalıyken ek yine mesajınızla gider ama saklanmaz ve asistan dosya okuyamaz ya da kaydedemez. Kapatmak hiçbir şeyi silmez: dosyalarınız kalır ve açtığınızda geri gelir.',
-  'set.webFetch': "Web'i okumasına izin ver (web_fetch)",
-  'set.webFetchLead':
-    'Kapalı: ajanın kendi isteğini göndermesinin hiçbir yolu yoktur. Açık: aşağıdaki sunucularla sınırlı tek bir araç, web_fetch, alır.',
-  'set.webFetchAny': 'açık: herhangi bir sunucu',
-  'set.webFetchHosts': { one: 'açık: {count} sunucu', other: 'açık: {count} sunucu' },
-  'set.hosts': 'İzinli sunucular',
+    'Asistan dosyalarınızı okur ve yenilerini kaydeder. Dosyalar bu cihazda kalır. Kapatmak hiçbir şeyi silmez.',
+  'set.webFetch': 'Siteleri okuma',
+  'set.webFetchLead': 'Asistan sayfaları açar ve okur.',
+  'set.hosts': 'Site adresi',
   'set.hostsNote':
-    "Virgülle ayrılmış; {wildcard} alt alan adlarını kapsar. Boş = herhangi bir genel https sunucusu — DNS'i sabitleyemeyen bir tarayıcıda riskli; bir liste tutun. Yalnızca başka bir kaynaktan okumaya izin veren (CORS) siteler yanıt verir.",
+    '{wildcard} alt alan adlarını kapsar. Yalnızca başka kaynaktan okumaya (CORS) izin veren siteler yanıt verir.',
   'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
+  'set.onlyAllowed': 'Yalnızca izin verilenler',
+  'set.anySite': 'Herhangi biri',
+  'set.anySiteWarn':
+    'Asistan bu durumda herkese açık her siteyi okuyabilir ve bir sayfada onu yönlendirmek için yazılmış metin olabilir.',
+  'set.hostBad': 'Bir site adresi girin, örneğin en.wikipedia.org.',
+  'set.hostDuplicate': '{host} zaten listede.',
+  'set.hostsFull': 'Liste dolu. Başka bir site eklemek için birini kaldırın.',
+  'set.hostLast': 'Son site listede kalır. Hiçbir site okunmasın istiyorsanız okumayı kapatın.',
+  'set.ask': 'Size sorular',
+  'set.askLead': 'Asistan bir şey eksik kaldığında size sorabilir.',
+  'set.approvals': 'Onaylar',
+  'set.approvalsLead': 'Bir işlemden önce ne zaman sorulacağı. Aynı ayar sohbette de değişir.',
   'set.data': 'Verileriniz',
   'set.dataText':
     'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',

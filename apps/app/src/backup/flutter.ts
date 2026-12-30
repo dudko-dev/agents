@@ -238,6 +238,7 @@ const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen'
 const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> = {
   egress: 'boolean',
   egressAllow: 'hosts',
+  askUser: 'boolean',
   autoCompact: 'boolean',
   deviceImageModel: 'string',
   decision: 'boolean',
@@ -520,6 +521,7 @@ export const flutterSettings = (
     'runSql',
     'workspace',
     'egress',
+    'askUser',
     'selfSettings',
   ]) {
     const v = flag(k)

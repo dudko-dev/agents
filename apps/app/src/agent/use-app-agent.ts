@@ -264,16 +264,21 @@ export const useAppAgent = (options: {
    */
   subagents?: boolean
   /**
-   * The tools of Settings → App and data → Tools (`features.ts`): one switched off is not given
+   * The tools of Settings → Tools (`features.ts`): one switched off is not given
    * to the agent at all - nor to a helper -, the core gets no `sandbox` without `run_js`, the
    * consent rules and the instruction do not name it. Absent: all on.
    */
   features?: ToolFeatures
   /**
-   * The hosts `web_fetch` may read (Settings → App and data → Tools, `egress.ts`); empty: any
-   * public https host. Absent: the switch is off. Never given in a run whose window is compact.
+   * The hosts `web_fetch` may read (Settings → Tools, `egress.ts`); empty: any public https
+   * host. Absent: the switch is off. Never given in a run whose window is compact.
    */
   egress?: readonly string[]
+  /**
+   * Questions to the person (Settings → Tools): the core's `ask_user`. Off, the model is not
+   * given it, and neither the instruction nor a tool of the app names it. Absent: on.
+   */
+  askUser?: boolean
   /** What `picks` are made of is still being read: the listings, the notes. */
   reading?: boolean
   /**
@@ -284,6 +289,7 @@ export const useAppAgent = (options: {
 }) => {
   const { picks, image, transcription, listings, versions } = options
   const features = options.features ?? ALL_FEATURES
+  const asks = options.askUser !== false
   const featureKey = featuresKey(features)
   // The model the person chose to write the summaries (Advanced), built like the roles'.
   const summariserPick = options.tuning?.prefs?.summariser
@@ -665,6 +671,7 @@ export const useAppAgent = (options: {
     features,
     readHosts,
     facts?.window,
+    asks,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
@@ -727,13 +734,14 @@ export const useAppAgent = (options: {
               )
             },
             files,
+            asks,
             fitReference: FIT_REFERENCE,
             maxCalls: MAX_IMAGES_PER_RUN,
             timeoutMs: (b) => (b.kind === 'device' ? IMAGE_BOUND_MS + 60_000 : undefined),
           })
         : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready],
+    [ready, asks],
   )
   // `transcribe_audio` likewise over every speech-to-text model that can run now
   // (`transcribe-tool.ts`): mounted with a speech-to-text model of Settings (voice messages on), the
@@ -763,12 +771,13 @@ export const useAppAgent = (options: {
               )
             },
             files,
+            asks,
             maxCalls: MAX_IMAGES_PER_RUN,
             timeoutMs: () => undefined,
           })
         : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, features.workspace],
+    [ready, features.workspace, asks],
   )
   // The chip on a level: the models' own fine thinking stays out of the config (`tuneConfig`).
   const chatThinking = (options.thinking ?? 'auto') !== 'auto'
@@ -829,7 +838,7 @@ export const useAppAgent = (options: {
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
-      // Without run_js (Settings → App and data → Tools) no sandbox at all: the core loads none of it.
+      // Without run_js (Settings → Tools) no sandbox at all: the core loads none of it.
       ...(features.runJs
         ? {
             sandbox: {
@@ -928,8 +937,8 @@ export const useAppAgent = (options: {
       ...(hosted?.maxStepsPerTask ? { maxStepsPerTask: hosted.maxStepsPerTask } : {}),
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
       // chat's card, `useAgent` answers it): what the instruction uses for "generate or draw?".
-      // At most 3 a run, each waits five minutes (the core's defaults).
-      askUser: true,
+      // At most 3 a run, each waits five minutes (the core's defaults). Off in Settings → Tools.
+      askUser: asks,
       clientName: 'agent.dudko.dev/app',
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -957,6 +966,7 @@ export const useAppAgent = (options: {
       tools,
       featureKey,
       options.self?.key,
+      asks,
     ],
   )
   // The person's fine settings over it: the same object when none is set (Auto is today's).

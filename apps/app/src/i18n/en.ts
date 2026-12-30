@@ -566,25 +566,32 @@ export const en = {
     "The assistant may start helpers for parts of a task. They run on the same models, spend this chat's budget and ask before changes, just as the assistant does.",
   'set.tools': 'Tools',
   'set.toolsLead':
-    'What the assistant can use in this browser. All of them are free and run here. Switch one off and the assistant does not get it at all.',
+    'What the assistant can do by itself. Switch something off and it does not get it.',
   'set.runJs': 'Run JavaScript',
-  'set.runJsLead':
-    'Small programs in a sandbox for exact results: arithmetic, dates, counting, parsing. A program has no network access.',
+  'set.runJsLead': 'Exact arithmetic, dates and parsing. No network access.',
   'set.runSql': 'SQL tables',
-  'set.runSqlLead':
-    'A database in memory for data in rows and columns: totals, grouping, ranking. Its tables last for one task.',
+  'set.runSqlLead': 'A database in memory for totals, grouping and ranking. It lasts for one task.',
   'set.workspace': 'Files',
   'set.workspaceLead':
-    'What you attach is kept in this browser, the assistant can read your files and save new ones, and the Files panel shows them. Off, an attachment still goes with your message but is not kept, and the assistant cannot read or save files. Turning it off deletes nothing: your files stay and are back when you turn it on.',
-  'set.webFetch': 'Let it read the web (web_fetch)',
-  'set.webFetchLead':
-    'Off, the agent has no way to make a request of its own. On, it gets one tool, web_fetch, limited to the hosts below.',
-  'set.webFetchAny': 'on: any host',
-  'set.webFetchHosts': { one: 'on: {count} host', other: 'on: {count} hosts' },
-  'set.hosts': 'Allowed hosts',
+    'The assistant reads your files and saves new ones. They are kept on this device. Turning it off deletes nothing.',
+  'set.webFetch': 'Reading sites',
+  'set.webFetchLead': 'The assistant opens pages and reads them.',
+  'set.hosts': 'Site address',
   'set.hostsNote':
-    'Comma-separated; {wildcard} covers subdomains. Empty = any public https host — risky in a browser, which cannot pin DNS; keep a list. Only sites that allow cross-origin reads (CORS) answer at all.',
+    '{wildcard} covers subdomains. Only sites that allow cross-origin reads (CORS) answer.',
   'set.hostsSecret': 'This looks like a password or a key.',
+  'set.onlyAllowed': 'Only allowed',
+  'set.anySite': 'Any',
+  'set.anySiteWarn':
+    'The assistant can then read any public site, and a page can hold text written to steer it.',
+  'set.hostBad': 'Enter a site address such as en.wikipedia.org.',
+  'set.hostDuplicate': '{host} is already on the list.',
+  'set.hostsFull': 'The list is full. Remove a site to add another.',
+  'set.hostLast': 'The last site stays on the list. To read no sites, switch reading off.',
+  'set.ask': 'Questions to you',
+  'set.askLead': 'The assistant can check with you when it is missing something.',
+  'set.approvals': 'Approvals',
+  'set.approvalsLead': 'When to ask before an action. The same switch is in the chat.',
   'set.data': 'Your data',
   'set.dataText':
     'Keys, chats and settings stay in this browser. Your messages go only to the providers whose models answer in the chat, each with its own key.',

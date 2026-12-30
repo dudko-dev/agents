@@ -7,11 +7,14 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { ISearchConfig } from '@dudko.dev/agent-web'
 import {
+  addSite,
   DEFAULT_EGRESS_ALLOW,
   EGRESS_ALLOW_MAX,
   egressHosts,
   parseHosts,
   readableFrom,
+  removeSite,
+  siteOf,
   webRun,
 } from '../src/agent/egress.ts'
 import {
@@ -76,6 +79,76 @@ describe('the settings', () => {
     ])
     assert.deepEqual(egressHosts('. , ... [] a.example'), ['a.example'])
     assert.deepEqual(egressHosts(''), [])
+  })
+})
+
+describe('the list by rows (Settings → Tools): one text of hosts, as it is kept', () => {
+  test('what is typed or pasted is cut to its host', () => {
+    for (const [typed, site] of [
+      ['example.com', 'example.com'],
+      ['  Example.COM. ', 'example.com'],
+      ['https://www.example.com:8443/a/b?q=1#c', 'www.example.com'],
+      ['http://example.com', 'example.com'],
+      ['example.com/path', 'example.com'],
+      ['*.GitHub.com', '*.github.com'],
+      ['https://*.example.org/x', '*.example.org'],
+      ['bücher.de', 'xn--bcher-kva.de'],
+      ['https://пример.рф/страница', 'xn--e1afmkfd.xn--p1ai'],
+      ['93.184.216.34', '93.184.216.34'],
+      ['192.0.2.0/24', '192.0.2.0/24'],
+    ] as const)
+      assert.deepEqual(siteOf(typed), { site }, typed)
+  })
+  test('what is no site is refused, and what looks like a key or a password', () => {
+    for (const typed of [
+      '',
+      'nonsense',
+      'localhost',
+      '*.com',
+      'a.com, b.org',
+      'a.com b.org',
+      'ftp://example.com',
+      'javascript:alert(1)',
+      'someone@example.com',
+      '[2001:db8::1]',
+    ])
+      assert.deepEqual(siteOf(typed), { refused: 'bad' }, typed)
+    for (const typed of [
+      'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789',
+      'https://user:hunter2@example.com',
+      'https://api.example.com/?key=AIzaSyA1234567890abcdefghijklmnopqrstu',
+    ])
+      assert.deepEqual(siteOf(typed), { refused: 'secret' }, typed)
+  })
+  test('one more site, written in the text every version reads; a site once; a bounded list', () => {
+    assert.deepEqual(addSite('', 'example.com'), { hosts: 'example.com' })
+    assert.deepEqual(addSite('a.com,b.org  c.net;', 'https://d.io/x'), {
+      hosts: 'a.com, b.org, c.net, d.io',
+    })
+    assert.deepEqual(addSite('A.com., b.org', 'a.com'), { refused: 'duplicate' })
+    assert.deepEqual(addSite('a.com', 'nonsense'), { refused: 'bad' })
+    // 488 of the 500 characters: a short site still fits, a longer one does not.
+    const long = `${'a'.repeat(60)}.example, `.repeat(7).slice(0, -2)
+    assert.equal(long.length, 488)
+    assert.equal(EGRESS_ALLOW_MAX, 500)
+    assert.deepEqual(addSite(long, 'one-more.example.org'), { refused: 'full' })
+    assert.ok('hosts' in addSite(long, 'b.example'))
+  })
+  test('round trip: added and removed one by one, the text reads back as the rows', () => {
+    let text = DEFAULT_EGRESS_ALLOW
+    for (const typed of ['*.example.org', 'https://example.com/a'])
+      text = (addSite(text, typed) as { hosts: string }).hosts
+    const rows = ['en.wikipedia.org', 'api.github.com', '*.example.org', 'example.com']
+    assert.equal(text, rows.join(', '))
+    assert.deepEqual(egressHosts(text), rows)
+    assert.equal(parseSettings(JSON.stringify({ egressAllow: text })).egressAllow, text)
+    assert.equal(removeSite(text, 1), 'en.wikipedia.org, *.example.org, example.com')
+    assert.equal(removeSite('a.com b.org', 0), 'b.org')
+  })
+  test('the last site is not removed: a text with none means any site', () => {
+    assert.equal(removeSite('example.com', 0), undefined)
+    assert.equal(removeSite(' example.com, ... ', 0), undefined)
+    for (const at of [0, 1]) assert.ok(removeSite('a.com, b.org', at))
   })
 })
 

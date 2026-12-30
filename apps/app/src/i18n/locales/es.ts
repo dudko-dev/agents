@@ -557,30 +557,34 @@ const es: Catalog = {
   'set.subagentsLead':
     'El asistente puede iniciar ayudantes para partes de una tarea. Funcionan con los mismos modelos, gastan el presupuesto de este chat y piden permiso antes de hacer cambios, igual que el asistente.',
   'set.tools': 'Herramientas',
-  'set.toolsLead':
-    'Lo que el asistente puede usar en este navegador. Todo es gratis y funciona aquí. Si desactivas una, el asistente no la recibe en absoluto.',
+  'set.toolsLead': 'Lo que el asistente puede hacer por sí mismo. Lo que desactives no lo tendrá.',
   'set.runJs': 'Ejecutar JavaScript',
-  'set.runJsLead':
-    'Programas pequeños en un entorno aislado para resultados exactos: aritmética, fechas, recuentos, análisis de datos. Un programa no tiene acceso a la red.',
+  'set.runJsLead': 'Cálculos exactos, fechas y análisis de datos. Sin acceso a la red.',
   'set.runSql': 'Tablas SQL',
   'set.runSqlLead':
-    'Una base de datos en memoria para datos en filas y columnas: totales, agrupaciones, clasificaciones. Sus tablas duran una tarea.',
+    'Una base de datos en memoria para totales, agrupaciones y clasificaciones. Dura una tarea.',
   'set.workspace': 'Archivos',
   'set.workspaceLead':
-    'Lo que adjuntas se guarda en este navegador, el asistente puede leer tus archivos y guardar otros nuevos, y el panel Archivos los muestra. Desactivado, un adjunto sigue yendo con tu mensaje pero no se guarda, y el asistente no puede leer ni guardar archivos. Desactivarlo no borra nada: tus archivos se quedan y vuelven cuando lo actives.',
-  'set.webFetch': 'Permitir leer la web (web_fetch)',
-  'set.webFetchLead':
-    'Desactivado: el agente no tiene forma de enviar una solicitud propia. Activado: recibe una herramienta, web_fetch, limitada a los hosts de abajo.',
-  'set.webFetchAny': 'activado: cualquier host',
-  'set.webFetchHosts': {
-    one: 'activado: {count} host',
-    many: 'activado: {count} de hosts',
-    other: 'activado: {count} hosts',
-  },
-  'set.hosts': 'Hosts permitidos',
+    'El asistente lee tus archivos y guarda nuevos. Se conservan en este dispositivo. Desactivarlo no borra nada.',
+  'set.webFetch': 'Lectura de sitios',
+  'set.webFetchLead': 'El asistente abre páginas y las lee.',
+  'set.hosts': 'Dirección del sitio',
   'set.hostsNote':
-    'Separados por comas; {wildcard} cubre los subdominios. Vacío = cualquier host https público — arriesgado en un navegador, que no puede fijar el DNS; mantén una lista. Solo responden los sitios que permiten la lectura desde otro origen (CORS).',
+    '{wildcard} incluye los subdominios. Solo responden los sitios que permiten lecturas desde otro origen (CORS).',
   'set.hostsSecret': 'Esto parece una contraseña o una clave.',
+  'set.onlyAllowed': 'Solo los permitidos',
+  'set.anySite': 'Cualquiera',
+  'set.anySiteWarn':
+    'Entonces el asistente puede leer cualquier sitio público, y una página puede contener texto escrito para dirigirlo.',
+  'set.hostBad': 'Escribe la dirección de un sitio, por ejemplo en.wikipedia.org.',
+  'set.hostDuplicate': '{host} ya está en la lista.',
+  'set.hostsFull': 'La lista está llena. Quita un sitio para añadir otro.',
+  'set.hostLast':
+    'El último sitio se queda en la lista. Para no leer ningún sitio, desactiva la lectura.',
+  'set.ask': 'Preguntas para ti',
+  'set.askLead': 'El asistente puede pedirte una aclaración cuando le falta algo.',
+  'set.approvals': 'Aprobaciones',
+  'set.approvalsLead': 'Cuándo preguntar antes de una acción. Lo mismo se cambia en el chat.',
   'set.data': 'Tus datos',
   'set.dataText':
     'Las claves, los chats y los ajustes se quedan en este navegador. Tus mensajes solo van a los proveedores cuyos modelos responden en el chat, cada uno con su propia clave.',

@@ -532,26 +532,32 @@ const ht: Catalog = {
   'set.subagentsLead':
     'Asistan an ka lanse asistan pou kèk pati nan yon travay. Yo mache sou menm modèl yo, yo depanse bidjè chat sa a epi yo mande anvan yo fè chanjman, menm jan ak asistan an.',
   'set.tools': 'Zouti',
-  'set.toolsLead':
-    'Sa asistan an ka itilize nan navigatè sa a. Tout gratis epi yo mache isit la. Si ou fèmen youn, asistan an pa resevwa l ditou.',
+  'set.toolsLead': 'Sa asistan an ka fè poukont li. Etenn yon bagay, epi li pa p genyen li.',
   'set.runJs': 'Kouri JavaScript',
-  'set.runJsLead':
-    'Ti pwogram nan yon espas izole pou rezilta egzak: kalkil, dat, kontaj, analiz done. Yon pwogram pa gen aksè sou rezo a.',
+  'set.runJsLead': 'Kalkil egzak, dat ak analiz done. San aksè nan rezo a.',
   'set.runSql': 'Tablo SQL',
-  'set.runSqlLead':
-    'Yon baz done nan memwa pou done an ranje ak kolòn: total, gwoupman, klasman. Tablo li yo dire pou yon travay.',
+  'set.runSqlLead': 'Yon bazdone nan memwa pou total, gwoupman ak klasman. Li dire pou yon travay.',
   'set.workspace': 'Fichye',
   'set.workspaceLead':
-    'Sa ou tache rete nan navigatè sa a, asistan an ka li fichye ou yo epi anrejistre lòt nouvo, epi panno Fichye a montre yo. Lè l fèmen, yon atachman toujou ale ak mesaj ou a men li pa rete, epi asistan an pa ka li ni anrejistre fichye. Fèmen l pa efase anyen: fichye ou yo rete epi yo tounen lè ou limen l ankò.',
-  'set.webFetch': 'Kite l li entènèt la (web_fetch)',
-  'set.webFetchLead':
-    'Etenn: ajan an pa gen okenn fason pou voye pwòp demann li. Limen: li jwenn yon zouti, web_fetch, ki limite a sèvè ki anba yo.',
-  'set.webFetchAny': 'limen: nenpòt sèvè',
-  'set.webFetchHosts': { one: 'limen: {count} sèvè', other: 'limen: {count} sèvè' },
-  'set.hosts': 'Sèvè ki otorize',
+    'Asistan an li fichye ou yo epi li anrejistre nouvo. Yo rete sou aparèy sa a. Lè ou etenn li, anyen pa efase.',
+  'set.webFetch': 'Lekti sit yo',
+  'set.webFetchLead': 'Asistan an louvri paj epi li li yo.',
+  'set.hosts': 'Adrès sit la',
   'set.hostsNote':
-    'Separe ak vigil; {wildcard} kouvri sou-domèn yo. Vid = nenpòt sèvè https piblik — sa riske nan yon navigatè, ki pa ka fikse DNS; kenbe yon lis. Se sèlman sit ki pèmèt lekti depi yon lòt orijin (CORS) ki reponn.',
+    '{wildcard} kouvri soudomèn yo. Sèl sit ki pèmèt lekti soti nan yon lòt orijin (CORS) reponn.',
   'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
+  'set.onlyAllowed': 'Sèlman sa ki otorize',
+  'set.anySite': 'Nenpòt',
+  'set.anySiteWarn':
+    'Asistan an ka li nenpòt sit piblik, epi yon paj ka gen tèks ki ekri pou dirije li.',
+  'set.hostBad': 'Antre adrès yon sit, pa egzanp en.wikipedia.org.',
+  'set.hostDuplicate': '{host} deja nan lis la.',
+  'set.hostsFull': 'Lis la plen. Retire yon sit pou ajoute yon lòt.',
+  'set.hostLast': 'Dènye sit la rete nan lis la. Pou pa li okenn sit, etenn lekti a.',
+  'set.ask': 'Kesyon pou ou',
+  'set.askLead': 'Asistan an ka mande ou lè yon bagay manke li.',
+  'set.approvals': 'Apwobasyon',
+  'set.approvalsLead': 'Kilè pou mande anvan yon aksyon. Menm chwa a chanje nan chat la.',
   'set.data': 'Done ou yo',
   'set.dataText':
     'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',

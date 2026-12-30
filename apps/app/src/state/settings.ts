@@ -270,7 +270,7 @@ export interface AppSettings {
    */
   localSearch: boolean
   /**
-   * The tools of Settings → App and data → Tools (`agent/features.ts`), each ON unless the person
+   * The tools of Settings → Tools (`agent/features.ts`), each ON unless the person
    * turns it off; off, the tool is not given to the agent at all, its built-in skill is not
    * offered and the instruction does not name it. Added without a version: a record without them
    * reads as on - nothing changes for anyone until they switch one off.
@@ -287,7 +287,7 @@ export interface AppSettings {
    */
   workspace: boolean
   /**
-   * The web (Settings → App and data → Tools; `agent/egress.ts`): `web_fetch` under the core's
+   * The web (Settings → Tools; `agent/egress.ts`): `web_fetch` under the core's
    * egress policy. ON unless the person turns it off, from the hosts of `egressAllow` only; off,
    * the model has no way to make a request of its own. The assistant cannot change either value.
    * Added without a version: a record without them reads as on, with the default hosts.
@@ -295,6 +295,12 @@ export interface AppSettings {
   egress: boolean
   /** The hosts `web_fetch` may read, as the person typed them; empty: any public https host. */
   egressAllow: string
+  /**
+   * Questions to the person (Settings → Tools): the core's `ask_user`, one closed question with
+   * buttons. ON unless the person turns it off; off, the tool is not given to the agent and no
+   * sentence of the instruction names it. Added without a version: a record without it reads as on.
+   */
+  askUser: boolean
   /**
    * The assistant can change the app's settings (Settings → MCP servers → App settings;
    * `agent/self-settings.ts`): the tools of `@dudko.dev/agent-web/host-settings`, each change asked
@@ -419,6 +425,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   workspace: true,
   egress: true,
   egressAllow: DEFAULT_EGRESS_ALLOW,
+  askUser: true,
   selfSettings: true,
   selfSettingsOff: [],
   semanticSearch: false,
@@ -427,7 +434,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
-const MODES: ToolApprovalMode[] = ['autopilot', 'ask-writes', 'ask-all', 'read-only']
+/** The consent modes, in the order the chat's switch offers them (Settings → Tools too). */
+export const APPROVAL_MODES: readonly ToolApprovalMode[] = [
+  'autopilot',
+  'ask-writes',
+  'ask-all',
+  'read-only',
+]
 
 /**
  * Any stored settings, as the current version. Version 0 (no `v`) had one `operator`: it becomes
@@ -613,7 +626,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
         ? (value.language as AppSettings['language'])
         : 'auto',
     roles,
-    approvalMode: MODES.includes(value.approvalMode as ToolApprovalMode)
+    approvalMode: APPROVAL_MODES.includes(value.approvalMode as ToolApprovalMode)
       ? (value.approvalMode as ToolApprovalMode)
       : DEFAULT_SETTINGS.approvalMode,
     imageGeneration: value.imageGeneration !== false,
@@ -638,6 +651,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     runSql: value.runSql !== false,
     workspace: value.workspace !== false,
     egress: value.egress !== false,
+    askUser: value.askUser !== false,
     egressAllow: isEgressAllow(value.egressAllow)
       ? value.egressAllow
       : DEFAULT_SETTINGS.egressAllow,

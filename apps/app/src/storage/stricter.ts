@@ -127,6 +127,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   },
 
   // The person acts each time (the mic, a voice message, Listen), or it is no permission at all.
+  askUser: null,
   v: null,
   language: null,
   roles: null,

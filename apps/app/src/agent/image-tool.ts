@@ -39,6 +39,8 @@ export interface ImageRouterOptions {
   maxCalls: number
   /** One call's bound for a backend (the device takes minutes). */
   timeoutMs: (backend: Backend) => number | undefined
+  /** The run has `ask_user` (absent: yes): off, neither the description nor a refusal names it. */
+  asks?: boolean
 }
 
 /** Who made a picture, as the result tells the model. */
@@ -57,11 +59,15 @@ export const madeByOf = (b: Backend): MadeBy => ({
   cost: b.billing === 'paid' ? "paid with the key's image quota" : 'free',
 })
 
-export const IMAGE_ROUTER_DESCRIPTION =
+export const imageRouterDescription = (asks: boolean): string =>
   "Generate ONE image from a text prompt with an image model; the file is saved in the workspace folder /media and shown to the user, and you get back its path and which model made it (and whether it cost the key's quota). " +
   'model: the id of an image model from "Image models now" in the STATE; leave it out for the Settings default. ' +
-  'choice: whose choice the model is (left out: "default") - "default" (the user did not ask for any model: the Settings default), "user-named" (the user asked for this model or kind in their own words, in any language: put those words, copied exactly from their message, in quote) or "user-picked" (the user picked it in your ask_user question). The call is checked against what the user really wrote and picked. ' +
-  'If the user asked for a model or a kind that is not available, the call is refused with what IS available: then tell them and ask with ask_user before using anything else. ' +
+  'choice: whose choice the model is (left out: "default") - "default" (the user did not ask for any model: the Settings default), "user-named" (the user asked for this model or kind in their own words, in any language: put those words, copied exactly from their message, in quote)' +
+  (asks ? ' or "user-picked" (the user picked it in your ask_user question)' : '') +
+  '. The call is checked against what the user really wrote and picked. ' +
+  'If the user asked for a model or a kind that is not available, the call is refused with what IS available: then tell them and ask' +
+  (asks ? ' with ask_user' : '') +
+  ' before using anything else. ' +
   'images (optional): paths of reference pictures in the workspace, for a model that takes them. ' +
   "A cloud model costs money each call and a run has a small budget of media calls: generate only what the user asked for. The prompt is sent to the model's service (a cloud provider, the user's server, or nobody for a model on this device)."
 
@@ -96,8 +102,9 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
     return t
   }
 
+  const asks = o.asks !== false
   return defineTool({
-    description: IMAGE_ROUTER_DESCRIPTION,
+    description: imageRouterDescription(asks),
     inputSchema: z.object({
       prompt: z.string().min(1).max(MEDIA_MAX_PROMPT_CHARS).describe('What the image shows'),
       model: z
@@ -112,7 +119,9 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
         // that does not say whose choice it is can never reach another model, paid or free.
         .optional()
         .describe(
-          'Whose choice the model is: "default" (also when left out), "user-named" (with quote) or "user-picked" (after ask_user)',
+          asks
+            ? 'Whose choice the model is: "default" (also when left out), "user-named" (with quote) or "user-picked" (after ask_user)'
+            : 'Whose choice the model is: "default" (also when left out) or "user-named" (with quote)',
         ),
       quote: z
         .string()
@@ -141,6 +150,7 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
         ...(quote !== undefined ? { quote } : {}),
         said: ledger.said(),
         choices: ledger.choices(),
+        asks,
       })
       if (!decision.ok) throw new MediaError(`${GENERATE_IMAGE_TOOL}: ${decision.message}`)
       const backend = decision.backend

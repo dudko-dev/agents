@@ -556,30 +556,33 @@ const pt: Catalog = {
   'set.subagentsLead':
     'O assistente pode iniciar ajudantes para partes de uma tarefa. Usam os mesmos modelos, gastam o orçamento desta conversa e pedem autorização antes de fazer alterações, tal como o assistente.',
   'set.tools': 'Ferramentas',
-  'set.toolsLead':
-    'O que o assistente pode usar neste navegador. Tudo é gratuito e funciona aqui. Se desligar uma, o assistente não a recebe de todo.',
+  'set.toolsLead': 'O que o assistente faz sozinho. O que desligar ele não recebe.',
   'set.runJs': 'Executar JavaScript',
-  'set.runJsLead':
-    'Pequenos programas num ambiente isolado para resultados exatos: contas, datas, contagens, leitura de dados. Um programa não tem acesso à rede.',
+  'set.runJsLead': 'Cálculos exatos, datas e análise de dados. Sem acesso à rede.',
   'set.runSql': 'Tabelas SQL',
   'set.runSqlLead':
-    'Uma base de dados em memória para dados em linhas e colunas: totais, agrupamentos, classificações. As tabelas duram uma tarefa.',
+    'Uma base de dados em memória para totais, agrupamentos e classificações. Dura uma tarefa.',
   'set.workspace': 'Ficheiros',
   'set.workspaceLead':
-    'O que anexa fica guardado neste navegador, o assistente pode ler os seus ficheiros e guardar novos, e o painel Ficheiros mostra-os. Desligado, um anexo continua a ir com a mensagem, mas não é guardado, e o assistente não pode ler nem guardar ficheiros. Desligar não apaga nada: os ficheiros ficam e voltam quando o voltar a ligar.',
-  'set.webFetch': 'Permitir ler a web (web_fetch)',
-  'set.webFetchLead':
-    'Desligado: o agente não tem forma de enviar um pedido próprio. Ligado: recebe uma ferramenta, web_fetch, limitada aos anfitriões abaixo.',
-  'set.webFetchAny': 'ligado: qualquer anfitrião',
-  'set.webFetchHosts': {
-    one: 'ligado: {count} anfitrião',
-    many: 'ligado: {count} de anfitriões',
-    other: 'ligado: {count} anfitriões',
-  },
-  'set.hosts': 'Anfitriões permitidos',
+    'O assistente lê os seus ficheiros e guarda novos. Ficam neste dispositivo. Desligar não apaga nada.',
+  'set.webFetch': 'Leitura de sites',
+  'set.webFetchLead': 'O assistente abre páginas e lê-as.',
+  'set.hosts': 'Endereço do site',
   'set.hostsNote':
-    'Separados por vírgulas; {wildcard} abrange os subdomínios. Vazio = qualquer anfitrião https público — arriscado num navegador, que não consegue fixar o DNS; mantenha uma lista. Só respondem os sites que permitem a leitura a partir de outra origem (CORS).',
+    '{wildcard} inclui os subdomínios. Só respondem os sites que permitem leitura de outra origem (CORS).',
   'set.hostsSecret': 'Isto parece uma palavra-passe ou uma chave.',
+  'set.onlyAllowed': 'Só os permitidos',
+  'set.anySite': 'Qualquer um',
+  'set.anySiteWarn':
+    'Assim o assistente pode ler qualquer site público, e uma página pode conter texto escrito para o conduzir.',
+  'set.hostBad': 'Escreva o endereço de um site, por exemplo en.wikipedia.org.',
+  'set.hostDuplicate': '{host} já está na lista.',
+  'set.hostsFull': 'A lista está cheia. Remova um site para adicionar outro.',
+  'set.hostLast': 'O último site fica na lista. Para não ler nenhum site, desligue a leitura.',
+  'set.ask': 'Perguntas para si',
+  'set.askLead': 'O assistente pode perguntar quando lhe faltar alguma coisa.',
+  'set.approvals': 'Aprovações',
+  'set.approvalsLead': 'Quando perguntar antes de uma ação. O mesmo muda-se na conversa.',
   'set.data': 'Os seus dados',
   'set.dataText':
     'As chaves, as conversas e as definições ficam neste navegador. As suas mensagens só vão para os fornecedores cujos modelos respondem na conversa, cada um com a sua própria chave.',

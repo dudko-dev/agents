@@ -553,31 +553,32 @@ const sk: Catalog = {
   'set.subagentsLead':
     'Asistent môže spúšťať pomocníkov pre časti úlohy. Bežia na rovnakých modeloch, míňajú rozpočet tohto chatu a pred zmenami sa pýtajú rovnako ako asistent.',
   'set.tools': 'Nástroje',
-  'set.toolsLead':
-    'Čo môže asistent používať v tomto prehliadači. Všetko je zadarmo a beží tu. Keď niečo vypnete, asistent to vôbec nedostane.',
+  'set.toolsLead': 'Čo asistent vie sám. To, čo vypnete, nedostane.',
   'set.runJs': 'Spúšťanie JavaScriptu',
-  'set.runJsLead':
-    'Malé programy v izolovanom prostredí pre presné výsledky: počty, dátumy, sčítanie, spracovanie údajov. Program nemá prístup k sieti.',
+  'set.runJsLead': 'Presné výpočty, dátumy a rozbor údajov. Bez prístupu k sieti.',
   'set.runSql': 'Tabuľky SQL',
-  'set.runSqlLead':
-    'Databáza v pamäti pre údaje v riadkoch a stĺpcoch: súčty, zoskupovanie, poradie. Jej tabuľky vydržia jednu úlohu.',
+  'set.runSqlLead': 'Databáza v pamäti na súčty, zoskupovanie a poradia. Trvá jednu úlohu.',
   'set.workspace': 'Súbory',
   'set.workspaceLead':
-    'Čo pripojíte, sa uchová v tomto prehliadači, asistent môže čítať vaše súbory a ukladať nové a panel Súbory ich zobrazuje. Vypnuté: príloha sa so správou stále odošle, ale neuchová sa, a asistent nemôže súbory čítať ani ukladať. Vypnutie nič nemaže: súbory zostanú a po zapnutí sú späť.',
-  'set.webFetch': 'Povoliť čítať web (web_fetch)',
-  'set.webFetchLead':
-    'Vypnuté: agent nemá ako urobiť vlastnú požiadavku. Zapnuté: dostane jeden nástroj, web_fetch, obmedzený na hostiteľov nižšie.',
-  'set.webFetchAny': 'zap.: akýkoľvek hostiteľ',
-  'set.webFetchHosts': {
-    one: 'zap.: {count} hostiteľ',
-    few: 'zap.: {count} hostitelia',
-    many: 'zap.: {count} hostiteľa',
-    other: 'zap.: {count} hostiteľov',
-  },
-  'set.hosts': 'Povolení hostitelia',
+    'Asistent číta vaše súbory a ukladá nové. Zostávajú v tomto zariadení. Vypnutím sa nič nevymaže.',
+  'set.webFetch': 'Čítanie webov',
+  'set.webFetchLead': 'Asistent otvára stránky a číta ich.',
+  'set.hosts': 'Adresa webu',
   'set.hostsNote':
-    'Oddelené čiarkami; {wildcard} pokrýva subdomény. Prázdne = akýkoľvek verejný https hostiteľ — riskantné v prehliadači, ktorý nemôže pripnúť DNS; majte zoznam. Odpovedajú len weby, ktoré povoľujú čítanie z iného pôvodu (CORS).',
+    '{wildcard} zahŕňa subdomény. Odpovedia len weby, ktoré povoľujú čítanie z iného pôvodu (CORS).',
   'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
+  'set.onlyAllowed': 'Len povolené',
+  'set.anySite': 'Akékoľvek',
+  'set.anySiteWarn':
+    'Asistent potom môže čítať akýkoľvek verejný web a na stránke môže byť text napísaný tak, aby ho riadil.',
+  'set.hostBad': 'Zadajte adresu webu, napríklad en.wikipedia.org.',
+  'set.hostDuplicate': '{host} už v zozname je.',
+  'set.hostsFull': 'Zoznam je plný. Pred pridaním ďalšieho webu niektorý odstráňte.',
+  'set.hostLast': 'Posledný web v zozname zostáva. Ak sa nemá čítať žiadny, vypnite čítanie.',
+  'set.ask': 'Otázky pre vás',
+  'set.askLead': 'Asistent sa môže opýtať, keď mu niečo chýba.',
+  'set.approvals': 'Schvaľovanie',
+  'set.approvalsLead': 'Kedy sa pýtať pred akciou. To isté sa prepína v chate.',
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľom, ktorých modely odpovedajú v chate, každému s jeho vlastným kľúčom.',

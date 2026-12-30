@@ -517,6 +517,7 @@ test('every screen fits 320 px with no sideways scroll', async ({ page }) => {
   for (const tab of [
     'Models',
     'Images',
+    'Tools',
     'Memory',
     'Skills',
     'MCP servers',

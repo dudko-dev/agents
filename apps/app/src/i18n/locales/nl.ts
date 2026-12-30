@@ -549,26 +549,34 @@ const nl: Catalog = {
   'set.subagentsLead':
     'De assistent kan helpers starten voor delen van een taak. Ze draaien op dezelfde modellen, gebruiken het budget van deze chat en vragen eerst toestemming voor wijzigingen, net als de assistent.',
   'set.tools': 'Hulpmiddelen',
-  'set.toolsLead':
-    'Wat de assistent in deze browser kan gebruiken. Alles is gratis en draait hier. Zet je er een uit, dan krijgt de assistent het helemaal niet.',
+  'set.toolsLead': 'Wat de assistent zelf kan. Wat u uitzet, krijgt hij niet.',
   'set.runJs': 'JavaScript uitvoeren',
-  'set.runJsLead':
-    'Kleine programma’s in een afgeschermde omgeving voor exacte uitkomsten: rekenen, datums, tellen, gegevens ontleden. Een programma heeft geen netwerktoegang.',
+  'set.runJsLead': 'Exacte berekeningen, datums en gegevens ontleden. Zonder netwerktoegang.',
   'set.runSql': 'SQL-tabellen',
   'set.runSqlLead':
-    'Een database in het geheugen voor gegevens in rijen en kolommen: totalen, groeperen, rangschikken. De tabellen blijven één taak bestaan.',
+    'Een database in het geheugen voor totalen, groeperen en ranglijsten. Ze blijft één taak bestaan.',
   'set.workspace': 'Bestanden',
   'set.workspaceLead':
-    'Wat je bijvoegt, blijft in deze browser bewaard, de assistent kan je bestanden lezen en nieuwe opslaan, en het paneel Bestanden toont ze. Uit: een bijlage gaat nog steeds mee met je bericht maar wordt niet bewaard, en de assistent kan geen bestanden lezen of opslaan. Uitzetten verwijdert niets: je bestanden blijven en zijn terug als je het weer aanzet.',
-  'set.webFetch': 'Het web laten lezen (web_fetch)',
-  'set.webFetchLead':
-    'Uit: de agent kan op geen enkele manier een eigen verzoek sturen. Aan: hij krijgt één tool, web_fetch, beperkt tot de hosts hieronder.',
-  'set.webFetchAny': 'aan: elke host',
-  'set.webFetchHosts': { one: 'aan: {count} host', other: 'aan: {count} hosts' },
-  'set.hosts': 'Toegestane hosts',
+    'De assistent leest uw bestanden en bewaart nieuwe. Ze blijven op dit apparaat. Uitzetten verwijdert niets.',
+  'set.webFetch': 'Websites lezen',
+  'set.webFetchLead': 'De assistent opent pagina’s en leest ze.',
+  'set.hosts': 'Adres van de site',
   'set.hostsNote':
-    'Gescheiden door komma’s; {wildcard} omvat subdomeinen. Leeg = elke openbare https-host — riskant in een browser, die DNS niet kan vastzetten; houd een lijst bij. Alleen sites die lezen vanaf een andere oorsprong toestaan (CORS) antwoorden.',
+    '{wildcard} omvat subdomeinen. Alleen sites die lezen vanaf een andere oorsprong (CORS) toestaan, antwoorden.',
   'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
+  'set.onlyAllowed': 'Alleen toegestane',
+  'set.anySite': 'Alle',
+  'set.anySiteWarn':
+    'De assistent kan dan elke openbare site lezen, en een pagina kan tekst bevatten die bedoeld is om hem te sturen.',
+  'set.hostBad': 'Voer het adres van een site in, bijvoorbeeld en.wikipedia.org.',
+  'set.hostDuplicate': '{host} staat al in de lijst.',
+  'set.hostsFull': 'De lijst is vol. Verwijder een site om een andere toe te voegen.',
+  'set.hostLast':
+    'De laatste site blijft in de lijst. Zet lezen uit als er geen site gelezen mag worden.',
+  'set.ask': 'Vragen aan u',
+  'set.askLead': 'De assistent kan bij u navragen wanneer hij iets mist.',
+  'set.approvals': 'Bevestigingen',
+  'set.approvalsLead': 'Wanneer er vóór een actie wordt gevraagd. Dezelfde keuze staat in de chat.',
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',

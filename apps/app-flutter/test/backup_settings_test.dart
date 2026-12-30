@@ -152,6 +152,7 @@ final Map<String, void Function(_Here here)> _carried = {
   'workspace': (h) => expect(h.set['workspace'], false),
   'egress': (h) => expect(h.set['egress'], false),
   'egressAllow': (h) => expect(h.set['egressAllow'], 'example.com, *.example.org'),
+  'askUser': (h) => expect(h.set['askUser'], false),
   'selfSettings': (h) => expect(h.set['selfSettings'], false),
   'selfSettingsOff': (h) => expect(h.set['selfSettingsOff'], ['set_setting']),
   'semanticSearch': (h) => expect(h.set['semanticSearch'], true),

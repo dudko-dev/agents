@@ -555,29 +555,34 @@ const qu: Catalog = {
   'set.subagentsLead':
     'Yanapaqqa huk llamkaypa partenkunapaq yanapaqkunata qallarichinman. Kikin modelokunapi llamkanku, kay rimanakuypa qullqinta tukunku, hinallataq manaraq imatapas tikrachispa tapunku, yanapaq hina.',
   'set.tools': 'Llamk’anakuna',
-  'set.toolsLead':
-    'Kay navegadorpi yanapaqpa llamk’achiyninkuna. Llapanmi mana qullqiyuq, kaypitaq llamk’an. Hukta wañuchiptiykiqa, yanapaqqa manapuni chaskinchu.',
+  'set.toolsLead': 'Yanapaqpa kikinmanta ruwasqankuna. Wañuchisqaykitaqa manam chaskinqachu.',
   'set.runJs': 'JavaScript purichiy',
-  'set.runJsLead':
-    'Huch’uy programakuna sapaq k’itipi chiqap tukukuykunapaq: yupay, p’unchawkuna, yupaykuna, willakuykuna t’aqway. Programaqa manan redman yaykunmanchu.',
+  'set.runJsLead': 'Chiqan yupaykuna, punchawkuna, willakuy t’aqwiy. Internetman mana yaykuspa.',
   'set.runSql': 'SQL tablakuna',
   'set.runSqlLead':
-    'Yuyaypi huk base de datos sequekunapi columnakunapi willakuykunapaq: llapan yupay, huñuy, ñawpachay. Tablankunaqa huk llamk’aylla kawsan.',
+    'Yuyarinapi willay wasi yupaykunapaq, huñuypaq, churapaypaq. Huk llamkay chayllam kawsan.',
   'set.workspace': 'Archivokuna',
   'set.workspaceLead':
-    'Imatachus k’askachinki, chayqa kay navegadorpi waqaychakun, yanapaqqa archivoykikunata ñawinchanman, musuqkunatataq waqaychanman, Archivokuna panelpitaq rikuchikun. Wañuchisqa kaptinqa, k’askachisqaqa willakuyniykiwanmi rin, ichaqa mana waqaychakunchu, yanapaqpas manan archivokunata ñawinchanmanchu nitaq waqaychanmanchu. Wañuchiyqa manan imatapas pichanchu: archivoykikunaqa qhepakun, kawsachiptiykitaq kutimun.',
-  'set.webFetch': 'Internetta leenanpaq (web_fetch)',
-  'set.webFetchLead':
-    "Wañusqa: agenteqa manam kikin mañakuyninkunata apachiyta atinchu. Hap'isqa: web_fetch llamk'anata chaskin, ura servidorkunallapaq.",
-  'set.webFetchAny': "hap'isqa: mayqan servidorpas",
-  'set.webFetchHosts': {
-    one: "hap'isqa: {count} servidor",
-    other: "hap'isqa: {count} servidorkuna",
-  },
-  'set.hosts': 'Saqisqa servidorkuna',
+    'Yanapaqqa archivoykikunata ñawinchan, musuqkunatataq waqaychan. Kay ekipollapim kanku. Wañuchiyqa manam imatapas pichanchu.',
+  'set.webFetch': 'Internet p’anqakuna ñawinchay',
+  'set.webFetchLead': 'Yanapaqqa p’anqakunata kichaspa ñawinchan.',
+  'set.hosts': 'Sitio tiyasqan',
   'set.hostsNote':
-    "Comakunawan t'aqasqa; {wildcard} subdominiokunatapas hap'in. Ch'usaq = mayqan https servidorpas — navegadorpi peligrosom, DNSta mana sayachiyta atinchu; huk listata waqaychay. Huk origenmanta leeyta saqiq sitiokunallam (CORS) kutichinku.",
+    '{wildcard} subdominiokunatapas hap’in. Huk laduman ñawinchayta saqiq sitiokunallam kutichinku (CORS).',
   'set.hostsSecret': 'Kayqa contraseña utaq llave hinam.',
+  'set.onlyAllowed': 'Saqisqallakuna',
+  'set.anySite': 'Mayqinpas',
+  'set.anySiteWarn':
+    'Chaypiqa yanapaqqa mayqin publico sitiotapas ñawinchayta atin, p’anqapitaq payta pusanapaq qillqasqa kanman.',
+  'set.hostBad': 'Sitio tiyasqanta qillqay, kayhina en.wikipedia.org.',
+  'set.hostDuplicate': '{host} listapiñam kachkan.',
+  'set.hostsFull': 'Listaqa hunt’asqam. Huk sitiota hurquy hukta yapanaykipaq.',
+  'set.hostLast':
+    'Qhipa sitioqa listapim qhipan. Mana sitiokunata ñawinchananpaq, ñawinchayta wañuchiy.',
+  'set.ask': 'Qampaq tapukuykuna',
+  'set.askLead': 'Yanapaqqa imapas pisiptin tapusunkiman.',
+  'set.approvals': 'Ari niykuna',
+  'set.approvalsLead': 'Hayk’aq ruwanapaq manaraq tapunqa. Chayllataq rimanakuypipas tikrakun.',
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
     'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq modelokunayuq quqkunamanllam rinku, sapakama kikin llavenwan.',

@@ -542,26 +542,34 @@ const nb: Catalog = {
   'set.subagentsLead':
     'Assistenten kan starte hjelpere for deler av en oppgave. De kjører på de samme modellene, bruker budsjettet til denne chatten og spør før endringer, akkurat som assistenten.',
   'set.tools': 'Verktøy',
-  'set.toolsLead':
-    'Det assistenten kan bruke i denne nettleseren. Alt er gratis og kjører her. Slår du noe av, får ikke assistenten det i det hele tatt.',
+  'set.toolsLead': 'Det assistenten kan selv. Slår du av noe, får den det ikke.',
   'set.runJs': 'Kjør JavaScript',
-  'set.runJsLead':
-    'Små programmer i en sandkasse for nøyaktige resultater: regning, datoer, telling, tolking av data. Et program har ingen nettverkstilgang.',
+  'set.runJsLead': 'Nøyaktige beregninger, datoer og tolking av data. Uten nettilgang.',
   'set.runSql': 'SQL-tabeller',
   'set.runSqlLead':
-    'En database i minnet for data i rader og kolonner: summer, gruppering, rangering. Tabellene varer én oppgave.',
+    'En database i minnet for summer, gruppering og rangering. Den varer én oppgave.',
   'set.workspace': 'Filer',
   'set.workspaceLead':
-    'Det du legger ved, lagres i denne nettleseren, assistenten kan lese filene dine og lagre nye, og Filer-panelet viser dem. Av: et vedlegg sendes fortsatt med meldingen, men lagres ikke, og assistenten kan ikke lese eller lagre filer. Å slå det av sletter ingenting: filene blir værende og er tilbake når du slår det på.',
-  'set.webFetch': 'La den lese nettet (web_fetch)',
-  'set.webFetchLead':
-    'Av: agenten har ingen måte å sende en egen forespørsel på. På: den får ett verktøy, web_fetch, begrenset til vertene nedenfor.',
-  'set.webFetchAny': 'på: hvilken som helst vert',
-  'set.webFetchHosts': { one: 'på: {count} vert', other: 'på: {count} verter' },
-  'set.hosts': 'Tillatte verter',
+    'Assistenten leser filene dine og lagrer nye. De blir på denne enheten. Å slå det av sletter ingenting.',
+  'set.webFetch': 'Lesing av nettsteder',
+  'set.webFetchLead': 'Assistenten åpner sider og leser dem.',
+  'set.hosts': 'Nettstedets adresse',
   'set.hostsNote':
-    'Kommaseparert; {wildcard} dekker underdomener. Tomt = hvilken som helst offentlig https-vert — risikabelt i en nettleser, som ikke kan låse DNS; hold en liste. Bare nettsteder som tillater lesing fra en annen opprinnelse (CORS), svarer.',
+    '{wildcard} dekker underdomener. Bare nettsteder som tillater lesing fra et annet opphav (CORS), svarer.',
   'set.hostsSecret': 'Dette ser ut som et passord eller en nøkkel.',
+  'set.onlyAllowed': 'Bare tillatte',
+  'set.anySite': 'Alle',
+  'set.anySiteWarn':
+    'Da kan assistenten lese alle offentlige nettsteder, og en side kan ha tekst som er skrevet for å styre den.',
+  'set.hostBad': 'Skriv inn en nettadresse, for eksempel en.wikipedia.org.',
+  'set.hostDuplicate': '{host} er allerede på listen.',
+  'set.hostsFull': 'Listen er full. Fjern et nettsted for å legge til et annet.',
+  'set.hostLast':
+    'Det siste nettstedet blir på listen. Slå av lesing hvis ingen nettsteder skal leses.',
+  'set.ask': 'Spørsmål til deg',
+  'set.askLead': 'Assistenten kan spørre deg når den mangler noe.',
+  'set.approvals': 'Godkjenninger',
+  'set.approvalsLead': 'Når det skal spørres før en handling. Det samme byttes i chatten.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandørene som har modeller som svarer i chatten, hver med sin egen nøkkel.',

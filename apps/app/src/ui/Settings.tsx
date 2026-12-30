@@ -1,6 +1,14 @@
 import { DecisionRole, type DecisionRoleProps } from './DecisionRole.tsx'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
-import { Suspense, lazy, useState, type CSSProperties, type ComponentProps } from 'react'
+import {
+  Suspense,
+  lazy,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ComponentProps,
+  type RefObject,
+} from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { useLabels } from '@dudko.dev/agent-web-react'
@@ -21,6 +29,7 @@ import { DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import {
   APPEARANCES,
+  APPROVAL_MODES,
   PICTURE_CHOICES,
   type Appearance,
   type PictureChoice,
@@ -35,7 +44,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
-import { WebFetchCard } from './settings/WebFetchCard.tsx'
+import { ReadingSitesCard } from './settings/ReadingSitesCard.tsx'
 import type { ToolFeatures } from '../agent/features.ts'
 import type { SelfCardProps } from './settings/SelfSettingsCard.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
@@ -640,16 +649,23 @@ const TOOL_ROWS: readonly {
 ]
 
 /**
- * App and data → Tools: the tools that run here for free, each a switch. Off, the assistant does
- * not get the tool at all (`agent/features.ts`); the files are never deleted by it. Then reading
- * the web, with its hosts (`settings/WebFetchCard.tsx`).
+ * Settings → Tools: what the assistant can do by itself. Reading sites
+ * (`settings/ReadingSitesCard.tsx`), the tools that run here, each a switch (off, the assistant
+ * does not get the tool at all, `agent/features.ts`; the files are never deleted by it), the
+ * questions to the person, and when to ask before an action - the one setting the chat's switch
+ * changes too.
  */
 const ToolsSection = ({
   features,
   onFeatures,
   egress,
   egressAllow,
+  sitesBefore,
   onEgress,
+  askUser,
+  onAskUser,
+  approvalMode,
+  onApprovalMode,
   selfSettings,
   onSelfSettings,
 }: {
@@ -657,13 +673,18 @@ const ToolsSection = ({
   onFeatures: (patch: Partial<ToolFeatures>) => void
   egress: boolean
   egressAllow: string
+  sitesBefore: RefObject<string>
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
+  askUser: boolean
+  onAskUser: (on: boolean) => void
+  approvalMode: ToolApprovalMode
+  onApprovalMode: (mode: ToolApprovalMode) => void
   /** The assistant changing settings: switched on the MCP servers tab, where this line leads. */
   selfSettings: boolean
   onSelfSettings: () => void
 }) => {
   const { t, labels } = useI18n()
-  // The words of the card this line leads to: the chat package's, in the UI's language.
+  // The chat's words: the consent modes, and the card this section's last line leads to.
   const words = useLabels(labels)
   return (
     <section className="settings__section" aria-labelledby="set-tools" data-testid="tools-setting">
@@ -671,6 +692,7 @@ const ToolsSection = ({
         {t('set.tools')}
       </h2>
       <p className="muted">{t('set.toolsLead')}</p>
+      <ReadingSitesCard on={egress} hosts={egressAllow} before={sitesBefore} onChange={onEgress} />
       {TOOL_ROWS.map((row) => (
         <section key={row.feature} className="card tier" data-testid={row.testId}>
           <div className="across__row">
@@ -684,7 +706,34 @@ const ToolsSection = ({
           <p className="tier__reason">{t(row.lead)}</p>
         </section>
       ))}
-      <WebFetchCard on={egress} hosts={egressAllow} onChange={onEgress} />
+      <section className="card tier" data-testid="askuser-setting">
+        <div className="across__row">
+          <h3 className="across__name tier__name">{t('set.ask')}</h3>
+          <Switch checked={askUser} label={t('set.ask')} onChange={onAskUser} />
+        </div>
+        <p className="tier__reason">{t('set.askLead')}</p>
+      </section>
+      <section className="card tier" data-testid="approvals-setting">
+        <h3 className="across__name tier__name">{t('set.approvals')}</h3>
+        <p className="tier__reason">{t('set.approvalsLead')}</p>
+        <div className="choice__options" role="radiogroup" aria-label={t('set.approvals')}>
+          {APPROVAL_MODES.map((mode) => (
+            <label key={mode} className="choice__option">
+              <input
+                type="radio"
+                name="approval-mode"
+                value={mode}
+                checked={approvalMode === mode}
+                onChange={() => onApprovalMode(mode)}
+              />
+              <span>{words.modes[mode].label}</span>
+            </label>
+          ))}
+        </div>
+        <p className="muted small" data-testid="approvals-hint">
+          {words.modes[approvalMode].hint}
+        </p>
+      </section>
       <section className="card tier" data-testid="self-settings-line">
         <div className="across__row">
           <h3 className="across__name tier__name">{words.hostSettingsSwitch}</h3>
@@ -788,6 +837,9 @@ export const SettingsScreen = ({
   egress,
   egressAllow,
   onEgress,
+  askUser,
+  onAskUser,
+  onApprovalMode,
   localSearch,
   onLocalSearch,
   semantic,
@@ -836,21 +888,28 @@ export const SettingsScreen = ({
   voice: VoiceSettings
   skillsOff: string[]
   onSkillsOff: (names: string[]) => void
-  /** The chat's consent mode: what each MCP tool's row says happens now. */
+  /**
+   * The chat's consent mode: Settings → Tools changes it as the chat's switch does, and each MCP
+   * tool's row says what happens in it.
+   */
   approvalMode: ToolApprovalMode
+  onApprovalMode: (mode: ToolApprovalMode) => void
   /** Memory: on or off (what is kept is the memory store's). */
   memory: boolean
   onMemory: (on: boolean) => void
   /** Helper agents (Models): the model may start helpers of its own - on or off. */
   subagents: boolean
   onSubagents: (on: boolean) => void
-  /** The tools (App and data → Tools): `run_js`, SQL, the files - each on or off. */
+  /** The tools (Settings → Tools): `run_js`, SQL, the files - each on or off. */
   features: ToolFeatures
   onFeatures: (patch: Partial<ToolFeatures>) => void
-  /** Reading the web (App and data → Tools): the switch and the hosts. */
+  /** Reading sites (Settings → Tools): the switch and the hosts. */
   egress: boolean
   egressAllow: string
   onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
+  /** Questions to the person (`ask_user`): on or off. */
+  askUser: boolean
+  onAskUser: (on: boolean) => void
   /** Search my files and chats (under the memory): on or off. */
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
@@ -884,6 +943,8 @@ export const SettingsScreen = ({
 }) => {
   const { t } = useI18n()
   const [backingUp, setBackingUp] = useState(false)
+  // The list of sites "Any" replaced, for the way back while Settings stays open.
+  const sitesBefore = useRef('')
   const hostTab = host.settingsTab
   const tabs = visibleTabs(connected, Boolean(hostTab))
   // A tab that is not shown (Web search, after the last provider that searches was removed) is
@@ -1012,6 +1073,22 @@ export const SettingsScreen = ({
             <VoiceSection connected={connected} voice={voice} />
           </Suspense>
         )}
+        {tab === 'tools' && (
+          <ToolsSection
+            features={features}
+            onFeatures={onFeatures}
+            egress={egress}
+            egressAllow={egressAllow}
+            sitesBefore={sitesBefore}
+            onEgress={onEgress}
+            askUser={askUser}
+            onAskUser={onAskUser}
+            approvalMode={approvalMode}
+            onApprovalMode={onApprovalMode}
+            selfSettings={self.enabled}
+            onSelfSettings={() => onTab('mcp')}
+          />
+        )}
         {tab === 'memory' && (
           <Suspense fallback={<p className="muted">…</p>}>
             <MemorySection
@@ -1051,15 +1128,6 @@ export const SettingsScreen = ({
                 <InstallSection install={install} />
               </section>
             )}
-            <ToolsSection
-              features={features}
-              onFeatures={onFeatures}
-              egress={egress}
-              egressAllow={egressAllow}
-              onEgress={onEgress}
-              selfSettings={self.enabled}
-              onSelfSettings={() => onTab('mcp')}
-            />
             <Suspense fallback={<p className="muted">…</p>}>
               <BackupSection open={backingUp} onOpen={setBackingUp} iosNote={!install.ios} />
             </Suspense>

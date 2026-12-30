@@ -88,8 +88,8 @@ a model of your own - and ask.
 - **The assistant changes settings when you ask**: theme, language, models, voice, tools, an MCP
   server - each change shown first and made only when you allow it, with Undo - see "App
   settings (the assistant changes settings)".
-- **Tools you can switch off**: Settings → App and data → Tools - "Run JavaScript", "SQL tables"
-  and "Files", each on by default. See "Tools".
+- **Tools you can switch off**: Settings → Tools - "Reading sites", "Run JavaScript", "SQL
+  tables", "Files" and "Questions to you", each on by default. See "Tools".
 - **Appearance**: Settings → App and data → Appearance - Standard (the default), Glass, Paper or
   High contrast. See "Appearance".
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
@@ -448,7 +448,7 @@ conversation or files - to that provider, with your key for it) and what it may 
 DeepSeek has no web search, so it is not offered. Each search is a request of its own to that
 provider's host, made from the page like every other call (no relay); the results come back as
 plain text and links, shown under the step - a link opens in a new tab and the app fetches no page
-by itself; with "Let it read the web" on (see "Tools") the assistant can open a result's page on the
+by itself; with "Reading sites" on (see "Tools") the assistant can open a result's page on the
 listed hosts. The search model's tokens are counted in the
 answer's usage; the per-search fees are not tokens and are not. A search that fails - the quota
 of the model on the key (Google's free tier), a model the key may not use, the key, the balance -
@@ -977,7 +977,7 @@ It is on by default. Its switch and the list of what it may do are on **Settings
 servers**, in the card **App settings** - built into the app, not a server: no address, not
 counted among your servers, and no server of yours can take its name. Each row there is "Ask
 every time" ("Reads only" for looking at the settings) or "Off". Off altogether, the model gets
-no tool and no word of it. Settings → App and data → Tools says whether it is on and leads
+no tool and no word of it. Settings → Tools says whether it is on and leads
 there.
 
 Why the card: a web page, a file or a tool's result can tell a model to do something - connect a
@@ -1421,10 +1421,10 @@ screen.
 
 ## Tools
 
-Settings → App and data → **Tools** has a switch for each tool that runs here, in the browser,
-for free. All three are on by default; switch one off and the assistant does not get it at all -
-not in the instruction, not as a skill, not for a helper. Switch it on again and everything is
-back. A fourth switch, "Let it read the web (web_fetch)", is described below.
+Settings → **Tools** holds what the assistant can do by itself: a switch for each tool that runs
+here, in the browser, for free, and the approvals. Every switch is on by default; switch one off
+and the assistant does not get the tool at all - not in the instruction, not as a skill, not for a
+helper. Switch it on again and everything is back.
 
 - **Run JavaScript** - small programs in a sandbox (`run_js`) for exact results: arithmetic,
   dates, counting, parsing. Off, the assistant computes in its head or with SQL.
@@ -1439,14 +1439,22 @@ back. A fourth switch, "Let it read the web (web_fetch)", is described below.
   files stay in this browser and are there again when you turn it back on (to delete them, use
   the Files panel or "Delete everything on this device"). Searching your past chats goes on.
 
-**Let it read the web** is `web_fetch`, under the core's egress policy, on by default: the assistant reads
-a page or an API answer from the sites in **Allowed hosts** below the switch (by default
-`en.wikipedia.org, api.github.com`; `*.host` covers subdomains). An empty list is any public https
-host, and then each request asks like a write. The page makes the request itself, without cookies
-or a referrer and without following redirects, so only a site that allows cross-origin reads
-(CORS) answers. A search's results are not cut to these hosts. With a small context window (16,384
+**Reading sites** is `web_fetch`, under the core's egress policy: the assistant reads a page or
+an API answer from the sites on the list (by default `en.wikipedia.org` and `api.github.com`;
+`*.host` covers subdomains). A site is added as an address pasted or typed - it is kept as its
+host name - and removed with its button; the last one stays, so a list never turns into "any
+site" by being emptied. "Any" reads any public https site (each request then asks like a write);
+"Only allowed" brings the list back. The page makes the request itself, without cookies or a
+referrer and without following redirects, so only a site that allows cross-origin reads (CORS)
+answers. A search's results are not cut to these sites. With a small context window (16,384
 tokens or fewer) the tool is left out. In the Chrome extension a site set to Deny is refused too.
 The assistant cannot turn it on or change the list.
+
+**Questions to you** is `ask_user`: the assistant can check with you, with buttons, when it is
+missing something. Off, it goes on with the most reasonable reading.
+
+**Approvals** is when to ask before an action: Auto, Ask, Ask always or Read only. It is the same
+setting as the chat's own switch: a change in one shows in the other.
 
 ## Appearance
 

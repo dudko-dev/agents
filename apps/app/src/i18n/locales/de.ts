@@ -556,26 +556,35 @@ const de: Catalog = {
   'set.subagentsLead':
     'Der Assistent kann für Teile einer Aufgabe Helfer starten. Sie laufen auf denselben Modellen, verbrauchen das Budget dieses Chats und fragen vor Änderungen nach – wie der Assistent selbst.',
   'set.tools': 'Werkzeuge',
-  'set.toolsLead':
-    'Was der Assistent in diesem Browser nutzen kann. Alles ist kostenlos und läuft hier. Schalten Sie etwas aus, bekommt der Assistent es gar nicht erst.',
+  'set.toolsLead': 'Was der Assistent selbst kann. Was Sie ausschalten, bekommt er nicht.',
   'set.runJs': 'JavaScript ausführen',
-  'set.runJsLead':
-    'Kleine Programme in einer Sandbox für genaue Ergebnisse: Rechnen, Daten, Zählen, Auslesen. Ein Programm hat keinen Netzwerkzugriff.',
+  'set.runJsLead': 'Exakte Berechnungen, Datumsangaben und Datenauswertung. Ohne Netzzugriff.',
   'set.runSql': 'SQL-Tabellen',
   'set.runSqlLead':
-    'Eine Datenbank im Speicher für Daten in Zeilen und Spalten: Summen, Gruppierung, Rangfolgen. Ihre Tabellen gelten für eine Aufgabe.',
+    'Eine Datenbank im Arbeitsspeicher für Summen, Gruppen und Ranglisten. Sie hält eine Aufgabe lang.',
   'set.workspace': 'Dateien',
   'set.workspaceLead':
-    'Was Sie anhängen, wird in diesem Browser aufbewahrt, der Assistent kann Ihre Dateien lesen und neue speichern, und das Feld „Dateien“ zeigt sie. Aus: Ein Anhang geht weiterhin mit Ihrer Nachricht, wird aber nicht aufbewahrt, und der Assistent kann keine Dateien lesen oder speichern. Ausschalten löscht nichts: Ihre Dateien bleiben und sind wieder da, wenn Sie es einschalten.',
-  'set.webFetch': 'Web lesen erlauben (web_fetch)',
-  'set.webFetchLead':
-    'Aus: Der Agent kann keine eigene Anfrage senden. Ein: Er erhält ein Werkzeug, web_fetch, beschränkt auf die Hosts unten.',
-  'set.webFetchAny': 'ein: jeder Host',
-  'set.webFetchHosts': { one: 'ein: {count} Host', other: 'ein: {count} Hosts' },
-  'set.hosts': 'Erlaubte Hosts',
+    'Der Assistent liest Ihre Dateien und speichert neue. Sie bleiben auf diesem Gerät. Ausschalten löscht nichts.',
+  'set.webFetch': 'Websites lesen',
+  'set.webFetchLead': 'Der Assistent öffnet Seiten und liest sie.',
+  'set.hosts': 'Adresse der Website',
   'set.hostsNote':
-    'Durch Kommas getrennt; {wildcard} umfasst Subdomains. Leer = jeder öffentliche https-Host — riskant in einem Browser, der DNS nicht festlegen kann; führen Sie eine Liste. Es antworten nur Seiten, die das Lesen von einem anderen Ursprung erlauben (CORS).',
+    '{wildcard} umfasst Subdomains. Nur Websites, die Cross-Origin-Lesen (CORS) erlauben, antworten.',
   'set.hostsSecret': 'Das sieht nach einem Passwort oder Schlüssel aus.',
+  'set.onlyAllowed': 'Nur erlaubte',
+  'set.anySite': 'Alle',
+  'set.anySiteWarn':
+    'Dann kann der Assistent jede öffentliche Website lesen, und eine Seite kann Text enthalten, der ihn steuern soll.',
+  'set.hostBad': 'Geben Sie eine Website-Adresse ein, zum Beispiel en.wikipedia.org.',
+  'set.hostDuplicate': '{host} steht schon in der Liste.',
+  'set.hostsFull': 'Die Liste ist voll. Entfernen Sie eine Website, um eine andere hinzuzufügen.',
+  'set.hostLast':
+    'Die letzte Website bleibt in der Liste. Soll keine Website gelesen werden, schalten Sie das Lesen aus.',
+  'set.ask': 'Rückfragen an Sie',
+  'set.askLead': 'Der Assistent kann nachfragen, wenn ihm etwas fehlt.',
+  'set.approvals': 'Bestätigungen',
+  'set.approvalsLead':
+    'Wann vor einer Aktion gefragt wird. Dasselbe lässt sich im Chat umschalten.',
   'set.data': 'Ihre Daten',
   'set.dataText':
     'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an die Anbieter, deren Modelle im Chat antworten, jeweils mit deren eigenem Schlüssel.',

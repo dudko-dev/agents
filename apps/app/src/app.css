@@ -1815,6 +1815,28 @@ button.inuse__head {
   flex-wrap: wrap;
   column-gap: 20px;
 }
+/* The sites `web_fetch` reads (Settings → Tools): a row each, then the field that adds one. */
+.sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sites__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 1px solid var(--c-border);
+}
+.sites__host {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sites__input {
+  flex: 1;
+  min-width: 0;
+}
 .header-row {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;

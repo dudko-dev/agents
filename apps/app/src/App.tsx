@@ -273,13 +273,13 @@ export const App = ({
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
   const setSubagents = useCallback((subagents: boolean) => update({ subagents }), [update])
-  // App and data → Tools: each switch is a field of its own in the settings (absent = on).
+  // Settings → Tools: each switch is a field of its own in the settings (absent = on).
   const features = useMemo<ToolFeatures>(
     () => ({ runJs: settings.runJs, runSql: settings.runSql, workspace: settings.workspace }),
     [settings.runJs, settings.runSql, settings.workspace],
   )
   const setFeatures = useCallback((patch: Partial<ToolFeatures>) => update(patch), [update])
-  // App and data → Tools: what `web_fetch` may read, and the switch. Only Settings writes them.
+  // Settings → Tools: what `web_fetch` may read, and the switch. Only Settings writes them.
   const readHosts = useMemo(
     () => (settings.egress ? egressHosts(settings.egressAllow) : undefined),
     [settings.egress, settings.egressAllow],
@@ -288,6 +288,7 @@ export const App = ({
     (patch: { egress?: boolean; egressAllow?: string }) => update(patch),
     [update],
   )
+  const setAskUser = useCallback((askUser: boolean) => update({ askUser }), [update])
   // The chat's thinking chip: 'auto' is stored as nothing (a record without it is 'auto').
   const setThinking = useCallback(
     (level: ThinkingChoice) => update({ thinking: level === 'auto' ? undefined : level }),
@@ -1139,6 +1140,7 @@ export const App = ({
         subagents={settings.subagents}
         features={features}
         egress={readHosts}
+        askUser={settings.askUser}
         localSearch={settings.localSearch}
         approvalMode={settings.approvalMode}
         onApprovalMode={setApprovalMode}
@@ -1350,6 +1352,9 @@ export const App = ({
             egress={settings.egress}
             egressAllow={settings.egressAllow}
             onEgress={setEgress}
+            askUser={settings.askUser}
+            onAskUser={setAskUser}
+            onApprovalMode={setApprovalMode}
             localSearch={settings.localSearch}
             onLocalSearch={setLocalSearch}
             semantic={semanticSettings}

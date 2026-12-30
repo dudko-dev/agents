@@ -544,26 +544,34 @@ const fi: Catalog = {
   'set.subagentsLead':
     'Avustaja voi käynnistää apulaisia tehtävän osiin. Ne toimivat samoilla malleilla, käyttävät tämän keskustelun budjettia ja kysyvät ennen muutoksia, kuten avustaja itse.',
   'set.tools': 'Työkalut',
-  'set.toolsLead':
-    'Mitä avustaja voi käyttää tässä selaimessa. Kaikki on maksutonta ja toimii täällä. Kun kytket jonkin pois, avustaja ei saa sitä lainkaan.',
+  'set.toolsLead': 'Mitä avustaja osaa itse. Pois kytkemääsi se ei saa käyttöönsä.',
   'set.runJs': 'JavaScriptin suoritus',
-  'set.runJsLead':
-    'Pieniä ohjelmia eristetyssä ympäristössä tarkkoja tuloksia varten: laskutoimitukset, päivämäärät, laskenta, tietojen jäsennys. Ohjelmalla ei ole verkkoyhteyttä.',
+  'set.runJsLead': 'Tarkat laskut, päivämäärät ja tietojen jäsennys. Ei verkkoyhteyttä.',
   'set.runSql': 'SQL-taulukot',
   'set.runSqlLead':
-    'Muistissa toimiva tietokanta riveinä ja sarakkeina oleville tiedoille: summat, ryhmittely, järjestys. Sen taulukot säilyvät yhden tehtävän ajan.',
+    'Muistissa oleva tietokanta summiin, ryhmittelyyn ja paremmuusjärjestyksiin. Kestää yhden tehtävän.',
   'set.workspace': 'Tiedostot',
   'set.workspaceLead':
-    'Liitteesi säilytetään tässä selaimessa, avustaja voi lukea tiedostojasi ja tallentaa uusia, ja Tiedostot-paneeli näyttää ne. Pois päältä liite lähtee yhä viestin mukana mutta sitä ei säilytetä, eikä avustaja voi lukea tai tallentaa tiedostoja. Poiskytkentä ei poista mitään: tiedostosi jäävät ja palaavat, kun kytket sen päälle.',
-  'set.webFetch': 'Salli verkon lukeminen (web_fetch)',
-  'set.webFetchLead':
-    'Pois: agentilla ei ole keinoa lähettää omaa pyyntöä. Päällä: se saa yhden työkalun, web_fetch, rajattuna alla oleviin isäntiin.',
-  'set.webFetchAny': 'päällä: mikä tahansa isäntä',
-  'set.webFetchHosts': { one: 'päällä: {count} isäntä', other: 'päällä: {count} isäntää' },
-  'set.hosts': 'Sallitut isännät',
+    'Avustaja lukee tiedostojasi ja tallentaa uusia. Ne säilyvät tällä laitteella. Pois kytkeminen ei poista mitään.',
+  'set.webFetch': 'Sivustojen lukeminen',
+  'set.webFetchLead': 'Avustaja avaa sivuja ja lukee ne.',
+  'set.hosts': 'Sivuston osoite',
   'set.hostsNote':
-    'Pilkuin eroteltuina; {wildcard} kattaa aliverkkotunnukset. Tyhjä = mikä tahansa julkinen https-isäntä — riskialtista selaimessa, joka ei voi lukita DNS:ää; pidä luetteloa. Vain sivustot, jotka sallivat lukemisen toisesta alkuperästä (CORS), vastaavat.',
+    '{wildcard} kattaa aliverkkotunnukset. Vain sivustot, jotka sallivat luvun toisesta alkuperästä (CORS), vastaavat.',
   'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
+  'set.onlyAllowed': 'Vain sallitut',
+  'set.anySite': 'Kaikki',
+  'set.anySiteWarn':
+    'Silloin avustaja voi lukea mitä tahansa julkista sivustoa, ja sivulla voi olla sitä ohjaamaan kirjoitettua tekstiä.',
+  'set.hostBad': 'Kirjoita sivuston osoite, esimerkiksi en.wikipedia.org.',
+  'set.hostDuplicate': '{host} on jo luettelossa.',
+  'set.hostsFull': 'Luettelo on täynnä. Poista sivusto, niin voit lisätä toisen.',
+  'set.hostLast':
+    'Viimeinen sivusto pysyy luettelossa. Jos mitään sivustoa ei saa lukea, kytke lukeminen pois.',
+  'set.ask': 'Kysymykset sinulle',
+  'set.askLead': 'Avustaja voi varmistaa sinulta, kun siltä puuttuu jotain.',
+  'set.approvals': 'Hyväksynnät',
+  'set.approvalsLead': 'Milloin kysytään ennen toimintoa. Sama vaihdetaan keskustelussa.',
   'set.data': 'Tietosi',
   'set.dataText':
     'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain niille tarjoajille, joiden mallit vastaavat keskustelussa, kullekin sen omalla avaimella.',

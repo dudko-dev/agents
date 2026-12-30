@@ -542,25 +542,34 @@ const gn: Catalog = {
     "Pytyvõhára ikatu omoñepyrũ ambue pytyvõhára peteĩ tembiapo pehẽnguépe. Omba'apo umi modelo peteĩchaguápe, oipuru ko chat viru ha oporandu oñemoambue mboyve, pytyvõhára ojapoháicha.",
   'set.tools': 'Tembiporu',
   'set.toolsLead':
-    'Mba’e pytyvõhára ikatúva oipuru ko navegador-pe. Opavave ndovaléi mba’eve ha omba’apo ápe. Remboguéramo peteĩ, pytyvõhára ndohupytymo’ãi.',
+    'Mba’éichapa pytyvõhára ojapo ijeheguiete. Embogue peteĩ mba’e ha ndoguerekomo’ãi.',
   'set.runJs': 'JavaScript momba’apo',
-  'set.runJsLead':
-    'Programa michĩva peteĩ sandbox-pe oñemohenda hag̃ua hekopete: papapy, ára, ñepapa, marandu ñemoñe’ẽ. Programa ndoikekuaái red-pe.',
+  'set.runJsLead': 'Papapy hekopete, arange ha marandu ñehesa’ỹijo. Ndoikéi ñandutíme.',
   'set.runSql': 'Tabla SQL',
   'set.runSqlLead':
-    'Peteĩ banco de datos memoria-pe marandu oĩva fila ha columna-pe g̃uarã: papapy paha, aty, ñemohenda. Itabla opyta peteĩ tembiapo aja.',
+    'Marandurenda mandu’ápe oñembyaty, oñembojoaju ha oñemohenda hag̃ua. Opyta peteĩ tembiapo aja.',
   'set.workspace': 'Archivokuéra',
   'set.workspaceLead':
-    'Umi remoirũva oñeñongatu ko navegador-pe, pytyvõhára ikatu omoñe’ẽ ne archivokuéra ha oñongatu ipyahúva, ha panel Archivokuéra ohechauka chupekuéra. Oñembogue jave, pe ñemoirũ oho ne ñe’ẽmondo ndive, ha katu noñeñongatúi, ha pytyvõhára ndaikatúi omoñe’ẽ ni oñongatu archivo. Remboguéramo ndojepe’ái mba’eve: ne archivokuéra opyta ha ou jey remyendýramo.',
-  'set.webFetch': "Tomoñe'ẽ internet (web_fetch)",
-  'set.webFetchLead':
-    'Mbogue: agente ndoguerekói tape omondo hag̃ua ijerure. Hendýva: oguereko peteĩ tembiporu, web_fetch, oñemboguatáva servidor oĩva yvy gotyo añoite.',
-  'set.webFetchAny': 'hendýva: oimeháicha servidor',
-  'set.webFetchHosts': { one: 'hendýva: {count} servidor', other: 'hendýva: {count} servidor' },
-  'set.hosts': 'Servidor oñemoneĩva',
+    'Pytyvõhára omoñe’ẽ ne marandurenda ha oñongatu ipyahúva. Opyta ko tembipurúpe. Embogue rire ndoipe’amo’ãi mba’eve.',
+  'set.webFetch': 'Ñanduti renda moñe’ẽ',
+  'set.webFetchLead': 'Pytyvõhára oipe’a kuatiarogue ha omoñe’ẽ.',
+  'set.hosts': 'Tenda kundaharape',
   'set.hostsNote':
-    "Oñemboja'o coma ndive; {wildcard} ombyaty subdominio. Nandi = oimeháicha servidor https público — ipeligro navegador-pe, ndaikatúiva ojoko DNS; eñongatu peteĩ lista. Sitio omoneĩva jemoñe'ẽ ambue origen-gui (CORS) añoite ombohovái.",
+    '{wildcard} ojaho’i dominio-ra’y. Umi tenda ohejáva oñemoñe’ẽ ambue origen guive (CORS) año ombohovái.',
   'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
+  'set.onlyAllowed': 'Ñemoneĩmbyre año',
+  'set.anySite': 'Oimeraẽva',
+  'set.anySiteWarn':
+    'Upéicharõ pytyvõhára omoñe’ẽkuaa oimeraẽ tenda público, ha peteĩ kuatiaroguépe ikatu oĩ moñe’ẽrã ojehaíva omotenonde hag̃ua chupe.',
+  'set.hostBad': 'Ehai peteĩ tenda kundaharape, techapyrã en.wikipedia.org.',
+  'set.hostDuplicate': '{host} oĩma tysýipe.',
+  'set.hostsFull': 'Tysýi henyhẽma. Eipe’a peteĩ tenda embojoapy hag̃ua ambue.',
+  'set.hostLast': 'Tenda paha opyta tysýipe. Ani hag̃ua oñemoñe’ẽ tenda, embogue moñe’ẽ.',
+  'set.ask': 'Porandu ndéve g̃uarã',
+  'set.askLead': 'Pytyvõhára ikatu oporandu ndéve ofaltárõ chupe peteĩ mba’e.',
+  'set.approvals': 'Ñemoneĩ',
+  'set.approvalsLead':
+    'Araka’épa oporandúta ojapo mboyve peteĩ mba’e. Upéva voi ikatu emoambue ñemongetápe.',
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',

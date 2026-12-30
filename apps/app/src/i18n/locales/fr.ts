@@ -561,30 +561,35 @@ const fr: Catalog = {
   'set.subagentsLead':
     "L'assistant peut lancer des auxiliaires pour certaines parties d'une tâche. Ils utilisent les mêmes modèles, consomment le budget de cette discussion et demandent avant toute modification, comme l'assistant.",
   'set.tools': 'Outils',
-  'set.toolsLead':
-    'Ce que l’assistant peut utiliser dans ce navigateur. Tout est gratuit et fonctionne ici. Désactivez-en un et l’assistant ne le reçoit plus du tout.',
+  'set.toolsLead': 'Ce que l’assistant sait faire lui-même. Ce que vous désactivez, il ne l’a pas.',
   'set.runJs': 'Exécuter du JavaScript',
-  'set.runJsLead':
-    'De petits programmes dans un bac à sable pour des résultats exacts : calculs, dates, comptages, analyse de données. Un programme n’a pas accès au réseau.',
+  'set.runJsLead': 'Calculs exacts, dates et analyse de données. Sans accès au réseau.',
   'set.runSql': 'Tables SQL',
   'set.runSqlLead':
-    'Une base de données en mémoire pour les données en lignes et colonnes : totaux, regroupements, classements. Ses tables durent le temps d’une tâche.',
+    'Une base de données en mémoire pour les totaux, les regroupements et les classements. Elle dure une tâche.',
   'set.workspace': 'Fichiers',
   'set.workspaceLead':
-    'Ce que vous joignez est conservé dans ce navigateur, l’assistant peut lire vos fichiers et en enregistrer de nouveaux, et le panneau Fichiers les montre. Désactivé, une pièce jointe part toujours avec votre message mais n’est pas conservée, et l’assistant ne peut ni lire ni enregistrer de fichiers. Le désactiver ne supprime rien : vos fichiers restent et reviennent quand vous le réactivez.',
-  'set.webFetch': 'Autoriser la lecture du web (web_fetch)',
-  'set.webFetchLead':
-    'Désactivé : l’agent n’a aucun moyen d’envoyer sa propre requête. Activé : il reçoit un outil, web_fetch, limité aux hôtes ci-dessous.',
-  'set.webFetchAny': 'activé : tout hôte',
-  'set.webFetchHosts': {
-    one: 'activé : {count} hôte',
-    many: 'activé : {count} d’hôtes',
-    other: 'activé : {count} hôtes',
-  },
-  'set.hosts': 'Hôtes autorisés',
+    'L’assistant lit vos fichiers et en enregistre de nouveaux. Ils restent sur cet appareil. Le désactiver ne supprime rien.',
+  'set.webFetch': 'Lecture de sites',
+  'set.webFetchLead': 'L’assistant ouvre des pages et les lit.',
+  'set.hosts': 'Adresse du site',
   'set.hostsNote':
-    'Séparés par des virgules ; {wildcard} couvre les sous-domaines. Vide = tout hôte https public — risqué dans un navigateur, qui ne peut pas fixer le DNS ; tenez une liste. Seuls répondent les sites qui autorisent la lecture depuis une autre origine (CORS).',
+    '{wildcard} couvre les sous-domaines. Seuls les sites qui autorisent la lecture depuis une autre origine (CORS) répondent.',
   'set.hostsSecret': 'Cela ressemble à un mot de passe ou à une clé.',
+  'set.onlyAllowed': 'Seulement les autorisés',
+  'set.anySite': 'Tous',
+  'set.anySiteWarn':
+    'L’assistant peut alors lire n’importe quel site public, et une page peut contenir un texte écrit pour le manipuler.',
+  'set.hostBad': 'Saisissez l’adresse d’un site, par exemple en.wikipedia.org.',
+  'set.hostDuplicate': '{host} est déjà dans la liste.',
+  'set.hostsFull': 'La liste est pleine. Retirez un site pour en ajouter un autre.',
+  'set.hostLast':
+    'Le dernier site reste dans la liste. Pour ne lire aucun site, désactivez la lecture.',
+  'set.ask': 'Questions pour vous',
+  'set.askLead': 'L’assistant peut vous demander une précision quand il lui manque quelque chose.',
+  'set.approvals': 'Confirmations',
+  'set.approvalsLead':
+    'Quand demander avant une action. Le même réglage se change dans la discussion.',
   'set.data': 'Vos données',
   'set.dataText':
     'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’aux fournisseurs dont les modèles répondent dans la discussion, chacun avec sa propre clé.',

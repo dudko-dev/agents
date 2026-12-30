@@ -284,6 +284,7 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
         'selfSettings',
         'workspace',
         'egress',
+        'askUser',
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('egressAllow', (v) => str(v, egressAllowMax)) &&
       opt('thinking', (v) => str(v, 16));
@@ -394,7 +395,7 @@ Part<Map<String, Object?>> webSettings(
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
-    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings',
+    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }

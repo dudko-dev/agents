@@ -224,7 +224,7 @@ describe("how the notes reach the model: the assistant's own, as data, in a bloc
     )
     assert.match(text, /Older notes not shown here, to leave room for the conversation: \d+\./)
     const hook = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
-    assert.match(hook, /features,\s+readHosts,\s+facts\?\.window,\s+\)/)
+    assert.match(hook, /features,\s+readHosts,\s+facts\?\.window,\s+asks,\s+\)/)
   })
   test('a fact that tries to be an instruction stays inside its line: no new line, no marker', () => {
     const attack = fact(

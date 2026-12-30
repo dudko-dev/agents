@@ -554,31 +554,33 @@ const pl: Catalog = {
   'set.subagentsLead':
     'Asystent może uruchamiać pomocników do części zadania. Działają na tych samych modelach, zużywają budżet tego czatu i pytają przed zmianami, tak jak sam asystent.',
   'set.tools': 'Narzędzia',
-  'set.toolsLead':
-    'Z czego asystent może korzystać w tej przeglądarce. Wszystko jest bezpłatne i działa tutaj. Gdy coś wyłączysz, asystent w ogóle tego nie dostanie.',
+  'set.toolsLead': 'Co asystent potrafi sam. Tego, co wyłączysz, nie dostanie.',
   'set.runJs': 'Uruchamianie JavaScriptu',
-  'set.runJsLead':
-    'Małe programy w odizolowanym środowisku dla dokładnych wyników: obliczenia, daty, liczenie, analiza danych. Program nie ma dostępu do sieci.',
+  'set.runJsLead': 'Dokładne obliczenia, daty i analiza danych. Bez dostępu do sieci.',
   'set.runSql': 'Tabele SQL',
-  'set.runSqlLead':
-    'Baza danych w pamięci dla danych w wierszach i kolumnach: sumy, grupowanie, rankingi. Jej tabele istnieją przez jedno zadanie.',
+  'set.runSqlLead': 'Baza danych w pamięci do sum, grupowania i rankingów. Trwa jedno zadanie.',
   'set.workspace': 'Pliki',
   'set.workspaceLead':
-    'To, co załączasz, jest przechowywane w tej przeglądarce, asystent może czytać Twoje pliki i zapisywać nowe, a panel Pliki je pokazuje. Wyłączone: załącznik nadal idzie z wiadomością, ale nie jest przechowywany, a asystent nie może czytać ani zapisywać plików. Wyłączenie niczego nie usuwa: pliki zostają i wrócą, gdy je włączysz.',
-  'set.webFetch': 'Pozwól czytać sieć (web_fetch)',
-  'set.webFetchLead':
-    'Wyłączone: agent nie ma sposobu, by wysłać własne żądanie. Włączone: dostaje jedno narzędzie, web_fetch, ograniczone do hostów poniżej.',
-  'set.webFetchAny': 'wł.: dowolny host',
-  'set.webFetchHosts': {
-    one: 'wł.: {count} host',
-    few: 'wł.: {count} hosty',
-    many: 'wł.: {count} hostów',
-    other: 'wł.: {count} hosta',
-  },
-  'set.hosts': 'Dozwolone hosty',
+    'Asystent czyta Twoje pliki i zapisuje nowe. Zostają na tym urządzeniu. Wyłączenie niczego nie usuwa.',
+  'set.webFetch': 'Czytanie stron',
+  'set.webFetchLead': 'Asystent otwiera strony i je czyta.',
+  'set.hosts': 'Adres witryny',
   'set.hostsNote':
-    'Oddzielone przecinkami; {wildcard} obejmuje subdomeny. Puste = dowolny publiczny host https — ryzykowne w przeglądarce, która nie może przypiąć DNS; trzymaj listę. Odpowiadają tylko strony zezwalające na odczyt z innego źródła (CORS).',
+    '{wildcard} obejmuje subdomeny. Odpowiadają tylko witryny, które pozwalają na odczyt z innego źródła (CORS).',
   'set.hostsSecret': 'To wygląda na hasło lub klucz.',
+  'set.onlyAllowed': 'Tylko dozwolone',
+  'set.anySite': 'Dowolne',
+  'set.anySiteWarn':
+    'Asystent może wtedy czytać każdą publiczną witrynę, a na stronie może być tekst napisany, by nim sterować.',
+  'set.hostBad': 'Wpisz adres witryny, na przykład en.wikipedia.org.',
+  'set.hostDuplicate': '{host} jest już na liście.',
+  'set.hostsFull': 'Lista jest pełna. Usuń witrynę, aby dodać inną.',
+  'set.hostLast':
+    'Ostatnia witryna zostaje na liście. Aby nie czytać żadnych witryn, wyłącz czytanie.',
+  'set.ask': 'Pytania do Ciebie',
+  'set.askLead': 'Asystent może dopytać, gdy czegoś mu brakuje.',
+  'set.approvals': 'Zatwierdzanie',
+  'set.approvalsLead': 'Kiedy pytać przed działaniem. To samo przełącza się w czacie.',
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',

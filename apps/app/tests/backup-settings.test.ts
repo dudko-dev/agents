@@ -140,6 +140,7 @@ const CARRIED: Record<string, Check> = {
   semanticModel: is('embeddingModel', { provider: 'google', id: 'embedding-fake-1' }),
   egress: is('egress', false),
   egressAllow: is('egressAllow', 'example.com, *.example.org'),
+  askUser: is('askUser', false),
   helpers: is('subagents', false),
   // Off there: nothing to choose here (the two below say what is chosen when on).
   decision: is('decisionRole', undefined),
@@ -209,7 +210,6 @@ const NOT_CARRIED: Record<string, string> = {
   contextMeter: SWITCH,
   mcp: 'this app has no switch over the whole MCP list',
   mcpApps: 'this app has a switch per MCP server, carried with the server',
-  askUser: 'this app always lets the assistant ask',
   maxStepsPerTask: 'this app has no setting for the rounds of one step',
   fastAnswers: 'this app always plans as the library decides',
   contextWindowTokens: 'this app sets a window per model (`modelTuning`), not one for all',
