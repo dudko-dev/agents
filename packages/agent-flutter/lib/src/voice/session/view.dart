@@ -89,21 +89,12 @@ class VoiceViewApproval {
       other.auto == auto;
 
   @override
-  int get hashCode =>
-      Object.hash(id, question, attempt, strict, waiting, title, detail, say, auto);
+  int get hashCode => Object.hash(id, question, attempt, strict, waiting, title, detail, say, auto);
 }
 
 /// Why a conversation could not go on: the permission refused, no microphone, one held by another
 /// app, a place that cannot record, one lost in the middle, no connection, or something else.
-enum VoiceViewProblem {
-  notAllowed,
-  noMicrophone,
-  busy,
-  unsupported,
-  lost,
-  network,
-  unknown,
-}
+enum VoiceViewProblem { notAllowed, noMicrophone, busy, unsupported, lost, network, unknown }
 
 /// The state of a conversation as the views draw it: a [VoiceSessionSnapshot] (the same names and
 /// values) and what its host knows besides.
@@ -417,13 +408,11 @@ String voiceAssistantName(VoiceViewState state, AgentLabels l) {
 }
 
 /// The words shown: what the agent says, else what is heard of the person.
-({String text, String interim}) voiceCaption(VoiceViewState state) =>
-    switch (voicePhaseOf(state)) {
-      VoicePhase.speaking || VoicePhase.closing => (text: state.said, interim: ''),
-      VoicePhase.listening ||
-      VoicePhase.thinking => (text: state.heard, interim: state.heardInterim),
-      _ => (text: '', interim: ''),
-    };
+({String text, String interim}) voiceCaption(VoiceViewState state) => switch (voicePhaseOf(state)) {
+  VoicePhase.speaking || VoicePhase.closing => (text: state.said, interim: ''),
+  VoicePhase.listening || VoicePhase.thinking => (text: state.heard, interim: state.heardInterim),
+  _ => (text: '', interim: ''),
+};
 
 /// What to say to a request for approval. With a code, or by the button only, the host's phrases
 /// do not apply.
