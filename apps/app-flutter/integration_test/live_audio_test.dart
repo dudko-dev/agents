@@ -21,6 +21,17 @@ Int16List _tone(int ms) => Int16List.fromList([
 
 Future<void> _pass(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
+/// Waits for [done], looking often: a system takes its time to start a sound, an emulator much of
+/// it. False when it never came.
+Future<bool> _until(bool Function() done, [int ms = 10000]) async {
+  final clock = Stopwatch()..start();
+  while (!done()) {
+    if (clock.elapsedMilliseconds > ms) return false;
+    await _pass(20);
+  }
+  return true;
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,11 +60,15 @@ void main() {
         player.play(_tone(100));
       }
       at('given');
-      await _pass(500);
-      final half = player.playedMs();
-      debugPrint('LIVE AUDIO: after 500 ms: $half ms heard');
-      expect(half, inExclusiveRange(50, 700));
-      await _pass(1500);
+      final start = Stopwatch()..start();
+      final started = await _until(() => player.playedMs() > 50);
+      final first = player.playedMs();
+      debugPrint('LIVE AUDIO: after ${start.elapsedMilliseconds} ms: $first ms heard');
+      expect(started, isTrue, reason: 'nothing was played');
+      // It is heard as it goes, not all at once.
+      expect(first, lessThan(700));
+      await _until(() => player.playedMs() >= 999);
+      await _pass(200);
       final all = player.playedMs();
       debugPrint('LIVE AUDIO: at the end: $all ms heard');
       expect(all, closeTo(1000, 1));
@@ -71,7 +86,8 @@ void main() {
       for (final ms in [40, 300]) {
         at('play $ms ms');
         player.play(_tone(ms));
-        await _pass(ms + 900);
+        await _until(() => player.playedMs() >= ms - 1);
+        await _pass(200);
         debugPrint('LIVE AUDIO: of $ms ms: ${player.playedMs()} ms heard');
         expect(player.playedMs(), closeTo(ms, 1));
         player.silence();

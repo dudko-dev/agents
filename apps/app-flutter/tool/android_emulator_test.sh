@@ -12,16 +12,35 @@ mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 yes | "$tools/sdkmanager" --install 'platform-tools' 'emulator' "$image" >/dev/null || true
 echo no | "$tools/avdmanager" create avd --force --name test --package "$image" --device pixel_6
-"$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-snapshot -no-boot-anim \
-  -gpu swiftshader_indirect -no-audio >"$log" 2>&1 &
+# A sound device that plays for nobody: with -no-audio the emulator has none that takes samples.
+QEMU_AUDIO_DRV=none "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-snapshot \
+  -no-boot-anim -gpu swiftshader_indirect >"$log" 2>&1 &
 emulator=$!
 trap 'kill "$emulator" 2>/dev/null || true; tail -20 "$log"' EXIT
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-# Every line as it comes (CI's reporter holds a test's prints back until it ends), a limit of its
-# own, well under the job's, and what the system said when it fails.
-timeout --kill-after=30 900 flutter test -r expanded --timeout 3m "$@" -d emulator-5554 || {
+# The device's log, read while the test runs: an app that hangs or dies before a test reports says
+# why only there. And the tool's own account of what it waits for, shown when it fails.
+"$adb" logcat -G 16M || true
+"$adb" logcat -c || true
+device="$(mktemp)"
+"$adb" logcat -v time >"$device" 2>&1 &
+reader=$!
+trap 'kill "$reader" "$emulator" 2>/dev/null || true; tail -20 "$log"' EXIT
+said="$(mktemp)"
+# A limit of its own, well under the job's.
+timeout --kill-after=30 600 flutter test --verbose -r expanded --timeout 3m "$@" -d emulator-5554 \
+  >"$said" 2>&1 || {
   status=$?
-  "$adb" logcat -d -t 2000 2>/dev/null | grep -iE 'flutter|aaudio|audiotrack|audioflinger|ANR|fatal' | tail -80 || true
+  echo "--- flutter test ended with $status; its last lines:"
+  tail -n 120 "$said" | cut -c1-300
+  echo '--- the app on the device:'
+  timeout 30 "$adb" devices || true
+  timeout 30 "$adb" shell pidof dev.dudko.agent || echo 'not running'
+  timeout 30 "$adb" shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
+  echo '--- the device log:'
+  grep -nE 'flutter|LIVE AUDIO|dudko|AndroidRuntime|FATAL|ANR in|DEBUG +\(|Fatal signal|libc|Vulkan|Impeller' \
+    "$device" | tail -n 200 | cut -c1-300 || true
   exit "$status"
 }
+grep -E '[0-9]{2}:[0-9]{2} [+~-]|LIVE AUDIO|All tests|Some tests' "$said" | cut -c1-300 || true
