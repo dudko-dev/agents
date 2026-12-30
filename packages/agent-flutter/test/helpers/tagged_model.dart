@@ -1,7 +1,8 @@
 // A model in the process, for tests of chats answered at once: a chat is told apart by the `[tag]`
 // in what is asked of it. It writes the tag down with `save_note` and answers `Answer tag.`;
 // `[q…]` asks the person a question instead, `[w…]` writes twice (the second time as `w…+`),
-// `[l…]` writes a lesson down, `[h…]` has a helper do the writing, `[f…]` fails.
+// `[l…]` writes a lesson down, `[h…]` has a helper do the writing, `[e…]` calls a server's tool
+// that asks the person, `[f…]` fails.
 
 import 'dart:async';
 import 'dart:convert';
@@ -88,6 +89,7 @@ class TaggedModel extends LanguageModel {
           'tools': ['save_note'],
         });
       }
+      if (tag.startsWith('e')) return _call('local__elicit_form', {});
       if (tag.startsWith('l')) return _call('save_skill', lesson);
       if (tag.startsWith('q')) {
         return _call('ask_user', {

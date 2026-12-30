@@ -11,6 +11,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/src/store/chat_saver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/mcp_servers.dart';
 import 'helpers/sqlite_backend.dart';
 import 'helpers/tagged_model.dart';
 
@@ -455,6 +456,30 @@ void main() {
       c.approve(asked.id);
       await run;
       expect(note.written, ['helped']);
+    });
+
+    test('a server\'s question marks its chat waiting, and is that chat\'s to answer', () async {
+      final mcp = await LocalMcp.start({'elicitationTools': true});
+      addTearDown(mcp.close);
+      final servers = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'dudkoagent://oauth/callback',
+      );
+      addTearDown(servers.dispose);
+      await servers.add(McpServerSpec(name: 'local', url: mcp.url));
+      final c = await _chats(servers.applyTo(_config(TaggedModel(), HeldNotes())));
+      final run = _ask(c, 'e');
+      _open(c, 'b');
+      await _until(() => c.value.chats['e'] == ChatActivity.waiting, 'the server asks');
+      await _until(() => servers.pendingElicitations.isNotEmpty, 'the question in the queue');
+      final asked = servers.pendingElicitations.single;
+      expect(c.asksShownChat(asked.id), isFalse, reason: 'not the chat shown to answer');
+      expect(c.value.json['elicitations'] ?? const [], isEmpty);
+      _open(c, 'e');
+      expect(c.asksShownChat(asked.id), isTrue);
+      expect((c.value.json['elicitations']! as List).single, containsPair('id', asked.id));
+      servers.answerElicitation(asked.id, const McpElicitationResult.decline());
+      expect((await run)?.stopped, isFalse);
     });
 
     test('an app\'s consent answered from another chat settles in its own', () async {
