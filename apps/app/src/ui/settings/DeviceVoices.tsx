@@ -102,7 +102,12 @@ export function DeviceVoices({ voice }: { voice: VoiceSettings }) {
   }
 
   return (
-    <div className="fields ownvoices" data-testid="device-voices">
+    <div
+      className="fields ownvoices"
+      data-testid="device-voices"
+      // A clip being recorded or held, or a voice being made: a reload would lose it.
+      data-unsaved={recording || clip || busy ? '' : undefined}
+    >
       <h3 className="subsection-title">{t('dv.title')}</h3>
       <p className="muted small">{t(DEVICE_MODELS[model].clone ? 'dv.leadMany' : 'dv.lead')}</p>
       {/* Each model a separate choice (the lighter Turbo, or the first); the voices are clips,
