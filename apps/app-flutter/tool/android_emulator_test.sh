@@ -18,4 +18,10 @@ emulator=$!
 trap 'kill "$emulator" 2>/dev/null || true; tail -20 "$log"' EXIT
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-flutter test "$@" -d emulator-5554
+# Every line as it comes (CI's reporter holds a test's prints back until it ends), a limit of its
+# own, well under the job's, and what the system said when it fails.
+timeout --kill-after=30 900 flutter test -r expanded --timeout 3m "$@" -d emulator-5554 || {
+  status=$?
+  "$adb" logcat -d -t 2000 2>/dev/null | grep -iE 'flutter|aaudio|audiotrack|audioflinger|ANR|fatal' | tail -80 || true
+  exit "$status"
+}

@@ -31,8 +31,12 @@ void main() {
   testWidgets('it plays, tells what was heard, is silent at once and plays again', (tester) async {
     await tester.runAsync(() async {
       final player = platformPcmPlayer();
+      // Where it is, line by line: a call into the system that does not return says nothing else.
+      void at(String step) => debugPrint('LIVE AUDIO: $step');
       try {
+        at('open');
         await player.open();
+        at('play');
         player.play(_tone(100));
       } on StateError catch (err) {
         // An emulator always has a loudspeaker.
@@ -44,6 +48,7 @@ void main() {
       for (var i = 0; i < 9; i++) {
         player.play(_tone(100));
       }
+      at('given');
       await _pass(500);
       final half = player.playedMs();
       debugPrint('LIVE AUDIO: after 500 ms: $half ms heard');
@@ -55,6 +60,7 @@ void main() {
 
       player.play(_tone(3000));
       await _pass(300);
+      at('silence');
       final clock = Stopwatch()..start();
       player.silence();
       debugPrint('LIVE AUDIO: silence took ${clock.elapsedMilliseconds} ms');
@@ -63,6 +69,7 @@ void main() {
 
       // The next answers, the first of them shorter than any buffer.
       for (final ms in [40, 300]) {
+        at('play $ms ms');
         player.play(_tone(ms));
         await _pass(ms + 900);
         debugPrint('LIVE AUDIO: of $ms ms: ${player.playedMs()} ms heard');
@@ -71,12 +78,14 @@ void main() {
       }
 
       // Given while it still sounds, and closed: nothing crashes afterwards.
+      at('close while it sounds');
       player
         ..play(_tone(2000))
         ..close()
         ..close();
       expect(player.playedMs(), 0);
       await _pass(500);
+      at('done');
     });
   });
 }
