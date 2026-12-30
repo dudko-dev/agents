@@ -880,6 +880,137 @@ test('guard: an option that is a stop phrase is an answer: no task is stopped on
   end(c, h)
 })
 
+test('guard: a stop phrase answers one question of a task: said again it stops the task', async () => {
+  const words = { stopPhrases: ['stop', 'london'] }
+  // [what they say to the second question, whether the task goes on]
+  for (const [between, goesOn] of [
+    ['', false],
+    ['how is it going', true],
+  ] as const) {
+    const c = await taskChat(undefined, { askUser: true })
+    const h = await liveTasks(c, { words })
+    await h.says('choose Paris or London twice')
+    await h.call('c1', 'task_start', { title: 'Trip', instructions: 'choose twice' })
+    await h.answers('On it.')
+    await h.until(() => h.synthesized.length === 1, 'the question')
+    await h.quiet(3000)
+    await h.says('London')
+    assert.equal((await h.call('c2', 'answer_question')).ok, true)
+    await h.answers('Okay.')
+    await h.until(() => h.synthesized.length === 2, 'the second question')
+    await h.quiet(3000)
+    if (between) {
+      await h.says(between)
+      await h.answers('Well.')
+      await h.quiet(3000)
+    }
+    await h.says('London')
+    await h.quiet(500)
+    assert.equal(h.task('Trip')!.state, goesOn ? 'waiting-for-answer' : 'stopped')
+    if (goesOn) assert.equal((await h.call('c3', 'answer_question')).ok, true)
+    end(c, h)
+  }
+})
+
+test('guard: the functions take a stop phrase said again for a stop too', async () => {
+  for (const [name, ok] of [
+    ['task_stop', true],
+    ['answer_question', false],
+  ] as const) {
+    const c = await taskChat(undefined, { askUser: true })
+    const h = await liveTasks(c, { words: { stopPhrases: ['stop', 'london'] } })
+    await h.says('choose Paris or London')
+    await h.call('c1', 'task_start', { title: 'Trip', instructions: 'choose' })
+    await h.answers('On it.')
+    await h.until(() => h.synthesized.length === 1, 'the question')
+    await h.quiet(3000)
+    await h.says('London')
+    assert.equal((await h.call('c2', 'task_stop', { all: true })).error, 'not-stopped')
+    await h.answers('Okay.')
+    // The call comes with the words: before they stop the task by themselves.
+    await h.begins()
+    h.socket().end('London')
+    assert.equal((await h.call('c3', name, { all: true })).ok, ok, name)
+    await h.until(() => h.task('Trip')!.state === 'stopped', 'the stop')
+    end(c, h)
+  }
+})
+
+test('guard: only words after the reading answer a question, whatever was called for them', async () => {
+  const c = await taskChat(undefined, { askUser: true })
+  const h = await liveTasks(c)
+  await h.says('choose Paris or London')
+  h.socket().call('c1', 'task_start', { title: 'Trip', instructions: 'choose Paris or London' })
+  h.socket().done()
+  await h.begins()
+  await h.ends('London')
+  assert.deepEqual(h.synthesized, [], 'not read out yet')
+  await h.call('c2', 'task_status')
+  await h.quiet(8000)
+  assert.equal(h.synthesized.length, 1, 'read out')
+  assert.equal((await h.call('c3', 'answer_question')).error, 'no-words')
+  assert.equal(h.task('Trip')!.state, 'waiting-for-answer')
+  end(c, h)
+})
+
+test('guard: several tasks: the second "stop" in a row stops them all', async () => {
+  const c = await taskChat()
+  for (const text of ['notes', 'prices', 'letters']) c.hold(text)
+  const h = await liveTasks(c)
+  await h.says('look notes, look prices and look letters')
+  for (const text of ['notes', 'prices', 'letters'])
+    await h.call(text, 'task_start', { title: text, instructions: `look ${text}` })
+  await h.answers('On it.')
+  await h.says('stop')
+  await h.quiet(500)
+  assert.equal(states(h).filter((s: string) => /running/.test(s)).length, 3, 'which one?')
+  await h.answers('Which one?')
+  // An answer to that is no second stop.
+  await h.says('the notes')
+  await h.answers('Those?')
+  await h.says('stop')
+  await h.quiet(500)
+  assert.equal(states(h).filter((s: string) => /running/.test(s)).length, 3, 'asked again')
+  await h.answers('Which one?')
+  await h.says('Cancel!')
+  await h.quiet(500)
+  assert.deepEqual(states(h), ['notes: stopped', 'prices: stopped', 'letters: stopped'])
+  end(c, h)
+})
+
+test('guard: "stop" to a question for approval counts as the first and as the second', async () => {
+  for (const second of ['bare', 'to another question']) {
+    const c = await taskChat()
+    c.hold('prices')
+    c.hold('letters')
+    const h = await liveTasks(c, { autopilot: false })
+    await h.says('look prices, look letters, mail Bob and mail Ann')
+    await h.call('p', 'task_start', { title: 'P', instructions: 'look prices' })
+    await h.call('l', 'task_start', { title: 'L', instructions: 'look letters' })
+    await h.call('b', 'task_start', { title: 'B', instructions: 'mail Bob' })
+    if (second !== 'bare') await h.call('a', 'task_start', { title: 'A', instructions: 'mail Ann' })
+    await h.answers('On it.')
+    await h.asked('the first question')
+    await h.says('stop')
+    await h.until(() => h.task('B')!.state === 'stopped', 'its task')
+    assert.equal(h.task('P')!.state, 'running')
+    assert.equal(h.task('L')!.state, 'running')
+    if (second !== 'bare') await h.asked('the second question')
+    else await h.quiet(3000)
+    await h.says('stop')
+    await h.quiet(500)
+    assert.ok(
+      states(h).every((s: string) => /stopped/.test(s)),
+      `${second}: ${states(h)}`,
+    )
+    assert.deepEqual(
+      c.ran.filter((r) => /mail/.test(r)),
+      [],
+    )
+    end(c, h)
+  }
+})
+
 test('guard: with a question that takes own words, a wish to stop still stops the task', async () => {
   const c = await taskChat(undefined, { askUser: true })
   const h = await liveTasks(c)
@@ -910,6 +1041,51 @@ test('guard: over the chain too, with tasks, an option that is a stop phrase is 
   await h.say('London')
   await until(() => task()?.state === 'done', 'the answer')
   end(c, h)
+})
+
+test('guard: over the chain: the second "stop" in a row stops all, whatever the first one was', async () => {
+  const start = (instructions: string) => ({
+    name: 'task_start',
+    args: { title: instructions, instructions },
+  })
+  // [the request, its tasks, what waits when "stop" is said the first time]
+  for (const [request, parts, asks] of [
+    ['choose a word twice', ['choose a word twice'], true],
+    ['choose a word twice and look notes', ['choose a word twice', 'look notes'], true],
+    ['look notes and look prices', ['look notes', 'look prices'], false],
+  ] as const) {
+    const c = await taskChat(
+      (info) =>
+        /^stop$/i.test(goalLine(info))
+          ? { text: 'Which one?' }
+          : info.results.length
+            ? { text: 'On it.' }
+            : { toolCalls: parts.map(start) },
+      { askUser: true },
+    )
+    c.hold('notes')
+    c.hold('prices')
+    const h = chained(c.chat, { tasks: {} })
+    await h.voice.start()
+    await h.say(request)
+    const questions = () => h.spoken.filter((s) => s.includes('Which city')).length
+    if (asks) await until(() => questions() === 1, 'the question')
+    else await until(() => c.ran.length === 2, 'both at work')
+    for (let i = 0; i < 10; i++) await h.tick(300)
+    await h.say('stop')
+    if (asks) await until(() => questions() === 2, 'the next question')
+    else await until(() => h.spoken.includes('Which one?'), 'the question which')
+    for (let i = 0; i < 10; i++) await h.tick(300)
+    assert.ok(!states(h).some((s: string) => /stopped|done/.test(s)), `${request}: goes on`)
+    await h.say('stop')
+    await h.tick()
+    assert.deepEqual(
+      states(h),
+      parts.map((part) => `${part}: stopped`),
+    )
+    assert.equal(h.spoken.at(-1), 'Stopped.')
+    end(c, h)
+  }
 })
 
 test('guard: words said before a question was read out do not answer it', async () => {

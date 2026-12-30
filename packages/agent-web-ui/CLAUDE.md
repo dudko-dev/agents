@@ -298,8 +298,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   quote a page, so a change with an address from it is asked (`fromOthers`;
   `addresses.ts` compares them however written, base64 and spelled-out ones not); "never mind"
   (`takeBackPhrases`) stops only the task just started from the words before it (`begun`), an
-  option's own words are matched before it and "stop"; what the app says by
-  itself opens no talk (`talkedAt`); `interrupt()` takes a request back; `task_stop` needs words of theirs, and what it stopped is not started from them; words
+  option's own words are matched before it and "stop", but a stop phrase only once (`goesOn`,
+  `insists`: the next one in a row is no option of any question and stops everything, several tasks
+  too; other words clear it), and without tasks only when the speech began after the question was
+  read out (`read`, `began`); what the app says by itself opens no talk (`talkedAt`); `interrupt()` takes a request back; `task_stop` needs words of theirs, and what it stopped is not started from them; words
   while a question waits are judged like any other; a request cut before it was handled is taken up
   again (`carried`), never doubled; a change is asked about, not announced, while words are with a
   model (`handling`); every task runs with `ask-writes` or the chat's
