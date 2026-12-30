@@ -159,6 +159,7 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
     const streams = new Set<ScribeStream>()
     let onLost: ((err: unknown) => void) | undefined
     let speechMs = 0
+    let onWords: ((text: string) => void) | undefined
 
     const hear = (pcm: Int16Array) => {
       const piece = pcm as Int16Array<ArrayBuffer>
@@ -263,7 +264,11 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
       if (part.stream) {
         if (!frame.speech && msOf(part.segment) >= SEGMENT_MS) endSegment(part)
       } else if (speechMs >= SPEECH_MS) {
-        part.stream = api.openScribe(options.realtimeModel ?? 'scribe_v3_live', options.lang)
+        part.stream = api.openScribe(
+          options.realtimeModel ?? 'scribe_v3_live',
+          options.lang,
+          (text) => onWords?.(text),
+        )
         streams.add(part.stream)
         for (const piece of part.pieces) part.stream.push(piece)
       }
@@ -272,6 +277,7 @@ export const createElevenLabsSpeech = (options: ElevenLabsSpeechOptions): Eleven
     return {
       ...(source === undefined ? {} : { source }),
       record,
+      partials: (listener) => void (onWords = listener),
       detector: {
         start(onFrame, onError) {
           onLost = onError

@@ -7,6 +7,7 @@
  * redirect. A socket's address, a failed constructor's message and the service's own words may
  * quote it, so none of them leaves this file: an error has the service's CODE, never its text.
  */
+import { credentialOf } from './credential.js'
 import { encodePcm } from './gemini-live-connection.js'
 import { audioExtensionOf, type RecordedAudio } from './record.js'
 
@@ -109,12 +110,9 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
   }
   const logging = deps.logging === false ? 'false' : undefined
 
-  /** The host's credential, of either kind; a key by itself would end up in an error's message. */
   const credentialFor = async (use: ElevenLabsUse): Promise<ElevenLabsCredential> => {
-    const given = (await deps.credentials(use)) as { apiKey?: unknown; token?: unknown } | undefined
-    if (typeof given?.apiKey === 'string') return { apiKey: given.apiKey }
-    if (typeof given?.token === 'string') return { token: given.token }
-    throw new TypeError('ElevenLabs: credentials must give { apiKey } or { token }')
+    const { kind, secret } = credentialOf(await deps.credentials(use), 'ElevenLabs')
+    return kind === 'token' ? { token: secret } : { apiKey: secret }
   }
 
   /** `run`, until `signal` or `REQUEST_MS` ends it, whatever it is waiting for then. */
@@ -242,7 +240,11 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
 
   return {
     /** Recognize while it is spoken; nothing is sent before the session started. */
-    openScribe(model: string, lang: string | undefined): ScribeStream {
+    openScribe(
+      model: string,
+      lang: string | undefined,
+      onWords: (text: string) => void,
+    ): ScribeStream {
       let started = false
       let waiting: object[] = []
       let commits = 0
@@ -320,6 +322,8 @@ export const createElevenLabsApi = (deps: ElevenLabsDeps) => {
               started = true
               for (const m of waiting) socket.send(m)
               waiting = []
+            } else if (type === 'partial_transcript') {
+              if (!finished) onWords([...words, String(message.text ?? '')].join(' ').trim())
             } else if (type === 'committed_transcript') {
               words.push(String(message.text ?? '').trim())
               // Not one we asked for: which one is the last cannot be known any more.

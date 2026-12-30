@@ -131,6 +131,26 @@ test('an utterance is recognized while it is spoken, and answered', async () => 
   assert.notEqual(socket.closed, undefined, 'the connection is over with the utterance')
 })
 
+test('the words are shown while they are spoken', async () => {
+  const shown: string[] = []
+  const t = setup({}, { onPartial: ({ from, text }) => shown.push(`${from}: ${text}`) })
+  await t.start()
+  await t.hear('', 1000)
+  await t.hear('first', 600)
+  assert.equal(shown.at(-1), 'user: first')
+  await t.hear('second', 600)
+  assert.equal(shown.at(-1), 'user: first second')
+  await t.hear('', 1500)
+  assert.deepEqual(t.users(), ['first second'])
+  await t.hear('third', 25_000)
+  await t.hear('', 300)
+  await t.hear('fourth', 600)
+  assert.equal(shown.at(-1), 'user: third fourth', 'also those of a segment that has ended')
+  await t.hear('', 1500)
+  assert.deepEqual(t.labs.realtime[1].segments, ['third', 'fourth'])
+  t.session.dispose()
+})
+
 test('every utterance has a connection of its own, and the words of one are not in another', async () => {
   const t = setup()
   await t.start()

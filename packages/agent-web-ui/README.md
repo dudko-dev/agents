@@ -578,9 +578,9 @@ const voice = createVoiceSession({
 ```
 
 `speech.input(detector)` sends an utterance to ElevenLabs while the person speaks, so its words are
-there soon after its end. Each part works without the others: with `inputs: { detector }` the
-recordings are uploaded when they are finished, and `transcribe` and `synthesize` also do for
-`createRecordingRecognizer` and `createAudioSpeaker`.
+there soon after its end, and the session's `onPartial` gets them as they come. Each part works
+without the others: with `inputs: { detector }` the recordings are uploaded when they are finished,
+and `transcribe` and `synthesize` also do for `createRecordingRecognizer` and `createAudioSpeaker`.
 
 | `createElevenLabsSpeech` option | Default | What |
 | --- | --- | --- |
