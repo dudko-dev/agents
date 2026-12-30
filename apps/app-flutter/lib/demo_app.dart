@@ -2025,7 +2025,10 @@ class DemoAppState extends State<DemoApp> {
   AgentConfig _withMemory(AgentConfig config) {
     final approval = config.toolApproval;
     return config.copyWith(
-      systemPrompt: memoryInstruction(_facts.list()),
+      systemPrompt: memoryInstruction(
+        _facts.list(),
+        window: config.compaction?.contextWindowTokens,
+      ),
       toolApproval: ToolApprovalConfig(
         mode: approval?.mode ?? ToolApprovalMode.autopilot,
         rules: {...?approval?.rules, ...memoryApprovalRules},

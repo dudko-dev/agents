@@ -287,6 +287,8 @@ export const systemInstruction = (
   features: ToolFeatures = ALL_FEATURES,
   /** The hosts `web_fetch` reads (empty: any public site); undefined: the run has no `web_fetch`. */
   hosts?: readonly string[],
+  /** The run's context window in tokens: what the notes take a share of (`memoryBlock`). */
+  window?: number,
 ): string => {
   const files = features.workspace
   const rules = [
@@ -297,7 +299,7 @@ export const systemInstruction = (
     localSearch ? (files ? LOCAL_SEARCH_LINE : LOCAL_SEARCH_CHATS_LINE) : '',
   ].filter(Boolean)
   const head = headOf(search, compact, features, hosts)
-  const memory = memoryInstruction(facts)
+  const memory = memoryInstruction(facts, window)
   return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}${memory ? `\n\n${memory}` : ''}`
 }
 

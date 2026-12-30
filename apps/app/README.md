@@ -541,7 +541,7 @@ chats (next section).
   a lesson's steps only when it picks it, introduced as its own experience - a hint, never a rule:
   a lesson changes no setting, tool or limit, and you and the rules win over it. Without a
   consent card, a card in the answer with **Undo** ("Learned", "Lesson updated", "Lesson
-  forgotten"), like the notes. At most 50 lessons of up to 6,000 characters; nothing that looks
+  forgotten"), like the notes. At most 150 lessons of up to 6,000 characters; nothing that looks
   like a credential, scanned when it is written and again when it is read. Kept in a database of
   their own (`agent-app-lessons`), never among your files.
 - **Never kept**: anything that looks like a password, a key or a token (the core's credential
@@ -549,11 +549,14 @@ chats (next section).
   check) - refused in Settings and to the assistant alike. Health, financial and other sensitive
   details are kept only when you ask in so many words: the assistant is told so (no scan can tell
   them).
-- **Caps**: 100 notes, 300 characters each, and about 4,000 tokens together (an estimate that
-  errs high) - at most that much of every request. When the notes are full nothing new is kept:
-  the assistant says so and asks which note to forget (or changes one), Settings says it, and an
-  Undo that would bring one back says it too. The same note twice (case and punctuation aside) is
-  kept once.
+- **Caps**: 300 notes, 300 characters each, and about 10,000 tokens together (an estimate that
+  errs high). When the notes are full nothing new is kept: the assistant says so and asks which
+  note to forget (or changes one), Settings says it, and an Undo that would bring one back says it
+  too. The same note twice (case and punctuation aside) is kept once.
+- **In a smaller window**: the notes take at most a tenth of the context window of the model that
+  answers. Past that the newest ones are sent, and the assistant is told how many older ones it
+  does not see; all of them stay in Settings. The lessons' names and "when" all go with each
+  request, whatever the window.
 - **Where it is**: IndexedDB, databases of their own (`agent-app-memory`, `agent-app-lessons`), on
   this device. It is sent with each request to the model that answers - your provider, with your
   key - and nowhere else. Helpers (`ask_model`) get none of it: no notes, no lessons, no tools.

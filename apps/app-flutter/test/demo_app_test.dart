@@ -43,6 +43,7 @@ import 'package:dudko_agent_app/device_models.dart';
 import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/search/tools.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
+import 'package:dudko_agent_app/memory/facts.dart' show maxLessons;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -1336,6 +1337,30 @@ void main() {
     expect(h.config.tools!.keys, isNot(contains('search_files')));
     expect(h.config.systemPrompt ?? '', isNot(contains(localSearchLine)));
     expect(find.textContaining('Off: the assistant cannot search your files'), findsOneWidget);
+  });
+
+  testWidgets('a small context window takes the newest notes only, and says how many not', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await tester.runAsync(() async {
+      await SembastRecords.main(h.db).put('settings', {
+        'v': settingsVersion,
+        'set': {'contextWindowTokens': 8000},
+      });
+      final notes = SembastRecords.named(h.db, 'memory_facts');
+      for (var i = 0; i < 300; i++) {
+        final id = 'f${'$i'.padLeft(8, '0')}';
+        final note = {'id': id, 'text': 'Note $i of what was said', 'at': i, 'by': 'person'};
+        await notes.put(id, note);
+      }
+    });
+    await pumpApp(tester, h);
+    final prompt = h.config.systemPrompt!;
+    expect(prompt, contains('- Note 299 of what was said'));
+    expect(prompt, isNot(contains('- Note 0 of what was said')));
+    expect(prompt, contains('Older notes not shown here, to leave room for the conversation:'));
+    expect(h.config.learning!.maxSkills, maxLessons);
   });
 
   testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {

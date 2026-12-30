@@ -486,7 +486,7 @@ SkillOrigin? lessonOrigin(Object? v) {
 /// The assistant's lessons: each a skill the core takes, of the notebook's origin, with no
 /// credential anywhere, each name once, at most the notebook's cap.
 Part<List<Skill>> checkLessons(Object? value) {
-  if (value is! List || value.length > defaultMaxLearnedSkills) return const Part.fail();
+  if (value is! List || value.length > maxLessons) return const Part.fail();
   final out = <Skill>[];
   final names = <String>{};
   for (final v in value) {

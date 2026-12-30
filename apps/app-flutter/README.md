@@ -124,9 +124,10 @@ has (the app's Voice is not here yet):
   the app's. Notes (`lib/memory/`): short lines it keeps with `remember_fact` / `forget_fact` (no
   consent card; each change is a card in the chat with Undo), or that you add yourself. They are
   checked before they are kept (one clean line, no password or key, no card number, a note kept
-  once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
-  request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
-  Also: Delete per note, and Forget everything.
+  once, at most 300 notes of 300 characters and ~10,000 tokens) and go to the model with every
+  request as data, framed - at most a tenth of its context window: past that the newest ones, and
+  how many older are not shown. Lessons: the notebook, at most 150, listed with Forget
+  (`save_skill` asks first). Also: Delete per note, and Forget everything.
 - **Search my files and chats** (Settings → Memory, on by default), as the app's: `search_files`,
   `search_chats` and `read_chat_excerpt` (read-only, no card) over an index of the workspace's
   text files (Markdown, text, CSV, JSON, HTML; up to 2 MB each) and the saved chats, newest first

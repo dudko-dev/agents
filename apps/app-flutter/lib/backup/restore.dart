@@ -405,7 +405,7 @@ Future<RestoreResult> restoreBackup(
           c['kept'] = c['kept']! + 1;
           continue;
         }
-        if (here.length >= defaultMaxLearnedSkills) {
+        if (here.length >= maxLessons) {
           c['full'] = c['full']! + 1;
           continue;
         }

@@ -664,6 +664,7 @@ export const useAppAgent = (options: {
     compact,
     features,
     readHosts,
+    facts?.window,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
