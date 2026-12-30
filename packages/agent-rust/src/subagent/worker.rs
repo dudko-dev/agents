@@ -283,6 +283,10 @@ fn proxied_tool(
         }) as BoxFuture<'static, Result<Value>>
     });
     // The child's tool set never carries the host's own objects: only what describes the tool.
+    // Its consent is judged by its static mark; a write is put to the calling run's gate where
+    // the call is made (`asking_caller`).
+    proxy.call_consent = None;
+    proxy.site_consent = None;
     proxy.mcp = None;
     proxy.subagent_worker = None;
     proxy.journal_rerun = false;

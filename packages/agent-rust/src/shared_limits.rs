@@ -74,6 +74,9 @@ pub(crate) struct OuterRun {
     /// The tool call of a journaled run this run is started from (a helper, an in-process
     /// subagent): its calls go into that run's journal, under that call.
     pub journal: Option<crate::agent::journal::JournalCall>,
+    /// The answers about sites (`egress.ask`): one for the run the host started and the runs it
+    /// starts.
+    pub sites: Arc<crate::tools::site_consent::SiteRun>,
 }
 
 type Warn = Arc<dyn Fn(String) + Send + Sync>;

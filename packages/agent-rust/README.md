@@ -799,6 +799,95 @@ goes through `SafeFetch` (the port of `safe-fetch.ts`, the same rules and codes)
   node never mount a `web_fetch` of their own: they reach the network only through their
   caller's tools, given by name.
 
+#### Asking about a site, and a site's own headers
+
+Both are off by default; without them the tool, its schema and its description are as above.
+
+```rust,no_run
+# use dudko_agent::{AgentConfig, EgressPolicy, EgressSiteHeaders, SiteHeadersSource};
+# use dudko_agent::{ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode};
+# use std::sync::Arc;
+# fn read_key() -> Result<String, String> { Ok(String::new()) }
+# fn demo(config: &mut AgentConfig) {
+config.egress = Some(EgressPolicy {
+    allow: vec!["docs.example.com".into()],
+    ask: true,
+    // "Always": the host is allowed for the agent's life; keeping it longer is the app's.
+    on_allow_host: Some(Arc::new(|host| println!("keep {host} in the settings"))),
+    site_headers: vec![EgressSiteHeaders {
+        host: "api.example.com".into(),
+        // Called for every request, so a key can stay in your vault.
+        headers: SiteHeadersSource::Read(Arc::new(|| {
+            Box::pin(async { Ok(vec![("X-Api-Key".into(), read_key()?)]) })
+        })),
+        write: true,
+    }],
+    ..EgressPolicy::default()
+});
+config.tool_approval = Some(ToolApprovalConfig {
+    mode: ToolApprovalMode::AskWrites,
+    on_request: Some(Arc::new(|request, _cancel| {
+        Box::pin(async move {
+            // `request.site` and `request.site_write` say what is asked about.
+            println!("{:?} {:?}", request.site, request.site_write);
+            Ok(ToolApprovalDecision::deny("there is no card to show"))
+        })
+    })),
+    ..ToolApprovalConfig::default()
+});
+# }
+```
+
+**`ask`**: a host that is not on `allow` is put to the person instead of refused.
+`ToolApprovalRequest.site` (`site` on `tool.approval-requested`) is `{ host, url }` from the parsed
+URL: the host as it is connected to (another script as punycode) and the address that will be
+requested, after `input_sanitizer`. Show these, not `input`, which is the model's words.
+
+- A yes is for this call and this address. With `remember` ("Always") it is for exactly this host
+  for the agent's life, and `on_allow_host` is told. A no is kept for the run, and after 3 of them
+  the run asks about no more sites.
+- Only what a yes could fetch is asked about: a public `https` host on a permitted port. A
+  private, loopback, link-local or metadata address, an internal name, credentials in the URL, a
+  denied host and `http` are refused without a question, and an approved site is held to public
+  addresses also with `allow_private_network`. A redirect to another host off the list is asked
+  about the same way.
+- It is asked in every approval mode and whatever a rule that allows `web_fetch` says; a rule or a
+  mode that refuses `web_fetch` asks nothing. With nobody to ask (no `on_request`, a call outside a
+  run) the call is refused and says so. It parks like any approval.
+- Without an `allow` list `ask` means nothing, and a `fetch` of your own is asked nothing.
+
+**`site_headers`**: headers the library adds to each request to one exact public host (https, port
+443), which the model never sees. A wildcard, an address, an internal name, a URL, a port or a
+host listed twice fails `create_agent`, as do headers that change what the request is (`Cookie`,
+`Host`, `Content-Type`, `Sec-*`, `Proxy-*`, `X-Forwarded-*`, method overrides and the like). 1 to
+20 headers, values of printable ASCII.
+
+- The entry alone allows the host (no `allow` entry is needed); `deny` still wins. The address is
+  judged by the same rules as any other before a byte of a header is written.
+- A redirect of a request that carries the headers is never followed.
+- An answer that repeats a value is masked (`[hidden]`) before anything reads it: the body, title,
+  text and headers, in the plain, URL-encoded, JSON-escaped, HTML-entity, base64 and UTF-16 forms,
+  also across chunks and at the length cut. The status text is the code's standard phrase. A value shorter than 8 characters is
+  sent but not looked for, and so are the values of headers that are public by their meaning
+  (`Accept`, `Accept-Language`, `Cache-Control`, `Pragma`, `Prefer`, `Range`, `If-*`, `*-version`):
+  put no key under one of those. An answer compressed with something other than gzip, deflate or
+  br is refused. A failure of the headers function or of the connection says nothing of its cause.
+- A host is written to only with `write: true`. The tool is then `web_fetch({ url, maxChars?,
+  method?, body?, contentType? })`: POST, PUT, PATCH and DELETE, a body up to 100 000 bytes,
+  `contentType` `json` (default), `text` or `form`. Where no site can be written to, a call with
+  another method or a body is refused with nothing sent and nobody asked.
+- A write is never read-only: `AskWrites` asks, `ReadOnly` refuses, `Autopilot` (the default) runs
+  it, and so does a rule that allows `web_fetch`. `ToolApprovalRequest.site_write` is
+  `{ method, url, host, body?, content_type?, headers }`, the header NAMES only; "Always" covers
+  the writes to that host and nothing else.
+- A `web_fetch` lent to a subagent (`tools`) puts each of its writes to the calling run's approval
+  too. A worker's `config` cannot carry `site_headers`: lend it the tool, and the request is made
+  on your side.
+
+The model can do with the access whatever the site lets the key do, and a page it reads can tell it
+to: give the key the least rights that will do, leave `write` off where reading is enough, and keep
+writes asked. Masking stops an answer that echoes a value, not a site that means to disguise it.
+
 ### Web search
 
 `AgentConfig.search = Some(SearchConfig { .. })` mounts `web_search({ query, maxResults?,
@@ -2016,6 +2105,10 @@ None of these is in the public API:
   invalid bytes replaced - the Node core decodes every label its `TextDecoder` knows. HTML is
   lower-cased as ASCII to find its tags (the Node core lower-cases the whole page, which shifts
   positions after a character whose lower case is longer).
+- **`egress.siteHeaders`**: `SiteHeadersSource::Fixed` or `::Read` (an async function), and a list
+  of pairs where the Node core has an object. `create_web_fetch_tool` with both `fetch` and
+  `site_headers` returns a tool that refuses every call (the Node core throws), and an error of the
+  connection of a request that carries the headers names no code.
 - **`EgressPolicy.lookup`** is an async function of the host name returning
   `Result<Vec<ResolvedAddress>, String>`; the default is the system resolver
   (`tokio::net::lookup_host`). A failure of it is a transport error (`FetchError::Transport`),

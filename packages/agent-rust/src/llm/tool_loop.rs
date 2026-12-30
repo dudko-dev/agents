@@ -12,7 +12,7 @@ use crate::llm::model::{
 use crate::loop_types::{BLOCKER_TOKEN, ToolCall, Usage};
 use crate::parse::parse_executor_response;
 use crate::prompts::render_user_messages;
-use crate::tools::schema::{strip_unknown, validate_json_schema};
+use crate::tools::schema::validate_json_schema;
 use crate::tools::tool::{
     ModelOutputArgs, ToolCallContext, ToolSet, dispatch, model_output_of, render_catalog,
 };
@@ -368,7 +368,7 @@ async fn run_native(
                                     c.tool_name
                                 ))),
                             ),
-                            None => (strip_unknown(&tool.input_schema, input), None),
+                            None => (tool.stripped(input), None),
                         }
                     }
                     (_, Some(input)) => (input, None),

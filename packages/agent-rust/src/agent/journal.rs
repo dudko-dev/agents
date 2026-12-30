@@ -1834,15 +1834,16 @@ impl JournalScope {
         self.question_of(call, "tool", tool, input, None)
     }
 
-    /// [`JournalScope::question`] of a kind (`tool` | `skill`: an MCP skill's consent card,
-    /// whose `skill` is hashed with it).
+    /// [`JournalScope::question`] of a kind (`tool` | `skill`: an MCP skill's consent card).
+    /// `about` is hashed with it: the `skill` of that card, or the `site` of a question about one
+    /// (`egress.ask`), so that an answer about one is never taken for another.
     pub(crate) fn question_of(
         self: &Arc<Self>,
         call: &Arc<CallRef>,
         kind: &str,
         tool: &str,
         input: &Value,
-        skill: Option<&Value>,
+        about: Option<(&str, Value)>,
     ) -> JournalQuestion {
         let s = &self.session;
         let position = format!(
@@ -1851,8 +1852,8 @@ impl JournalScope {
             call.questions.fetch_add(1, Ordering::SeqCst)
         );
         let mut what = json!({"kind": kind, "tool": tool, "input": input});
-        if let Some(skill) = skill {
-            what["skill"] = skill.clone();
+        if let Some((key, about)) = about {
+            what[key] = about;
         }
         let hash = journal_hash(&what);
         let id = s.item_id(&position, &call.parent, &hash);
