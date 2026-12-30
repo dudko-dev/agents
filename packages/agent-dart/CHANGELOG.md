@@ -12,7 +12,8 @@
   gives a fast model that talks to the person the tools `task_start`, `task_status`, `task_steer`,
   `task_stop` and `task_result` (`TaskDispatcher.tools`, `execute`, `prompt`, `subscribe`). A task
   that ended with failures that still stand is never reported as a plain "Finished"; a call that
-  failed and then worked, one the person refused and one that never ran are counted apart
+  failed and then worked with the same arguments, one the person refused and one that never ran are
+  counted apart
   (`TaskAction.failure`, `TaskProgress.dropped`). The prompt tells the model to act only when it is
   addressed (`agentName`), a task's text comes marked as data, and
   no tool can approve anything.

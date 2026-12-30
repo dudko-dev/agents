@@ -114,7 +114,8 @@ behind every decision.
   security boundary in both directions (the header says which): every guard has a test in
   `tests/task-dispatcher.test.ts` and a mutation check. Never an "approve" / "answer" tool, never a
   run option the model sets. What counts as trouble rests on `TaskAction.failure` (`task-progress.ts`):
-  a failure is never hidden, only told in softer words. Its prompt and descriptions are in `prompts.ts`. The Dart port
+  a failure is never hidden, only told in softer words, and a change is made good by the same call
+  (same arguments, by fingerprint) only - never by a new plan. Its prompt and descriptions are in `prompts.ts`. The Dart port
   (`agent/task_dispatcher.dart`) has the same names, words and decisions: change both, and
   `packages/agent-dart/test/fixtures/task_dispatcher.json` (the prompt and the declarations), which
   both tests read; the Rust crate's `texts.rs` is generated from the Dart strings.
