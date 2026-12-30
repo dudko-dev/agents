@@ -1670,8 +1670,9 @@ yes that comes on resume is to that card, however long it took.
 not asked about those tools again. The yes is to that card: if the record was changed by another call
 or window while the person decided, nothing is done and they are asked about what it is now; and it ends
 when a tool the card called "only reads" can write by then. A single one is set for the time the card
-showed: a yes that comes after that time sets nothing. A rule that asks or forbids, `read-only`, code run
-under an MCP server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
+showed: a yes that comes after that time sets nothing. The same holds for the time an end
+(`until`) names, and an end holds while a notice about missed firings waits. A rule that asks or forbids,
+`read-only`, code run under an MCP server's skill and a write by `web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
 yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
 of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
 and said yes, so give it only then. It is not kept for a resume.
