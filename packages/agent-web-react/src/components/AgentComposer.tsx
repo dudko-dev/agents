@@ -733,10 +733,10 @@ export const AgentComposer = ({
   // ── chats answered at once (`backgroundRuns`) ─────────────────────────────────
   // A send a limit refused: said until it could be made, in the chat where it was tried.
   const [refused, setRefused] = useState<
-    { chat: string; of: 'run' | 'compact'; refusal: RunRefusal } | undefined
+    { chat: string; of: 'run' | 'compact'; refusal: RunRefusal; text: string } | undefined
   >()
   const refuse = (refusal: RunRefusal, of: 'run' | 'compact' = 'run') =>
-    setRefused({ chat: agent.sessionId, of, refusal })
+    setRefused({ chat: agent.sessionId, of, refusal, text: textRef.current })
   // Asked again at each render: the notice goes once a run could start.
   const refusal = refused?.chat === agent.sessionId ? agent.runRefusal?.(refused.of) : undefined
   useEffect(() => {
@@ -949,7 +949,10 @@ export const AgentComposer = ({
   const matches =
     slash && !/\s/.test(text.trimStart()) ? filterCommands(allCommands, slash.name) : []
   const palette = menu === 'commands' && !slash ? allCommands : matches
-  const paletteOpen = palette.length > 0 && (menu === 'commands' || matches.length > 0)
+  // A refused command stays typed: its list would lie over the notice that says why.
+  const overNotice = Boolean(refusal) && refused?.text === text && menu !== 'commands'
+  const paletteOpen =
+    !overNotice && palette.length > 0 && (menu === 'commands' || matches.length > 0)
   const commandsStyle = useMenuPlacement(paletteOpen, rootRef, 'stretch')
   const modelStyle = useMenuPlacement(menu === 'model', modelRef, 'left')
   const modeStyle = useMenuPlacement(menu === 'mode', modeRef, 'right')
