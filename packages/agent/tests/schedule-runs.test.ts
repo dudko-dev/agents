@@ -4,6 +4,7 @@ import { tool as defineTool } from 'ai'
 import { z } from 'zod'
 import {
   createMemoryScheduleStore,
+  createRunControl,
   createSchedules,
   createTaskBoard,
   createTaskDispatcher,
@@ -16,7 +17,10 @@ import {
   type IToolApprovalConfig as Approval,
   type IToolApprovalRequest as Request,
 } from '../src/index.ts'
+import { runContext } from '../src/context.ts'
+import { personTurn } from '../src/person-turn.ts'
 import { config, planJson, stageOf, withLlm } from './helpers/loop.ts'
+import { mockTranscriptionModel, mp3Bytes } from './helpers/media-models.ts'
 import { toolResults, userOf } from './helpers/openai-server.ts'
 
 // The schedules' tools in a run of a real agent, and `toolGrant`. The browser sibling has the same
@@ -327,6 +331,36 @@ test('guard: a task never speaks for the person, and may have a budget of its ow
   )
 })
 
+const ATTACHED: Options = { files: [{ data: mp3Bytes() }] }
+const SEES: Partial<Config> = { media: { transcriptionModel: mockTranscriptionModel().model } }
+
+test('guard: what comes with the words, or later in the run, is not the person’s', async () => {
+  const file = await play([SET], ATTACHED, SEES)
+  assert.equal(file.requests.length, 1)
+
+  const control = createRunControl()
+  const sent = await play([{ name: 'schedule_list', args: {} }, SET], {
+    control,
+    onEvent: (e: AgentEvent) => {
+      if (e.type === 'step.tool-call') control.send('go on', { context: { title: 'A page' } })
+    },
+  })
+  assert.equal(sent.requests.length, 1)
+})
+
+test('guard: a resumed run asks, though the words are given again', async () => {
+  const kept: object[] = []
+  const persistence = {
+    onRunStart: (s: object) => void kept.push(structuredClone(s)),
+    loadRun: () => kept[0] as never,
+  }
+  await play([], {}, { persistence })
+  const { runId } = kept[0] as { runId: string }
+  const p = await play([SET], { resumeFromRunId: runId }, { persistence })
+  assert.equal(p.requests.length, 1)
+  assert.equal(p.records.length, 1)
+})
+
 // ── the dispatcher ──
 
 const dispatching = (approve: (r: { tool: string; required: boolean }) => boolean = () => true) => {
@@ -394,4 +428,19 @@ test('guard: dispatcher: after a task’s answer in the same turn the person is 
     p.asked.map((a) => a.required),
     [false, true, false],
   )
+})
+
+test('guard: whose turn it is: a helper has no words, a server’s skill is text of others', () => {
+  const at = (more: object) =>
+    runContext.run(
+      {
+        state: { turn: { chat: 'c', words: WORDS, foreign: false }, activeSkills: [], ...more },
+      } as never,
+      personTurn,
+    )
+  assert.deepEqual(at({}), { chat: 'c', words: WORDS, foreign: false })
+  assert.equal('words' in at({ spawn: { parent: {} } }), false)
+  assert.equal(at({ activeSkills: ['own-skill'] }).foreign, false)
+  assert.equal(at({ activeSkills: ['docs/git-workflow'] }).foreign, true)
+  assert.deepEqual([personTurn().words, personTurn().foreign], [undefined, true])
 })
