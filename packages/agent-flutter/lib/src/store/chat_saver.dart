@@ -812,10 +812,7 @@ class ChatSaver implements HiddenChatFollower {
   /// Save what the screen and the followed chats hold now. True when nothing is left unsaved, and
   /// no write is still under way.
   Future<bool> saveNow() {
-    final writes = [
-      leave(),
-      for (final view in [for (final chat in _chats.values) ?chat.view]) leave(view),
-    ];
+    final writes = [leave(), saveFollowed()];
     return () async {
       await Future.wait(writes).timeout(_wait, onTimeout: () => const []);
       final all = await retryAll();
@@ -823,6 +820,11 @@ class ChatSaver implements HiddenChatFollower {
       return all && !waiting && _frozen == 0;
     }();
   }
+
+  /// Write what the followed chats hold now, not the screen's: before their host is left.
+  Future<void> saveFollowed() => Future.wait([
+    for (final view in [for (final chat in _chats.values) ?chat.view]) leave(view),
+  ]);
 
   /// A write of [id] is under way or waits its turn: what the history has is older.
   bool writing(String id) {

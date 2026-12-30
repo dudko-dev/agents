@@ -824,6 +824,38 @@ void main() {
     await rig.close();
   });
 
+  testWidgets('another controller and history: the new chat does not go to the old history', (
+    tester,
+  ) async {
+    final other = FakeController()
+      ..loaded(
+        const LoadAction([
+          {'id': 'msg-0', 'role': 'user', 'content': 'of the next account', 'pending': false},
+        ]),
+      );
+    addTearDown(other.dispose);
+    final backend = SqliteBackend.open();
+    addTearDown(backend.dispose);
+    final next = PortChatStore(backend);
+    var swapped = false;
+    final rig = await _rig(
+      tester,
+      build: (rig) =>
+          AgentChat(controller: swapped ? other : rig.c, history: swapped ? next : rig.store),
+    );
+    final a = await rig.ask('a');
+    await rig.newChat();
+    rig.model.push('a', 'so far in a');
+    await rig.settle(2);
+    swapped = true;
+    await tester.pumpWidget(rig.app());
+    await rig.settle();
+    expect(await rig.stored(a), contains('so far in a'));
+    final had = (await tester.runAsync(() => rig.store.list()))!;
+    expect([for (final chat in had) chat.id], isNot(contains(other.value.sessionId)));
+    await rig.close();
+  });
+
   testWidgets('"New chat" is a new one once something was said, saved or not yet', (tester) async {
     final rig = await _rig(tester);
     await rig.newChat();
