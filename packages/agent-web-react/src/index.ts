@@ -16,7 +16,11 @@ export type {
   AgentRunInfo,
   AppToolCall,
   ApproveOptions,
+  ChatActivity,
+  ChatView,
+  HiddenChatFollower,
   RunGoalOptions,
+  RunRefusal,
   UseAgentOptions,
   UseAgentReturn,
 } from './hooks/use-agent.js'
