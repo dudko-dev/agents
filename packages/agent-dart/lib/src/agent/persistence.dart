@@ -95,7 +95,9 @@ class RunSnapshot {
   final List<String> discovered;
   final int attachments;
 
-  /// What the user said while the run was going, and whether the replanner weighed each.
+  /// What the user said while the run was going, and whether each was weighed: by the replanner,
+  /// or in the Orchestrator mode by the graph editor. The last ones may still be waiting for the
+  /// graph editor: [orchestrator]'s `queued`.
   final List<({String text, bool reconciled})>? userUpdates;
   final int? escalations;
   final int? subagentsSpawned;
@@ -110,7 +112,10 @@ class RunSnapshot {
   /// The Orchestrator mode (`OrchestratorSnapshot`, JSON): the graph, the definition the engine
   /// runs, the visits that finished (`visits`: `{ nodeId, visit, text, route?, reason?, failed?,
   /// untrusted? }`), the edits applied (`versions`, `revisions`) and the last wave boundary the
-  /// run passed (`wave`) - a resume answers the visits from here and replays the edits.
+  /// run passed (`wave`) - a resume answers the visits from here and replays the edits. `queued`
+  /// (`{ origin?, context? }`): the person's messages the run had not taken yet, one entry for each
+  /// of the LAST [userUpdates], whose texts they are; a resume puts them back in the queue. Only in
+  /// a checkpoint of a run that is going: a run that ended gave them back as `undelivered`.
   final Map<String, Object?>? orchestrator;
 
   /// The page context the run had last (cleaned): a resume uses it, never a new one.
