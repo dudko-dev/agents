@@ -397,6 +397,7 @@ test('summary: steps done of planned, the step now, subagents at work, the last 
   assert.deepEqual(info().progress, {
     done: 1,
     failed: 0,
+    failedEver: 0,
     planned: 2,
     active: 1,
     steps: ["Write 'it' up"],
@@ -430,7 +431,7 @@ test('summary: a step that failed is not done, and the task does not read as a p
   assert.equal(done?.summary, 'Finished with failures: 1 of 2 steps done, 1 failed.')
 })
 
-test('summary: a failed step a revised plan replaced is a failure until the new step is done', async () => {
+test('summary: a failed step a revised plan followed stands until a new step is done, and is said for good', async () => {
   const { board, id, run, info } = await start()
   const [a, b, c, d] = ['1', '2', 'r1', 'r2'].map((n) => step(n, n))
   const ended = (s: unknown, blocked: boolean) =>
@@ -449,13 +450,16 @@ test('summary: a failed step a revised plan replaced is a failure until the new 
   assert.equal(info().summary, 'Working: 0 of 4 steps done, 2 failed.')
   run.emit(startOf(d, 3, 4))
   ended(d, false)
-  assert.equal(info().summary, 'Working: 1 of 2 steps done.')
+  assert.equal(info().summary, 'Working: 1 of 2 steps done; 2 steps failed earlier.')
   run.emit(startOf(b, 4, 4))
   assert.equal(info().progress.planned, 2)
   ended(b, false)
   // A plan revised after a step that went well replaces no failure.
   run.end()
-  assert.equal((await board.wait(id))?.summary, 'Finished: 2 of 2 steps done.')
+  const over = await board.wait(id)
+  assert.equal(over?.summary, 'Finished: 2 of 2 steps done; 2 steps failed earlier.')
+  assert.equal(over?.progress.failed, 0)
+  assert.equal(over?.progress.failedEver, 2)
 
   const other = await start()
   other.run.emit(planOf(a, b))
@@ -472,27 +476,36 @@ test('summary: a failed step a revised plan replaced is a failure until the new 
   assert.equal(other.info().summary, 'Working: 2 of 3 steps done, 1 failed.')
 })
 
-test('summary: a failed node an edit replaced is a failure until every new node is done', async () => {
-  const { run, info } = await start()
-  const node = (type: string, nodeId: string) =>
-    run.emit({ type: `pipeline.node.${type}`, nodeId, visit: 1 })
+test('summary: an edit of the graph takes no failed node back, a later visit of it does', async () => {
+  const { board, id, run, info } = await start()
+  const node = (type: string, ...ids: string[]) => {
+    for (const nodeId of ids) run.emit({ type: `pipeline.node.${type}`, nodeId, visit: 1 })
+  }
   run.emit({ type: 'orchestrator.graph', version: 1 })
-  run.emit(planOf(step('a', 'A'), step('b', 'B')))
-  node('started', 'a')
-  node('failed', 'a')
+  run.emit(planOf(step('left', 'L'), step('right', 'R')))
+  node('started', 'left', 'right')
+  node('failed', 'left', 'right')
+  // A new node for one of the two.
   run.emit({
     type: 'orchestrator.edit',
     status: 'applied',
     mode: 'edit',
     trigger: 'failure',
     ops: [],
-    graph: { nodes: ['a', 'b', 'a2', 'a3'].map((id) => ({ id })), edges: [] },
+    graph: { nodes: ['left', 'right', 'left2'].map((n) => ({ id: n })), edges: [] },
   })
-  node('finished', 'a2')
-  assert.equal(info().summary, 'Working: 1 of 4 steps done, 1 failed.')
-  node('finished', 'a3')
-  node('finished', 'b')
-  assert.equal(info().summary, 'Working: 3 of 3 steps done.')
+  node('started', 'left2')
+  node('finished', 'left2')
+  assert.equal(info().summary, 'Working: 1 of 3 steps done, 2 failed.')
+  node('started', 'right')
+  node('finished', 'right')
+  run.end()
+  const done = await board.wait(id)
+  assert.equal(
+    done?.summary,
+    'Finished with failures: 2 of 3 steps done, 1 failed; 1 step failed earlier.',
+  )
+  assert.equal(done?.progress.failedEver, 2)
 })
 
 test('summary: a graph - nodes done of planned, the ones at work; an edit is counted, not named', async () => {
@@ -513,6 +526,8 @@ test('summary: a graph - nodes done of planned, the ones at work; an edit is cou
   assert.equal(info().progress.failed, 1)
   run.emit({ type: 'pipeline.node.started', nodeId: 'b', visit: 2 })
   assert.equal(info().progress.failed, 0)
+  // It is at work again: that it failed is still said.
+  assert.match(info().summary, /^Working: 1 of 3 steps done; 1 step failed earlier; now: /)
   run.emit({ type: 'pipeline.node.failed', nodeId: 'b', visit: 2, error: 'EVIL' })
   assert.equal(info().progress.failed, 1)
   // Another visit of a node: its work is not done after all.
@@ -733,6 +748,7 @@ test('renderTaskSummary: the budget is said when it ended the task', () => {
   const progress = {
     done: 1,
     failed: 0,
+    failedEver: 0,
     planned: 3,
     active: 0,
     steps: [],
@@ -826,7 +842,8 @@ test('board: a run whose every step failed is failed, whatever its answer says',
 test('board: a run that chose to finish after a failure is not failed', async () => {
   for (const [decision, state, summary] of [
     ['finish', 'done', 'Finished with failures: 0 of 2 steps done, 1 failed.'],
-    ['revise', 'done', 'Finished: 1 of 1 steps done.'],
+    // The new plan may just have dropped the work that failed: never a plain success.
+    ['revise', 'done', 'Finished: 1 of 1 steps done; 1 step failed earlier.'],
     ['continue', 'done', 'Finished with failures: 1 of 2 steps done, 1 failed.'],
   ]) {
     let broken = true
@@ -846,6 +863,30 @@ test('board: a run that chose to finish after a failure is not failed', async ()
     assert.equal(done?.summary, summary)
     assert.equal(board.outcome(id)?.error, undefined)
   }
+})
+
+test('board: a graph edited for one of its two failed nodes still says both', async () => {
+  const { agent } = await modelAgent(
+    (info) => {
+      if (info.system.includes('You are the Orchestrator')) return { text: JSON.stringify(GRAPH) }
+      if (info.system.includes('You are the Graph Editor')) {
+        const ops = [
+          { op: 'add_node', node: { id: 'left2', role: 'L', instructions: 'x' } },
+          { op: 'add_edge', from: ['plan'], to: 'left2' },
+        ]
+        return { text: JSON.stringify({ mode: 'edit', reason: 'r', ops }) }
+      }
+      const node = nodeOf(info)
+      if (node === 'left' || node === 'right') throw new Error('EVIL')
+      return { text: 'Done.' }
+    },
+    { mode: 'orchestrator' },
+  )
+  const board = createTaskBoard({ agent })
+  const { id } = board.start('Go', { title: 'Go' })
+  const done = await board.wait(id)
+  assert.equal(done?.progress.failedEver, 2)
+  assert.match(done?.summary ?? '', /^Finished with failures: .* 2 failed\.$/)
 })
 
 test('board: a graph whose editor chose to finish after a failure is not failed', async () => {

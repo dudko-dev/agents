@@ -534,6 +534,7 @@ void main() {
       expect(info().progress.toJson(), {
         'done': 1,
         'failed': 0,
+        'failedEver': 0,
         'planned': 2,
         'active': 1,
         'steps': ["Write 'it' up"],
@@ -577,87 +578,100 @@ void main() {
       expect(done.summary, 'Finished with failures: 1 of 2 steps done, 1 failed.');
     });
 
-    test('a failed step a revised plan replaced is a failure until the new step is done', () async {
-      _Json ended(bool blocked) => {
-        'type': 'step.complete',
-        'result': {'blocked': blocked},
-      };
-      PlanRevisedEvent revised(List<PlanStep> steps) =>
-          PlanRevisedEvent(Plan(thought: '', steps: steps), '');
-      final [a, b, c, d] = [
-        for (final id in ['1', '2', 'r1', 'r2']) _step(id, id),
-      ];
-      final (:board, :id, :run, :info) = await _started();
-      run
-        ..emit(_plan([a, b]))
-        ..emit(_start(a, 1, 2))
-        ..json(ended(true))
-        // The first way round fails too, and is replaced as well.
-        ..emit(revised([c]));
-      expect(info().summary, 'Working: 0 of 2 steps done, 1 failed.');
-      run
-        ..emit(_start(c, 2, 2))
-        ..json(ended(true))
-        ..emit(revised([d, b]));
-      expect(info().summary, 'Working: 0 of 4 steps done, 2 failed.');
-      run
-        ..emit(_start(d, 3, 4))
-        ..json(ended(false));
-      expect(info().summary, 'Working: 1 of 2 steps done.');
-      run.emit(_start(b, 4, 4));
-      expect(info().progress.planned, 2);
-      run
-        ..json(ended(false))
-        ..end();
-      expect((await board.wait(id))!.summary, 'Finished: 2 of 2 steps done.');
+    test(
+      'a failed step a revised plan followed stands until a new one is done, and is said for good',
+      () async {
+        _Json ended(bool blocked) => {
+          'type': 'step.complete',
+          'result': {'blocked': blocked},
+        };
+        PlanRevisedEvent revised(List<PlanStep> steps) =>
+            PlanRevisedEvent(Plan(thought: '', steps: steps), '');
+        final [a, b, c, d] = [
+          for (final id in ['1', '2', 'r1', 'r2']) _step(id, id),
+        ];
+        final (:board, :id, :run, :info) = await _started();
+        run
+          ..emit(_plan([a, b]))
+          ..emit(_start(a, 1, 2))
+          ..json(ended(true))
+          // The first way round fails too, and is replaced as well.
+          ..emit(revised([c]));
+        expect(info().summary, 'Working: 0 of 2 steps done, 1 failed.');
+        run
+          ..emit(_start(c, 2, 2))
+          ..json(ended(true))
+          ..emit(revised([d, b]));
+        expect(info().summary, 'Working: 0 of 4 steps done, 2 failed.');
+        run
+          ..emit(_start(d, 3, 4))
+          ..json(ended(false));
+        expect(info().summary, 'Working: 1 of 2 steps done; 2 steps failed earlier.');
+        run.emit(_start(b, 4, 4));
+        expect(info().progress.planned, 2);
+        run
+          ..json(ended(false))
+          ..end();
+        final over = (await board.wait(id))!;
+        expect(over.summary, 'Finished: 2 of 2 steps done; 2 steps failed earlier.');
+        expect(over.progress.failed, 0);
+        expect(over.progress.failedEver, 2);
 
-      // A plan revised after a step that went well replaces no failure.
-      final other = await _started();
-      other.run
-        ..emit(_plan([a, b]))
-        ..emit(_start(a, 1, 2))
-        ..json(ended(true))
-        ..emit(_start(b, 2, 2))
-        ..json(ended(false))
-        ..emit(revised([c]))
-        ..emit(_start(c, 3, 3))
-        ..json(ended(false));
-      expect(other.info().summary, 'Working: 2 of 3 steps done, 1 failed.');
-      other.board.stop(other.id);
-    });
+        // A plan revised after a step that went well replaces no failure.
+        final other = await _started();
+        other.run
+          ..emit(_plan([a, b]))
+          ..emit(_start(a, 1, 2))
+          ..json(ended(true))
+          ..emit(_start(b, 2, 2))
+          ..json(ended(false))
+          ..emit(revised([c]))
+          ..emit(_start(c, 3, 3))
+          ..json(ended(false));
+        expect(other.info().summary, 'Working: 2 of 3 steps done, 1 failed.');
+        other.board.stop(other.id);
+      },
+    );
 
-    test('a failed node an edit replaced is a failure until every new node is done', () async {
+    test('an edit of the graph takes no failed node back, a later visit of it does', () async {
       final (:board, :id, :run, :info) = await _started();
-      _Json node(String type, String node) => {
-        'type': 'pipeline.node.$type',
-        'nodeId': node,
-        'visit': 1,
-      };
+      void node(String type, List<String> ids) {
+        for (final id in ids) {
+          run.json({'type': 'pipeline.node.$type', 'nodeId': id, 'visit': 1});
+        }
+      }
+
       run
         ..emit(
           OrchestratorGraphEvent(version: 1, graph: const {}, definition: const {}, thought: ''),
         )
-        ..emit(_plan([_step('a', 'A'), _step('b', 'B')]))
-        ..json(node('started', 'a'))
-        ..json(node('failed', 'a'))
-        ..json({
-          'type': 'orchestrator.edit',
-          'status': 'applied',
-          'mode': 'edit',
-          'trigger': 'failure',
-          'graph': {
-            'nodes': [
-              for (final id in ['a', 'b', 'a2', 'a3']) {'id': id},
-            ],
-          },
-        })
-        ..json(node('finished', 'a2'));
-      expect(info().summary, 'Working: 1 of 4 steps done, 1 failed.');
-      run
-        ..json(node('finished', 'a3'))
-        ..json(node('finished', 'b'));
-      expect(info().summary, 'Working: 3 of 3 steps done.');
-      board.stop(id);
+        ..emit(_plan([_step('left', 'L'), _step('right', 'R')]));
+      node('started', ['left', 'right']);
+      node('failed', ['left', 'right']);
+      // A new node for one of the two.
+      run.json({
+        'type': 'orchestrator.edit',
+        'status': 'applied',
+        'mode': 'edit',
+        'trigger': 'failure',
+        'graph': {
+          'nodes': [
+            for (final id in ['left', 'right', 'left2']) {'id': id},
+          ],
+        },
+      });
+      node('started', ['left2']);
+      node('finished', ['left2']);
+      expect(info().summary, 'Working: 1 of 3 steps done, 2 failed.');
+      node('started', ['right']);
+      node('finished', ['right']);
+      run.end();
+      final done = (await board.wait(id))!;
+      expect(
+        done.summary,
+        'Finished with failures: 2 of 3 steps done, 1 failed; 1 step failed earlier.',
+      );
+      expect(done.progress.failedEver, 2);
     });
 
     test('a graph - nodes done of planned, the ones at work; an edit is counted only', () async {
@@ -688,6 +702,11 @@ void main() {
       expect(info().progress.failed, 1);
       run.json(node('started', 'b'));
       expect(info().progress.failed, 0);
+      // It is at work again: that it failed is still said.
+      expect(
+        info().summary,
+        startsWith('Working: 1 of 3 steps done; 1 step failed earlier; now: '),
+      );
       run.json(node('failed', 'b', {'error': 'EVIL'}));
       expect(info().progress.failed, 1);
       // Another visit of a node: its work is not done after all.
@@ -987,7 +1006,8 @@ void main() {
 
     for (final (decision, summary) in [
       ('finish', 'Finished with failures: 0 of 2 steps done, 1 failed.'),
-      ('revise', 'Finished: 1 of 1 steps done.'),
+      // The new plan may just have dropped the work that failed: never a plain success.
+      ('revise', 'Finished: 1 of 1 steps done; 1 step failed earlier.'),
       ('continue', 'Finished with failures: 1 of 2 steps done, 1 failed.'),
     ]) {
       test('a run that goes on or finishes after a failure is not failed ($decision)', () async {
@@ -1594,6 +1614,41 @@ void main() {
       expect(done.undelivered, 1);
       expect(board.outcome(id)!.undelivered, ['and round']);
       expect(board.outcome(id)!.result!.undelivered, ['and round']);
+    });
+
+    test('a graph edited for one of its two failed nodes still says both', () async {
+      final agent = await _agent(
+        _Model((c) {
+          if (c.system.contains('You are the Orchestrator')) return _say(jsonEncode(graph));
+          if (c.system.contains('You are the Graph Editor')) {
+            return _say(
+              jsonEncode({
+                'mode': 'edit',
+                'reason': 'r',
+                'ops': [
+                  {
+                    'op': 'add_node',
+                    'node': {'id': 'left2', 'role': 'L', 'instructions': 'x'},
+                  },
+                  {
+                    'op': 'add_edge',
+                    'from': ['plan'],
+                    'to': 'left2',
+                  },
+                ],
+              }),
+            );
+          }
+          if (c.node == 'left' || c.node == 'right') throw StateError('EVIL');
+          return _say('Done.');
+        }),
+        mode: 'orchestrator',
+      );
+      final board = createTaskBoard(agent: () => agent);
+      final id = board.start('Go', title: 'Go').id;
+      final done = (await board.wait(id))!;
+      expect(done.progress.failedEver, 2);
+      expect(done.summary, matches(RegExp(r'^Finished with failures: .* 2 failed\.$')));
     });
 
     for (final (mode, state) in [('finish', TaskState.done), ('keep', TaskState.failed)]) {

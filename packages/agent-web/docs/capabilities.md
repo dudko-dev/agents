@@ -2429,7 +2429,8 @@ write); the message waits for the next boundary and is then shown to the model:
   tool mailed their own result to the person a message named. That is why it is off. Before turning
   it on, put a tool that must not run twice behind an approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody
   adds the new work, and the answer is written knowing the message. A message a node
-  read is not in `undelivered`, even when the run is stopped before the boundary.
+  read is not in `undelivered`: when the run is stopped before the boundary it is in no list, even if
+  nobody acted on it.
 - Use one control per run. A hand-made object in its place is refused: only the ones
   `createRunControl()` makes are read.
 
@@ -2492,10 +2493,14 @@ whole, for your screen; they are answered where they always are (`toolApproval.o
 error (a graph's nodes whose last visit failed). A run writes an answer after them too, so a task in
 which some steps failed is `done` with the summary "Finished with failures: 1 of 2 steps done, 1
 failed."; one in which steps failed and **none** was done is `failed`, its answer kept in `outcome`.
-Two exceptions. A run that ended by its own choice (the replanner or the graph editor said `finish`,
-as when the goal was met already) is `done`, its failures still counted. And a failed step that a
-revised plan (an edit of the graph after a failure) replaced leaves the count, and `planned`, once
-the new step is done.
+A run that ended by its own choice (the replanner or the graph editor said `finish`, as when the goal
+was met already) is `done`, its failures still counted.
+
+A failure is never forgotten. When the plan is revised after a failed step and a step of the new plan
+is done, the failed one leaves `failed` and `planned` (a graph's node leaves `failed` only when a
+later visit of it succeeds), but `progress.failedEver` keeps every one and the summary says it:
+"Finished: 1 of 1 steps done; 1 step failed earlier." Whether the new plan did that work or dropped it
+is not known to the board - ask `outcome` before telling the person that all is well.
 
 **A message that came too late.** `send` answering `true` means accepted, not read: a message sent
 while the task writes its answer reaches no model. The finished task then has `undelivered` (how

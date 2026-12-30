@@ -510,7 +510,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
   `progress.failed` counts the steps that failed (a task with failed steps and none done is
   `failed`, unless the run itself chose to finish; with some done it is `done`, and the summary says
-  "Finished with failures"); one a revised plan replaced leaves the count once the new step is done;
+  "Finished with failures"); one followed by a revised plan
+  leaves that count once a new step is done, but never `progress.failedEver`, which the summary says
+  ("1 step failed earlier"): whether the new plan did that work is not known;
   `undelivered` the messages `send` accepted too late for the run to read (texts in
   `outcome(id).undelivered`). A task is an ordinary run: its id is the `runId`, its session is its
   own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20: `start` throws

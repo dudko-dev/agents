@@ -28,6 +28,7 @@ class TaskProgress {
   const TaskProgress({
     this.done = 0,
     this.failed = 0,
+    this.failedEver = 0,
     this.planned,
     this.active = 0,
     this.steps = const [],
@@ -40,8 +41,14 @@ class TaskProgress {
   /// Steps of the plan (nodes of the graph) that are done: not the failed ones.
   final int done;
 
-  /// Steps that ended blocked or in an error (nodes whose last visit failed).
+  /// Failed steps that still stand: they ended blocked or in an error (nodes whose last visit
+  /// failed). One followed by a revised plan is taken out, here and in [planned], once a step of
+  /// the new plan is done; a node only by a later visit of its own.
   final int failed;
+
+  /// Every step (node) that failed at any time, never taken back: the events do not say that a new
+  /// step did the work of a failed one, so nothing here may read as a repair.
+  final int failedEver;
 
   /// Steps of the plan as it stands now. Null before there is one.
   final int? planned;
@@ -67,6 +74,7 @@ class TaskProgress {
   Map<String, Object?> toJson() => compact({
     'done': done,
     'failed': failed,
+    'failedEver': failedEver,
     'planned': planned,
     'active': active,
     'steps': steps,
@@ -175,6 +183,7 @@ class TaskTracker {
 
   int _done = 0;
   int _failed = 0;
+  int _failedEver = 0;
   int? _planned;
 
   // The first plan's titles, by step (or node) id.
@@ -184,19 +193,14 @@ class TaskTracker {
   final _nodes = <String>{};
   final _nodesDone = <String>{};
   final _nodesFailed = <String>{};
+  final _nodesFailedEver = <String>{};
 
-  // Failed steps a revised plan replaced: [_replacing] until its first step is done, then
+  // Failed steps a revised plan followed: [_replacing] until its first step is done, then
   // [_replaced].
   bool _lastFailed = false;
   int _replacing = 0;
   int _replaced = 0;
 
-  // The same of a graph: failed nodes and the nodes an edit added for them.
-  final _nodesReplacing = <({List<String> failed, List<String> by})>[];
-  final _nodesReplaced = <String>{};
-
-  // The ids of the plan (the graph's nodes) so far.
-  final _known = <String>{};
   bool _choseToFinish = false;
 
   /// The replanner (the graph editor) ended the run: it found the goal met.
@@ -326,7 +330,6 @@ class TaskTracker {
       case 'plan.created':
         final steps = _stepsOf(json());
         _planned = steps.length;
-        _known.addAll([for (final s in steps) '${s['id']}']);
         _titles ??= {
           for (final s in steps)
             if (s['direct'] != true) '${s['id']}': ?_titleOf(s['description']),
@@ -348,16 +351,7 @@ class TaskTracker {
         if (e['status'] != 'applied') return false;
         if (e['mode'] == 'finish') _choseToFinish = true;
         if (graph is! Map) return false;
-        final ids = [for (final n in _maps(graph['nodes'])) '${n['id']}'];
-        _planned = ids.length;
-        if (e['trigger'] == 'failure') {
-          final by = [
-            for (final id in ids)
-              if (!_known.contains(id)) id,
-          ];
-          if (by.isNotEmpty) _nodesReplacing.add((failed: [..._nodesFailed], by: by));
-        }
-        _known.addAll(ids);
+        _planned = _maps(graph['nodes']).length;
         return true;
       case 'step.start':
         final e = json();
@@ -370,6 +364,7 @@ class TaskTracker {
         _lastFailed = (json()['result'] as Map?)?['blocked'] == true;
         if (_lastFailed) {
           _failed += 1;
+          _failedEver += 1;
           return true;
         }
         _done += 1;
@@ -383,23 +378,19 @@ class TaskTracker {
         _nodes.add(id);
         // Another visit: its work is not done after all.
         _nodesDone.remove(id);
-        _nodesReplaced.remove(id);
         _nodesFailed.remove(id);
         return true;
       case 'pipeline.node.finished':
         final e = json();
         _nodes.remove('${e['nodeId']}');
         (e['failed'] == null ? _nodesDone : _nodesFailed).add('${e['nodeId']}');
-        _nodesReplacing.removeWhere((r) {
-          if (!_nodesDone.containsAll(r.by)) return false;
-          _nodesReplaced.addAll(r.failed.where(_nodesFailed.remove));
-          return true;
-        });
+        if (e['failed'] != null) _nodesFailedEver.add('${e['nodeId']}');
         return true;
       case 'pipeline.node.failed':
         final id = '${json()['nodeId']}';
         _nodes.remove(id);
         _nodesFailed.add(id);
+        _nodesFailedEver.add(id);
         return true;
       default:
         return false;
@@ -414,11 +405,9 @@ class TaskTracker {
     return TaskProgress(
       done: _graph ? _nodesDone.length : _done,
       failed: _graph ? _nodesFailed.length : _failed,
+      failedEver: _graph ? _nodesFailedEver.length : _failedEver,
       // An empty plan is an answer without steps: nothing to count.
-      planned: switch (_planned) {
-        null || 0 => null,
-        final n => n - _nodesReplaced.length,
-      },
+      planned: _planned == 0 ? null : _planned,
       active: at.length,
       steps: [for (final id in at) ?_titles?[id]],
       subagents: _subagents.length,
@@ -462,10 +451,14 @@ String renderTaskSummary({
 }) {
   final p = progress;
   final planned = p.planned;
-  final steps = planned != null
-      ? '${math.min(p.done, planned)} of $planned steps done'
-            '${p.failed > 0 ? ', ${p.failed} failed' : ''}'
-      : '';
+  final earlier = p.failedEver - p.failed;
+  final steps = [
+    if (planned != null)
+      '${math.min(p.done, planned)} of $planned steps done'
+          '${p.failed > 0 ? ', ${p.failed} failed' : ''}',
+    // Never dropped: whether later work made up for it, nobody here knows.
+    if (earlier > 0) '$earlier step${earlier == 1 ? '' : 's'} failed earlier',
+  ].join('; ');
   final head = switch (state) {
     TaskState.queued => 'Waiting to start.',
     TaskState.done => p.failed > 0 ? 'Finished with failures' : 'Finished',

@@ -24,10 +24,16 @@ export interface TaskProgress {
   /** Steps of the plan (nodes of the graph) that are done: not the failed ones. */
   done: number
   /**
-   * Steps that ended blocked or in an error (nodes whose last visit failed). One that a revised plan
-   * (an edit of the graph) replaced counts, here and in `planned`, until the new step is done.
+   * Failed steps that still stand: they ended blocked or in an error (nodes whose last visit
+   * failed). One followed by a revised plan is taken out, here and in `planned`, once a step of the
+   * new plan is done; a node only by a later visit of its own.
    */
   failed: number
+  /**
+   * Every step (node) that failed at any time, never taken back: the events do not say that a new
+   * step did the work of a failed one, so nothing here may read as a repair.
+   */
+  failedEver: number
   /** Steps of the plan as it stands now. Absent before there is one. */
   planned?: number
   /** Steps running now: 0 or 1, or the nodes of the graph at work. */
@@ -137,6 +143,7 @@ export interface TaskTracker {
 export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTracker => {
   let done = 0
   let failed = 0
+  let failedEver = 0
   let planned: number | undefined
   // The first plan's titles, by step (or node) id.
   let titles: Map<string, string> | undefined
@@ -145,15 +152,11 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   const nodes = new Set<string>()
   const nodesDone = new Set<string>()
   const nodesFailed = new Set<string>()
-  // Failed steps a revised plan replaced: `replacing` until its first step is done, then `replaced`.
+  const nodesFailedEver = new Set<string>()
+  // Failed steps a revised plan followed: `replacing` until its first step is done, then `replaced`.
   let lastFailed = false
   let replacing = 0
   let replaced = 0
-  // The same of a graph: failed nodes and the nodes an edit added for them.
-  let nodesReplacing: { failed: string[]; by: string[] }[] = []
-  const nodesReplaced = new Set<string>()
-  // The ids of the plan (the graph's nodes) so far.
-  const known = new Set<string>()
   let choseToFinish = false
   // By the path of envelopes: `<id>`, `<id>/<id of its own subagent>`.
   const subagents = new Map<string, string | undefined>()
@@ -247,7 +250,6 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         return false
       case 'plan.created':
         planned = event.plan.steps.length
-        for (const s of event.plan.steps) known.add(s.id)
         titles ??= new Map(
           event.plan.steps.flatMap((s) => {
             const title = s.direct ? undefined : titleOf(s.description)
@@ -269,11 +271,6 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         if (event.mode === 'finish') choseToFinish = true
         if (!event.graph) return false
         planned = event.graph.nodes.length
-        if (event.trigger === 'failure') {
-          const by = event.graph.nodes.map((n) => n.id).filter((id) => !known.has(id))
-          if (by.length) nodesReplacing.push({ failed: [...nodesFailed], by })
-        }
-        for (const n of event.graph.nodes) known.add(n.id)
         return true
       case 'step.start':
         running = event.step.id
@@ -285,6 +282,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         lastFailed = event.result.blocked === true
         if (lastFailed) {
           failed += 1
+          failedEver += 1
           return true
         }
         done += 1
@@ -297,21 +295,17 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         nodes.add(event.nodeId)
         // Another visit: its work is not done after all.
         nodesDone.delete(event.nodeId)
-        nodesReplaced.delete(event.nodeId)
         nodesFailed.delete(event.nodeId)
         return true
       case 'pipeline.node.finished':
         nodes.delete(event.nodeId)
         ;(event.failed === undefined ? nodesDone : nodesFailed).add(event.nodeId)
-        nodesReplacing = nodesReplacing.filter(({ failed: lost, by }) => {
-          if (!by.every((id) => nodesDone.has(id))) return true
-          for (const id of lost) if (nodesFailed.delete(id)) nodesReplaced.add(id)
-          return false
-        })
+        if (event.failed !== undefined) nodesFailedEver.add(event.nodeId)
         return true
       case 'pipeline.node.failed':
         nodes.delete(event.nodeId)
         nodesFailed.add(event.nodeId)
+        nodesFailedEver.add(event.nodeId)
         return true
       default:
         return false
@@ -325,8 +319,9 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       return {
         done: graph ? nodesDone.size : done,
         failed: graph ? nodesFailed.size : failed,
+        failedEver: graph ? nodesFailedEver.size : failedEver,
         // An empty plan is an answer without steps: nothing to count.
-        ...(planned ? { planned: planned - nodesReplaced.size } : {}),
+        ...(planned ? { planned } : {}),
         active: at.length,
         steps: at.flatMap((id) => titles?.get(id) ?? []),
         subagents: subagents.size,
@@ -376,10 +371,16 @@ export const renderTaskSummary = (task: {
   undelivered?: number
 }): string => {
   const { state, progress: p } = task
-  const steps =
+  const earlier = p.failedEver - p.failed
+  const steps = [
     p.planned !== undefined
       ? `${Math.min(p.done, p.planned)} of ${p.planned} steps done${p.failed ? `, ${p.failed} failed` : ''}`
-      : ''
+      : '',
+    // Never dropped: whether later work made up for it, nobody here knows.
+    earlier > 0 ? `${earlier} step${earlier === 1 ? '' : 's'} failed earlier` : '',
+  ]
+    .filter(Boolean)
+    .join('; ')
   if (state === 'queued') return 'Waiting to start.'
   if (state === 'done' || state === 'failed' || state === 'stopped') {
     const head = {
