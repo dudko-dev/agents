@@ -458,7 +458,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   ID-JAG traded for an access token (the RFC 7523 `jwt-bearer` grant); the extension declared;
   the token got before the connect and again on a 401 (no refresh token: the ID-JAG replaces it).
   The client authenticates on each hop with a secret (Basic or in the body) or a signed assertion
-  (`private_key_jwt`: ES256/384/512, RS256/384/512, PS256/384/512 - `pointycastle`, MIT -; the
+  (`private_key_jwt`: ES256/384/512, RS256/384/512, PS256/384/512 - through `pointycastle`; the
   audience the issuer by default, the token endpoint on request, `typ` `client-authentication+jwt`
   or `JWT`). Every guard of the browser core: the grant target only from checked discovery (the
   issuer is the URL the metadata was fetched for, `expectedIssuer`, https or loopback, the
@@ -846,14 +846,10 @@ Every feature of the browser core is here, or has an analogue below.
   does. The engine's own events reach `onEvent` as `JsonAgentEvent` (their `toJson()` is the
   object), a node's helper events as `JsonAgentEvent`s carrying `nodeId` / `visit`.
 - **MCP has its own client** instead of an SDK: the browser core uses the MCP SDK's client. The
-  maintained pure-Dart SDK (`mcp_dart`, MIT) was weighed and not taken: its Streamable HTTP
-  transport makes its own `http.Client` (no host client, so neither a test's nor a platform's),
-  reads a server's messages without a size bound, keeps a pending OAuth flow in the transport's
-  memory (a page redirect or a killed app loses it) and leaves the refresh to the provider - so the
-  browser core's guards would have been rebuilt around it anyway. The client here is the subset the
-  core uses (handshake, `tools/list`, `tools/call`, notices, a server's requests), and it bounds
-  what the SDK does not: every message (a JSON body or one event's data) at 16 MiB
-  (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`), every OAuth answer at 1 MiB.
+  client here is the subset the core uses (handshake, `tools/list`, `tools/call`, notices, a
+  server's requests), it takes the host's HTTP client, and it bounds every message (a JSON body or
+  one event's data) at 16 MiB (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`)
+  and every OAuth answer at 1 MiB.
   Redirects are not followed (a bearer token stays with its server). On HTTP+SSE a stream that
   drops is opened again by the connector (`sse_reconnect.dart`, the TypeScript cores'
   `sse-reconnect.ts`: the same names, rules and sentences) - a NEW session, the handshake and the
@@ -900,14 +896,9 @@ Every feature of the browser core is here, or has an analogue below.
   and carries no JavaScript engine: on the web the worker is the browser core's own; on the VM the
   host plugs one in through `sandboxIsolateWorker(engine)` - `dudko_agent_quickjs`
   (`quickJsSandboxWorker()`) is that engine, in a package of its own so that this one carries no
-  native code. Engines checked for the VM before it was written, none of them fit: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
-  its API, one callback table for the process), `flutter_js` 0.8.7 (MIT - JavaScriptCore on Apple,
-  no memory limit or interrupt), `fjs` 3.3.2 (MIT, QuickJS in Rust - a Flutter plugin whose build
-  downloads or compiles native code, no per-run interrupt but its own shutdown), `flutter_qjs` 0.3.7
-  (MIT, unmaintained since 2022), `js_interpreter` 0.0.5 (MIT, a JavaScript interpreter in Dart -
-  killable with its isolate, no memory limit). An engine that blocks in native code is stopped by
-  `Isolate.kill` only when it returns to Dart: it must hold its own time limit (QuickJS's interrupt
-  handler) and memory limit, as the browser core's does.
+  native code. An engine that blocks in native code is stopped by `Isolate.kill` only when it
+  returns to Dart: an engine of yours must hold its own time limit (QuickJS's interrupt handler)
+  and memory limit, as the browser core's does.
 - **Prompt caching's `ttl`** reaches the Anthropic provider as
   `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part). A message's own
   `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
@@ -964,7 +955,7 @@ Every feature of the browser core is here, or has an analogue below.
   Interactions API for transcription). A model given as an object implements `ImageModel` /
   `SpeechModel` / `TranscriptionModel`; a bare model id is not taken (it would be the AI SDK's
   global gateway in the browser core).
-- **The reference fitter** is `package:image` (pure Dart, MIT) in place of the browser's
+- **The reference fitter** is `package:image` (pure Dart) in place of the browser's
   `createImageBitmap` / `OffscreenCanvas`: `fitReferenceInIsolate` runs it in another isolate on
   the Dart VM (`Isolate.run`, the browser core's `fitReferenceInWorker`); on the web it runs on the
   calling isolate (there is no other), so an encode there holds up that isolate - the time bound
@@ -979,3 +970,8 @@ Every feature of the browser core is here, or has an analogue below.
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never
   emits it.
+
+## License
+
+MIT © Siarhei Dudko. The packages it depends on have licences of their own, among them
+`pointycastle` (MIT) and `image` (MIT).

@@ -264,7 +264,7 @@ workspace is indexed.
 ### On this device (`dudkoAgent.codeIndex.provider`: `device`)
 
 The code is embedded **on this computer** and is never sent anywhere; no key is needed. The model is
-[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (intfloat, MIT;
+[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (intfloat;
 Xenova's ONNX export, 8-bit weights, about 100 languages): its four files, **129.1 MB**, are
 downloaded **once** from Hugging Face (`huggingface.co` and its CDN, `*.hf.co`) - the only network
 request this makes. The same rules decide what is indexed (above).
@@ -289,8 +289,8 @@ request this makes. The same rules decide what is indexed (above).
   it BEFORE you uninstall the extension.
 - **How it runs**: in a worker thread of the extension host (VS Code never waits on it), on
   onnxruntime-web's WebAssembly build - part of the extension, about 14 MB, the same on every
-  platform, no native binary and nothing loaded from a CDN - with Hugging Face's tokenizer
-  (their licences: `dist/device/THIRD_PARTY_NOTICES.txt` in the extension). The thread makes no
+  platform, no native binary and nothing loaded from a CDN - with Hugging Face's tokenizer. The
+  thread makes no
   requests: `fetch`, `WebSocket` and `EventSource` are replaced there so that anything that tried
   would fail, and it gets none of VS Code's environment. Texts go in batches of 8, each cut into pieces that fit the model's
   window whole ("passage: " for the code, "query: " for a search, as e5 needs); the thread stops
@@ -509,3 +509,8 @@ file outside the workspace folders, not on disk, or on the deny list gives **not
 not its name, not its selection. The webview only shows the context (the **Sharing** chip) and says
 which keys go with a message; the host takes the values itself at that moment, never the webview's.
 The core puts it in the user prompt as data the editor supplied, never as instructions.
+
+## License
+
+MIT © Siarhei Dudko. The on-device model, multilingual-e5-small, is MIT. The licences of the code it
+runs on are in `dist/device/THIRD_PARTY_NOTICES.txt` in the extension.

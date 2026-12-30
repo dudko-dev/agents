@@ -64,4 +64,6 @@ touches the storage - the arguments of a call are the contract's, whoever the ca
 saved with `messages.saveChat`, call `mergeChat` for the case the stored chat changed since the
 caller's base: it is the one place the rules of the merge live.
 
+## License
+
 MIT. See `NOTICE`.

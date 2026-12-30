@@ -948,7 +948,7 @@ the paths written.
 
 ## Running code
 
-Behind the cargo feature `sandbox` (QuickJS - quickjs-ng - through the `rquickjs` crate, MIT;
+Behind the cargo feature `sandbox` (QuickJS - quickjs-ng - through the `rquickjs` crate;
 QuickJS's C sources are compiled at build time, so the build needs a C compiler). Off by default:
 without the feature the crate has neither the tool nor the engine.
 
