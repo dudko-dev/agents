@@ -89,7 +89,10 @@ export interface AgentRunInfo {
 
 /** How a controller behaves. `useAgent`'s options are these plus `deps`. */
 export interface AgentControllerOptions {
-  /** Invoked for every raw agent event, after the internal reducer folds it. */
+  /**
+   * Invoked for every raw agent event, after the internal reducer folds it. With `backgroundRuns`
+   * also for those of the chats not shown: `onRunEvent` says which run an event is of.
+   */
   onEvent?: AgentEventHandler
   /**
    * The events of the runs this controller starts, each with the run it is of; after `onEvent`.
@@ -172,8 +175,8 @@ export interface AgentControllerOptions {
    * counts), and only one of them by a model on this device. A run over a limit is refused, not
    * queued (`RunGoalOptions.onRefused`, `runRefusal`). `loadChat` of a chat that is being answered
    * shows it as it is; the others are in the snapshot's `chats`. A host that saves chats hands the
-   * hidden ones to its saver with `followHiddenChats`, and calls `forgetSession` before it deletes
-   * one.
+   * hidden ones to its saver with `followHiddenChats`; to delete one, it calls the saver's `forget`
+   * and then `forgetSession`, which stops its run.
    */
   backgroundRuns?: boolean | { maxRuns?: number }
 }
@@ -838,13 +841,21 @@ export const createAgentController = (
     // What the core does with the choice: the shown chat's run takes it as it is, every other
     // only when it is stricter.
     const agents = new Set(agent ? [agent] : [])
+    const tightened: LaneRun[] = []
     for (const lane of lanes) {
       if (!lane.run) continue
-      lane.run.mode = lane === shown ? next : stricterMode(lane.run.mode, next)
+      const was = lane.run.mode
+      lane.run.mode = lane === shown ? next : stricterMode(was, next)
+      if (lane !== shown && lane.run.mode !== was) tightened.push(lane.run)
       agents.add(lane.run.agent)
     }
     if (background()) {
       for (const of of agents) of.setToolApprovalMode(next, { runId: shown.run?.info.runId })
+      // Named one by one: the core tightens other runs only by a choice stricter than its own mode,
+      // and a run loosened by its own choice may be looser than that.
+      for (const { agent: of, info } of tightened) {
+        if (info.runId) of.setToolApprovalMode(next, { runId: info.runId })
+      }
     } else agent?.setToolApprovalMode(next)
     if (policy() !== before) changed()
   }
@@ -1202,7 +1213,10 @@ export const createAgentController = (
         }
       }
       if (next !== undefined) {
-        void runIn(lane, next, undefined, lane === shown ? undefined : running)
+        // Of a chat not shown: as the run it follows, and with nothing of what the person looks at
+        // now - that is another chat's page.
+        if (lane === shown) void runIn(lane, next)
+        else void runIn(lane, next, { context: false }, running)
       }
       if (lane !== shown && !lane.run) retire(lane, running)
     }
@@ -1322,12 +1336,17 @@ export const createAgentController = (
   }
 
   const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
-    if (background()) dropRuns(id)
+    // (Also of a chat still answered unseen since before the option was turned off.)
+    const several =
+      background() ||
+      unseen.has(id) ||
+      [...lanes].some((l) => l !== shown && l.sessionId === id && l.run && !l.detached)
+    if (several) dropRuns(id)
     const under = [...writing].filter(([, of]) => of === id).map(([work]) => work)
     const memory = config.memory
     if (!memory) {
       // Its run's end is waited for all the same: the caller deletes the saved chat next.
-      if (background()) await Promise.allSettled(under)
+      if (several) await Promise.allSettled(under)
       return
     }
     const cleared = memory.clear(id)

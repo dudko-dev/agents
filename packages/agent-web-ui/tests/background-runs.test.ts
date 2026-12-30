@@ -747,6 +747,88 @@ test('a stricter mode holds for every chat at once', async (t) => {
   )
 })
 
+test('a mode set back in another chat holds for a hidden one that was loosened', async (t) => {
+  const note = notes()
+  // The config's own mode is the one gone back to: to the core that is no change of its own.
+  const c = await chatsOf(t, config(tagged().model, note, askWrites))
+  open(c, 'wa')
+  c.setApprovalMode('autopilot')
+  note.hold('wa')
+  const run = c.run('[wa] go')
+  await until(() => note.written.includes('wa'), 'the first write, unasked')
+  open(c, 'b')
+  c.setApprovalMode('ask-writes')
+  note.release('wa')
+  await until(() => c.getSnapshot().chats.wa === 'waiting', 'the hidden chat asks now')
+  assert.deepEqual(note.written, ['wa'])
+  open(c, 'wa')
+  assert.equal(c.getSnapshot().approvalMode, 'ask-writes')
+  c.stop()
+  await run
+})
+
+test('words of a hidden chat are sent on without what the person looks at now', async (t) => {
+  const note = notes()
+  const model = streamed()
+  let page = 'the page of a'
+  const c = await chatsOf(t, config(model.model, note), {
+    backgroundRuns: true,
+    pageContext: { extra: () => ({ page }) },
+  })
+  const run = ask(c, 'a')
+  await until(() => model.writing('a'), 'the answer')
+  c.send('[a2] and this')
+  open(c, 'b')
+  page = 'the page of b'
+  model.end('a')
+  await run
+  await until(() => model.writing('a2'), 'the run of those words')
+  assert.equal(
+    model.calls.some((call) => JSON.stringify(call).includes('the page of b')),
+    false,
+  )
+  model.end('a2')
+  await until(() => c.getSnapshot().chats.a === 'unseen', 'its end')
+})
+
+test('words of a hidden chat are sent on in the mode of its run', async (t) => {
+  const note = notes()
+  const model = streamed()
+  const c = await chatsOf(t, config(model.model, note, askWrites))
+  const run = ask(c, 'a')
+  await until(() => c.getSnapshot().pendingApprovals.length === 1, 'the consent')
+  c.approve(c.getSnapshot().pendingApprovals[0]!.id)
+  await until(() => model.writing('a'), 'the answer')
+  c.send('[a2] and this')
+  open(c, 'b')
+  // Looser, for this chat and the runs started from here.
+  c.setApprovalMode('autopilot')
+  model.end('a')
+  await run
+  await until(() => c.getSnapshot().chats.a === 'waiting', 'it asks before it writes')
+  assert.deepEqual(note.written, ['a'])
+  c.stopAll()
+})
+
+test('a hidden chat deleted after the option was turned off is stopped and gone', async (t) => {
+  const note = notes()
+  const built = config(tagged().model, note)
+  const c = await chatsOf(t, built)
+  const heard = follower(c)
+  note.hold('a')
+  const run = ask(c, 'a')
+  await until(() => note.written.includes('a'), 'the call')
+  open(c, 'b')
+  c.update(built, { options: {}, rebuild: false })
+  const told = heard.told.length
+  const forgotten = c.forgetSession('a')
+  note.release('a')
+  assert.equal((await run)?.stopped, true)
+  await forgotten
+  assert.equal(heard.told.length, told, 'nothing more of it reaches the saver')
+  assert.deepEqual(c.getSnapshot().chats, {})
+})
+
 // ── the saver ────────────────────────────────────────────────────────────
 
 test('a hidden chat is saved as it is answered, and opening it shows what is live', async (t) => {
@@ -1394,3 +1476,64 @@ test('a run that waits for another tab goes on while its chat is not shown', asy
   await second
   assert.equal(c.getSnapshot().isRunning, false)
 })
+
+test('opening the chat on screen again as its run ends keeps the answer', async (t) => {
+  const note = notes()
+  const model = streamed()
+  const c = await chatsOf(t, config(model.model, note))
+  const store = freshStore()
+  const host = savedBy(t, c, store)
+  await host.open('a')
+  const run = c.run('[a] go')
+  await until(() => model.writing('a'), 'the answer')
+  model.push('a', 'the answer')
+  await until(() => lastAnswer(c.getSnapshot().messages) === 'the answer', 'its text')
+  await host.idle()
+  const opening = host.open('a')
+  assert.equal(c.getSnapshot().isRunning, true)
+  model.end('a')
+  await run
+  await opening
+  assert.deepEqual(said(c), ['[a] go', 'the answer'])
+  await host.idle()
+  assert.deepEqual(await host.stored('a'), ['[a] go', 'the answer'])
+})
+
+for (const backgroundRuns of [true, false])
+  test(`a run that ends while the leaving is awaited is saved (several chats: ${backgroundRuns})`, async (t) => {
+    const note = notes()
+    const model = streamed()
+    const c = await chatsOf(t, config(model.model, note), { backgroundRuns })
+    const store = freshStore()
+    const host = savedBy(t, c, store)
+    await host.open('a')
+    const run = c.run('[a] go')
+    await until(() => model.writing('a'), 'the answer')
+    model.push('a', 'the answer')
+    await until(() => lastAnswer(c.getSnapshot().messages) === 'the answer', 'its text')
+    // The store takes its time over the chat as it is left.
+    const save = store.save.bind(store)
+    let slow = 0
+    store.save = async (...of) => {
+      slow += 1
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      return save(...of)
+    }
+    const leaving = host.saver.leave()
+    model.end('a')
+    await run
+    await leaving
+    open(c, 'b')
+    await host.idle()
+    await until(() => slow > 0, 'a slow write')
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    await host.idle()
+    const kept = await store.get('a')
+    assert.deepEqual(
+      kept?.messages.map((m) => [m.content, Boolean(m.pending)]),
+      [
+        ['[a] go', false],
+        ['the answer', false],
+      ],
+    )
+  })

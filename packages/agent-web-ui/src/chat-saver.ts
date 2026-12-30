@@ -157,6 +157,8 @@ interface ChatState {
   drafted?: { key: string; at: number }
   timer?: ReturnType<typeof setTimeout>
   answered?: boolean
+  /** The transcript last heard of, on screen or as it was left. */
+  latest?: ChatMessage[]
   seen?: Pick<ChatView, 'isRunning' | 'remote' | 'messages' | 'totalUsage'>
   ran?: boolean
 }
@@ -838,6 +840,7 @@ export class ChatSaver {
   /** A change of a chat that no run of goes on in: saved, or read again if it is stale. */
   private settle(id: string, state: ChatState, view: ChatView): void {
     const { isRunning, remote, messages, totalUsage } = view
+    state.latest = messages
     const seen = state.seen
     if (
       seen &&
@@ -894,6 +897,7 @@ export class ChatSaver {
     if (this.host.enabled?.() === false) return Promise.resolve()
     const own = this.state(id, view.messages)
     own.view = view
+    own.latest = view.messages
     if (this.off) {
       this.miss(id, view)
       return Promise.resolve()
@@ -912,6 +916,15 @@ export class ChatSaver {
     if (ask.drafts) return this.writeDraft(ask, view)
     const messages = view.messages.filter((m) => !m.pending || m.remote)
     return this.writeOpen(ask, false, { ...view, messages, isRunning: false })
+  }
+
+  /** The screen shows the chat `id` with what the store does not have yet: a run of this tab's. */
+  private aheadOnScreen(id: string): boolean {
+    const view = this.host.screen()
+    const { sessionId, messages, remote, isRunning } = view
+    if (sessionId !== id || remote || messages.length === 0) return false
+    if (this.stale === id || this.isHandingOver() || this.blocked(id, messages)) return false
+    return isRunning || this.unwritten(id, view)
   }
 
   /** `view` holds something no write has taken. */
@@ -1138,6 +1151,8 @@ export class ChatSaver {
     const { into } = this
     const asked = into.kept.now()
     const mine = ++this.opens
+    // On the screen already, and further than the store: read from there, it would go back.
+    if (this.aheadOnScreen(id)) return true
     // Another chat, or a new one, was asked for since: that one is shown.
     const passedOver = () => mine !== this.opens
     const from = this.host.screen()
@@ -1619,7 +1634,11 @@ export class ChatSaver {
       if (!before) this.missWrite(id, left ?? this.viewOf(id))
       return
     }
-    const current = left ?? (before ? ask.view : this.viewOf(id))
+    // The screen may have gone on before this had its turn (a run that ended while `leave` was
+    // awaited): then the chat as it was asked for, if nothing newer of it was heard since.
+    const latest = this.chats.get(id)?.latest
+    const lastHeard = ask.view?.messages === latest ? ask.view : undefined
+    const current = left ?? (before ? ask.view : (this.viewOf(id) ?? lastHeard))
     // A run going on (this tab's or a followed one) and no answer of it yet: its answer and its
     // end come back to this.
     if (!current || (current.isRunning && !answeredHere(current))) return
