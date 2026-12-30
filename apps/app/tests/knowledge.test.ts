@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createAppRuns } from '../src/agent/runs.ts'
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { decideToolPermission, isReadOnlyTool } from '@dudko.dev/agent-web'
@@ -484,18 +485,20 @@ const setup = (
     ...(over.maxTotalChars ? { maxTotalChars: over.maxTotalChars } : {}),
   })
   let current: string | undefined
-  const tools = createKnowledgeTools({ index: service, chats })
+  const runs = createAppRuns()
+  const tools = createKnowledgeTools({ index: service, chats, chatOf: runs.chatOf })
   // As the run of the chat `current` calls them (another run's chat: `session`).
-  const call = (name: string, input: unknown, session = current) =>
+  const call = (name: string, input: unknown, session = current, runId?: string) =>
     (tools[name] as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }).execute(
       input,
-      { toolCallId: 't', messages: [], agentRun: { sessionId: session } },
+      { toolCallId: 't', messages: [], agentRun: { sessionId: session, runId } },
     )
   return {
     worker,
     files,
     chats,
     service,
+    runs,
     tools,
     call,
     setCurrent: (id: string | undefined) => (current = id),
@@ -664,6 +667,33 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
     )
     service.stop()
   })
+  test('guard: a background task has the chat it was started from left out, and refused', async () => {
+    const { call, runs, service } = setup({
+      chats: [
+        chat('chat-a', Date.UTC(2026, 10, 20), 'raised beds by the shed'),
+        chat('chat-b', Date.UTC(2026, 10, 28), 'raised beds again'),
+      ],
+    })
+    service.setEnabled(true)
+    runs.observe(
+      { type: 'run.start', goal: 'x', runId: 'task' } as never,
+      { runId: 'task', sessionId: 'chat-a' },
+      () => [],
+    )
+    const { hits } = (await call(SEARCH_CHATS_TOOL, { query: 'raised beds' }, 'own', 'task')) as {
+      hits: { chatId: string }[]
+    }
+    assert.deepEqual(
+      hits.map((h) => h.chatId),
+      ['chat-b'],
+    )
+    await assert.rejects(
+      () => call(READ_CHAT_TOOL, { chatId: 'chat-a', message: 0 }, 'own', 'task'),
+      /this conversation/i,
+    )
+    service.stop()
+  })
+
   test("chats, two runs at once: each run's own chat is the one left out and refused", async () => {
     const { service, call } = setup({
       chats: [
@@ -758,7 +788,11 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
       startDelayMs: 0,
       maxTotalChars: 100,
     })
-    const tools = createKnowledgeTools({ index: service, chats: chatsOf() })
+    const tools = createKnowledgeTools({
+      index: service,
+      chats: chatsOf(),
+      chatOf: createAppRuns().chatOf,
+    })
     const call = (name: string, input: unknown) =>
       (tools[name] as unknown as { execute: (i: unknown, o: unknown) => Promise<unknown> }).execute(
         input,

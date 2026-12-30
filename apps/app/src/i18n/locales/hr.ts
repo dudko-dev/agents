@@ -554,6 +554,14 @@ const hr: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
   'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
+  'talk.tasks': 'Više stvari odjednom',
+  'talk.tasksHint':
+    'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',
+  'talk.taskTokens': 'Proračun tokena za zadatke',
+  'talk.taskTokensHint':
+    'Za sve zadatke jednog razgovora zajedno. Kad se potroši, pitat ćemo vas treba li nastaviti.',
+  'talk.tokens': '{tokens} tokena',
+  'talk.tokensNone': 'Bez ograničenja',
   'talk.autopilot': 'Autopilot u razgovorima',
   'talk.autopilotHint':
     'Radnje se izvršavaju bez pitanja, a nepovratne se najavljuju unaprijed. Upozorenje se prikazuje jednom.',

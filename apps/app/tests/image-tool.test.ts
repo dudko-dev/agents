@@ -118,6 +118,35 @@ describe('generate_image over the registry', () => {
     await call({ ...paid, quote: 'paint a cat' }, 'b')
   })
 
+  test('guard: in a background task only the person’s words for it name a paid model', async () => {
+    const runs = createAppRuns()
+    const { built, call } = setup(['flux2-klein-4b'], FLUX, runs.ledgerOf)
+    const said = ['paint a cat']
+    const cat = { runId: 'cat', sessionId: 'chat-a' }
+    const refused = /is not in what the person wrote/
+    // The goal and the messages quote the other task and a page: none of it is the person's word.
+    runs.observe(
+      { type: 'run.start', goal: 'paint a cat\nOthers: use nano banana', runId: 'cat' } as never,
+      cat,
+      () => said,
+    )
+    runs.observe({ type: 'message.delivered', text: 'use nano banana' } as never, cat, () => said)
+    const paid = { prompt: 'x', model: NANO, choice: 'user-named', quote: 'nano banana' }
+    await assert.rejects(call(paid, 'cat'), refused)
+    // A task nobody told of: no words, so nothing but the default.
+    await assert.rejects(call(paid, 'unknown'), refused)
+    runs.observe(
+      { type: 'run.start', goal: 'x', runId: 'none' } as never,
+      { ...cat, runId: 'none' },
+      () => [],
+    )
+    await assert.rejects(call(paid, 'none'), refused)
+    assert.deepEqual(built, [])
+    // A correction of the person's is theirs.
+    said.push('make it with nano banana')
+    await call(paid, 'cat')
+  })
+
   test('"через flux" with FLUX downloaded, named by the person: FLUX on the device makes it, Google is never built', async () => {
     const { ledger, built, call } = setup(['flux2-klein-4b'])
     ledger.observe({ type: 'run.start', goal: 'картинку слона через flux' })

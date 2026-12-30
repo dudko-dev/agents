@@ -548,6 +548,14 @@ const sv: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Ett muntligt ja kräver också ett tal',
   'talk.strictHint': 'För att tillåta en åtgärd med rösten säger du ”ja” och talet du hör.',
+  'talk.tasks': 'Flera saker samtidigt',
+  'talk.tasksHint':
+    'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',
+  'talk.taskTokens': 'Tokenbudget för uppgifterna',
+  'talk.taskTokensHint':
+    'För alla uppgifter i ett samtal tillsammans. När den är slut får du frågan om det ska fortsätta.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Ingen gräns',
   'talk.autopilot': 'Autopilot i samtal',
   'talk.autopilotHint':
     'Åtgärder körs utan frågor; oåterkalleliga annonseras först. En varning visas en gång.',

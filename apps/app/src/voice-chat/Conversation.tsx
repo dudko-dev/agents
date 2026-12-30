@@ -10,6 +10,7 @@ import {
   voiceProblemOf,
   voiceViewStateOf,
   type VoiceChat,
+  type VoiceChatTask,
   type VoiceViewState,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import {
@@ -20,9 +21,11 @@ import {
 import { useVoiceChat, type VoiceStartChoice } from '@dudko.dev/agent-web-react/voice'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
+import type { TaskRuns } from '../agent/runs.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'
+import { voiceTaskBoard, voiceTasksGo } from '../state/voice-tasks.ts'
 import { registerWork, until } from '../state/work.ts'
 import { holdAsAnswer } from '../switch/locks.ts'
 import { Dialog } from '../ui/Dialog.tsx'
@@ -51,6 +54,7 @@ import {
   wayTitle,
 } from './words.ts'
 
+const NO_TASKS: readonly VoiceChatTask[] = []
 const IDLE: VoiceViewState = {
   status: 'idle',
   working: false,
@@ -84,6 +88,8 @@ export interface ConversationProps {
   /** The chat's controller, and the run a typed message goes. */
   controller: AgentController
   run: AgentController['run']
+  /** Where the runs of background tasks are told, as the chat's own are. */
+  taskRuns: TaskRuns
   talk: TalkSettings
   /** The chat's approval mode now. */
   mode: ToolApprovalMode
@@ -114,6 +120,7 @@ interface Begun {
 export const Conversation = memo(function Conversation({
   controller,
   run,
+  taskRuns,
   talk,
   mode,
   labels,
@@ -134,6 +141,8 @@ export const Conversation = memo(function Conversation({
   const [asking, setAsking] = useState<Begun & { warned: boolean; providers: ProviderId[] }>()
   /** A call for speech that failed, said in the app's words. */
   const [problem, setProblem] = useState<string>()
+  /** What goes on in the background, of whichever chat: also after the conversation. */
+  const [tasks, setTasks] = useState(NO_TASKS)
   const current = useRef<VoiceChat>(undefined)
   const begun = useRef<Begun>(undefined)
   const modeRef = useRef(mode)
@@ -205,14 +214,16 @@ export const Conversation = memo(function Conversation({
       // Switched off by the button or the phrase: a retry keeps it off.
       if (!s.autopilot && begun.current) begun.current.autopilot = false
       setView((was) => (same(was, next) ? was : next))
+      setTasks(s.tasks)
     },
     [controller, t, locale],
   )
 
   /** Inside the person's tap: nothing is awaited before the microphone is asked for. */
   const begin = (chosen: Begun, warned: boolean) => {
-    current.current?.dispose()
-    current.current = undefined
+    // Until the next one is made it keeps the list of its tasks.
+    const before = current.current
+    before?.stop()
     begun.current = chosen
     setProblem(undefined)
     if (!navigator.onLine && needsNetwork(chosen.way, talk.chain.stt)) {
@@ -220,6 +231,9 @@ export const Conversation = memo(function Conversation({
       return
     }
     const chat = chatOf(controller, run)
+    // (Those that go are still asked after and stopped in it with the switch off.)
+    const board =
+      talk.tasks || voiceTasksGo() ? voiceTaskBoard(controller, talk.taskTokens) : undefined
     let voice: VoiceChat
     try {
       voice = createVoiceChat({
@@ -237,6 +251,16 @@ export const Conversation = memo(function Conversation({
           strict: talk.strict ? 'code' : 'off',
         },
         words: voiceWordsOf(t),
+        tasks: board
+          ? {
+              board,
+              // What tools check of the person's words, databases, failures: kept for a task as
+              // for a run of its chat.
+              onTaskEvent: (event, { id: runId, sessionId, said }) =>
+                taskRuns.observe(event, { runId, sessionId }, said),
+              onTaskEnd: ({ id: runId, sessionId }) => taskRuns.end({ runId, sessionId }),
+            }
+          : false,
         ...(cleanAssistantName(talk.name) ? { assistantName: talk.name } : {}),
         silenceTimeoutMs: talk.silenceMinutes * 60_000,
         maxDurationMs: talk.maxMinutes * 60_000,
@@ -245,6 +269,7 @@ export const Conversation = memo(function Conversation({
       setView({ ...IDLE, error: err })
       return
     }
+    before?.dispose()
     current.current = voice
     voice.subscribe(() => show(voice))
     voice.start().then(
@@ -311,6 +336,8 @@ export const Conversation = memo(function Conversation({
     // The person's tap, and nothing else, answers on the screen.
     onAnswer: (id, decision) =>
       decision === 'allow' ? controller.approve(id) : controller.deny(id),
+    tasks,
+    onStopTask: (id) => current.current?.stopTask(id) ?? false,
     onAutopilotOff: () => current.current?.setAutopilot(false),
     onSendOverheard: (id) => current.current?.sendOverheard(id),
     onRetry: retry,

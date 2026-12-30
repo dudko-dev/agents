@@ -559,6 +559,14 @@ const it: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Per il «sì» a voce serve anche un numero',
   'talk.strictHint': 'Per consentire un’azione a voce, dica «sì» e il numero che sente.',
+  'talk.tasks': 'Più cose insieme',
+  'talk.tasksHint':
+    'Fino a 3 attività lavorano in background mentre parla. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla. Disattivato: una cosa alla volta.',
+  'talk.taskTokens': 'Budget di token delle attività',
+  'talk.taskTokensHint':
+    'Per tutte le attività di una conversazione insieme. Quando è esaurito, le viene chiesto se continuare.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Nessun limite',
   'talk.autopilot': 'Pilota automatico nelle conversazioni',
   'talk.autopilotHint':
     'Le azioni vengono eseguite senza domande; quelle irreversibili sono annunciate prima. Un avviso compare una volta.',

@@ -213,10 +213,13 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           or your server receives their text. The app asks you before the first conversation that
           sends sound to a provider, and stores no sound. A quick model (Google's when streaming;
           otherwise your provider's, or your decision model) reads what is heard to tell whether it
-          was said to the assistant. What was said to it becomes ordinary messages of the chat; the
-          rest is shown to you to send, and is not kept as a message. An answer you give aloud to a
-          request for your approval is read by a quick model of your provider, which receives only
-          your answer.
+          was said to the assistant. What you ask for may be worked on as up to 3 tasks at once,
+          which go on after the conversation while the app is open. Each task sends its request,
+          with what was said in the conversation just before, to the chat's provider as any message
+          of the chat does; its result is kept in that chat. What was said to it becomes ordinary
+          messages of the chat; the rest is shown to you to send, and is not kept as a message. An
+          answer you give aloud to a request for your approval is read by a quick model of your
+          provider, which receives only your answer.
         </li>
       </ul>
       <p>Nothing of this goes to us.</p>

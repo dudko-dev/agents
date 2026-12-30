@@ -534,6 +534,14 @@ const ht: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
   'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
+  'talk.tasks': 'Plizyè bagay an menm tan',
+  'talk.tasksHint':
+    'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',
+  'talk.taskTokens': 'Bidjè token pou travay yo',
+  'talk.taskTokensHint':
+    'Pou tout travay yon konvèsasyon ansanm. Lè li fini, yo mande w si pou yo kontinye.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'San limit',
   'talk.autopilot': 'Pilòt otomatik nan konvèsasyon',
   'talk.autopilotHint':
     'Aksyon yo fèt san kesyon; sa ki pa ka defèt yo anonse anvan. Yon avètisman parèt yon fwa.',

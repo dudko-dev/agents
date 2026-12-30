@@ -497,6 +497,8 @@ export const SettingsSchema = z.looseObject({
   voiceChatAutopilot: z.boolean().optional(),
   voiceChatAutopilotSeen: z.boolean().optional(),
   voiceChatConsent: z.array(z.string().max(64)).max(40).optional(),
+  voiceChatTasks: z.boolean().optional(),
+  voiceChatTaskTokens: z.number().optional(),
 })
 
 export const modelId = label(200).min(1)

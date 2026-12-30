@@ -546,6 +546,14 @@ const fi: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Puhuttu kyllä vaatii myös luvun',
   'talk.strictHint': 'Salli toiminto äänellä sanomalla ”kyllä” ja kuulemasi luku.',
+  'talk.tasks': 'Useita asioita yhtä aikaa',
+  'talk.tasksHint':
+    'Enintään 3 tehtävää toimii taustalla, kun puhut. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen. Pois: yksi asia kerrallaan.',
+  'talk.taskTokens': 'Tehtävien tokenibudjetti',
+  'talk.taskTokensHint':
+    'Yhden keskustelun kaikille tehtäville yhteensä. Kun se on käytetty, sinulta kysytään, jatketaanko.',
+  'talk.tokens': '{tokens} tokenia',
+  'talk.tokensNone': 'Ei rajaa',
   'talk.autopilot': 'Autopilotti keskusteluissa',
   'talk.autopilotHint':
     'Toiminnot tehdään kysymättä; peruuttamattomat ilmoitetaan ensin. Varoitus näytetään kerran.',
