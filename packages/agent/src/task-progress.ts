@@ -140,6 +140,8 @@ const BUILT_IN: readonly string[] = [
   WEB_SEARCH_TOOL,
 ]
 
+export const isBuiltInTool = (name: string): boolean => BUILT_IN.includes(name)
+
 /** What each tool of the catalogue may be called in a summary. */
 export const taskToolLabels = (catalog: readonly TaskToolName[]): Map<string, string> => {
   const labels = new Map<string, string>(BUILT_IN.map((name) => [name, name]))
