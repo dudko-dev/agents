@@ -309,6 +309,10 @@ interface Talk {
   left?: readonly ChatMessage[]
   /** The model's answer that is not over yet. */
   answering?: string
+  /** How many of `unsent` it answers: the rest was said over it. */
+  answers: number
+  /** Something was said over it, if only "mm-hm". */
+  saidOver: boolean
   /** A bare "stop" was taken at once: what came of the run is in the messages from here on. */
   halted?: number
   /** The turn under way answers words the model says were not for it: nothing of it is kept. */
@@ -928,9 +932,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** The live model says what it heard was not said to it: nothing of it is kept or sent. */
   const notForIt = (t: Talk) => {
+    t.spoke = false
+    // Said over an answer: that answer and what it is to stay.
+    if (t.answering && t.saidOver) {
+      const over = t.unsent.splice(t.answers).join(' ')
+      return over ? keep(over) : undefined
+    }
     // Its turn may still say something: that is no answer to record.
     t.quiet = true
-    t.spoke = false
     if (t.unsent.length) keep(t.unsent.splice(0).join(' '))
   }
 
@@ -954,6 +963,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const takeWords = (t: Talk): string => {
     if (t.unsent.length) {
       recordAnswered(t)
+      t.answers = 0
       return t.unsent.splice(0).join(' ')
     }
     // The model said "on it" before it called.
@@ -1059,11 +1069,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         return halt()
       case 'request': {
         t.spoke = false
+        // A "stop" taken at once: this call is of it, not of the words before it.
+        if (t.halted !== undefined) return halt()
         const said = takeWords(t)
-        if (!said) {
-          if (t.halted !== undefined) return halt()
+        if (!said)
           return reply({ state: 'not started', reason: 'The person has said nothing new.' })
-        }
         if (isVoicePhrase(said, words.stopPhrases)) {
           chat.record({ user: said }, t.sessionId)
           return halt()
@@ -1354,11 +1364,17 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     setTimer: options.setTimer,
     onEvent,
     onPartial: ({ from, id, text }) => {
-      if (from === 'user') heard = text
-      else {
+      if (from === 'user') {
+        heard = text
+        if (talk?.answering) talk.saidOver = true
+      } else {
         saying = text
         sayingId = id
-        if (talk) talk.answering = id
+        if (talk && talk.answering !== id) {
+          talk.answering = id
+          talk.answers = talk.unsent.length
+          talk.saidOver = false
+        }
       }
       publish()
     },
@@ -1414,6 +1430,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         turnLength: 0,
         cuts: new Map(),
         unsent: [],
+        answers: 0,
+        saidOver: false,
         unsentAt: now(),
         spoke: false,
         quiet: false,

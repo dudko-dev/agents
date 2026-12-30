@@ -787,7 +787,7 @@ const voice = createVoiceSession({
 | `model` | `gemini-live-duplex-1` | the duplex model |
 | `voice` | `Fola` | one of Google's prebuilt voices |
 | `instructions` | - | the system instruction |
-| `functions` | none | what the model may ask you to run: `name`, `description`, `parameters` (a JSON Schema) |
+| `functions` | none | what the model may ask you to run: `name`, `description`, `parameters` (a JSON Schema), and `scheduling: 'SILENT'` for one that only judges the words before it (below) |
 | `thinkingLevel` | `medium` | `low`, `medium`, `high` |
 | `turnEndMs` | 8000 | how long an answer stays open once the model has fallen silent (below) |
 | `endpointing` | the endpointer's | when the person has finished, by the level of the microphone |
@@ -824,7 +824,9 @@ the pause to the model, which would play on over the person for longer.
 **Functions.** The conversation goes on while a function runs, and the model tells the result when
 it comes. Google says that the model may fill the time or make a result up when a function takes
 longer than 15 to 20 seconds: for long work return at once ("started") and tell the result with
-`say`. The model does not learn what `say` has said.
+`say`. The model does not learn what `say` has said. A call waits until the person has finished
+speaking. One marked `scheduling: 'SILENT'` ("that was not for me") does nothing, so it is told as
+soon as the words before it are, though the person has gone on.
 
 **Approvals.** This model hears everything all the time and cannot be told to leave a reply alone.
 So while a question is open it is sent silence, and the question and its reply go through another
@@ -964,7 +966,8 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
     `listenFor: 'everything'` there.
   - A live model judges itself and calls `not_for_me`, answered silently. With Gemini Live and a
     `thinkingLevel` above `minimal`, and with the duplex model, the call gets no answer, as Google
-    takes no silent one then.
+    takes no silent one then. A `not_for_me` that comes after the person's next words have been
+    written down is taken for those too: they are shown as overheard, to be sent by the button.
     Words the model did nothing with are not kept.
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
   steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice

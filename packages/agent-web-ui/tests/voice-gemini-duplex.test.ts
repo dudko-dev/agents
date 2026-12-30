@@ -500,6 +500,74 @@ test('two transcripts of one utterance are not run together', async () => {
   t.session.dispose()
 })
 
+// ── a call that only judges what was said ──
+
+const judge = [
+  { name: 'judge', scheduling: 'SILENT' },
+  { name: 'do_it', scheduling: undefined },
+] as const
+const order = (t: T) =>
+  t.events
+    .filter((e) => e.type === 'user' || e.type === 'function-call')
+    .map((e) => ('name' in e ? e.name : 'text' in e ? e.text : ''))
+
+test('guard: only a silent call is told while the person speaks', async () => {
+  for (const name of ['judge', 'do_it']) {
+    const t = setup({ functions: judge })
+    await t.start()
+    await t.ask('Delete it')
+    await t.google.speech(400)
+    t.socket().call('c1', name)
+    assert.equal(t.of('function-call').length, name === 'judge' ? 1 : 0)
+    t.socket().transcript('user', 'No, wait')
+    await t.google.quiet(2000)
+    assert.deepEqual(
+      order(t),
+      name === 'judge' ? ['Delete it', name, 'No, wait'] : ['Delete it', 'No, wait', name],
+    )
+    t.session.dispose()
+  }
+})
+
+test('a silent call waits for the words that were over when it came', async () => {
+  const t = setup({ functions: judge })
+  await t.start()
+  await t.ask('Did you feed the cat')
+  await t.google.speech(400)
+  t.socket().transcript('user', 'And the dog')
+  await t.google.quiet(1000)
+  t.socket().call('c1', 'judge')
+  assert.equal(t.of('function-call').length, 0, 'not handed on yet')
+  await t.google.quiet(1000)
+  assert.deepEqual(order(t), ['Did you feed the cat', 'And the dog', 'judge'])
+  t.session.dispose()
+})
+
+test('a silent call is of what is being said when all before it was judged or answered', async () => {
+  for (const before of ['judged', 'answered', 'answered at once']) {
+    const t = setup({ functions: judge })
+    await t.start()
+    if (before === 'answered at once') {
+      await t.google.speech(400)
+      t.socket().transcript('user', 'How are you')
+      await t.google.quiet(400)
+      t.socket().speak('Fine.', 300)
+      await t.google.quiet(2000)
+    } else {
+      await t.ask('How are you')
+      if (before === 'judged') t.socket().call('c0', 'judge')
+      else t.socket().speak('Fine.', 300)
+      await t.google.quiet(1000)
+    }
+    await t.google.speech(400)
+    t.socket().call('c1', 'judge')
+    t.socket().transcript('user', 'Feed the cat')
+    await t.google.quiet(2000)
+    assert.deepEqual(order(t).slice(-2), ['Feed the cat', 'judge'], before)
+    t.session.dispose()
+  }
+})
+
 // ── speaking over ──
 
 test('words over the answer stop it: what was heard is told, the rest never sounds', async () => {

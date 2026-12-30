@@ -33,6 +33,12 @@ export interface GeminiDuplexFunction {
   description?: string
   /** The arguments as a JSON Schema (`{ type: 'object', properties: ... }`). */
   parameters?: Record<string, unknown>
+  /**
+   * A call that only says something of the words before it ("that was not for me") and does
+   * nothing: it is told as soon as those words are, though the person has gone on to the next ones.
+   * Not sent to Google, whose duplex model has no scheduling.
+   */
+  scheduling?: 'SILENT'
 }
 
 export interface GeminiDuplexTransportOptions extends GeminiLiveAudioOptions {
@@ -426,6 +432,7 @@ export const createGeminiDuplexTransport = (
         over: false,
       }
       turns.push(turn)
+      unjudged = false
       return turn
     }
     /** After an interruption: an answer to something said since is kept until that is settled. */
@@ -527,7 +534,9 @@ export const createGeminiDuplexTransport = (
 
     /** Calls whose result is waited for, and calls that wait for the person's words. */
     const calls = new Map<string, string>()
-    let waiting: { id: string; name: string; args: unknown }[] = []
+    let waiting: { id: string; name: string; args: unknown; free: () => boolean }[] = []
+    /** Words were handed on that the model has neither answered nor called for. */
+    let unjudged = false
     const seen = new Set<string>()
 
     const giveResult = (id: string, name: string, result: unknown, failed: boolean) =>
@@ -547,14 +556,26 @@ export const createGeminiDuplexTransport = (
       seen.add(id)
       // It may be for words of before.
       if (refusedSince !== undefined) return refuse(id, name)
-      waiting.push({ id, name, args })
+      waiting.push({ id, name, args, free: judgement(name) })
       callWaiting()
     }
-    /** Nobody speaks, and nothing they said is waited for: "delete it... no, wait". */
+    /** Whether a silent call can be told: the words that were over when it came have been. */
+    const judgement = (name: string) => {
+      if (!options.functions?.some((f) => f.name === name && f.scheduling === 'SILENT'))
+        return () => false
+      const over = utterances.filter((u) => u.ended).at(-1)
+      const about = over ?? (unjudged ? undefined : utterances.at(-1))
+      return () => !about || !utterances.includes(about)
+    }
+    /**
+     * Nobody speaks, and nothing they said is waited for: "delete it... no, wait". A silent call
+     * does not wait for words that are none of its business.
+     */
     const callWaiting = () => {
-      while (!closed && !utterances.length && waiting.length) {
+      while (!closed && waiting.length && (!utterances.length || waiting[0].free())) {
         const { id, name, args } = waiting.shift()!
         calls.set(id, name)
+        unjudged = false
         handlers.onFunctionCall({ id, name, arguments: args })
       }
     }
@@ -647,6 +668,7 @@ export const createGeminiDuplexTransport = (
       offered = u
       handlers.onTranscript(u.id, text, { incomplete: u.incomplete || !text })
       offered = undefined
+      if (text) unjudged = !turns.length
       if (closed) return
       if (unwanted()) for (const turn of [...turns]) endTurn(turn, true)
       for (const turn of [...turns]) {
