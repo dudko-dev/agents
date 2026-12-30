@@ -32,8 +32,8 @@ let uid = 0
 
 /**
  * "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
- * the person ("choose twice" two times); "fail" fails. A call for "contracts" fails, and the answer
- * says that they are sent.
+ * the person ("choose twice" two times), "dark" `set_app_setting`; "fail" fails. A call for
+ * "contracts" fails, and the answer says that they are sent.
  */
 export const taskChat = async (
   talk: (info: CallInfo) => Reply = () => ({ text: 'Fine.' }),
@@ -72,6 +72,10 @@ export const taskChat = async (
           const name = { write: 'fs_write', mail: 'mail__send', look: 'look' }[verb]!
           return { toolCalls: [{ name, args: { text } }] }
         }
+        if (/\bdark\b/.test(goal))
+          return {
+            toolCalls: [{ name: 'set_app_setting', args: { setting: 'theme', value: 'dark' } }],
+          }
         if (/\bchoose\b/.test(goal))
           return {
             toolCalls: [

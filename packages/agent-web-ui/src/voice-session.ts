@@ -44,7 +44,12 @@ export * from './voice/session.js'
 export * from './voice/chat.js'
 export * from './voice/chat-words.js'
 export * from './voice/task-words.js'
-export { geminiFunctionsOf, type VoiceChatTask, type VoiceTasksOptions } from './voice/tasks.js'
+export {
+  geminiFunctionsOf,
+  type VoiceChatTask,
+  type VoiceTaskRun,
+  type VoiceTasksOptions,
+} from './voice/tasks.js'
 export { cleanAssistantName, VOICE_ADDRESSED_MS } from './voice/addressed.js'
 export * from './voice/autopilot.js'
 export * from './voice/reply-question.js'

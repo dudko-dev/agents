@@ -2000,7 +2000,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       host,
       tasks,
       fast: (options.tasks ?? {}).fast,
-      messages: () => chat.getSnapshot().messages,
+      chat: () => chat.getSnapshot(),
       call: taskCall,
     })
     return tasks

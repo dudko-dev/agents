@@ -163,3 +163,81 @@ test('after a task the typed chat goes by the mode it shows', async () => {
   board.stopAll()
   c.chat.dispose()
 })
+
+test('a chat a task goes in is kept when it is left: what is recorded then is told at once', async () => {
+  const c = await taskChat()
+  const { chat } = c
+  const views: string[] = []
+  const released: string[] = []
+  chat.followHiddenChats({
+    update: (v) => views.push(`${v.sessionId}: ${v.messages.map((m) => m.content).join(' | ')}`),
+    release: (id) => released.push(id),
+  })
+  chat.record({ user: 'hello' }, c.sessionId)
+  await turn()
+  const release = chat.taskHost!.keep(c.sessionId)
+  chat.loadChat({ sessionId: 'another' })
+  chat.record({ assistant: 'The task is over.' }, c.sessionId)
+  chat.taskHost!.spent(c.sessionId, { inputTokens: 5, outputTokens: 2, totalTokens: 7 })
+  release()
+  release()
+  await until(() => released.length > 0, 'the release')
+  assert.equal(views.at(-1), `${c.sessionId}: hello | The task is over.`)
+  assert.deepEqual(released, [c.sessionId])
+  assert.deepEqual(chat.getSnapshot().messages, [], 'nothing of it in the chat shown')
+  assert.equal(chat.getSnapshot().totalUsage.totalTokens, 0)
+  assert.deepEqual(chat.getSnapshot().chats, {}, 'no mark: nobody answers it')
+  chat.dispose()
+})
+
+test('a kept chat opened again is shown as it is here, and deleted is let go of', async () => {
+  const c = await taskChat()
+  const { chat } = c
+  chat.followHiddenChats({ update: () => {}, release: () => {} })
+  const release = chat.taskHost!.keep(c.sessionId)
+  chat.loadChat({ sessionId: 'another' })
+  chat.record({ assistant: 'Over.' }, c.sessionId)
+  await turn()
+  chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  assert.deepEqual(c.said(), ['assistant: Over.'])
+  release()
+  await turn()
+  assert.deepEqual(c.said(), ['assistant: Over.'], 'the chat shown stays')
+  // Left without a task: what is stored is what is shown.
+  chat.loadChat({ sessionId: 'another' })
+  chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  assert.deepEqual(c.said(), [])
+
+  chat.taskHost!.keep(c.sessionId)
+  chat.loadChat({ sessionId: 'another' })
+  await chat.forgetSession(c.sessionId)
+  chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  assert.deepEqual(c.said(), [])
+  chat.dispose()
+})
+
+test('guard: the host’s own question: answered once, by its id, or taken away', async () => {
+  const c = await taskChat()
+  const { taskHost } = c.chat
+  const of = (id: string) => ({
+    id,
+    question: 'Go on?',
+    options: [{ label: 'Yes' }, { label: 'No' }],
+    multiple: false,
+    allowOther: false,
+  })
+  const asked = taskHost!.ask(of('q1'), new AbortController().signal)
+  const [question] = c.chat.getSnapshot().pendingQuestions
+  assert.deepEqual([question.id, question.expiresAt], ['q1', undefined])
+  assert.equal(c.chat.answerQuestion('q0', { choice: ['Yes'] }), false)
+  assert.equal(c.chat.answerQuestion('q1', { choice: ['Yes'] }), true)
+  assert.deepEqual(await asked, { choice: ['Yes'] })
+  const gone = new AbortController()
+  const other = taskHost!.ask(of('q2'), gone.signal)
+  gone.abort()
+  assert.deepEqual(await other, { declined: true })
+  assert.deepEqual(c.chat.getSnapshot().pendingQuestions, [])
+  const last = taskHost!.ask(of('q3'), new AbortController().signal)
+  c.chat.dispose()
+  assert.deepEqual(await last, { declined: true })
+})
