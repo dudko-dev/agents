@@ -43,6 +43,7 @@ const SHADOW_SPECS = [
   'panels.spec.ts',
   'search.spec.ts',
   'lanes.spec.ts',
+  'site.spec.ts',
 ]
 
 export default defineConfig<{ shadow: boolean }>({

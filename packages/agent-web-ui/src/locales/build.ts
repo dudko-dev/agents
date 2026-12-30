@@ -205,6 +205,12 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     changeDone: t('changeDone'),
     changeSince: t('changeSince'),
     changeNextMessage: t('changeNextMessage'),
+    // ── a site the assistant asks to read ──
+    siteLead: t('siteLead'),
+    siteOnce: t('siteOnce'),
+    siteAlways: t('siteAlways'),
+    siteNo: t('siteNo'),
+    siteAlwaysNote: t('siteAlwaysNote'),
     hostSettingsTitle: t('hostSettingsTitle'),
     hostSettingsBuiltIn: t('hostSettingsBuiltIn'),
     hostSettingsLead: t('hostSettingsLead'),

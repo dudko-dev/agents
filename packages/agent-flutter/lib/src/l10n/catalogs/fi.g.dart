@@ -353,6 +353,11 @@ const Map<String, Object> catalogFi = {
   'changeDone': 'Valmis',
   'changeSince': 'Muutettu sen jälkeen uudelleen',
   'changeNextMessage': 'Voimassa seuraavasta viestistäsi alkaen',
+  'siteLead': 'Avustaja haluaa lukea verkkosivuston',
+  'siteOnce': 'Kerran',
+  'siteAlways': 'Aina',
+  'siteNo': 'Ei',
+  'siteAlwaysNote': '”Aina” lisää sivuston asetusten luetteloon.',
   'hostSettingsTitle': 'Sovelluksen asetukset',
   'hostSettingsBuiltIn': 'Sisäänrakennettu',
   'hostSettingsLead':

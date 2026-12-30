@@ -194,6 +194,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `pageContext` | none | what the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on (see [Page context](#page-context-what-the-person-is-looking-at)); without it the agent's own (`useAgent(config, { pageContext })`) |
 | `showPageContext` | `true` | the composer's "Sharing: …" chip, shown while something is shared: it opens to exactly what the next message carries, with "Don't share with this message" |
 | `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
+| `showSiteNote` | `true` | in the card of a site the assistant asks to read, the line that says "Always" adds it to the list in settings (`false` unless your `egress.onAllowHost` keeps the host) |
 | `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
 | `activityOpen` | `false` | keep finished answers' activity expanded |
 | `emptyState` | `labels.emptyState` | what the transcript shows before the first message (any node) |
@@ -2179,8 +2180,8 @@ true; false hides "Always allow" - and "Always for this server" on a skill's car
 a request an explicit `'ask'` rule asked - `approval.rule`, the rule's name or pattern - has no
 "Always allow": the core asks it every time, and no remembered grant answers a rule; a function
 `(approval) => boolean` decides per request, a rule's request included), `showHelper` (default true: a request made by a helper the
-model started says which helper asks - see [the tree](#subagents-and-helpers-the-tree)) and
-`showSkillPreview` (default true; also on `<AgentChat>`).
+model started says which helper asks - see [the tree](#subagents-and-helpers-the-tree)),
+`showSkillPreview` and `showSiteNote` (both default true; also on `<AgentChat>`).
 
 **What a card says.** A request whose tool gave its own words about the call (the core's
 `withApprovalSummary`: `approval.summary` - a write's path and line counts, a commit's message)
@@ -2209,6 +2210,28 @@ nested ones excepted) and **Deny** (`deny(id)`: nothing of it enters; the agent 
 asked whatever the approval mode - autopilot too - unless the server (or the agent's
 `mcpSkills.consent`) says `consent: 'never'`. Replace it with `renderApproval` (the card is the
 `fallback`) or hide the preview with `showSkillPreview={false}`.
+
+**A site the assistant asks to read.** With the core's `egress.ask`, a `web_fetch` of a host that
+is not on the `allow` list is put to the person
+([the core's rules](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#asking-about-a-site-that-is-not-on-the-list)):
+a request with `approval.site`, `{ host, url }` from the validated URL. It has a card of its own -
+"The assistant wants to read a site", the host, the whole address under it (plain text, never a
+link; a very long one scrolls in its box) and:
+
+| Button | Sends | What the core does |
+| --- | --- | --- |
+| **Once** | `approve(id)` | this call, this address |
+| **Always** | `approve(id, { remember: true })` | exactly this host for the agent's life; your `egress.onAllowHost` is told. It is about the host: it never records "always allow" for `web_fetch` |
+| **No** | `deny(id)` | the model is told not to retry; the host is not asked about again in this run |
+
+Nothing on the card comes from the call's `input`. It is asked in every approval mode, autopilot
+included. Under the buttons stands `siteAlwaysNote` ("“Always” adds the site to the list in
+settings."). The library stores nothing, so keep the host in `onAllowHost`, or turn the line off
+with `showSiteNote={false}` (or an empty `siteAlwaysNote` label). `allowRemember={false}` leaves
+"Once" and "No": use it for an agent on a server, which takes no `remember`. A helper's question
+carries the helper mark. The row in the activity names the host. Text of your own about a waiting
+request - a notification, what a voice session asks aloud - should name `approval.site.host` too,
+not `input`. Labels: `siteLead`, `siteOnce`, `siteAlways`, `siteNo`, `siteAlwaysNote`.
 
 **A request nobody answers** is denied by the core after `toolApproval.timeoutMs` (default five
 minutes; `0` or `Infinity`: it waits until the run is stopped). Its card turns into a denial (the
@@ -3022,6 +3045,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `hostSettingsBuiltIn`, `hostSettingsLead`, `hostSettingsSwitch`, `hostSettingsNote`,
   `hostSettingsAsk`, `hostSettingsReads`, `hostSettingsLook`, `hostSettingsLookText`,
   `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` *(fn: name)* (the settings card).
+- **A site the assistant asks to read** (`ApprovalView.site`): `siteLead`, `siteOnce`,
+  `siteAlways`, `siteNo`, `siteAlwaysNote`.
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:

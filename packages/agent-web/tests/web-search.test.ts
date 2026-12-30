@@ -569,6 +569,31 @@ test('results: with an egress allow list only links the model could fetch are re
   })
 })
 
+test('results: with `egress.ask` the links a yes would open are kept, and none a yes would not', async () => {
+  const engine: ISearchConfig = {
+    engine: async () => MIXED.map(({ title, url, text }) => ({ title, url, snippet: text })),
+  }
+  const out = await call(
+    engine,
+    { query: 'q' },
+    { egress: { allow: ['docs.example.com'], ask: true, deny: ['*.example.net'] } },
+  )
+  assert.deepEqual(
+    out.results.map((r) => r.url),
+    ['https://docs.example.com/install', 'https://forum.example.org/t/42'],
+  )
+  // A grounded result's redirect link stays dropped: a yes for its host would not reach the site.
+  await withSearch({}, async (srv) => {
+    const grounded = await call(
+      local(srv.url),
+      { query: 'q' },
+      { egress: { allow: ['docs.example.com'], ask: true } },
+    )
+    assert.deepEqual(grounded.results, [])
+    assert.equal(grounded.filtered, 3)
+  })
+})
+
 test('results: a deny list drops its hosts; open egress still drops what the defaults refuse; no egress, no filter', async () => {
   await withSearch({ items: MIXED }, async (srv) => {
     const g = local(srv.url, { maxResults: 10 })

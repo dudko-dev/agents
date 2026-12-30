@@ -357,11 +357,18 @@ const StepItem = ({
         {approvals.map((a) => (
           <li
             key={a.id}
-            className={`awr-tool awr-tool__row awr-tool--approval-${a.unanswered ? 'unanswered' : a.status}`}
+            className={`awr-tool awr-tool__row awr-tool--approval-${a.unanswered ? 'unanswered' : a.status}${a.site ? ' awr-tool--site' : ''}`}
           >
             <ShieldIcon size={13} className="awr-tool__icon" />
             <code className="awr-tool__name">{a.name}</code>
-            <span className="awr-tool__args">{decisionLabel(a, L)}</span>
+            <span className="awr-tool__args">
+              {a.site && (
+                <>
+                  <bdi dir="ltr">{a.site.host}</bdi> ·{' '}
+                </>
+              )}
+              {decisionLabel(a, L)}
+            </span>
             {a.subagent && <span className="awr-tool__tag">{L.subagentHelper}</span>}
           </li>
         ))}

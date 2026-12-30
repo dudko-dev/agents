@@ -300,6 +300,16 @@ export interface AgentLabels {
   changeSince: string
   changeNextMessage: string
 
+  // ── a site the assistant asks to read (`ApprovalView.site`) ───────────────
+  siteLead: string
+  /** This one request. */
+  siteOnce: string
+  /** This site from now on. */
+  siteAlways: string
+  siteNo: string
+  /** What `siteAlways` does. */
+  siteAlwaysNote: string
+
   // ── the built-in "App settings" card beside a list of servers ──────────────
   hostSettingsTitle: string
   hostSettingsBuiltIn: string
@@ -1013,6 +1023,11 @@ export const defaultLabels: AgentLabels = {
   changeDone: 'Done',
   changeSince: 'Changed again since',
   changeNextMessage: 'Applies from your next message',
+  siteLead: 'The assistant wants to read a site',
+  siteOnce: 'Once',
+  siteAlways: 'Always',
+  siteNo: 'No',
+  siteAlwaysNote: '“Always” adds the site to the list in settings.',
   hostSettingsTitle: 'App settings',
   hostSettingsBuiltIn: 'Built in',
   hostSettingsLead:

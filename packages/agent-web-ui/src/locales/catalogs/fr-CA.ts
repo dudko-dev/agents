@@ -14,4 +14,5 @@ export const catalog: AgentLabelCatalog = {
   'dm.overLimit': tight(fr['dm.overLimit'] as string),
   appDownloadNote: tight(fr.appDownloadNote as string),
   hostSettingsTitle: 'Paramètres de l’application',
+  siteAlwaysNote: '« Toujours » ajoute le site à la liste dans les paramètres.',
 }

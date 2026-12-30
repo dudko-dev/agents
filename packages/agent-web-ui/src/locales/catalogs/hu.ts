@@ -350,6 +350,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Kész',
   changeSince: 'Azóta újra módosult',
   changeNextMessage: 'A következő üzenetétől érvényes',
+  siteLead: 'Az asszisztens el szeretne olvasni egy webhelyet',
+  siteOnce: 'Egyszer',
+  siteAlways: 'Mindig',
+  siteNo: 'Nem',
+  siteAlwaysNote: 'A „Mindig” hozzáadja a webhelyet a beállításokban lévő listához.',
   hostSettingsTitle: 'Alkalmazásbeállítások',
   hostSettingsBuiltIn: 'Beépített',
   hostSettingsLead:

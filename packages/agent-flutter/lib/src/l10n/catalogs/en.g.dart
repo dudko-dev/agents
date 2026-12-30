@@ -345,6 +345,11 @@ const Map<String, Object> catalogEn = {
   'changeDone': 'Done',
   'changeSince': 'Changed again since',
   'changeNextMessage': 'Applies from your next message',
+  'siteLead': 'The assistant wants to read a site',
+  'siteOnce': 'Once',
+  'siteAlways': 'Always',
+  'siteNo': 'No',
+  'siteAlwaysNote': '“Always” adds the site to the list in settings.',
   'hostSettingsTitle': 'App settings',
   'hostSettingsBuiltIn': 'Built in',
   'hostSettingsLead':

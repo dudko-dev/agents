@@ -389,6 +389,11 @@ const Map<String, Object> catalogFrCA = {
   'changeDone': 'Fait',
   'changeSince': 'Modifié de nouveau depuis',
   'changeNextMessage': 'S’applique à partir de votre prochain message',
+  'siteLead': 'L’assistant veut lire un site',
+  'siteOnce': 'Une fois',
+  'siteAlways': 'Toujours',
+  'siteNo': 'Non',
+  'siteAlwaysNote': '« Toujours » ajoute le site à la liste dans les paramètres.',
   'hostSettingsTitle': 'Paramètres de l’application',
   'hostSettingsBuiltIn': 'Intégré',
   'hostSettingsLead':

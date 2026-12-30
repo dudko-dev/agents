@@ -387,6 +387,11 @@ const Map<String, Object> catalogPt = {
   'changeDone': 'Concluído',
   'changeSince': 'Alterada novamente desde então',
   'changeNextMessage': 'Aplica-se a partir da sua próxima mensagem',
+  'siteLead': 'O assistente quer ler um site',
+  'siteOnce': 'Uma vez',
+  'siteAlways': 'Sempre',
+  'siteNo': 'Não',
+  'siteAlwaysNote': '«Sempre» adiciona o site à lista nas definições.',
   'hostSettingsTitle': 'Definições da aplicação',
   'hostSettingsBuiltIn': 'Integrado',
   'hostSettingsLead':

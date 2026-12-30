@@ -390,6 +390,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Готово',
   changeSince: 'Відтоді знову змінено',
   changeNextMessage: 'Діє з наступного повідомлення',
+  siteLead: 'Асистент хоче прочитати сайт',
+  siteOnce: 'Один раз',
+  siteAlways: 'Завжди',
+  siteNo: 'Ні',
+  siteAlwaysNote: '«Завжди» додасть сайт до списку в налаштуваннях.',
   hostSettingsTitle: 'Налаштування застосунку',
   hostSettingsBuiltIn: 'Вбудовано',
   hostSettingsLead:

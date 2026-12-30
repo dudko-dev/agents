@@ -340,6 +340,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Utført',
   changeSince: 'Endret igjen siden',
   changeNextMessage: 'Gjelder fra neste melding',
+  siteLead: 'Assistenten vil lese et nettsted',
+  siteOnce: 'Én gang',
+  siteAlways: 'Alltid',
+  siteNo: 'Nei',
+  siteAlwaysNote: '«Alltid» legger nettstedet til i listen i innstillingene.',
   hostSettingsTitle: 'Appinnstillinger',
   hostSettingsBuiltIn: 'Innebygd',
   hostSettingsLead:

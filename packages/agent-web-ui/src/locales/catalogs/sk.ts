@@ -392,6 +392,11 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Hotovo',
   changeSince: 'Odvtedy znova zmenené',
   changeNextMessage: 'Platí od vašej ďalšej správy',
+  siteLead: 'Asistent chce prečítať web',
+  siteOnce: 'Raz',
+  siteAlways: 'Vždy',
+  siteNo: 'Nie',
+  siteAlwaysNote: '„Vždy“ pridá web do zoznamu v nastaveniach.',
   hostSettingsTitle: 'Nastavenia aplikácie',
   hostSettingsBuiltIn: 'Vstavané',
   hostSettingsLead:

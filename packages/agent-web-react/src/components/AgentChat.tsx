@@ -229,6 +229,12 @@ export interface AgentChatProps {
    */
   showSkillPreview?: boolean
   /**
+   * On a consent card for a site the assistant asks to read: the line that says "Always" adds it
+   * to the list in settings (default true; `<ToolApprovalPrompt showSiteNote>`). Turn it off
+   * unless your `egress.onAllowHost` keeps the host.
+   */
+  showSiteNote?: boolean
+  /**
    * What the person is looking at, read when a message is sent and passed with it - the
    * composer's `pageContext` (ALL collectors off by default; docs/chat.md, "Page context").
    * Without it the agent's own (`useAgent(config, { pageContext })`) is used.
@@ -698,6 +704,7 @@ const AgentChatInner = ({
   showElicitation = true,
   showQuestions = true,
   showSkillPreview = true,
+  showSiteNote = true,
   pageContext,
   showPageContext = true,
   textOnly = false,
@@ -1109,6 +1116,7 @@ const AgentChatInner = ({
             onApprove={agent.approve}
             onDeny={agent.deny}
             showSkillPreview={showSkillPreview}
+            showSiteNote={showSiteNote}
             {...(allowRemember !== undefined ? { allowRemember } : {})}
             renderApproval={renderApproval}
           />
@@ -1316,6 +1324,7 @@ const AgentChatInner = ({
         onApprove={agent.approve}
         onDeny={agent.deny}
         showSkillPreview={showSkillPreview}
+        showSiteNote={showSiteNote}
         {...(allowRemember !== undefined ? { allowRemember } : {})}
         renderApproval={renderApproval}
       />

@@ -476,6 +476,26 @@ Turned on, the model gets one tool: a GET that returns text.
   that is a feature here, and the reason a real deployment routes through a
   gateway.
 
+**Asking about a site (`egress.ask`, off by default)**
+
+A page or a tool result can make the model want a site of its choosing, so the question is part of
+the boundary:
+
+- The card's host and address come from the parsed URL (`req.site`), never from the model's words;
+  a name in other scripts shows as punycode, and the whole address is shown, query and all - data
+  carried out in it is what the person is looking at.
+- Only an address a yes could fetch is asked about: everything the policy refuses otherwise is
+  still refused, and private, loopback, link-local, metadata and internal destinations even where
+  `allowPrivateNetwork` is on. A host with other signs than letters, digits, `-` and `_` is not
+  asked about: the URL parser accepts `*.com`, which "Always" would turn into a pattern.
+- "Once" is one address; an answer to one card never lets through an address it did not show.
+- No policy answers for the person: not the approval mode, not a rule, not an "always allow" of
+  `web_fetch`. A "No" holds for the run, and after three the run asks no more.
+- No redirect is followed, so a site a person allowed cannot hand the request on to another.
+  (A `fetch` of yours that follows redirects itself is your boundary: the final URL is still
+  judged, and withheld when it is not allowed.)
+- DNS is as unpinned as without `ask`: a public-looking name can resolve to a private address.
+
 **Recommendations**
 
 1. Prefer an **`allow` list** over `egress: true`.

@@ -371,6 +371,11 @@ const Map<String, Object> catalogSr = {
   'changeDone': 'Готово',
   'changeSince': 'Од тада поново промењено',
   'changeNextMessage': 'Важи од ваше следеће поруке',
+  'siteLead': 'Асистент жели да прочита сајт',
+  'siteOnce': 'Једном',
+  'siteAlways': 'Увек',
+  'siteNo': 'Не',
+  'siteAlwaysNote': '„Увек“ додаје сајт на списак у подешавањима.',
   'hostSettingsTitle': 'Подешавања апликације',
   'hostSettingsBuiltIn': 'Уграђено',
   'hostSettingsLead':

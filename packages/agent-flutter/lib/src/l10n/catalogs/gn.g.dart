@@ -349,6 +349,11 @@ const Map<String, Object> catalogGn = {
   'changeDone': 'Ojejapóma',
   'changeSince': 'Upe guive oñemoambue jey',
   'changeNextMessage': 'Oiko nde marandu oúva guive',
+  'siteLead': 'Pytyvõhára omoñe’ẽse peteĩ ñanduti renda',
+  'siteOnce': 'Peteĩ jey',
+  'siteAlways': 'Tapiaite',
+  'siteNo': 'Nahániri',
+  'siteAlwaysNote': '“Tapiaite” omoĩ ñanduti renda tysýipe ñemboheko-pe.',
   'hostSettingsTitle': 'Tembipuru’i ñemboheko',
   'hostSettingsBuiltIn': 'Oĩ voi ipype',
   'hostSettingsLead':
