@@ -531,10 +531,11 @@ const voice = useVoiceChat({
 
 | Option | What it does |
 | --- | --- |
-| `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem` |
+| `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`) |
 | `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
 | `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval |
 | `onMute`, `onAutopilotOff` | Without them there is no such control |
+| `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
 | `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
 | `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text |
 | `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
@@ -544,6 +545,9 @@ const voice = useVoiceChat({
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
 | `renderTasks` | `(place) => node`, your list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
 | `disabled`, `labels` | The entry off; your words |
+
+The assistant is named by the state and before the words it says (`state.assistantName`, else the
+`voice.assistantName` label), so the person knows what to call it.
 
 What it keeps:
 

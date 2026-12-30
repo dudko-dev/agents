@@ -153,6 +153,36 @@ test('a screen reader is told the state, never the words heard or said', () => {
   }
 })
 
+test('the assistant’s name stands by the state, and before its own words alone', () => {
+  for (const compact of [true, false]) {
+    const view = compact ? 'screen' : 'dock'
+    assert.ok(draw(on, compact)[view].includes(L.assistantName))
+    assert.ok(draw({ ...on, assistantName: 'Ada' }, compact)[view].includes('>Ada<'))
+  }
+  const before = L.speakerLine('Ada')
+  const named: VoiceViewState = { ...on, assistantName: 'Ada' }
+  assert.ok(!draw(named, true).screen.includes(before))
+  assert.ok(draw({ ...named, status: 'speaking' }, true).screen.includes(before))
+})
+
+test('words it did not take as said to it are shown, with Send where the host can send', () => {
+  const state: VoiceViewState = { ...on, overheard: { id: 'o1', text: 'call me later' } }
+  const send = `>${defaultLabels.send}</button>`
+  for (const compact of [true, false]) {
+    const view = compact ? 'screen' : 'dock'
+    const shown = draw(state, compact)[view]
+    assert.ok(shown.includes('call me later'))
+    assert.ok(!shown.includes(send))
+    assert.ok(draw(state, compact, { onSendOverheard: () => {} })[view].includes(send))
+    for (const over of [{ closing: 'silence' as const }, { problem: 'lost' as const }]) {
+      const ended = draw({ ...state, ...over, microphone: over.problem ? 'off' : 'on' }, compact)[
+        view
+      ]
+      assert.ok(!ended.includes('call me later'))
+    }
+  }
+})
+
 test('a request for approval: what, what to say, both buttons - not while closing', () => {
   const state = { ...on, approval: { ...asked, detail: 'report.md', title: 'Create a file?' } }
   for (const compact of [false, true]) {

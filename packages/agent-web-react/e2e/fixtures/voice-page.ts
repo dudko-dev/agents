@@ -189,6 +189,10 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
       patch({ autopilot: false })
     },
     onDismiss: () => calls.push('dismiss'),
+    onSendOverheard: (id) => {
+      calls.push(`send ${id}`)
+      patch({ overheard: undefined })
+    },
     ...(options.mute
       ? {
           onMute: () => {

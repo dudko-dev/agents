@@ -21,6 +21,8 @@ export interface VoiceViewProps {
   /** After a failure: try again (from the tap), or put the failure away. */
   onRetry?: () => void
   onDismiss?: () => void
+  /** Send what it overheard (`state.overheard`) after all. Without it the words are only shown. */
+  onSendOverheard?: (id: string) => void
   levels?: VoiceLevels
   labels?: AgentLabelsOverride
   className?: string
@@ -43,6 +45,29 @@ export const waveModeOf = (state: VoiceViewState): VoiceWaveMode => {
   const mode = orbModeOf(state)
   return mode === 'idle' || mode === 'error' ? 'flat' : mode
 }
+
+/** What it heard and did not take as said to it: one quiet line, with a way to send it. */
+export const Overheard = ({
+  words,
+  onSend,
+  L,
+}: {
+  words: NonNullable<VoiceViewState['overheard']>
+  onSend: ((id: string) => void) | undefined
+  L: AgentLabels
+}) => (
+  <div className="awr-voiceoverheard">
+    {/* Isolated: the words may read the other way than the label. */}
+    <span className="awr-voiceoverheard__words">
+      {L.voice.notSent(`\u2068${words.text}\u2069`)}
+    </span>
+    {onSend && (
+      <button type="button" className="awr-btn" onClick={() => onSend(words.id)}>
+        {L.send}
+      </button>
+    )}
+  </div>
+)
 
 /**
  * The microphone: lit while it is open - never dark while `microphone` is not `off`, unless the

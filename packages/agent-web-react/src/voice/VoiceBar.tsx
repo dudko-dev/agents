@@ -1,8 +1,13 @@
-import { voiceHintText, voicePhaseOf, voiceStatusText } from '@dudko.dev/agent-web-ui/voice-session'
+import {
+  voiceAssistantName,
+  voiceHintText,
+  voicePhaseOf,
+  voiceStatusText,
+} from '@dudko.dev/agent-web-ui/voice-session'
 import { forwardRef } from 'react'
 import { useLabels } from '../index.js'
 import { XIcon } from '../components/icons.js'
-import { MicControl, waveModeOf, type VoiceViewProps } from './controls.js'
+import { MicControl, Overheard, waveModeOf, type VoiceViewProps } from './controls.js'
 import { HeadphonesIcon, KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
 import { VoiceWave } from './VoiceOrb.js'
@@ -16,13 +21,27 @@ export interface VoiceBarProps extends VoiceViewProps {
 /** The conversation in the message box's place: the microphone, the state, the wave, the ways out. */
 export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
   (
-    { state, onEnd, onText, onVoice, onMute, onRetry, onDismiss, levels, labels, className },
+    {
+      state,
+      onEnd,
+      onText,
+      onVoice,
+      onMute,
+      onRetry,
+      onDismiss,
+      onSendOverheard,
+      levels,
+      labels,
+      className,
+    },
     ref,
   ) => {
     const L = useLabels(labels)
     const phase = voicePhaseOf(state)
     const failed = phase === 'error'
     const hint = failed ? voiceHintText(state, L) : ''
+    const name = voiceAssistantName(state, L)
+    const overheard = !failed && phase !== 'closing' ? state.overheard : undefined
     const action = (
       name: 'text' | 'voice' | 'end' | 'retry' | 'close',
       word: string,
@@ -49,9 +68,15 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
         aria-label={L.voice.title}
         tabIndex={-1}
       >
+        {overheard && <Overheard words={overheard} onSend={onSendOverheard} L={L} />}
         <div className="awr-voicebar__row">
           <MicControl state={state} onMute={onMute} L={L} className="awr-voicebar__mic" size={20} />
           <span className="awr-voicebar__copy">
+            {!failed && (
+              <span className="awr-voicebar__name" title={name}>
+                <bdi>{name}</bdi>
+              </span>
+            )}
             <Reserved
               className="awr-voicebar__state"
               text={voiceStatusText(state, L)}

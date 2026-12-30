@@ -1,4 +1,5 @@
 import {
+  voiceAssistantName,
   voiceCaption,
   voiceHintText,
   voicePhaseOf,
@@ -8,7 +9,7 @@ import { forwardRef, useRef, type ReactNode } from 'react'
 import { useLabels } from '../index.js'
 import { XIcon } from '../components/icons.js'
 import { motionOf } from '../components/flip.js'
-import { MicControl, orbModeOf, type VoiceViewProps } from './controls.js'
+import { MicControl, orbModeOf, Overheard, type VoiceViewProps } from './controls.js'
 import { KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
 import { VoiceApproval } from './VoiceApproval.js'
@@ -40,6 +41,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
       onMute,
       onRetry,
       onDismiss,
+      onSendOverheard,
       onAnswer,
       tasks,
       levels,
@@ -58,6 +60,10 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
     const caption = failed ? { text: voiceHintText(state, L), interim: '' } : voiceCaption(state)
     // Words or a card that take what they need leave the circle less room.
     const tall = card || failed
+    const name = voiceAssistantName(state, L)
+    // Whose words the caption shows (`voiceCaption`).
+    const theirs = phase === 'speaking' || phase === 'closing'
+    const overheard = !failed && !card && phase !== 'closing' ? state.overheard : undefined
 
     // The newest words are the ones shown; what can be scrolled can be reached by keyboard.
     const captionRef = useRef<HTMLDivElement>(null)
@@ -66,7 +72,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
       if (!el) return
       el.scrollTop = el.scrollHeight
       el.tabIndex = el.scrollHeight > el.clientHeight + 1 ? 0 : -1
-    }, [caption.text, caption.interim, card])
+    }, [caption.text, caption.interim, card, overheard?.id])
 
     // A new request on a screen that scrolls: its buttons come into reach, its title stays.
     const inRef = useRef<HTMLDivElement>(null)
@@ -134,7 +140,14 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
               <VoiceOrb mode={orbModeOf(state)} level={state.level} levels={levels} />
             </div>
             <div className="awr-voicescreen__copy">
-              <div className="awr-voicescreen__state">{voiceStatusText(state, L)}</div>
+              <div className="awr-voicescreen__head">
+                {!failed && (
+                  <div className="awr-voicescreen__name" title={name}>
+                    <bdi>{name}</bdi>
+                  </div>
+                )}
+                <div className="awr-voicescreen__state">{voiceStatusText(state, L)}</div>
+              </div>
               <div
                 ref={captionRef}
                 className="awr-voicescreen__caption"
@@ -142,11 +155,17 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
                 aria-label={L.voice.title}
                 dir="auto"
               >
+                {theirs && caption.text && (
+                  <>
+                    <bdi className="awr-voicescreen__speaker">{L.voice.speakerLine(name)}</bdi>{' '}
+                  </>
+                )}
                 {caption.text}
                 {caption.interim && (
                   <span className="awr-voicescreen__interim"> {caption.interim}</span>
                 )}
               </div>
+              {overheard && <Overheard words={overheard} onSend={onSendOverheard} L={L} />}
             </div>
             {tasks !== undefined && <div className="awr-voicescreen__tasks">{tasks}</div>}
           </div>

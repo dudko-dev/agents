@@ -90,7 +90,19 @@ const ON: Patch = {
   heard: 'Collect the sales report for the quarter',
   heardInterim: 'and compare it with',
   said: '',
+  assistantName: undefined,
+  overheard: undefined,
 }
+
+const OVERHEARD = {
+  id: 'o1',
+  // More than two lines of the widest bar.
+  text: 'and tell him that we will not be at home before eight, so the parcel should go to the neighbours. '.repeat(
+    4,
+  ),
+}
+/** 40 characters, wide ones: longer than any line meant for it. */
+const LONG_NAME = 'WM'.repeat(20)
 
 const STATES: [string, Patch][] = [
   ['opening', { microphone: 'opening', status: 'idle', heard: '', heardInterim: '' }],
@@ -118,6 +130,11 @@ const STATES: [string, Patch][] = [
     },
   ],
   ['reconnecting', { reconnecting: true }],
+  ['overheard', { heard: '', heardInterim: '', overheard: OVERHEARD }],
+  [
+    'speaking with a long name',
+    { assistantName: LONG_NAME, status: 'speaking', said: 'Done.', overheard: OVERHEARD },
+  ],
   ['closing', { closing: 'silence', status: 'speaking', said: 'I have not heard you.' }],
   ['error', { microphone: 'off', status: 'idle', problem: 'not-allowed' }],
 ]
@@ -159,17 +176,20 @@ const faults = (page: Page) =>
     const PARTS = d.all('.awr-voicedialog[open]').length
       ? '.awr-voicedialog[open]'
       : '.awr-voicehead, .awr-voicescreen, .awr-voicedock, .awr-voiceside, .awr-voicetasks'
+    // Names end with an ellipsis, on purpose: what is behind it is not looked at.
+    const NAMES = '.awr-voicescreen__name, .awr-voicescreen__speaker, .awr-voicebar__name'
     for (const part of d.all(PARTS).filter(shown)) {
       const box = part.getBoundingClientRect()
       if (box.left < -0.5 || box.right > innerWidth + 0.5) out.push(`${name(part)}: off the side`)
       for (const el of part.querySelectorAll('*')) {
         // The pictures (bars, rings) are cut on purpose; the hidden words take room only.
         if (!shown(el) || el.closest('.awr-voiceorb, .awr-voicewave, svg')) continue
+        if (el.parentElement?.closest(NAMES)) continue
         const r = el.getBoundingClientRect()
         if (r.left < box.left - 1 || r.right > box.right + 1)
           out.push(`${name(el)}: out of ${part.getAttribute('class')}`)
-        if (getComputedStyle(el).overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1)
-          out.push(`${name(el)}: cut at the side`)
+        const clipped = getComputedStyle(el).overflowX !== 'visible' && !el.matches(NAMES)
+        if (clipped && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)}: cut at the side`)
       }
     }
     // Buttons: whole, on the screen (scrolled to, where their view scrolls), nothing over them.
@@ -699,6 +719,127 @@ test('a list of the host’s own has its place: what it holds moves neither circ
   await expect(list).toHaveAttribute('data-place', 'dock')
   await expect(bar(page)).toBeVisible()
   expect(await faults(page), 'the chat’s view').toEqual([])
+})
+
+test('the assistant’s name: by the state and before its words, the label without one', async ({
+  page,
+}) => {
+  await open(page, { state: ON })
+  await resize(page, 390, 844)
+  const name = page.locator('.awr-voicescreen__name')
+  const speaker = page.locator('.awr-voicescreen__speaker')
+  await expect(name).toHaveText(L.assistantName)
+  // The person's words are not under its name.
+  await expect(speaker).toHaveCount(0)
+  await set(page, { assistantName: 'Ada', status: 'speaking', said: 'Done.' })
+  await expect(name).toHaveText('Ada')
+  await expect(page.locator('.awr-voicescreen__caption')).toHaveText(
+    `${L.speakerLine('Ada')} Done.`,
+  )
+  await resize(page, 1280, 800)
+  await expect(page.locator('.awr-voicebar__name')).toHaveText('Ada')
+  await set(page, { assistantName: '  ' })
+  await expect(page.locator('.awr-voicebar__name')).toHaveText(L.assistantName)
+})
+
+/** The circle and the buttons: what neither a name nor a line may move. Upright the state stays
+ * too (on its side it is centred with the words). */
+const screenParts = (height: number) => [
+  '.awr-voicescreen .awr-voiceorb',
+  '.awr-voicectl--mic',
+  '.awr-voicectl--text',
+  '.awr-voicectl--end',
+  ...(height > 430 ? ['.awr-voicescreen__state'] : []),
+]
+const BAR_PARTS = [
+  '.awr-voicebar__mic',
+  '.awr-voicebar__state',
+  '.awr-voicebar__text',
+  '.awr-voicebar__end',
+]
+const PLACES_AT = [
+  [390, 844],
+  [844, 390],
+  [1280, 800],
+] as const
+
+/** Shown in one line, the rest behind an ellipsis. */
+const ellipsised = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const style = getComputedStyle(el)
+    return (
+      style.textOverflow === 'ellipsis' &&
+      el.scrollWidth > el.clientWidth &&
+      el.clientHeight < 2 * parseFloat(style.lineHeight)
+    )
+  })
+
+test('a long name ends with an ellipsis and moves nothing', async ({ page }) => {
+  await open(page, { state: ON })
+  for (const [width, height] of PLACES_AT) {
+    const wide = width === 1280
+    const at = `${width}x${height}`
+    const parts = wide ? BAR_PARTS : screenParts(height)
+    const name = wide ? '.awr-voicebar__name' : '.awr-voicescreen__name'
+    await resize(page, width, height)
+    for (const patch of [{}, { status: 'speaking', said: 'Done.' }] as Patch[]) {
+      await set(page, { ...ON, ...patch })
+      const short = await places(page, parts)
+      await set(page, { assistantName: LONG_NAME })
+      expect(await places(page, parts), at).toEqual(short)
+      expect(await ellipsised(page, name), at).toBe(true)
+      expect(await faults(page), at).toEqual([])
+    }
+    if (!wide) expect(await ellipsised(page, '.awr-voicescreen__speaker'), at).toBe(true)
+  }
+})
+
+test('words it did not take as said to it: one quiet line with Send, moving nothing', async ({
+  page,
+}) => {
+  await open(page, { state: ON })
+  const line = page.locator('.awr-voiceoverheard')
+  const send = line.getByRole('button', { name: defaultLabels.send })
+  const quiet = { ...ON, heard: '', heardInterim: '' }
+  const shown = async (parts: string[], at: string) => {
+    await set(page, quiet)
+    const before = await places(page, parts)
+    await set(page, { overheard: OVERHEARD })
+    await expect(line).toContainText(L.notSent('').trim())
+    await expect(line).toContainText(OVERHEARD.text.slice(0, 40))
+    expect(await places(page, parts), at).toEqual(before)
+    // Two lines at most, the rest behind an ellipsis.
+    const words = await line.locator('.awr-voiceoverheard__words').evaluate((el) => ({
+      lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+      more: el.scrollHeight > el.clientHeight + 1,
+    }))
+    expect(words.lines, at).toBeLessThanOrEqual(2.05)
+    expect(words.more, at).toBe(true)
+    expect(await faults(page), at).toEqual([])
+    await set(page, { overheard: undefined })
+    await expect(line).toHaveCount(0)
+    expect(await places(page, parts), at).toEqual(before)
+  }
+  for (const [width, height] of PLACES_AT) {
+    await resize(page, width, height)
+    await shown(width === 1280 ? BAR_PARTS : screenParts(height), `${width}x${height}`)
+  }
+  // The bar of the chat's view on a phone.
+  await resize(page, 390, 844)
+  await chip(page).click()
+  await shown(BAR_PARTS, 'the chat’s view')
+
+  // "Send" tells the host which words, and the focus stays with the conversation.
+  await chip(page).click()
+  await set(page, { overheard: OVERHEARD })
+  await send.focus()
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveCount(0)
+  expect(await calls(page)).toEqual(['send o1'])
+  await expect.poll(() => focused(page)).toContain('awr-voicescreen')
+  // A request has the screen to itself.
+  await set(page, { overheard: OVERHEARD, approval: APPROVAL })
+  await expect(line).toHaveCount(0)
 })
 
 test('nothing jumps as the time grows or the state changes in the header and the bar', async ({

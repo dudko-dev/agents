@@ -45,6 +45,8 @@ export interface UseVoiceChatOptions {
   /** Turn the microphone off and on for a while: without it there is no such control. */
   onMute?: () => void
   onAutopilotOff?: () => void
+  /** "Send" beside what it overheard (`state.overheard`): without it there is no such button. */
+  onSendOverheard?: (id: string) => void
   /** After a failure. Default: `onStart` with the last choice. */
   onRetry?: () => void
   /** The person put a failure away. */
@@ -119,6 +121,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     onAnswer,
     onMute,
     onAutopilotOff,
+    onSendOverheard,
     onRetry,
     onDismiss,
     ways,
@@ -199,6 +202,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
       onRetry: retry,
       onDismiss: dismiss,
       ...(onMute ? { onMute } : {}),
+      ...(onSendOverheard ? { onSendOverheard } : {}),
       ...(levels ? { levels } : {}),
       ...(labels ? { labels } : {}),
     }
