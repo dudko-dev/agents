@@ -13,7 +13,10 @@ import { resolveCaching } from '../caching.js'
 import type { BrowserAgentConfig } from '../config.js'
 import type { ThinkingSetting } from '../thinking.js'
 import {
+  automaticThreshold,
   noteStageModels,
+  summaryCallOptions,
+  summaryTokens,
   resolveBudgets,
   resolveConfig,
   stageOutputCap,
@@ -41,6 +44,7 @@ import {
   estimateMessagesTokens,
   estimateTokens,
 } from '../memory/compress.js'
+import { reachableThreshold } from '../memory/compaction-shared.js'
 import {
   ACTION_NO_TOOLS,
   actionEffectsNote,
@@ -476,6 +480,11 @@ export interface Agent {
    * more than the model's own (read from local WebLLM models).
    */
   readonly contextWindowTokens: number
+  /**
+   * The estimated size of a prompt past which a run compacts it (`compactionThresholdTokens`): it
+   * can come down once a model is seen to reason.
+   */
+  readonly compactionThresholdTokens: number
   /** Skills (name + description) - the host's, and the agent's own lessons, marked `learned`. Live. */
   readonly skills: { name: string; description: string; learned?: true; server?: string }[]
   /** The agent's own lessons (`config.learning`), with where each came from. Empty without it. */
@@ -1035,6 +1044,20 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   // What the summariser is shown at most: a share of the window, so a long transcript is
   // summarised whole rather than cut to its last pages first.
   const summaryInputTokens = Math.floor(cfg.compaction.contextWindowTokens * 0.6)
+  // The threshold for a compaction of the transcript (`reachableThreshold`): the recent messages
+  // stay as they are, the rest is folded into one summary.
+  const historyThreshold = (threshold: number, messages: StoredMessage[], fixed: number) => {
+    const kept = estimateMessagesTokens(
+      messages.slice(Math.max(0, messages.length - cfg.compaction.keepRecentTurns)),
+    )
+    return reachableThreshold(
+      threshold,
+      cfg.compaction.thresholdTokens,
+      fixed + kept,
+      estimateMessagesTokens(messages) - kept,
+      summaryTokens(config, cfg.compaction.contextWindowTokens),
+    )
+  }
 
   // Parameter hints for prompted catalogues, derived once from the schemas.
   const hints = new Map<string, string>()
@@ -1327,6 +1350,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     // The budget this run shares with others (a task board's): a helper's is its caller's.
     const sharedBudget = (port ?? seed?.control)?.budget
     if (sharedBudget) track.settle = () => sharedBudget.settle(track)
+    // One attempt a run: once the summariser has written none, the rest of the run compacts
+    // without asking it (and without paying for it again).
+    let summaryFailed = false
     const bumpUsage = (u: IUsage, phase: UsagePhase): void => {
       // What the step had in flight is charged from here on, not counted twice.
       if (phase === 'execute') track.settle?.()
@@ -1727,11 +1753,19 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const before = estimateMessagesTokens(history)
       // The window holds the fixed prompt as well as the transcript.
       const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
-      if (before + fixed > cfg.compaction.thresholdTokens) {
+      const threshold = historyThreshold(
+        automaticThreshold(withRunThinking(config, opts.thinking), cfg.compaction),
+        history,
+        fixed,
+      )
+      if (before + fixed > threshold) {
+        let fallback = false
         const compacted = await compressHistory(history, runLanguageModel(summaryModel, modelRun), {
-          thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),
+          thresholdTokens: Math.max(1, threshold - fixed),
           keepRecent: cfg.compaction.keepRecentTurns,
-          summaryMaxTokens: cfg.budgets.compaction,
+          ...summaryCallOptions(config, cfg.compaction.contextWindowTokens),
+          onSummaryFailed: () => (summaryFailed = true),
+          onFallback: () => (fallback = true),
           maxInputTokens: summaryInputTokens,
           timeoutMs: cfg.chatTimeoutMs,
           abortSignal: opts.signal,
@@ -1739,12 +1773,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         })
         if (compacted !== history) {
           history = compacted
-          await config.memory.replace(sessionId, compacted).catch(() => {})
+          // A fallback is for what this run sends: the stored transcript stays whole, so that a
+          // later run summarises it.
+          if (!fallback) await config.memory.replace(sessionId, compacted).catch(() => {})
           emit({
             type: 'context.compacted',
             scope: 'history',
             beforeTokens: before,
             afterTokens: estimateMessagesTokens(compacted),
+            ...(fallback ? { fallback: true as const } : {}),
           })
         }
       }
@@ -2021,6 +2058,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
       // 2) EXECUTE → REPLAN
       let done: string[] = resumed ? [...resumed.done] : []
+      // Without a summary the older entries are shortened for this run's calls alone: `done`, and
+      // the checkpoint with it, keeps them whole.
+      let shortened: { entry: string; from: number } | undefined
+      const sentLog = (): string[] =>
+        shortened ? [shortened.entry, ...done.slice(shortened.from)] : done
       const findings: string[] = resumed ? [...resumed.findings] : []
       let remaining: IPlanStep[] = resumed ? [...resumed.remaining] : [...planned.plan.steps]
       let iter = resumed?.iterations ?? 0
@@ -2308,7 +2350,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           if (!tiers || !routed) {
             const calls: IToolCall[] = []
             made = () => calls
-            const out = await executeStep(ctx, text, step, stepNo, total, done, { calls })
+            const out = await executeStep(ctx, text, step, stepNo, total, sentLog(), { calls })
             bumpUsage(out.usage, 'execute')
             stepResult = out.result
           } else {
@@ -2336,7 +2378,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               let out: Awaited<ReturnType<typeof executeStep>> | undefined
               let failure: { error: unknown } | undefined
               try {
-                out = await executeStep(ctx, text, step, stepNo, total, done, {
+                out = await executeStep(ctx, text, step, stepNo, total, sentLog(), {
                   tier,
                   calls,
                   ...(earlier.length ? { earlier } : {}),
@@ -2478,31 +2520,50 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
         // Auto-compaction of the run's step log when it outgrows the threshold.
         if (cfg.compaction.auto) {
-          const before = estimateTokens(done.join('\n'))
+          const before = estimateTokens(sentLog().join('\n'))
           // What the log may take: the threshold minus the fixed prompt and the transcript.
-          const room = Math.max(
-            1,
-            cfg.compaction.thresholdTokens -
-              fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name))) -
-              estimateMessagesTokens(history),
+          const around =
+            fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name))) +
+            estimateMessagesTokens(history)
+          const kept = estimateTokens(
+            done.slice(Math.max(0, done.length - cfg.compaction.keepRecentSteps)).join('\n'),
           )
+          const summary = summaryTokens(config, cfg.compaction.contextWindowTokens)
+          const threshold = reachableThreshold(
+            automaticThreshold(ctx.raw, cfg.compaction),
+            cfg.compaction.thresholdTokens,
+            // The log is folded after any step: room for the summary, and for as many new steps
+            // before the next one is due.
+            around + kept + 2 * summary,
+            estimateTokens(done.join('\n')) - kept,
+            summary,
+          )
+          const room = Math.max(1, threshold - around)
           if (before > room) {
+            let fallback = false
             const compacted = await compactSteps(done, runLanguageModel(summaryModel, modelRun), {
               thresholdTokens: room,
               keepRecent: cfg.compaction.keepRecentSteps,
-              summaryMaxTokens: cfg.budgets.compaction,
+              ...summaryCallOptions(config, cfg.compaction.contextWindowTokens),
+              skipModel: summaryFailed,
+              onSummaryFailed: () => (summaryFailed = true),
+              onFallback: () => (fallback = true),
               maxInputTokens: summaryInputTokens,
               timeoutMs: cfg.chatTimeoutMs,
               abortSignal: opts.signal,
               onUsage: (u) => bumpUsage(u, 'compact'),
             })
             if (compacted !== done) {
-              done = compacted
+              if (fallback) {
+                const entry = compacted[0]!
+                shortened = { entry, from: done.length - (compacted.length - 1) }
+              } else done = compacted
               emit({
                 type: 'context.compacted',
                 scope: 'trace',
                 beforeTokens: before,
-                afterTokens: estimateTokens(done.join('\n')),
+                afterTokens: estimateTokens(sentLog().join('\n')),
+                ...(fallback ? { fallback: true as const } : {}),
               })
             }
           }
@@ -2554,7 +2615,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               : await decideReplanWithDecisionModel(
                   ctx,
                   text,
-                  done,
+                  sentLog(),
                   remaining.map((s) => s.description),
                   (u) => bumpUsage(u, 'decision'),
                 )
@@ -2563,7 +2624,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             (await decideReplan(
               ctx,
               text,
-              done,
+              sentLog(),
               remaining.map((s) => s.description),
               fresh,
               byAnswer,
@@ -2686,7 +2747,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         // Last chance to be heard before the answer is written.
         deliver('final')
         try {
-          const synth = await synthesizeAnswer(ctx, text, done, findings, {
+          const synth = await synthesizeAnswer(ctx, text, sentLog(), findings, {
             // What the run changed, from its own calls: an answer never claims a file nobody wrote.
             ...(graphRun
               ? {}
@@ -2715,26 +2776,33 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
       // 4) COMPACT persisted history (legacy chars threshold, or the configured
       // compaction's token threshold).
-      if (config.memory && (byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0)) {
+      // A run whose summariser wrote none has nothing to store: the next run tries again.
+      const store = byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0
+      if (config.memory && store && !summaryFailed) {
         try {
           const transcript = await config.memory.load(sessionId)
           const before = estimateMessagesTokens(transcript)
           const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
           const summarizer = runLanguageModel(summaryModel, modelRun)
+          let fallback = false
           const compacted = await compressHistory(transcript, summarizer, {
+            // The share of the window, as it stands: nothing is sent now, and the next run
+            // judges what it sends at its start, with its own thinking.
             ...(byTokens
               ? {
                   thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),
                   keepRecent: cfg.compaction.keepRecentTurns,
-                  summaryMaxTokens: cfg.budgets.compaction,
                   maxInputTokens: summaryInputTokens,
                 }
               : { maxChars: cfg.compressAfterChars }),
+            ...summaryCallOptions(config, cfg.compaction.contextWindowTokens),
+            onFallback: () => (fallback = true),
             timeoutMs: cfg.chatTimeoutMs,
             abortSignal: opts.signal,
             onUsage: (u) => bumpUsage(u, 'compact'),
           })
-          if (compacted !== transcript) {
+          // The run is over: a fallback has nothing left to shorten.
+          if (compacted !== transcript && !fallback) {
             await config.memory.replace(sessionId, compacted)
             emit({
               type: 'context.compacted',
@@ -2829,10 +2897,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const transcript = await config.memory.load(sessionId)
     const beforeTokens = estimateMessagesTokens(transcript)
     let usage = emptyUsage()
+    let fallback = false
     const compacted = await compressHistory(transcript, summaryModel, {
-      thresholdTokens: cfg.compaction.thresholdTokens,
+      thresholdTokens: historyThreshold(automaticThreshold(config, cfg.compaction), transcript, 0),
       keepRecent: cfg.compaction.keepRecentTurns,
-      summaryMaxTokens: cfg.budgets.compaction,
+      ...summaryCallOptions(config, cfg.compaction.contextWindowTokens),
+      onFallback: () => (fallback = true),
       maxInputTokens: summaryInputTokens,
       force: o.force ?? true,
       timeoutMs: cfg.chatTimeoutMs,
@@ -2842,10 +2912,16 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         charge(sessionId, u)
       },
     })
-    if (compacted === transcript)
+    // Never a fallback in the store: without a summary nothing was compacted.
+    if (compacted === transcript || fallback)
       return { ...empty, beforeTokens, afterTokens: beforeTokens, usage }
     await config.memory.replace(sessionId, compacted)
-    return { compacted: true, beforeTokens, afterTokens: estimateMessagesTokens(compacted), usage }
+    return {
+      compacted: true,
+      beforeTokens,
+      afterTokens: estimateMessagesTokens(compacted),
+      usage,
+    }
   }
 
   return {
@@ -2873,6 +2949,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       spentBySession.clear()
     },
     contextWindowTokens: cfg.compaction.contextWindowTokens,
+    get compactionThresholdTokens() {
+      return automaticThreshold(config, cfg.compaction)
+    },
     get skills() {
       return skills.map((s) => ({
         name: s.name,

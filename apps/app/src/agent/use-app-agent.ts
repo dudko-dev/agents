@@ -1128,6 +1128,8 @@ export const useAppAgent = (options: {
     overhead: overheadTokens(instruction),
     /** What each run leaves for its chat once it is over (`use-unavailable.ts`). */
     runs: appRuns,
+    /** The agent's config, as tuned. */
+    config,
     /** What the run took instead of a fine setting the models cannot take (`tuneConfig`). */
     tuningNotes: tuned.notes,
     /** The window every step of a run fits. */

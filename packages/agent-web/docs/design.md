@@ -497,6 +497,15 @@ compaction is decided on all three together against `thresholdRatio`
 (default **85%**) of the window - late enough not to throw away context early,
 early enough that the answer and a step's growth still fit; a host-set
 `thresholdTokens` wins but is never allowed past 95% of the model's own window.
+The share alone does not say that the answer fits: in a small window, or with
+deep thinking, the next call's output is most of what is left. So the automatic
+threshold is also held to the window minus the stages' output cap and thoughts
+(at most half the window), and compaction, which rewrites the cached prefix,
+starts no earlier than that needs. A summariser that writes nothing does not
+leave a run without compaction: the older part is cut to a short text that says
+so, without a model (`memory/compaction-shared.ts`, shared with the Node
+package). That text is for what the run sends: the store keeps the whole, and a
+later run summarises it.
 Under tool search only a few definitions are sent at a time, so the tools count
 as a bounded allowance instead of the whole catalogue. The summariser's own input
 is capped at 60% of the window, so compacting can never itself overflow.
