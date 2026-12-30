@@ -457,6 +457,12 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const words: VoiceChatWords = { ...DEFAULT_VOICE_CHAT_WORDS, ...options.words }
   const answerOf = (question: PendingQuestion, said: string) =>
     answerTo(question, said, [...words.stopPhrases, ...words.takeBackPhrases])
+  /** Whether the words are an option of the question that waits: its answer, "stop" too. */
+  const isChoice = (t: Talk, said: string): boolean => {
+    const waits = t.tasks ? t.tasks.asked() : chat.getSnapshot().pendingQuestions[0]
+    const answer = waits && answerOf(waits, said)
+    return !!answer && 'choice' in answer
+  }
   const now = options.now ?? (() => performance.now())
   const setTimer =
     options.setTimer ??
@@ -977,15 +983,16 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       chat.record({ user, assistant }, t.sessionId)
       return fixed(assistant)
     }
+    const choice = isChoice(t, text)
     if (text && hasVoicePhrase(text, words.autopilotOffPhrases)) {
       setAutopilot(false)
-      if (isVoicePhrase(text, words.autopilotOffPhrases))
+      if (!choice && isVoicePhrase(text, words.autopilotOffPhrases))
         return yield answered(text, words.autopilotOff)
     }
     const s = chat.getSnapshot()
     if (t.tasks) return yield* converse(t, t.tasks, text, signal, pressed)
-    // A bare "stop" is taken at once: neither a name nor a question is waited for.
-    if (isVoicePhrase(text, words.stopPhrases)) {
+    // A bare "stop" is taken at once: no name is waited for.
+    if (!choice && isVoicePhrase(text, words.stopPhrases)) {
       t.stops++
       if (!s.isRunning) return
       stopRun(s)
@@ -1016,9 +1023,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     const s = chat.getSnapshot()
     const { hushed } = t
     const waits = of.asked()
-    const picked = waits && answerOf(waits, text)
-    // The words of an option are the answer, "leave it" too.
-    const option = !!picked && 'choice' in picked
+    const option = isChoice(t, text)
     const stop = !option && isVoicePhrase(text, words.stopPhrases)
     if (!option && isVoicePhrase(text, words.takeBackPhrases) && takenBack(t, of)) {
       t.asking = text
@@ -1347,9 +1352,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     }
     const s = chat.getSnapshot()
     // A bare "stop" takes back what was said before it: a call still on its way starts nothing.
-    const waits = t.tasks?.asked()
-    const picked = waits && answerOf(waits, text)
-    const stop = !(picked && 'choice' in picked) && isVoicePhrase(text, words.stopPhrases)
+    const stop = !isChoice(t, text) && isVoicePhrase(text, words.stopPhrases)
     if (t.tasks && (stop || isVoicePhrase(text, words.takeBackPhrases))) {
       t.tasks.own.mark()
       t.tasks.own.forget()
@@ -1583,7 +1586,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         // Only on fresh words of the person: a model does not stop a task on its own.
         if (!t.spoke)
           return reply({ state: 'not stopped', reason: 'The person has not said to stop.' })
-        return halt()
+        if (!isChoice(t, t.unsent.join(' ') || (t.answered?.user ?? ''))) return halt()
+      // Those words answer the question that waits.
+      // falls through
       case 'request': {
         t.spoke = false
         const said = takeWords(t)
@@ -1591,7 +1596,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           if (t.halted !== undefined) return halt()
           return reply({ state: 'not started', reason: 'The person has said nothing new.' })
         }
-        if (isVoicePhrase(said, words.stopPhrases)) {
+        if (!isChoice(t, said) && isVoicePhrase(said, words.stopPhrases)) {
           chat.record({ user: said }, t.sessionId)
           return halt()
         }

@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { loadVoiceWords } from '../dist/locales/voice.js'
 import { ANSWER, chained, chatOf, fakeChat, until } from './helpers/voice-chat.ts'
 
 const words = (messages: string[]) => messages.join('\n')
@@ -414,6 +415,10 @@ test('guard: an option is answered by its own words, accents and all', async () 
     [['Oublié', 'Livré'], 'oublie'],
     [['Oublie', 'Livré'], 'oublie', 'Oublie'],
     [['Annulé', 'Livré'], 'livre', 'Livré'],
+    // "ё" and "е" are one letter, unless both are offered.
+    [['Все', 'Ничего'], 'всё', 'Все'],
+    [['Еще', 'Все'], 'ещё', 'Еще'],
+    [['Все', 'Всё'], 'всё', 'Всё'],
   ]
   for (const [labels, said, answer] of cases) {
     const f = fakeChat()
@@ -428,6 +433,52 @@ test('guard: an option is answered by its own words, accents and all', async () 
     await h.say(said)
     await h.tick()
     assert.deepEqual(answers, answer ? [{ choice: [answer] }] : [], `${labels}: ${said}`)
+    h.voice.dispose()
+  }
+})
+
+test('guard: an option that is a command answers the question; no option of it stops', async () => {
+  // [language, options, said, the answer; none: the run is stopped]
+  const cases: [string, string[], string, object?][] = [
+    ['ru', ['Ещё', 'Хватит'], 'Хватит', { choice: ['Хватит'] }],
+    ['it', ['Altri', 'Basta così'], 'Basta così.', { choice: ['Basta così'] }],
+    ['pt-BR', ['Mais', 'Chega'], 'Chega!', { choice: ['Chega'] }],
+    ['en', ['Keep', 'Cancel'], 'Cancel', { choice: ['Cancel'] }],
+    ['en', ['Go on', 'Stop'], 'stop', { choice: ['Stop'] }],
+    ['en', ['Keep it', 'Forget it'], 'Forget it', { choice: ['Forget it'] }],
+    ['en', ['Ask me', 'Go on'], 'Ask me', { choice: ['Ask me'] }],
+    ['en', ['Paris', 'London'], 'Cancel'],
+    ['ru', ['Ещё', 'Дальше'], 'Хватит'],
+    // The person's own words: "that is enough" is one of them, a command is not.
+    ['fi', [], 'Riittää.', { other: 'Riittää.' }],
+    ['nb', [], 'Det holder.', { other: 'Det holder.' }],
+    ['sv', [], 'Det räcker.', { other: 'Det räcker.' }],
+    ['hu', [], 'Elég volt.', { other: 'Elég volt.' }],
+    ['da', [], 'Det er nok.', { other: 'Det er nok.' }],
+    ['de', [], 'Es reicht.', { other: 'Es reicht.' }],
+    ['nl', [], 'Zo is het genoeg.', { other: 'Zo is het genoeg.' }],
+    ['en', [], 'Stop.'],
+  ]
+  for (const [lang, labels, said, answer] of cases) {
+    const f = fakeChat()
+    const done: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void done.push(given)
+    f.chat.stop = () => void done.push('stopped')
+    const h = chained(f.chat, { tasks: false, words: await loadVoiceWords(lang) })
+    await h.voice.start()
+    const options = labels.map((label) => ({ label }))
+    const question = {
+      id: 'q',
+      question: '?',
+      options,
+      multiple: false,
+      allowOther: !labels.length,
+    }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(done, [answer ?? 'stopped'], `${lang} ${labels}: ${said}`)
     h.voice.dispose()
   }
 })

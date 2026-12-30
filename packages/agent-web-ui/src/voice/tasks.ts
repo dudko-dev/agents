@@ -586,11 +586,21 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
     return result
   }
 
+  /** What was said to the question that was read out: only words said after it. */
+  const replied = () => {
+    const asked = chat.getSnapshot().pendingQuestions[0]
+    const said = asked && question?.id === asked.id ? own.answer(question.mark) : undefined
+    return { asked, said, picked: said && deps.answerOf(asked, said.text) }
+  }
+
   const stop = async (args: Record<string, unknown>, signal: AbortSignal) => {
     // On words of the person only, whatever they are: a model, or a text it read, does not stop a
     // task on its own.
     if (!own.fresh() && !hasVoicePhrase(own.latest(), words.stopPhrases))
       return refuse('not-stopped', 'The person has not said to stop.')
+    const { picked } = replied()
+    if (picked && 'choice' in picked)
+      return refuse('not-stopped', 'They chose an option of the question: that is answer_question.')
     const titles = going().flatMap((t) => (args.all === true || t.id === args.id ? [t.title] : []))
     const chatToo = args.all === true || args.id === 'chat' ? stopChat() : false
     if (args.id === 'chat') return { ok: chatToo, chat_run: chatToo ? 'stopped' : 'not running' }
@@ -600,15 +610,9 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
   }
 
   const answer = () => {
-    const asked = chat.getSnapshot().pendingQuestions[0]
-    // Only the question that was read out, and only words said after it.
-    const said =
-      asked && question?.id === asked.id
-        ? own.answer((question as { mark: number }).mark)
-        : undefined
+    const { asked, said, picked } = replied()
     if (!asked) return refuse('no-question', 'No question is waiting.')
     if (!said) return refuse('no-words', 'The person has not answered the question yet.')
-    const picked = deps.answerOf(asked, said.text)
     if (!picked)
       return {
         ...refuse('unclear', 'Their words are none of the options.'),
