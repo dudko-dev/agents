@@ -119,6 +119,16 @@ behind every decision.
   (`agent/task_dispatcher.dart`) has the same names, words and decisions: change both, and
   `packages/agent-dart/test/fixtures/task_dispatcher.json` (the prompt and the declarations), which
   both tests read; the Rust crate's `texts.rs` is generated from the Dart strings.
+- `src/agent/schedules.ts` + `schedules-shared.ts` + `schedule-time-shared.ts` (`createSchedules`, `config.schedules`):
+  reports and runs at a time. The three files are the Node sibling's but for the paths of imports
+  (`packages/agent/tests/schedules-shared.test.ts` compares them): change both. No timer or store of its own beyond the
+  defaults: board, store and clock are handed in; a firing is claimed in the store before it is done.
+  `schedule-tools.ts` mounts the tools (`withPreflight`: the call is checked before the consent gate, may
+  answer without a card or force a question). A security boundary: who began the turn
+  (`personWords`, `PersonTurn` in `tools/consent-mark.ts`, marked `foreign` in `tools/wrap.ts` by any tool call), and what a run may use
+  (`toolGrant`: only ever tightens). A new way text reaches a run must mark the turn foreign. A `guard:` test
+  and a mutation check per guard: `packages/agent/tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
+  (real runs, both packages). Dart and Rust have no schedules yet.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
   names): no planner call - `directPlan(goal)` is the plan, ONE step marked `direct`
   (`IPlanStep.direct`, set by the runner only, kept in the checkpoint; its description is the

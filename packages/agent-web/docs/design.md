@@ -332,6 +332,14 @@ It waits a little
 for a stopped run (`stopWaitMs`), because "stopped, and this was already done" is the answer the
 person needs. It keeps no timer beyond that wait: when to speak of the news is the host's decision.
 
+Schedules (`createSchedules`) are a layer over the board too. The engine is one source in both cores and
+knows neither: a board, a store and a clock are handed in. A firing is claimed before it is done, so a
+crash loses one instead of doing it twice: a mail not sent is noticed, a mail sent twice cannot be taken
+back. For the same reason what was missed is told and not caught up. A report is a template over the
+board, since it is asked for every few minutes and must cost nothing. The rights of a run are a list of
+tools beside the chat's own rules (`toolGrant`), not a mode: it can only narrow, so a mistake in it asks
+too often instead of too rarely.
+
 A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
 over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
 the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
