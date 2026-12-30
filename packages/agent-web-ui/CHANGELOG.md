@@ -6,6 +6,9 @@
 - **Approvals by voice** (`requestApproval`, `createVoiceApprovals`): a spoken "yes" counts only when it began after the question ended, came from the owner's microphone, was recorded whole and is in time; `strict` asks for a code or a button too
 - **A realtime voice, `createGeminiLiveTransport`** (`./voice-session`): the voice session over Google's Live API, straight from the page with the person's key or a short-lived token. Speaking over the agent, functions that run while it talks, questions for approval read word for word, and a conversation that goes on over Google's connection limits. `createGeminiLiveAudio` and `GEMINI_LIVE_CAPTURE_WORKLET` are its microphone and loudspeaker
 
+### :bug: Fixes
+- **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
+
 # 1.15.1 / 2026-12-29
 
 ### :bug: Fixes

@@ -1,13 +1,12 @@
 // Voice (`app/voice.dart`, `engines/`): the choice of provider, model and voice as the app makes
 // it (its picks on the core's recorded listings), the settings, a provider's voice - its request,
 // its words on a failure (never the provider's text), and the GUARD that a speech model reads ONE
-// key bound to its provider and endpoint - and the engines' pure parts: the platform's voices,
+// key bound to its provider and endpoint - and the engines' pure parts: the device's voices,
 // spd-say's arguments (the text never an option), a piece's file deleted once it was played.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart' show DeviceFileSource;
 import 'package:dudko_agent/dudko_agent.dart';
@@ -17,6 +16,8 @@ import 'package:dudko_agent_app/engines/speech_out_native.dart';
 import 'package:dudko_agent_app/engines/tts_plugin.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter_tts/dudko_agent_flutter_tts.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -60,13 +61,13 @@ void main() {
   group('the models (models/voice.ts)', () {
     test('picks as the app does on the same listings', () {
       final openai = listing('openai');
-      expect(pickVoiceModel('transcription', 'openai', openai)!.model.id, 'gpt-4o-transcribe');
+      expect(pickVoiceModel('transcription', 'openai', openai)!.model.id, 'gpt-transcribe');
       expect(pickVoiceModel('speech', 'openai', openai)!.model.id, 'gpt-4o-mini-tts');
       expect(
         voiceModels('transcription', 'openai', openai).map((m) => m.id),
-        unorderedEquals(['gpt-4o-transcribe', 'whisper-1']),
+        unorderedEquals(['gpt-transcribe', 'gpt-4o-transcribe', 'whisper-1']),
       );
-      // A mini first (half the price), a gpt model before whisper-1; never a diarizing one.
+      // With no `gpt-transcribe`: a mini first, a gpt model before whisper-1; never a diarizing one.
       expect(
         pickVoiceModel('transcription', 'openai', [
           m('whisper-1'),
@@ -328,20 +329,78 @@ void main() {
   });
 
   group('the engines', () {
-    test('the platform\'s voices as the plugin lists them', () {
-      final voices = voicesOfPlugin([
-        {'name': 'Samantha', 'locale': 'en-US'},
-        {'name': 'en-us-x-net', 'locale': 'en_US', 'network_required': '1'},
-        {'name': 'Samantha', 'locale': 'en-US'},
-        {'name': '', 'locale': 'de-DE'},
-        {'locale': 'de-DE'},
-        'Anna',
+    test('the device\'s voices under the ids a saved choice has', () {
+      final voices = voicesOfDevice(const [
+        DeviceVoice(name: 'Samantha', locale: 'en-US'),
+        DeviceVoice(name: 'en-us-x-net', locale: 'en_US', network: true),
+        DeviceVoice(name: 'Samantha', locale: 'en-US'),
+        DeviceVoice(name: '', locale: 'de-DE'),
       ]);
       expect(voices.map((v) => (v.id, v.lang, v.localService)), [
         ('Samantha|en-US', 'en-US', null),
         ('en-us-x-net|en-US', 'en-US', false),
       ]);
-      expect(voicesOfPlugin(null), isEmpty);
+    });
+
+    test('this platform reads with the plugin of this repository', () {
+      for (final platform in [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      ]) {
+        expect(platformSpeechEngine(platform: platform), isA<PluginSpeechEngine>());
+      }
+    });
+
+    testWidgets('the device reads a piece with the saved voice, and its failure is the engine\'s', (
+      tester,
+    ) async {
+      final calls = <MethodCall>[];
+      Completer<Object?>? reading;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(DeviceTts.channel, (call) {
+        calls.add(call);
+        if (call.method == 'voices') {
+          return Future.value([
+            {'name': 'Samantha', 'locale': 'en-US'},
+          ]);
+        }
+        if (call.method == 'speak') return (reading = Completer<Object?>()).future;
+        return Future.value(call.method == 'speaking' ? true : null);
+      });
+      addTearDown(
+        () =>
+            tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(DeviceTts.channel, null),
+      );
+      final engine = PluginSpeechEngine();
+      final voice = (await engine.voices()).single;
+
+      var done = false;
+      unawaited(engine.say('Hello.', lang: 'en', voice: voice).then((_) => done = true));
+      await tester.pump();
+      final sent = calls.last.arguments as Map;
+      expect((sent['text'], sent['language']), ('Hello.', 'en'));
+      expect(sent['voice'], {'name': 'Samantha', 'locale': 'en-US'});
+      expect(done, isFalse);
+      // Stop: the piece ends without an error, and the platform is told.
+      engine.cancel();
+      await tester.pump();
+      expect(done, isTrue);
+      expect(calls.last.method, 'stop');
+
+      Object? failed;
+      unawaited(engine.say('Again.').catchError((Object e) => failed = e));
+      await tester.pump();
+      reading!.completeError(PlatformException(code: 'tts', message: 'no voice data'));
+      await tester.pump();
+      expect(failed, isA<SpeechOutputError>());
+
+      // A device that cannot be asked has no voices.
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DeviceTts.channel,
+        (call) => throw PlatformException(code: 'tts'),
+      );
+      expect(await engine.voices(), isEmpty);
     });
 
     test('spd-say\'s voices: its listing, a line each, odd names left out', () {

@@ -6,8 +6,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
   desktop_drop
   desktop_webview_window
+  dudko_agent_flutter_tts
   flutter_secure_storage_windows
-  flutter_tts
   pasteboard
   record_windows
   speech_to_text_windows

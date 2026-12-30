@@ -153,6 +153,15 @@ class FollowScrollController extends ScrollController {
     _settle?.cancel();
   }
 
+  /// The view is moved somewhere on purpose (a search result's message): nothing pulls it back
+  /// to the end.
+  void release() {
+    _following = false;
+    _settling = false;
+    _settle?.cancel();
+    _anchor = null;
+  }
+
   /// The transcript was built again: what changes size in this frame is what arrived.
   void rendered() {
     if (_rendered) return;

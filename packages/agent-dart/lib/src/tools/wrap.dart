@@ -31,11 +31,15 @@ class ToolRunContext {
     this.usage,
     required this.approve,
     this.runId,
+    this.sessionId,
     this.clock,
+    this.holdForTurn,
+    this.runKey,
     this.askUser,
     this.control,
     this.spawn,
     this.subagent,
+    this.delegated,
     this.elicitations,
     this.mcpSkills,
     this.fetched,
@@ -61,7 +65,20 @@ class ToolRunContext {
   ])
   approve;
   final String? runId;
+
+  /// The session (chat) the call belongs to: the one of the run the host started, for a helper's
+  /// and a subagent's tools too. With several runs at once this is how a tool knows whose "the
+  /// current chat" is.
+  final String? sessionId;
   final WaitClock? clock;
+
+  /// Internal - stop the run's clock, and its callers', while a call of the run waits behind
+  /// ANOTHER run's call on a connection that takes one at a time (an MCP server's, with
+  /// elicitation on). The wait is not the run's to shorten: the other may be asking a person.
+  final void Function() Function()? holdForTurn;
+
+  /// Internal - which of the runs the host started the call belongs to (`RunCaller.runKey`).
+  final Object? runKey;
 
   /// Internal - the run's way to the person (`config.askUser`).
   final AskUserChannel? askUser;
@@ -75,6 +92,9 @@ class ToolRunContext {
 
   /// Set on the run of a helper the model started: the call is the helper's.
   final ({String id, int depth})? subagent;
+
+  /// Internal - set on the run of a subagent tool's child (`RunCaller.delegated`).
+  final ({String id, int depth})? delegated;
 
   /// The run's count of questions asked of the user (one number for the tree).
   final AskedCount? elicitations;
@@ -92,6 +112,43 @@ class ToolRunContext {
   /// The run's pictures for its model (`media.viewGenerated`).
   final GeneratedPictures? pictures;
 }
+
+/// What a tool call made for a subagent outside any run of its own carries (the browser core's
+/// `options.subagentCall`): a worker subagent's host tool, run here for the child. It holds what
+/// of the run that delegated such a call needs when an MCP server asks the user during it, or
+/// while it waits its turn. Not API.
+class SubagentCall {
+  const SubagentCall({
+    required this.id,
+    required this.depth,
+    required this.emit,
+    this.pause,
+    this.holdForTurn,
+    this.runKey,
+    this.sessionId,
+    this.elicitations,
+  });
+  final String id;
+  final int depth;
+  final AskedCount? elicitations;
+
+  /// The delegating run's events.
+  final void Function(AgentEvent event) emit;
+
+  /// Stop its clock while the person is asked.
+  final void Function() Function()? pause;
+  final void Function() Function()? holdForTurn;
+  final Object? runKey;
+  final String? sessionId;
+}
+
+final _subagentCalls = Expando<SubagentCall>('subagentCall');
+
+/// Internal: mark the call [options] are of as made for [call].
+void markSubagentCall(ToolCallOptions options, SubagentCall call) => _subagentCalls[options] = call;
+
+/// Internal: the mark of a call, when it has one.
+SubagentCall? subagentCallOf(ToolCallOptions options) => _subagentCalls[options];
 
 /// The run context the agent passes to a tool's execute (null outside a run).
 ToolRunContext? toolRunContextOf(ToolCallOptions options) =>
@@ -140,12 +197,16 @@ class WrapToolsOptions {
     required this.countCall,
     required this.maxToolOutputChars,
     this.runId,
+    this.sessionId,
     this.stepWrites,
     this.clock,
+    this.holdForTurn,
+    this.runKey,
     this.askUser,
     this.control,
     this.spawn,
     this.subagent,
+    this.delegated,
     this.elicitations,
     this.mcpSkills,
     this.fetched,
@@ -167,6 +228,13 @@ class WrapToolsOptions {
   final int maxToolOutputChars;
   final String? runId;
 
+  /// The session its calls belong to (`ToolRunContext.sessionId`).
+  final String? sessionId;
+
+  /// See `ToolRunContext.holdForTurn`.
+  final void Function() Function()? holdForTurn;
+  final Object? runKey;
+
   /// The writes of the step in flight while it may be escalated (see `tiers.dart`).
   final StepWrites? Function()? stepWrites;
   final WaitClock? clock;
@@ -180,6 +248,9 @@ class WrapToolsOptions {
 
   /// Set on a helper's own run: every consent request it makes carries it.
   final ({String id, int depth})? subagent;
+
+  /// See `ToolRunContext.delegated`.
+  final ({String id, int depth})? delegated;
   final AskedCount? elicitations;
 
   /// The MCP servers' skills the run acts on (active, or a helper's caller's): while there is one,
@@ -232,7 +303,7 @@ ToolExecute _consented(
   final permission = decideToolPermission(
     toolName: name,
     readOnly: readOnly,
-    mode: o.approval.mode,
+    mode: o.approval.modeFor(readOnly),
     rules: o.approval.config.rules,
     remembered: o.approval.remembered,
     everyTime: true,
@@ -406,11 +477,15 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   approve: (toolName, toolInput, ro, [summarize]) =>
                       gate(toolName, toolInput, ro, summarize: summarize),
                   runId: o.runId,
+                  sessionId: o.sessionId,
                   clock: o.clock,
+                  holdForTurn: o.holdForTurn,
+                  runKey: o.runKey,
                   askUser: o.askUser,
                   control: o.control,
                   spawn: o.spawn,
                   subagent: o.subagent,
+                  delegated: o.delegated,
                   elicitations: o.elicitations,
                   mcpSkills: o.mcpSkills,
                   fetched: o.fetched,
@@ -441,7 +516,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
               final permission = decideToolPermission(
                 toolName: name,
                 readOnly: readOnly,
-                mode: o.approval.mode,
+                mode: o.approval.modeFor(readOnly),
                 rules: o.approval.config.rules,
                 remembered: o.approval.remembered,
                 codeExecution: t.codeExecution,

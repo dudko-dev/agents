@@ -85,9 +85,9 @@ export default function VoiceSection({
 }) {
   const { t, locale } = useI18n()
   const voices = useSpeechVoices()
-  const sttAble = connected.filter(canTranscribe)
-  // The local server reads aloud only with a speech model in its listing (`onlyListed`).
+  // Only what a provider's list has a model for is offered (the local server reads only so).
   const { listings } = useListings(connected)
+  const sttAble = connected.filter((id) => canTranscribe(id, listings))
   const ttsAble = connected.filter((id) => canSpeak(id, listings))
   const stt = voice.stt
   const tts = voice.tts

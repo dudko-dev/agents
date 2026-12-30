@@ -300,7 +300,7 @@ const providerModels = (
     case 'image':
       return canMakeImages(provider, listings) ? imageModels(provider, models) : []
     case 'transcription':
-      return canTranscribe(provider) ? voiceModels('transcription', provider, models) : []
+      return canTranscribe(provider, listings) ? voiceModels('transcription', provider, models) : []
     case 'speech':
       return canSpeak(provider, listings) ? voiceModels('speech', provider, models) : []
     case 'embeddings':

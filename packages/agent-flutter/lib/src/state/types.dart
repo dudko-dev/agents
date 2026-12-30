@@ -30,6 +30,10 @@ class UsageView extends JsonView {
   int get reasoningTokens => i('reasoningTokens');
   int get cachedInputTokens => i('cachedInputTokens');
   int get cacheWriteTokens => i('cacheWriteTokens');
+
+  /// Pictures the media models made, and calls to the decision model.
+  int get imagesGenerated => i('imagesGenerated');
+  int get decisionCalls => i('decisionCalls');
   bool get isEmpty => totalTokens == 0 && inputTokens == 0 && outputTokens == 0;
 }
 

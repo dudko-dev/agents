@@ -148,6 +148,13 @@ test('light: the gate, and the suites of what was touched', () => {
   )
   // No macOS or Windows build at the light level.
   assert.ok(!light('apps/app-flutter/lib/main.dart').jobs.includes('flutter-platforms'))
+  // The app's text-to-speech plugin: the app's part and the site (its build compiles the app), no
+  // web suite; at the full level every platform it has native code for.
+  const plugin = 'packages/agent-flutter-tts/windows/dudko_tts_plugin.cpp'
+  assert.deepEqual(light(plugin).flutter, ['app'])
+  assert.deepEqual(sorted(light(plugin).jobs), sorted(['gate-js', 'gate-dart', 'flutter', 'checks-site']))
+  assert.ok(batch(plugin).jobs.includes('flutter-platforms'))
+  assert.ok(!batch(plugin).jobs.includes('e2e'))
 })
 
 test('light: Markdown only, and the files of the whole repository', () => {

@@ -18,7 +18,8 @@ import 'dart:ui' as ui;
 
 import 'package:dudko_agent_app/main.dart' show runAgentApp;
 import 'package:dudko_agent_app/storage/start_io.dart' show StorageFiles;
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MemoryVaultForTests;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show AgentComposer, MemoryVaultForTests;
 
 import 'package:material_ui/material_ui.dart' show PopupMenuItem;
 import 'package:flutter/rendering.dart' show OffsetLayer;
@@ -244,7 +245,10 @@ class _Scenes {
 
   /// The composer: the words typed, then Send.
   Future<void> send(String text) async {
-    final field = find.byType(EditableText).last;
+    final field = find.descendant(
+      of: find.byType(AgentComposer),
+      matching: find.byType(EditableText),
+    );
     await typeInto(field, text);
     await tap(find.bySemanticsLabel('Send'));
   }

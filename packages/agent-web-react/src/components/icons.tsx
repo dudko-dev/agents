@@ -31,6 +31,13 @@ export const SendIcon = ({ size, className }: IconProps) => (
   </svg>
 )
 
+export const SearchIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m21 21-4.3-4.3" />
+  </svg>
+)
+
 export const StopIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <rect x="6" y="6" width="12" height="12" rx="2" />

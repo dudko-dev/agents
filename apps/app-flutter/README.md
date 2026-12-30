@@ -619,6 +619,12 @@ go to `/media` and show under the answer. Turning it off deletes nothing: the fi
 it is on again. Tested in this app's tests (`test/tools_test.dart`, the switch in
 `test/demo_app_test.dart`).
 
+The saved chats' panel and the Files panel each have a search field - the chat library's, on by
+default, each switched off under the chat's parts in Settings: plain words matched on this device,
+in titles and messages, in names and in the text of text files
+([how it searches](../../packages/agent-flutter/README.md#search-in-the-panels)). It is for the
+person; the agent's own `search_files` / `search_chats` are the ones under Memory.
+
 ## PDFs
 
 As the app has it: EVERY attached PDF is read as text on the device (the composer's
@@ -1238,16 +1244,23 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
 - **Voice messages** (on by default): an audio file you attach is turned into text by a connected
   provider's speech-to-text first - the one you chose, else the chat's provider, else the first
   that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper,
-  your gateway's Whisper large v3 turbo), picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
+  your gateway's Whisper large v3 turbo), picked from its listing as the app picks it
+  (`gpt-transcribe` first at OpenAI; never a live one). That is the core's `media.transcriptionModel`,
   reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
   shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
 - **Dictation**: the composer's microphone button (below), recognised by the platform's own
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
   device's voices (free; the default), by a provider's voice you choose (Google's Gemini TTS
-  models, OpenAI's GPT TTS and `tts-1`; one of your servers' speech model; your gateway's
-  Deepgram Aura voices, which each have one speaker; the answer's text goes to that provider with
-  your key at each press, and nothing is retried), or by a voice model on this device (below). Code blocks are not read. Pause, Resume and Stop.
+  models, OpenAI's speech models where your key lists one; one of your servers' speech model; your
+  gateway's Deepgram Aura voices, which each have one speaker; the answer's text goes to that
+  provider with your key at each press), or by a voice model on this device (below). Code blocks
+  are not read. Pause, Resume and Stop.
+
+A call refused because the model is no longer served, or is not your key's, goes to the next one
+the provider lists; nothing else is retried. A provider with no speech model left is not offered to
+read by: Listen reads with another provider's voice, else the device's, and says so. Your own
+servers and your gateway are asked for the chosen model, and what they say of a refusal is shown.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device
@@ -1394,12 +1407,12 @@ What reads and plays, per platform:
 | Platform   | The device's voices                                                  | A provider's voice is played by           |
 | ---------- | -------------------------------------------------------------------- | ----------------------------------------- |
 | Web        | the browser's `speechSynthesis` (no package)                         | `audioplayers_web` (an `<audio>` element) |
-| Android    | `flutter_tts` (the system's TextToSpeech)                            | `audioplayers` (MediaPlayer)              |
-| iOS, macOS | `flutter_tts` (AVSpeechSynthesizer)                                  | `audioplayers` (AVPlayer)                 |
-| Windows    | `flutter_tts` (WinRT SpeechSynthesizer)                              | `audioplayers` (Media Foundation)         |
+| Android    | `dudko_agent_flutter_tts` (the system's TextToSpeech)                | `audioplayers` (MediaPlayer)              |
+| iOS, macOS | `dudko_agent_flutter_tts` (AVSpeechSynthesizer)                      | `audioplayers` (AVPlayer)                 |
+| Windows    | `dudko_agent_flutter_tts` (WinRT SpeechSynthesizer)                  | `audioplayers` (Media Foundation)         |
 | Linux      | `spd-say` (speech-dispatcher), run as a program when it is on `PATH` | `audioplayers` (GStreamer)                |
 
-On Linux `flutter_tts` has no implementation, so the device's voices are speech-dispatcher's,
+On Linux the plugin has no implementation, so the device's voices are speech-dispatcher's,
 through its `spd-say` command (`lib/engines/spd_say.dart`: the text always after `--`, a language
 or voice name passed only when it has their shape - a test per guard in `test/voice_test.dart`).
 Without `spd-say`, Settings says the device cannot read and offers only a provider's voice.
@@ -1415,14 +1428,16 @@ What the platforms need for it (already in this app):
 - Linux build: the GStreamer development packages (`libgstreamer1.0-dev
 libgstreamer-plugins-base1.0-dev`), in CI's apt line. GStreamer (LGPL) is a system library,
   linked dynamically; nothing of it is in the app.
-- Windows build: `flutter_tts` fetches CppWinRT (MIT) through NuGet at build time.
 
-Licences: `audioplayers` and its platform packages, and `flutter_tts`, are MIT; their notices
-are on the app's licence page with every other package's (Flutter's `LicenseRegistry`). Neither
-ships an Apple privacy manifest; the microphone strings are dictation's, unchanged.
+The plugin is this repository's own
+([`packages/agent-flutter-tts`](../../packages/agent-flutter-tts)). `audioplayers` and its platform
+packages are MIT; their notices ship inside the app with every other package's (Flutter's
+`LicenseRegistry`). `audioplayers` ships no Apple privacy manifest and the plugin uses no API that
+needs one; the microphone strings are dictation's.
 
 Tested with a scripted engine, player and provider (`test/voice_test.dart`,
-`test/demo_app_test.dart`); **not yet run on a device's speakers**, `spd-say` included.
+`test/demo_app_test.dart`); `integration_test/tts_test.dart` reads with the system's voices on
+macOS and Windows in CI.
 
 ## Run
 

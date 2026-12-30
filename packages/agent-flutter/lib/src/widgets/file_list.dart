@@ -1,5 +1,6 @@
 // The files panel's list: the listing as a tree of folders (or flat), a file's preview right
-// under its row, and everything that comes, goes, opens or closes moving softly.
+// under its row, and everything that comes, goes, opens or closes moving softly. A search's
+// results are the same list over other rows ([FilesList.entries]).
 //
 // Every item's height is the model's own (`SliverVariedExtentList`): a preview's content is
 // measured and the item then grows to it, so nothing that loads later moves the list by a jerk,
@@ -9,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart' show VirtualFileInfo, comparePaths;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -102,10 +104,42 @@ class _Anchor {
   final _Slide y;
 }
 
-enum _Kind { folder, file, preview }
+/// A row of a list shown in place of the tree ([FilesList.entries]): a result of a search, the
+/// heading over some of them, a line saying how it goes.
+class FilesListEntry {
+  const FilesListEntry({required this.id, required this.height, required this.builder, this.path});
+
+  /// Which row it is, from one list of rows to the next.
+  final String id;
+
+  /// The file the row stands for: its preview opens under it. Null: a heading, a note.
+  final String? path;
+
+  /// What the row takes in a list [width] wide whose plain rows are [row] high.
+  final double Function(double width, double row) height;
+
+  /// The row: [open] says whether its file's preview is under it, [toggle] presses it.
+  final Widget Function(BuildContext context, bool open, VoidCallback toggle) builder;
+}
+
+enum _Kind { folder, file, preview, entry }
 
 class _Item {
-  const _Item(this.id, this.kind, this.extent, this.full, {this.depth = 0, this.folder, this.file});
+  const _Item(
+    this.id,
+    this.kind,
+    this.extent,
+    this.full, {
+    this.depth = 0,
+    this.folder,
+    this.file,
+    this.entry,
+    this.path,
+  });
+  final FilesListEntry? entry;
+
+  /// The file of a preview.
+  final String? path;
   final String id;
   final _Kind kind;
 
@@ -139,6 +173,8 @@ class _Flat {
           depth: item.depth,
           folder: item.folder,
           file: item.file,
+          entry: item.entry,
+          path: item.path,
         ),
       );
     }
@@ -159,16 +195,53 @@ class FilesList extends StatefulWidget {
   const FilesList({
     super.key,
     required this.files,
-    required this.view,
+    required FilesViewState this.view,
     required this.preview,
     this.folders = true,
     this.onDelete,
     this.initialPath,
     this.openRequest = 0,
-  });
+    this.away = false,
+  }) : entries = null,
+       pinned = null,
+       holdFirst = false,
+       controller = null;
+
+  /// The same list over other rows: a search's results, in their order, a result's preview under
+  /// its row. Rows that come fold open and rows that go fold shut; the open file's row (else the
+  /// [pinned] one) is held where it is, and with [holdFirst] - the change came by itself, not
+  /// from typing - else the first one in view.
+  const FilesList.entries({
+    super.key,
+    required this.files,
+    required List<FilesListEntry> this.entries,
+    required this.preview,
+    this.pinned,
+    this.holdFirst = false,
+    this.controller,
+  }) : view = null,
+       folders = false,
+       onDelete = null,
+       initialPath = null,
+       openRequest = 0,
+       away = false;
 
   final WorkspaceFiles files;
-  final FilesViewState view;
+
+  /// The tree's open folders (none with [entries]).
+  final FilesViewState? view;
+
+  /// Out of sight (a search shows in its place): what changes meanwhile changes at once, and the
+  /// rows in view and what is open stay as they were left.
+  final bool away;
+
+  /// Rows in place of the tree, or null.
+  final List<FilesListEntry>? entries;
+
+  /// The file whose row has the keyboard or is under the pointer.
+  final String? Function()? pinned;
+  final bool holdFirst;
+  final ScrollController? controller;
 
   /// A file's preview; it calls `onLoaded` once it is drawn at its own size.
   final Widget Function(String path, VoidCallback onClose, VoidCallback onLoaded) preview;
@@ -186,8 +259,17 @@ class FilesList extends StatefulWidget {
 }
 
 class _FilesListState extends State<FilesList> with SingleTickerProviderStateMixin {
-  final _scroll = ScrollController();
+  late final ScrollController _scroll = widget.controller ?? ScrollController();
   late final Ticker _ticker;
+
+  /// With [FilesList.entries]: the rows as drawn, those on their way out still in their places,
+  /// their ids, and the height of each.
+  List<FilesListEntry> _rows = const [];
+  final _left = <String>{};
+  var _heights = <String, double>{};
+  (List<FilesListEntry>, double, double)? _measuredFor;
+
+  bool get _results => widget.entries != null;
 
   List<VirtualFileInfo> _shown = const [];
   FileFolder _tree = fileTreeOf(const []);
@@ -214,6 +296,9 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   /// settled, what a person unfolds inside it only grows downwards, under a row that stays put.
   String? _fresh;
   _Anchor? _anchor;
+
+  /// The rows changed and have not been laid out with the held one since.
+  var _unplaced = false;
 
   /// Room above the first row and under the last, there only while it keeps the held row where it
   /// is: what closes above a row in a list that cannot scroll that far must not pull the row from
@@ -243,8 +328,12 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
+    if (widget.entries case final entries?) {
+      _rows = entries;
+      return;
+    }
     widget.files.addListener(_filesChanged);
-    widget.view.addListener(_viewChanged);
+    widget.view!.addListener(_viewChanged);
     _wanted = widget.initialPath;
     _filesChanged();
   }
@@ -252,6 +341,10 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(FilesList old) {
     super.didUpdateWidget(old);
+    if (widget.entries case final entries?) {
+      if (!identical(entries, old.entries)) _entriesChanged(entries);
+      return;
+    }
     if (old.files != widget.files) {
       old.files.removeListener(_filesChanged);
       widget.files.addListener(_filesChanged);
@@ -259,8 +352,8 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
       _filesChanged();
     }
     if (old.view != widget.view) {
-      old.view.removeListener(_viewChanged);
-      widget.view.addListener(_viewChanged);
+      old.view!.removeListener(_viewChanged);
+      widget.view!.addListener(_viewChanged);
     }
     if (old.folders != widget.folders) _anchor = null;
     final asked = widget.initialPath;
@@ -273,9 +366,9 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   @override
   void dispose() {
     widget.files.removeListener(_filesChanged);
-    widget.view.removeListener(_viewChanged);
+    widget.view?.removeListener(_viewChanged);
     _ticker.dispose();
-    _scroll.dispose();
+    if (widget.controller == null) _scroll.dispose();
     super.dispose();
   }
 
@@ -303,7 +396,13 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     var gone = false;
     _appear.removeWhere((id, s) {
       if (!s.done) return false;
-      if (s.to == 0) gone = _leaving.remove(id.substring(2)) != null || gone;
+      if (s.to != 0) return true;
+      if (_results) {
+        gone = _left.remove(id) || gone;
+        if (gone) _rows = [..._rows.where((e) => e.id != id)];
+      } else {
+        gone = _leaving.remove(id.substring(2)) != null || gone;
+      }
       return true;
     });
     _opening.removeWhere((_, s) => s.done);
@@ -320,7 +419,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
       final slide = _previews[fresh];
       if (slide != null && slide.done && slide.to > 0) _fresh = null;
     }
-    if (gone) _regroup();
+    if (gone && !_results) _regroup();
     setState(() {});
     if (!busy) _ticker.stop();
   }
@@ -330,21 +429,29 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     _tree = fileTreeOf(all);
   }
 
-  /// The row to hold still while files come and go by themselves: the open file's while it is
-  /// in view, else the first one wholly in view; with its place in the viewport.
-  (String, double)? _heldRow(Set<String> staying) {
+  /// The row to hold still while others come and go: the first of [first] - its id now, its id
+  /// after the change - that is in view, else the first one wholly in view that [stays] (none
+  /// without it); with its place in the viewport.
+  (String, double)? _heldRow(List<(String, String)> first, [bool Function(_Item)? stays]) {
     if (!_scroll.hasClients || !_scroll.position.hasPixels) return null;
     final flat = _layout();
-    double screen(String id) => _padTop + _lead + flat.at[id]! - _scroll.position.pixels;
-    final open = _open;
-    if (open != null && staying.contains(open) && flat.at.containsKey(_fileId(open))) {
-      final y = screen(_fileId(open));
-      if (y + _row > 0 && y < _viewport) return (_fileId(open), y);
+    // Changed again before it was drawn: the rows are where the held one will put them.
+    final anchor = _anchor;
+    final held = _unplaced && anchor != null && anchor.y.value.isFinite
+        ? flat.at[anchor.key]
+        : null;
+    double screen(String id) => held != null
+        ? flat.at[id]! - held + anchor!.y.value
+        : _padTop + _lead + flat.at[id]! - _scroll.position.pixels;
+    for (final (now, then) in first) {
+      if (!flat.at.containsKey(now)) continue;
+      final y = screen(now);
+      if (y + _row > 0 && y < _viewport) return (then, y);
     }
+    if (stays == null) return null;
     (String, double)? partly;
     for (final item in flat.items) {
-      final file = item.file;
-      if (file != null && !staying.contains(file.path)) continue;
+      if (!stays(item)) continue;
       final y = screen(item.id);
       if (y >= _viewport) break;
       if (y >= -0.5) return (item.id, y);
@@ -353,16 +460,109 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     return partly;
   }
 
+  /// Hold [held] where it was on screen (a row already held keeps its way: a preview still being
+  /// brought into view).
+  void _keep((String, double) held) {
+    final (id, y) = held;
+    _leadBack = _tailBack = null;
+    if (_anchor?.key != id) _anchor = _Anchor(id, y);
+    _unplaced = true;
+  }
+
+  /// The id of the row that stands for [path], if the list has one.
+  String? _rowOf(String path) => _results ? _entryOf(path) : _fileId(path);
+
+  /// The row of [path] among the rows of a result list: the one staying, else one leaving.
+  String? _entryOf(String path, [List<FilesListEntry>? rows]) {
+    String? leaving;
+    for (final e in rows ?? _rows) {
+      if (e.path != path) continue;
+      if (rows != null || !_left.contains(e.id)) return e.id;
+      leaving ??= e.id;
+    }
+    return leaving;
+  }
+
+  /// Other rows in place of those drawn: the new ones fold open, the gone ones fold shut where
+  /// they are.
+  void _entriesChanged(List<FilesListEntry> next) {
+    final drawn = {for (final e in _rows) e.id};
+    final ids = {for (final e in next) e.id};
+    final staying = [
+      for (final e in _rows)
+        if (!_left.contains(e.id)) e.id,
+    ];
+    final same = listEquals(staying, [for (final e in next) e.id]);
+    if (!same) {
+      final open = _open;
+      final held = _heldRow([
+        for (final path in [open, widget.pinned?.call()].nonNulls)
+          if (_entryOf(path) case final now?)
+            if (_entryOf(path, next) case final then?) (now, then),
+      ], widget.holdFirst ? (item) => item.entry?.path != null && ids.contains(item.id) : null);
+      held == null ? _release() : _keep(held);
+      if (open != null && _entryOf(open, next) == null) {
+        _previews[open]?.aim(0);
+        _open = null;
+      }
+    }
+    for (final e in next) {
+      if (_left.remove(e.id)) {
+        (_appear[e.id] ??= _Slide(0)).aim(1);
+      } else if (!drawn.contains(e.id)) {
+        _appear[e.id] = _Slide(0)..aim(1);
+      }
+    }
+    for (final id in staying) {
+      if (ids.contains(id)) continue;
+      _left.add(id);
+      (_appear[id] ??= _Slide(1)).aim(0);
+    }
+    // The leaving rows after the row they followed.
+    final after = <String?, List<FilesListEntry>>{};
+    String? last;
+    for (final e in _rows) {
+      if (ids.contains(e.id)) {
+        last = e.id;
+      } else {
+        (after[last] ??= []).add(e);
+      }
+    }
+    _rows = [
+      ...?after[null],
+      for (final e in next) ...[e, ...?after[e.id]],
+    ];
+    if (!same) _run();
+  }
+
   void _filesChanged() {
     final files = widget.files.files;
     if (!_listed && !widget.files.listed) return;
     final before = {for (final f in _shown) f.path: f};
     final paths = {for (final f in files) f.path};
-    final busy = _listed && (_open != null || _hovering || _pointers > 0 || _focused || _scrolled);
-    final held = busy ? _heldRow(paths) : null;
+    final away = widget.away;
+    final busy =
+        _listed && (away || _open != null || _hovering || _pointers > 0 || _focused || _scrolled);
+    final open = _open;
+    final held = busy
+        ? _heldRow([
+            if (open != null && paths.contains(open)) (_fileId(open), _fileId(open)),
+          ], (item) => item.file == null || paths.contains(item.file!.path))
+        : null;
     var goneByItself = false;
     for (final f in before.values) {
       if (!paths.contains(f.path)) {
+        // Out of sight it goes at once: nobody sees it go.
+        if (away) {
+          _appear.remove(_fileId(f.path));
+          _previews.remove(f.path);
+          _measured.remove(f.path);
+          _loaded.remove(f.path);
+          _deleted.remove(f.path);
+          if (_open == f.path) _open = null;
+          goneByItself = true;
+          continue;
+        }
         _leaving[f.path] = f;
         (_appear[_fileId(f.path)] ??= _Slide(1)).aim(0);
         _previews[f.path]?.aim(0);
@@ -383,8 +583,8 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     _shown = files;
     _listed = true;
     _regroup();
-    final added = widget.view._see(_tree, files);
-    if (!first) {
+    final added = widget.view!._see(_tree, files);
+    if (!first && !away) {
       for (final f in added) {
         if (before.containsKey(f.path)) continue;
         _appear[_fileId(f.path)] = _Slide(0)..aim(1);
@@ -397,12 +597,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     if (widget.folders && added.isNotEmpty) {
       _openFolders({for (final f in added) ...foldersOfPath(f.path)}, true);
     }
-    if (held != null && (added.isNotEmpty || goneByItself)) {
-      final (id, y) = held;
-      _leadBack = _tailBack = null;
-      // A row already held keeps its way (a preview still being brought into view).
-      if (_anchor?.key != id) _anchor = _Anchor(id, y);
-    }
+    if (held != null && (added.isNotEmpty || goneByItself)) _keep(held);
     final wanted = _wanted;
     if (wanted != null && paths.contains(wanted)) {
       _openWanted();
@@ -456,12 +651,17 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
   }
 
   void _openFolders(Iterable<String> paths, bool open) {
+    final view = widget.view!;
     for (final path in paths) {
-      final was = widget.view.isOpen(path);
+      final was = view.isOpen(path);
       if (was == open) continue;
-      (_opening[path] ??= _Slide(was ? 1 : 0)).aim(open ? 1 : 0);
+      if (widget.away) {
+        _opening.remove(path);
+      } else {
+        (_opening[path] ??= _Slide(was ? 1 : 0)).aim(open ? 1 : 0);
+      }
     }
-    widget.view.setOpen(paths, open);
+    view.setOpen(paths, open);
     _run();
   }
 
@@ -507,7 +707,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
 
   /// A press on a file's row, or the preview's close.
   void _toggle(String path) {
-    final id = _fileId(path);
+    final id = _rowOf(path) ?? 'p:$path';
     _leadBack = _tailBack = null;
     final y = _screenY(id);
     setState(() {
@@ -528,7 +728,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     final y = _screenY(id);
     setState(() {
       _anchor = y == null ? null : _Anchor(id, y);
-      _openFolders([folder.path], !widget.view.isOpen(folder.path));
+      _openFolders([folder.path], !widget.view!.isOpen(folder.path));
     });
   }
 
@@ -540,7 +740,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     if (slide == null || _open != path || slide.to == height) return;
     slide.aim(height);
     final anchor = _anchor;
-    if (_fresh == path && anchor != null && anchor.key == _fileId(path)) {
+    if (_fresh == path && anchor != null && anchor.key == _rowOf(path)) {
       final to = anchor.y.to;
       if (to.isFinite) anchor.y.aim(_inView(to, height));
     }
@@ -561,7 +761,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
 
   double _factor(String id) => _appear[id]?.value ?? 1;
 
-  double _openOf(String path) => _opening[path]?.value ?? (widget.view.isOpen(path) ? 1.0 : 0.0);
+  double _openOf(String path) => _opening[path]?.value ?? (widget.view!.isOpen(path) ? 1.0 : 0.0);
 
   double _previewOf(String path) => _previews[path]?.value ?? 0;
 
@@ -590,11 +790,29 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     flat.add(_Item(_fileId(f.path), _Kind.file, 0, _row + _gap, depth: depth, file: f), end);
     if (_previews.containsKey(f.path)) {
       flat.add(
-        _Item('p:${f.path}', _Kind.preview, 0, _previewOf(f.path), depth: depth, file: f),
+        _Item('p:${f.path}', _Kind.preview, 0, _previewOf(f.path), depth: depth, path: f.path),
         end,
       );
     }
     flat.y = start + whole;
+  }
+
+  void _addEntries(_Flat flat) {
+    // A preview is under one row of its file: the one staying, while one goes.
+    final owners = {for (final path in _previews.keys) path: _entryOf(path)};
+    for (final e in _rows) {
+      final row = (_heights[e.id] ?? _row) + _gap;
+      final path = e.path;
+      final owns = path != null && owners[path] == e.id;
+      final start = flat.y;
+      final whole = (row + (owns ? _previewOf(path) : 0)) * _factor(e.id);
+      final end = start + whole;
+      flat.add(_Item(e.id, _Kind.entry, 0, row, entry: e), end);
+      if (owns) {
+        flat.add(_Item('p:$path', _Kind.preview, 0, _previewOf(path), path: path), end);
+      }
+      flat.y = start + whole;
+    }
   }
 
   void _addContents(_Flat flat, FileFolder folder, int depth, double limit) {
@@ -618,7 +836,9 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
 
   _Flat _layout() {
     final flat = _Flat();
-    if (widget.folders) {
+    if (_results) {
+      _addEntries(flat);
+    } else if (widget.folders) {
       _addContents(flat, _tree, 0, double.infinity);
     } else {
       final all = [..._shown, ..._leaving.values]..sort((a, b) => comparePaths(a.path, b.path));
@@ -637,6 +857,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     if (!position.hasPixels) return;
     final anchor = _anchor;
     final at = anchor == null ? null : _flat.at[anchor.key];
+    _unplaced = false;
     if (anchor == null || at == null) {
       _giveBack(position);
       return;
@@ -691,6 +912,13 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     return LayoutBuilder(
       builder: (context, box) {
         _viewport = box.maxHeight;
+        // The heights of other rows depend on the width they have.
+        final measure = (_rows, box.maxWidth, _row);
+        if (_results && measure != _measuredFor) {
+          _measuredFor = measure;
+          final width = math.max(0.0, box.maxWidth - 12);
+          _heights = {for (final e in _rows) e.id: e.height(width, _row).ceilToDouble()};
+        }
         final flat = _flat = _layout();
         _hold();
         final cap = math.max(160.0, (box.maxHeight * 0.6).floorToDouble());
@@ -725,7 +953,14 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
                 includeSemantics: false,
                 onFocusChange: (v) => _focused = v,
                 child: CustomScrollView(
+                  key: _results ? const ValueKey('file-search-results') : null,
                   controller: _scroll,
+                  // Among results the arrows go to the next row, also past an open preview.
+                  // ignore: deprecated_member_use
+                  cacheExtent: _results ? box.maxHeight : null,
+                  keyboardDismissBehavior: _results
+                      ? ScrollViewKeyboardDismissBehavior.onDrag
+                      : null,
                   slivers: [
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(6, _padTop + _lead, 6, _padBottom + _tail),
@@ -764,8 +999,29 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
     final key = ValueKey<String>(item.id);
     final button = bar ? minTarget : (coarse ? 40.0 : null);
     switch (item.kind) {
+      case _Kind.entry:
+        final e = item.entry!;
+        final gone = _left.contains(e.id);
+        final path = e.path;
+        return _Clipped(
+          key: key,
+          height: item.full,
+          opacity: _factor(item.id),
+          child: IgnorePointer(
+            ignoring: gone,
+            child: ExcludeSemantics(
+              excluding: gone,
+              child: ExcludeFocus(
+                excluding: gone,
+                child: e.builder(context, path != null && _open == path, () {
+                  if (path != null) _toggle(path);
+                }),
+              ),
+            ),
+          ),
+        );
       case _Kind.preview:
-        final path = item.file!.path;
+        final path = item.path!;
         return _Kept(
           key: key,
           child: ClipRect(
@@ -803,7 +1059,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
         );
       case _Kind.folder:
         final folder = item.folder!;
-        final open = widget.view.isOpen(folder.path);
+        final open = widget.view!.isOpen(folder.path);
         return _Clipped(
           key: key,
           height: item.full,
@@ -816,7 +1072,7 @@ class _FilesListState extends State<FilesList> with SingleTickerProviderStateMix
             height: _row,
             onPressed: () => _toggleFolder(folder),
             onSet: (v) {
-              if (v != widget.view.isOpen(folder.path)) _toggleFolder(folder);
+              if (v != widget.view!.isOpen(folder.path)) _toggleFolder(folder);
             },
           ),
         );
@@ -953,6 +1209,10 @@ class MiddleEllipsis extends StatefulWidget {
   final String text;
   final TextStyle style;
   final String? label;
+
+  /// [text] as it shows in [width]: whole, or cut in its middle.
+  static String cut(String text, double width, TextStyle style, TextScaler scaler) =>
+      _MiddleEllipsisState._fit(text, width, style, scaler);
 
   @override
   State<MiddleEllipsis> createState() => _MiddleEllipsisState();

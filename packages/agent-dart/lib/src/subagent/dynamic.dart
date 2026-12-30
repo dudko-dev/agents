@@ -24,6 +24,7 @@ import '../loop_types.dart';
 import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/ask_user.dart';
+import '../tools/run_caller.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
@@ -43,6 +44,7 @@ class SpawnRoot {
 class SpawnSeed {
   SpawnSeed({
     required this.approval,
+    required this.caller,
     required this.subagent,
     required this.root,
     required this.countParent,
@@ -55,8 +57,11 @@ class SpawnSeed {
     this.sandboxNotes,
   });
 
-  /// The caller's approval state itself: one gate for the whole tree.
+  /// The calling run's approval state itself: one gate, in one mode, for its whole tree.
   final ApprovalState approval;
+
+  /// What the helper's run takes from the calling one (its session, its clocks).
+  final RunCaller caller;
 
   /// The helper's id (its `subagent.start` event) and depth: every consent request it makes
   /// says so.
@@ -116,7 +121,15 @@ class SpawnRun {
     required this.countCall,
     required this.stepWrites,
     this.thinking,
+    required this.approval,
+    required this.caller,
   });
+
+  /// The run's consent state (its own mode): its helpers are gated by it.
+  final ApprovalState approval;
+
+  /// What its helpers' runs take from it.
+  final RunCaller caller;
 
   /// The helper's id; null for the run the host started.
   final String? id;
@@ -152,6 +165,8 @@ SpawnRun createSpawnRun(
   required void Function() countCall,
   required StepWrites? Function() stepWrites,
   Object? thinking,
+  required ApprovalState approval,
+  required RunCaller caller,
 }) => SpawnRun(
   id: seed?.subagent.id,
   depth: seed?.subagent.depth ?? 0,
@@ -162,6 +177,8 @@ SpawnRun createSpawnRun(
   countCall: countCall,
   stepWrites: stepWrites,
   thinking: thinking,
+  approval: approval,
+  caller: caller,
 );
 
 /// The slice of an agent a helper runs through.
@@ -197,7 +214,6 @@ class DynamicSubagentDeps {
     required this.tools,
     required this.implicit,
     required this.models,
-    required this.approval,
     required this.mayNest,
     required this.createAgent,
     this.skills,
@@ -220,7 +236,6 @@ class DynamicSubagentDeps {
   /// Names a helper has by rule, whatever is asked (the built-in meta-tools).
   final List<String> Function() implicit;
   final HelperModels models;
-  final ApprovalState Function() approval;
 
   /// Whether a helper of this agent may start helpers of its own, the depth aside.
   final bool Function() mayNest;
@@ -368,7 +383,8 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
         seedHelperConfig(
           config,
           SpawnSeed(
-            approval: deps.approval(),
+            approval: scope.approval,
+            caller: scope.caller,
             subagent: (id: id, depth: depth),
             root: scope.root,
             countParent: () {

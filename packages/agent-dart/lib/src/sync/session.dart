@@ -369,18 +369,6 @@ class _TabHold implements SessionHold {
   }();
 }
 
-// The locks a run's caller holds, handed to a subagent's run (never an option: not API). A run
-// never waits for a lock its own caller holds - that caller waits for it.
-final Object _inheritedLocks = Object();
-
-/// Internal: run [body] under the session locks [names] (a subagent of a run holding them).
-Future<T> withSessionLocks<T>(List<String> names, Future<T> Function() body) =>
-    names.isEmpty ? body() : runZoned(body, zoneValues: {_inheritedLocks: List.of(names)});
-
-/// Internal: the session locks a run was handed by its caller.
-List<String> sessionLocksOf() =>
-    (Zone.current[_inheritedLocks] as List<String>?) ?? const <String>[];
-
 // ── the running instance's side ─────────────────────────────────────────────────────────────────
 
 const _deltas = {

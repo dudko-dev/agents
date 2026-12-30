@@ -453,6 +453,8 @@ export const App = () => {
     showToolCalls: settings.showToolCalls,
     showUsage: settings.showUsage,
     showTotalUsage: settings.showUsage,
+    showChatSearch: settings.chatSearch,
+    showFileSearch: settings.fileSearch,
     // The site is dark only, and so is the demo.
     theme: 'dark',
     // The "Chat skin" setting: the default look, or liquid glass - switched in place.
@@ -596,6 +598,7 @@ export const App = () => {
               model={model}
               savedKeys={savedKeys}
               mediaProvider={media.provider}
+              mediaSpeech={media.speech}
               decisionOn={Boolean(decision.model)}
               tiersOn={{
                 light: Boolean(tiers.executorTiers?.light),

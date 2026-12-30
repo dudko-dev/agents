@@ -125,24 +125,37 @@ test('blanks alone are no sentence', () => {
   assert.deepEqual(all('\n\nHi.'), ['\n\nHi.'])
 })
 
-test('a code block that never ends is not looked at again with every chunk', () => {
-  const long = 'const x = "a. B"; '.repeat(40_000)
-  for (const block of [long, long.replaceAll('; ', ';\n')]) {
-    const text = '```js\n' + block
-    const from = performance.now()
-    assert.deepEqual(all(text, 3), [text])
-    assert.ok(performance.now() - from < 1500, `${performance.now() - from} ms`)
-  }
-})
-
-test('time grows with the length of the text, however it is built', () => {
+// The growth, not the milliseconds: four times the text takes about four times as long, sixteen
+// when every chunk looks at all of it again. Noise only makes a measurement longer, so the best of
+// a few rounds counts; under 200 ms passes outright.
+const linear = (textOf: (length: number) => string, what: string) => {
   const time = (text: string) => {
     const from = performance.now()
     assert.equal(all(text, 3).join('').trimEnd(), text.trimEnd())
     return performance.now() - from
   }
-  for (const unit of ['. ', '\n', 'a.b.', '"', '` ', 'Да. ', '...', '```\n', ' ']) {
-    const n = Math.floor(200_000 / unit.length)
-    assert.ok(time(unit.repeat(n)) < 5000, JSON.stringify(unit))
+  let ratio = Infinity
+  for (let round = 0; round < 4 && ratio >= 10; round++) {
+    const quarter = time(textOf(100_000))
+    const whole = time(textOf(400_000))
+    ratio = whole < 200 ? 0 : Math.min(ratio, whole / quarter)
   }
+  assert.ok(ratio < 10, `${what}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
+}
+
+test('time: a code block that never ends is not looked at again with every chunk', () => {
+  for (const unit of ['const x = "a. B"; ', 'const x = "a. B";\n'])
+    linear((n) => '```js\n' + unit.repeat(n / unit.length), JSON.stringify(unit))
+})
+
+test('time: it grows with the length of the text, however it is built', () => {
+  for (const unit of ['. ', '\n', 'a.b.', '"', '` ', 'Да. ', '...', '```\n', ' ', ' \n', '\t'])
+    linear((n) => unit.repeat(n / unit.length), JSON.stringify(unit))
+})
+
+test('blanks before, between and after pieces are kept, however the text arrives', () => {
+  const text = '\n\n  \nOne.   \n\n\n Two!\n\n\n```\n\n a\n\n```\n\n\n  Three'
+  const whole = all(text, text.length)
+  for (const size of [1, 2, 3, 7]) assert.deepEqual(all(text, size), whole, `by ${size}`)
+  assert.equal(whole.join(''), text)
 })

@@ -47,6 +47,8 @@ import '../sync/tab.dart';
 import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/consent_mark.dart';
+import '../tools/run_approval.dart';
+import '../tools/run_caller.dart';
 import '../tools/ask_user.dart';
 import '../tools/mode.dart';
 import '../tools/egress.dart';
@@ -102,7 +104,18 @@ class RunOptions {
     this.files,
     this.thinking,
     this.context,
+    this.toolApprovalMode,
   });
+
+  /// This run's consent mode, its own: in place of the agent's, and without changing the agent's.
+  /// A STRICTER [Agent.setToolApprovalMode] chosen while the run waits or goes applies to it too;
+  /// a looser one only when it names this run, or is made without `forRun` while this is the one
+  /// run there is. Without it, the run begins with the agent's mode ([Agent.toolApprovalMode]) as
+  /// it was when the run was asked for, under the same rule; a host that answers several chats
+  /// passes its chat's mode on every run. Its helpers are gated as it is; a subagent the host
+  /// defined keeps its own config (the host tools given to it go through this run's gate). Applies
+  /// on resume too (it is not part of the checkpoint).
+  final ToolApprovalMode? toolApprovalMode;
 
   /// What the user is looking at (`RunOptions.context`): a flat map of strings, numbers and
   /// bools (`{'route': '/orders/42', 'title': 'Order 42'}`). Cleaned and capped
@@ -380,19 +393,30 @@ class Agent implements HelperAgent {
   /// it is the app's (`app`), the grant kept under the app's own key ([appGrantKey]: the server's
   /// identity on its connection, the tool, the app's resource), apart from the model's. [onEvent]
   /// receives `tool.approval-requested` (with `app`) and `tool.approval-resolved`. Resolves when
-  /// the call may go; throws [ToolDeniedError]. Make the call afterwards with
+  /// the call may go; throws [ToolDeniedError].
+  ///
+  /// The mode it is judged by: that of the run [runId] names while it goes or waits (the run of
+  /// the chat the app is shown in), else [mode] (that chat's), else the agent's own - what was
+  /// last chosen without `forRun`, tightened by whatever stricter was chosen since and never
+  /// loosened by a choice made for one chat. Make the call afterwards with
   /// `ConnectedMcp.apps.callAppTool`.
   Future<void> approveAppToolCall(
     AppToolCallRequest call, {
     void Function(AgentEvent event)? onEvent,
     AbortSignal? signal,
     Set<String>? remembered,
+    String? runId,
+    ToolApprovalMode? mode,
   }) async {
     final grants = remembered ?? _appRemembered;
     final key = appGrantKey(call);
     final state = ApprovalState(
       ToolApprovalConfig(
-        mode: approval.mode,
+        // The mode of the run the app is shown beside, else the one named, else the agent's own.
+        mode:
+            (runId == null ? null : _runApprovals.modeOf(runId, call.readOnly)) ??
+            mode ??
+            _runApprovals.ownMode(call.readOnly),
         rules: approval.config.rules,
         onRequest: approval.config.onRequest,
         timeoutMs: approval.config.timeoutMs,
@@ -646,9 +670,41 @@ class Agent implements HelperAgent {
     _sessionUsage.clear();
   }
 
-  /// Switch the consent policy (the "autopilot" toggle). Applies to the next tool call.
-  void setToolApprovalMode(ToolApprovalMode mode) => approval.mode = mode;
+  /// Each run judges its calls in a mode of its own (a helper: in its caller's, [approval]).
+  late final RunApprovals _runApprovals = RunApprovals(approval);
+
+  /// Switch the consent policy (the "autopilot" toggle). It applies to the next tool call of the
+  /// runs that are going:
+  ///
+  /// - the run `forRun.runId` names (none, when it names no run that is going or waiting) takes
+  ///   it as it is; without `forRun`, the one run there is, when there is just one;
+  /// - every other run takes only what is STRICTER (more is asked or refused) than both the
+  ///   agent's mode was and the named run's was. A looser or repeated mode changes nothing for
+  ///   them: with several runs, choosing autopilot in one chat never runs another's next call
+  ///   unseen.
+  ///
+  /// The agent's own mode is what a run with no `toolApprovalMode` of its own begins with, a
+  /// resumed one too, and what [approveAppToolCall] asks by when told neither a run nor a mode.
+  /// Only a choice made without `forRun` sets it. One made with it - a `runId`, or
+  /// `(runId: null)` from a chat with no run - only ever tightens it: a looser one reaches no
+  /// further than the run it names. A stricter one stays in it when that chat goes back to a
+  /// looser one the same way: a choice without `forRun`, or a mode per run, undoes it.
+  ///
+  /// A host that answers several chats at once passes `forRun: (runId: ...)` of the chat the mode
+  /// was chosen in, also when that is null (the chat has no run), and passes each chat's mode on
+  /// its runs (`RunOptions.toolApprovalMode`) and its app's calls. `forRun: null` is the same as
+  /// leaving it out.
+  void setToolApprovalMode(ToolApprovalMode mode, {({String? runId})? forRun}) =>
+      _runApprovals.choose(mode, forRun);
+
+  /// The agent's own mode, as it judges a write.
   ToolApprovalMode get toolApprovalMode => approval.mode;
+
+  /// The mode a write of that run is judged by now ([readOnly]: a read - they can differ once
+  /// both `askAll` and `readOnly` were chosen). Null: no run of the agent's, going or waiting,
+  /// has this id.
+  ToolApprovalMode? toolApprovalModeOf(String runId, {bool readOnly = false}) =>
+      _runApprovals.modeOf(runId, readOnly);
 
   /// What the executor model takes (`capabilities`): `inputs`, then `vision`, then what is known
   /// about the model; the prompted (text-only) path takes no PDF or file, and a picture only when
@@ -689,7 +745,7 @@ class Agent implements HelperAgent {
     final id = sessionId ?? _cfg.sessionId;
     final hold = await _lockSession(
       RunOptions(sessionId: id, signal: signal),
-      !wait || _lockMode == 'fail' ? 'fail' : 'wait',
+      mode: !wait || _lockMode == 'fail' ? 'fail' : 'wait',
     );
     try {
       return await _compactSession(id, signal, force);
@@ -853,12 +909,20 @@ class Agent implements HelperAgent {
 
   /// Run one goal to its answer.
   Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
+    // Taken first: what another run's handler starts while this one waits is not its child.
+    final caller = seed?.caller ?? takeCaller();
     final port = opts.control;
     final track = _RunTrack();
+    // Its consent mode, from now: a mode chosen while it waits for its session counts. A helper
+    // has its caller's.
+    final consent = seed == null
+        ? _runApprovals.open(opts.toolApprovalMode, opts.runId ?? opts.resumeFromRunId, opts.signal)
+        : null;
     SessionHold? hold;
     try {
-      hold = await _lockSession(opts);
+      hold = await _lockSession(opts, held: caller?.sessionLocks);
     } catch (err) {
+      consent?.end();
       if (opts.signal?.aborted != true) rethrow;
       // Stopped while it waited: the run never started.
       _announce(opts.onEvent, StoppedEvent());
@@ -882,7 +946,7 @@ class Agent implements HelperAgent {
     try {
       RunResult result;
       try {
-        result = await _runCore(goal, opts, port, track);
+        result = await _runCore(goal, opts, port, track, consent, caller);
       } catch (err) {
         // Unreachable by design (the core reports its own failures), but a run with a checkpoint
         // must still be closed out, not left looking as if it is executing.
@@ -896,6 +960,7 @@ class Agent implements HelperAgent {
       stopped = result.stopped;
       return result;
     } finally {
+      consent?.end();
       // Its last write is done: the other instances hear it is over, and the session is free -
       // before run() completes, so the next run of the session finds it free.
       await track.end?.call(stopped);
@@ -934,7 +999,7 @@ class Agent implements HelperAgent {
   /// that what the lookups see is what the run before it left. Null when nothing is locked (no
   /// shared memory, `'off'`, no lock manager, or the caller already holds it - a subagent).
   /// Throws [SessionBusyError] (`'fail'`) and an [AbortError] (stopped while it waited).
-  Future<SessionHold?> _lockSession(RunOptions given, [String? mode]) async {
+  Future<SessionHold?> _lockSession(RunOptions given, {String? mode, List<String>? held}) async {
     final scope = _sharedScope;
     if (scope == null || _lockMode == 'off') return null;
     // A malformed id is refused before any wait, as without the lock.
@@ -943,7 +1008,7 @@ class Agent implements HelperAgent {
         ? (await resolveResume(config.persistence, given.resumeFromRunId))!.sessionId
         : (given.sessionId ?? _cfg.sessionId);
     final name = sessionLockName(scope.dbName, sessionId);
-    if (sessionLocksOf().contains(name)) return null;
+    if (held?.contains(name) ?? false) return null;
     final locks = scope.tab.locks;
     if (locks == null) return _noLocks('this platform has no lock manager');
     final taken = await acquireSessionLock(
@@ -984,6 +1049,8 @@ class Agent implements HelperAgent {
     RunOptions opts,
     RunControl? port,
     _RunTrack track,
+    RunApproval? consent,
+    RunCaller? caller,
   ) async {
     final cfg = _cfg;
     final persistence = config.persistence;
@@ -1016,8 +1083,18 @@ class Agent implements HelperAgent {
     }
     final relay = track.relay;
     if (relay != null) opts = _withSignal(opts, relay.signal);
+    // From here the run is one of those going: what a mode chosen now does to it is its own.
+    consent?.start(runId, opts.signal);
+    final runApproval = consent?.state ?? approval;
+    // A run another one started (a helper, a subagent's) tells its tools the session of the run
+    // the HOST started, not its own.
+    final toolSessionId = caller?.sessionId ?? sessionId;
+    final runKey = caller?.runKey ?? Object();
+    // One count of the questions MCP servers ask the user per run the HOST started: a helper's
+    // and a subagent's calls count on it too.
+    final elicitations = this.seed?.elicitations ?? caller?.elicitations ?? AskedCount(0);
     // What the run's subagents run under: its callers' locks and its own.
-    final sessionLocks = <String>[...sessionLocksOf(), ?hold?.name];
+    final sessionLocks = <String>[...?caller?.sessionLocks, ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
     // one attempt from 1 - (attempt, seq) is their total order across crashes.
     final attempt = resumed != null ? resumeAttemptOf(resumed) : 1;
@@ -1142,6 +1219,17 @@ class Agent implements HelperAgent {
     var escalationCount = resumed?.escalations ?? 0;
     StepWrites? stepWrites;
     final clock = WaitClock();
+    // A call waiting behind ANOTHER run's (`ToolRunContext.holdForTurn`) stops this run's clock
+    // and the clock of every run above it: those are waiting for this call.
+    void Function() holdForTurn() {
+      final own = clock.pause();
+      final above = caller?.holdForTurn?.call();
+      return () {
+        own();
+        above?.call();
+      };
+    }
+
     final counter = CallCounter(cfg.maxToolCalls, resumed?.toolCalls ?? 0);
     final seed = this.seed;
     // The MCP skills this run acts on, and those of the run that started it (a helper works for
@@ -1175,6 +1263,13 @@ class Agent implements HelperAgent {
             countCall: countCall,
             stepWrites: () => stepWrites,
             thinking: opts.thinking,
+            approval: runApproval,
+            caller: RunCaller(
+              sessionId: toolSessionId,
+              holdForTurn: holdForTurn,
+              runKey: runKey,
+              elicitations: elicitations,
+            ),
           )
         : null;
     // The run's way to the person: a helper's is its caller's (one count for the whole tree), a
@@ -1291,7 +1386,7 @@ class Agent implements HelperAgent {
         pictures: pictureDesk,
         mcpSkills: mcpSkillsActing,
         fetched: fetched,
-        approval: approval,
+        approval: runApproval,
         builtins: builtinNames,
         emit: emit,
         step: () => currentStep,
@@ -1301,14 +1396,17 @@ class Agent implements HelperAgent {
         countCall: countCall,
         maxToolOutputChars: cfg.compaction.maxToolOutputChars,
         runId: runId,
+        sessionId: toolSessionId,
         stepWrites: () => stepWrites,
         clock: clock,
+        holdForTurn: holdForTurn,
+        runKey: runKey,
         askUser: askChannel,
         control: port ?? seed?.control,
         spawn: spawnRun,
         subagent: seed?.subagent,
-        // One count of the questions asked of the user per run the HOST started.
-        elicitations: seed?.elicitations ?? AskedCount(0),
+        delegated: caller?.delegated,
+        elicitations: elicitations,
       ),
     );
 
@@ -1844,7 +1942,7 @@ class Agent implements HelperAgent {
           settings: orchestratorSettings,
           untrustedSince: untrustedSince,
           approve: (input) => gateToolCall(
-            approval,
+            runApproval,
             toolName: 'orchestrator.edit',
             input: input,
             readOnly: false,
@@ -1885,7 +1983,7 @@ class Agent implements HelperAgent {
           scope: spawnRun!,
           control: port ?? seed?.control,
           runId: runId,
-          elicitations: seed?.elicitations ?? AskedCount(0),
+          elicitations: elicitations,
           mcpSkills: mcpSkillsActing,
           askUser: askChannel,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
@@ -2484,6 +2582,7 @@ RunOptions _withSignal(RunOptions o, AbortSignal signal) => RunOptions(
   images: o.images,
   files: o.files,
   thinking: o.thinking,
+  toolApprovalMode: o.toolApprovalMode,
   context: o.context,
 );
 
@@ -2677,7 +2776,6 @@ Future<Agent> createAgent(AgentConfig config) async {
                 ? null
                 : {for (final e in tiers.byTier.entries) e.key: e.value.model},
           ),
-          approval: () => approval,
           // Only if this agent's own spawn_subagent is the built-in one: a helper cannot have
           // what it lacks.
           mayNest: () => spawnBuiltIn,
@@ -2826,7 +2924,6 @@ Future<Agent> createAgent(AgentConfig config) async {
         synthesizer: synthesizerModel,
         tiers: tiers == null ? null : {for (final e in tiers.byTier.entries) e.key: e.value.model},
       ),
-      approval: () => approval,
       skills: () => skills,
       createAgent: createAgent,
       mcpSkillSources: () => mcpSkillSources,

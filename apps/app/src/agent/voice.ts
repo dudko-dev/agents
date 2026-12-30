@@ -1,3 +1,4 @@
+import type { MediaTranscriptionModel } from '@dudko.dev/agent-web'
 import { generateSpeech, transcribe } from 'ai'
 import type {
   SpeakText,
@@ -16,8 +17,15 @@ import {
 import { SAY_MAX_CHARS } from '../device-models/protocol.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
+import type { VoiceKind } from '../models/voice.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { isServerProvider, type Credential, type ProviderId } from '../providers/types.ts'
+import {
+  isOwnEndpoint,
+  isServerProvider,
+  type Credential,
+  type ProviderId,
+} from '../providers/types.ts'
+import { isVoiceModelRefused } from '../providers/unavailable.ts'
 import { providerMarker, toUserError } from '../providers/user-error.ts'
 
 /**
@@ -26,7 +34,8 @@ import { providerMarker, toUserError } from '../providers/user-error.ts'
  * an error or a URL), to THAT provider's host (the model is built with `providerFetch`: no
  * redirect). A failure is said in the catalog's words (`toUserError` of the call's marker) -
  * never the provider's text, which can quote the key. Nothing is retried: a retry is a second
- * charge.
+ * charge. One thing moves on: a MODEL the provider refuses (nothing is billed for it) hands the
+ * call to the next one of its list (`nextModel`).
  */
 
 /** The speech-to-text model in use: whose it is and which. */
@@ -43,10 +52,84 @@ export interface SpeechChoice extends TranscriptionChoice {
   voice: string
 }
 
+/** What a voice call asks of the providers' lists (`models/store.ts`'s `voiceModelsOf`). */
+export interface VoiceModels {
+  /** The provider's models of the kind that are not gone, the app's best first. */
+  others: (kind: VoiceKind, provider: ProviderId) => readonly string[]
+  /** The provider refused these: they are not picked again. */
+  refused: (provider: ProviderId, ids: readonly string[]) => void
+}
+
 export interface VoiceDeps {
   /** Decrypt the provider's credential for this call (`state/vault.ts`'s `getCredential`). */
   credential: (provider: ProviderId) => Promise<Credential | undefined>
   t: Translate
+  /** Without it a refused model is said as any failure. */
+  models?: VoiceModels
+}
+
+/**
+ * A call with the chosen model and, when the provider refuses that model (`isVoiceModelRefused`:
+ * retired, or not this key's), with the next of its list. The model that answered is kept for the
+ * calls after (a reading's later pieces); what was refused is told when the call is over. One of
+ * the person's own servers, or their gateway, is asked for the chosen model only, and what it
+ * says of a refusal is shown.
+ */
+const nextModel = (
+  kind: VoiceKind,
+  choice: Pick<TranscriptionChoice, 'provider' | 'modelId'>,
+  models: VoiceModels | undefined,
+) => {
+  let current = choice.modelId
+  const refused = new Set<string>()
+  return async <T>(call: (modelId: string) => Promise<T>): Promise<T> => {
+    const found: string[] = []
+    try {
+      for (;;) {
+        const asked = current
+        try {
+          return await call(asked)
+        } catch (err) {
+          const own = isOwnEndpoint(choice.provider)
+          if (own || !isVoiceModelRefused(choice.provider, err)) throw err
+          if (!refused.has(asked)) {
+            refused.add(asked)
+            found.push(asked)
+          }
+          const other = models?.others(kind, choice.provider).find((id) => !refused.has(id))
+          if (other === undefined) throw err
+          current = other
+        }
+      }
+    } finally {
+      if (found.length) models?.refused(choice.provider, found)
+    }
+  }
+}
+
+/**
+ * The core's speech-to-text model (voice messages, `transcribe_audio`) that moves to the next
+ * listed model the same way.
+ */
+export const servedTranscriptionModel = <M extends MediaTranscriptionModel>(
+  first: M,
+  choice: Pick<TranscriptionChoice, 'provider' | 'modelId'>,
+  build: (modelId: string) => Promise<M>,
+  models?: VoiceModels,
+): M => {
+  const served = nextModel('transcription', choice, models)
+  const doGenerate = (options: unknown) =>
+    served(async (id) => {
+      const model = id === choice.modelId ? first : await build(id)
+      return (model.doGenerate as (this: M, o: unknown) => PromiseLike<unknown>).call(
+        model,
+        options,
+      )
+    })
+  return new Proxy(first, {
+    get: (target, property) =>
+      property === 'doGenerate' ? doGenerate : Reflect.get(target, property, target),
+  })
 }
 
 /** A failed voice call in words: "Speech to text did not work: the key was refused (401)." */
@@ -70,6 +153,14 @@ export class VoiceServerUnreached extends Error {
 }
 
 /**
+ * Reading aloud failed because the provider refused the speech model and no other of its list
+ * took the text: the device's voice reads (`withReadFallback`).
+ */
+export class VoiceModelRefused extends Error {
+  override readonly name = 'VoiceModelRefused'
+}
+
+/**
  * Whether a failed speech call is one of the person's servers not answering
  * (`[provider local:<id> no-answer]`).
  */
@@ -80,67 +171,70 @@ const noKey = (t: Translate, what: MessageKey) =>
   new Error(t(what, { reason: t('err.unauthorized', { status: 401 }) }))
 
 /** Dictation: a recording to text, by the person's transcription model (the composer's mic). */
-export const transcribeWith =
-  (choice: TranscriptionChoice, deps: VoiceDeps): TranscribeAudio =>
-  async (audio, { signal }) => {
+export const transcribeWith = (choice: TranscriptionChoice, deps: VoiceDeps): TranscribeAudio => {
+  const served = nextModel('transcription', choice, deps.models)
+  return async (audio, { signal }) => {
     const def = PROVIDERS[choice.provider].transcription
-    let credential: Credential | undefined = await deps.credential(choice.provider)
+    const credential = await deps.credential(choice.provider)
     if (!credential || !def) throw noKey(deps.t, 'voice.failed')
     try {
-      const model = await def.build(choice.modelId, credential)
-      credential = undefined
-      const { text } = await transcribe({
-        model,
-        audio: new Uint8Array(await audio.blob.arrayBuffer()),
-        abortSignal: signal,
-        maxRetries: 0,
-      })
+      const data = new Uint8Array(await audio.blob.arrayBuffer())
+      const { text } = await served(async (modelId) =>
+        transcribe({
+          model: await def.build(modelId, credential),
+          audio: data,
+          abortSignal: signal,
+          maxRetries: 0,
+        }),
+      )
       return text
     } catch (err) {
       if (signal.aborted) throw err
       throw new Error(voiceErrorText(deps.t, 'voice.failed', choice.provider, err))
     }
   }
+}
 
 /** Read aloud with the provider's voice: a piece of text to audio (played from a `blob:` URL). */
-export const synthesizeWith =
-  (choice: SpeechChoice, deps: VoiceDeps): SynthesizeSpeech =>
-  async (text, { signal }) => {
+export const synthesizeWith = (choice: SpeechChoice, deps: VoiceDeps): SynthesizeSpeech => {
+  const served = nextModel('speech', choice, deps.models)
+  return async (text, { signal }) => {
     const def = PROVIDERS[choice.provider].speech
-    let credential: Credential | undefined = await deps.credential(choice.provider)
+    const credential = await deps.credential(choice.provider)
     if (!credential || !def) throw noKey(deps.t, 'voice.readFailed')
     try {
-      const model = await def.build(choice.modelId, credential)
-      credential = undefined
-      const { audio } = await generateSpeech({
-        model,
-        text,
-        voice: choice.voice,
-        ...(def.format ? { outputFormat: def.format } : {}),
-        ...(def.instructions?.(choice.modelId)
-          ? { instructions: def.instructions(choice.modelId) }
-          : {}),
-        abortSignal: signal,
-        maxRetries: 0,
-      })
+      const { audio } = await served(async (modelId) =>
+        generateSpeech({
+          model: await def.build(modelId, credential),
+          text,
+          voice: choice.voice,
+          ...(def.format ? { outputFormat: def.format } : {}),
+          ...(def.instructions?.(modelId) ? { instructions: def.instructions(modelId) } : {}),
+          abortSignal: signal,
+          maxRetries: 0,
+        }),
+      )
       return new Blob([audio.uint8Array as Uint8Array<ArrayBuffer>], { type: audio.mediaType })
     } catch (err) {
       if (signal.aborted) throw err
       const words = voiceErrorText(deps.t, 'voice.readFailed', choice.provider, err)
-      throw isServerUnreached(choice.provider, err)
-        ? new VoiceServerUnreached(words)
-        : new Error(words)
+      if (isServerUnreached(choice.provider, err)) throw new VoiceServerUnreached(words)
+      if (!isOwnEndpoint(choice.provider) && isVoiceModelRefused(choice.provider, err))
+        throw new VoiceModelRefused(words)
+      throw new Error(words)
     }
   }
+}
 
 /**
- * Read aloud by the person's own server, and - when that server does not answer at all before
- * anything was heard - by the device's voice instead, said once (`onFallback`): the Listen button
- * still reads. Any other failure (the server answered with an error, the voice is not there) is
- * said as it is, never hidden by another voice. A stop is a stop for both.
+ * Read aloud by a voice, and by the device's voice instead when, before anything was heard, the
+ * person's own server does not answer at all, or the provider has no speech model that takes the
+ * text - said once (`onFallback`): the Listen button still reads. Any other failure (an error
+ * answered, the voice is not there) is said as it is, never hidden by another voice. A stop is a
+ * stop for both.
  */
 export const withReadFallback =
-  (primary: SpeakText, fallback: SpeakText, onFallback: () => void): SpeakText =>
+  (primary: SpeakText, fallback: SpeakText, onFallback: (why: unknown) => void): SpeakText =>
   (text, options) => {
     let heard = false
     let stopped = false
@@ -159,8 +253,9 @@ export const withReadFallback =
       },
     })
     current.done.then(settle, (err: unknown) => {
-      if (stopped || heard || !(err instanceof VoiceServerUnreached)) return fail(err)
-      onFallback()
+      const other = err instanceof VoiceServerUnreached || err instanceof VoiceModelRefused
+      if (stopped || heard || !other) return fail(err)
+      onFallback(err)
       current = fallback(text, options)
       current.done.then(settle, fail)
     })
@@ -174,6 +269,36 @@ export const withReadFallback =
       done,
     }
   }
+
+/**
+ * What a reading finds is applied once nothing is being read: a change of the voice in use makes
+ * a new engine, which stops a reading under way.
+ */
+export const readingQueue = () => {
+  let going = 0
+  const waiting: (() => void)[] = []
+  const apply = () => {
+    if (going === 0) for (const one of waiting.splice(0)) one()
+  }
+  const over = () => {
+    going--
+    apply()
+  }
+  return {
+    later: (one: () => void) => {
+      waiting.push(one)
+      apply()
+    },
+    track:
+      (speak: SpeakText): SpeakText =>
+      (text, options) => {
+        const playback = speak(text, options)
+        going++
+        playback.done.then(over, over)
+        return playback
+      },
+  }
+}
 
 /**
  * Read aloud in the person's own voice ON THIS DEVICE (`device-models/`, Chatterbox): a piece of
