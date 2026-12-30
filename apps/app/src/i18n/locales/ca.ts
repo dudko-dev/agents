@@ -639,6 +639,8 @@ const ca: Catalog = {
   'set.hosts': 'Adreça del lloc',
   'set.hostsNote':
     '{wildcard} inclou els subdominis. Des d’un navegador només es poden llegir els llocs que ho permeten.',
+  'set.hostsNoteAccess':
+    '{wildcard} inclou els subdominis. Només es poden llegir els llocs que ho permeten o on heu permès l’extensió.',
   'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
   'set.onlyAllowed': 'Només els permesos',
   'set.anySite': 'Qualsevol',

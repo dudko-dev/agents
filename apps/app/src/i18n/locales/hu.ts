@@ -635,6 +635,8 @@ const hu: Catalog = {
   'set.hosts': 'Webhely címe',
   'set.hostsNote':
     'A {wildcard} az altartományokat is lefedi. Böngészőből csak az ezt engedő webhelyek olvashatók.',
+  'set.hostsNoteAccess':
+    'A {wildcard} az altartományokat is lefedi. Csak azok a webhelyek olvashatók, amelyek ezt engedik, vagy ahol engedélyezte a bővítményt.',
   'set.hostsSecret': 'Ez jelszónak vagy kulcsnak tűnik.',
   'set.onlyAllowed': 'Csak az engedélyezettek',
   'set.anySite': 'Bármelyik',

@@ -637,6 +637,8 @@ const nl: Catalog = {
   'set.hosts': 'Adres van de site',
   'set.hostsNote':
     '{wildcard} omvat subdomeinen. In een browser kunnen alleen sites worden gelezen die dat toestaan.',
+  'set.hostsNoteAccess':
+    '{wildcard} omvat subdomeinen. Alleen sites die dat toestaan of waarop je de extensie hebt toegestaan, kunnen worden gelezen.',
   'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
   'set.onlyAllowed': 'Alleen toegestane',
   'set.anySite': 'Alle',

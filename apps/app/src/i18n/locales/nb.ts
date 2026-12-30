@@ -626,6 +626,8 @@ const nb: Catalog = {
   'set.hosts': 'Nettstedets adresse',
   'set.hostsNote':
     '{wildcard} dekker underdomener. I en nettleser kan bare nettsteder som tillater det, leses.',
+  'set.hostsNoteAccess':
+    '{wildcard} dekker underdomener. Bare nettsteder som tillater det, eller der du har tillatt utvidelsen, kan leses.',
   'set.hostsSecret': 'Dette ser ut som et passord eller en nøkkel.',
   'set.onlyAllowed': 'Bare tillatte',
   'set.anySite': 'Alle',

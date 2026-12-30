@@ -627,6 +627,8 @@ const fi: Catalog = {
   'set.hosts': 'Sivuston osoite',
   'set.hostsNote':
     '{wildcard} kattaa aliverkkotunnukset. Selaimessa voi lukea vain sivustoja, jotka sallivat sen.',
+  'set.hostsNoteAccess':
+    '{wildcard} kattaa aliverkkotunnukset. Lukea voi vain sivustoja, jotka sallivat sen tai joilla olet sallinut laajennuksen.',
   'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
   'set.onlyAllowed': 'Vain sallitut',
   'set.anySite': 'Kaikki',

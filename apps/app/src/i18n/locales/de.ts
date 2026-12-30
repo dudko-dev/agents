@@ -646,6 +646,8 @@ const de: Catalog = {
   'set.hosts': 'Adresse der Website',
   'set.hostsNote':
     '{wildcard} umfasst Subdomains. Aus dem Browser lassen sich nur Websites lesen, die das erlauben.',
+  'set.hostsNoteAccess':
+    '{wildcard} umfasst Subdomains. Lesen lassen sich nur Websites, die das erlauben oder auf denen Sie die Erweiterung erlaubt haben.',
   'set.hostsSecret': 'Das sieht nach einem Passwort oder Schlüssel aus.',
   'set.onlyAllowed': 'Nur erlaubte',
   'set.anySite': 'Alle',

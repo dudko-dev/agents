@@ -643,6 +643,8 @@ const pt: Catalog = {
   'set.hosts': 'Endereço do site',
   'set.hostsNote':
     '{wildcard} inclui os subdomínios. Num navegador, só é possível ler os sites que o permitem.',
+  'set.hostsNoteAccess':
+    '{wildcard} inclui os subdomínios. Só é possível ler os sites que o permitem ou nos quais permitiu a extensão.',
   'set.hostsSecret': 'Isto parece uma palavra-passe ou uma chave.',
   'set.onlyAllowed': 'Só os permitidos',
   'set.anySite': 'Qualquer um',

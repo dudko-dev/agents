@@ -649,6 +649,8 @@ const fr: Catalog = {
   'set.hosts': 'Adresse du site',
   'set.hostsNote':
     '{wildcard} couvre les sous-domaines. Depuis un navigateur, seuls les sites qui l’autorisent peuvent être lus.',
+  'set.hostsNoteAccess':
+    '{wildcard} couvre les sous-domaines. Seuls les sites qui l’autorisent, ou sur lesquels vous avez autorisé l’extension, peuvent être lus.',
   'set.hostsSecret': 'Cela ressemble à un mot de passe ou à une clé.',
   'set.onlyAllowed': 'Seulement les autorisés',
   'set.anySite': 'Tous',

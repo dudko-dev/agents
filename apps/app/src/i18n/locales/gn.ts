@@ -623,6 +623,8 @@ const gn: Catalog = {
   'set.hosts': 'Tenda kundaharape',
   'set.hostsNote':
     '{wildcard} ojaho’i dominio-ra’y. Navegador guive ikatu oñemoñe’ẽ umi tenda ohejáva upéva año.',
+  'set.hostsNoteAccess':
+    '{wildcard} ojaho’i dominio-ra’y. Ikatu oñemoñe’ẽ umi tenda ohejáva upéva térã nde emoneĩhápe extensión año.',
   'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
   'set.onlyAllowed': 'Ñemoneĩmbyre año',
   'set.anySite': 'Oimeraẽva',
