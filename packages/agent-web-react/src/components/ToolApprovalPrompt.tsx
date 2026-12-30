@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { ApprovalChange, ApprovalView, SkillConsentView } from '@dudko.dev/agent-web-ui'
-import { previewValue } from '@dudko.dev/agent-web-ui'
+import { previewValue, readableBody } from '@dudko.dev/agent-web-ui'
 import { ArmedButton } from './ArmedButton.js'
 import { HostAddress, hostValueText } from './HostSettings.js'
-import { ShieldIcon } from './icons.js'
+import { AlertIcon, ShieldIcon } from './icons.js'
 
 export interface ToolApprovalPromptProps {
   /** Pending requests (e.g. `agent.pendingApprovals`). */
@@ -15,7 +15,10 @@ export interface ToolApprovalPromptProps {
    * Offer "Always allow" (remembers the tool for the agent's life - for an MCP App's request, that
    * app's tool for the page's life, `useAgent`'s `appToolGrants`) - and, on a request about an
    * MCP server's skill, "Always for this server" (that server's skills for the agent's life,
-   * nested ones excepted). Default true - except on a request an explicit `'ask'` rule asked
+   * nested ones excepted), and on a request about a site (`approval.site`) "Always" (that host,
+   * never the tool), and on a change to a site with access set up (`approval.siteWrite`) "Always
+   * on <host>" (the changes on that host; never offered for an agent on a server, which keeps
+   * none). Default true - except on a request an explicit `'ask'` rule asked
    * (`approval.rule`): the core asks it every time, and no "always allow" answers a rule, so it
    * is not offered there. `false` offers it nowhere; a function decides per request (it may offer
    * it on a rule's request too - the grant is kept, and the rule still asks). Never offered on a
@@ -27,6 +30,12 @@ export interface ToolApprovalPromptProps {
    * model would read (plain text). Default true.
    */
   showSkillPreview?: boolean
+  /**
+   * On a request about a site (`approval.site`): the line under the buttons that says "Always"
+   * adds the site to the list in settings (`siteAlwaysNote`). Default true. Turn it off unless
+   * your `egress.onAllowHost` keeps the host: the library stores nothing.
+   */
+  showSiteNote?: boolean
   /**
    * Say which helper is asking when the call is a helper's, not the run's own (default true).
    */
@@ -123,6 +132,195 @@ const SkillConsentCard = ({
     </div>
   </div>
 )
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+/**
+ * A box of plain text, whole: one longer than its box scrolls in it (`is-scrollable`), and the box
+ * then takes the keyboard's focus, named.
+ */
+const useScrollBox = <E extends HTMLElement>(text: string, className: string, label: string) => {
+  const ref = useRef<E>(null)
+  const [more, setMore] = useState(false)
+  useIsoLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setMore(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text])
+  return {
+    ref,
+    className: `${className}${more ? ' is-scrollable' : ''}`,
+    ...(more ? { tabIndex: 0, role: 'group', 'aria-label': label } : {}),
+  }
+}
+
+/** The address of a site question, whole: plain text, never a link. */
+const SiteAddress = ({ url, label }: { url: string; label: string }) => (
+  <p {...useScrollBox<HTMLParagraphElement>(url, 'awr-site__url', label)}>
+    <bdi dir="ltr">{url}</bdi>
+  </p>
+)
+
+/** What a write sends, whole: plain text (`readableBody`). */
+const SiteBody = ({ text, label }: { text: string; label: string }) => (
+  <pre {...useScrollBox<HTMLPreElement>(text, 'awr-site__body', label)}>
+    <bdi dir="ltr">{text}</bdi>
+  </pre>
+)
+
+/**
+ * The card for a site the assistant asks to read (`approval.site`, the core's `egress.ask`): the
+ * host and the address are the core's, from the validated URL - nothing on it is the call's
+ * `input`. "Once" is a yes, "Always" a yes with `remember` (this host, never the tool), "No" a no.
+ */
+const SiteConsentCard = ({
+  approval: a,
+  site,
+  helper,
+  L,
+  allowRemember,
+  showNote,
+  onApprove,
+  onDeny,
+}: {
+  approval: ApprovalView
+  site: NonNullable<ApprovalView['site']>
+  helper: ApprovalView['subagent']
+  L: AgentLabels
+  allowRemember: boolean
+  showNote: boolean
+  onApprove: ToolApprovalPromptProps['onApprove']
+  onDeny: ToolApprovalPromptProps['onDeny']
+}) => (
+  <div
+    className={`awr-approval awr-approval--site${helper ? ' awr-approval--helper' : ''}`}
+    data-site={site.host}
+    data-subagent={helper?.id}
+  >
+    <div className="awr-approval__head">
+      <ShieldIcon size={14} className="awr-approval__icon" />
+      <span>{L.siteLead}</span>
+      {helper && <span className="awr-tool__tag">{L.subagentHelper}</span>}
+    </div>
+    <p className="awr-site__host">
+      <bdi dir="ltr">{site.host}</bdi>
+    </p>
+    <SiteAddress url={site.url} label={L.changeAddress} />
+    <div className="awr-approval__actions">
+      <button type="button" className="awr-btn awr-btn--primary" onClick={() => onApprove(a.id)}>
+        {L.siteOnce}
+      </button>
+      {allowRemember && (
+        <button
+          type="button"
+          className="awr-btn"
+          onClick={() => onApprove(a.id, { remember: true })}
+        >
+          {L.siteAlways}
+        </button>
+      )}
+      <button
+        type="button"
+        className="awr-btn awr-btn--danger"
+        onClick={() => onDeny(a.id, L.declinedReason)}
+      >
+        {L.siteNo}
+      </button>
+    </div>
+    {allowRemember && showNote && L.siteAlwaysNote && (
+      <p className="awr-approval__from">{L.siteAlwaysNote}</p>
+    )}
+  </div>
+)
+
+const SITE_WRITE_LEADS = {
+  POST: 'siteWritePost',
+  PUT: 'siteWritePut',
+  PATCH: 'siteWritePatch',
+  DELETE: 'siteWriteDelete',
+} as const
+
+/**
+ * The card for a change to a site with access set up (`approval.siteWrite`, the core's
+ * `egress.siteHeaders`): what is done, the host, the address, what is sent and the NAMES of the
+ * headers added are the core's - nothing on it is the call's `input`. "Allow once" is a yes,
+ * "Always on <host>" a yes with `remember` (the changes on this host), "No" a no.
+ */
+const SiteWriteCard = ({
+  approval: a,
+  write,
+  helper,
+  L,
+  allowRemember,
+  onApprove,
+  onDeny,
+}: {
+  approval: ApprovalView
+  write: NonNullable<ApprovalView['siteWrite']>
+  helper: ApprovalView['subagent']
+  L: AgentLabels
+  allowRemember: boolean
+  onApprove: ToolApprovalPromptProps['onApprove']
+  onDeny: ToolApprovalPromptProps['onDeny']
+}) => {
+  const removes = write.method === 'DELETE'
+  const Icon = removes ? AlertIcon : ShieldIcon
+  const lead = Object.hasOwn(SITE_WRITE_LEADS, write.method)
+    ? SITE_WRITE_LEADS[write.method as keyof typeof SITE_WRITE_LEADS]
+    : 'siteWritePatch'
+  return (
+    <div
+      className={`awr-approval awr-approval--site awr-approval--write${removes ? ' awr-approval--delete' : ''}${helper ? ' awr-approval--helper' : ''}`}
+      data-site={write.host}
+      data-method={write.method}
+      data-subagent={helper?.id}
+    >
+      <div className="awr-approval__head">
+        <Icon size={14} className="awr-approval__icon" />
+        <span>
+          {L[lead]} <code className="awr-tool__name awr-site__method">{write.method}</code>
+        </span>
+        {helper && <span className="awr-tool__tag">{L.subagentHelper}</span>}
+      </div>
+      <p className="awr-site__host">
+        <bdi dir="ltr">{write.host}</bdi>
+      </p>
+      <SiteAddress url={write.url} label={L.changeAddress} />
+      {write.body && (
+        <SiteBody text={readableBody(write.body, write.contentType)} label={L.siteWriteBody} />
+      )}
+      {write.headers.length > 0 && (
+        <p className="awr-approval__from">{L.siteWriteKeys(write.headers.join(', '))}</p>
+      )}
+      <div className="awr-approval__actions">
+        <button type="button" className="awr-btn awr-btn--primary" onClick={() => onApprove(a.id)}>
+          {L.approve}
+        </button>
+        {allowRemember && (
+          <button
+            type="button"
+            className="awr-btn"
+            onClick={() => onApprove(a.id, { remember: true })}
+          >
+            {L.siteWriteAlways(write.host)}
+          </button>
+        )}
+        <button
+          type="button"
+          className="awr-btn awr-btn--danger"
+          onClick={() => onDeny(a.id, L.declinedReason)}
+        >
+          {L.siteNo}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 /**
  * The card for a change of the app itself (`approval.change`, `createHostSettings`): the host's
@@ -221,8 +419,10 @@ const SummaryText = ({ text }: { text: string }) => (
 
 /**
  * Consent cards for tool calls the agent wants to make — "Allow once",
- * "Always allow" and "Deny" - and for an MCP server's skill about to enter the agent's context
- * ("Allow once", "Always for this server", "Deny"). Wire it to {@link useAgent}'s
+ * "Always allow" and "Deny" - for an MCP server's skill about to enter the agent's context
+ * ("Allow once", "Always for this server", "Deny"), for a site the assistant asks to read
+ * ("Once", "Always", "No"), and for a change to a site with access set up ("Allow once", "Always
+ * on <host>", "No"). Wire it to {@link useAgent}'s
  * `pendingApprovals`, `approve` and `deny`; `<AgentChat>` renders it for you.
  */
 export const ToolApprovalPrompt = ({
@@ -231,6 +431,7 @@ export const ToolApprovalPrompt = ({
   onDeny,
   allowRemember = true,
   showSkillPreview = true,
+  showSiteNote = true,
   showHelper = true,
   renderApproval,
   labels,
@@ -243,6 +444,37 @@ export const ToolApprovalPrompt = ({
   return (
     <div className={['awr-approvals', className].filter(Boolean).join(' ')} role="alert">
       {approvals.map((a) => {
+        if (a.siteWrite) {
+          const card = (
+            <SiteWriteCard
+              key={a.id}
+              approval={a}
+              write={a.siteWrite}
+              helper={showHelper ? a.subagent : undefined}
+              L={L}
+              allowRemember={!a.siteWrite.once && mayRemember(a)}
+              onApprove={onApprove}
+              onDeny={onDeny}
+            />
+          )
+          return renderApproval ? <div key={a.id}>{renderApproval(a, card)}</div> : card
+        }
+        if (a.site) {
+          const card = (
+            <SiteConsentCard
+              key={a.id}
+              approval={a}
+              site={a.site}
+              helper={showHelper ? a.subagent : undefined}
+              L={L}
+              allowRemember={mayRemember(a)}
+              showNote={showSiteNote}
+              onApprove={onApprove}
+              onDeny={onDeny}
+            />
+          )
+          return renderApproval ? <div key={a.id}>{renderApproval(a, card)}</div> : card
+        }
         if (a.skill) {
           const card = (
             <SkillConsentCard

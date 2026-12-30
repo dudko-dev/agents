@@ -245,6 +245,14 @@ Map<String, Object?> _changeOf(Object? change) =>
     ? {'change': change}
     : const {};
 
+/// The core's `site` (`egress.ask`): taken whole or not at all.
+Map<String, Object?> _siteOf(Object? site) =>
+    site is Map && site['host'] is String && site['url'] is String
+    ? {
+        'site': {'host': site['host'], 'url': site['url']},
+      }
+    : const {};
+
 Map<String, Object?> _summaryOf(Object? summary) => summary is String && summary.trim().isNotEmpty
     ? {'summary': summary.length > 4000 ? summary.substring(0, 4000) : summary}
     : const {};
@@ -672,6 +680,7 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
                 if (isTruthy(inner['rule'])) 'rule': inner['rule'],
                 ..._summaryOf(inner['summary']),
                 ..._changeOf(inner['change']),
+                ..._siteOf(inner['site']),
                 if (ctx.remote) 'remote': true,
                 'status': 'pending',
               }..removeWhere((_, v) => identical(v, undef)),
@@ -1617,6 +1626,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             if (isTruthy(event['rule'])) 'rule': event['rule'],
             ..._summaryOf(event['summary']),
             ..._changeOf(event['change']),
+            ..._siteOf(event['site']),
             if (ctx.remote) 'remote': true,
             'status': 'pending',
           }..removeWhere((_, v) => identical(v, undef)),

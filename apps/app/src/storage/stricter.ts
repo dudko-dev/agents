@@ -13,6 +13,18 @@ export type Tighten<T> = (stored: T, chosen: T) => T
 const off = <T extends boolean | undefined>(stored: T, chosen: T): T =>
   chosen === false ? chosen : stored
 
+/** A switch whose on is the stricter. */
+const on = <T extends boolean>(stored: T, chosen: T): T => (chosen === true ? chosen : stored)
+
+/** A number of which the lower is the stricter. */
+const lower = <T extends number>(stored: T, chosen: T): T => (chosen < stored ? chosen : stored)
+
+/** A list of what is agreed to: the fewer, the stricter. */
+const fewer = <T>(stored: T[], chosen: T[]): T[] => {
+  const kept = stored.filter((one) => chosen.includes(one))
+  return kept.length === stored.length ? stored : kept
+}
+
 /** One of a list, the loosest first. */
 const inOrder =
   <T>(...loosestFirst: T[]): Tighten<T> =>
@@ -100,6 +112,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   workspace: off,
   egress: off,
   egressAllow: readHosts,
+  // Which of them a chat added: a mark, no permission.
+  egressFromChat: null,
   selfSettings: off,
   selfSettingsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))
@@ -120,6 +134,15 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   dictationEngine: inOrder('browser', 'provider'),
   agentPrefs: budgets,
   modelTuning: outputCaps,
+  // A conversation by voice sends sound out for as long as it goes: off, shorter, fewer agreed
+  // providers, a harder yes and no actions of its own are each the stricter.
+  voiceChat: off,
+  voiceChatSilenceMinutes: lower,
+  voiceChatMaxMinutes: lower,
+  voiceChatStrict: on,
+  voiceChatAutopilot: off,
+  voiceChatAutopilotSeen: off,
+  voiceChatConsent: fewer,
   // More switched off is stricter.
   skillsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))
@@ -159,6 +182,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   semanticOff: null,
   appearance: null,
   thinking: null,
+  voiceChatWay: null,
+  voiceChatName: null,
 }
 
 /** The output caps of the models whose cap differs between the two, as `after` has them. */

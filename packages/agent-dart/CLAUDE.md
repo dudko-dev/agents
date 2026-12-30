@@ -95,7 +95,8 @@ Dart port differs").
   `subagentIsolateWorker` on the VM, a refusal on the web).
 - `lib/src/decision.dart` (the judge: threshold, options, timeout), `decision_logprobs.dart`,
   `decision_provider.dart` (the spec, the three Decisions APIs over HTTP, the guarded post - a
-  security boundary), `agent/triage.dart` (`planning: 'auto'`), `tools/search.dart` (`find_tools`).
+  security boundary), `agent/triage.dart` (`planning: 'auto'`),
+  `agent/decide.dart` (`Agent.decide`: a port of `agent/decide.ts`, `test/decide_test.dart`), `tools/search.dart` (`find_tools`).
 - `lib/src/pipeline/` — `engine` (the definition, `validatePipeline`, the non-backtracking
   `matches` matcher, the wave scheduler `runPipelineGraph`; deterministic, no clock or timers -
   the TypeScript engine's rules), `pipeline` (`createPipeline`, the route call, `checkNode`,
@@ -110,6 +111,10 @@ Dart port differs").
 - `lib/src/agent/tasks.dart` and `task_progress.dart` - ports of the browser core's `agent/tasks.ts`
   and `task-progress.ts`: `createTaskBoard`, runs as background tasks. The shared budget is
   `RunControl.budget`, asked by the runner's `breach`. `test/tasks_test.dart`, the same cases.
+- `lib/src/agent/task_dispatcher.dart` - a port of `agent/task-dispatcher.ts`: `createTaskDispatcher`,
+  the tools of a fast model over a board. A security boundary: a test per guard and a mutation check
+  (`test/task_dispatcher_test.dart`, the same cases). `test/fixtures/task_dispatcher.json` holds the
+  prompt and the declarations; the browser core's test reads it too.
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),

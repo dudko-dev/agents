@@ -17,6 +17,7 @@ export 'src/agent/orchestrator.dart'
         visitAsStep,
         singleTerminal,
         isTierWorker;
+export 'src/agent/decide.dart' show ClosedQuestion;
 export 'src/agent/orchestrator_shared.dart';
 export 'src/agent/runner.dart';
 export 'src/app_sampling.dart';
@@ -43,6 +44,7 @@ export 'src/images.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
 export 'src/learning.dart';
 export 'src/agent/task_progress.dart' hide TaskTracker, taskToolLabels;
+export 'src/agent/task_dispatcher.dart';
 export 'src/agent/tasks.dart';
 export 'src/limits.dart' hide SharedRunBudget;
 export 'src/llm/context_editing.dart';
@@ -157,7 +159,8 @@ export 'src/tiers.dart' hide beginWrite, failedStepNote;
 export 'src/tools/approval.dart';
 export 'src/tools/consent_mark.dart' show ToolChangeValue, ToolChangeView, ToolChangeLine;
 export 'src/tools/ask_user.dart';
-export 'src/tools/egress.dart';
+export 'src/tools/egress.dart' hide siteToAsk, egressFollowsRedirects;
+export 'src/tools/site_consent.dart' show EgressSite;
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';
 export 'src/tools/search.dart';

@@ -60,6 +60,16 @@
         "default": "./dist/markdown.cjs"
       }
     },
+    "./voice": {
+      "import": {
+        "types": "./dist/voice.d.ts",
+        "default": "./dist/voice.js"
+      },
+      "require": {
+        "types": "./dist/voice.d.cts",
+        "default": "./dist/voice.cjs"
+      }
+    },
     "./styles.css": "./dist/styles.css",
     "./pipeline.css": "./dist/pipeline.css",
     "./package.json": "./package.json"

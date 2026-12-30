@@ -118,6 +118,24 @@ export interface ApprovalRequestedDetail {
   skill?: unknown
   /** Set when a helper the model started asks. */
   subagent?: unknown
+  /**
+   * Set when the assistant asks to read a site that is not on the allow list (`egress.ask`): the
+   * host and the address from the validated URL. Name these, not `input`, which is the model's.
+   */
+  site?: { host: string; url: string }
+  /**
+   * Set when the assistant asks to change something on a site the page set up access for
+   * (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of the
+   * headers added. Name these, not `input`, which is the model's.
+   */
+  siteWrite?: {
+    method: string
+    url: string
+    host: string
+    body?: string
+    contentType?: string
+    headers: string[]
+  }
 }
 
 export interface EventDetail {
@@ -232,6 +250,8 @@ const approvalOf = (event: AgentEvent): ApprovalRequestedDetail | undefined => {
   if (event.app) detail.app = event.app
   if (event.skill) detail.skill = event.skill
   if (event.subagent) detail.subagent = event.subagent
+  if (event.site) detail.site = event.site
+  if (event.siteWrite) detail.siteWrite = event.siteWrite
   return detail
 }
 

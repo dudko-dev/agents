@@ -15,7 +15,7 @@ import {
   formatProbability,
   formatTokens,
   imagesInOutput,
-  previewValue,
+  toolInputPreview,
   webSearchOf,
 } from '@dudko.dev/agent-web-ui'
 import {
@@ -74,7 +74,7 @@ export const ToolCallRow = ({
       : call.ok === false
         ? 'failed'
         : 'ok'
-  const preview = previewValue(call.input)
+  const preview = toolInputPreview(call.name, call.input)
   const images = call.ok === false ? [] : imagesInOutput(call.output).slice(0, 4)
   const search =
     showSearchResults && call.name === WEB_SEARCH && call.status === 'done' && call.ok !== false
@@ -357,11 +357,23 @@ const StepItem = ({
         {approvals.map((a) => (
           <li
             key={a.id}
-            className={`awr-tool awr-tool__row awr-tool--approval-${a.unanswered ? 'unanswered' : a.status}`}
+            className={`awr-tool awr-tool__row awr-tool--approval-${a.unanswered ? 'unanswered' : a.status}${a.site || a.siteWrite ? ' awr-tool--site' : ''}`}
           >
             <ShieldIcon size={13} className="awr-tool__icon" />
             <code className="awr-tool__name">{a.name}</code>
-            <span className="awr-tool__args">{decisionLabel(a, L)}</span>
+            <span className="awr-tool__args">
+              {a.site && (
+                <>
+                  <bdi dir="ltr">{a.site.host}</bdi> ·{' '}
+                </>
+              )}
+              {a.siteWrite && (
+                <>
+                  <bdi dir="ltr">{a.siteWrite.host}</bdi> · {a.siteWrite.method} ·{' '}
+                </>
+              )}
+              {decisionLabel(a, L)}
+            </span>
             {a.subagent && <span className="awr-tool__tag">{L.subagentHelper}</span>}
           </li>
         ))}

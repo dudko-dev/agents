@@ -426,6 +426,29 @@ export interface ApprovalView {
    */
   change?: ApprovalChange
   /**
+   * Set when `web_fetch` wants a site that is not on the allow list (the core's `site`,
+   * `egress.ask`): the host as it will be connected to and the full address. The card shows these
+   * in place of the input; "Once" is a yes, "Always" is a yes with `remember` - this host, never
+   * "always allow web_fetch" - and "No" a no.
+   */
+  site?: { host: string; url: string }
+  /**
+   * Set when `web_fetch` wants to write to a site the host set up access for (the core's
+   * `siteWrite`, `egress.siteHeaders`): the method, the full address, the host, the body and the
+   * NAMES of the headers that hold a key - never a value. "Always" is a yes with `remember`:
+   * writes to this host, never "always allow web_fetch".
+   */
+  siteWrite?: {
+    method: string
+    url: string
+    host: string
+    body?: string
+    contentType?: string
+    headers: string[]
+    /** Set by an agent on a server, which keeps no "Always": a view offers none. */
+    once?: true
+  }
+  /**
    * The tool's own words about the call (the core's `summary`, `withApprovalSummary`): a write's
    * path and line counts, a commit's message. Plain text from the host: show it as text, in place
    * of the raw input (`<ToolApprovalPrompt>` does).

@@ -385,3 +385,51 @@ test('the markdown entry imports React, the ui package, and THIS package - never
     }
   }
 })
+
+// ── ./voice ──────────────────────────────────────────────────────────────────
+// A conversation by voice is off by default: `<AgentChat voice>` takes what the entry's hook
+// makes, so nothing of its screen, its words or the session is in the main entry, and the entry
+// imports the main entry (one labels context on a page, CJS too) - no audio and no agent code.
+
+test('main entry (and every chunk it loads) carries nothing of the voice screen', () => {
+  for (const file of mainGraph()) {
+    assert.doesNotMatch(
+      read(file),
+      /useVoiceChat|VoiceScreen|VoiceStartDialog|awr-voice(?!btn)|agent-web-ui\/voice-session|agent-web-react\/voice/,
+      `${file} must not carry the voice screen`,
+    )
+  }
+  for (const name of ['useVoiceChat', 'VoiceBar', 'VoiceScreen', 'voiceViewStateOf']) {
+    assert.equal(name in main, false, `${name} lives in @dudko.dev/agent-web-react/voice`)
+  }
+})
+
+test('the voice entry imports React, the ui package and THIS package only (ESM and CJS)', async () => {
+  const allowed =
+    /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web-ui|@dudko\.dev\/agent-web-ui\/voice-session|@dudko\.dev\/agent-web-react|\.\/chunk-[\w-]+\.js)$/
+  const statements = /^(?:import|export)\b[^;'"]*?from\s*["']([^"']+)["']/gm
+  const targets = [...read('voice.js').matchAll(statements)].map((m) => m[1])
+  for (const target of targets) assert.match(target, allowed, `voice.js imports ${target}`)
+  assert.ok(targets.includes('@dudko.dev/agent-web-react'), 'the main entry, imported')
+  const required = [...read('voice.cjs').matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1])
+  assert.deepEqual([...new Set(required)].sort(), [
+    '@dudko.dev/agent-web-react',
+    '@dudko.dev/agent-web-ui',
+    '@dudko.dev/agent-web-ui/voice-session',
+    'react',
+    'react/jsx-runtime',
+  ])
+  for (const file of ['voice.js', 'voice.cjs']) {
+    assert.doesNotMatch(read(file), /createContext/, `${file} must not bundle the main entry`)
+    assert.doesNotMatch(read(file), /getUserMedia|AudioContext|new WebSocket/, `${file}: no audio`)
+  }
+  const esm = (await import('../dist/voice.js')) as Record<string, unknown>
+  const require = createRequire(import.meta.url)
+  const cjs = require('../dist/voice.cjs') as Record<string, unknown>
+  for (const mod of [esm, cjs]) {
+    for (const name of ['useVoiceChat', 'VoiceStartDialog', 'voiceViewStateOf']) {
+      assert.equal(typeof mod[name], 'function', name)
+    }
+    assert.ok(mod.VoiceScreen && mod.VoiceBar, 'the views')
+  }
+})

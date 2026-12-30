@@ -19,6 +19,7 @@
 # and /studio/, and _headers marks these paths noindex. tests/redirects.test.ts and
 # e2e/redirects.spec.ts check them; scripts/assemble.mjs refuses a build without them.
 /app/chat/:id /app/ 200
+/app/voice /app/ 200
 /studio/pipeline/:id /studio/ 200
 /studio/pipeline/:id/v/:version /studio/ 200
 /studio/import/:id /studio/ 200

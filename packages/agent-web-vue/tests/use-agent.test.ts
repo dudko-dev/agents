@@ -590,3 +590,73 @@ test('vue: thinking - the level as a ref, set in setup or later, the NEXT run ca
   assert.equal(a.setThinking('high'), false, 'no longer offered')
   unmount()
 })
+
+// ── chats answered at once ───────────────────────────────────────────────
+
+/** A model whose step calls `save_note`, which waits until `release`. */
+const holding = () => {
+  const writing: string[] = []
+  let release = () => {}
+  const wait = new Promise<void>((resolve) => (release = resolve))
+  const note = noting()
+  const tool = defineTool({
+    description: 'Save a note.',
+    inputSchema: anyObject as never,
+    execute: async (input: { text?: string }) => {
+      writing.push(String(input.text))
+      await wait
+      return 'saved'
+    },
+  })
+  return { model: note.model, tools: { save_note: tool }, writing, release }
+}
+
+test('vue: backgroundRuns - a chat goes on, is marked and followed; runRefusal, stopChat, stopAll', async () => {
+  const held = holding()
+  const followed: string[] = []
+  const left: string[] = []
+  const { agent: a, unmount } = mountAgent(
+    [base(held.model, { tools: held.tools }), { backgroundRuns: { maxRuns: 1 } }],
+    // In setup, before there is a controller: followed once it is made, unless left by then.
+    (early) => {
+      early.followHiddenChats({
+        update: (view) => followed.push(view.sessionId),
+        release: () => {},
+      })
+      early.followHiddenChats({
+        update: (view) => left.push(view.sessionId),
+        release: () => {},
+      })()
+    },
+  )
+  await ready(a)
+  const open = (sessionId: string) => a.loadChat({ sessionId, messages: [] })
+  open('a')
+  const run = a.run('go')
+  await until(() => held.writing.length === 1, 'the call')
+  assert.equal(a.runRefusal(), undefined, 'the chat on screen is the one answering')
+  open('b')
+  assert.deepEqual(a.state.value.chats, { a: 'working' })
+  assert.equal(a.state.value.backgroundRuns, true)
+  assert.equal(a.isRunning.value, false)
+  assert.deepEqual(a.runRefusal(), { reason: 'too-many-chats', limit: 1 })
+  assert.ok(followed.includes('a'))
+  assert.deepEqual(left, [])
+  a.stopChat('a')
+  held.release()
+  assert.equal((await run)?.stopped, true)
+  assert.equal(a.runRefusal(), undefined)
+
+  const again = holding()
+  unmount()
+  const second = mountAgent([base(again.model, { tools: again.tools }), { backgroundRuns: true }])
+  await ready(second.agent)
+  second.agent.loadChat({ sessionId: 'c', messages: [] })
+  const other = second.agent.run('go')
+  await until(() => again.writing.length === 1, 'the call')
+  second.agent.loadChat({ sessionId: 'd', messages: [] })
+  second.agent.stopAll()
+  again.release()
+  assert.equal((await other)?.stopped, true)
+  second.unmount()
+})

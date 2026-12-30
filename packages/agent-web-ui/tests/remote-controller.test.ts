@@ -352,6 +352,26 @@ test('remote: stop posts a stop; the turn ends stopped', async () => {
   chat.dispose()
 })
 
+test('remote: a message stopped before it went (its page context still read) is given back and never sent', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  await chat.run('hello')
+  const done = chat.run('not this one')
+  chat.stop()
+  assert.equal(await done, undefined)
+  assert.deepEqual(chat.getSnapshot().undelivered, ['not this one'])
+  assert.equal(chat.getSnapshot().isRunning, false)
+  // The turn that would have followed it, had it gone.
+  await chat.run('again')
+  assert.deepEqual(
+    gw.requests
+      .filter((r) => r.path === '/sessions/session-1/messages')
+      .map((r) => (r.body as { text: string }).text),
+    ['again'],
+  )
+  chat.dispose()
+})
+
 test('remote: a message sent while a turn runs is shown as queued and becomes the next turn', async () => {
   const gw = createScriptedGateway({ script: true })
   const { chat } = make(gw)

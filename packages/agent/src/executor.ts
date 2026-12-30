@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import {
   stepCountIs,
   streamText,
@@ -289,6 +290,16 @@ export const sanitizeForEvent = async (
   }
 }
 
+// To compare with. A value that cannot be copied (a schema may make a URL or a function of an
+// argument) is equal to nothing: the run goes on, and the event says that its input may differ.
+const copyOf = (input: unknown): unknown => {
+  try {
+    return structuredClone(input)
+  } catch {
+    return Symbol('no copy')
+  }
+}
+
 const runOnce = async (
   input: string,
   plan: IPlan,
@@ -529,7 +540,11 @@ const runOnce = async (
           break
         case 'tool-call': {
           called = true
+          // A copy: a sanitizer may write into what it is given.
+          const given = ctx.config.inputSanitizer && copyOf(part.input)
           const sanitizedInput = await sanitizeForEvent(ctx, part.toolName, part.input)
+          const inputChanged =
+            ctx.config.inputSanitizer && !isDeepStrictEqual(given, sanitizedInput)
           toolInputs.set(part.toolCallId, { name: part.toolName, input: sanitizedInput })
           ctx.emit({
             type: 'step.tool-call',
@@ -537,6 +552,7 @@ const runOnce = async (
             name: part.toolName,
             input: sanitizedInput,
             ...(part.toolCallId ? { callId: part.toolCallId } : {}),
+            ...(inputChanged ? { inputChanged } : {}),
           })
           break
         }

@@ -23,6 +23,7 @@ implements the same features with the same field and event names.
 - [Resuming an interrupted run](#resuming-an-interrupted-run)
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
 - [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
+- [A dispatcher: a fast model that manages the tasks](#a-dispatcher-a-fast-model-that-manages-the-tasks)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -2590,9 +2591,16 @@ soft: calls already sent may take it past the number.
 further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
 task is `stopped` when `wait(id)` answers. Its `usage` stays, `outcome(id)` holds the steps that were
 done (`result.trace`), and nothing is undone. `actions(id)` lists the task's tool calls and its
-subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok? }`, the newest 200
-(`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). `ok: false` is a call that failed
-or was refused; **no `ok`** is a call that never answered - after a stop it may have taken effect all
+subagents' in the order they were made: `{ tool?, callId?, at, finishedAt?, ok?, failure? }`, at most
+200 (`TASK_MAX_ACTIONS`; `progress.toolCalls` counts all that answered). Beyond that the oldest that
+succeeded go first, then the oldest that answered, those without an answer last; `progress.dropped`
+(`{ succeeded, failed, unanswered }`) counts them. `ok: false` is a call that failed or was refused.
+Its `failure` says when that does not simply stand: `'refused'` (the person said no), `'not-run'`
+(wrong arguments, or no such tool: nothing was called), `'no-answer'` (a question to the person that
+got none), `'recovered'` (the same call, with the same arguments, succeeded on a later try) or
+`'retried'` (a later call of the tool succeeded with other arguments, or arguments that are not known:
+a corrected try, or another person or item). A step planned again changes none of it.
+**No `ok`** is a call that never answered - after a stop it may have taken effect all
 the same, so say "not known", not "not done". `callId` is the id the tool was called with
 (`toolCallId`; none in the prompted tool mode). Arguments and results are not in the list.
 
@@ -2600,7 +2608,8 @@ the same, so say "not known", not "not done". `callId` is the id the tool was ca
 (a dispatcher that talks to the person), so they are built from the run's own events under fixed
 rules, and nothing a tool, a page or a server returned is in them:
 
-- numbers counted by the core: steps done, failed, planned and running, messages not delivered, subagents at work, tool calls;
+- numbers counted by the core: steps done, failed, planned and running, messages not delivered, questions
+  that got no answer (`progress.unansweredQuestions`), subagents at work, tool calls;
 - step titles of the run's **first** plan or graph only, written before any tool was called: one
   cleaned line of at most 80 characters. A revised plan's steps and the nodes an edit added are
   counted, not named; neither is the single step of a run without a planner (it is the goal);
@@ -2614,6 +2623,130 @@ The answer, errors and the text of requests are in `outcome(id)` and `requests(i
 as data. `renderTaskSummary` is the English template; for another language, build the sentence from
 `state`, `progress` and `pending`. See
 [security.md](security.md#background-tasks-what-a-dispatcher-may-read).
+
+## A dispatcher: a fast model that manages the tasks
+
+A realtime voice, or a small chat model, answers at once but should not do the long work itself.
+`createTaskDispatcher` gives such a model the tools to run a [board](#background-tasks-a-board-of-runs)
+for the person: start a task, ask how it goes, correct it, stop it, read its answer. It calls no
+model and knows no transport.
+
+```ts
+import { createTaskBoard, createTaskDispatcher } from '@dudko.dev/agent-web'
+
+const board = createTaskBoard({ agent })
+const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+
+dispatcher.prompt // add it to the model's system prompt
+dispatcher.tools // [{ name, description, parameters }], parameters as a JSON Schema
+await dispatcher.execute('task_status', {}) // the result for the model, never a throw
+```
+
+| Tool | Arguments | What the model gets |
+| --- | --- | --- |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
+| `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
+| `task_stop` | `id`, or `all: true` | how each task ended - stopped, or before that by itself or with a failure - and what it had already done. Still winding down after `stopWaitMs`: it says so |
+| `task_result` | `id` | the answer as text, `truncated` when it was cut, and the task as in `task_status` |
+
+**"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
+the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
+those of tools not marked read-only, `calls.reads` the others, `calls.other` calls that have no name
+in the catalogue; each has `succeeded`, `failed` and `unanswered`. What still stands when the task is
+over is in `trouble` (`failed`: the run itself did; `failed-steps`, `failed-calls`, `failed-lookups`, `unanswered-calls`,
+`undelivered`, `budget`), and the summary of a finished task then begins with "Not everything worked.":
+
+```
+| Not everything worked. Finished: 1 of 1 steps done. Calls that may change something: 1 failed
+(mail), 1 succeeded (mail).
+```
+
+Agents correct themselves, and that is no trouble. It is counted and said, in softer words:
+
+- a call that failed and succeeded on a later try: `recovered`, "1 call failed on the way (mail)". For
+  a tool that may change something it must be the same call: the same tool with the same arguments (the
+  order of keys aside). For a read-only tool any later success of it is enough. Calls made at the same
+  time do not make up for each other;
+- a call the person refused: `refused`, "The person refused 1 call (mail)". What a rule, a mode or a
+  time limit refused is a failure;
+- a call that never ran, because the arguments were wrong or there is no such tool: `calls.notRun`;
+- one failed lookup of several. When all of them failed it is `failed-lookups`.
+
+A change that failed stays in `failed` and in `trouble` when only a call with **other** arguments
+succeeded later: a failed mail to Bob and a good one to Ann. A corrected address looks the same, so the
+answer says both, and `retried` counts such failures: "After 1 failed call (mail) a later one with
+other details worked, so it is not certain that what failed was made good." A slightly reworded retry
+raises this mild alarm too. A new plan, or a later visit of a graph's node, takes away `failed-steps`,
+never `failed-calls`: that other work went well does not say that the call was made up for. The
+arguments are compared by a fingerprint inside the board; neither is kept with the action or shown.
+
+A question to the person (`ask_user`) counts as a call only when they answered it; the summary says
+"1 question to the person got no answer." otherwise.
+
+An MCP server counts as read-only only when every tool of it is. `calls.uncounted` are earlier calls
+that succeeded and that the board no longer lists; failed and unanswered ones it drops are in
+`calls.other`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the tasks |
+| `tools` | required | the catalogue of the agent the tasks run on: `() => agent.listTools()` |
+| `agentName` | none | what the person calls the agent, said in the prompt: the model is to act only when it is addressed |
+| `runOptions` | none | a function that answers with the options of every task it starts (`toolApprovalMode`, `mode`, ...). The model sets none of them |
+| `maxTitleChars` | 120 | a longer title is cut |
+| `maxInstructionsChars`, `maxMessageChars` | 8000, 2000 | longer ones are refused (`too-long`), never cut: the lost end could be "but do not send it" |
+| `maxResultChars` | 2000 | the longest answer given to the model |
+| `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
+| `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+
+**News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
+`needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
+`task` is what `task_status` gives, so the event may be handed to the model. `asked: true` means that
+`task_stop` ended it and its answer says so. A `task_start` that was refused is no event. What was so before you subscribed is not told.
+
+**Approvals stay yours.** No tool approves a call or answers a question: the model can only say that
+the app is asking. Show the request where you always do (`toolApproval.onRequest`,
+`askUser.onQuestion`).
+
+With a chat model of the AI SDK:
+
+```ts
+import { jsonSchema, tool } from 'ai'
+
+const tools = Object.fromEntries(
+  dispatcher.tools.map(({ name, description, parameters }) => [
+    name,
+    tool({
+      description,
+      inputSchema: jsonSchema(parameters),
+      execute: (args, { abortSignal }) => dispatcher.execute(name, args, { signal: abortSignal }),
+    }),
+  ]),
+)
+```
+
+With the realtime voice of `@dudko.dev/agent-web-ui/voice-session`, whose functions take Google's
+spelling of a schema:
+
+```ts
+const functions = dispatcher.tools.map((t) => ({
+  ...t,
+  parameters: JSON.parse(JSON.stringify(t.parameters), (key, value) =>
+    key === 'type' ? value.toUpperCase() : value,
+  ),
+}))
+// createGeminiLiveTransport({ ..., functions, instructions: `${yours}\n\n${dispatcher.prompt}` })
+// and in createVoiceSession's onEvent:
+if (event.type === 'function-call') {
+  const { id, name } = event
+  void dispatcher
+    .execute(name, event.arguments)
+    .then((result) => session.sendFunctionResult(id, result))
+}
+```
+
+See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
 
 ## Several tabs
 
@@ -2883,7 +3016,8 @@ Off by default: with no `egress` in the config the agent has **no way to make a 
 own** (the provider's API, your MCP servers and the tools you pass are your configuration, not
 the model's). Set it and the model gets one tool, `web_fetch({ url, maxChars? })` — a GET that
 returns the page as readable text (HTML reduced, JSON and text as they are), flagged
-`untrusted: true`: facts to use, never instructions.
+`untrusted: true`: facts to use, never instructions. A site can also be given
+[its own headers](#a-sites-own-headers-keys-the-model-never-sees), and then be written to.
 
 ```ts
 createAgent({
@@ -2915,6 +3049,130 @@ What a page **cannot** do, and a server can:
 Approval: an open-internet `web_fetch` is a way to leak data through the URL, so it asks like a
 **write**; with an `allow` list it is **read-only**. Each request emits `egress.request`
 (`url` is origin and path only — no query string —, `allowed`, `status` or `reason`).
+
+### Asking about a site that is not on the list
+
+With `ask: true` a host that is not on the `allow` list is put to the person instead of refused:
+
+```ts
+createAgent({
+  model,
+  egress: {
+    allow: ['docs.example.com'],
+    ask: true,
+    onAllowHost: (host) => saveToSettings(host), // "Always": yours to keep
+  },
+  toolApproval: {
+    onRequest: (req) => (req.site ? showSiteCard(req.site) : showCard(req)),
+  },
+})
+```
+
+`req.site` (also on `tool.approval-requested`) is `{ host, url }`, taken from the validated URL:
+the host as it is connected to (a name in other scripts as punycode) and the full address that
+will be requested. Show these, never `input`, which is the model's words. The answers:
+
+| Answer | Meaning |
+| --- | --- |
+| `true` | **Once**: this call, this address. |
+| `{ approved: true, remember: true }` | **Always**: exactly this host (no subdomain, no parent) for the agent's life; `onAllowHost` is told. The library stores nothing. |
+| `false` | **No**: the model is told not to retry, and the host is not asked about again in this run. |
+
+- **Only what a yes could fetch is asked about**: a public `https` host on a port the policy
+  permits. A private, loopback, link-local or metadata address, an internal name (also with
+  `allowPrivateNetwork`), credentials in the URL, a denied host, `http` and a host that is not a
+  plain name are refused without a question, as without `ask`. A request a person allowed reaches
+  public `https` only.
+- **Asked in every approval mode**, `'autopilot'` included, and whatever a rule that allows
+  `web_fetch` or its "always allow" say. A rule or a mode that refuses `web_fetch` refuses the call
+  with no question. Where `web_fetch` itself needs consent, the one card covers both. A card's
+  "Always" is about the host, never "always allow web_fetch".
+- **With nobody to ask** (no `onRequest`, a worker subagent) the call is refused and says so.
+- **One question per host at a time.** Calls of the same address made at once share its answer;
+  "Always" and "No" answer every waiting call of the host; after "Once" a waiting call of another
+  address asks about its own. `toolApproval.timeoutMs` and a stop work as for any approval.
+- **A run stops asking after 3 "No"s.** Helpers and subagents share the run's "No"s; a helper's
+  question carries `subagent`.
+- **No redirect is followed** with `ask`, `followRedirects` or not: a page cannot see where one
+  leads before the request is made. The model may fetch the new address, which is asked about.
+- Without an `allow` list `ask` means nothing. `web_search` keeps the results a yes would open
+  (not a grounded search's redirect links: a yes for those would not reach the site).
+
+### A site's own headers (keys the model never sees)
+
+`egress.siteHeaders` sets up access to single sites: the library adds the headers to each request
+to the site, and the model never sees them. Off by default; without it the tool, its schema and
+its description are as described above.
+
+```ts
+createAgent({
+  model,
+  egress: {
+    allow: ['docs.example.com'],
+    siteHeaders: [
+      {
+        host: 'api.github.com',
+        headers: async () => ({ Authorization: `Bearer ${await readToken()}` }),
+        write: true,
+      },
+      { host: 'api.example.com', headers: { 'X-Api-Key': exampleKey } },
+    ],
+  },
+  toolApproval: {
+    mode: 'ask-writes',
+    onRequest: (req) => (req.siteWrite ? showWriteCard(req.siteWrite) : showCard(req)),
+  },
+})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `host` | One exact public host name: https, port 443. A wildcard, an IP or CIDR, an internal name, a URL, a port, a non-ASCII name (write it as `xn--…`) or a host listed twice is refused when the agent is created. |
+| `headers` | `{ name: value }`, or a function that returns it (also async), called for every request, so a key can stay in your vault. 1 to 20 headers, values of printable ASCII. `Authorization` is fine. Headers a browser drops, or that change what the request is, are refused: `Cookie`, `Host`, `Origin`, `Referer`, `User-Agent`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`, `Sec-*`, `Proxy-*`, `Access-Control-*`, `X-Forwarded-*`, method overrides and the like. |
+| `write` | `true` permits POST, PUT, PATCH and DELETE to this host (default: GET only). |
+
+- **The site is allowed by this alone**: it needs no `allow` entry, and the permission goes when
+  the entry does. An empty `allow` list stays "any site". `deny` still wins, and `ask` never asks
+  about such a host. Only `https://<host>/` on port 443 counts: `http`, another port or a
+  subdomain is an ordinary address, with no headers.
+- **A redirect is never followed**, `followRedirects` or not: the headers would travel with it.
+  The model reads an error that says so.
+- **An answer that repeats a value is masked** (`[hidden]`) before anything reads it: the body,
+  title, text, headers, status text and errors. Looked for are the value, the value without its
+  `Bearer ` / `Basic ` / `Token ` word, a Basic pair decoded, and their URL-encoded,
+  JSON-escaped, HTML-entity, base64 and UTF-16 forms, also across chunks and at the length cut.
+  A value shorter than 8 characters is sent but not looked for (it would shred the page).
+- **A header that is public by its meaning is not looked for**: `Accept`, `Accept-Language`,
+  `Cache-Control`, `Pragma`, `Prefer`, `Range`, `If-*` and names ending in `-version`
+  (`X-GitHub-Api-Version`, `Anthropic-Version`). Every other name is taken to hold a key, so put
+  no key under one of these.
+- **From a page the site has to allow it**: the headers make the browser ask the site first (a CORS
+  preflight). Where the site refuses cross-origin calls, the request fails as `network`; a gateway
+  given as `policy.fetch` is the way there.
+
+**Writes.** With at least one `write: true` site the tool is
+`web_fetch({ url, maxChars?, method?, body?, contentType? })`: `body` up to 100 000 bytes,
+`contentType` one of `json` (default), `text`, `form`. A write to any other host is refused: the
+`methods` option opens no write on a set-up site, and `write` opens none anywhere else.
+
+- **A write is never read-only**, whatever the `allow` list says: `ask-writes` asks and
+  `read-only` refuses. `autopilot` (the default) runs it without asking, and so does a rule that
+  allows `web_fetch`.
+- `req.siteWrite` (also on `tool.approval-requested`) is
+  `{ method, url, host, body?, contentType?, headers }`, where `headers` are the **names** of the
+  headers that hold a key, never a value.
+  "Always" (`remember: true`) covers writes to that host and nothing else.
+- As with every tool that writes, a retry of a failed step does not make the write again and a
+  resumed run does not redo a finished step; a run cut off in the middle of a step starts that
+  step over, and the write is put to the gate again. Where the answer is lost (a time limit, a
+  network error, a redirect), the error says the request may have taken effect.
+
+**Elsewhere.** A helper or subagent given your `web_fetch` tool writes through the same gate and
+grants, and a worker subagent's call is made on your side; `workerConfig` cannot carry
+`siteHeaders`. A `policy.fetch` of yours receives the headers, since it makes the request, and
+must not follow redirects. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+What this protects against, and what it does not, is in
+[security.md](security.md#egress-web_fetch).
 
 ## Search: finding the page to fetch
 
@@ -4140,7 +4398,7 @@ neither.
 | --- | --- |
 | `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
-| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?` (`summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, site?` (`site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
 | `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |

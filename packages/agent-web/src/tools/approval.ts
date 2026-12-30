@@ -6,6 +6,8 @@ import {
   type McpSkillGrants,
 } from '../mcp/skills.js'
 import type { ToolChangeView } from './consent-mark.js'
+import type { EgressSite, SiteDecision } from './site-consent.js'
+import type { EgressSiteWrite } from './site-keys.js'
 
 export {
   consentEveryTimeOf,
@@ -98,6 +100,23 @@ export interface ToolApprovalRequest {
    * the mode, a rule or `remember` say, so your handler must put it to a person.
    */
   change?: ToolChangeView
+  /**
+   * Set when the question is whether `web_fetch` may read a site that is not on the allow list
+   * (`egress.ask`): the host and the full address, from the validated URL - never the model's
+   * words; show these, not the input. Approve for this one call, approve with `remember: true`
+   * for "Always" (this host, exactly, for the agent's life; `egress.onAllowHost` is told), or deny
+   * (not asked again for this host in this run). Asked whatever the approval mode, a rule or an
+   * "always allow" of `web_fetch` say, so your handler must put it to a person; one answer also
+   * covers the consent the call itself needs.
+   */
+  site?: EgressSite
+  /**
+   * Set when the question is about a write by `web_fetch` to a site with access set up
+   * (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of
+   * the headers that hold a key (never their values). Approve with `remember: true` for
+   * "Always" - writes to this host, for the agent's life, and nothing else.
+   */
+  siteWrite?: EgressSiteWrite
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -248,6 +267,37 @@ export const isCodeExecutionTool = (tool: unknown): boolean =>
 export const isReadOnlyTool = (tool: Tool | undefined): boolean =>
   (tool as { readOnly?: unknown } | undefined)?.readOnly === true
 
+/**
+ * What one call of a tool means for the gate, where that depends on the input (internal:
+ * `web_fetch` with a site it can write to). The tool's own `readOnly` mark says `false` then.
+ */
+export interface CallConsent {
+  /** This call changes nothing. */
+  readOnly: boolean
+  /** What "Always" is remembered under, in place of the tool's name. */
+  grant?: string
+  /**
+   * What the request says of the call (`ToolApprovalRequest.siteWrite`). Throws when the call
+   * cannot be made, and then nobody is asked.
+   */
+  siteWrite?: (signal?: AbortSignal) => Promise<EgressSiteWrite>
+}
+
+export type CallConsentSource = (input: unknown) => CallConsent
+
+/** Give a tool a per-call consent. Not enumerable, so a spread copy has to carry it over. */
+export const withCallConsent = <T extends object>(tool: T, of: CallConsentSource): T =>
+  Object.defineProperty(tool, 'callConsent', { value: of, configurable: true })
+
+export const callConsentSourceOf = (tool: unknown): CallConsentSource | undefined => {
+  const f = (tool as { callConsent?: unknown } | undefined)?.callConsent
+  return typeof f === 'function' ? (f as CallConsentSource) : undefined
+}
+
+/** Whether this call of `tool` changes nothing: what the tool says of it, else its mark. */
+export const isReadOnlyCall = (tool: Tool | undefined, input: unknown): boolean =>
+  callConsentSourceOf(tool)?.(input).readOnly ?? isReadOnlyTool(tool)
+
 const globToRegExp = (glob: string): RegExp =>
   new RegExp(
     `^${glob
@@ -303,6 +353,8 @@ export const decideToolPermission = (opts: {
   mode: ToolApprovalMode
   rules?: Record<string, ToolPermission>
   remembered?: ReadonlySet<string>
+  /** What `remembered` holds for this call, when not the tool's name (`CallConsent.grant`). */
+  grant?: string
   codeExecution?: boolean
   mcpSkills?: readonly string[]
   everyTime?: boolean
@@ -318,12 +370,13 @@ const decideByPolicy = (opts: {
   mode: ToolApprovalMode
   rules?: Record<string, ToolPermission>
   remembered?: ReadonlySet<string>
+  grant?: string
 }): ToolPermission => {
   const rule = matchRule(opts.rules, opts.toolName)
   if (rule) return rule
   const byMode = modeDecision(opts.mode, opts.readOnly)
   if (byMode === 'deny') return 'deny'
-  return opts.remembered?.has(opts.toolName) ? 'allow' : byMode
+  return opts.remembered?.has(opts.grant ?? opts.toolName) ? 'allow' : byMode
 }
 
 const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission => {
@@ -423,11 +476,23 @@ export const gateToolCall = async (
     everyTime?: boolean
     /** What the call would change, for the card (with `everyTime`). */
     change?: ToolChangeView
+    /** "Always" is remembered under this, not under the tool's name (`CallConsent`). */
+    grant?: string
+    /** What the request says of a write to a site with access set up (`CallConsent`). */
+    describeWrite?: CallConsent['siteWrite']
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
 ): Promise<void> => {
-  const { codeExecution, mcpSkills: acting, summarize, everyTime, ...shown } = call
+  const {
+    codeExecution,
+    mcpSkills: acting,
+    summarize,
+    everyTime,
+    grant,
+    describeWrite,
+    ...shown
+  } = call
   const mode = approvalModeOf(state, call.readOnly)
   const permission = decideToolPermission({
     toolName: call.toolName,
@@ -435,6 +500,7 @@ export const gateToolCall = async (
     mode,
     rules: state.config.rules,
     remembered: state.remembered,
+    ...(grant !== undefined ? { grant } : {}),
     ...(codeExecution ? { codeExecution } : {}),
     ...(acting?.length ? { mcpSkills: acting } : {}),
     ...(everyTime ? { everyTime } : {}),
@@ -478,12 +544,15 @@ export const gateToolCall = async (
       summary = undefined
     }
   }
+  // Unlike the summary, part of what is decided: without it the call is not put at all.
+  const siteWrite = await describeWrite?.(signal)
   const req: ToolApprovalRequest = {
     id,
     ...shown,
     ...(bySkill ? { mcpSkills: acting } : {}),
     ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
     ...(summary ? { summary } : {}),
+    ...(siteWrite ? { siteWrite } : {}),
   }
   events.requested(req)
   let decision: { approved: boolean; reason?: string; remember?: boolean }
@@ -510,7 +579,7 @@ export const gateToolCall = async (
     throw new ToolDeniedError(reason)
   }
   resume?.()
-  if (decision.approved && decision.remember) state.remembered.add(call.toolName)
+  if (decision.approved && decision.remember) state.remembered.add(grant ?? call.toolName)
   events.resolved({
     id,
     name: call.toolName,
@@ -538,29 +607,60 @@ export const askMcpSkillConsent = async (
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
-): Promise<{
-  approved: boolean
-  remember?: boolean
-  reason?: string
-  by: 'person' | 'no-handler' | 'no-answer'
-}> => {
+): Promise<SiteDecision> =>
+  askPerson(
+    state,
+    {
+      toolName: 'load_skill',
+      input: call.input,
+      readOnly: true,
+      ...(call.step ? { step: call.step } : {}),
+      ...(call.subagent ? { subagent: call.subagent } : {}),
+      skill: call.skill,
+    },
+    events,
+    signal,
+  )
+
+/**
+ * Ask the person whether `web_fetch` may read a site that is not on the allow list
+ * (`egress.ask`): the same `onRequest`, `timeoutMs` and events as a tool call, the request
+ * carrying `site`, but no mode, no rule and no "always allow" of the tools' answers it - a yes
+ * with `remember` is "Always" for that host, kept by the caller. Whether a rule or the mode
+ * refuses the call at all is the caller's to check first. Resolves with the answer; throws only
+ * when the run was stopped.
+ */
+export const askSiteConsent = async (
+  state: ApprovalState,
+  call: {
+    toolName: string
+    input: unknown
+    readOnly: boolean
+    step?: IPlanStep
+    subagent?: { id: string; depth: number }
+    toolCallId?: string
+    site: EgressSite
+  },
+  events: ApprovalEvents,
+  signal?: AbortSignal,
+): Promise<SiteDecision> => askPerson(state, call, events, signal)
+
+// A question no policy answers: it goes to the person or to nobody.
+const askPerson = async (
+  state: ApprovalState,
+  call: Omit<ToolApprovalRequest, 'id'>,
+  events: ApprovalEvents,
+  signal: AbortSignal | undefined,
+): Promise<SiteDecision> => {
   const id = `approval-${Date.now().toString(36)}-${(seq += 1)}`
-  const name = 'load_skill'
+  const name = call.toolName
   const onRequest = state.config.onRequest
   if (!onRequest) {
     const reason = 'no approval handler configured'
     events.resolved({ id, name, approved: false, reason, automatic: true })
     return { approved: false, reason, by: 'no-handler' }
   }
-  const req: ToolApprovalRequest = {
-    id,
-    toolName: name,
-    input: call.input,
-    readOnly: true,
-    ...(call.step ? { step: call.step } : {}),
-    ...(call.subagent ? { subagent: call.subagent } : {}),
-    skill: call.skill,
-  }
+  const req: ToolApprovalRequest = { id, ...call }
   events.requested(req)
   const asked = new AbortController()
   const resume = events.wait?.()
