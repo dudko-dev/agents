@@ -356,6 +356,11 @@ const Map<String, Object> catalogNl = {
   'changeDone': 'Klaar',
   'changeSince': 'Sindsdien opnieuw gewijzigd',
   'changeNextMessage': 'Geldt vanaf je volgende bericht',
+  'siteLead': 'De assistent wil een website lezen',
+  'siteOnce': 'Eén keer',
+  'siteAlways': 'Altijd',
+  'siteNo': 'Nee',
+  'siteAlwaysNote': '‘Altijd’ voegt de website toe aan de lijst in de instellingen.',
   'hostSettingsTitle': 'App-instellingen',
   'hostSettingsBuiltIn': 'Ingebouwd',
   'hostSettingsLead':

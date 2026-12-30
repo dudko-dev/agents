@@ -340,6 +340,11 @@ const Map<String, Object> catalogHt = {
   'changeDone': 'Fini',
   'changeSince': 'Li chanje ankò depi lè sa a',
   'changeNextMessage': 'Aplike apati pwochen mesaj ou',
+  'siteLead': 'Asistan an vle li yon sit',
+  'siteOnce': 'Yon fwa',
+  'siteAlways': 'Toujou',
+  'siteNo': 'Non',
+  'siteAlwaysNote': '“Toujou” ajoute sit la nan lis ki nan paramèt yo.',
   'hostSettingsTitle': 'Paramèt aplikasyon an',
   'hostSettingsBuiltIn': 'Entegre',
   'hostSettingsLead':

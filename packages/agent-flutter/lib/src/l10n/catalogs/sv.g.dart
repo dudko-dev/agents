@@ -347,6 +347,11 @@ const Map<String, Object> catalogSv = {
   'changeDone': 'Klart',
   'changeSince': 'Ändrad igen sedan dess',
   'changeNextMessage': 'Gäller från ditt nästa meddelande',
+  'siteLead': 'Assistenten vill läsa en webbplats',
+  'siteOnce': 'En gång',
+  'siteAlways': 'Alltid',
+  'siteNo': 'Nej',
+  'siteAlwaysNote': '”Alltid” lägger till webbplatsen i listan i inställningarna.',
   'hostSettingsTitle': 'Appinställningar',
   'hostSettingsBuiltIn': 'Inbyggd',
   'hostSettingsLead':

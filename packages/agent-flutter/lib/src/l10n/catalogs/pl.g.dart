@@ -401,6 +401,11 @@ const Map<String, Object> catalogPl = {
   'changeDone': 'Gotowe',
   'changeSince': 'Od tego czasu zmienione ponownie',
   'changeNextMessage': 'Obowiązuje od następnej wiadomości',
+  'siteLead': 'Asystent chce przeczytać stronę',
+  'siteOnce': 'Raz',
+  'siteAlways': 'Zawsze',
+  'siteNo': 'Nie',
+  'siteAlwaysNote': '„Zawsze” dodaje stronę do listy w ustawieniach.',
   'hostSettingsTitle': 'Ustawienia aplikacji',
   'hostSettingsBuiltIn': 'Wbudowane',
   'hostSettingsLead':
