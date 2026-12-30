@@ -12,10 +12,10 @@ use dudko_agent::agent::RunJournal;
 use dudko_agent::orchestrator::{GraphEditTrigger, OrchestratorConfig};
 use dudko_agent::tools::approval::{ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode};
 use dudko_agent::{
-    AgentConfig, AgentMode, ContextStore, EventEnvelope, MemoryRunStore, MemoryStore, Planning,
-    ProviderModelSpec, RunControl, RunOptions, RunPersistence, RunResult, RunSnapshot,
-    SubagentToolOptions, Synthesize, ToolMode, create_agent, create_run_control,
-    create_subagent_tool, defer_result, define_tool,
+    AgentConfig, AgentMode, ContextStore, EventEnvelope, MemoryRunStore, MemoryStore,
+    PageContextConfig, Planning, ProviderModelSpec, RunControl, RunOptions, RunPersistence,
+    RunResult, RunSnapshot, SubagentToolOptions, Synthesize, ToolMode, create_agent,
+    create_run_control, create_subagent_tool, defer_result, define_tool,
 };
 use futures::FutureExt;
 use futures::future::BoxFuture;
@@ -189,6 +189,8 @@ struct Talk {
     resume: bool,
     say: Vec<String>,
     answers: Option<HashMap<String, Value>>,
+    /// A store of the test's own in place of `store`, and what stops the run.
+    host: Option<(Arc<dyn RunPersistence>, CancellationToken)>,
 }
 
 impl Default for Talk {
@@ -213,6 +215,7 @@ impl Default for Talk {
             resume: false,
             say: vec![],
             answers: None,
+            host: None,
         }
     }
 }
@@ -248,7 +251,7 @@ const RUN: &str = "r1";
 async fn talk(t: Talk) -> Told {
     let hand = Hand {
         control: create_run_control(),
-        cancel: CancellationToken::new(),
+        cancel: t.host.as_ref().map(|h| h.1.clone()).unwrap_or_default(),
         events: Arc::default(),
     };
     let (asked, sent) = (AtomicUsize::new(0), AtomicUsize::new(0));
@@ -296,6 +299,13 @@ async fn talk(t: Talk) -> Told {
     config.tool_approval = Some(t.approval.clone());
     if t.persisted {
         config.persistence = Some(t.store.clone());
+    }
+    config.page_context = Some(PageContextConfig {
+        exclude: Some(vec!["token".into()]),
+        ..Default::default()
+    });
+    if let Some((host, _)) = &t.host {
+        config.persistence = Some(host.clone());
     }
     if let Some(memory) = &t.memory {
         config.memory = Some(memory.clone());
@@ -882,6 +892,98 @@ async fn guard_a_run_cut_off_before_the_decision_has_the_message_on_its_checkpoi
     assert_eq!(on_record(&last)["orchestrator"]["queued"], Value::Null);
 }
 
+/// A store whose write goes on once its future is dropped, as one in a thread of its own does -
+/// and is slow.
+struct Detached(Arc<MemoryRunStore>, CancellationToken);
+
+#[async_trait::async_trait]
+impl RunPersistence for Detached {
+    async fn on_step_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        // Stopped as the first checkpoint is being written.
+        let (store, s) = (self.0.clone(), s.to_json());
+        self.1.cancel();
+        let write = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            store.put(RUN, s);
+        });
+        write.await.unwrap();
+        Ok(())
+    }
+    async fn on_run_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.0.on_run_complete(s).await
+    }
+    async fn load_run(&self, id: &str) -> dudko_agent::Result<Option<RunSnapshot>> {
+        self.0.load_run(id).await
+    }
+}
+
+#[tokio::test]
+async fn guard_a_checkpoint_a_stop_went_past_never_replaces_the_closing_record() {
+    let (records, cancel): (Arc<MemoryRunStore>, _) = (Arc::default(), CancellationToken::new());
+    let r = talk(Talk {
+        host: Some((Arc::new(Detached(records.clone(), cancel.clone())), cancel)),
+        ..Default::default()
+    })
+    .await;
+    assert!(r.result.stopped);
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let last = records.get(RUN).unwrap();
+    assert_eq!(last["status"], "cancelled");
+    assert_eq!(last["orchestrator"]["queued"], Value::Null);
+    assert_eq!(r.undelivered(), [SAID]);
+}
+
+#[tokio::test]
+async fn guard_a_checkpoint_with_a_decided_and_a_waiting_message_gives_back_the_waiting_one() {
+    let store: Arc<Store> = Arc::default();
+    let first = talk(Talk {
+        graph: chain(3),
+        store: store.clone(),
+        node: Arc::new(|id, _, hand| {
+            if id == "n1" {
+                hand.control.send("and round");
+            }
+            None
+        }),
+        ..Default::default()
+    })
+    .await;
+    let writes = store.writes.lock().unwrap().clone();
+    let both = json!([
+        {"text": SAID, "reconciled": true},
+        {"text": "and round", "reconciled": false},
+    ]);
+    let at = writes.iter().find(|s| s["userUpdates"] == both).unwrap();
+    assert_eq!(at["orchestrator"]["queued"], json!([{}]));
+    store.inner.put(RUN, at.clone());
+    let second = talk(Talk {
+        alone: true,
+        ..again(&store, &first)
+    })
+    .await;
+    assert_eq!(second.delivered, ["step:and round"]);
+    assert_eq!((second.editors(SAID), second.editors("and round")), (0, 1));
+    let all = json!([
+        {"text": SAID, "reconciled": true},
+        {"text": "and round", "reconciled": true},
+    ]);
+    assert_eq!(on_record(&store)["userUpdates"], all);
+}
+
+#[tokio::test]
+async fn a_message_beside_a_failed_node_is_decided_when_the_editor_keeps_the_graph() {
+    let r = talk(Talk {
+        node: Arc::new(|id, _, _| {
+            (id == "build").then(|| Reply::json(401, json!({"error": {"message": "no"}})))
+        }),
+        ..Default::default()
+    })
+    .await;
+    assert_eq!(r.editors(SAID), 1);
+    assert_eq!(r.delivered, [format!("step:{SAID}")]);
+    assert_eq!(r.undelivered(), [""; 0]);
+}
+
 #[tokio::test]
 async fn guard_a_message_sent_before_the_graph_starts_is_on_the_first_record_too() {
     let store: Arc<Store> = Arc::default();
@@ -1020,7 +1122,7 @@ async fn a_decided_message_keeps_its_page_context_and_is_in_the_conversation() {
         memory: Some(memory.clone()),
         node: Arc::new(|id, _, hand| {
             if id == "build" {
-                let page = json!({"page": "the shop"});
+                let page = json!({"page": "the shop", "token": "hush"});
                 assert!(hand.control.send_with_context(SAID, &page));
             }
             None
@@ -1041,6 +1143,8 @@ async fn a_decided_message_keeps_its_page_context_and_is_in_the_conversation() {
         at["orchestrator"]["queued"],
         json!([{"context": {"page": "the shop"}}])
     );
+    // Without the keys the config keeps out.
+    assert!(!json!(writes).to_string().contains("hush"));
     assert!(
         on_record(&store)["pageContext"]
             .to_string()
@@ -1274,28 +1378,29 @@ async fn a_worker_the_host_defined_that_parks_on_a_node_is_resumed_with_its_answ
 
 #[tokio::test]
 async fn guard_the_editors_answer_on_record_is_replayed_to_the_same_decision_delivered_once() {
-    // At the first boundary, or at one after a decision that is on record already.
-    for second in [false, true] {
+    // At the first boundary, or at one after decisions that are on record already.
+    for earlier in 0..3 {
         let store = Store::journaled();
-        let mut graph = build(&[]);
-        if second {
-            graph["nodes"]
-                .as_array_mut()
-                .unwrap()
-                .push(node("last", &[]));
-            let edges = graph["edges"].as_array_mut().unwrap();
-            edges.push(json!({"from": "ship", "to": "last"}));
-        }
-        let said = if second { "and round" } else { SAID };
-        let at = if second { 2 } else { 1 };
+        let ids = ["build", "ship", "third", "last"];
+        let ids = &ids[..earlier + 2];
+        let graph = json!({
+            "thought": "t",
+            "entry": "build",
+            "nodes": ids.iter().map(|id| node(id, &[])).collect::<Vec<_>>(),
+            "edges": ids.windows(2).map(|w| json!({"from": w[0], "to": w[1]})).collect::<Vec<_>>(),
+        });
+        let said = ["make it blue", "and round", "and big"][earlier];
+        let at = earlier + 1;
         let first = talk(Talk {
             graph,
             store: store.clone(),
             editor: Arc::new(move |n, _| Some(if n == at { fixer(&[]) } else { keep() })),
             node: Arc::new(move |id, _, hand| {
-                if second && id == "ship" {
-                    hand.control.send("and round");
-                }
+                match id {
+                    "ship" if earlier > 0 => hand.control.send("and round"),
+                    "third" if earlier > 1 => hand.control.send("and big"),
+                    _ => true,
+                };
                 None
             }),
             on_event: Some(at_answer(at)),
@@ -1304,11 +1409,25 @@ async fn guard_the_editors_answer_on_record_is_replayed_to_the_same_decision_del
         .await;
         assert!(first.result.stopped);
         assert_eq!(first.undelivered(), [said]);
-        let r = talk(again(&store, &first)).await;
-        assert_eq!(r.count("editor"), 0, "answered from the record");
+        let r = talk(Talk {
+            node: Arc::new(|id, _, hand| {
+                if id == "fixer" {
+                    hand.control.send("one more");
+                }
+                None
+            }),
+            ..again(&store, &first)
+        })
+        .await;
+        assert_eq!(r.editors(said), 0, "answered from the record");
         assert!(of(&r.events, "journal.diverged").is_empty());
         assert_eq!(r.count("node:fixer"), 1);
-        assert_eq!(r.delivered, [format!("step:{said}")]);
+        // The next call is asked, after the one on record.
+        assert_eq!((r.count("editor"), r.editors("one more")), (1, 1));
+        assert_eq!(
+            r.delivered,
+            [format!("step:{said}"), "step:one more".into()]
+        );
         assert_eq!(r.undelivered(), [""; 0]);
     }
 }

@@ -4,6 +4,7 @@
 #![cfg(feature = "gateway")]
 
 mod common;
+mod steered_support;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
 use dudko_agent::gateway::{
@@ -5200,4 +5201,119 @@ async fn guard_a_visitor_s_thinking_is_ignored_unless_the_operator_allows_it() {
         assert_eq!(write(&operator, messages, body).await.status, 202);
         assert_eq!(effort(asked + 1).await, json!("medium"));
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_process_that_ends_after_a_delivery_loses_no_steered_message() {
+    steered_support::never_lost(|how| {
+        let dir = store_dir(&format!("never-lost-{how}"));
+        Arc::new(move |config| {
+            let dir = dir.clone();
+            async move {
+                let gateway = Gateway::builder(config, GatewayOptions::default())
+                    .store(Arc::new(FileGatewayStore::new(&dir).unwrap()))
+                    .open()
+                    .await
+                    .unwrap();
+                let url = steered_support::served(&gateway).await;
+                (gateway, url)
+            }
+            .boxed()
+        })
+    })
+    .await;
+}
+
+/// Delivered in a round of a step the run failed in: the record is the step as it began, so the
+/// message is not the failed turn's - it is the next turn. Nor is it the next attempt's, which goes
+/// on from that record.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_message_delivered_in_a_step_that_failed_is_the_next_turn() {
+    failed_step(1, "failed").await;
+    failed_step(2, "completed").await;
+}
+
+async fn failed_step(attempts: u32, first_turn: &str) {
+    const BOB: &str = "also mail Bob";
+    let dir = store_dir(&format!("failed-step-{attempts}"));
+    let (runs, broken) = (dir.join("runs"), AtomicBool::new(false));
+    let (asked, sent) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let (first, steered) = (asked.clone(), sent.clone());
+    let model = serve_with(move |_, seen| {
+        if !first.swap(true, Ordering::SeqCst) {
+            tokio::task::block_in_place(|| {
+                while !steered.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+            return openai_tool_call("look", json!({}));
+        }
+        // The round that has the message: the run's journal cannot be written any more.
+        if seen.body["messages"].to_string().contains(BOB) && !broken.swap(true, Ordering::SeqCst) {
+            for file in std::fs::read_dir(&runs).unwrap() {
+                let path = file.unwrap().path();
+                if path.to_string_lossy().ends_with(".journal.jsonl") {
+                    let aside = path.with_extension("aside");
+                    std::fs::rename(&path, &aside).unwrap();
+                    std::fs::create_dir(&path).unwrap();
+                    // It can be again before the next attempt (a second later).
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(400));
+                        std::fs::remove_dir(&path).unwrap();
+                        std::fs::rename(&aside, &path).unwrap();
+                    });
+                }
+            }
+        }
+        say(seen, "done")
+    })
+    .await;
+    let mut config = config_of(&model);
+    config.tools.insert(
+        "look".into(),
+        define_tool("Look.", json!({"type": "object"}), |_, _| async {
+            Ok(json!("ok"))
+        })
+        .read_only(true),
+    );
+    let options = GatewayOptions {
+        max_turn_attempts: attempts,
+        ..Default::default()
+    };
+    let gateway = Gateway::builder(config, options)
+        .store(Arc::new(FileGatewayStore::new(&dir).unwrap()))
+        .open()
+        .await
+        .unwrap();
+    let url = steered_support::served(&gateway).await;
+    let (_, body) = post(&format!("{url}/sessions"), json!({"message": "Look."})).await;
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    while !asked.load(Ordering::SeqCst) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let message = json!({"text": BOB, "steer": true});
+    let (status, _) = post(&format!("{url}/sessions/{id}/messages"), message).await;
+    assert_eq!(status, 202);
+    sent.store(true, Ordering::SeqCst);
+    let mut view = Value::Null;
+    for _ in 0..1000 {
+        view = get(&format!("{url}/sessions/{id}")).await.1;
+        if view["status"] == "idle" && view["turns"].as_array().is_some_and(|t| t.len() == 2) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let of = |i: usize| {
+        (
+            view["turns"][i]["status"].clone(),
+            view["turns"][i]["steered"].clone(),
+        )
+    };
+    assert_eq!(of(0), (json!(first_turn), Value::Null), "{view}");
+    assert_eq!(of(1), (json!("completed"), Value::Null), "{view}");
+    gateway.close();
+    let _ = std::fs::remove_dir_all(&dir);
 }

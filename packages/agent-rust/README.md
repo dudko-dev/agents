@@ -1612,10 +1612,14 @@ kept (and more than 32 rows) it is rewritten to what is kept. One process per fi
 several, see "Several gateways on one Postgres" below.
 
 **Steered messages and `steer_nodes`**: a message sent with `"steer": true` that the turn's run did
-not take is not lost - after a restart, or a turn that failed, it becomes a message of its own, the
-next turn. The run takes it once the graph editor decided about it (with `orchestrator.steer_nodes`
-as the graph's wave ends), and a restart does not run it again after that. That a node at work READ
-it does not count, because the node was told to leave new work to the graph editor, who has not seen
+not take is not lost - after a restart, a takeover by another gateway, or a turn that failed, it
+becomes a message of its own, the next turn. The run's snapshot says which ones it took: the session
+keeps a message until a snapshot has it. So it can be heard twice, never not at all: one the run was
+told in a model call (the next round of a step, a step's end, the final answer, the graph editor's
+call with `orchestrator.steer_nodes`) is on no snapshot before that call's work is, and a process
+that ends there runs it again as the next turn. A graph editor's decision about a message is on the
+snapshot before `message.delivered` says so: that one is not run again. That a node at work READ a
+message does not count, because the node was told to leave new work to the graph editor, who has not seen
 it yet. So with `orchestrator.steer_nodes` on, a restart or a failed turn in the middle of a wave
 can run a message a node read again as a new turn, and what the node did for it is done twice (one
 mail more, say). Put a tool that must not run twice behind an approval, or make it idempotent. The

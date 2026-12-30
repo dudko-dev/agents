@@ -1498,6 +1498,11 @@ export interface IRunSnapshot {
 // to the caller (a missing snapshot is a configuration / programmer error), and
 // so does the resume write (onRunResume, or onStepComplete without it): a resume
 // whose attempt is not on record is refused before it runs.
+//
+// A store must keep the LAST snapshot it was handed: a stopped Orchestrator-mode run does not wait
+// for a checkpoint still being written, so its onRunComplete can come while onStepComplete is
+// pending. The older snapshot must not replace the newer one: number the writes as they come, or
+// make them one at a time.
 export interface IPersistence {
   onRunStart?: (snapshot: IRunSnapshot) => void | Promise<void>
   onStepComplete?: (snapshot: IRunSnapshot) => void | Promise<void>

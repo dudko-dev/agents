@@ -146,14 +146,52 @@ fn make_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Write a file whole: to a temporary name, then renamed. The name is this write's own: with one
-/// name for a path, two writers of it - a gateway opened on the directory while the last one still
-/// writes what it interrupted - took each other's file away, and one failed.
-async fn write_whole(path: &Path, text: &str) -> Result<()> {
-    let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
-    let (tmp2, path2, text) = (tmp.clone(), path.to_path_buf(), text.to_string());
-    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+/// The writes of one file, numbered as they were asked for, and the newest in place.
+#[derive(Default)]
+struct FileOrder {
+    asked: std::sync::atomic::AtomicU64,
+    placed: std::sync::Mutex<u64>,
+}
+
+/// The files being written now, by path: of every store of this process, since a gateway opened
+/// on a directory may meet the last one still writing.
+static WRITING: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<PathBuf, Arc<FileOrder>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// One write's place among the writes of its file. A caller that gives up on a write (a stopped
+/// run does) leaves it going in its thread: an older text must not replace a newer one then.
+struct WriteTurn {
+    path: PathBuf,
+    order: Arc<FileOrder>,
+    n: u64,
+}
+
+impl WriteTurn {
+    fn take(path: &Path) -> Self {
+        let order = WRITING
+            .lock()
+            .unwrap()
+            .entry(path.to_path_buf())
+            .or_default()
+            .clone();
+        let n = order
+            .asked
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1;
+        WriteTurn {
+            path: path.to_path_buf(),
+            order,
+            n,
+        }
+    }
+
+    /// To a temporary name, then renamed. The name is this write's own: with one name for a
+    /// path, two writers of it took each other's file away, and one failed.
+    fn write(&self, text: &str) -> std::io::Result<()> {
         use std::io::Write;
+        let name = format!("{}.tmp", uuid::Uuid::new_v4().simple());
+        let tmp = self.path.with_extension(name);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
@@ -162,20 +200,42 @@ async fn write_whole(path: &Path, text: &str) -> Result<()> {
             options.mode(0o600);
         }
         let written = (|| {
-            let mut file = options.open(&tmp2)?;
+            let mut file = options.open(&tmp)?;
             file.write_all(text.as_bytes())?;
             file.sync_all()?;
             drop(file);
-            std::fs::rename(&tmp2, &path2)
+            let mut placed = self.order.placed.lock().unwrap();
+            if *placed > self.n {
+                return std::fs::remove_file(&tmp);
+            }
+            std::fs::rename(&tmp, &self.path)?;
+            *placed = self.n;
+            Ok(())
         })();
         if written.is_err() {
-            let _ = std::fs::remove_file(&tmp2);
+            let _ = std::fs::remove_file(&tmp);
         }
         written
-    })
-    .await
-    .map_err(|e| Error::msg(format!("gateway store: {e}")))?
-    .map_err(|e| io("write", &tmp, e))
+    }
+}
+
+impl Drop for WriteTurn {
+    fn drop(&mut self) {
+        let mut writing = WRITING.lock().unwrap();
+        // This write's and the map's own: nobody else writes the file.
+        if Arc::strong_count(&self.order) == 2 {
+            writing.remove(&self.path);
+        }
+    }
+}
+
+/// Write a file whole, never over a newer text of it.
+async fn write_whole(path: &Path, text: &str) -> Result<()> {
+    let (turn, text) = (WriteTurn::take(path), text.to_string());
+    tokio::task::spawn_blocking(move || turn.write(&text))
+        .await
+        .map_err(|e| Error::msg(format!("gateway store: {e}")))?
+        .map_err(|e| io("write", path, e))
 }
 
 async fn append_line(path: &Path, line: &str) -> Result<()> {
@@ -584,6 +644,25 @@ mod tests {
             "dudko-agent-store-{tag}-{}",
             crate::util::random_uuid()
         ))
+    }
+
+    #[test]
+    fn guard_a_late_write_never_replaces_a_newer_one() {
+        let dir = dir("late");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("run.json");
+        let (old, newer) = (WriteTurn::take(&path), WriteTurn::take(&path));
+        newer.write("cancelled").unwrap();
+        drop(newer);
+        old.write("executing").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "cancelled");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        // Written in order, the last one stays; and nothing is kept of a file nobody writes.
+        drop(old);
+        WriteTurn::take(&path).write("again").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "again");
+        assert!(!WRITING.lock().unwrap().contains_key(&path));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

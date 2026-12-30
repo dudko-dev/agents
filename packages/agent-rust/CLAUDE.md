@@ -517,8 +517,9 @@ race against the run's cancel, and the visit's own select on its token, which th
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
 run asks the editor on the messages at each wave's end and tells it what the person wrote; they stay
 queued until its decision is on record (`tests/orchestrator_messages.rs`, `guard_*`: only what it
-was shown leaves the queue; state, snapshot, event, in that order; a stop drops the write and says
-the event; no abort check missing after its call or the approval), a checkpoint keeps the rest
+was shown leaves the queue; state, snapshot, event, in that order; a stop leaves the write behind, says
+the event and gives the write a second before the closing record - a late older record never
+replaces it: `gateway::store::WriteTurn`; no abort check missing after its call or the approval), a checkpoint keeps the rest
 (`orchestrator.queued`, put back by `RunControl::attach`; the gateway keeps its own queue:
 `store::OwnQueue`), and a node that parks (`Error::RunParked`) is no visit: the reviser parks the
 run at the boundary before the editor is asked. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`,
@@ -530,8 +531,9 @@ success after reading; a message a node read is not `undelivered`; with a journa
 is on record with its next model call (`JournalModelEntry::told`) and `JournalScope::tell` gives a
 resumed node that and no newer message while its record is followed, else the rebuilt request
 differs and a write is made twice; a message read from the record goes on record again when the call
-is made live (other settings), for the next resume. The gateway counts only what the RUN took as
-delivered: a message a node read runs again as a turn after a restart or a failed turn - pinned in
+is made live (other settings), for the next resume. The gateway counts only what the
+RUN's snapshot has as taken, never the event (`RunningRec::settle`; a message is at every moment in
+the session's queue or on a snapshot: `tests/steered_support`, killed and closed, both stores): a message a node read runs again as a turn after a restart or a failed turn - pinned in
 `tests/gateway.rs`, a design decision still open. A human step (`tests/pipeline_human.rs`,
 `guard_*`): a spec that is not valid refused at `create_pipeline`; never an agent or the host's
 runner; no control = the step fails; an answer checked against the form, taken once, only for the

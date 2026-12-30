@@ -28,15 +28,24 @@
   first, then `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks
   again at the next wave (after two failures in a row a message alone does not make the editor
   asked), and a checkpoint of the running graph keeps the messages still waiting
-  (`orchestrator.queued`), so that a run resumed after a crash queues them again. With `Message` out
+  (`orchestrator.queued`), so that a run resumed after a crash queues them again. Those are in the checkpoint's
+  `user_updates` too, at its end (`reconciled: false`, one for each entry of `queued`): with
+  `queued` present, `user_updates` is no longer only what was delivered. With `Message` out
   of `revise_on`, or no edits left, its `at` is `final`, not `step`. `steer_nodes: Some(true)` takes
   messages as before.
 - A graph's node that parks the run (a deferred result, a question or an approval answered from
-  outside) is no longer recorded as a finished visit with an empty answer: after the resume its model
-  goes on with the answer. A host's in-process subagent as a node's worker can park too.
-- Gateway: a steered message the turn's run took is not run again as a turn of its own after a
-  restart. Which ones it took was kept in memory only until the turn ended.
-- A stop no longer waits for a snapshot write of the graph that does not end.
+  outside) is no longer recorded as a visit that failed: after the resume its model goes on with
+  the answer. A host's in-process subagent as a node's worker can park too. A snapshot parked by
+  the previous version has that failed visit on record: its answer is dropped on the resume, as
+  before.
+- Gateway: after a restart, a takeover by another gateway or a failed attempt, the snapshot of the
+  turn's run says which steered messages it took. One it has is not run again as a turn of its own,
+  as every message was before; one told in a model call that no snapshot followed is run again,
+  never lost (README, "Steered messages and `steer_nodes`").
+- A stop no longer waits for a snapshot write of the graph that does not end: it gives the write a
+  second, then the closing record is written. `RunPersistence` says what that asks of a store: the
+  last snapshot it was handed stays. The gateway's file store numbers the writes of a file, so that
+  one given up on never replaces a newer one.
 - With a call journal, a resumed graph finds the graph editor's recorded answer after the first one
   instead of asking again.
 - "no edits left" is logged once per run, not at every wave.

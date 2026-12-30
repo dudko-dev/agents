@@ -82,6 +82,8 @@ use crate::tools::tool::{ToolSet, render_catalog};
 use crate::tools::wait_clock::WaitClock;
 use crate::tools::wrap::{CallCounter, Emit, RunShared, ToolRun, wrap_tools_for_run};
 use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
+use futures::FutureExt;
+use futures::future::BoxFuture;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -89,6 +91,7 @@ use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 /// What `Agent::run` returns.
@@ -962,7 +965,12 @@ struct Run<'a> {
     actions: Arc<Mutex<ActionRecorder>>,
     /// The assistant's turn is in memory (once a run).
     turn_kept: AtomicBool,
+    /// The checkpoint's write a stop did not wait for.
+    late_write: Mutex<Option<BoxFuture<'static, Result<()>>>>,
 }
+
+/// How long the closing record of a stopped run waits for a checkpoint still being written.
+const LATE_WRITE_WAIT: Duration = Duration::from_secs(1);
 
 /// Where the step loop stands: what a checkpoint is made of.
 #[derive(Default)]
@@ -1151,16 +1159,31 @@ impl Run<'_> {
     }
 
     /// A checkpoint while the graph runs. A stop does not wait for the write: the run's closing
-    /// record has what it had.
+    /// record has what it had, and is written after it ([`Run::late_write_done`]).
     async fn graph_checkpoint(&self, p: &Progress, result: &RunResult) {
-        if self.persistence.is_none() {
+        let Some(store) = self.persistence.clone().filter(|_| !self.ctx.aborted()) else {
             return;
-        }
+        };
         let snapshot = self.going(p, result);
+        let mut write = async move { store.on_step_complete(&snapshot).await }.boxed();
         tokio::select! {
             biased;
-            _ = self.persist("onStepComplete", snapshot) => {}
-            _ = self.ctx.cancel.cancelled() => {}
+            written = &mut write => {
+                if let Err(err) = written {
+                    self.ctx
+                        .warn_event(&format!("[persistence] onStepComplete threw: {err}"));
+                }
+            }
+            _ = self.ctx.cancel.cancelled() => *self.late_write.lock().unwrap() = Some(write),
+        }
+    }
+
+    /// The write a stop went past, ended before the run's last record is written: landing after
+    /// it, it would say that the run still goes on. A store that hangs is not waited for longer.
+    async fn late_write_done(&self) {
+        let late = self.late_write.lock().unwrap().take();
+        if let Some(write) = late {
+            let _ = tokio::time::timeout(LATE_WRITE_WAIT, write).await;
         }
     }
 
@@ -2099,6 +2122,7 @@ impl Agent {
             escalations: 0,
             actions: actions.clone(),
             turn_kept: AtomicBool::new(false),
+            late_write: Mutex::default(),
         };
         run.escalations = run
             .resumed
@@ -2298,6 +2322,7 @@ impl Agent {
             closing.text = Some(result.final_text.clone());
             closing.error = failure;
             closing.completed_at = Some(now_ms());
+            run.late_write_done().await;
             run.persist("onRunComplete", closing).await;
         }
         Ok(result)
@@ -2333,6 +2358,7 @@ impl Run<'_> {
         let updates = self.updates.lock().unwrap().clone();
         snapshot.user_updates = (!updates.is_empty()).then_some(updates);
         snapshot.parked = Some(parked.clone());
+        self.late_write_done().await;
         if let Some(store) = &self.persistence
             && let Err(err) = store.on_run_park(&snapshot).await
         {

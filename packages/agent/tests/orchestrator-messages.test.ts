@@ -475,6 +475,59 @@ test('messages: one sent before the graph starts is on the first record too', as
   }
 })
 
+test('messages: one sent before the graph starts is on the first record with a journal too', async () => {
+  const first = await talk({ say: [SAID], journal: [] })
+  assert.deepEqual(first.started?.userUpdates, [{ text: SAID, reconciled: false }])
+  assert.deepEqual(first.started?.orchestrator?.queued, [{}])
+})
+
+test('messages: a checkpoint with a decided one and one that waits gives back the one that waits', async () => {
+  const first = await talk({
+    during: 'build',
+    graph: chain(3),
+    node: (id, _req, control) => void (id === 'n1' && control.send('and round')),
+  })
+  const at = first.snapshots.find((s) => s.userUpdates?.length === 2) as IRunSnapshot
+  assert.deepEqual(at.userUpdates, [
+    { text: SAID, reconciled: true },
+    { text: 'and round', reconciled: false },
+  ])
+  assert.deepEqual(at.orchestrator?.queued, [{}])
+  const second = await talk({ from: at, alone: true })
+  assert.deepEqual(second.delivered, ['step:and round'])
+  assert.equal(editorsTold(second.requests), 0)
+  assert.equal(editorsTold(second.requests, 'and round'), 1)
+  assert.deepEqual(second.snapshots.at(-1)?.userUpdates, [
+    { text: SAID, reconciled: true },
+    { text: 'and round', reconciled: true },
+  ])
+})
+
+test('messages: one beside a failed node is decided when the editor keeps the graph', async () => {
+  const r = await talk({
+    during: 'build',
+    node: (id) => (id === 'build' ? down() : undefined),
+  })
+  assert.equal(editorsTold(r.requests), 1)
+  assert.deepEqual(r.delivered, [`step:${SAID}`])
+  assert.deepEqual(r.undelivered, [])
+})
+
+test('messages: a queued one is on record without the keys the config keeps out', async () => {
+  const r = await talk(
+    {
+      node: (id, _req, control) =>
+        void (
+          id === 'build' && control.send(SAID, { context: { page: 'the shop', token: 'hush' } })
+        ),
+    },
+    { pageContext: { exclude: ['token'] } },
+  )
+  const queued = r.snapshots.find((s) => s.orchestrator?.queued) as IRunSnapshot
+  assert.deepEqual(queued.orchestrator?.queued, [{ context: { page: 'the shop' } }])
+  assert.equal(JSON.stringify(r.snapshots).includes('hush'), false)
+})
+
 test('messages: an editor that failed twice in a row is not asked about them again', async () => {
   const off = await talk({ during: 'build', graph: chain(5), editor: down })
   assert.equal(editorsTold(off.requests), 2)
@@ -602,31 +655,40 @@ test('messages: with a journal, a run stopped after the decision keeps it and th
 })
 
 test('messages: the editor answer on record is replayed - the same decision, delivered once', async () => {
-  for (const second of [false, true]) {
+  // At the first boundary, or at one after decisions that are on record already.
+  for (const earlier of [0, 1, 2]) {
     const journal: IJournalEntry[] = []
-    // At the first boundary, or at one after a decision that is on record already.
+    const said = [SAID, 'and round', 'and big'][earlier]
+    const ids = ['build', 'ship', 'third', 'last'].slice(0, earlier + 2)
     const first = await talk({
       during: 'build',
       journal,
-      editor: (n) => (n === (second ? 2 : 1) ? fixer() : undefined),
+      editor: (n) => (n === earlier + 1 ? fixer() : undefined),
       node: (id, _req, control) => {
-        if (second && id === 'ship') control.send('and round')
+        if (earlier > 0 && id === 'ship') control.send('and round')
+        if (earlier > 1 && id === 'third') control.send('and big')
       },
-      graph: second
-        ? {
-            ...BUILD,
-            nodes: [...BUILD.nodes, node('last')],
-            edges: [...BUILD.edges, { from: 'ship', to: 'last' }],
-          }
-        : BUILD,
-      onEvent: stopAtAnswer(second ? 2 : 1),
+      graph: {
+        ...BUILD,
+        nodes: ids.map((id) => node(id)),
+        edges: ids.slice(1).map((to, i) => ({ from: ids[i], to })),
+      },
+      onEvent: stopAtAnswer(earlier + 1),
     })
     assert.equal(first.stopped, true)
-    assert.deepEqual(first.undelivered, [second ? 'and round' : SAID])
-    const again = await talk({ from: first.snapshots.at(-1), say: first.undelivered, journal })
-    assert.equal(again.calls.includes('editor'), false, 'answered from the record')
+    assert.deepEqual(first.undelivered, [said])
+    const again = await talk({
+      from: first.snapshots.at(-1),
+      say: first.undelivered,
+      journal,
+      node: (id, _req, control) => void (id === 'fixer' && control.send('one more')),
+    })
+    assert.equal(editorsTold(again.requests, said), 0, 'answered from the record')
+    // The next call is asked, after the one on record.
+    assert.equal(again.calls.filter((c) => c === 'editor').length, 1)
+    assert.equal(editorsTold(again.requests, 'one more'), 1)
     assert.equal(ofType(again.events, 'journal.diverged').length, 0)
-    assert.deepEqual(again.delivered, [`step:${second ? 'and round' : SAID}`])
+    assert.deepEqual(again.delivered, [`step:${said}`, 'step:one more'])
     assert.deepEqual(again.undelivered, [])
   }
 })
