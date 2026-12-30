@@ -87,14 +87,13 @@ has (the app's Voice is not here yet):
   cannot use - a free Google key has no quota at all for Gemini 4 Carbon, Argon and Neon, which
   Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
   app's rule), and the chat says which model, in which role, is not available with this key, with
-  "Choose another model"; nothing is switched by itself. What the agent
-  can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
-  helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
-  small decision model for the replanner's continue / finish (in use when a Google key is saved
-  and the chat is on Google) - or, "Answered by: On this device", a classifier downloaded to the
-  device (see [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run, tool calls
-  / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
-  and the final answer".
+  "Choose another model"; nothing is switched by itself. What the agent can do: start helper
+  agents (`spawn_subagent`), and Google's small decision model for the replanner's continue /
+  finish (in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
+  device", a classifier downloaded to the device (see
+  [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
+  tool calls / run, steps / run, rounds / step, the context window, auto-compact, and "skip the
+  replanner and the final answer".
 - **Images**: which connected provider makes pictures (Off, one that can, or a model on this
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
@@ -210,8 +209,11 @@ has (the app's Voice is not here yet):
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
   never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
-  or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
-  switch it off - off, the assistant does not get the tool at all; and a line saying whether the
+  or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files",
+  below; "Let it read the web" - `web_fetch` under the core's egress policy, from the hosts you
+  list, `en.wikipedia.org, api.github.com` to start with; "Let it ask you" - `ask_user`, a
+  question with buttons: each on until you switch it off - off, the assistant does not get the
+  tool at all; for an agent on a server the last two are not shown; and a line saying whether the
   assistant may change settings, leading to its card), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this app starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token

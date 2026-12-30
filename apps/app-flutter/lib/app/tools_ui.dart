@@ -1,11 +1,16 @@
 // Settings → App and data → Tools, as the app has it (`ui/Settings.tsx`' `ToolsSection`): a card
 // per tool the person can switch off - "Run JavaScript" (`run_js`, the core's sandbox), "SQL
-// tables" (`run_sql`, `sql_tables`, `sql_load_file`) and "Files" (the workspace: `features.ts`'
-// `workspace`). OFF MEANS ABSENT: the agent does not get the tool, and the instruction does not
-// name it. Files off deletes nothing: the files stay and are back when it is on again.
+// tables" (`run_sql`, `sql_tables`, `sql_load_file`), "Files" (the workspace: `features.ts`'
+// `workspace`), reading the web (`web_fetch` and its hosts, the web app's `WebFetchCard`) and
+// asking the person (`ask_user`). OFF MEANS ABSENT: the agent does not get the tool, and the
+// instruction does not name it. Files off deletes nothing: the files stay and are back when it is
+// on again.
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/controls.dart';
+import '../settings/demo_settings.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'i18n.dart';
@@ -99,6 +104,14 @@ final sqlInstruction = computeInstruction(runJs: false, runSql: true);
 /// The lines with both on (the default).
 final computeAllInstruction = computeInstruction(runJs: true, runSql: true);
 
+/// Reading the web as the settings hold it: the switch, the hosts' text, and their changes.
+typedef WebReading = ({
+  bool on,
+  String hosts,
+  ValueChanged<bool> onSwitch,
+  ValueChanged<String> onHosts,
+});
+
 class ToolsSection extends StatelessWidget {
   const ToolsSection({
     super.key,
@@ -108,6 +121,8 @@ class ToolsSection extends StatelessWidget {
     required this.onRunSql,
     required this.workspace,
     required this.onWorkspace,
+    this.web,
+    this.askUser,
   });
   final bool runJs;
   final ValueChanged<bool> onRunJs;
@@ -115,6 +130,11 @@ class ToolsSection extends StatelessWidget {
   final ValueChanged<bool> onRunSql;
   final bool workspace;
   final ValueChanged<bool> onWorkspace;
+
+  /// Reading the web and asking the person: null for an agent on a server, which has its own
+  /// tools.
+  final WebReading? web;
+  final ({bool value, ValueChanged<bool> onChanged})? askUser;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +159,16 @@ class ToolsSection extends StatelessWidget {
             value: workspace,
             onChanged: onWorkspace,
           ),
+          if (web case final web?) _WebFetchCard(web),
+          if (askUser case final ask?)
+            _ToolRow(
+              id: 'askuser',
+              switchKey: const ValueKey('check-askUser'),
+              name: tr('fl.caps.ask'),
+              lead: tr('fl.caps.askLead'),
+              value: ask.value,
+              onChanged: ask.onChanged,
+            ),
         ],
       ),
     );
@@ -153,20 +183,27 @@ class _ToolRow extends StatelessWidget {
     required this.lead,
     required this.value,
     required this.onChanged,
+    this.switchKey,
+    this.below,
   });
   final String id;
   final String name;
   final String lead;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final Key? switchKey;
+
+  /// What the card holds under its sentence, with its own space above.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     return AppCard(
       key: ValueKey('$id-setting'),
-      child: Gapped(
-        gap: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -188,7 +225,7 @@ class _ToolRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 AppSwitch(
-                  key: ValueKey('$id-switch'),
+                  key: switchKey ?? ValueKey('$id-switch'),
                   value: value,
                   onChanged: onChanged,
                   semanticLabel: name,
@@ -196,9 +233,98 @@ class _ToolRow extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 6),
           Lead(lead),
+          ?below,
         ],
       ),
+    );
+  }
+}
+
+/// Reading the web: the switch and, with it on, the hosts. The box keeps what is typed; a text
+/// that looks like a key is said and not kept.
+class _WebFetchCard extends StatefulWidget {
+  const _WebFetchCard(this.web);
+  final WebReading web;
+
+  @override
+  State<_WebFetchCard> createState() => _WebFetchCardState();
+}
+
+class _WebFetchCardState extends State<_WebFetchCard> {
+  late String _text = widget.web.hosts;
+
+  @override
+  void didUpdateWidget(_WebFetchCard old) {
+    super.didUpdateWidget(old);
+    // A change made elsewhere (a reset, a restored backup) is shown as it is stored.
+    if (widget.web.hosts != old.web.hosts) _text = widget.web.hosts;
+  }
+
+  void _type(String text) {
+    setState(() => _text = text);
+    if (isEgressAllow(text)) widget.web.onHosts(text);
+  }
+
+  Widget _hosts(BuildContext context) {
+    final count = DemoSettings({'egressAllow': widget.web.hosts}).egressHosts.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Field(
+        label: tr('set.hosts'),
+        below: Gapped(
+          gap: 4,
+          children: [
+            if (!isEgressAllow(_text)) Note(tr('set.hostsSecret'), tone: NoteTone.warn),
+            Builder(
+              builder: (context) => Note(
+                '',
+                // A browser cannot pin DNS and reads only what CORS lets it; an app on a
+                // device has neither limit.
+                spans: withCode(context, tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'), const {
+                  'wildcard': '*.host',
+                }),
+              ),
+            ),
+            Note(
+              count == 0 ? tr('set.webFetchAny') : trn('set.webFetchHosts', count),
+              key: const ValueKey('webfetch-state'),
+            ),
+          ],
+        ),
+        child: TextBox(
+          key: const ValueKey('input-egressAllow'),
+          app: true,
+          maxLength: egressAllowMax,
+          semanticLabel: tr('set.hosts'),
+          value: _text,
+          placeholder: 'en.wikipedia.org, *.github.com',
+          onChanged: _type,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = ChatMotion.of(context);
+    final hosts = widget.web.on ? _hosts(context) : const SizedBox(width: double.infinity);
+    return _ToolRow(
+      id: 'webfetch',
+      switchKey: const ValueKey('check-egress'),
+      name: tr('set.webFetch'),
+      lead: tr('set.webFetchLead'),
+      value: widget.web.on,
+      onChanged: widget.web.onSwitch,
+      below: motion.move == Duration.zero
+          ? hosts
+          : AnimatedSize(
+              duration: motion.move,
+              curve: motion.curve,
+              alignment: AlignmentDirectional.topStart,
+              child: hosts,
+            ),
     );
   }
 }

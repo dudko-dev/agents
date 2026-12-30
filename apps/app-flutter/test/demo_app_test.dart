@@ -592,7 +592,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('search-on')));
     expect(h.config.tools?.keys ?? const [], isNot(contains(webSearchTool)));
     // Without `web_fetch` it is the core's own `search`.
-    await openSettings(tester, 'models');
+    await openSettings(tester, 'app');
     await tap(tester, find.byKey(const ValueKey('check-egress')));
     await openSettings(tester, 'search');
     await tap(tester, find.byKey(const ValueKey('search-on')));
@@ -1364,17 +1364,54 @@ void main() {
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
+    await tap(tester, find.byKey(const ValueKey('check-decision')));
+    expect(h.config.decisionModel, isNull);
+    // Reading the web and asking are tools: on App and data, not among the models.
+    const tools = ['check-egress', 'input-egressAllow', 'check-askUser'];
+    for (final key in tools) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
+    await openSettings(tester, 'app');
+    for (final key in tools) {
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tools-setting')),
+          matching: find.byKey(ValueKey(key)),
+        ),
+        findsOneWidget,
+        reason: key,
+      );
+    }
     // The web: the hosts typed are the policy's list; the switch takes the tool away.
     expect((h.config.egress! as EgressPolicy).allow, ['en.wikipedia.org', 'api.github.com']);
+    expect(find.text('on: 2 hosts'), findsOneWidget);
     await type(tester, 'input-egressAllow', 'example.com');
     expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
+    expect(find.text('on: 1 host'), findsOneWidget);
+    // The box keeps its text and the focus: the card is not made again while it is typed in.
+    EditableText box() => tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('input-egressAllow')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect((box().controller.text, box().focusNode.hasFocus), ('example.com', true));
+    // A key pasted into it is said and not kept.
+    final secret = 'sk-ant-api03-${'Tq4w' * 10}';
+    await type(tester, 'input-egressAllow', secret);
+    expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
+    expect(find.text('This looks like a password or a key.'), findsOneWidget);
+    expect(box().controller.text, secret);
+    // Dots alone name no host: any public one, and it says so.
+    await type(tester, 'input-egressAllow', '. .');
+    expect((h.config.egress! as EgressPolicy).allow, isEmpty);
+    expect(find.text('on: any host'), findsOneWidget);
+    expect(find.text('This looks like a password or a key.'), findsNothing);
     await tap(tester, find.byKey(const ValueKey('check-egress')));
     expect(h.config.egress, isNull);
     expect(find.byKey(const ValueKey('input-egressAllow')), findsNothing);
     await tap(tester, find.byKey(const ValueKey('check-askUser')));
     expect(h.config.askUser, isNull);
-    await tap(tester, find.byKey(const ValueKey('check-decision')));
-    expect(h.config.decisionModel, isNull);
   });
 
   testWidgets('the roles: Fast and Smart as the tiers, escalation from one to the other', (
@@ -2584,6 +2621,8 @@ void main() {
     expect(find.byType(McpServersPanel), findsNothing);
     await openSettings(tester, 'app');
     expect(find.byKey(const ValueKey('group-consent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('check-egress')), findsNothing);
+    expect(find.byKey(const ValueKey('check-askUser')), findsNothing);
     expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
     expect(find.byKey(const ValueKey('check-filesPanel')), findsNothing);
     expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);

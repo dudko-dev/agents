@@ -474,6 +474,7 @@ const appWordsEn =
     'Delete everything\u0001'
     'Allowed hosts\u0001'
     'Comma-separated; {wildcard} covers subdomains. Empty = any public https host — risky in a browser, which cannot pin DNS; keep a list. Only sites that allow cross-origin reads (CORS) answer at all.\u0001'
+    'This looks like a password or a key.\u0001'
     'The key works.\u0001'
     'Language\u0001'
     'Models\u0001'

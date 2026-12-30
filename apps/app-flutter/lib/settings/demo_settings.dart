@@ -242,8 +242,12 @@ class DemoSettings {
   /// The hosts as the person typed them (commas or spaces between).
   String get egressAllow => _v('egressAllow');
 
-  /// The allowed hosts; none = any public https host.
-  List<String> get egressHosts => parseHosts(egressAllow);
+  /// The allowed hosts; none = any public https host. An entry of nothing but dots and brackets
+  /// names no host (the core drops it).
+  List<String> get egressHosts => [
+    for (final host in parseHosts(egressAllow))
+      if (RegExp(r'[^.\[\]]').hasMatch(host)) host,
+  ];
 
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
@@ -410,6 +414,13 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'theme': 'dark',
 });
 
+/// The most of the hosts' text that is kept (the web app's bound).
+const egressAllowMax = 500;
+
+/// The hosts' text as it may be kept: bounded, and never something that looks like a secret.
+bool isEgressAllow(Object? value) =>
+    value is String && value.length <= egressAllowMax && findSecret(value) == null;
+
 /// "a.com, *.b.org c.net" as a list of host patterns (the web demo's rule).
 List<String> parseHosts(String text) => [
   for (final h in text.split(RegExp(r'[\s,;]+')))
@@ -455,7 +466,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'selfSettingsOff' =>
     value is List && value.length <= 50 && value.every((n) => n is String && _toolName.hasMatch(n)),
   // Host names: short, and never a credential pasted into the wrong box.
-  'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
+  'egressAllow' => isEgressAllow(value),
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,

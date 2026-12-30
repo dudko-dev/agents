@@ -556,6 +556,7 @@ const appWordKeys = <String>[
   'set.deleteAllGo',
   'set.hosts',
   'set.hostsNote',
+  'set.hostsSecret',
   'set.keyOk',
   'set.language',
   'set.models',

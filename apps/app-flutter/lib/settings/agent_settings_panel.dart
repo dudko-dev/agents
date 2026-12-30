@@ -8,7 +8,6 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -265,42 +264,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                 lead: tr('fl.caps.helpersLead'),
                 state: s.helpers && widget.onDevice ? tr('fl.caps.offDevice') : null,
               ),
-              _switch('askUser', tr('fl.caps.ask'), s.askUser, lead: tr('fl.caps.askLead')),
-              _switch(
-                'egress',
-                tr('set.webFetch'),
-                s.egress,
-                lead: tr('set.webFetchLead'),
-                state: !s.egress
-                    ? null
-                    : s.egressHosts.isEmpty
-                    ? tr('set.webFetchAny')
-                    : trn('set.webFetchHosts', s.egressHosts.length),
-                stateOn: true,
-              ),
-              if (s.egress)
-                Field(
-                  label: tr('set.hosts'),
-                  below: Builder(
-                    builder: (context) => Note(
-                      '',
-                      // A browser cannot pin DNS and reads only what CORS lets it; an app on a
-                      // device has neither limit.
-                      spans: withCode(
-                        context,
-                        tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'),
-                        const {'wildcard': '*.host'},
-                      ),
-                    ),
-                  ),
-                  child: TextBox(
-                    key: const ValueKey('input-egressAllow'),
-                    semanticLabel: tr('set.hosts'),
-                    value: s.egressAllow,
-                    placeholder: 'en.wikipedia.org, *.github.com',
-                    onChanged: (v) => _set('egressAllow', v),
-                  ),
-                ),
               _switch(
                 'decision',
                 byDevice

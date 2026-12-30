@@ -4811,6 +4811,17 @@ class DemoAppState extends State<DemoApp> {
             onRunSql: (on) => _update({'runSql': on}),
             workspace: _settings.workspace,
             onWorkspace: (on) => _update({'workspace': on}),
+            web: remote
+                ? null
+                : (
+                    on: _settings.egress,
+                    hosts: _settings.egressAllow,
+                    onSwitch: (on) => _update({'egress': on}),
+                    onHosts: (text) => _update({'egressAllow': text}),
+                  ),
+            askUser: remote
+                ? null
+                : (value: _settings.askUser, onChanged: (on) => _update({'askUser': on})),
           ),
           if (!remote) _selfLine(context),
           _group(SettingsGroup.consent, snapshot, remote),
