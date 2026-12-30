@@ -304,6 +304,20 @@ export const planSiteRequest = (input: unknown): SiteRequestPlan => {
   return { method, body, contentType: SITE_CONTENT_TYPES[kind] }
 }
 
+/**
+ * Whether a call asks a tool that only reads for more than that: a method other than GET, or a
+ * body. An empty field is none (some models fill every field).
+ */
+export const asksToWrite = (input: unknown): boolean => {
+  const { method, body } = (input ?? {}) as { method?: unknown; body?: unknown }
+  const absent = (v: unknown): boolean => v === undefined || v === null || v === ''
+  return !absent(body) || !(absent(method) || String(method).toUpperCase() === 'GET')
+}
+
+/** The refusal of such a call. */
+export const SITE_READ_ONLY =
+  'egress denied: this tool only reads here (a GET with no body) - nothing was sent or changed'
+
 /** What "Always" for a write is remembered under: this host's writes, and nothing else. */
 export const siteWriteGrant = (host: string): string => `web_fetch\u0000write\u0000${host}`
 

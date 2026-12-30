@@ -315,7 +315,10 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
               if (consent) {
                 site = await approveSite?.(name, consent, input, readOnly, abortSignal)
               }
-              if (!site?.covered) await approve(name, input, readOnly, undefined, own)
+              // Nobody is asked about a call the tool refuses anyway.
+              if (!site?.covered && !own?.refused) {
+                await approve(name, input, readOnly, undefined, own)
+              }
             } finally {
               unfollow?.()
             }

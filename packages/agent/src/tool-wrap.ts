@@ -145,6 +145,7 @@ export const wrapTool = (
           builtIn,
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(own?.siteWrite ? { describeWrite: own.siteWrite } : {}),
+          ...(own?.refused ? { refused: true } : {}),
           ...(codeExecution ? { codeExecution } : {}),
           signal: options?.abortSignal,
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
