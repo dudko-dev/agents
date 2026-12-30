@@ -220,7 +220,7 @@ packages:
       path: "../../packages/agent-flutter-tts"
       relative: true
     source: path
-    version: "0.0.0"
+    version: "0.1.0"
   dudko_agent_quickjs:
     dependency: "direct main"
     description:

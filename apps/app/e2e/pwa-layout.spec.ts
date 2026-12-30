@@ -206,4 +206,70 @@ test.describe('the phone on its side', () => {
     expect(files.right).toBeLessThanOrEqual(width - SIDEWAYS.right)
     expect(await sidewaysScroll(page)).toBe(0)
   })
+
+  // Wide enough for both panels beside the chat (an iPhone in landscape is 844 px or more): each
+  // stands between the column and the notch, so the column must not keep clear of it again.
+  for (const [width, height] of [
+    [844, 390],
+    [852, 393],
+    [932, 430],
+  ] as const)
+    test(`both panels beside the chat at ${width}x${height}: the header's buttons are inside it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await chat(page)
+      await insets(page, SIDEWAYS)
+      for (const name of ['Show chats', 'Show files']) {
+        const button = page.getByRole('button', { name, exact: true })
+        if ((await button.getAttribute('aria-pressed')) === 'false') await button.click()
+      }
+      await atRest(page)
+      await expect(page.locator('.awr-chat__sidebar')).toBeVisible()
+      await expect(page.locator('.awr-chat__files')).toBeVisible()
+      await expect(page.locator('.awr-chat--narrow')).toHaveCount(0)
+      // The counts of a long conversation.
+      await page
+        .locator('.awr-chat__header .awr-usage__tokens')
+        .evaluate((el) => (el.textContent = '683k↑ 33k↓'))
+
+      const at = await page.evaluate(() => {
+        const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+        const header = document.querySelector('.awr-chat__header')!
+        const visible = [...header.children].filter((el) => el.getBoundingClientRect().width > 0)
+        const main = rect('.awr-chat__main')
+        const of = (s: string) => [rect(s).left - main.left, main.right - rect(s).right]
+        return {
+          header: { left: rect('.awr-chat__header').left, right: rect('.awr-chat__header').right },
+          parts: visible.map((el) => {
+            const r = el.getBoundingClientRect()
+            return { left: r.left, right: r.right }
+          }),
+          gaps: [...of('.awr-chat__header'), ...of('.awr-composer2')],
+        }
+      })
+      expect(at.parts.length).toBeGreaterThan(3)
+      for (const [i, part] of at.parts.entries()) {
+        expect(part.left).toBeGreaterThanOrEqual(at.header.left)
+        expect(part.right).toBeLessThanOrEqual(at.header.right)
+        if (i > 0) expect(part.left).toBeGreaterThanOrEqual(at.parts[i - 1]!.right - 0.5)
+      }
+      // The name's words are whole or not there.
+      const cut = await page.locator('.awr-chat__header .brand').evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        const out: string[] = []
+        while (words.nextNode()) {
+          const range = document.createRange()
+          range.selectNodeContents(words.currentNode)
+          const r = range.getBoundingClientRect()
+          if (r.top < box.bottom - 1 && r.right > box.right + 0.5) out.push(range.toString())
+        }
+        return out
+      })
+      expect(cut).toEqual([])
+      // The column uses its room: the notch's 59 px are kept by the panels.
+      for (const gap of at.gaps) expect(gap).toBeLessThanOrEqual(24)
+      expect(await sidewaysScroll(page)).toBe(0)
+    })
 })

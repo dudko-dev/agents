@@ -20,6 +20,7 @@ import type {
   Agent,
   AgentEvent,
   AgentEventHandler,
+  AskUserHandler,
   AppSamplingRequest,
   AppSamplingResult,
   AppSamplingView,
@@ -29,21 +30,29 @@ import type {
   CompactResult,
   RunControl,
   RunFile,
+  RunOptions,
   RunResult,
   SessionWatch,
   ToolApprovalContext,
-  ToolApprovalDecision,
   ToolApprovalMode,
   ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
-import { createApprovalQueue } from './approval-queue.js'
+import { createApprovalQueue, type ApprovalQueue } from './approval-queue.js'
 import { newChatId } from './chat-history.js'
 import {
   askUserWith,
   createQuestionQueue,
   questionTimeoutOf,
   type PendingQuestion,
+  type QuestionQueue,
 } from './questions.js'
+import {
+  chatViewOf,
+  createHiddenFeed,
+  waitsForPerson,
+  type ChatActivity,
+  type HiddenChatFollower,
+} from './hidden-chats.js'
 import {
   agentStateReducer,
   agentStatusOf,
@@ -80,7 +89,10 @@ export interface AgentRunInfo {
 
 /** How a controller behaves. `useAgent`'s options are these plus `deps`. */
 export interface AgentControllerOptions {
-  /** Invoked for every raw agent event, after the internal reducer folds it. */
+  /**
+   * Invoked for every raw agent event, after the internal reducer folds it. With `backgroundRuns`
+   * also for those of the chats not shown: `onRunEvent` says which run an event is of.
+   */
   onEvent?: AgentEventHandler
   /**
    * The events of the runs this controller starts, each with the run it is of; after `onEvent`.
@@ -157,7 +169,24 @@ export interface AgentControllerOptions {
    * `setThinkingLevels` (or a new value through `update`'s `options`): no new controller.
    */
   thinkingLevels?: readonly ThinkingChoice[]
+  /**
+   * A chat goes on answering after another one is opened (default off: leaving a chat stops its
+   * run). At most `maxRuns` chats are answered at once (default 3; one that waits for the person
+   * counts), and only one of them by a model on this device. A run over a limit is refused, not
+   * queued (`RunGoalOptions.onRefused`, `runRefusal`). `loadChat` of a chat that is being answered
+   * shows it as it is; the others are in the snapshot's `chats`. A host that saves chats hands the
+   * hidden ones to its saver with `followHiddenChats`; to delete one, it calls the saver's `forget`
+   * and then `forgetSession`, which stops its run.
+   */
+  backgroundRuns?: boolean | { maxRuns?: number }
 }
+
+/** Why something was refused while other chats are answered (`backgroundRuns`). */
+export type RunRefusal =
+  /** `limit` chats are being answered already. */
+  | { reason: 'too-many-chats'; limit: number }
+  /** Another chat is being answered by the model on this device. */
+  | { reason: 'device-busy' }
 
 export interface ApproveOptions {
   /** Also allow this tool for the rest of the agent's life ("always allow"). */
@@ -187,6 +216,11 @@ export interface RunGoalOptions {
    * agents (the core's `run(goal, { mode })`; the app's `/orchestrate`).
    */
   mode?: 'plan' | 'orchestrator' | 'auto'
+  /**
+   * Told when a limit refuses the run (`backgroundRuns`), before `run` returns: nothing was sent,
+   * and nothing of it is shown.
+   */
+  onRefused?: (refusal: RunRefusal) => void
 }
 
 /** `send`'s options. */
@@ -249,6 +283,11 @@ export interface AgentControllerSnapshot extends AgentUiState {
    * Absent (false) for an agent in the page, whose saved chats say so themselves.
    */
   restoring?: boolean
+  /**
+   * The chats that are not shown and have something to say in a list of chats, by id
+   * (`backgroundRuns`; empty without it).
+   */
+  chats: Readonly<Record<string, ChatActivity>>
 }
 
 // ── the methods ──────────────────────────────────────────────────────────
@@ -272,8 +311,8 @@ export interface AgentControllerActions {
    */
   run: (goal: string, options?: RunGoalOptions) => Promise<RunResult | undefined>
   /**
-   * Abort the in-flight run of THIS tab (observed between phases and mid-stream), going or waiting
-   * for the session. A run followed from another tab is stopped only by `stopRemote`.
+   * Abort the shown chat's run of THIS tab (observed between phases and mid-stream), going or
+   * waiting for the session. A run followed from another tab is stopped only by `stopRemote`.
    */
   stop: () => void
   /**
@@ -403,6 +442,20 @@ export interface AgentControllerActions {
 export interface AgentController extends AgentControllerActions {
   /** The current snapshot: the same object until something changes, then a new one. */
   getSnapshot: () => AgentControllerSnapshot
+  /** Abort the run of every chat of this tab, shown or not (the page is being frozen, say). */
+  stopAll: () => void
+  /**
+   * Why a limit would refuse a run of the shown chat now (`backgroundRuns`): ask before clearing
+   * what the person typed. `'compact'` / `'sampling'`: why `compact` or `sampleForApp` would be
+   * refused. `undefined`: no limit does.
+   */
+  runRefusal: (of?: 'run' | 'compact' | 'sampling') => RunRefusal | undefined
+  /**
+   * Tell `follower` of the chats that are answered while another is shown (`backgroundRuns`), so
+   * that they are saved: a `ChatSaver` is one, whose host's `screen()` reads `getSnapshot()`. It
+   * is told at once of those there are. Returns the unsubscribe.
+   */
+  followHiddenChats: (follower: HiddenChatFollower) => () => void
   /**
    * Call `listener` after every change (never at once on subscribing). Returns the unsubscribe.
    * After `dispose` nothing is called and subscribing does nothing.
@@ -437,6 +490,65 @@ const modeOf = (config: BrowserAgentConfig): ToolApprovalMode =>
 /** "Always allow" given to MCP Apps' tools, for the page's life (`appToolGrants`). */
 const pageAppToolGrants = new Set<string>()
 
+const MAX_BACKGROUND_RUNS = 3
+
+/** A run under way in a lane. */
+interface LaneRun {
+  /** The agent it started with: a rebuild does not take it. */
+  readonly agent: Agent
+  readonly abort: AbortController
+  readonly control: RunControl
+  readonly info: AgentRunInfo
+  /** Its agent gates each run in a mode of its own, so it may go on while another chat is shown. */
+  readonly perRunMode: boolean
+  /** A model on this device answers in it. */
+  readonly device: boolean
+  /** The consent mode it is gated by. */
+  mode: ToolApprovalMode
+  /** The thinking it was asked with. */
+  thinking: RunOptions['thinking']
+  /** Its `run.start` was heard: the session is its own. */
+  started: boolean
+  /** Its conversation was cleared or deleted: nothing of it is kept, sent or saved. */
+  dropped: boolean
+  failed: boolean
+  /** The consent requests and questions it announced. */
+  readonly asked: Set<string>
+}
+
+/** One chat as the controller holds it: the one shown, and each with a run. */
+interface Lane {
+  readonly sessionId: string
+  state: AgentUiState
+  readonly approvals: ApprovalQueue
+  readonly questions: QuestionQueue
+  pendingQuestions: PendingQuestion[]
+  run?: LaneRun | undefined
+  /** No chat's view any more: it is here only until its stopped run has wound down. */
+  detached: boolean
+}
+
+/** The id of the consent request or question an event announces, also a helper's. */
+const requestIdOf = (event: AgentEvent): string | undefined => {
+  let of = event
+  while (of.type === 'subagent.event') of = of.event
+  return of.type === 'tool.approval-requested' || of.type === 'user.question-asked'
+    ? of.id
+    : undefined
+}
+
+const STRICTNESS = { allow: 0, ask: 1, deny: 2 } as const
+
+/** `next` when it is no looser than `now` (writes first), by the core's own rule; else `now`. */
+const stricterMode = (now: ToolApprovalMode, next: ToolApprovalMode): ToolApprovalMode => {
+  const decide = agentCoreIfLoaded()?.decideToolPermission
+  if (!decide) return next
+  const rank = (mode: ToolApprovalMode, readOnly: boolean): number =>
+    STRICTNESS[decide({ toolName: '', readOnly, mode })]
+  const change = rank(next, false) - rank(now, false) || rank(next, true) - rank(now, true)
+  return change >= 0 ? next : now
+}
+
 const snapshotOf = (
   state: AgentUiState,
   extra: {
@@ -445,6 +557,7 @@ const snapshotOf = (
     approvalMode: ToolApprovalMode
     thinking: ThinkingChoice
     thinkingLevels: ThinkingChoice[]
+    chats: Readonly<Record<string, ChatActivity>>
   },
 ): AgentControllerSnapshot => {
   // Another tab's run of this conversation counts as running here: the composer steers it, Stop
@@ -463,6 +576,7 @@ const snapshotOf = (
     thinking: extra.thinking,
     thinkingLevels: extra.thinkingLevels,
     sessionId: extra.sessionId,
+    chats: extra.chats,
   })
 }
 
@@ -481,6 +595,7 @@ export const createInitialAgentSnapshot = (
     approvalMode: modeOf(config),
     thinking: initialThinkingOf(options.thinking, thinkingLevels),
     thinkingLevels,
+    chats: Object.freeze({}),
   })
 }
 
@@ -510,11 +625,10 @@ export const createAgentController = (
   let disposed = false
 
   // ── the store ──
-  let state = createInitialAgentState()
-  let pendingQuestions: PendingQuestion[] = []
-  // The memory session runs go to; a chat-history switch changes it.
-  let sessionId = initialConfig.sessionId ?? 'default'
-  let approvalMode: ToolApprovalMode = modeOf(initialConfig)
+  // The mode the agent runs with: switched live, and taken by every new agent and run.
+  let mode: ToolApprovalMode = modeOf(initialConfig)
+  // The config's mode is the source of truth when IT changes; applied live.
+  let configMode: ToolApprovalMode = mode
   let snapshot: AgentControllerSnapshot | undefined
   const listeners = new Set<() => void>()
   // The thinking of the next run (`setThinking`), told as a change of the snapshot.
@@ -535,74 +649,215 @@ export const createAgentController = (
       }
     }
   }
-  const dispatch = (action: AgentAction): void => {
-    if (disposed) return
-    const next = agentStateReducer(state, action)
-    if (next === state) return
-    state = next
-    changed()
+
+  // ── the lanes ──
+  // The chat shown, and every chat with a run. Without `backgroundRuns` a chat that was left is
+  // only here until its stopped run has wound down.
+  const lanes = new Set<Lane>()
+  const newLane = (sessionId: string, state: AgentUiState): Lane => {
+    // Consent requests and the model's questions (ask_user) wait here for the person, by id. One
+    // the core stops waiting for (its timeoutMs ran out, the run stopped) leaves by its signal; a
+    // run's end takes the rest down. The questions' timeout is read from the latest config.
+    const lane: Lane = {
+      sessionId,
+      state,
+      approvals: createApprovalQueue(),
+      questions: createQuestionQueue({
+        timeoutMs: () => questionTimeoutOf(config.askUser),
+        onChange: (pending) => {
+          if (disposed) return
+          lane.pendingQuestions = pending
+          if (lane === shown) changed()
+        },
+      }),
+      pendingQuestions: [],
+      detached: false,
+    }
+    lanes.add(lane)
+    return lane
+  }
+  // The memory session runs go to is the shown lane's; a chat-history switch changes it.
+  let shown: Lane = newLane(initialConfig.sessionId ?? 'default', createInitialAgentState())
+  // An MCP App's requests are kept in a queue of their own: they are not a run's, so a run ending
+  // (or stopped) does not answer them.
+  const appApprovals = createApprovalQueue()
+
+  // How the chats that were answered unseen ended, until they are shown or deleted.
+  const unseen = new Map<string, 'unseen' | 'failed'>()
+  let chats: Readonly<Record<string, ChatActivity>> = Object.freeze({})
+  const feed = createHiddenFeed()
+  /** The marks of the chats not shown, anew: whether one changed. */
+  const syncMarks = (): boolean => {
+    const next = new Map<string, ChatActivity>(unseen)
+    for (const lane of lanes) {
+      if (lane === shown || lane.detached) continue
+      next.set(lane.sessionId, waitsForPerson(lane.state) ? 'waiting' : 'working')
+    }
+    const same =
+      next.size === Object.keys(chats).length && [...next].every(([id, mark]) => chats[id] === mark)
+    if (!same) chats = Object.freeze(Object.fromEntries(next))
+    return !same
   }
 
-  // ── the agent and its run ──
+  const dispatchTo = (lane: Lane, action: AgentAction): void => {
+    if (disposed) return
+    const before = lane.state
+    const next = agentStateReducer(before, action)
+    if (next === before) return
+    lane.state = next
+    if (lane === shown) changed()
+    else if (!lane.detached) {
+      // A hidden chat folds its events silently: listeners hear of a change of its mark only.
+      feed.tell(chatViewOf(lane.sessionId, next))
+      if (syncMarks()) changed()
+    }
+    // The notebook is the agent's, not a chat's: what one chat learnt the others show too.
+    if (next.learned !== before.learned && action.type !== 'notebook') {
+      for (const other of lanes) {
+        if (other !== lane) dispatchTo(other, { type: 'notebook', lessons: next.learned })
+      }
+    }
+  }
+  const dispatch = (action: AgentAction): void => dispatchTo(shown, action)
+
+  // ── the agent and its runs ──
   let agent: Agent | undefined
-  let abort: AbortController | undefined
-  // The in-flight run's control: how `send` and `stopSubagent` reach it.
-  let control: RunControl | undefined
   let generation = 0
-  // The chat in view, counted up by `loadChat` / `reset`: a run of an earlier one says nothing
-  // into this one's state.
-  let views = 0
-  // The run under way: the session it writes, and whether `reset` dropped that conversation.
-  let live: { session: string; dropped: boolean } | undefined
-  // What the person told a run that was stopped by `loadChat` and never took, by session: offered
-  // in `undelivered` whenever that chat is in view, until they send or discard it.
+  // The model that writes an agent's summaries, when the config names one.
+  const summaryModels = new WeakMap<Agent, unknown>()
+  // How often each conversation was cleared or deleted: an answer asked before says nothing after.
+  const cleared = new Map<string, number>()
+  const clearedNow = (session: string): void => {
+    cleared.set(session, (cleared.get(session) ?? 0) + 1)
+  }
+  // What the person told a run whose chat was left and never took, by session: offered in
+  // `undelivered` whenever that chat is in view, until they send or discard it.
   const owed = new Map<string, string[]>()
+  const owe = (session: string, texts: string[]): void => {
+    if (texts.length > 0) owed.set(session, [...(owed.get(session) ?? []), ...texts])
+  }
   const offerOwed = (): void => {
-    const have = [...state.undelivered]
+    const offered = shown.state.undelivered
+    const have = [...offered]
     // (What the chat's saved record offered already is not offered twice.)
-    const more = (owed.get(sessionId) ?? []).filter((text) => {
+    const more = (owed.get(shown.sessionId) ?? []).filter((text) => {
       const at = have.indexOf(text)
       if (at < 0) return true
       have.splice(at, 1)
       return false
     })
     if (more.length === 0) return
-    dispatch({ type: 'undelivered', texts: [...state.undelivered, ...more], keepQueued: true })
+    dispatch({ type: 'undelivered', texts: [...offered, ...more], keepQueued: true })
   }
 
-  // Consent requests waiting for approve()/deny(), by request id. One the core stops waiting
-  // for (its timeoutMs ran out, the run stopped) leaves its queue by its signal. An MCP App's are
-  // kept in a queue of their own: they are not the run's, so a run ending (or stopped) does not
-  // answer them.
-  const approvals = createApprovalQueue()
-  const appApprovals = createApprovalQueue()
-  // The model's questions waiting for the person (ask_user), by id. One the core stops waiting
-  // for (its timeoutMs ran out, the run stopped) leaves by its signal; a run's end takes the rest
-  // down. The timeout is read from the latest config, when a question arrives.
-  const questionQueue = createQuestionQueue({
-    timeoutMs: () => questionTimeoutOf(config.askUser),
-    onChange: (pending) => {
-      if (disposed) return
-      pendingQuestions = pending
-      changed()
-    },
-  })
-  const uiOnRequest = (req: ToolApprovalRequest, ctx?: ToolApprovalContext) =>
-    (req.app ? appApprovals : approvals).handler(req, ctx)
-  const settleAll = (decision: ToolApprovalDecision): void => approvals.settleAll(decision)
+  // ── several chats at once (`backgroundRuns`) ──
+  const background = (): boolean => Boolean(options.backgroundRuns)
+  const maxRuns = (): number => {
+    const set = options.backgroundRuns
+    if (!set) return 1
+    const max = typeof set === 'object' ? set.maxRuns : undefined
+    return typeof max === 'number' && max >= 1 ? Math.floor(max) : MAX_BACKGROUND_RUNS
+  }
+  /** `lane`'s run goes on when its chat is left. */
+  const goesOn = (lane: Lane): boolean =>
+    background() && Boolean(lane.run?.perRunMode && !lane.run.dropped)
 
-  // The mode the agent runs with: switched live, and taken by every new agent.
-  let mode: ToolApprovalMode = approvalMode
-  // The config's mode is the source of truth when IT changes; applied live.
-  let configMode: ToolApprovalMode = approvalMode
+  /** A model that runs on this device (WebLLM, the browser's own): it answers one at a time. */
+  const onDevice = (model: unknown): boolean =>
+    typeof model === 'object' &&
+    model !== null &&
+    agentCoreIfLoaded()?.selectToolMode?.(model as Agent['models']['executor']) === 'prompted'
+  const summaryModelOf = (of: Agent): unknown => summaryModels.get(of) ?? of.models?.synthesizer
+  const runsOnDevice = (of: Agent): boolean => {
+    const { planner, executor, synthesizer, tiers } = of.models ?? {}
+    const stages = [planner, executor, synthesizer, ...Object.values(tiers ?? {})]
+    return [...stages, summaryModelOf(of)].some(onDevice)
+  }
+  const deviceHeldByAnother = (session: string): boolean =>
+    [...lanes].some((l) => l.sessionId !== session && l.run?.device)
+
+  // A chat takes no other run while one of its own is under way or winding down - and, without
+  // `backgroundRuns`, none while a run of a chat that was left winds down.
+  const occupied = (session: string): boolean =>
+    [...lanes].some((l) => l.run && (l.sessionId === session || (!background() && l.detached)))
+  /** The limit that refuses a run of `session` by `of` now. */
+  const refusalOf = (session: string, of: Agent): RunRefusal | undefined => {
+    const others = [...lanes].filter((l) => l.run && l.sessionId !== session)
+    const limit = maxRuns()
+    if (others.length >= limit) return { reason: 'too-many-chats', limit }
+    if (others.some((l) => l.run?.device) && runsOnDevice(of)) return { reason: 'device-busy' }
+    return undefined
+  }
+  const runRefusal = (of: 'run' | 'compact' | 'sampling' = 'run'): RunRefusal | undefined => {
+    const current = agent
+    if (disposed || !current) return undefined
+    const session = shown.sessionId
+    if (of === 'run') return occupied(session) ? undefined : refusalOf(session, current)
+    const model = of === 'sampling' ? current.models?.synthesizer : summaryModelOf(current)
+    return background() && deviceHeldByAnother(session) && onDevice(model)
+      ? { reason: 'device-busy' }
+      : undefined
+  }
+
+  // What is asked of a chat and answers later lands in that chat while it is held, not in whichever
+  // chat is shown by then. (Without `backgroundRuns`: in the one shown.)
+  const pinned = (): ((action: AgentAction) => void) => {
+    const session = shown.sessionId
+    const before = cleared.get(session)
+    return (action) => {
+      if (!background()) return dispatch(action)
+      if (cleared.get(session) !== before) return
+      const lane = [...lanes].find((l) => l.sessionId === session && !l.detached)
+      if (lane) dispatchTo(lane, action)
+    }
+  }
+
+  // A request reaches its own chat: the run that announced it. One of no run of this controller's
+  // (the host ran the agent itself) is the shown chat's.
+  const askerOf = (id: string): Lane => [...lanes].find((l) => l.run?.asked.has(id)) ?? shown
+  const uiOnRequest = (req: ToolApprovalRequest, ctx?: ToolApprovalContext) =>
+    (req.app ? appApprovals : askerOf(req.id).approvals).handler(req, ctx)
+  const uiOnQuestion: AskUserHandler = (request, ctx) =>
+    askerOf(request.id).questions.handler(request, ctx)
+
+  const settle = (lane: Lane, reason: string): void => {
+    lane.approvals.settleAll({ approved: false, reason })
+    lane.questions.cancel()
+  }
+  const halt = (lane: Lane, reason: string): void => {
+    // The run's signal first: the core ends a question's wait as stopped, then nobody is asked.
+    lane.run?.abort.abort()
+    settle(lane, reason)
+  }
+
+  // The consent mode in effect for the chat shown: its run's, while that has one of its own.
+  const policy = (): ToolApprovalMode =>
+    background() && shown.run?.perRunMode ? shown.run.mode : mode
 
   const setApprovalMode = (next: ToolApprovalMode): void => {
     if (disposed) return
+    const before = policy()
     mode = next
-    agent?.setToolApprovalMode(next)
-    if (approvalMode === next) return
-    approvalMode = next
-    changed()
+    // What the core does with the choice: the shown chat's run takes it as it is, every other
+    // only when it is stricter.
+    const agents = new Set(agent ? [agent] : [])
+    const tightened: LaneRun[] = []
+    for (const lane of lanes) {
+      if (!lane.run) continue
+      const was = lane.run.mode
+      lane.run.mode = lane === shown ? next : stricterMode(was, next)
+      if (lane !== shown && lane.run.mode !== was) tightened.push(lane.run)
+      agents.add(lane.run.agent)
+    }
+    if (background()) {
+      for (const of of agents) of.setToolApprovalMode(next, { runId: shown.run?.info.runId })
+      // Named one by one: the core tightens other runs only by a choice stricter than its own mode,
+      // and a run loosened by its own choice may be looser than that.
+      for (const { agent: of, info } of tightened) {
+        if (info.runId) of.setToolApprovalMode(next, { runId: info.runId })
+      }
+    } else agent?.setToolApprovalMode(next)
+    if (policy() !== before) changed()
   }
 
   // The build's own status. A rebuild while a run is in flight (a setting changed mid-run) must
@@ -612,7 +867,7 @@ export const createAgentController = (
   let buildStatus: BuildStatus = { status: 'idle' }
   const setBuildStatus = (next: BuildStatus): void => {
     buildStatus = next
-    if (!abort) dispatch({ type: 'status', ...next })
+    if (!occupied(shown.sessionId)) dispatch({ type: 'status', ...next })
   }
 
   // Build (and rebuild) the agent. Model resolution is async (dynamic provider imports, vault key
@@ -636,7 +891,7 @@ export const createAgentController = (
     const routeApprovals = options.approvals !== false && !cfg.toolApproval?.onRequest
     // ...and so do the model's questions, when askUser is on without a handler of the host's.
     const askUser =
-      options.questions !== false ? askUserWith(cfg.askUser, questionQueue.handler) : cfg.askUser
+      options.questions !== false ? askUserWith(cfg.askUser, uiOnQuestion) : cfg.askUser
     const built: BrowserAgentConfig = {
       ...cfg,
       ...(routeApprovals
@@ -654,9 +909,11 @@ export const createAgentController = (
       .then((next) => {
         if (cancelled) return
         next.setToolApprovalMode(mode)
+        summaryModels.set(next, built.compaction?.model)
         agent = next
         // The notebook belongs to the agent just built: what its store brought back (or nothing).
-        dispatch({ type: 'notebook', lessons: lessonsOf(next.listLearnedSkills()) })
+        const lessons = lessonsOf(next.listLearnedSkills())
+        for (const lane of lanes) dispatchTo(lane, { type: 'notebook', lessons })
         setBuildStatus({ status: 'ready' })
       })
       .catch((err) => {
@@ -672,9 +929,6 @@ export const createAgentController = (
   let watch: SessionWatch | undefined
   // What the watch was opened for (`undefined` db: none opened).
   let watched: { db: string | undefined; sessionId: string } | undefined
-  // A run of this tab has started (its `run.start`): it holds the session. While it only WAITS for
-  // the session, the other tab's run is still followed.
-  let started = false
   const closeWatch = (): void => {
     watch?.close()
     watch = undefined
@@ -682,6 +936,7 @@ export const createAgentController = (
   const syncWatch = (): void => {
     const db =
       options.watch !== false && config.sessionLock !== 'off' ? dbNameOf(config.memory) : undefined
+    const sessionId = shown.sessionId
     if (watched && watched.db === db && watched.sessionId === sessionId) return
     const core = agentCoreIfLoaded()
     if (db && !core) {
@@ -704,7 +959,9 @@ export const createAgentController = (
       sessionId,
       onEvent: (event) => {
         // A run of this tab holds the session: a late message of the one before it is not ours.
-        if (started) return
+        // (`run.started`: its `run.start` was heard. While it only WAITS for the session, the
+        // other tab's run is still followed.)
+        if (shown.run?.started) return
         dispatch({
           type: 'event',
           event,
@@ -714,7 +971,7 @@ export const createAgentController = (
         })
       },
       onState: (s) => {
-        if (started && s.running) return
+        if (shown.run?.started && s.running) return
         dispatch({
           type: 'remote',
           remote: {
@@ -744,7 +1001,10 @@ export const createAgentController = (
         if (disposed || !current || typeof current.reloadLearnedSkills !== 'function') return
         void current
           .reloadLearnedSkills()
-          .then((skills) => dispatch({ type: 'notebook', lessons: lessonsOf(skills) }))
+          .then((skills) => {
+            const lessons = lessonsOf(skills)
+            for (const lane of lanes) dispatchTo(lane, { type: 'notebook', lessons })
+          })
           .catch(() => {})
       },
     )
@@ -755,15 +1015,54 @@ export const createAgentController = (
   const writing = new Map<Promise<unknown>, string>()
 
   // ── the methods ──
-  const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
+  /** A lane not shown whose run is over is let go of: the saved chat is what is left of it. */
+  const retire = (lane: Lane, ended: LaneRun): void => {
+    lanes.delete(lane)
+    if (!lane.detached) {
+      unseen.set(lane.sessionId, ended.failed ? 'failed' : 'unseen')
+      feed.release(lane.sessionId)
+    }
+    if (syncMarks()) changed()
+  }
+
+  const runIn = async (
+    lane: Lane,
+    goal: string,
+    runOptions?: RunGoalOptions,
+    // A follow-up of a chat not shown goes on as the run before it did.
+    carried?: Pick<LaneRun, 'mode' | 'thinking'>,
+  ): Promise<RunResult | undefined> => {
     const current = agent
     // An agent was built: the core is loaded.
     const core = agentCoreIfLoaded()
-    if (disposed || !current || abort || !core) return undefined // not ready, or already running
+    const session = lane.sessionId
+    // Not ready, or already running.
+    if (disposed || !current || !core || occupied(session)) return undefined
+    const refused = refusalOf(session, current)
+    if (refused) {
+      runOptions?.onRefused?.(refused)
+      return undefined
+    }
     const controller = new AbortController()
-    abort = controller
     const runControl = core.createRunControl()
-    control = runControl
+    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
+    const runId = globalThis.crypto ? newChatId() : undefined
+    const info: AgentRunInfo = { runId, sessionId: session }
+    const running: LaneRun = {
+      agent: current,
+      abort: controller,
+      control: runControl,
+      info,
+      perRunMode: typeof current.toolApprovalModeOf === 'function',
+      device: runsOnDevice(current),
+      mode: carried?.mode ?? mode,
+      thinking: undefined,
+      started: false,
+      dropped: false,
+      failed: false,
+      asked: new Set(),
+    }
+    lane.run = running
     // What the run never showed the agent; read once it is over.
     let left: string[] = []
     // Stopped - here, or from another tab (the run's own result says so).
@@ -771,15 +1070,11 @@ export const createAgentController = (
     // Whether it began (its run.start): a run stopped while it only waited began nothing.
     let began = false
     const shownGoal = runOptions?.label ?? goal
-    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
-    const runId = globalThis.crypto ? newChatId() : undefined
-    const view = views
-    const mine = { session: sessionId, dropped: false }
-    live = mine
+    // A chat that was left without its run going on hears nothing more.
     const say = (action: AgentAction): void => {
-      if (view === views) dispatch(action)
+      if (!lane.detached) dispatchTo(lane, action)
     }
-    dispatch({ type: 'status', status: 'running' })
+    say({ type: 'status', status: 'running' })
     // Shown at once: the run's own turn (`run.start`) comes once it has the session.
     // A message of attachments only has no text to show (`label: ''`): its attachments are it.
     const shownAtAll = Boolean(shownGoal.trim() || runOptions?.attachments?.length)
@@ -791,8 +1086,6 @@ export const createAgentController = (
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
       })
     }
-    const session = sessionId
-    const info: AgentRunInfo = { runId, sessionId: session }
     let over = () => {}
     const written = new Promise<void>((resolve) => (over = resolve))
     writing.set(written, session)
@@ -802,6 +1095,8 @@ export const createAgentController = (
         runOptions?.context === false
           ? undefined
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
+      // The person's pick for this run (`setThinking`); 'auto' sends nothing.
+      running.thinking = carried ? carried.thinking : thinking.runLevel()
       const result = await current.run(goal, {
         signal: controller.signal,
         control: runControl,
@@ -811,23 +1106,26 @@ export const createAgentController = (
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
-        // The person's pick for this run (`setThinking`); 'auto' sends nothing.
-        ...(thinking.runLevel() ? { thinking: thinking.runLevel() } : {}),
+        ...(running.thinking ? { thinking: running.thinking } : {}),
+        ...(background() && running.perRunMode ? { toolApprovalMode: running.mode } : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // Without WebCrypto the core names the run.
           if (event.type === 'run.start') info.runId ??= event.runId
+          const asked = requestIdOf(event)
+          if (asked !== undefined) running.asked.add(asked)
+          if (event.type === 'error' && event.phase === 'run') running.failed = true
           // From here the session is this run's: whatever the run before it still sends is late.
           // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
-          if (start && view === views) {
-            started = true
+          if (start && !lane.detached) {
+            running.started = true
             began = true
           }
-          const shown =
+          const seen =
             start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
           say({
             type: 'event',
-            event: shown,
+            event: seen,
             maxEvents: options.maxEvents,
             at: Date.now(),
             // What the user sent waits with the run: shown as queued meanwhile.
@@ -859,6 +1157,7 @@ export const createAgentController = (
       return result
     } catch (err) {
       left = runControl.pending()
+      running.failed = true
       say({
         type: 'event',
         event: { type: 'error', phase: 'run', error: errMessage(err) },
@@ -868,45 +1167,65 @@ export const createAgentController = (
     } finally {
       writing.delete(written)
       over()
-      abort = undefined
-      started = false
-      control = undefined
-      settleAll({ approved: false, reason: 'the run ended' })
-      // A question the core still had open is no one's now (the core stopped waiting already).
-      questionQueue.cancel()
+      lane.run = undefined
+      settle(lane, 'the run ended')
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
-      dispatch({ type: 'status', ...buildStatus })
-      if (live === mine) live = undefined
+      if (!lane.detached) say({ type: 'status', ...buildStatus })
+      else if (!shown.run) dispatch({ type: 'status', ...buildStatus })
       try {
         options.onRunEnd?.(info)
       } catch {
         /* a bad host handler must not break the run */
       }
-      const gone = view !== views
-      // Stopped while it waited for the session: what the user sent goes back to them.
-      if ((stopped || gone) && !began && shownGoal.trim()) left = [shownGoal, ...left]
-      if (gone) {
-        // Its chat left the view: what that chat was told and the run never took stays that
-        // chat's. (`reset` drops the conversation, these words with it.)
-        if (left.length > 0 && !mine.dropped) {
-          owed.set(session, [...(owed.get(session) ?? []), ...left])
-          if (session === sessionId) offerOwed()
-        }
-      } else if (left.length > 0) {
-        if (!controller.signal.aborted && !stopped && options.followUp !== false) {
-          // Said too late for this run: just send it next.
-          dispatch({ type: 'undelivered', texts: [], settle: true })
-          void run(left.join('\n\n'))
-        } else {
-          dispatch({ type: 'undelivered', texts: left })
-        }
+      const gone = lane.detached
+      let next: string | undefined
+      if (running.dropped) {
+        // (`reset`, a delete: the conversation is gone, these words with it.)
+        say({ type: 'undelivered', texts: [] })
       } else {
-        dispatch({ type: 'undelivered', texts: [] })
+        // Stopped while it waited for the session: what the user sent goes back to them.
+        if ((stopped || gone) && !began && shownGoal.trim()) left = [shownGoal, ...left]
+        if (gone) {
+          // Its chat left the view: what that chat was told and the run never took stays that
+          // chat's.
+          owe(session, left)
+          if (session === shown.sessionId) offerOwed()
+        } else if (left.length > 0) {
+          const current = agent
+          if (
+            !controller.signal.aborted &&
+            !stopped &&
+            options.followUp !== false &&
+            current &&
+            !occupied(session) &&
+            !refusalOf(session, current)
+          ) {
+            // Said too late for this run: just send it next.
+            say({ type: 'undelivered', texts: [], settle: true })
+            next = left.join('\n\n')
+          } else {
+            say({ type: 'undelivered', texts: left })
+            // Of a chat not shown: offered when it is.
+            if (lane !== shown) owe(session, left)
+          }
+        } else {
+          say({ type: 'undelivered', texts: [] })
+        }
       }
+      if (next !== undefined) {
+        // Of a chat not shown: as the run it follows, and with nothing of what the person looks at
+        // now - that is another chat's page.
+        if (lane === shown) void runIn(lane, next)
+        else void runIn(lane, next, { context: false }, running)
+      }
+      if (lane !== shown && !lane.run) retire(lane, running)
     }
   }
+  const run = (goal: string, runOptions?: RunGoalOptions) => runIn(shown, goal, runOptions)
 
   const send = (text: string, sendOptions?: SendOptions): boolean => {
+    // How `send` and `stopSubagent` reach the shown chat's run.
+    const control = shown.run?.control
     if (!control) return false
     const context =
       sendOptions?.context === false
@@ -940,53 +1259,96 @@ export const createAgentController = (
   const stopRemote = (): void => {
     if (watch?.state.running) void watch.stop()
   }
-  const stopSubagent = (id: string): boolean => control?.stopSubagent(id) ?? false
+  const stopSubagent = (id: string): boolean => shown.run?.control.stopSubagent(id) ?? false
   const sendUndelivered = (): void | Promise<unknown> => {
-    const texts = state.undelivered
-    // (A run that is under way or still winding down takes no other: the words stay offered.)
-    if (disposed || abort || texts.length === 0) return
-    owed.delete(sessionId)
+    const texts = shown.state.undelivered
+    // A run under way or still winding down takes no other, and one over a limit is refused: the
+    // words stay offered (`runRefusal` says why).
+    if (disposed || texts.length === 0 || occupied(shown.sessionId)) return
+    if (agent && refusalOf(shown.sessionId, agent)) return
+    owed.delete(shown.sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
     return run(texts.join('\n\n'))
   }
   const discardUndelivered = (): void => {
-    owed.delete(sessionId)
+    owed.delete(shown.sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
   }
 
-  const stop = (): void => {
-    // The run's signal first: the core ends a question's wait as stopped, then nobody is asked.
-    abort?.abort()
-    settleAll({ approved: false, reason: 'stopped by the user' })
-    questionQueue.cancel()
+  const stop = (): void => halt(shown, 'stopped by the user')
+  const stopAll = (): void => {
+    for (const lane of lanes) halt(lane, 'stopped by the user')
   }
 
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
-    questionQueue.answer(id, answer)
+    [...lanes].some((lane) => lane.questions.answer(id, answer))
 
-  // The view is taken from the run under way: it is stopped, since nobody could answer or stop
-  // it from here on, and nothing more is said to it.
-  const leaveView = (): void => {
-    abort?.abort()
-    views += 1
-    control = undefined
-    started = false
+  // The shown chat is about to give way. With `backgroundRuns` its run goes on; else it is
+  // stopped, since nobody could answer or stop it from here on, and nothing more is said to it.
+  const leave = (): void => {
+    if (goesOn(shown)) return
+    shown.run?.abort.abort()
+    shown.detached = true
+  }
+
+  /** `next` is the chat shown from now on. */
+  const show = (next: Lane): void => {
+    const left = shown
+    shown = next
+    snapshot = undefined
+    unseen.delete(next.sessionId)
+    if (left !== next && !left.run) lanes.delete(left)
+    syncMarks()
+    if (left === next) return
+    feed.release(next.sessionId)
+    // (A lane that is not detached goes on.)
+    if (!left.detached) feed.tell(chatViewOf(left.sessionId, left.state))
   }
 
   const reset = (): void => {
     if (disposed) return
-    if (live?.session === sessionId) live.dropped = true
-    owed.delete(sessionId)
-    leaveView()
-    dispatch({ type: 'reset' })
+    const session = shown.sessionId
+    for (const lane of lanes) if (lane.sessionId === session && lane.run) lane.run.dropped = true
+    owed.delete(session)
+    clearedNow(session)
+    shown.run?.abort.abort()
+    shown.detached = true
+    show(newLane(session, agentStateReducer(shown.state, { type: 'reset' })))
+    changed()
     // "New conversation" means the agent forgets it too, not just the view.
-    void config.memory?.clear(sessionId).catch(() => {})
+    void config.memory?.clear(session).catch(() => {})
+  }
+
+  // A deleted chat answering with `backgroundRuns` is stopped, and nothing of it is kept, sent or
+  // told from here on.
+  const dropRuns = (id: string): void => {
+    clearedNow(id)
+    for (const lane of lanes) {
+      if (lane.sessionId !== id || !lane.run) continue
+      lane.run.dropped = true
+      if (lane !== shown) lane.detached = true
+      halt(lane, 'the chat was deleted')
+    }
+    feed.release(id)
+    owed.delete(id)
+    unseen.delete(id)
+    if (syncMarks()) changed()
   }
 
   const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
-    const memory = config.memory
-    if (!memory) return
+    // (Also of a chat still answered unseen since before the option was turned off.)
+    const several =
+      background() ||
+      unseen.has(id) ||
+      [...lanes].some((l) => l !== shown && l.sessionId === id && l.run && !l.detached)
+    if (several) dropRuns(id)
     const under = [...writing].filter(([, of]) => of === id).map(([work]) => work)
+    const memory = config.memory
+    if (!memory) {
+      // Its run's end is waited for all the same: the caller deletes the saved chat next.
+      if (several) await Promise.allSettled(under)
+      return
+    }
     const cleared = memory.clear(id)
     if (under.length === 0) return cleared
     // Cleared now - the page may be closed before that is over - and once more after it.
@@ -1026,14 +1388,29 @@ export const createAgentController = (
     totalUsage?: IUsage
   }): void => {
     if (disposed) return
-    leaveView()
-    const switched = chat.sessionId !== sessionId
-    sessionId = chat.sessionId
-    if (switched) snapshot = undefined
-    const before = state
-    dispatch({ type: 'load', messages: chat.messages ?? [], totalUsage: chat.totalUsage })
+    // A chat that is being answered is shown as it is: what was stored of it is older.
+    const live = [...lanes].find(
+      (l) => l.sessionId === chat.sessionId && l.run && !l.detached && (l !== shown || goesOn(l)),
+    )
+    leave()
+    if (live) show(live)
+    else {
+      const next = newLane(
+        chat.sessionId,
+        agentStateReducer(shown.state, {
+          type: 'load',
+          messages: chat.messages ?? [],
+          totalUsage: chat.totalUsage,
+        }),
+      )
+      // The status came along from the chat that was left, whose run may go on.
+      if (background() && !occupied(next.sessionId)) {
+        next.state = agentStateReducer(next.state, { type: 'status', ...buildStatus })
+      }
+      show(next)
+    }
     // The session is part of the snapshot: a switch is a change even when the view is not.
-    if (switched && state === before) changed()
+    changed()
     offerOwed()
     syncWatch()
   }
@@ -1046,15 +1423,17 @@ export const createAgentController = (
     )
   }
 
-  // The waiting request with this id - the run's or an app's.
+  // The waiting request with this id - a run's or an app's.
+  const consentQueues = (): ApprovalQueue[] => [
+    ...[...lanes].map((lane) => lane.approvals),
+    appApprovals,
+  ]
   const approve = (id: string, opts?: ApproveOptions): void => {
-    if (!approvals.approve(id, { remember: opts?.remember })) {
-      appApprovals.approve(id, { remember: opts?.remember })
-    }
+    consentQueues().some((queue) => queue.approve(id, { remember: opts?.remember }))
   }
 
   const deny = (id: string, reason?: string): void => {
-    if (!approvals.deny(id, reason)) appApprovals.deny(id, reason)
+    consentQueues().some((queue) => queue.deny(id, reason))
   }
 
   const approveAppToolCall = async (
@@ -1067,13 +1446,14 @@ export const createAgentController = (
     if (typeof current.approveAppToolCall !== 'function') {
       throw new Error('This version of @dudko.dev/agent-web cannot ask about an app’s calls')
     }
+    const land = pinned()
     await current.approveAppToolCall(
       call,
       (event) => {
         // Decided (or given up on): nothing waits on the answer any more. The queue drops a
         // request whose signal aborted; this also covers a core that sends no signal.
         if (event.type === 'tool.approval-resolved') appApprovals.deny(event.id, 'no longer asked')
-        dispatch({
+        land({
           type: 'event',
           // The frame that asked rides on the request's `app`: drawn with that frame.
           event:
@@ -1085,7 +1465,11 @@ export const createAgentController = (
         })
       },
       signal,
-      { remembered: options.appToolGrants ?? pageAppToolGrants },
+      {
+        remembered: options.appToolGrants ?? pageAppToolGrants,
+        // Judged by the mode of the chat the app is shown in.
+        ...(background() ? { runId: shown.run?.info.runId, mode: shown.run?.mode ?? mode } : {}),
+      },
     )
   }
 
@@ -1100,24 +1484,33 @@ export const createAgentController = (
     if (typeof current.sampleForApp !== 'function') {
       throw new Error('This version of @dudko.dev/agent-web cannot answer an app’s sampling')
     }
+    if (runRefusal('sampling')) {
+      // The app is told this, in the core's own kind of error.
+      const message = 'The model on this device is answering another chat'
+      const Refused = agentCoreIfLoaded()?.AppSamplingError
+      throw Refused ? new Refused('rate-limited', message) : new Error(message)
+    }
+    const land = pinned()
     return current.sampleForApp(request, {
       approve: approveView,
       ...(signal ? { signal } : {}),
-      sessionId,
+      sessionId: shown.sessionId,
       // The only event: its tokens (phase 'app'). The answer is never dispatched.
       onEvent: (event) =>
-        dispatch({ type: 'event', event, maxEvents: options.maxEvents, at: Date.now() }),
+        land({ type: 'event', event, maxEvents: options.maxEvents, at: Date.now() }),
     })
   }
 
   const compact = async (): Promise<CompactResult | undefined> => {
     const current = agent
-    if (disposed || !current) return undefined
+    if (disposed || !current || runRefusal('compact')) return undefined
+    const sessionId = shown.sessionId
+    const land = pinned()
     const work = current.compact({ sessionId })
     writing.set(work, sessionId)
     const result = await work.finally(() => writing.delete(work))
     if (result.compacted) {
-      dispatch({
+      land({
         type: 'event',
         event: {
           type: 'context.compacted',
@@ -1157,11 +1550,14 @@ export const createAgentController = (
 
   const dispose = (): void => {
     if (disposed) return
-    // Abort any in-flight run, and release waiting consent requests and questions.
-    abort?.abort()
-    settleAll({ approved: false, reason: 'the view was closed' })
+    feed.close()
+    // Abort the runs, and release waiting consent requests and questions.
+    for (const lane of lanes) {
+      lane.run?.abort.abort()
+      lane.approvals.settleAll({ approved: false, reason: 'the view was closed' })
+      lane.questions.dispose()
+    }
     appApprovals.settleAll({ approved: false, reason: 'the view was closed' })
-    questionQueue.dispose()
     disposed = true
     cancelBuild?.()
     cancelBuild = undefined
@@ -1179,12 +1575,13 @@ export const createAgentController = (
 
   return {
     getSnapshot: () =>
-      (snapshot ??= snapshotOf(state, {
-        sessionId,
-        pendingQuestions,
-        approvalMode,
+      (snapshot ??= snapshotOf(shown.state, {
+        sessionId: shown.sessionId,
+        pendingQuestions: shown.pendingQuestions,
+        approvalMode: policy(),
         thinking: thinking.current,
         thinkingLevels: thinking.levels,
+        chats,
       })),
     subscribe: (listener) => {
       if (disposed) return () => {}
@@ -1192,6 +1589,14 @@ export const createAgentController = (
       return () => {
         listeners.delete(listener)
       }
+    },
+    followHiddenChats: (follower) => {
+      if (disposed) return () => {}
+      const hidden = [...lanes].filter((l) => l !== shown && !l.detached)
+      return feed.follow(
+        follower,
+        hidden.map((l) => chatViewOf(l.sessionId, l.state)),
+      )
     },
     update,
     dispose,
@@ -1202,7 +1607,9 @@ export const createAgentController = (
       return disposed
     },
     run,
+    runRefusal,
     stop,
+    stopAll,
     stopRemote,
     send,
     previewPageContext,
@@ -1229,6 +1636,8 @@ export const createAgentController = (
     loadChat,
   }
 }
+
+export type { ChatActivity, HiddenChatFollower } from './hidden-chats.js'
 
 // The thinking levels a chat offers (pure helpers, for bindings that import this entry only).
 export * from './thinking.js'

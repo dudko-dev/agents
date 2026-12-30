@@ -15,7 +15,13 @@ import { z } from 'zod'
 import { isReadOnlyTool } from './approval.ts'
 import { stageCallOptions, withReasoningRoom } from './call-options.ts'
 import { runContext, type IRunContext } from './context.ts'
-import type { IAgentInternalContext, IRunState, ISpawnScope } from './internal.ts'
+import type { QueuedMessage, RunControlPort } from './control.ts'
+import {
+  inheritedContext,
+  type IAgentInternalContext,
+  type IRunState,
+  type ISpawnScope,
+} from './internal.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { resolveLimits } from './limits.ts'
 import { collectMcpInstructions, renderMcpInstructions } from './mcp-shared.ts'
@@ -413,6 +419,8 @@ export interface IOrchestratedOptions {
   definition: PipelineDefinition
   resources: IOrchestratorResources
   settings: IResolvedOrchestrator
+  // `orchestrator.steerNodes`: the person's messages reach the nodes at work.
+  steerNodes?: boolean
   state: IRunState
   // The visits a resumed run already has: answered from here, in order, not run again.
   done: IGraphVisitRecord[]
@@ -424,9 +432,50 @@ export interface IOrchestratedOptions {
   // an applied edit. Without it the graph is static and a failed visit fails it.
   edits?: {
     snapshot: IOrchestratorSnapshot
-    takeMessages: () => string[]
+    takeMessages: () => GraphMessage[]
     onRevision: () => Promise<void>
   }
+}
+
+/** A message of the person as the graph editor reads it: who read it already, and what they did. */
+type GraphMessage = Pick<QueuedMessage, 'text' | 'told' | 'acted'>
+
+/**
+ * What the person has sent and this node was not told yet, each message once; and a note on the
+ * messages it read of each tool it then called that changed something, for the graph editor.
+ */
+const steerOf = (
+  control: RunControlPort,
+  nodeId: string,
+): { take: () => QueuedMessage[]; acted: (tool: string) => void } => {
+  const told = new Map<string, QueuedMessage>()
+  return {
+    take: () => {
+      const fresh = control.peek().filter((m) => !told.has(m.id))
+      for (const m of fresh) {
+        told.set(m.id, m)
+        if (!m.told?.includes(nodeId)) m.told = [...(m.told ?? []), nodeId]
+      }
+      return fresh
+    },
+    acted: (tool) => {
+      for (const m of told.values()) {
+        const by = ((m.acted ??= {})[nodeId] ??= [])
+        if (!by.includes(tool)) by.push(tool)
+      }
+    },
+  }
+}
+
+// The editor must know who read it already: the nodes were told to leave new work to it.
+// The names of the tools they called since, never the arguments: a node may have done the work anyway.
+const personWrote = (m: GraphMessage): string => {
+  if (!m.told?.length) return `the person wrote: ${m.text}`
+  const acted = Object.entries(m.acted ?? {}).map(([node, tools]) => `${node}: ${tools.join(', ')}`)
+  const since = acted.length
+    ? `. After reading it they called tools that change something - ${acted.join('; ')} - so look at what they did first: work of this message that is done already is not added again`
+    : ''
+  return `the person wrote: ${m.text}\n  (the nodes at work read this message already: ${m.told.join(', ')} - each was told to change only its own task and to start no new work. New work it asks for is yours to add, once${since})`
 }
 
 /** Run the graph on the pipeline engine. A stop of the run throws; a node that fails does not. */
@@ -497,6 +546,7 @@ export const runOrchestratedGraph = async (
       synthesize: 'auto',
     }
     const id = randomUUID()
+    const steer = store?.control && options.steerNodes ? steerOf(store.control, node.id) : undefined
     const childScope: ISpawnScope = {
       id,
       depth: 1,
@@ -508,25 +558,14 @@ export const runOrchestratedGraph = async (
       config,
       parent: state,
       ...(store?.control ? { control: store.control } : {}),
+      ...(steer ? { steer: steer.take } : {}),
     }
     const tier =
       node.model && (TIERS as readonly string[]).includes(node.model)
         ? (node.model as ModelTier)
         : undefined
-    const {
-      learning: _learning,
-      sandbox: _sandbox,
-      subagents: _subagents,
-      findTools: _findTools,
-      mcpInstructions: _mcp,
-      onUsage: _onUsage,
-      run: _run,
-      takeRoundUpdates: _take,
-      lease: _lease,
-      tiers: _tiers,
-      ...shared
-    } = ctx
-    void [_learning, _sandbox, _subagents, _findTools, _mcp, _onUsage, _run, _take, _lease, _tiers]
+    const { tiers: _tiers, ...shared } = inheritedContext(ctx)
+    void _tiers
     const mcpInstructions =
       ctx.config.mcpInstructions === false
         ? ''
@@ -601,6 +640,17 @@ export const runOrchestratedGraph = async (
             }
             if (event.type === 'step.complete') {
               for (const call of event.result.toolCalls) toolCalls.push(call)
+            }
+            if (steer) {
+              // Its own call, or one of a helper it started.
+              let e = event
+              while (e.type === 'subagent.event') e = e.event
+              if (e.type === 'step.tool-result' && e.ok) {
+                const tool = ctx.tools[e.name]
+                if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !isReadOnlyTool(tool)) {
+                  steer.acted(e.name)
+                }
+              }
             }
             emit({
               type: 'subagent.event',
@@ -785,7 +835,7 @@ export const singleTerminal = (run: IOrchestratedRun, definition: PipelineDefini
 
 export interface IGraphReviserOptions {
   snapshot: IOrchestratorSnapshot
-  takeMessages: () => string[]
+  takeMessages: () => GraphMessage[]
   onRevision: () => Promise<void>
   request: string
   resources: IOrchestratorResources
@@ -885,7 +935,7 @@ export const createGraphReviser = (
     }
     if (on.has('message') && messages.length) {
       trigger ??= 'message'
-      for (const m of messages) events.push(`the person wrote: ${m}`)
+      for (const m of messages) events.push(personWrote(m))
     }
     if (!trigger && on.has('wave')) {
       trigger = 'wave'

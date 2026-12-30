@@ -83,7 +83,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter support-cloudflare exec playwright install --with-deps chromium
+        uses: ./.github/actions/playwright
+        with:
+          package: 'support-cloudflare'
       # nx builds the core, swarm-shared, the ui / React packages and the element first (the
       # Worker bundles the core; the demo page loads the element's and the core's browser builds).
       - run: pnpm nx run-many -t typecheck format:check build test -p support-cloudflare

@@ -1,0 +1,60 @@
+name: Playwright browser
+description: >-
+  Installs a browser of Playwright's and the system packages it needs (fonts, libraries). The
+  packages are kept in a cache: the Ubuntu mirror sometimes serves them at 30 kB/s, and a job then
+  spends its whole time limit here and is cancelled before its tests end.
+inputs:
+  package:
+    description: The workspace package whose Playwright installs the browser
+    required: true
+  browser:
+    description: chromium, firefox or webkit
+    default: chromium
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+        BROWSER: ${{ inputs.browser }}
+      # The runner image is a part of the key: the packages fit the versions it already holds.
+      run: |
+        version=$(pnpm --filter "$PACKAGE" exec playwright --version | grep -oE '[0-9]+(\.[0-9]+)+' | head -1)
+        echo "key=playwright-apt-$ImageOS-$ImageVersion-$BROWSER-$version" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ~/.cache/playwright-debs
+        key: ${{ steps.key.outputs.key }}
+    - shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+        BROWSER: ${{ inputs.browser }}
+      run: |
+        debs=~/.cache/playwright-debs
+        install() { pnpm --filter "$PACKAGE" exec playwright install "$@" "$BROWSER"; }
+        # apt takes a package from here when its checksum is right, and downloads the others: a cache
+        # that is damaged, or older than the mirror, costs time and breaks nothing. (Installing the
+        # files with dpkg left the system half-configured when one of them was bad.)
+        if compgen -G "$debs/*.deb" >/dev/null; then
+          sudo cp "$debs"/*.deb /var/cache/apt/archives/
+        fi
+        # Nothing here installs from packages.microsoft.com, and when it answers 403 ("no longer
+        # signed") `apt-get update` fails.
+        sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+        if ! timeout --kill-after=10 240 pnpm --filter "$PACKAGE" exec playwright install --with-deps "$BROWSER"; then
+          echo "::warning::the packages did not install from the runner's mirror (4 minutes at most): trying Ubuntu's own archive"
+          # apt runs as root, so `timeout` cannot stop it.
+          sudo killall -q -w apt-get || true
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt
+          fi
+          sudo dpkg --configure -a || true
+          sudo apt-get update
+          sudo apt-get install -y --fix-broken
+          install --with-deps
+        fi
+        mkdir -p "$debs"
+        if compgen -G '/var/cache/apt/archives/*.deb' >/dev/null; then
+          cp /var/cache/apt/archives/*.deb "$debs"/
+        fi
