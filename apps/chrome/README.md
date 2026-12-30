@@ -54,6 +54,7 @@ And leaves out what an extension must not or need not carry:
 | Left out | Why |
 | --- | --- |
 | Chat on this device (WebLLM) | it downloads each model's library - WebAssembly, i.e. code - from GitHub at the first download; an extension runs no remote code |
+| A conversation by voice | it is in the web app only; dictation, voice messages and read aloud work here |
 | PDF → Markdown, a scan's pages as pictures, raster → SVG | `@dudko.dev/pdf-to-md-core` / `@dudko.dev/vectorize-core` are licensed to the app ONLY at https://agent.dudko.dev/app/ (the site's `/terms/`): their workers are not in the build at all; a PDF is attached as a file |
 | The PWA (service worker, install) | Chrome installs and updates the extension |
 | MCP Apps (a server's interactive views) | their sandbox page answers the site's address only; an app falls back to the chat's opaque frame and says it cannot run |
