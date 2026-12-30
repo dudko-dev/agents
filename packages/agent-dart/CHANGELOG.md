@@ -26,8 +26,6 @@
   is delivered with the answer (`at: 'final'`, no longer `'step'`), or is in `undelivered` when no
   answer is written. With `steerNodes: true` the order is as it was: the message is taken, and said to
   be delivered, before the editor is asked.
-- **A stop no longer waits for the checkpoint of a graph's edit**: a store that hangs, or an
-  `onStepComplete` hook that stops the run and awaits its end, does not hold the run.
 - "No edits left" (`maxEdits`) is logged once a run, not at every wave.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.

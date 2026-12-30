@@ -2486,7 +2486,8 @@ write); the message waits for the next boundary and is then shown to the model:
   `reconciled: false`, marked in `orchestrator.queued`). A run resumed after a crash puts them back in
   its queue by itself, before what you send to it (`message.queued` is said again): do not send them
   again. The closing checkpoint of a stopped run does not have them: they are in `undelivered`, and
-  sending them is up to you.
+  sending them is up to you. A resume with `steerNodes` turned on does not write the messages it put
+  back into its own checkpoints again: a second crash before they are delivered loses them.
 - With `orchestrator.steerNodes: true` (**off** by default) a message also reaches the
   **nodes at work**, each at its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
   a correction does not wait for a wave to end. The run's own `message.delivered` then comes

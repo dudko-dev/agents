@@ -149,6 +149,7 @@ void main() {
     Object? thinking,
     ContextStore? memory,
     AgentLoggerSink? logger,
+    PageContextConfig? pageContext,
   }) => AgentConfig(
     model: ProviderModelSpec(
       providerType: 'openai-compatible',
@@ -165,6 +166,7 @@ void main() {
     orchestrator: orchestrator,
     thinking: thinking,
     memory: memory,
+    pageContext: pageContext,
     logger: logger,
     logLevel: logger == null ? 'silent' : 'warn',
   );
@@ -615,6 +617,7 @@ void main() {
         Object graph = build,
         ScriptedReply Function(String id)? node,
         Map<String, Object?>? context,
+        PageContextConfig? pageContext,
         bool alone = false,
         ContextStore? memory,
         AgentLoggerSink? logger,
@@ -660,6 +663,7 @@ void main() {
             toolSet: toolSet,
             toolApproval: toolApproval,
             orchestrator: orchestrator,
+            pageContext: pageContext,
             memory: memory,
             logger: logger,
             persistence: !persist
@@ -1125,6 +1129,83 @@ void main() {
       );
 
       test(
+        'a checkpoint with a decided one and a queued one - only the queued one is asked about',
+        () async {
+          final first = await talk(
+            graph: five,
+            during: 'a',
+            editor: (n, control, _) {
+              if (n == 1) control.send('and round');
+              return null;
+            },
+          );
+          final at = first.snapshots.firstWhere(decided);
+          expect(at.userUpdates, [
+            (text: said, reconciled: true),
+            (text: 'and round', reconciled: false),
+          ]);
+          expect(at.orchestrator!['queued'], [<String, Object?>{}]);
+          final again = await talk(from: at, alone: true);
+          expect(texts(again, 'message.queued'), ['and round']);
+          expect(editorsTold(again), 0);
+          expect(editorsTold(again, 'and round'), 1);
+          expect(delivered(again), ['step:and round']);
+          expect(again.snapshots.last.userUpdates, [
+            (text: said, reconciled: true),
+            (text: 'and round', reconciled: true),
+          ]);
+        },
+      );
+
+      test('the page context of a queued one is cleaned before it is saved', () async {
+        final r = await talk(
+          during: 'build',
+          context: {'path': '/orders/42', 'card': '4242'},
+          pageContext: const PageContextConfig(exclude: ['card']),
+        );
+        final at = r.snapshots.firstWhere((s) => s.orchestrator!['queued'] != null);
+        expect(at.orchestrator!['queued'], [
+          {
+            'context': {'path': '/orders/42'},
+          },
+        ]);
+        expect(jsonEncode([for (final s in r.snapshots) s.toJson()]), isNot(contains('4242')));
+      });
+
+      test('one from another tab is still from there after a resume', () async {
+        final first = await talk(graph: five, during: 'a');
+        final at = first.snapshots.firstWhere((s) => s.orchestrator!['queued'] != null);
+        const queued = [
+          {'origin': 'another-tab'},
+        ];
+        final json = at.toJson();
+        final from = RunSnapshot.fromJson({
+          ...json,
+          'orchestrator': {...json['orchestrator']! as Map<String, Object?>, 'queued': queued},
+        });
+        // No edits: it stays queued, so the resumed run's own checkpoints keep it too.
+        final again = await talk(from: from, orchestrator: const OrchestratorConfig(maxEdits: 0));
+        expect(again.ofType('message.queued').first['origin'], 'another-tab');
+        expect(again.ofType('message.delivered').first['origin'], 'another-tab');
+        final last = again.snapshots.lastWhere((s) => s.status == 'executing');
+        expect(visitsOf(last), 5);
+        expect(last.orchestrator!['queued'], queued);
+      });
+
+      test('with steerNodes a failing editor is asked at every wave with a message', () async {
+        final r = await talk(
+          graph: five,
+          during: 'a',
+          orchestrator: const OrchestratorConfig(steerNodes: true),
+          editor: (n, control, _) {
+            if (n < 4) control.send('more $n');
+            return down;
+          },
+        );
+        expect(r.calls.where((c) => c == 'editor').length, 4);
+      });
+
+      test(
         'an editor that is down is asked twice, not at every wave; a success counts anew',
         () async {
           final r = await talk(graph: five, during: 'a', editor: (_, _, _) => down);
@@ -1183,6 +1264,21 @@ void main() {
         expect([for (final e in r.ofType('orchestrator.edit')) e['trigger']], ['failure']);
         expect(editorsTold(r), 1);
         expect(delivered(r), ['step:$said']);
+        // Kept, or an edit that was refused: no revision is recorded, the message is decided all the
+        // same.
+        for (final answer in [
+          keep,
+          {'mode': 'edit', 'reason': 'nothing', 'ops': <Object?>[]},
+        ]) {
+          final kept = await talk(
+            during: 'build',
+            node: (id) =>
+                ScriptedReply(text: id == 'build' ? '[BLOCKER] the builder is down' : 'Done.'),
+            editor: (_, _, _) => ScriptedReply(text: jsonEncode(answer)),
+          );
+          expect(editorsTold(kept), 1);
+          expect(delivered(kept), ['step:$said']);
+        }
       });
 
       test('a decided one brings its page context and is kept in the memory', () async {

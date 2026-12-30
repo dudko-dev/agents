@@ -352,7 +352,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   decision about it is on record and the checkpoint is written, so a run stopped before that returns
   it in `undelivered`, and an editor whose call failed is asked at the next pause (after two failures
   in a row a message alone asks it no more). A checkpoint of the running graph keeps the pending
-  messages, and a run resumed after a crash queues them again by itself. With
+  messages, and a run resumed after a crash queues them again by itself: do not send them again. A
+  resume with `steerNodes` turned on does not write the messages it put back into its own checkpoints
+  again: a second crash before they are delivered loses them. With
   `steerNodes: true` (off by default) a message sent to the run also reaches the nodes at work, each
   at its next tool-calling round, told to change only its own task: new work is the graph editor's
   to add, which is told what they did since (an instruction, not a guarantee: a small model may

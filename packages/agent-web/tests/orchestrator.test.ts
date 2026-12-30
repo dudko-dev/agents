@@ -1023,6 +1023,71 @@ test('messages: one restored from a checkpoint is asked about once, before what 
   assert.deepEqual(third.delivered, [])
 })
 
+test('messages: a checkpoint with a decided one and a queued one - only the queued one is asked about', async () => {
+  const first = await talk({
+    graph: FIVE,
+    during: 'a',
+    editor: (n, control) => void (n === 1 && control.send('and round')),
+  })
+  const at = first.snapshots.find((s) => s.userUpdates?.[0].reconciled) as RunSnapshot
+  assert.deepEqual(at.userUpdates, [
+    { text: SAID, reconciled: true },
+    { text: 'and round', reconciled: false },
+  ])
+  assert.deepEqual(at.orchestrator?.queued, [{}])
+  const again = await talk({ from: at, alone: true })
+  assert.deepEqual(
+    ofType(again.events, 'message.queued').map((e) => e.text),
+    ['and round'],
+  )
+  assert.equal(editorsTold(again.infos), 0)
+  assert.equal(editorsTold(again.infos, 'and round'), 1)
+  assert.deepEqual(again.delivered, ['step:and round'])
+  assert.deepEqual(again.snapshots.at(-1)?.userUpdates, [
+    { text: SAID, reconciled: true },
+    { text: 'and round', reconciled: true },
+  ])
+})
+
+test('messages: the page context of a queued one is cleaned before it is saved', async () => {
+  const r = await talk(
+    { during: 'build', context: { path: '/orders/42', card: '4242' } },
+    { pageContext: { exclude: ['card'] } },
+  )
+  const at = r.snapshots.find((s) => s.orchestrator?.queued)
+  assert.deepEqual(at?.orchestrator?.queued, [{ context: { path: '/orders/42' } }])
+  assert.ok(!JSON.stringify(r.snapshots).includes('4242'))
+})
+
+test('messages: one from another tab is still from there after a resume', async () => {
+  const first = await talk({ graph: FIVE, during: 'a' })
+  const at = first.snapshots.find((s) => s.orchestrator?.queued) as RunSnapshot
+  const origin = 'another-tab' as const
+  const from = { ...at, orchestrator: { ...at.orchestrator, queued: [{ origin }] } } as RunSnapshot
+  // No edits: it stays queued, so the resumed run's own checkpoints keep it too.
+  const again = await talk({ from }, { orchestrator: { maxEdits: 0 } })
+  assert.equal(ofType(again.events, 'message.queued')[0].origin, origin)
+  assert.equal(ofType(again.events, 'message.delivered')[0].origin, origin)
+  const going = again.snapshots.filter((s) => s.status === 'executing')
+  assert.deepEqual(going.at(-1)?.orchestrator?.visits.length, 5)
+  assert.deepEqual(going.at(-1)?.orchestrator?.queued, [{ origin }])
+})
+
+test('messages: with steerNodes a failing editor is asked at every wave with a message', async () => {
+  const r = await talk(
+    {
+      graph: FIVE,
+      during: 'a',
+      editor: (n, control) => {
+        if (n < 4) control.send(`more ${n}`)
+        return down()
+      },
+    },
+    { orchestrator: { steerNodes: true } },
+  )
+  assert.equal(r.calls.filter((c) => c === 'editor').length, 4)
+})
+
 test('messages: an editor that is down is asked twice, not at every wave; a success counts anew', async () => {
   const r = await talk({ graph: FIVE, during: 'a', editor: down })
   assert.equal(editorsTold(r.infos), 2)
@@ -1080,6 +1145,19 @@ test('messages: a message beside a failed node is weighed with it', async () => 
   )
   assert.equal(editorsTold(r.infos), 1)
   assert.deepEqual(r.delivered, [`step:${SAID}`])
+  // Kept, or an edit that was refused: no revision is recorded, the message is decided all the same.
+  for (const answer of [
+    { mode: 'keep', reason: 'fine' },
+    { mode: 'edit', reason: 'nothing', ops: [] },
+  ]) {
+    const kept = await talk({
+      during: 'build',
+      node: (id) => ({ text: id === 'build' ? '[BLOCKER] the builder is down' : 'Done.' }),
+      editor: () => answer,
+    })
+    assert.equal(editorsTold(kept.infos), 1)
+    assert.deepEqual(kept.delivered, [`step:${SAID}`])
+  }
 })
 
 test('messages: a decided one brings its page context and is kept in the memory', async () => {
