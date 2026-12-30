@@ -20,7 +20,8 @@ const DEPTH_MAX = 16
  * is written - a repeated key, a number no double holds, an escape.
  */
 const laidOut = (json: string): string => {
-  const tokens = json.match(/"(?:\\[\s\S]|[^"\\])*"|[{}[\]:,]|[^\s"{}[\]:,]+/g) ?? []
+  // (JSON closes every string: the optional quote only keeps the search linear.)
+  const tokens = json.match(/"(?:\\[\s\S]|[^"\\])*"?|[{}[\]:,]|[^\s"{}[\]:,]+/g) ?? []
   const line = (depth: number): string => `\n${'  '.repeat(Math.min(depth, DEPTH_MAX))}`
   let out = ''
   let depth = 0

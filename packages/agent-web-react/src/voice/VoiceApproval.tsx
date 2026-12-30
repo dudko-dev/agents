@@ -5,7 +5,7 @@ import { ShieldIcon } from '../components/icons.js'
 import { cx } from './shared.js'
 
 /** What is quoted in the "Say ..." line, in the quotes of each language. */
-const QUOTED = /(«[^»]*»|„[^“”]*[“”]|“[^”]*”|‘[^’]*’|”[^”]*”)/
+const QUOTED = /(«[^«»]*»|„[^„“”]*[“”]|“[^“”]*”|‘[^‘’]*’|”[^”]*”)/
 
 const withQuoted = (line: string): ReactNode[] =>
   line.split(QUOTED).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))
