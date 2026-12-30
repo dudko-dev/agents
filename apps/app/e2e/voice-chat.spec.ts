@@ -182,10 +182,9 @@ const open = async (page: Page) => {
   await expect(box(page)).toBeVisible()
 }
 
-/** Switched on, by recognition and read aloud. */
+/** Set up by recognition and read aloud; the conversation is on from the start. */
 const turnOn = async (page: Page, more?: () => Promise<void>) => {
   await openVoiceSettings(page)
-  await talkSwitch(page).click()
   await block(page)
     .getByRole('radio', { name: /Recognition and read aloud/ })
     .check()
@@ -202,17 +201,17 @@ const begin = async (page: Page, how: 'Start' | 'Start without autopilot' = 'Sta
   await expect.poll(() => live(page)).toBe(1)
 }
 
-test('off by default; turned on: consent, the dialog, talk; the words are ordinary messages; End lets the microphone go', async ({
+test('on from the start: consent, the dialog, talk; the words are ordinary messages; End lets the microphone go', async ({
   page,
 }) => {
   let words = HEARD
   const gemini = await mockGemini(page, script(), { transcribe: () => words })
   await open(page)
-  await expect(talkButton(page)).toHaveCount(0)
+  // Offered with nothing switched on, and nothing heard before a tap.
+  await expect(talkButton(page)).toBeVisible()
+  expect(await micAsked(page)).toBe(0)
   await openVoiceSettings(page)
-  await expect(talkSwitch(page)).not.toBeChecked()
-  await expect(page.getByTestId('talk-way')).toHaveCount(0)
-  await talkSwitch(page).click()
+  await expect(talkSwitch(page)).toBeChecked()
   // With a Google key: streaming by default, each way with its price and where the sound goes.
   await expect(block(page).getByRole('radio', { name: /Google AI streaming/ })).toBeChecked()
   await expect(page.getByTestId('talk-way')).toContainText('About $0.012 a minute')
@@ -274,6 +273,14 @@ test('off by default; turned on: consent, the dialog, talk; the words are ordina
   // Switched off and on again: who gets the sound is agreed to anew.
   await openVoiceSettings(page)
   await talkSwitch(page).click()
+  await expect(page.getByTestId('talk-way')).toHaveCount(0)
+  await backToChat(page)
+  await expect(talkButton(page)).toHaveCount(0)
+  await page.reload()
+  await expect(box(page)).toBeVisible()
+  await expect(talkButton(page)).toHaveCount(0)
+  await openVoiceSettings(page)
+  await expect(talkSwitch(page)).not.toBeChecked()
   await talkSwitch(page).click()
   await backToChat(page)
   await talkButton(page).click()
@@ -451,6 +458,9 @@ test('/app/voice: its setting while it is off; on, the start dialog - never the 
 }) => {
   await mockGemini(page, script())
   await open(page)
+  await openVoiceSettings(page)
+  await talkSwitch(page).click()
+  await backToChat(page)
   await page.goto('./voice')
   await expect(page.getByRole('tab', { name: 'Voice' })).toHaveAttribute('aria-selected', 'true')
   await expect(talkSwitch(page)).not.toBeChecked()
@@ -614,7 +624,6 @@ test('the streamed way: Google’s socket gets the key and the sound, End closes
   })
   await open(page)
   await openVoiceSettings(page)
-  await talkSwitch(page).click()
   // With a Google key the streamed way is the one, at its price, until another is chosen.
   await expect(block(page).getByRole('radio', { name: /Google AI streaming/ })).toBeChecked()
   await expect(block(page).locator('[data-way="gemini-live"]')).toContainText('$0.012')

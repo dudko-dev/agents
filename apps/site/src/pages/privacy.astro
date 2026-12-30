@@ -200,18 +200,19 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           key, or a model on your device (nothing sent).
         </li>
         <li>
-          <strong>A conversation by voice</strong> (the web app; off until you turn it on in Settings
-          → Voice → Conversation). While one runs, the sound of your microphone goes to what turns
-          it into words. With streaming that is Google, with your Google key, and Google's voice
-          answers. With recognition and read aloud it is the speech to text you chose: a provider
-          with your key, your own server, or a model on your device, which sends nothing; the
-          answers are then read by your read aloud choice, where a provider or your server receives
-          their text. The app asks you before the first conversation that sends sound to a provider,
-          and stores no sound. A quick model (Google's when streaming; otherwise your provider's, or
-          your decision model) reads what is heard to tell whether it was said to the assistant.
-          What was said to it becomes ordinary messages of the chat; the rest is shown to you to
-          send, and is not kept as a message. An answer you give aloud to a request for your
-          approval is read by a quick model of your provider, which receives only your answer.
+          <strong>A conversation by voice</strong> (the web app; it starts only when you start it,
+          and Settings → Voice → Conversation turns it off). While one runs, the sound of your
+          microphone goes to what turns it into words. With streaming that is Google, with your
+          Google key, and Google's voice answers. With recognition and read aloud it is the speech
+          to text you chose: a provider with your key, your own server, or a model on your device,
+          which sends nothing; the answers are then read by your read aloud choice, where a provider
+          or your server receives their text. The app asks you before the first conversation that
+          sends sound to a provider, and stores no sound. A quick model (Google's when streaming;
+          otherwise your provider's, or your decision model) reads what is heard to tell whether it
+          was said to the assistant. What was said to it becomes ordinary messages of the chat; the
+          rest is shown to you to send, and is not kept as a message. An answer you give aloud to a
+          request for your approval is read by a quick model of your provider, which receives only
+          your answer.
         </li>
       </ul>
       <p>Nothing of this goes to us.</p>
