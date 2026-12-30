@@ -268,7 +268,8 @@ test('an answered question and a new request are two things', async () => {
 test('the end records what was said and not yet taken; a cleared chat gets nothing', async () => {
   for (const clear of [false, true]) {
     const c = await chatOf()
-    const h = await liveChat(c)
+    // In a talk with others, words nothing was done with are not kept: see below.
+    const h = await liveChat(c, { listenFor: 'everything' })
     await h.ask('one thing')
     await h.answer('Noted.')
     await h.ask('another')
@@ -583,8 +584,8 @@ test('what was overheard goes to the agent on the person’s press, and its answ
   assert.equal(h.voice.sendOverheard(id), true)
   assert.equal(h.voice.getSnapshot().overheard, undefined)
   assert.equal(h.voice.sendOverheard(id), false, 'once')
-  await until(() => !c.chat.getSnapshot().isRunning, 'the run')
-  await h.flush()
+  // The autopilot allows the write on the conversation's own clock.
+  for (let i = 0; i < 200 && c.chat.getSnapshot().isRunning; i++) await h.flush()
   assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
   assert.deepEqual(c.said(), ['user: write the notes', `assistant: ${ANSWER}`])
   // Said by a reader of its own, word for word.

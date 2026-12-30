@@ -120,7 +120,7 @@ test('the question holds what was heard as data, the talk before it and the name
 })
 
 test('not asked while the assistant waits for an answer of theirs', async () => {
-  const c = await chatOf()
+  const c = await chatOf({ askUser: true })
   const asked = questions(c)
   const h = chained(c.chat)
   await h.voice.start()
