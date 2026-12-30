@@ -250,7 +250,13 @@ void main() {
     expect(_mark(a, ChatActivity.waiting), findsNothing);
     await rig.newChat();
     expect(_mark(a, ChatActivity.waiting), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'\[a\] go[\s\S]*waiting for you')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _row(a),
+        matching: find.bySemanticsLabel(RegExp(r'\[a\] go[\s\S]*waiting for you')),
+      ),
+      findsOneWidget,
+    );
 
     await rig.open(a);
     await _approve(rig);
@@ -403,6 +409,219 @@ void main() {
     );
     await tester.pump();
     expect(given, ['mine']);
+  });
+
+  testWidgets('"Stop all" while more than one chat is answered stops every one', (tester) async {
+    final rig = await _rig(tester);
+    final stopAll = find.byKey(const ValueKey('composer-stop-all'));
+    await rig.ask('a');
+    expect(stopAll, findsNothing, reason: 'Stop says it for one chat');
+    await rig.newChat();
+    expect(stopAll, findsNothing, reason: 'one chat is answered, not shown');
+    await rig.ask('b');
+    expect(find.descendant(of: stopAll, matching: find.text('Stop all')), findsOneWidget);
+    await rig.newChat();
+    expect(stopAll, findsOneWidget, reason: 'two chats answer, neither shown');
+    await rig.tap(stopAll);
+    expect(rig.model.writing('a'), isFalse);
+    expect(rig.model.writing('b'), isFalse);
+    expect(stopAll, findsNothing);
+    await rig.close();
+  });
+
+  testWidgets('showStopAll false: no "Stop all"', (tester) async {
+    final rig = await _rig(
+      tester,
+      build: (rig) => AgentChat(controller: rig.c, history: rig.store, showStopAll: false),
+    );
+    await rig.ask('a');
+    await rig.newChat();
+    await rig.ask('b');
+    expect(find.byKey(const ValueKey('composer-stop-all')), findsNothing);
+    await rig.finish('a');
+    await rig.finish('b');
+    await rig.close();
+  });
+
+  for (final shown in [true, false]) {
+    testWidgets('the chat\'s name is over a card that asks (showCardChat: $shown)', (tester) async {
+      final rig = await _rig(
+        tester,
+        mode: ToolApprovalMode.askWrites,
+        build: (rig) => AgentChat(controller: rig.c, history: rig.store, showCardChat: shown),
+      );
+      final name = find.byKey(const ValueKey('cards-chat'));
+      expect(name, findsNothing);
+      await rig.say('[a] go');
+      await rig.until(() => rig.c.value.pendingApprovals.isNotEmpty, 'the card of a');
+      await rig.until(() => _row(rig.shown).evaluate().isNotEmpty, 'the chat listed');
+      expect(name, shown ? findsOneWidget : findsNothing);
+      if (shown) {
+        expect(tester.widget<Text>(name).data, '[a] go');
+        expect(
+          tester.getBottomLeft(name).dy,
+          lessThan(tester.getTopLeft(find.byType(ToolApprovalPrompt)).dy),
+        );
+      }
+      await _approve(rig);
+      await rig.until(() => rig.model.writing('a'), 'the answer of a');
+      expect(name, findsNothing, reason: 'nothing is asked');
+      await rig.finish('a');
+      await rig.close();
+    });
+  }
+
+  testWidgets('a server\'s question has the chat\'s name; without several chats none does', (
+    tester,
+  ) async {
+    final c = _Lanes();
+    final mcp = _Asking();
+    addTearDown(c.dispose);
+    addTearDown(mcp.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: c, mcp: mcp),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('cards-chat'))).data, 'New chat');
+    final one = FakeController()
+      ..events([
+        {'type': 'run.start', 'goal': 'go'},
+      ]);
+    addTearDown(one.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChat(controller: one, mcp: mcp),
+        ),
+      ),
+    );
+    await tester.pump();
+    // (One card at a time: the first of those asked.)
+    expect(find.textContaining('Question of theirs', findRichText: true), findsOneWidget);
+    expect(find.byKey(const ValueKey('cards-chat')), findsNothing);
+  });
+
+  testWidgets('a refused message names the chats that answer, and each opens', (tester) async {
+    final rig = await _rig(tester, backgroundRuns: const BackgroundRuns(maxRuns: 1));
+    final a = await rig.ask('a');
+    await rig.newChat();
+    await rig.say('[b] go');
+    final refusal = find.byKey(const ValueKey('run-refusal'));
+    expect(refusal, findsOneWidget);
+    final open = find.byKey(ValueKey('run-refusal-open-$a'));
+    expect(find.descendant(of: open, matching: find.text('Open: [a] go')), findsOneWidget);
+
+    await rig.tap(find.descendant(of: refusal, matching: find.byType(ChatIconButton)));
+    expect(refusal, findsNothing);
+    expect(_box, '[b] go');
+    await rig.tap(find.byKey(const ValueKey('composer-send')));
+    await rig.tap(open);
+    expect(rig.shown, a);
+    expect(refusal, findsNothing, reason: 'said in the chat where it was tried');
+    await rig.finish('a');
+    await rig.close();
+  });
+
+  testWidgets('the refusal goes by itself once a run could start', (tester) async {
+    final rig = await _rig(tester, backgroundRuns: const BackgroundRuns(maxRuns: 1));
+    await rig.ask('a');
+    await rig.newChat();
+    await rig.say('[b] go');
+    expect(find.byKey(const ValueKey('run-refusal')), findsOneWidget);
+    await rig.finish('a');
+    await rig.until(() => rig.c.value.chats.values.contains(ChatActivity.unseen), 'a over');
+    expect(find.byKey(const ValueKey('run-refusal')), findsNothing);
+    expect(_box, '[b] go', reason: 'nothing is sent by itself');
+    await rig.close();
+  });
+
+  testWidgets('showRunRefusal false: nothing is said, the words stay', (tester) async {
+    final rig = await _rig(
+      tester,
+      backgroundRuns: const BackgroundRuns(maxRuns: 1),
+      build: (rig) => AgentChat(controller: rig.c, history: rig.store, showRunRefusal: false),
+    );
+    await rig.ask('a');
+    await rig.newChat();
+    await rig.say('[b] go');
+    expect(find.byKey(const ValueKey('run-refusal')), findsNothing);
+    expect(find.textContaining('1 chat is answering'), findsNothing);
+    expect(_box, '[b] go');
+    expect(rig.c.value.messages, isEmpty);
+    await rig.finish('a');
+    await rig.close();
+  });
+
+  testWidgets('the closed list\'s button says that a chat waits for you', (tester) async {
+    final rig = await _rig(tester, mode: ToolApprovalMode.askWrites);
+    final dot = find.byKey(const ValueKey('history-waiting'));
+    final said = find.byKey(const ValueKey('waiting-elsewhere'));
+    final toggle = find.byKey(const ValueKey('history-toggle'));
+    await rig.say('[a] go');
+    await rig.until(() => rig.c.value.pendingApprovals.isNotEmpty, 'the card of a');
+    await rig.newChat();
+    expect(dot, findsNothing, reason: 'the open list says it');
+    expect(tester.widget<Semantics>(said).properties.label, '[a] go: waiting for you');
+    await rig.tap(toggle);
+    expect(dot, findsOneWidget);
+    expect(tester.widget<ChatIconButton>(toggle).tooltip, 'Show chats, waiting for you');
+    await rig.tap(toggle);
+    await rig.open((rig.c.value.chats.keys.single));
+    expect(said, findsNothing);
+    await rig.close();
+  });
+
+  testWidgets('showChatActivity false: no marks, no place for them, nothing on the button', (
+    tester,
+  ) async {
+    final rig = await _rig(
+      tester,
+      mode: ToolApprovalMode.askWrites,
+      build: (rig) => AgentChat(controller: rig.c, history: rig.store, showChatActivity: false),
+    );
+    await rig.say('[a] go');
+    await rig.until(() => rig.c.value.pendingApprovals.isNotEmpty, 'the card of a');
+    final a = rig.shown;
+    await rig.newChat();
+    expect(rig.c.value.chats[a], ChatActivity.waiting);
+    expect(_mark(a, ChatActivity.waiting), findsNothing);
+    expect(find.byKey(const ValueKey('waiting-elsewhere')), findsNothing);
+    await rig.tap(find.byKey(const ValueKey('history-toggle')));
+    expect(find.byKey(const ValueKey('history-waiting')), findsNothing);
+    await rig.close();
+  });
+
+  testWidgets('confirmDeleteAnswering: your own question decides', (tester) async {
+    final asked = <String>[];
+    var answer = false;
+    final rig = await _rig(
+      tester,
+      build: (rig) => AgentChat(
+        controller: rig.c,
+        history: rig.store,
+        confirmDeleteAnswering: (chat) async {
+          asked.add(chat.id);
+          return answer;
+        },
+      ),
+    );
+    final a = await rig.ask('a');
+    await rig.newChat();
+    Finder delete() => find.descendant(of: _row(a), matching: find.byType(ChatIconButton));
+    await rig.tap(delete());
+    expect(asked, [a]);
+    expect(find.byKey(const ValueKey('chat-delete-answering')), findsNothing);
+    expect(rig.model.writing('a'), isTrue);
+    expect(_row(a), findsOneWidget);
+    answer = true;
+    await rig.tap(delete());
+    await rig.until(() => _row(a).evaluate().isEmpty, 'the row gone');
+    expect(rig.model.writing('a'), isFalse);
+    await rig.close();
   });
 
   testWidgets('showElicitation false: a server\'s question is not drawn, under either name', (

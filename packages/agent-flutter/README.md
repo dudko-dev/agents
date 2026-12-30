@@ -122,9 +122,15 @@ one chosen later reaches it too) and the page it was asked about.
   one shown, `stopSession(id)` one; `forgetSession(id)` also drops the agent's memory of it.
 - `AgentChat` opens any chat in its list, marks the ones above, keeps each chat's draft,
   attachments, place and run time (without a `history` there is no list, and one box keeps its
-  text across a new chat), saves the hidden ones, asks before it deletes a chat that is
-  answering, and says in the composer why a message cannot go. Leaving a chat stops reading
-  aloud, dictation and a recording; the words heard and the recording stay with that chat.
+  text across a new chat) and saves the hidden ones. Leaving a chat stops reading aloud,
+  dictation and a recording; the words heard and the recording stay with that chat.
+- What the chat shows while several chats answer, each with the web chat's switch (all on by
+  default): the marks in the list, and on the list's button while a chat that is not shown waits
+  for you (`showChatActivity`); the chat's name over the cards that ask you (`showCardChat`);
+  "Stop all" beside Send while more than one chat is answering (`showStopAll`); and, when a limit
+  refuses a message, the reason in the composer with a button to each answering chat, the message
+  kept in the box (`showRunRefusal`). Before it deletes a chat that is answering it asks - in its
+  own dialog, or with your `confirmDeleteAnswering`.
 - The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
   controller, in memory only, and saved when one is mounted with a history again.
 - From outside the widget (`AgentChatActions`, given to `AgentChat.actions`): `save()` writes

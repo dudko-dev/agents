@@ -24,6 +24,12 @@
   time are kept per chat (without a `history`, one box keeps its text); at most 3 answer at once,
   one of them with a model on the device.
   `AgentChat` saves the chats that are not shown, those that ended while it was not mounted too.
+- While several chats answer, `AgentChat` has what the web chat has: "Stop all"
+  (`showStopAll`), the chat's name over the cards that ask you (`showCardChat`), the reason a
+  message cannot go with a button to each answering chat (`showRunRefusal`), a sign on the chat
+  list's button that another chat waits for you (`showChatActivity`, which also turns the list's
+  marks off) and your own question before a chat that is answering is deleted
+  (`confirmDeleteAnswering`).
 - `AgentChatActions.save()`, `freeze()` and `hiddenDrafts`: a host saves every chat before it
   quits, stops the writes while it restores or erases them, and knows of unsent words in a chat
   that is not shown. `SlashCommand(startsRun: true)` is refused where a message is, its words kept.

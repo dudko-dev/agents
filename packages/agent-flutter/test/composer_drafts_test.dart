@@ -510,17 +510,18 @@ void main() {
         ],
         undelivered: const ['left over'],
         onSendUndelivered: () => ran.add('undelivered'),
-        refusalOf: (command) => command == null ? 'Not now.' : 'Not ${command.name} now.',
+        refusalOf: (command) =>
+            command == null ? const TooManyChatsRefusal(3) : const DeviceBusyRefusal(),
       ),
     );
     await host.show();
     await tester.tap(find.text('Send now'));
     await tester.pump();
-    expect(find.text('Not now.'), findsOneWidget);
+    expect(find.textContaining('3 chats are answering'), findsOneWidget);
     // Typed whole, and taken from the palette.
     await host.type('/compact');
     await host.send();
-    expect(find.text('Not compact now.'), findsOneWidget);
+    expect(find.textContaining('with the model on this device'), findsOneWidget);
     expect(_box, '/compact');
     await host.type('/comp');
     await host.send();
