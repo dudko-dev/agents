@@ -53,8 +53,9 @@ export interface TaskDispatcherOptions {
   /**
    * The catalogue of the agent whose runs the tasks are: `() => agent.listTools()`. It tells the
    * calls that only read from those that may have changed something; a tool that is not in it, or is
-   * not marked read-only, may have. Of an MCP server's tools all must be. The agent's built-in
-   * tools, which it leaves out, are counted as `other`.
+   * not marked read-only, may have. Of an MCP server's tools all must be. The few tools of the
+   * agent's own that it leaves out (`ask_user`, `find_tools`, `load_skill`, `read_skill_file`) are
+   * counted as `other`.
    */
   tools: () => readonly (TaskToolName & { readOnly?: boolean })[]
   /**
@@ -110,7 +111,7 @@ export interface TaskCallDigest {
   changing: TaskCallCounts
   /** Calls of read-only tools. */
   reads: TaskCallCounts
-  /** Calls of the agent's built-in tools, and those the board does not name: of unknown effect. */
+  /** Calls of built-in tools the catalogue leaves out, and of tools the board does not name. */
   other: TaskCallCounts
   /**
    * The tools of the first two: every one that may change something and has a failed or an
@@ -332,7 +333,7 @@ const digestOf = (
       counts[how] = (counts[how] ?? 0) + 1
       if (retried) counts.retried = (counts.retried ?? 0) + 1
     }
-    // The board names the built-in tools; the catalogue does not have them.
+    // The board names every built-in tool; the catalogue does not have them all.
     if (tool === undefined || (isBuiltInTool(tool) && !catalogued.has(tool))) {
       count(digest.other)
       continue

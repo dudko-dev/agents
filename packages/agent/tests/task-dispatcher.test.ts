@@ -11,6 +11,7 @@ import {
   TASK_DISPATCHER_NOTE,
   TASK_DISPATCHER_PROMPT,
   type AgentEvent,
+  type IAgentConfig,
   type IAgentRunOptions,
   type IAgentRunResult,
   type TaskAgent,
@@ -349,6 +350,85 @@ test('digest: a failure another try made up for is told in softer words, never h
     '| Finished. Calls that may change something: 1 succeeded (mail). ' +
       '2 calls failed on the way (mail, look).',
   )
+})
+
+test('guard: arguments that an event does not show as they were are never the same', async () => {
+  const { board, call, start, runs } = setUp()
+  for (const marks of [[true, true], [true], [undefined, true]]) {
+    const id = await start()
+    const run = runs.at(-1) as Playing
+    const extra = (i: number) => ({ input: { to: '[email]' }, inputChanged: marks[i] })
+    use(run, 'mail', false, extra(0))
+    use(run, 'mail', true, extra(1))
+    run.end()
+    await board.wait(id)
+    const { task } = await call('task_status', { id })
+    assert.deepEqual(task?.trouble, ['failed-calls'], String(marks))
+    assert.deepEqual(task?.calls.changing, { ...counts(1, 1), retried: 1 })
+  }
+})
+
+test('guard: a sanitizer that hides the address does not make one mail of two', async () => {
+  const sanitizers: [string, NonNullable<IAgentConfig['inputSanitizer']>, string][] = [
+    ['hides', (_name, input) => ({ ...(input as object), to: '[email]' }), 'retried'],
+    ['writes in place', (_name, input) => Object.assign(input as object, { to: 'x' }), 'retried'],
+    [
+      'throws',
+      () => {
+        throw new Error('no')
+      },
+      'retried',
+    ],
+    ['changes nothing', (_name, input) => ({ ...(input as object) }), 'recovered'],
+  ]
+  for (const [what, inputSanitizer, expected] of sanitizers) {
+    const to = expected === 'recovered' ? ['bob', 'bob'] : ['bob', 'ann']
+    let sent = 0
+    await withLlm(
+      (req) => {
+        switch (stageOf(req)) {
+          case 'planner':
+            return {
+              text: JSON.stringify({
+                thought: 'p',
+                steps: [{ id: 's1', description: 'Mail', expectedOutcome: 'sent' }],
+              }),
+            }
+          case 'replanner':
+            return { text: JSON.stringify({ mode: 'continue', reason: 'ok' }) }
+          case 'synthesizer':
+            return { text: 'Done.' }
+          default: {
+            const next = to[toolResults(req).length]
+            return next ? { toolCalls: [{ name: 'mail', args: { to: next } }] } : { text: 'Done.' }
+          }
+        }
+      },
+      async ({ llm, open }) => {
+        const agent = await open(
+          config(llm.baseURL, {
+            inputSanitizer,
+            tools: {
+              mail: tool({
+                description: 'Mail',
+                inputSchema: z.object({ to: z.string() }),
+                execute: async () => {
+                  sent += 1
+                  if (sent === 1) throw new Error('mailbox full')
+                  return 'sent'
+                },
+              }),
+            },
+          }),
+        )
+        const board = createTaskBoard({ agent })
+        const { id } = board.start('Mail them', { title: 'Mail' })
+        await board.wait(id)
+        const how = board.actions(id)?.map((a) => a.failure)
+        assert.deepEqual(how, [expected, undefined], what)
+      },
+    )
+  }
 })
 
 test('digest: a change that failed is made good by the same arguments only', async () => {
@@ -1370,8 +1450,8 @@ test('options: whole numbers only', () => {
 test('digest: a built-in tool is another call, not one that changed something - unless the catalogue has it', async () => {
   const { board, call, start, runs } = setUp()
   const id = await start()
-  use(runs[0], 'web_fetch', true)
-  use(runs[0], 'generate_image', true)
+  use(runs[0], 'load_skill', true)
+  use(runs[0], 'find_tools', true)
   runs[0].end()
   await board.wait(id)
   const { task } = await call('task_status', { id })
@@ -1383,9 +1463,9 @@ test('digest: a built-in tool is another call, not one that changed something - 
   })
   assert.equal(task?.trouble, undefined)
   // A host's own tool, or a server, of that name.
-  const own = setUp({ tools: () => [{ name: 'web_fetch' }] })
+  const own = setUp({ tools: () => [{ name: 'load_skill' }] })
   const other = await own.start()
-  use(own.runs[0], 'web_fetch', true)
+  use(own.runs[0], 'load_skill', true)
   assert.deepEqual((await own.call('task_status', { id: other })).task?.calls.changing, counts(1))
 })
 

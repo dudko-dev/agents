@@ -1,6 +1,7 @@
 import { asSchema, tool, type Tool, type ToolExecutionOptions, type ToolSet } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { AsyncResource } from 'node:async_hooks'
+import { isDeepStrictEqual } from 'node:util'
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
 import { createAgent } from './agent.ts'
@@ -232,7 +233,18 @@ const clipStrings = (value: unknown, depth = 0): unknown => {
 }
 
 // A child event as forwarded to the parent: verbatim, long strings clipped.
-export const slimEvent = (event: AgentEvent): AgentEvent => clipStrings(event) as AgentEvent
+export const slimEvent = (event: AgentEvent): AgentEvent => {
+  if (event.type === 'subagent.event') {
+    const { event: inner, ...envelope } = event
+    return { ...(clipStrings(envelope) as typeof envelope), event: slimEvent(inner) }
+  }
+  const slim = clipStrings(event) as AgentEvent
+  return event.type === 'step.tool-call' &&
+    slim.type === 'step.tool-call' &&
+    !isDeepStrictEqual(event.input, slim.input)
+    ? { ...slim, inputChanged: true }
+    : slim
+}
 
 /**
  * Throws naming the first function-valued field or model object of a config

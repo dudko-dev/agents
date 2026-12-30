@@ -1157,6 +1157,16 @@ const nodeOf = (info: CallInfo) => /You are the node "([^"]+)"/.exec(info.user)?
 const isPlanner = (info: CallInfo) => info.system.includes('You are the Orchestrator')
 const isEditor = (info: CallInfo) => info.system.includes('You are the Graph Editor')
 
+test('board: a graph - a helper that a node starts is a subagent', async () => {
+  const { board, id, run } = await start()
+  run.emit({ type: 'orchestrator.graph', version: 1 })
+  run.emit({ type: 'subagent.start', id: 'n', name: 'node' })
+  assert.equal(board.get(id)?.progress.subagents, 0)
+  const helper = { type: 'subagent.start', id: 'h', name: 'helper' }
+  run.emit({ type: 'subagent.event', id: 'n', name: 'node', event: helper })
+  assert.equal(board.get(id)?.progress.subagents, 1)
+})
+
 test('board: a graph - its nodes are steps, never counted as subagents', async () => {
   await withAgent(
     (info) => {

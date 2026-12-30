@@ -1383,7 +1383,9 @@ Its `failure` says when that does not simply stand: `'refused'` (the person said
 (wrong arguments, or no such tool: nothing was called), `'no-answer'` (a question to the person that
 got none), `'recovered'` (the same call, with the same arguments, succeeded on a later try) or
 `'retried'` (a later call of the tool succeeded with other arguments, or arguments that are not known:
-a corrected try, or another person or item). A step planned again changes none of it.
+a corrected try, or another person or item). Not known are also the arguments an `inputSanitizer`
+changed, and those of a subagent's call that were cut (over 4000 characters): the event says
+`inputChanged: true`. A step planned again changes none of it.
 **No `ok`** is a call that never answered - after a stop it may have taken effect all the same, so say
 "not known", not "not done".
 
@@ -1443,8 +1445,8 @@ await dispatcher.execute('task_status', {}) // the result for the model, never a
 
 **"Finished" is not "all went well".** A step can end well although a tool call inside it failed, and
 the board counts steps. The dispatcher counts the calls too (`board.actions`): `calls.changing` are
-those of tools not marked read-only, `calls.reads` the others, `calls.other` calls of the agent's
-built-in tools (`web_fetch`, `run_js`, ...) and those that have no name in the catalogue; each has `succeeded`, `failed` and `unanswered`. What still stands when the task is
+those of tools not marked read-only, `calls.reads` the others, `calls.other` calls of the
+built-in tools that `listTools()` leaves out (`ask_user`, `find_tools`, `load_skill`, `read_skill_file`) and those that have no name in the catalogue; each has `succeeded`, `failed` and `unanswered`. What still stands when the task is
 over is in `trouble` (`failed`: the run itself did; `failed-steps`, `failed-calls`, `failed-lookups`, `unanswered-calls`,
 `undelivered`, `budget`), and the summary of a finished task then begins with "Not everything worked.":
 

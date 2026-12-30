@@ -74,6 +74,22 @@ test('toCloneable / slimEvent: Errors become messages only when cloning fails; l
   }) as { output: string }
   assert.ok(slim.output.length < 5_000)
   assert.match(slim.output, /… \[truncated 6000 chars\]$/)
+  // A call whose arguments were cut says so, however deep it is.
+  const call = (body: string) =>
+    ({
+      type: 'step.tool-call',
+      step: { id: 's', description: 'd', expectedOutcome: 'e' },
+      name: 't',
+      input: { body },
+    }) as const
+  const deep = (body: string) => {
+    const event = { type: 'subagent.event', id: 'a', name: 'n', event: call(body) } as const
+    return slimEvent({ ...event, id: 'b', event }) as { event: { event: object } }
+  }
+  assert.equal((slimEvent(call('z'.repeat(4_001))) as { inputChanged?: true }).inputChanged, true)
+  assert.equal((deep('z'.repeat(4_001)).event.event as { inputChanged?: true }).inputChanged, true)
+  assert.deepEqual(slimEvent(call('z'.repeat(4_000))), call('z'.repeat(4_000)))
+  assert.deepEqual(deep('z').event.event, call('z'))
 })
 
 test('subagentWorkerUrl points at the .ts entry from source', () => {

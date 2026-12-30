@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import {
   stepCountIs,
   streamText,
@@ -529,7 +530,11 @@ const runOnce = async (
           break
         case 'tool-call': {
           called = true
+          // A copy: a sanitizer may write into what it is given.
+          const given = ctx.config.inputSanitizer && structuredClone(part.input)
           const sanitizedInput = await sanitizeForEvent(ctx, part.toolName, part.input)
+          const inputChanged =
+            ctx.config.inputSanitizer && !isDeepStrictEqual(given, sanitizedInput)
           toolInputs.set(part.toolCallId, { name: part.toolName, input: sanitizedInput })
           ctx.emit({
             type: 'step.tool-call',
@@ -537,6 +542,7 @@ const runOnce = async (
             name: part.toolName,
             input: sanitizedInput,
             ...(part.toolCallId ? { callId: part.toolCallId } : {}),
+            ...(inputChanged ? { inputChanged } : {}),
           })
           break
         }
