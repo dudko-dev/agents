@@ -507,6 +507,92 @@ test('guard: a lesson loaded in the run marks the turn, another skill does not',
   }
 })
 
+// ── a card that waits ──
+
+const journaled = () => {
+  const saved = new Map<string, object>()
+  const entries: { kind: string; card?: string }[] = []
+  const keep = (s: { runId: string }) => void saved.set(s.runId, structuredClone(s))
+  return {
+    saved,
+    entries,
+    persistence: {
+      onRunStart: keep,
+      onStepComplete: keep,
+      onRunResume: keep,
+      onRunPark: keep,
+      loadRun: (id: string) => structuredClone(saved.get(id) ?? null) as never,
+      journal: {
+        append: (_: string, entry: object) => void entries.push(structuredClone(entry) as never),
+        load: () => structuredClone(entries) as never,
+      },
+    },
+  }
+}
+
+/** A change of a schedule whose card parks the run; `meanwhile` happens before the answer. */
+const parkedChange = async (meanwhile: (change: (args: object) => Promise<unknown>) => unknown) => {
+  const store = journaled()
+  const schedules = createSchedules({
+    board: idleBoard(),
+    tools: () => [{ name: 'look', readOnly: true }, { name: 'mail' }],
+  })
+  const calls: Call[] = [SET_RUN]
+  const answers: string[] = []
+  let park = false
+  await withAgent(
+    calls,
+    {
+      tools: { look: look(), mail: mail([]) },
+      schedules,
+      persistence: store.persistence,
+      toolApproval: {
+        mode: 'ask-writes',
+        onRequest: async () => (park ? { park: true } : true) as never,
+      },
+    },
+    answers,
+    async (agent) => {
+      await start(agent, WORDS, { personWords: WORDS })
+      const [{ id, chat }] = await schedules.list()
+      calls[0] = { name: 'schedule_set', args: { id, title: 'New name' } }
+      park = true
+      const first = (await start(agent, WORDS, { personWords: WORDS })) as {
+        parked?: { runId: string; items: { id: string }[] }
+      }
+      assert.ok(first.parked)
+      await meanwhile((args) =>
+        schedules.call('schedule_set', { id, ...args }, { chat, words: 'also let it mail' }),
+      )
+      park = false
+      await start(agent, '', {
+        resumeFromRunId: first.parked.runId,
+        answers: { [first.parked.items[0].id]: true },
+        personWords: WORDS,
+      } as never)
+    },
+  )
+  const [record] = await schedules.list()
+  await schedules.dispose()
+  return { record, answers, entries: store.entries }
+}
+
+test('guard: a yes after a park is to the card that was parked', async () => {
+  const p = await parkedChange((change) => change({ tools: ['look', 'mail'] }))
+  assert.equal(p.record.title, 'Look')
+  assert.equal(p.record.approved, undefined)
+  assert.match(p.answers.join(), /changed while the person was deciding/)
+})
+
+test('a yes after a park holds when nothing changed, and the journal keeps its card', async () => {
+  const p = await parkedChange(() => undefined)
+  assert.equal(p.record.title, 'New name')
+  assert.equal(p.record.approved, true)
+  const card = p.entries.find((e) => e.kind === 'pending')?.card
+  assert.ok(card)
+  assert.equal(p.entries.filter((e) => e.kind === 'answer').at(-1)?.card, card)
+})
+
 // ── the dispatcher ──
 
 const dispatching = (approve: (r: { tool: string; required: boolean }) => boolean = () => true) => {

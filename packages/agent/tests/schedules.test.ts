@@ -1451,3 +1451,221 @@ test('guard: a change cannot name a task the page that keeps it lacks', async ()
   const moved = await b.set('when B is done', { id: running, when: 'finished', task: mine.id })
   assert.equal(moved.error, 'refused')
 })
+
+// ── a page that sleeps, and what stays with whom ──
+
+/**
+ * Two pages with clocks of their own: one can be awake while the other sleeps. The first sets
+ * "tell me when you are done"; the second is opened after that, so that it looks at the record.
+ */
+const apart = async () => {
+  const ca = makeClock()
+  const cb = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock: ca, store })
+  a.board.start('a', { title: 'A' })
+  await settle()
+  const id = idOf(await a.set('tell me when you are done', done))
+  const b = page({ clock: cb, store })
+  await settle()
+  return { ca, cb, store, a, b, id }
+}
+const ownerOf = async (p: ReturnType<typeof page>, id: string) =>
+  (await p.schedules.list()).find((r) => r.id === id)?.owner?.by
+const done = { action: 'report', when: 'finished' }
+
+test('guard: a page that wakes first leaves the tasks of a sleeping one their time', async () => {
+  const { ca, cb, a, b, id } = await apart()
+  const mine = await ownerOf(a, id)
+  await cb.sleep(10 * MIN)
+  await cb.pass(MIN)
+  assert.equal(gone(b), false)
+  await ca.sleep(11 * MIN)
+  await ca.pass(0)
+  await cb.pass(MIN)
+  assert.equal(await ownerOf(a, id), mine)
+  a.runs[0].end()
+  await ca.pass(MIN)
+  assert.ok(a.events.some((e) => e.type === 'schedule.fired'))
+})
+
+test('a page whose tasks never come back ends them, after a lease it was awake for', async () => {
+  const { cb, b } = await apart()
+  await cb.sleep(10 * MIN)
+  await cb.sleep(10 * MIN)
+  assert.equal(gone(b), false, 'what was slept through does not count')
+  await cb.pass(4 * MIN)
+  assert.equal(gone(b), true)
+})
+
+test('guard: "when any task waits" stays with its page when resumed in another', async () => {
+  const { clock, a, b } = await two()
+  const waiting = { action: 'report', when: 'waiting', waiting_minutes: 1 }
+  const id = idOf(await a.set('tell me when you wait for me', waiting))
+  const mine = await ownerOf(a, id)
+  await a.schedules.pause(id)
+  await clock.pass(HOUR / 2)
+  assert.equal(await b.schedules.resume(id), true)
+  assert.equal(await ownerOf(a, id), mine)
+  a.runs[0].ask()
+  await clock.pass(5 * MIN)
+  assert.ok(a.events.some((e) => e.type === 'schedule.fired'))
+})
+
+test('guard: paused and resumed from another page, the run that goes still stops', async () => {
+  const { clock, a, b } = await two()
+  const id = idOf(await a.set('in ten minutes check', work))
+  await clock.pass(10 * MIN)
+  const run = a.runs[1]
+  const mine = await ownerOf(a, id)
+  await b.schedules.pause(id)
+  assert.equal(await b.schedules.resume(id), true)
+  assert.equal(await ownerOf(a, id), mine, 'never from under a run')
+  assert.equal(await b.schedules.settleMissed(id, 'run'), false)
+  await clock.pass(MIN)
+  assert.equal(run.options.signal?.aborted, true)
+  assert.equal(b.runs.length, 0)
+})
+
+test('guard: a task the board has forgotten is still of the page that saw it', async () => {
+  const clock = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock, store, boardOptions: { keepFinished: 1 } })
+  const b = page({ clock, store })
+  a.board.start('one', { title: 'One' })
+  a.board.start('two', { title: 'Two' })
+  await settle()
+  const id = idOf(await a.set('tell me when both are done', done))
+  const mine = await ownerOf(a, id)
+  a.runs[0].end()
+  await settle()
+  a.board.start('three', { title: 'Three' })
+  await settle()
+  a.runs[2].end()
+  await settle()
+  await a.schedules.pause(id)
+  await clock.pass(HOUR / 2)
+  assert.equal(await b.schedules.resume(id), true)
+  await clock.pass(10 * MIN)
+  assert.equal(gone(b), false)
+  assert.equal(await ownerOf(a, id), mine)
+})
+
+test('guard: a run that ends as it is paused is not offered again', async () => {
+  const { clock, a, b } = await two()
+  const id = idOf(await a.set('in ten minutes check', work))
+  await clock.pass(10 * MIN)
+  await b.schedules.pause(id)
+  a.runs[1].end()
+  await clock.pass(MIN)
+  assert.equal((await a.schedules.list()).length, 0)
+  assert.ok(a.events.some((e) => e.type === 'schedule.ended' && e.reason === 'done'))
+})
+
+test('guard: paused, resumed and ended before its page looked: not offered again', async () => {
+  const { clock, a, b } = await two()
+  const id = idOf(await a.set('in ten minutes check', work))
+  await clock.pass(10 * MIN)
+  await b.schedules.pause(id)
+  await b.schedules.resume(id)
+  a.runs[1].end()
+  await clock.pass(MIN)
+  assert.equal((await a.schedules.list()).length, 0)
+})
+
+test('guard: a change in another page leaves a record about no task where it is', async () => {
+  const { a, b } = await two()
+  const id = idOf(await a.set('look every 5 minutes', every5))
+  const mine = await ownerOf(a, id)
+  assert.equal((await b.set('call it Look', { id, title: 'Look' })).ok, true)
+  assert.equal(await ownerOf(a, id), mine)
+})
+
+// ── the time on the card ──
+
+test('guard: the time on the card is the time that is set', async () => {
+  const p = page()
+  const soon = await p.card('in ten minutes', { action: 'report', in_minutes: 10 })
+  await p.clock.pass(2 * MIN)
+  assert.equal((await soon.yes()).ok, true)
+  assert.equal((await p.schedules.list())[0].nextAt, START + 10 * MIN)
+})
+
+test('guard: a yes after the time on the card has passed sets nothing', async () => {
+  const p = page()
+  const late = await p.card('at half past nine', { action: 'report', at: '09:30' })
+  await p.clock.pass(HOUR)
+  const answer = await late.yes()
+  assert.equal(answer.ok, false)
+  assert.match(answer.message ?? '', /time on the card passed/)
+  assert.equal((await p.schedules.list()).length, 0)
+})
+
+// ── holds and records ──
+
+test('guard: another change does not lift a pause that is still being saved', async () => {
+  const clock = makeClock()
+  const base = createMemoryScheduleStore()
+  let gate: Promise<void> | undefined
+  const store: ScheduleStore = {
+    list: () => base.list(),
+    update: async (id, change) => {
+      await gate
+      return base.update(id, change)
+    },
+  }
+  const p = page({ clock, store })
+  const id = idOf(await p.set('look every 5 minutes', every5))
+  await clock.pass(5 * MIN - 1000)
+  let release = (): void => {}
+  gate = new Promise<void>((r) => (release = r))
+  const change = p.set('call it Look', { id, title: 'Look' })
+  await settle()
+  // Due now: the look waits its turn behind the change, ahead of the pause.
+  await clock.pass(2000)
+  const paused = p.schedules.pause(id)
+  release()
+  await change
+  await paused
+  await settle()
+  assert.equal(p.types().includes('fired'), false)
+})
+
+test('guard: a record whose list of read-only tools is no list never fires', async () => {
+  const store = createMemoryScheduleStore()
+  const p = page({ store })
+  const id = idOf(await p.set('look every 5 minutes', every5))
+  await store.update(id, (r) => ({ ...(r as ScheduleRecord), reads: 'all' as never }))
+  assert.equal((await p.schedules.list()).length, 0)
+  await p.clock.pass(10 * MIN)
+  assert.equal(p.types().includes('fired'), false)
+})
+
+test('guard: "when any task waits" of a sleeping page is not taken at once', async () => {
+  const ca = makeClock()
+  const cb = makeClock()
+  const store = createMemoryScheduleStore()
+  const a = page({ clock: ca, store })
+  const id = idOf(
+    await a.set('tell me when you wait for me', {
+      action: 'report',
+      when: 'waiting',
+      waiting_minutes: 1,
+    }),
+  )
+  const mine = await ownerOf(a, id)
+  const b = page({ clock: cb, store })
+  await settle()
+  await cb.sleep(10 * MIN)
+  await cb.pass(MIN)
+  assert.equal(await ownerOf(a, id), mine)
+})
+
+test('guard: a card token with a broken time is no yes', async () => {
+  const p = page()
+  const answer = await p.set('in ten minutes', work, {
+    approved: JSON.stringify({ reads: [], due: 'soon' }),
+  })
+  assert.equal(answer.ok, true)
+  assert.equal((await p.schedules.list())[0].approved, undefined)
+})

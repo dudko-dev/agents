@@ -1662,6 +1662,9 @@ export interface IJournalPendingEntry extends IJournalEntryBase {
   parent: string
   hash: string
   item: ParkedItem
+  // What a tool with a preflight showed on the card of this question (`schedule_set`): the
+  // answer is to that card, whenever it comes.
+  card?: string
 }
 
 // The answer to a question of the approval gate (from `onRequest`, or from `answers`).
@@ -1670,6 +1673,8 @@ export interface IJournalAnswerEntry extends IJournalEntryBase {
   parent: string
   hash: string
   itemId: string
+  // IJournalPendingEntry.card, of the question this answers.
+  card?: string
   answer: { approved: boolean; reason?: string; remember?: boolean }
 }
 

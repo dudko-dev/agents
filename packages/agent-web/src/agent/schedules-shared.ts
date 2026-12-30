@@ -460,6 +460,8 @@ export interface ScheduleSetting {
   said: string
   now: number
   zone: string
+  /** The moment the card gave a single one (ScheduleCard.due). */
+  due?: number
   /** The names of the chat's tools now. */
   tools: ReadonlySet<string>
   /** The background tasks of the chat that go now. */
@@ -504,10 +506,10 @@ const whenOf = (args: Record<string, unknown>, s: ScheduleSetting): ScheduleWhen
     case 'in_minutes': {
       const wait = minutes(args.in_minutes, 'in_minutes', 60_000)
       if (wait > SCHEDULE_MAX_AHEAD_MS) throw invalid('"in_minutes" is more than a year ahead.')
-      return { kind: 'once', at: s.now + wait }
+      return { kind: 'once', at: s.due ?? s.now + wait }
     }
     case 'at':
-      return { kind: 'once', at: momentOf(args.at, 'at', s) }
+      return { kind: 'once', at: s.due ?? momentOf(args.at, 'at', s) }
     case 'every_minutes':
       return {
         kind: 'every',
@@ -749,6 +751,8 @@ export interface ScheduleCard {
   was?: string
   /** The tools the card called only reading. */
   reads: string[]
+  /** The moment the card gave a single one. */
+  due?: number
 }
 
 export const readScheduleCard = (shown: string): ScheduleCard | undefined => {
@@ -756,6 +760,7 @@ export const readScheduleCard = (shown: string): ScheduleCard | undefined => {
     const card: unknown = JSON.parse(shown)
     if (!isObject(card) || !isIds(card.reads)) return undefined
     if (card.was !== undefined && typeof card.was !== 'string') return undefined
+    if (card.due !== undefined && !isCount(card.due)) return undefined
     return card as unknown as ScheduleCard
   } catch {
     return undefined
