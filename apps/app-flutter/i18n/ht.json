@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "etenn sou yon modèl aparèy",
   "fl.caps.ask": "Kite l mande ou (ask_user, bouton)",
   "fl.caps.askLead": "Lè se ou sèl ki ka deside, li poze YON kesyon kout ak 2–6 chwa epi li tann (pou pi plis 3 pa egzekisyon, 5 minit chak). Etenn: li chwazi sans ki pi rezonab la epi li di sa li sipoze.",
-  "fl.caps.web": "Kite l li entènèt la (web_fetch)",
-  "fl.caps.webLead": "Etenn: ajan an pa gen okenn fason pou voye pwòp demann li. Limen: li jwenn yon zouti, web_fetch, ki limite a sèvè ki anba yo.",
-  "fl.caps.webAny": "limen: nenpòt sèvè",
-  "fl.caps.webHosts": {
-    "one": "limen: {count} sèvè",
-    "other": "limen: {count} sèvè"
-  },
-  "fl.caps.hosts": "Sèvè ki otorize",
-  "fl.caps.hostsNoteWeb": "Separe ak vigil; {wildcard} kouvri sou-domèn yo. Vid = nenpòt sèvè https piblik — sa riske nan yon navigatè, ki pa ka fikse DNS; kenbe yon lis. Se sèlman sit ki pèmèt lekti depi yon lòt orijin (CORS) ki reponn; pou lòt yo, bay yon pòtay {fetch}.",
   "fl.caps.hostsNote": "Separe ak vigil; {wildcard} kouvri sou-domèn yo. Vid = nenpòt sèvè https piblik; kenbe yon lis.",
   "fl.caps.decision": "Itilize yon modèl desizyon ({model})",
   "fl.caps.decisionLead": "Lè yon etap echwe oswa li di gen yon obstak, kesyon “kontinye, fini oswa revize?” ale anvan bay ti modèl desizyon Google la; repons li itilize sèlman ak yon pwobabilite 0,8 oswa plis. Pa janm pou konsantman.",

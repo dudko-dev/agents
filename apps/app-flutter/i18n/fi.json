@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "pois laitteen mallilla",
   "fl.caps.ask": "Salli sen kysyä sinulta (ask_user, painikkeet)",
   "fl.caps.askLead": "Kun vain sinä voit päättää, se esittää YHDEN lyhyen kysymyksen 2–6 vaihtoehdolla ja odottaa (enintään 3 ajoa kohden, kukin 5 minuuttia). Pois: se valitsee järkevimmän tulkinnan ja kertoo, mitä oletti.",
-  "fl.caps.web": "Salli verkon lukeminen (web_fetch)",
-  "fl.caps.webLead": "Pois: agentilla ei ole keinoa lähettää omaa pyyntöä. Päällä: se saa yhden työkalun, web_fetch, rajattuna alla oleviin isäntiin.",
-  "fl.caps.webAny": "päällä: mikä tahansa isäntä",
-  "fl.caps.webHosts": {
-    "one": "päällä: {count} isäntä",
-    "other": "päällä: {count} isäntää"
-  },
-  "fl.caps.hosts": "Sallitut isännät",
-  "fl.caps.hostsNoteWeb": "Pilkuin eroteltuina; {wildcard} kattaa aliverkkotunnukset. Tyhjä = mikä tahansa julkinen https-isäntä — riskialtista selaimessa, joka ei voi lukita DNS:ää; pidä luetteloa. Vain sivustot, jotka sallivat lukemisen toisesta alkuperästä (CORS), vastaavat; anna muille {fetch}-yhdyskäytävä.",
   "fl.caps.hostsNote": "Pilkuin eroteltuina; {wildcard} kattaa aliverkkotunnukset. Tyhjä = mikä tahansa julkinen https-isäntä; pidä luetteloa.",
   "fl.caps.decision": "Käytä päätösmallia ({model})",
   "fl.caps.decisionLead": "Kun vaihe epäonnistuu tai ilmoittaa esteestä, kysymys ”jatketaanko, lopetetaanko vai tarkistetaanko?” menee ensin Googlen pienelle päätösmallille; sen vastausta käytetään vain todennäköisyydellä 0,8 tai enemmän. Ei koskaan suostumukseen.",

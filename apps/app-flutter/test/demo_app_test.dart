@@ -582,14 +582,22 @@ void main() {
     expect(find.byKey(const ValueKey('search-model')), findsNothing);
     await tap(tester, find.byKey(const ValueKey('search-on')));
     expect(app.settings.webSearch, isTrue);
-    final search = h.config.search!;
-    expect((search.provider, search.credentialRef), ('google', 'google'));
+    // Beside `web_fetch` (on by default) the app mounts the tool itself (`withWebSearch`).
+    expect(h.config.search, isNull);
+    expect(h.config.tools!.keys, contains(webSearchTool));
     expect(find.byKey(const ValueKey('search-model')), findsOneWidget);
     // Google's key by name, from the vault - bound to Google - and never in the config's text.
     expect(await h.config.credentials!.getApiKey('google'), fakeKey);
     expect('${h.config}', isNot(contains(fakeKey)));
     await tap(tester, find.byKey(const ValueKey('search-on')));
-    expect(h.config.search, isNull);
+    expect(h.config.tools?.keys ?? const [], isNot(contains(webSearchTool)));
+    // Without `web_fetch` it is the core's own `search`.
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-egress')));
+    await openSettings(tester, 'search');
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    final search = h.config.search!;
+    expect((search.provider, search.credentialRef), ('google', 'google'));
   });
 
   testWidgets('Images: Google\'s image model with its bound key, four a run; Off means absent', (
@@ -2366,7 +2374,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('search-on')));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
-    expect(h.config.search?.engine, isNotNull);
+    expect(h.config.tools?.keys, contains(webSearchTool));
     final c = chatOf(tester).controller;
     await runTo(tester, c, 'What is new in Paris?');
     await settle(tester);

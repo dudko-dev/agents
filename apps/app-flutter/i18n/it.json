@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "disattivato con un modello sul dispositivo",
   "fl.caps.ask": "Consenti che ti chieda (ask_user, pulsanti)",
   "fl.caps.askLead": "Quando solo tu puoi decidere, pone UNA breve domanda con 2–6 opzioni e aspetta (al massimo 3 per esecuzione, 5 minuti ciascuna). Disattivato: sceglie l’interpretazione più ragionevole e dice cosa ha supposto.",
-  "fl.caps.web": "Consenti di leggere il web (web_fetch)",
-  "fl.caps.webLead": "Disattivato: l’agente non ha modo di inviare una richiesta propria. Attivo: riceve uno strumento, web_fetch, limitato agli host qui sotto.",
-  "fl.caps.webAny": "attivo: qualsiasi host",
-  "fl.caps.webHosts": {
-    "one": "attivo: {count} host",
-    "many": "attivo: {count} di host",
-    "other": "attivo: {count} host"
-  },
-  "fl.caps.hosts": "Host consentiti",
-  "fl.caps.hostsNoteWeb": "Separati da virgole; {wildcard} copre i sottodomini. Vuoto = qualsiasi host https pubblico — rischioso in un browser, che non può fissare il DNS; tieni un elenco. Rispondono solo i siti che consentono la lettura da un’altra origine (CORS); per gli altri indica un gateway {fetch}.",
   "fl.caps.hostsNote": "Separati da virgole; {wildcard} copre i sottodomini. Vuoto = qualsiasi host https pubblico; tieni un elenco.",
   "fl.caps.decision": "Usa un modello di decisione ({model})",
   "fl.caps.decisionLead": "Quando un passo fallisce o segnala un ostacolo, la domanda «continuare, concludere o rivedere?» va prima al piccolo modello di decisione di Google; la sua risposta si usa solo con una probabilità di 0,8 o più. Mai per un consenso.",

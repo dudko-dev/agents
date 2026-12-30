@@ -557,6 +557,15 @@ const sv: Catalog = {
   'set.workspace': 'Filer',
   'set.workspaceLead':
     'Det du bifogar sparas i den här webbläsaren, assistenten kan läsa dina filer och spara nya, och panelen Filer visar dem. Av: en bilaga följer fortfarande med meddelandet men sparas inte, och assistenten kan inte läsa eller spara filer. Att stänga av raderar inget: filerna finns kvar och är tillbaka när du slår på det.',
+  'set.webFetch': 'Låt den läsa webben (web_fetch)',
+  'set.webFetchLead':
+    'Av: agenten har inget sätt att skicka en egen begäran. På: den får ett verktyg, web_fetch, begränsat till värdarna nedan.',
+  'set.webFetchAny': 'på: vilken värd som helst',
+  'set.webFetchHosts': { one: 'på: {count} värd', other: 'på: {count} värdar' },
+  'set.hosts': 'Tillåtna värdar',
+  'set.hostsNote':
+    'Kommaseparerade; {wildcard} omfattar underdomäner. Tomt = vilken offentlig https-värd som helst — riskabelt i en webbläsare, som inte kan låsa DNS; för en lista. Bara webbplatser som tillåter läsning från ett annat ursprung (CORS) svarar.',
+  'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
   'set.data': 'Dina data',
   'set.dataText':
     'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till de leverantörer vars modeller svarar i chatten, var och en med sin egen nyckel.',

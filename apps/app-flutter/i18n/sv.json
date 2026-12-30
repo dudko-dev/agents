@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "av med en modell på enheten",
   "fl.caps.ask": "Låt den fråga dig (ask_user, knappar)",
   "fl.caps.askLead": "När bara du kan bestämma ställer den EN kort fråga med 2–6 alternativ och väntar (högst 3 per körning, 5 minuter vardera). Av: den väljer den rimligaste tolkningen och säger vad den antog.",
-  "fl.caps.web": "Låt den läsa webben (web_fetch)",
-  "fl.caps.webLead": "Av: agenten har inget sätt att skicka en egen begäran. På: den får ett verktyg, web_fetch, begränsat till värdarna nedan.",
-  "fl.caps.webAny": "på: vilken värd som helst",
-  "fl.caps.webHosts": {
-    "one": "på: {count} värd",
-    "other": "på: {count} värdar"
-  },
-  "fl.caps.hosts": "Tillåtna värdar",
-  "fl.caps.hostsNoteWeb": "Kommaseparerade; {wildcard} omfattar underdomäner. Tomt = vilken offentlig https-värd som helst — riskabelt i en webbläsare, som inte kan låsa DNS; för en lista. Bara webbplatser som tillåter läsning från ett annat ursprung (CORS) svarar; ange en {fetch}-gateway för resten.",
   "fl.caps.hostsNote": "Kommaseparerade; {wildcard} omfattar underdomäner. Tomt = vilken offentlig https-värd som helst; för en lista.",
   "fl.caps.decision": "Använd en beslutsmodell ({model})",
   "fl.caps.decisionLead": "När ett steg misslyckas eller rapporterar ett hinder går frågan ”fortsätta, avsluta eller revidera?” först till Googles lilla beslutsmodell; dess svar används bara vid en sannolikhet på 0,8 eller mer. Aldrig för samtycke.",

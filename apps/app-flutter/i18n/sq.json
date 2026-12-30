@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "joaktiv me një model të pajisjes",
   "fl.caps.ask": "Lejo t’ju pyesë (ask_user, butona)",
   "fl.caps.askLead": "Kur vetëm ju mund të vendosni, bën NJË pyetje të shkurtër me 2–6 mundësi dhe pret (jo më shumë se 3 për ekzekutim, 5 minuta secila). Joaktiv: zgjedh interpretimin më të arsyeshëm dhe thotë çfarë supozoi.",
-  "fl.caps.web": "Lejo leximin e uebit (web_fetch)",
-  "fl.caps.webLead": "Joaktiv: agjenti nuk ka asnjë mënyrë të dërgojë kërkesë të vetën. Aktiv: merr një mjet, web_fetch, të kufizuar te hostet më poshtë.",
-  "fl.caps.webAny": "aktiv: çdo host",
-  "fl.caps.webHosts": {
-    "one": "aktiv: {count} host",
-    "other": "aktiv: {count} hoste"
-  },
-  "fl.caps.hosts": "Hostet e lejuara",
-  "fl.caps.hostsNoteWeb": "Të ndara me presje; {wildcard} mbulon nëndomenet. Bosh = çdo host publik https — e rrezikshme në një shfletues, që nuk mund ta fiksojë DNS-në; mbani një listë. Përgjigjen vetëm sajtet që lejojnë leximin nga një origjinë tjetër (CORS); për të tjerët jepni një portë {fetch}.",
   "fl.caps.hostsNote": "Të ndara me presje; {wildcard} mbulon nëndomenet. Bosh = çdo host publik https; mbani një listë.",
   "fl.caps.decision": "Përdor një model vendimesh ({model})",
   "fl.caps.decisionLead": "Kur një hap dështon ose raporton një pengesë, pyetja „të vazhdojë, të përfundojë apo të rishikojë?” shkon fillimisht te modeli i vogël i vendimeve i Google; përgjigjja e tij përdoret vetëm me probabilitet 0,8 ose më shumë. Kurrë për pëlqim.",

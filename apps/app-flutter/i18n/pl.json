@@ -65,17 +65,6 @@
   "fl.caps.offDevice": "wył. na modelu urządzenia",
   "fl.caps.ask": "Pozwól Cię pytać (ask_user, przyciski)",
   "fl.caps.askLead": "Gdy tylko Ty możesz zdecydować, zadaje JEDNO krótkie pytanie z 2–6 opcjami i czeka (najwyżej 3 na przebieg, po 5 minut). Wył.: wybiera najrozsądniejszą interpretację i mówi, co założył.",
-  "fl.caps.web": "Pozwól czytać sieć (web_fetch)",
-  "fl.caps.webLead": "Wyłączone: agent nie ma sposobu, by wysłać własne żądanie. Włączone: dostaje jedno narzędzie, web_fetch, ograniczone do hostów poniżej.",
-  "fl.caps.webAny": "wł.: dowolny host",
-  "fl.caps.webHosts": {
-    "one": "wł.: {count} host",
-    "few": "wł.: {count} hosty",
-    "many": "wł.: {count} hostów",
-    "other": "wł.: {count} hosta"
-  },
-  "fl.caps.hosts": "Dozwolone hosty",
-  "fl.caps.hostsNoteWeb": "Oddzielone przecinkami; {wildcard} obejmuje subdomeny. Puste = dowolny publiczny host https — ryzykowne w przeglądarce, która nie może przypiąć DNS; trzymaj listę. Odpowiadają tylko strony zezwalające na odczyt z innego źródła (CORS); dla pozostałych daj {fetch} bramę.",
   "fl.caps.hostsNote": "Oddzielone przecinkami; {wildcard} obejmuje subdomeny. Puste = dowolny publiczny host https; trzymaj listę.",
   "fl.caps.decision": "Używaj modelu decyzji ({model})",
   "fl.caps.decisionLead": "Gdy krok się nie uda lub zgłosi przeszkodę, pytanie „kontynuować, zakończyć czy poprawić?” trafia najpierw do małego modelu decyzji Google; jego odpowiedź jest używana tylko przy prawdopodobieństwie 0,8 lub wyższym. Nigdy nie służy do zgody.",

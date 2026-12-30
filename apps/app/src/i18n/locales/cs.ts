@@ -562,6 +562,20 @@ const cs: Catalog = {
   'set.workspace': 'Soubory',
   'set.workspaceLead':
     'Co připojíte, se uchová v tomto prohlížeči, asistent může číst vaše soubory a ukládat nové a panel Soubory je zobrazuje. Vypnuto: příloha se se zprávou odešle, ale neuchová se, a asistent nemůže soubory číst ani ukládat. Vypnutí nic nemaže: soubory zůstanou a po zapnutí jsou zpět.',
+  'set.webFetch': 'Povolit číst web (web_fetch)',
+  'set.webFetchLead':
+    'Vypnuto: agent nemá jak udělat vlastní požadavek. Zapnuto: dostane jeden nástroj, web_fetch, omezený na hosty níže.',
+  'set.webFetchAny': 'zap.: jakýkoli host',
+  'set.webFetchHosts': {
+    one: 'zap.: {count} host',
+    few: 'zap.: {count} hosty',
+    many: 'zap.: {count} hostu',
+    other: 'zap.: {count} hostů',
+  },
+  'set.hosts': 'Povolené hosty',
+  'set.hostsNote':
+    'Oddělené čárkami; {wildcard} pokrývá subdomény. Prázdné = jakýkoli veřejný https host — riskantní v prohlížeči, který nemůže připnout DNS; mějte seznam. Odpovídají jen weby, které povolují čtení z jiného původu (CORS).',
+  'set.hostsSecret': 'Vypadá to jako heslo nebo klíč.',
   'set.data': 'Vaše data',
   'set.dataText':
     'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovatelům, jejichž modely odpovídají v chatu, každému s jeho vlastním klíčem.',

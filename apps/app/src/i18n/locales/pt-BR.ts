@@ -567,6 +567,19 @@ const ptBR: Catalog = {
   'set.workspace': 'Arquivos',
   'set.workspaceLead':
     'O que você anexa fica guardado neste navegador, o assistente pode ler seus arquivos e salvar novos, e o painel Arquivos os mostra. Desligado, um anexo ainda vai com sua mensagem, mas não é guardado, e o assistente não pode ler nem salvar arquivos. Desligar não apaga nada: seus arquivos ficam e voltam quando você ligar de novo.',
+  'set.webFetch': 'Permitir ler a web (web_fetch)',
+  'set.webFetchLead':
+    'Desligado: o agente não tem como enviar uma requisição própria. Ligado: ele recebe uma ferramenta, web_fetch, limitada aos hosts abaixo.',
+  'set.webFetchAny': 'ligado: qualquer host',
+  'set.webFetchHosts': {
+    one: 'ligado: {count} host',
+    many: 'ligado: {count} de hosts',
+    other: 'ligado: {count} hosts',
+  },
+  'set.hosts': 'Hosts permitidos',
+  'set.hostsNote':
+    'Separados por vírgula; {wildcard} cobre os subdomínios. Vazio = qualquer host https público — arriscado em um navegador, que não consegue fixar o DNS; mantenha uma lista. Só respondem os sites que permitem leitura a partir de outra origem (CORS).',
+  'set.hostsSecret': 'Isto parece uma senha ou uma chave.',
   'set.data': 'Seus dados',
   'set.dataText':
     'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para os provedores cujos modelos respondem no chat, cada um com a própria chave.',

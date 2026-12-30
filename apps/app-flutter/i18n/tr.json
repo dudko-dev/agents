@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "cihaz modelinde kapalı",
   "fl.caps.ask": "Size sormasına izin ver (ask_user, düğmeler)",
   "fl.caps.askLead": "Yalnızca siz karar verebildiğinizde 2–6 seçenekli TEK bir kısa soru sorar ve bekler (çalıştırma başına en fazla 3, her biri 5 dakika). Kapalı: en makul yorumu seçer ve neyi varsaydığını söyler.",
-  "fl.caps.web": "Web'i okumasına izin ver (web_fetch)",
-  "fl.caps.webLead": "Kapalı: ajanın kendi isteğini göndermesinin hiçbir yolu yoktur. Açık: aşağıdaki sunucularla sınırlı tek bir araç, web_fetch, alır.",
-  "fl.caps.webAny": "açık: herhangi bir sunucu",
-  "fl.caps.webHosts": {
-    "one": "açık: {count} sunucu",
-    "other": "açık: {count} sunucu"
-  },
-  "fl.caps.hosts": "İzinli sunucular",
-  "fl.caps.hostsNoteWeb": "Virgülle ayrılmış; {wildcard} alt alan adlarını kapsar. Boş = herhangi bir genel https sunucusu — DNS'i sabitleyemeyen bir tarayıcıda riskli; bir liste tutun. Yalnızca başka bir kaynaktan okumaya izin veren (CORS) siteler yanıt verir; diğerleri için bir {fetch} ağ geçidi verin.",
   "fl.caps.hostsNote": "Virgülle ayrılmış; {wildcard} alt alan adlarını kapsar. Boş = herhangi bir genel https sunucusu; bir liste tutun.",
   "fl.caps.decision": "Bir karar modeli kullan ({model})",
   "fl.caps.decisionLead": "Bir adım başarısız olduğunda veya bir engel bildirdiğinde “devam mı, bitir mi, gözden geçir mi?” sorusu önce Google'ın küçük karar modeline gider; yanıtı yalnızca 0,8 veya daha yüksek olasılıkla kullanılır. Onay için asla kullanılmaz.",

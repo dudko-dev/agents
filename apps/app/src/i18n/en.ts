@@ -576,6 +576,15 @@ export const en = {
   'set.workspace': 'Files',
   'set.workspaceLead':
     'What you attach is kept in this browser, the assistant can read your files and save new ones, and the Files panel shows them. Off, an attachment still goes with your message but is not kept, and the assistant cannot read or save files. Turning it off deletes nothing: your files stay and are back when you turn it on.',
+  'set.webFetch': 'Let it read the web (web_fetch)',
+  'set.webFetchLead':
+    'Off, the agent has no way to make a request of its own. On, it gets one tool, web_fetch, limited to the hosts below.',
+  'set.webFetchAny': 'on: any host',
+  'set.webFetchHosts': { one: 'on: {count} host', other: 'on: {count} hosts' },
+  'set.hosts': 'Allowed hosts',
+  'set.hostsNote':
+    'Comma-separated; {wildcard} covers subdomains. Empty = any public https host — risky in a browser, which cannot pin DNS; keep a list. Only sites that allow cross-origin reads (CORS) answer at all.',
+  'set.hostsSecret': 'This looks like a password or a key.',
   'set.data': 'Your data',
   'set.dataText':
     'Keys, chats and settings stay in this browser. Your messages go only to the providers whose models answer in the chat, each with its own key.',

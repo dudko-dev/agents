@@ -14,10 +14,11 @@ import { expect, test } from './test.ts'
 import { workspacePaths } from './saved.ts'
 
 /**
- * Settings → App and data → Tools: "Run JavaScript", "SQL tables" and "Files", each ON by default.
- * Off, the tool is in no request to the model (and the Files panel, its button and the saving of
- * attachments are gone with "Files"); on again, everything is back - and the files were never
- * deleted. `TOOLS_RENDERS=<dir>` writes the Settings renders (1280 / 390 / 320 px, Standard and
+ * Settings → App and data → Tools: "Run JavaScript", "SQL tables", "Files" and "Let it read the
+ * web", each ON by default. Off, the tool is in no request to the model (and the Files panel, its button
+ * and the saving of attachments are gone with "Files"); on again, everything is back - and the
+ * files were never deleted. `web_fetch` reads the listed hosts and no other.
+ * `TOOLS_RENDERS=<dir>` writes the Settings renders (1280 / 390 / 320 px, Standard and
  * Glass) and the chat with Files off.
  */
 
@@ -194,6 +195,82 @@ test('"Files" off: no file tool, no Files panel or button, an attachment still s
   expect(await workspacePaths(page)).toContain('/attachments/before.png')
 })
 
+/** The model reads two addresses, one on a listed host and one not, then answers. */
+const reading = (c: GeminiCall): GeminiReply => {
+  if (c.stage === 'executor' && c.tools.includes('web_fetch')) {
+    const read = c.functionResponses.length
+    if (read < 2)
+      return {
+        call: {
+          name: 'web_fetch',
+          args: { url: read ? 'https://other.example.com/x' : 'https://en.wikipedia.org/x' },
+        },
+      }
+  }
+  return script(c)
+}
+
+test('"Let it read the web": web_fetch reads a listed host and no other; off, no tool and no word of it', async ({
+  page,
+}) => {
+  const asked: string[] = []
+  for (const host of ['en.wikipedia.org', 'other.example.com'])
+    await page.route(`https://${host}/**`, (route) => {
+      asked.push(host)
+      return route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        contentType: 'text/plain',
+        body: 'WIKI-PAGE-TEXT',
+      })
+    })
+  const { calls } = await mockGemini(page, reading)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await send(page, 'Read it.')
+
+  const executor = calls.filter((c) => c.stage === 'executor')
+  expect(executor[0]!.tools).toContain('web_fetch')
+  expect(executor[0]!.system).toContain(
+    'read a page or an API answer with web_fetch (https, only from these sites: en.wikipedia.org, api.github.com)',
+  )
+  expect(executor[0]!.system).not.toContain('You cannot browse the web')
+  const answers = executor.at(-1)!.functionResponses.map((r) => JSON.stringify(r.response))
+  expect(answers[0]).toContain('WIKI-PAGE-TEXT')
+  expect(answers[1]).not.toContain('WIKI-PAGE-TEXT')
+  expect(asked).toEqual(['en.wikipedia.org'])
+
+  await openTools(page)
+  const card = page.getByTestId('webfetch-setting')
+  const hosts = card.getByRole('textbox', { name: 'Allowed hosts' })
+  await expect(page.getByTestId('webfetch-state')).toHaveText('on: 2 hosts')
+  // A key pasted into the box is said and not saved.
+  await hosts.fill('sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789')
+  await expect(card.getByRole('alert')).toBeVisible()
+  await expect(page.getByTestId('webfetch-state')).toHaveText('on: 2 hosts')
+  await hosts.fill('example.org')
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  await expect(hosts).toBeFocused()
+  await expect(page.getByTestId('webfetch-state')).toHaveText('on: 1 host')
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  let from = calls.length
+  await send(page, 'Again.')
+  expect(calls.slice(from).find((c) => c.stage === 'executor')!.system).toContain(
+    'only from these sites: example.org',
+  )
+
+  await openTools(page)
+  await card.getByRole('switch', { name: 'Let it read the web (web_fetch)' }).click()
+  await expect(hosts).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  from = calls.length
+  await send(page, 'Once more.')
+  expect(offered(calls, from)).not.toContain('web_fetch')
+  const after = calls.slice(from).find((c) => c.stage === 'executor')!
+  expect(after.system).toContain('You cannot browse the web')
+  expect(after.system).not.toContain('web_fetch')
+})
+
 test('Settings → App and data → Tools at 1280, 390 and 320 px: no sideways scroll, Standard and Glass', async ({
   page,
 }) => {
@@ -210,6 +287,7 @@ test('Settings → App and data → Tools at 1280, 390 and 320 px: no sideways s
       expect(await sidewaysScroll(page), `${look} ${width}`).toBe(0)
       for (const feature of ['runJs', 'runSql', 'workspace'] as const)
         await expect(toggleOf(page, feature)).toBeVisible()
+      await expect(page.getByTestId('webfetch-setting')).toBeVisible()
       await render(page, `settings-tools-${look}-${width}`)
     }
   }

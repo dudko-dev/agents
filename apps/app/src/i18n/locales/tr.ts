@@ -548,6 +548,15 @@ const tr: Catalog = {
   'set.workspace': 'Dosyalar',
   'set.workspaceLead':
     'Eklediğiniz dosyalar bu tarayıcıda saklanır, asistan dosyalarınızı okuyabilir ve yenilerini kaydedebilir, Dosyalar paneli de onları gösterir. Kapalıyken ek yine mesajınızla gider ama saklanmaz ve asistan dosya okuyamaz ya da kaydedemez. Kapatmak hiçbir şeyi silmez: dosyalarınız kalır ve açtığınızda geri gelir.',
+  'set.webFetch': "Web'i okumasına izin ver (web_fetch)",
+  'set.webFetchLead':
+    'Kapalı: ajanın kendi isteğini göndermesinin hiçbir yolu yoktur. Açık: aşağıdaki sunucularla sınırlı tek bir araç, web_fetch, alır.',
+  'set.webFetchAny': 'açık: herhangi bir sunucu',
+  'set.webFetchHosts': { one: 'açık: {count} sunucu', other: 'açık: {count} sunucu' },
+  'set.hosts': 'İzinli sunucular',
+  'set.hostsNote':
+    "Virgülle ayrılmış; {wildcard} alt alan adlarını kapsar. Boş = herhangi bir genel https sunucusu — DNS'i sabitleyemeyen bir tarayıcıda riskli; bir liste tutun. Yalnızca başka bir kaynaktan okumaya izin veren (CORS) siteler yanıt verir.",
+  'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
   'set.data': 'Verileriniz',
   'set.dataText':
     'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',

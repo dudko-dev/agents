@@ -552,6 +552,15 @@ const gn: Catalog = {
   'set.workspace': 'Archivokuéra',
   'set.workspaceLead':
     'Umi remoirũva oñeñongatu ko navegador-pe, pytyvõhára ikatu omoñe’ẽ ne archivokuéra ha oñongatu ipyahúva, ha panel Archivokuéra ohechauka chupekuéra. Oñembogue jave, pe ñemoirũ oho ne ñe’ẽmondo ndive, ha katu noñeñongatúi, ha pytyvõhára ndaikatúi omoñe’ẽ ni oñongatu archivo. Remboguéramo ndojepe’ái mba’eve: ne archivokuéra opyta ha ou jey remyendýramo.',
+  'set.webFetch': "Tomoñe'ẽ internet (web_fetch)",
+  'set.webFetchLead':
+    'Mbogue: agente ndoguerekói tape omondo hag̃ua ijerure. Hendýva: oguereko peteĩ tembiporu, web_fetch, oñemboguatáva servidor oĩva yvy gotyo añoite.',
+  'set.webFetchAny': 'hendýva: oimeháicha servidor',
+  'set.webFetchHosts': { one: 'hendýva: {count} servidor', other: 'hendýva: {count} servidor' },
+  'set.hosts': 'Servidor oñemoneĩva',
+  'set.hostsNote':
+    "Oñemboja'o coma ndive; {wildcard} ombyaty subdominio. Nandi = oimeháicha servidor https público — ipeligro navegador-pe, ndaikatúiva ojoko DNS; eñongatu peteĩ lista. Sitio omoneĩva jemoñe'ẽ ambue origen-gui (CORS) añoite ombohovái.",
+  'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',

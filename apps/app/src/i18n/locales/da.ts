@@ -549,6 +549,15 @@ const da: Catalog = {
   'set.workspace': 'Filer',
   'set.workspaceLead':
     'Det, du vedhæfter, gemmes i denne browser, assistenten kan læse dine filer og gemme nye, og panelet Filer viser dem. Slået fra sendes en vedhæftning stadig med beskeden, men gemmes ikke, og assistenten kan ikke læse eller gemme filer. Det sletter intet at slå det fra: filerne bliver og er tilbage, når du slår det til.',
+  'set.webFetch': 'Lad den læse nettet (web_fetch)',
+  'set.webFetchLead':
+    'Fra: agenten har ingen måde at sende sin egen forespørgsel på. Til: den får ét værktøj, web_fetch, begrænset til værterne nedenfor.',
+  'set.webFetchAny': 'til: enhver vært',
+  'set.webFetchHosts': { one: 'til: {count} vært', other: 'til: {count} værter' },
+  'set.hosts': 'Tilladte værter',
+  'set.hostsNote':
+    'Adskilt med komma; {wildcard} dækker underdomæner. Tom = enhver offentlig https-vært — risikabelt i en browser, der ikke kan fastlåse DNS; hold en liste. Kun sider, der tillader læsning fra en anden oprindelse (CORS), svarer.',
+  'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøgler, chats og indstillinger bliver i denne browser. Dine beskeder går kun til de udbydere, hvis modeller svarer i chatten, hver med sin egen nøgle.',

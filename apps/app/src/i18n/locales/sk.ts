@@ -564,6 +564,20 @@ const sk: Catalog = {
   'set.workspace': 'Súbory',
   'set.workspaceLead':
     'Čo pripojíte, sa uchová v tomto prehliadači, asistent môže čítať vaše súbory a ukladať nové a panel Súbory ich zobrazuje. Vypnuté: príloha sa so správou stále odošle, ale neuchová sa, a asistent nemôže súbory čítať ani ukladať. Vypnutie nič nemaže: súbory zostanú a po zapnutí sú späť.',
+  'set.webFetch': 'Povoliť čítať web (web_fetch)',
+  'set.webFetchLead':
+    'Vypnuté: agent nemá ako urobiť vlastnú požiadavku. Zapnuté: dostane jeden nástroj, web_fetch, obmedzený na hostiteľov nižšie.',
+  'set.webFetchAny': 'zap.: akýkoľvek hostiteľ',
+  'set.webFetchHosts': {
+    one: 'zap.: {count} hostiteľ',
+    few: 'zap.: {count} hostitelia',
+    many: 'zap.: {count} hostiteľa',
+    other: 'zap.: {count} hostiteľov',
+  },
+  'set.hosts': 'Povolení hostitelia',
+  'set.hostsNote':
+    'Oddelené čiarkami; {wildcard} pokrýva subdomény. Prázdne = akýkoľvek verejný https hostiteľ — riskantné v prehliadači, ktorý nemôže pripnúť DNS; majte zoznam. Odpovedajú len weby, ktoré povoľujú čítanie z iného pôvodu (CORS).',
+  'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľom, ktorých modely odpovedajú v chate, každému s jeho vlastným kľúčom.',

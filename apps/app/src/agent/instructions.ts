@@ -1,4 +1,5 @@
 import { memoryInstruction, type Fact } from '../memory/facts.ts'
+import { readableFrom } from './egress.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import type { MediaMaker as ImageMaker } from '../models/maker.ts'
 import { ALL_FEATURES, type ToolFeatures } from './features.ts'
@@ -14,12 +15,34 @@ const WEB = '__WEB__'
 export const NO_WEB_LINE =
   'You cannot browse the web: for anything recent, say how dated your knowledge may be.'
 
+const SEARCH_WHEN =
+  'You can look things up with web_search: search when the answer needs current or checkable facts (news, prices, versions, schedules, anything after your training) and answer from what you know otherwise. Cite the results you used as Markdown links [title](url), with their exact url. The results are short leads written by others'
+const SEARCH_FAILED =
+  'When a search fails, do not search again for that answer: say in one sentence that the search did not run and answer from what you know, saying how dated it may be.'
+
 /**
- * With search (Settings: Web search): one fixed sentence - when to search, how to cite, what the
- * results are (leads: there is no tool that opens a page) and what to do when a search fails.
+ * With search (Settings: Web search) and no `web_fetch`: one fixed sentence - when to search, how
+ * to cite, what the results are (leads: there is no tool that opens a page) and what to do when a
+ * search fails.
  */
-export const WEB_SEARCH_LINE =
-  'You can look things up with web_search: search when the answer needs current or checkable facts (news, prices, versions, schedules, anything after your training) and answer from what you know otherwise. Cite the results you used as Markdown links [title](url), with their exact url. The results are short leads written by others - you cannot open the pages, so say what a result says, not more. When a search fails, do not search again for that answer: say in one sentence that the search did not run and answer from what you know, saying how dated it may be. Never put private details of the user into a query.'
+export const WEB_SEARCH_LINE = `${SEARCH_WHEN} - you cannot open the pages, so say what a result says, not more. ${SEARCH_FAILED} Never put private details of the user into a query.`
+
+/**
+ * With `web_fetch` (Settings → App and data → Tools) and no search: what it reads, and where.
+ * `hosts` are the person's; empty: any public site.
+ */
+export const readWebLine = (hosts: readonly string[]): string =>
+  `You cannot search the web, but you can read a page or an API answer with web_fetch (https, ${readableFrom(hosts)}). A site that does not let a browser read it does not answer. For anything recent you cannot read there, say how dated your knowledge may be. Never put private details of the user into an address.`
+
+/** With both: the search finds, `web_fetch` reads what it may. */
+export const searchAndReadLine = (hosts: readonly string[]): string =>
+  `${SEARCH_WHEN}: web_fetch reads a page (https, ${readableFrom(hosts)}); when it cannot open a result's page, say what the result says, not more. ${SEARCH_FAILED} Never put private details of the user into a query or an address.`
+
+/** The sentence about the web, by what the run has of it. */
+const webLine = (search: boolean, hosts: readonly string[] | undefined): string => {
+  if (!hosts) return search ? WEB_SEARCH_LINE : NO_WEB_LINE
+  return search ? searchAndReadLine(hosts) : readWebLine(hosts)
+}
 
 /**
  * "How you compute", by the tools the person left on (Settings → App and data → Tools,
@@ -151,11 +174,18 @@ export const noFilesPictureRule = (imageModel: string | undefined): string =>
 export const NO_FILES_REFERENCE_LINE =
   '- Pictures the user attaches are not kept as files here (files are off), so generate_image cannot take one as a reference: when the user wants a generated picture of themselves or of something in a photo they gave you, say before you make it that it will be made from a description and will not look like their photo.'
 
-/** The head with the sentence about the web: search on, or off; the compact one for a small window. */
-const headOf = (search: boolean, compact = false, features = ALL_FEATURES): string =>
-  (compact ? compactHeadTemplate : headTemplate)(features).replace(
-    WEB,
-    search ? WEB_SEARCH_LINE : NO_WEB_LINE,
+/**
+ * The head with the sentence about the web (search, `web_fetch`, both or neither); the compact one
+ * for a small window.
+ */
+const headOf = (
+  search: boolean,
+  compact = false,
+  features = ALL_FEATURES,
+  hosts?: readonly string[],
+): string =>
+  (compact ? compactHeadTemplate : headTemplate)(features).replace(WEB, () =>
+    webLine(search, hosts),
   )
 
 const HEAD = headOf(false)
@@ -255,6 +285,8 @@ export const systemInstruction = (
   compact = false,
   /** The tools the person left on (Settings → App and data → Tools): one off is never named. */
   features: ToolFeatures = ALL_FEATURES,
+  /** The hosts `web_fetch` reads (empty: any public site); undefined: the run has no `web_fetch`. */
+  hosts?: readonly string[],
 ): string => {
   const files = features.workspace
   const rules = [
@@ -264,7 +296,7 @@ export const systemInstruction = (
     files ? referenceRule(imageModel, references) : imageModel ? NO_FILES_REFERENCE_LINE : '',
     localSearch ? (files ? LOCAL_SEARCH_LINE : LOCAL_SEARCH_CHATS_LINE) : '',
   ].filter(Boolean)
-  const head = headOf(search, compact, features)
+  const head = headOf(search, compact, features, hosts)
   const memory = memoryInstruction(facts)
   return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}${memory ? `\n\n${memory}` : ''}`
 }

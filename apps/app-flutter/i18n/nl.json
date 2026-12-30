@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "uit bij een model op het apparaat",
   "fl.caps.ask": "Laten vragen (ask_user, knoppen)",
   "fl.caps.askLead": "Als alleen jij kunt beslissen, stelt hij ÉÉN korte vraag met 2–6 opties en wacht (hooguit 3 per run, elk 5 minuten). Uit: hij kiest de redelijkste interpretatie en zegt wat hij heeft aangenomen.",
-  "fl.caps.web": "Het web laten lezen (web_fetch)",
-  "fl.caps.webLead": "Uit: de agent kan op geen enkele manier een eigen verzoek sturen. Aan: hij krijgt één tool, web_fetch, beperkt tot de hosts hieronder.",
-  "fl.caps.webAny": "aan: elke host",
-  "fl.caps.webHosts": {
-    "one": "aan: {count} host",
-    "other": "aan: {count} hosts"
-  },
-  "fl.caps.hosts": "Toegestane hosts",
-  "fl.caps.hostsNoteWeb": "Gescheiden door komma’s; {wildcard} omvat subdomeinen. Leeg = elke openbare https-host — riskant in een browser, die DNS niet kan vastzetten; houd een lijst bij. Alleen sites die lezen vanaf een andere oorsprong toestaan (CORS) antwoorden; geef voor de rest een {fetch}-gateway op.",
   "fl.caps.hostsNote": "Gescheiden door komma’s; {wildcard} omvat subdomeinen. Leeg = elke openbare https-host; houd een lijst bij.",
   "fl.caps.decision": "Een beslismodel gebruiken ({model})",
   "fl.caps.decisionLead": "Als een stap mislukt of een obstakel meldt, gaat de vraag ‘doorgaan, afronden of herzien?’ eerst naar het kleine beslismodel van Google; zijn antwoord wordt alleen gebruikt bij een waarschijnlijkheid van 0,8 of meer. Nooit voor toestemming.",

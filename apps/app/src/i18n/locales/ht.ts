@@ -543,6 +543,15 @@ const ht: Catalog = {
   'set.workspace': 'Fichye',
   'set.workspaceLead':
     'Sa ou tache rete nan navigatè sa a, asistan an ka li fichye ou yo epi anrejistre lòt nouvo, epi panno Fichye a montre yo. Lè l fèmen, yon atachman toujou ale ak mesaj ou a men li pa rete, epi asistan an pa ka li ni anrejistre fichye. Fèmen l pa efase anyen: fichye ou yo rete epi yo tounen lè ou limen l ankò.',
+  'set.webFetch': 'Kite l li entènèt la (web_fetch)',
+  'set.webFetchLead':
+    'Etenn: ajan an pa gen okenn fason pou voye pwòp demann li. Limen: li jwenn yon zouti, web_fetch, ki limite a sèvè ki anba yo.',
+  'set.webFetchAny': 'limen: nenpòt sèvè',
+  'set.webFetchHosts': { one: 'limen: {count} sèvè', other: 'limen: {count} sèvè' },
+  'set.hosts': 'Sèvè ki otorize',
+  'set.hostsNote':
+    'Separe ak vigil; {wildcard} kouvri sou-domèn yo. Vid = nenpòt sèvè https piblik — sa riske nan yon navigatè, ki pa ka fikse DNS; kenbe yon lis. Se sèlman sit ki pèmèt lekti depi yon lòt orijin (CORS) ki reponn.',
+  'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
   'set.data': 'Done ou yo',
   'set.dataText':
     'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',

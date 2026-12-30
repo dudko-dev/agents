@@ -572,6 +572,19 @@ const fr: Catalog = {
   'set.workspace': 'Fichiers',
   'set.workspaceLead':
     'Ce que vous joignez est conservé dans ce navigateur, l’assistant peut lire vos fichiers et en enregistrer de nouveaux, et le panneau Fichiers les montre. Désactivé, une pièce jointe part toujours avec votre message mais n’est pas conservée, et l’assistant ne peut ni lire ni enregistrer de fichiers. Le désactiver ne supprime rien : vos fichiers restent et reviennent quand vous le réactivez.',
+  'set.webFetch': 'Autoriser la lecture du web (web_fetch)',
+  'set.webFetchLead':
+    'Désactivé : l’agent n’a aucun moyen d’envoyer sa propre requête. Activé : il reçoit un outil, web_fetch, limité aux hôtes ci-dessous.',
+  'set.webFetchAny': 'activé : tout hôte',
+  'set.webFetchHosts': {
+    one: 'activé : {count} hôte',
+    many: 'activé : {count} d’hôtes',
+    other: 'activé : {count} hôtes',
+  },
+  'set.hosts': 'Hôtes autorisés',
+  'set.hostsNote':
+    'Séparés par des virgules ; {wildcard} couvre les sous-domaines. Vide = tout hôte https public — risqué dans un navigateur, qui ne peut pas fixer le DNS ; tenez une liste. Seuls répondent les sites qui autorisent la lecture depuis une autre origine (CORS).',
+  'set.hostsSecret': 'Cela ressemble à un mot de passe ou à une clé.',
   'set.data': 'Vos données',
   'set.dataText':
     'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’aux fournisseurs dont les modèles répondent dans la discussion, chacun avec sa propre clé.',

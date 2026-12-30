@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "fra med en model på enheden",
   "fl.caps.ask": "Lad den spørge dig (ask_user, knapper)",
   "fl.caps.askLead": "Når kun du kan beslutte, stiller den ÉT kort spørgsmål med 2–6 muligheder og venter (højst 3 pr. kørsel, hver 5 minutter). Fra: den vælger den mest fornuftige fortolkning og siger, hvad den antog.",
-  "fl.caps.web": "Lad den læse nettet (web_fetch)",
-  "fl.caps.webLead": "Fra: agenten har ingen måde at sende sin egen forespørgsel på. Til: den får ét værktøj, web_fetch, begrænset til værterne nedenfor.",
-  "fl.caps.webAny": "til: enhver vært",
-  "fl.caps.webHosts": {
-    "one": "til: {count} vært",
-    "other": "til: {count} værter"
-  },
-  "fl.caps.hosts": "Tilladte værter",
-  "fl.caps.hostsNoteWeb": "Adskilt med komma; {wildcard} dækker underdomæner. Tom = enhver offentlig https-vært — risikabelt i en browser, der ikke kan fastlåse DNS; hold en liste. Kun sider, der tillader læsning fra en anden oprindelse (CORS), svarer; angiv en {fetch}-gateway til resten.",
   "fl.caps.hostsNote": "Adskilt med komma; {wildcard} dækker underdomæner. Tom = enhver offentlig https-vært; hold en liste.",
   "fl.caps.decision": "Brug en beslutningsmodel ({model})",
   "fl.caps.decisionLead": "Når et trin fejler eller melder om en forhindring, går spørgsmålet “fortsæt, afslut eller revider?” først til Googles lille beslutningsmodel; dens svar bruges kun ved en sandsynlighed på 0,8 eller mere. Aldrig til samtykke.",

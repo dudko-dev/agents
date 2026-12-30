@@ -560,6 +560,15 @@ const nl: Catalog = {
   'set.workspace': 'Bestanden',
   'set.workspaceLead':
     'Wat je bijvoegt, blijft in deze browser bewaard, de assistent kan je bestanden lezen en nieuwe opslaan, en het paneel Bestanden toont ze. Uit: een bijlage gaat nog steeds mee met je bericht maar wordt niet bewaard, en de assistent kan geen bestanden lezen of opslaan. Uitzetten verwijdert niets: je bestanden blijven en zijn terug als je het weer aanzet.',
+  'set.webFetch': 'Het web laten lezen (web_fetch)',
+  'set.webFetchLead':
+    'Uit: de agent kan op geen enkele manier een eigen verzoek sturen. Aan: hij krijgt één tool, web_fetch, beperkt tot de hosts hieronder.',
+  'set.webFetchAny': 'aan: elke host',
+  'set.webFetchHosts': { one: 'aan: {count} host', other: 'aan: {count} hosts' },
+  'set.hosts': 'Toegestane hosts',
+  'set.hostsNote':
+    'Gescheiden door komma’s; {wildcard} omvat subdomeinen. Leeg = elke openbare https-host — riskant in een browser, die DNS niet kan vastzetten; houd een lijst bij. Alleen sites die lezen vanaf een andere oorsprong toestaan (CORS) antwoorden.',
+  'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',

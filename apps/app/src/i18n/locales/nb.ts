@@ -553,6 +553,15 @@ const nb: Catalog = {
   'set.workspace': 'Filer',
   'set.workspaceLead':
     'Det du legger ved, lagres i denne nettleseren, assistenten kan lese filene dine og lagre nye, og Filer-panelet viser dem. Av: et vedlegg sendes fortsatt med meldingen, men lagres ikke, og assistenten kan ikke lese eller lagre filer. Å slå det av sletter ingenting: filene blir værende og er tilbake når du slår det på.',
+  'set.webFetch': 'La den lese nettet (web_fetch)',
+  'set.webFetchLead':
+    'Av: agenten har ingen måte å sende en egen forespørsel på. På: den får ett verktøy, web_fetch, begrenset til vertene nedenfor.',
+  'set.webFetchAny': 'på: hvilken som helst vert',
+  'set.webFetchHosts': { one: 'på: {count} vert', other: 'på: {count} verter' },
+  'set.hosts': 'Tillatte verter',
+  'set.hostsNote':
+    'Kommaseparert; {wildcard} dekker underdomener. Tomt = hvilken som helst offentlig https-vert — risikabelt i en nettleser, som ikke kan låse DNS; hold en liste. Bare nettsteder som tillater lesing fra en annen opprinnelse (CORS), svarer.',
+  'set.hostsSecret': 'Dette ser ut som et passord eller en nøkkel.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandørene som har modeller som svarer i chatten, hver med sin egen nøkkel.',

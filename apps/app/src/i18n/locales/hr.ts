@@ -563,6 +563,19 @@ const hr: Catalog = {
   'set.workspace': 'Datoteke',
   'set.workspaceLead':
     'Ono što priložite čuva se u ovom pregledniku, asistent može čitati vaše datoteke i spremati nove, a ploča Datoteke ih prikazuje. Isključeno: privitak i dalje ide s porukom, ali se ne čuva, a asistent ne može čitati ni spremati datoteke. Isključivanje ništa ne briše: datoteke ostaju i vraćaju se kad ga uključite.',
+  'set.webFetch': 'Dopusti čitanje weba (web_fetch)',
+  'set.webFetchLead':
+    'Isključeno: agent nema načina poslati vlastiti zahtjev. Uključeno: dobiva jedan alat, web_fetch, ograničen na hostove ispod.',
+  'set.webFetchAny': 'uklj.: bilo koji host',
+  'set.webFetchHosts': {
+    one: 'uklj.: {count} host',
+    few: 'uklj.: {count} hosta',
+    other: 'uklj.: {count} hostova',
+  },
+  'set.hosts': 'Dopušteni hostovi',
+  'set.hostsNote':
+    'Odvojeno zarezima; {wildcard} obuhvaća poddomene. Prazno = bilo koji javni https host — rizično u pregledniku, koji ne može prikovati DNS; vodite popis. Odgovaraju samo stranice koje dopuštaju čitanje s drugog izvora (CORS).',
+  'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
   'set.data': 'Vaši podaci',
   'set.dataText':
     'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružateljima čiji modeli odgovaraju u razgovoru, svakome s njegovim vlastitim ključem.',

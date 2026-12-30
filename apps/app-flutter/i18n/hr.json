@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "isklj. na modelu uređaja",
   "fl.caps.ask": "Dopusti da vas pita (ask_user, gumbi)",
   "fl.caps.askLead": "Kad samo vi možete odlučiti, postavlja JEDNO kratko pitanje s 2–6 opcija i čeka (najviše 3 po pokretanju, svako 5 minuta). Isklj.: bira najrazumnije tumačenje i kaže što je pretpostavio.",
-  "fl.caps.web": "Dopusti čitanje weba (web_fetch)",
-  "fl.caps.webLead": "Isključeno: agent nema načina poslati vlastiti zahtjev. Uključeno: dobiva jedan alat, web_fetch, ograničen na hostove ispod.",
-  "fl.caps.webAny": "uklj.: bilo koji host",
-  "fl.caps.webHosts": {
-    "one": "uklj.: {count} host",
-    "few": "uklj.: {count} hosta",
-    "other": "uklj.: {count} hostova"
-  },
-  "fl.caps.hosts": "Dopušteni hostovi",
-  "fl.caps.hostsNoteWeb": "Odvojeno zarezima; {wildcard} obuhvaća poddomene. Prazno = bilo koji javni https host — rizično u pregledniku, koji ne može prikovati DNS; vodite popis. Odgovaraju samo stranice koje dopuštaju čitanje s drugog izvora (CORS); za ostale dajte {fetch} pristupnik.",
   "fl.caps.hostsNote": "Odvojeno zarezima; {wildcard} obuhvaća poddomene. Prazno = bilo koji javni https host; vodite popis.",
   "fl.caps.decision": "Koristi model odluka ({model})",
   "fl.caps.decisionLead": "Kad korak ne uspije ili prijavi prepreku, pitanje „nastaviti, završiti ili revidirati?” ide najprije Googleovu malom modelu odluka; njegov se odgovor koristi samo uz vjerojatnost od 0,8 ili više. Nikad se ne koristi za pristanak.",

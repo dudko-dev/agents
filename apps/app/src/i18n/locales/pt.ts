@@ -567,6 +567,19 @@ const pt: Catalog = {
   'set.workspace': 'Ficheiros',
   'set.workspaceLead':
     'O que anexa fica guardado neste navegador, o assistente pode ler os seus ficheiros e guardar novos, e o painel Ficheiros mostra-os. Desligado, um anexo continua a ir com a mensagem, mas não é guardado, e o assistente não pode ler nem guardar ficheiros. Desligar não apaga nada: os ficheiros ficam e voltam quando o voltar a ligar.',
+  'set.webFetch': 'Permitir ler a web (web_fetch)',
+  'set.webFetchLead':
+    'Desligado: o agente não tem forma de enviar um pedido próprio. Ligado: recebe uma ferramenta, web_fetch, limitada aos anfitriões abaixo.',
+  'set.webFetchAny': 'ligado: qualquer anfitrião',
+  'set.webFetchHosts': {
+    one: 'ligado: {count} anfitrião',
+    many: 'ligado: {count} de anfitriões',
+    other: 'ligado: {count} anfitriões',
+  },
+  'set.hosts': 'Anfitriões permitidos',
+  'set.hostsNote':
+    'Separados por vírgulas; {wildcard} abrange os subdomínios. Vazio = qualquer anfitrião https público — arriscado num navegador, que não consegue fixar o DNS; mantenha uma lista. Só respondem os sites que permitem a leitura a partir de outra origem (CORS).',
+  'set.hostsSecret': 'Isto parece uma palavra-passe ou uma chave.',
   'set.data': 'Os seus dados',
   'set.dataText':
     'As chaves, as conversas e as definições ficam neste navegador. As suas mensagens só vão para os fornecedores cujos modelos respondem na conversa, cada um com a sua própria chave.',

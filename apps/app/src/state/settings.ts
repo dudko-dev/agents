@@ -44,6 +44,7 @@ import {
   type ModelTuning,
   type ModelTunings,
 } from '../agent/tuning.ts'
+import { DEFAULT_EGRESS_ALLOW, isEgressAllow } from '../agent/egress.ts'
 import { isFrozen } from './other-tabs.ts'
 import { portSide } from './side.ts'
 
@@ -286,6 +287,15 @@ export interface AppSettings {
    */
   workspace: boolean
   /**
+   * The web (Settings → App and data → Tools; `agent/egress.ts`): `web_fetch` under the core's
+   * egress policy. ON unless the person turns it off, from the hosts of `egressAllow` only; off,
+   * the model has no way to make a request of its own. The assistant cannot change either value.
+   * Added without a version: a record without them reads as on, with the default hosts.
+   */
+  egress: boolean
+  /** The hosts `web_fetch` may read, as the person typed them; empty: any public https host. */
+  egressAllow: string
+  /**
    * The assistant can change the app's settings (Settings → MCP servers → App settings;
    * `agent/self-settings.ts`): the tools of `@dudko.dev/agent-web/host-settings`, each change asked
    * in the chat. ON unless the person turns it off; off, no tool of it is given to the agent. Added
@@ -407,6 +417,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   runJs: true,
   runSql: true,
   workspace: true,
+  egress: true,
+  egressAllow: DEFAULT_EGRESS_ALLOW,
   selfSettings: true,
   selfSettingsOff: [],
   semanticSearch: false,
@@ -625,6 +637,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
     runJs: value.runJs !== false,
     runSql: value.runSql !== false,
     workspace: value.workspace !== false,
+    egress: value.egress !== false,
+    egressAllow: isEgressAllow(value.egressAllow)
+      ? value.egressAllow
+      : DEFAULT_SETTINGS.egressAllow,
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
     // The device only when it was chosen; anything else is the provider, as before.

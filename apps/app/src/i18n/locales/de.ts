@@ -567,6 +567,15 @@ const de: Catalog = {
   'set.workspace': 'Dateien',
   'set.workspaceLead':
     'Was Sie anhängen, wird in diesem Browser aufbewahrt, der Assistent kann Ihre Dateien lesen und neue speichern, und das Feld „Dateien“ zeigt sie. Aus: Ein Anhang geht weiterhin mit Ihrer Nachricht, wird aber nicht aufbewahrt, und der Assistent kann keine Dateien lesen oder speichern. Ausschalten löscht nichts: Ihre Dateien bleiben und sind wieder da, wenn Sie es einschalten.',
+  'set.webFetch': 'Web lesen erlauben (web_fetch)',
+  'set.webFetchLead':
+    'Aus: Der Agent kann keine eigene Anfrage senden. Ein: Er erhält ein Werkzeug, web_fetch, beschränkt auf die Hosts unten.',
+  'set.webFetchAny': 'ein: jeder Host',
+  'set.webFetchHosts': { one: 'ein: {count} Host', other: 'ein: {count} Hosts' },
+  'set.hosts': 'Erlaubte Hosts',
+  'set.hostsNote':
+    'Durch Kommas getrennt; {wildcard} umfasst Subdomains. Leer = jeder öffentliche https-Host — riskant in einem Browser, der DNS nicht festlegen kann; führen Sie eine Liste. Es antworten nur Seiten, die das Lesen von einem anderen Ursprung erlauben (CORS).',
+  'set.hostsSecret': 'Das sieht nach einem Passwort oder Schlüssel aus.',
   'set.data': 'Ihre Daten',
   'set.dataText':
     'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an die Anbieter, deren Modelle im Chat antworten, jeweils mit deren eigenem Schlüssel.',

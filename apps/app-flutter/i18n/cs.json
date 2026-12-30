@@ -65,17 +65,6 @@
   "fl.caps.offDevice": "vyp. na modelu zařízení",
   "fl.caps.ask": "Povolit ptát se vás (ask_user, tlačítka)",
   "fl.caps.askLead": "Když rozhodnout můžete jen vy, položí JEDNU krátkou otázku se 2–6 možnostmi a počká (nejvýš 3 za běh, každá 5 minut). Vyp.: zvolí nejrozumnější výklad a řekne, co předpokládal.",
-  "fl.caps.web": "Povolit číst web (web_fetch)",
-  "fl.caps.webLead": "Vypnuto: agent nemá jak udělat vlastní požadavek. Zapnuto: dostane jeden nástroj, web_fetch, omezený na hosty níže.",
-  "fl.caps.webAny": "zap.: jakýkoli host",
-  "fl.caps.webHosts": {
-    "one": "zap.: {count} host",
-    "few": "zap.: {count} hosty",
-    "many": "zap.: {count} hostu",
-    "other": "zap.: {count} hostů"
-  },
-  "fl.caps.hosts": "Povolené hosty",
-  "fl.caps.hostsNoteWeb": "Oddělené čárkami; {wildcard} pokrývá subdomény. Prázdné = jakýkoli veřejný https host — riskantní v prohlížeči, který nemůže připnout DNS; mějte seznam. Odpovídají jen weby, které povolují čtení z jiného původu (CORS); pro ostatní dejte {fetch} bránu.",
   "fl.caps.hostsNote": "Oddělené čárkami; {wildcard} pokrývá subdomény. Prázdné = jakýkoli veřejný https host; mějte seznam.",
   "fl.caps.decision": "Používat rozhodovací model ({model})",
   "fl.caps.decisionLead": "Když krok selže nebo ohlásí překážku, otázka „pokračovat, skončit, nebo přepracovat?“ jde nejdřív malému rozhodovacímu modelu Googlu; jeho odpověď se použije jen při pravděpodobnosti 0,8 a vyšší. Nikdy se nepoužívá pro souhlas.",

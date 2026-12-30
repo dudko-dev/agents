@@ -559,6 +559,15 @@ const hu: Catalog = {
   'set.workspace': 'Fájlok',
   'set.workspaceLead':
     'Amit csatol, ebben a böngészőben marad, az asszisztens olvashatja a fájljait és újakat menthet, a Fájlok panel pedig megmutatja őket. Kikapcsolva a csatolmány továbbra is az üzenettel megy, de nem marad meg, és az asszisztens nem tud fájlokat olvasni vagy menteni. A kikapcsolás semmit sem töröl: a fájlok megmaradnak, és visszakapja őket, amikor bekapcsolja.',
+  'set.webFetch': 'Webolvasás engedélyezése (web_fetch)',
+  'set.webFetchLead':
+    'Ki: az ügynöknek nincs módja saját kérést küldeni. Be: egy eszközt kap, a web_fetch-et, az alábbi gazdagépekre korlátozva.',
+  'set.webFetchAny': 'be: bármely gazdagép',
+  'set.webFetchHosts': { one: 'be: {count} gazdagép', other: 'be: {count} gazdagép' },
+  'set.hosts': 'Engedélyezett gazdagépek',
+  'set.hostsNote':
+    'Vesszővel elválasztva; a(z) {wildcard} az aldomaineket is lefedi. Üres = bármely nyilvános https-gazdagép — kockázatos egy böngészőben, amely nem tudja rögzíteni a DNS-t; vezessen listát. Csak azok az oldalak válaszolnak, amelyek engedik a más eredetű olvasást (CORS).',
+  'set.hostsSecret': 'Ez jelszónak vagy kulcsnak tűnik.',
   'set.data': 'Az Ön adatai',
   'set.dataText':
     'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak azokhoz a szolgáltatókhoz jutnak el, amelyek modelljei a csevegésben válaszolnak, mindegyikhez a saját kulcsával.',

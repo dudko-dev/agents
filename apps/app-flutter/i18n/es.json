@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "desactivado con un modelo del dispositivo",
   "fl.caps.ask": "Permitir que te pregunte (ask_user, botones)",
   "fl.caps.askLead": "Cuando solo tú puedes decidir, hace UNA pregunta breve con 2–6 opciones y espera (como máximo 3 por ejecución, 5 minutos cada una). Desactivado: elige la interpretación más razonable y dice qué supuso.",
-  "fl.caps.web": "Permitir leer la web (web_fetch)",
-  "fl.caps.webLead": "Desactivado: el agente no tiene forma de enviar una solicitud propia. Activado: recibe una herramienta, web_fetch, limitada a los hosts de abajo.",
-  "fl.caps.webAny": "activado: cualquier host",
-  "fl.caps.webHosts": {
-    "one": "activado: {count} host",
-    "many": "activado: {count} de hosts",
-    "other": "activado: {count} hosts"
-  },
-  "fl.caps.hosts": "Hosts permitidos",
-  "fl.caps.hostsNoteWeb": "Separados por comas; {wildcard} cubre los subdominios. Vacío = cualquier host https público — arriesgado en un navegador, que no puede fijar el DNS; mantén una lista. Solo responden los sitios que permiten la lectura desde otro origen (CORS); para los demás, indica una pasarela {fetch}.",
   "fl.caps.hostsNote": "Separados por comas; {wildcard} cubre los subdominios. Vacío = cualquier host https público; mantén una lista.",
   "fl.caps.decision": "Usar un modelo de decisión ({model})",
   "fl.caps.decisionLead": "Cuando un paso falla o informa de un obstáculo, la pregunta «¿continuar, terminar o revisar?» va primero al pequeño modelo de decisión de Google; su respuesta solo se usa con una probabilidad de 0,8 o más. Nunca para un consentimiento.",

@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "aus bei einem Modell auf dem Gerät",
   "fl.caps.ask": "Rückfragen erlauben (ask_user, Schaltflächen)",
   "fl.caps.askLead": "Wenn nur Sie entscheiden können, stellt er EINE kurze Frage mit 2–6 Optionen und wartet (höchstens 3 pro Lauf, je 5 Minuten). Aus: Er wählt die vernünftigste Deutung und sagt, was er angenommen hat.",
-  "fl.caps.web": "Web lesen erlauben (web_fetch)",
-  "fl.caps.webLead": "Aus: Der Agent kann keine eigene Anfrage senden. Ein: Er erhält ein Werkzeug, web_fetch, beschränkt auf die Hosts unten.",
-  "fl.caps.webAny": "ein: jeder Host",
-  "fl.caps.webHosts": {
-    "one": "ein: {count} Host",
-    "other": "ein: {count} Hosts"
-  },
-  "fl.caps.hosts": "Erlaubte Hosts",
-  "fl.caps.hostsNoteWeb": "Durch Kommas getrennt; {wildcard} umfasst Subdomains. Leer = jeder öffentliche https-Host — riskant in einem Browser, der DNS nicht festlegen kann; führen Sie eine Liste. Es antworten nur Seiten, die das Lesen von einem anderen Ursprung erlauben (CORS); für die übrigen geben Sie ein {fetch}-Gateway an.",
   "fl.caps.hostsNote": "Durch Kommas getrennt; {wildcard} umfasst Subdomains. Leer = jeder öffentliche https-Host; führen Sie eine Liste.",
   "fl.caps.decision": "Ein Entscheidungsmodell nutzen ({model})",
   "fl.caps.decisionLead": "Wenn ein Schritt scheitert oder ein Hindernis meldet, geht die Frage „weitermachen, abschließen oder überarbeiten?“ zuerst an Googles kleines Entscheidungsmodell; seine Antwort wird nur ab einer Wahrscheinlichkeit von 0,8 verwendet. Nie für Zustimmungen.",

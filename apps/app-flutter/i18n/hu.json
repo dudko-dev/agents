@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "ki egy eszközön futó modellnél",
   "fl.caps.ask": "Kérdezhet Öntől (ask_user, gombok)",
   "fl.caps.askLead": "Ha csak Ön dönthet, EGY rövid kérdést tesz fel 2–6 lehetőséggel, és vár (futásonként legfeljebb 3, egyenként 5 perc). Ki: a legésszerűbb értelmezést választja, és elmondja, mit feltételezett.",
-  "fl.caps.web": "Webolvasás engedélyezése (web_fetch)",
-  "fl.caps.webLead": "Ki: az ügynöknek nincs módja saját kérést küldeni. Be: egy eszközt kap, a web_fetch-et, az alábbi gazdagépekre korlátozva.",
-  "fl.caps.webAny": "be: bármely gazdagép",
-  "fl.caps.webHosts": {
-    "one": "be: {count} gazdagép",
-    "other": "be: {count} gazdagép"
-  },
-  "fl.caps.hosts": "Engedélyezett gazdagépek",
-  "fl.caps.hostsNoteWeb": "Vesszővel elválasztva; a(z) {wildcard} az aldomaineket is lefedi. Üres = bármely nyilvános https-gazdagép — kockázatos egy böngészőben, amely nem tudja rögzíteni a DNS-t; vezessen listát. Csak azok az oldalak válaszolnak, amelyek engedik a más eredetű olvasást (CORS); a többihez adjon meg egy {fetch} átjárót.",
   "fl.caps.hostsNote": "Vesszővel elválasztva; a(z) {wildcard} az aldomaineket is lefedi. Üres = bármely nyilvános https-gazdagép; vezessen listát.",
   "fl.caps.decision": "Döntési modell használata ({model})",
   "fl.caps.decisionLead": "Ha egy lépés sikertelen vagy akadályt jelez, a „folytatás, befejezés vagy átdolgozás?” kérdés először a Google kis döntési modelljéhez kerül; a válaszát csak 0,8-as vagy nagyobb valószínűségnél használja. Hozzájárulásra soha nem használja.",

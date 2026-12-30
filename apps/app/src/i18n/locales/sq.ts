@@ -555,6 +555,15 @@ const sq: Catalog = {
   'set.workspace': 'Skedarët',
   'set.workspaceLead':
     'Ato që bashkëngjitni ruhen në këtë shfletues, asistenti mund të lexojë skedarët tuaj dhe të ruajë të rinj, dhe paneli Skedarët i tregon. Kur është çaktivizuar, një bashkëngjitje shkon ende me mesazhin, por nuk ruhet, dhe asistenti nuk mund të lexojë ose ruajë skedarë. Çaktivizimi nuk fshin asgjë: skedarët mbeten dhe kthehen kur e aktivizoni.',
+  'set.webFetch': 'Lejo leximin e uebit (web_fetch)',
+  'set.webFetchLead':
+    'Joaktiv: agjenti nuk ka asnjë mënyrë të dërgojë kërkesë të vetën. Aktiv: merr një mjet, web_fetch, të kufizuar te hostet më poshtë.',
+  'set.webFetchAny': 'aktiv: çdo host',
+  'set.webFetchHosts': { one: 'aktiv: {count} host', other: 'aktiv: {count} hoste' },
+  'set.hosts': 'Hostet e lejuara',
+  'set.hostsNote':
+    'Të ndara me presje; {wildcard} mbulon nëndomenet. Bosh = çdo host publik https — e rrezikshme në një shfletues, që nuk mund ta fiksojë DNS-në; mbani një listë. Përgjigjen vetëm sajtet që lejojnë leximin nga një origjinë tjetër (CORS).',
+  'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
     'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesit, modelet e të cilëve përgjigjen në bisedë, secili me çelësin e vet.',

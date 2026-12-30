@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "desactivat amb un model del dispositiu",
   "fl.caps.ask": "Permet que et pregunti (ask_user, botons)",
   "fl.caps.askLead": "Quan només tu pots decidir, fa UNA pregunta breu amb 2–6 opcions i espera (com a màxim 3 per execució, 5 minuts cadascuna). Desactivat: tria la interpretació més raonable i diu què ha suposat.",
-  "fl.caps.web": "Permet llegir el web (web_fetch)",
-  "fl.caps.webLead": "Desactivat: l’agent no té cap manera d’enviar una sol·licitud pròpia. Activat: rep una eina, web_fetch, limitada als amfitrions de sota.",
-  "fl.caps.webAny": "activat: qualsevol amfitrió",
-  "fl.caps.webHosts": {
-    "one": "activat: {count} amfitrió",
-    "many": "activat: {count} d’amfitrions",
-    "other": "activat: {count} amfitrions"
-  },
-  "fl.caps.hosts": "Amfitrions permesos",
-  "fl.caps.hostsNoteWeb": "Separats per comes; {wildcard} inclou els subdominis. Buit = qualsevol amfitrió https públic — arriscat en un navegador, que no pot fixar el DNS; mantén una llista. Només responen els llocs que permeten la lectura des d’un altre origen (CORS); per a la resta, indica una passarel·la {fetch}.",
   "fl.caps.hostsNote": "Separats per comes; {wildcard} inclou els subdominis. Buit = qualsevol amfitrió https públic; mantén una llista.",
   "fl.caps.decision": "Fes servir un model de decisió ({model})",
   "fl.caps.decisionLead": "Quan un pas falla o informa d’un obstacle, la pregunta «continuar, acabar o revisar?» va primer al petit model de decisió de Google; la seva resposta només es fa servir amb una probabilitat de 0,8 o més. Mai per a un consentiment.",

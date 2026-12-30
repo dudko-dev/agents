@@ -565,6 +565,19 @@ const ro: Catalog = {
   'set.workspace': 'Fișiere',
   'set.workspaceLead':
     'Ce atașați se păstrează în acest browser, asistentul vă poate citi fișierele și poate salva altele noi, iar panoul Fișiere le arată. Dezactivat, un atașament pleacă în continuare cu mesajul, dar nu se păstrează, iar asistentul nu poate citi sau salva fișiere. Dezactivarea nu șterge nimic: fișierele rămân și revin când îl activați.',
+  'set.webFetch': 'Permiteți citirea web-ului (web_fetch)',
+  'set.webFetchLead':
+    'Dezactivat: agentul nu are cum să trimită o cerere proprie. Activat: primește un singur instrument, web_fetch, limitat la gazdele de mai jos.',
+  'set.webFetchAny': 'activat: orice gazdă',
+  'set.webFetchHosts': {
+    one: 'activat: {count} gazdă',
+    few: 'activat: {count} gazde',
+    other: 'activat: {count} de gazde',
+  },
+  'set.hosts': 'Gazde permise',
+  'set.hostsNote':
+    'Separate prin virgulă; {wildcard} acoperă subdomeniile. Gol = orice gazdă https publică — riscant într-un browser, care nu poate fixa DNS-ul; păstrați o listă. Răspund doar site-urile care permit citirea de la altă origine (CORS).',
+  'set.hostsSecret': 'Pare o parolă sau o cheie.',
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
     'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorii ale căror modele răspund în conversație, fiecare cu propria cheie.',

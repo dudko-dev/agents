@@ -566,6 +566,19 @@ const it: Catalog = {
   'set.workspace': 'File',
   'set.workspaceLead':
     'Ciò che alleghi resta in questo browser, l’assistente può leggere i tuoi file e salvarne di nuovi, e il pannello File li mostra. Disattivato, un allegato parte comunque con il messaggio ma non viene conservato, e l’assistente non può leggere né salvare file. Disattivarlo non elimina nulla: i tuoi file restano e tornano quando lo riattivi.',
+  'set.webFetch': 'Consenti di leggere il web (web_fetch)',
+  'set.webFetchLead':
+    'Disattivato: l’agente non ha modo di inviare una richiesta propria. Attivo: riceve uno strumento, web_fetch, limitato agli host qui sotto.',
+  'set.webFetchAny': 'attivo: qualsiasi host',
+  'set.webFetchHosts': {
+    one: 'attivo: {count} host',
+    many: 'attivo: {count} di host',
+    other: 'attivo: {count} host',
+  },
+  'set.hosts': 'Host consentiti',
+  'set.hostsNote':
+    'Separati da virgole; {wildcard} copre i sottodomini. Vuoto = qualsiasi host https pubblico — rischioso in un browser, che non può fissare il DNS; tieni un elenco. Rispondono solo i siti che consentono la lettura da un’altra origine (CORS).',
+  'set.hostsSecret': 'Sembra una password o una chiave.',
   'set.data': 'I tuoi dati',
   'set.dataText':
     'Chiavi, chat e impostazioni restano in questo browser. I tuoi messaggi vanno solo ai fornitori i cui modelli rispondono nella chat, ciascuno con la propria chiave.',

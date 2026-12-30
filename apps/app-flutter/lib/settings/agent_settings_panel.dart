@@ -268,19 +268,19 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
               _switch('askUser', tr('fl.caps.ask'), s.askUser, lead: tr('fl.caps.askLead')),
               _switch(
                 'egress',
-                tr('fl.caps.web'),
+                tr('set.webFetch'),
                 s.egress,
-                lead: tr('fl.caps.webLead'),
+                lead: tr('set.webFetchLead'),
                 state: !s.egress
                     ? null
                     : s.egressHosts.isEmpty
-                    ? tr('fl.caps.webAny')
-                    : trn('fl.caps.webHosts', s.egressHosts.length),
+                    ? tr('set.webFetchAny')
+                    : trn('set.webFetchHosts', s.egressHosts.length),
                 stateOn: true,
               ),
               if (s.egress)
                 Field(
-                  label: tr('fl.caps.hosts'),
+                  label: tr('set.hosts'),
                   below: Builder(
                     builder: (context) => Note(
                       '',
@@ -288,14 +288,14 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                       // device has neither limit.
                       spans: withCode(
                         context,
-                        tr(kIsWeb ? 'fl.caps.hostsNoteWeb' : 'fl.caps.hostsNote'),
-                        const {'wildcard': '*.host', 'fetch': 'egress.fetch'},
+                        tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'),
+                        const {'wildcard': '*.host'},
                       ),
                     ),
                   ),
                   child: TextBox(
                     key: const ValueKey('input-egressAllow'),
-                    semanticLabel: tr('fl.caps.hosts'),
+                    semanticLabel: tr('set.hosts'),
                     value: s.egressAllow,
                     placeholder: 'en.wikipedia.org, *.github.com',
                     onChanged: (v) => _set('egressAllow', v),

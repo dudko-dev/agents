@@ -566,6 +566,18 @@ const qu: Catalog = {
   'set.workspace': 'Archivokuna',
   'set.workspaceLead':
     'Imatachus k’askachinki, chayqa kay navegadorpi waqaychakun, yanapaqqa archivoykikunata ñawinchanman, musuqkunatataq waqaychanman, Archivokuna panelpitaq rikuchikun. Wañuchisqa kaptinqa, k’askachisqaqa willakuyniykiwanmi rin, ichaqa mana waqaychakunchu, yanapaqpas manan archivokunata ñawinchanmanchu nitaq waqaychanmanchu. Wañuchiyqa manan imatapas pichanchu: archivoykikunaqa qhepakun, kawsachiptiykitaq kutimun.',
+  'set.webFetch': 'Internetta leenanpaq (web_fetch)',
+  'set.webFetchLead':
+    "Wañusqa: agenteqa manam kikin mañakuyninkunata apachiyta atinchu. Hap'isqa: web_fetch llamk'anata chaskin, ura servidorkunallapaq.",
+  'set.webFetchAny': "hap'isqa: mayqan servidorpas",
+  'set.webFetchHosts': {
+    one: "hap'isqa: {count} servidor",
+    other: "hap'isqa: {count} servidorkuna",
+  },
+  'set.hosts': 'Saqisqa servidorkuna',
+  'set.hostsNote':
+    "Comakunawan t'aqasqa; {wildcard} subdominiokunatapas hap'in. Ch'usaq = mayqan https servidorpas — navegadorpi peligrosom, DNSta mana sayachiyta atinchu; huk listata waqaychay. Huk origenmanta leeyta saqiq sitiokunallam (CORS) kutichinku.",
+  'set.hostsSecret': 'Kayqa contraseña utaq llave hinam.',
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
     'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq modelokunayuq quqkunamanllam rinku, sapakama kikin llavenwan.',

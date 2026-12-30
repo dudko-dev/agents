@@ -555,6 +555,15 @@ const fi: Catalog = {
   'set.workspace': 'Tiedostot',
   'set.workspaceLead':
     'Liitteesi säilytetään tässä selaimessa, avustaja voi lukea tiedostojasi ja tallentaa uusia, ja Tiedostot-paneeli näyttää ne. Pois päältä liite lähtee yhä viestin mukana mutta sitä ei säilytetä, eikä avustaja voi lukea tai tallentaa tiedostoja. Poiskytkentä ei poista mitään: tiedostosi jäävät ja palaavat, kun kytket sen päälle.',
+  'set.webFetch': 'Salli verkon lukeminen (web_fetch)',
+  'set.webFetchLead':
+    'Pois: agentilla ei ole keinoa lähettää omaa pyyntöä. Päällä: se saa yhden työkalun, web_fetch, rajattuna alla oleviin isäntiin.',
+  'set.webFetchAny': 'päällä: mikä tahansa isäntä',
+  'set.webFetchHosts': { one: 'päällä: {count} isäntä', other: 'päällä: {count} isäntää' },
+  'set.hosts': 'Sallitut isännät',
+  'set.hostsNote':
+    'Pilkuin eroteltuina; {wildcard} kattaa aliverkkotunnukset. Tyhjä = mikä tahansa julkinen https-isäntä — riskialtista selaimessa, joka ei voi lukita DNS:ää; pidä luetteloa. Vain sivustot, jotka sallivat lukemisen toisesta alkuperästä (CORS), vastaavat.',
+  'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
   'set.data': 'Tietosi',
   'set.dataText':
     'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain niille tarjoajille, joiden mallit vastaavat keskustelussa, kullekin sen omalla avaimella.',

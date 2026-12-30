@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "desligado com um modelo do dispositivo",
   "fl.caps.ask": "Permitir que lhe pergunte (ask_user, botões)",
   "fl.caps.askLead": "Quando só o utilizador pode decidir, faz UMA pergunta curta com 2–6 opções e espera (no máximo 3 por execução, 5 minutos cada). Desligado: escolhe a interpretação mais razoável e diz o que presumiu.",
-  "fl.caps.web": "Permitir ler a web (web_fetch)",
-  "fl.caps.webLead": "Desligado: o agente não tem forma de enviar um pedido próprio. Ligado: recebe uma ferramenta, web_fetch, limitada aos anfitriões abaixo.",
-  "fl.caps.webAny": "ligado: qualquer anfitrião",
-  "fl.caps.webHosts": {
-    "one": "ligado: {count} anfitrião",
-    "many": "ligado: {count} de anfitriões",
-    "other": "ligado: {count} anfitriões"
-  },
-  "fl.caps.hosts": "Anfitriões permitidos",
-  "fl.caps.hostsNoteWeb": "Separados por vírgulas; {wildcard} abrange os subdomínios. Vazio = qualquer anfitrião https público — arriscado num navegador, que não consegue fixar o DNS; mantenha uma lista. Só respondem os sites que permitem a leitura a partir de outra origem (CORS); para os restantes, indique um gateway {fetch}.",
   "fl.caps.hostsNote": "Separados por vírgulas; {wildcard} abrange os subdomínios. Vazio = qualquer anfitrião https público; mantenha uma lista.",
   "fl.caps.decision": "Usar um modelo de decisão ({model})",
   "fl.caps.decisionLead": "Quando um passo falha ou comunica um obstáculo, a pergunta «continuar, concluir ou rever?» vai primeiro para o pequeno modelo de decisão da Google; a sua resposta só é usada com uma probabilidade de 0,8 ou mais. Nunca para um consentimento.",

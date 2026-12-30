@@ -2,6 +2,7 @@
 // without the person acting each time - and which of two values of one is the stricter. EVERY
 // field of `AppSettings` is named here (the type and a test fail for one that is not): null is
 // not a permission.
+import { egressHosts } from '../agent/egress.ts'
 import { BOUNDS, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import type { AppSettings } from '../state/settings.ts'
 
@@ -63,6 +64,20 @@ const outputCaps: Tighten<ModelTunings | undefined> = (stored, chosen) => {
   return out
 }
 
+/**
+ * The hosts `web_fetch` reads: an empty list is ANY public host, the loosest. Of two lists the
+ * stricter names fewer hosts, so what both name is kept. With no host in common the stored list
+ * stays: no text says "no host".
+ */
+const readHosts: Tighten<string> = (stored, chosen) => {
+  const now = egressHosts(stored.toLowerCase())
+  const next = egressHosts(chosen.toLowerCase())
+  if (next.length === 0) return stored
+  if (now.length === 0) return chosen
+  const both = now.filter((host) => next.includes(host))
+  return both.length === 0 || both.length === now.length ? stored : both.join(', ')
+}
+
 /** The fields that hold several limits, each stricter or not by itself. */
 export const BUDGETED: ReadonlySet<keyof AppSettings> = new Set(['agentPrefs', 'modelTuning'])
 
@@ -83,6 +98,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   runJs: off,
   runSql: off,
   workspace: off,
+  egress: off,
+  egressAllow: readHosts,
   selfSettings: off,
   selfSettingsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

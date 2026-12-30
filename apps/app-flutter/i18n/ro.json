@@ -64,16 +64,6 @@
   "fl.caps.offDevice": "dezactivat pe un model al dispozitivului",
   "fl.caps.ask": "Permiteți-i să vă întrebe (ask_user, butoane)",
   "fl.caps.askLead": "Când doar dumneavoastră puteți decide, pune O singură întrebare scurtă cu 2–6 opțiuni și așteaptă (cel mult 3 pe execuție, fiecare 5 minute). Dezactivat: alege interpretarea cea mai rezonabilă și spune ce a presupus.",
-  "fl.caps.web": "Permiteți citirea web-ului (web_fetch)",
-  "fl.caps.webLead": "Dezactivat: agentul nu are cum să trimită o cerere proprie. Activat: primește un singur instrument, web_fetch, limitat la gazdele de mai jos.",
-  "fl.caps.webAny": "activat: orice gazdă",
-  "fl.caps.webHosts": {
-    "one": "activat: {count} gazdă",
-    "few": "activat: {count} gazde",
-    "other": "activat: {count} de gazde"
-  },
-  "fl.caps.hosts": "Gazde permise",
-  "fl.caps.hostsNoteWeb": "Separate prin virgulă; {wildcard} acoperă subdomeniile. Gol = orice gazdă https publică — riscant într-un browser, care nu poate fixa DNS-ul; păstrați o listă. Răspund doar site-urile care permit citirea de la altă origine (CORS); pentru celelalte, oferiți o poartă {fetch}.",
   "fl.caps.hostsNote": "Separate prin virgulă; {wildcard} acoperă subdomeniile. Gol = orice gazdă https publică; păstrați o listă.",
   "fl.caps.decision": "Folosiți un model de decizie ({model})",
   "fl.caps.decisionLead": "Când un pas eșuează sau raportează un obstacol, întrebarea „continui, închei sau revizuiesc?” merge mai întâi la micul model de decizie al Google; răspunsul lui este folosit doar la o probabilitate de 0,8 sau mai mare. Nu este folosit niciodată pentru consimțământ.",

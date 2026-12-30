@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "aparatopa modelonpi wañusqa",
   "fl.caps.ask": "Qamta tapusunaykipaq (ask_user, botonkuna)",
   "fl.caps.askLead": "Qamllapaq kaq akllanapaq, HUK tapuyta 2–6 akllanakunawan ruwan, suyantaq (sapa puriypi 3 kutikama, sapanka 5 minuto). Wañusqa: aswan allin yuyayta akllan, imatachus yuyasqantataq nin.",
-  "fl.caps.web": "Internetta leenanpaq (web_fetch)",
-  "fl.caps.webLead": "Wañusqa: agenteqa manam kikin mañakuyninkunata apachiyta atinchu. Hap'isqa: web_fetch llamk'anata chaskin, ura servidorkunallapaq.",
-  "fl.caps.webAny": "hap'isqa: mayqan servidorpas",
-  "fl.caps.webHosts": {
-    "one": "hap'isqa: {count} servidor",
-    "other": "hap'isqa: {count} servidorkuna"
-  },
-  "fl.caps.hosts": "Saqisqa servidorkuna",
-  "fl.caps.hostsNoteWeb": "Comakunawan t'aqasqa; {wildcard} subdominiokunatapas hap'in. Ch'usaq = mayqan https servidorpas — navegadorpi peligrosom, DNSta mana sayachiyta atinchu; huk listata waqaychay. Huk origenmanta leeyta saqiq sitiokunallam (CORS) kutichinku; hukkunapaqqa {fetch} punkuta quy.",
   "fl.caps.hostsNote": "Comakunawan t'aqasqa; {wildcard} subdominiokunatapas hap'in. Ch'usaq = mayqan https servidorpas; huk listata waqaychay.",
   "fl.caps.decision": "Akllanapaq modelota servichiy ({model})",
   "fl.caps.decisionLead": "Huk puriy pantaptin utaq hark'ayta nispa, “purichun, tukuchun utaq musuqmanta yuyaykuchun?” tapuyqa ñawpaqta Googlepa huch'uy akllaq modelonmanmi rin; kutichiyninqa 0,8 utaq aswan seguridadwanllam servichikun. Manam hayk'appas ari niypaqchu.",

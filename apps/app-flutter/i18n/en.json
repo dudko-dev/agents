@@ -63,15 +63,6 @@
   "fl.caps.offDevice": "off on a device model",
   "fl.caps.ask": "Let it ask you (ask_user, buttons)",
   "fl.caps.askLead": "When only you can decide, it asks ONE short question with 2-6 options and waits (at most 3 a run, 5 minutes each). Off: it picks the most reasonable reading and says what it assumed.",
-  "fl.caps.web": "Let it read the web (web_fetch)",
-  "fl.caps.webLead": "Off, the agent has no way to make a request of its own. On, it gets one tool, web_fetch, limited to the hosts below.",
-  "fl.caps.webAny": "on: any host",
-  "fl.caps.webHosts": {
-    "one": "on: {count} host",
-    "other": "on: {count} hosts"
-  },
-  "fl.caps.hosts": "Allowed hosts",
-  "fl.caps.hostsNoteWeb": "Comma-separated; {wildcard} covers subdomains. Empty = any public https host — risky in a browser, which cannot pin DNS; keep a list. Only sites that allow cross-origin reads (CORS) answer at all; for the rest hand {fetch} a gateway.",
   "fl.caps.hostsNote": "Comma-separated; {wildcard} covers subdomains. Empty = any public https host; keep a list.",
   "fl.caps.decision": "Use a decision model ({model})",
   "fl.caps.decisionLead": "When a step fails or reports a blocker, the question \"carry on, finish or revise?\" goes first to Google’s small decision model; its answer is used only at a probability of 0.8 or more. Never used for consent.",

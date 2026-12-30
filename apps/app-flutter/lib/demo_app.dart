@@ -1569,11 +1569,12 @@ class DemoAppState extends State<DemoApp> {
       SearchDeps(key: key, baseUrl: spec.baseURL, report: _searchFailed),
     );
     if (search == null) return config;
-    return config.copyWith(
-      search: search,
+    return withWebSearch(
+      config,
+      search,
       // Google's own search reads its key by name from the run's credentials: the stages' keys
       // as the controller scopes them, and Google's - bound to Google's endpoint - for it.
-      credentials: choice.provider == 'google'
+      choice.provider == 'google'
           ? SearchKeyStore(_keys.scopedTo(config), key)
           : config.credentials,
     );

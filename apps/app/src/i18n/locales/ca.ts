@@ -568,6 +568,19 @@ const ca: Catalog = {
   'set.workspace': 'Fitxers',
   'set.workspaceLead':
     'El que adjunteu es desa en aquest navegador, l’assistent pot llegir els vostres fitxers i desar-ne de nous, i el tauler Fitxers els mostra. Desactivat, un adjunt continua anant amb el missatge però no es desa, i l’assistent no pot llegir ni desar fitxers. Desactivar-ho no esborra res: els fitxers es queden i tornen quan ho activeu.',
+  'set.webFetch': 'Permet llegir el web (web_fetch)',
+  'set.webFetchLead':
+    'Desactivat: l’agent no té cap manera d’enviar una sol·licitud pròpia. Activat: rep una eina, web_fetch, limitada als amfitrions de sota.',
+  'set.webFetchAny': 'activat: qualsevol amfitrió',
+  'set.webFetchHosts': {
+    one: 'activat: {count} amfitrió',
+    many: 'activat: {count} d’amfitrions',
+    other: 'activat: {count} amfitrions',
+  },
+  'set.hosts': 'Amfitrions permesos',
+  'set.hostsNote':
+    'Separats per comes; {wildcard} inclou els subdominis. Buit = qualsevol amfitrió https públic — arriscat en un navegador, que no pot fixar el DNS; mantén una llista. Només responen els llocs que permeten la lectura des d’un altre origen (CORS).',
+  'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
   'set.data': 'Les teves dades',
   'set.dataText':
     'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van als proveïdors els models dels quals responen al xat, cadascun amb la seva pròpia clau.',

@@ -110,6 +110,8 @@ export default function ChatRoute(props: {
   localSearch: boolean
   /** run_js, SQL and the workspace (Settings → App and data → Tools): each on or off. */
   features: ToolFeatures
+  /** The hosts `web_fetch` may read (`agent/egress.ts`); undefined: the switch is off. */
+  egress: readonly string[] | undefined
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
@@ -229,6 +231,7 @@ export default function ChatRoute(props: {
     thinking: thinking.level,
     subagents: props.subagents,
     features: props.features,
+    egress: props.egress,
     pictures: props.pictures,
     self,
     locale,

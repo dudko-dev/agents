@@ -568,6 +568,19 @@ const es: Catalog = {
   'set.workspace': 'Archivos',
   'set.workspaceLead':
     'Lo que adjuntas se guarda en este navegador, el asistente puede leer tus archivos y guardar otros nuevos, y el panel Archivos los muestra. Desactivado, un adjunto sigue yendo con tu mensaje pero no se guarda, y el asistente no puede leer ni guardar archivos. Desactivarlo no borra nada: tus archivos se quedan y vuelven cuando lo actives.',
+  'set.webFetch': 'Permitir leer la web (web_fetch)',
+  'set.webFetchLead':
+    'Desactivado: el agente no tiene forma de enviar una solicitud propia. Activado: recibe una herramienta, web_fetch, limitada a los hosts de abajo.',
+  'set.webFetchAny': 'activado: cualquier host',
+  'set.webFetchHosts': {
+    one: 'activado: {count} host',
+    many: 'activado: {count} de hosts',
+    other: 'activado: {count} hosts',
+  },
+  'set.hosts': 'Hosts permitidos',
+  'set.hostsNote':
+    'Separados por comas; {wildcard} cubre los subdominios. Vacío = cualquier host https público — arriesgado en un navegador, que no puede fijar el DNS; mantén una lista. Solo responden los sitios que permiten la lectura desde otro origen (CORS).',
+  'set.hostsSecret': 'Esto parece una contraseña o una clave.',
   'set.data': 'Tus datos',
   'set.dataText':
     'Las claves, los chats y los ajustes se quedan en este navegador. Tus mensajes solo van a los proveedores cuyos modelos responden en el chat, cada uno con su propia clave.',

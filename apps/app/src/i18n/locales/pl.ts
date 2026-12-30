@@ -565,6 +565,20 @@ const pl: Catalog = {
   'set.workspace': 'Pliki',
   'set.workspaceLead':
     'To, co załączasz, jest przechowywane w tej przeglądarce, asystent może czytać Twoje pliki i zapisywać nowe, a panel Pliki je pokazuje. Wyłączone: załącznik nadal idzie z wiadomością, ale nie jest przechowywany, a asystent nie może czytać ani zapisywać plików. Wyłączenie niczego nie usuwa: pliki zostają i wrócą, gdy je włączysz.',
+  'set.webFetch': 'Pozwól czytać sieć (web_fetch)',
+  'set.webFetchLead':
+    'Wyłączone: agent nie ma sposobu, by wysłać własne żądanie. Włączone: dostaje jedno narzędzie, web_fetch, ograniczone do hostów poniżej.',
+  'set.webFetchAny': 'wł.: dowolny host',
+  'set.webFetchHosts': {
+    one: 'wł.: {count} host',
+    few: 'wł.: {count} hosty',
+    many: 'wł.: {count} hostów',
+    other: 'wł.: {count} hosta',
+  },
+  'set.hosts': 'Dozwolone hosty',
+  'set.hostsNote':
+    'Oddzielone przecinkami; {wildcard} obejmuje subdomeny. Puste = dowolny publiczny host https — ryzykowne w przeglądarce, która nie może przypiąć DNS; trzymaj listę. Odpowiadają tylko strony zezwalające na odczyt z innego źródła (CORS).',
+  'set.hostsSecret': 'To wygląda na hasło lub klucz.',
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',

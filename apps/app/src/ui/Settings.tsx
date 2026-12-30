@@ -35,6 +35,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
+import { WebFetchCard } from './settings/WebFetchCard.tsx'
 import type { ToolFeatures } from '../agent/features.ts'
 import type { SelfCardProps } from './settings/SelfSettingsCard.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
@@ -640,16 +641,23 @@ const TOOL_ROWS: readonly {
 
 /**
  * App and data → Tools: the tools that run here for free, each a switch. Off, the assistant does
- * not get the tool at all (`agent/features.ts`); the files are never deleted by it.
+ * not get the tool at all (`agent/features.ts`); the files are never deleted by it. Then reading
+ * the web, with its hosts (`settings/WebFetchCard.tsx`).
  */
 const ToolsSection = ({
   features,
   onFeatures,
+  egress,
+  egressAllow,
+  onEgress,
   selfSettings,
   onSelfSettings,
 }: {
   features: ToolFeatures
   onFeatures: (patch: Partial<ToolFeatures>) => void
+  egress: boolean
+  egressAllow: string
+  onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   /** The assistant changing settings: switched on the MCP servers tab, where this line leads. */
   selfSettings: boolean
   onSelfSettings: () => void
@@ -676,6 +684,7 @@ const ToolsSection = ({
           <p className="tier__reason">{t(row.lead)}</p>
         </section>
       ))}
+      <WebFetchCard on={egress} hosts={egressAllow} onChange={onEgress} />
       <section className="card tier" data-testid="self-settings-line">
         <div className="across__row">
           <h3 className="across__name tier__name">{words.hostSettingsSwitch}</h3>
@@ -776,6 +785,9 @@ export const SettingsScreen = ({
   onSubagents,
   features,
   onFeatures,
+  egress,
+  egressAllow,
+  onEgress,
   localSearch,
   onLocalSearch,
   semantic,
@@ -835,6 +847,10 @@ export const SettingsScreen = ({
   /** The tools (App and data → Tools): `run_js`, SQL, the files - each on or off. */
   features: ToolFeatures
   onFeatures: (patch: Partial<ToolFeatures>) => void
+  /** Reading the web (App and data → Tools): the switch and the hosts. */
+  egress: boolean
+  egressAllow: string
+  onEgress: (patch: { egress?: boolean; egressAllow?: string }) => void
   /** Search my files and chats (under the memory): on or off. */
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
@@ -1038,6 +1054,9 @@ export const SettingsScreen = ({
             <ToolsSection
               features={features}
               onFeatures={onFeatures}
+              egress={egress}
+              egressAllow={egressAllow}
+              onEgress={onEgress}
               selfSettings={self.enabled}
               onSelfSettings={() => onTab('mcp')}
             />
