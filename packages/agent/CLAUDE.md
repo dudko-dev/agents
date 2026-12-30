@@ -198,7 +198,14 @@
     by the prompts only. Every guard has a mutation check.
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
-    recorded in `IRunState.userUpdates` and in run snapshots.
+    recorded in `IRunState.userUpdates` and in run snapshots. `orchestrator.steerNodes` (off by
+    default; the browser sibling's, `tests/steer-nodes.test.ts`): the nodes at work also READ the
+    queue (`peek`, `steerOf` in `orchestrator.ts`, `ISpawnScope.steer`) and never drain it - the
+    wave's boundary and its graph editor stay as they are. A node is told in the shared words
+    (`SHARED_UPDATES_RULE`, the same sentence in every core) to start no new work; the editor is told
+    who read the message and which writing tools they called since, by name only. The setting is
+    typed beside `IOrchestratorConfig` (`types.ts`), as in the browser core: `orchestrator-shared.ts`
+    is one file in both.
   - `ask-user.ts` + `ask-user-shared.ts` (`config.askUser`): the `ask_user` tool - the MODEL asks
     the person one closed question with 2-6 options through the host's `onQuestion`. Off without a
     handler (no tool, no prompt note: the golden fixtures pass untouched). `ask-user-shared.ts`

@@ -106,10 +106,14 @@ Dart port differs").
   share, word for word) and `orchestrator.dart` (the graph plan call, a node as a helper of the run,
   the graph on the engine, the reviser at the waves' pauses); the runner wires `mode`. The person's
   message reaches the nodes at work through `SpawnSeed.steer` (`RunControl.peek`: the queue stays for
-  the wave's boundary); `OrchestratorConfig.steerNodes`, which only the browser core has too.
+  the wave's boundary); `OrchestratorConfig.steerNodes`, off by default, as in the other three cores.
 - `lib/src/agent/tasks.dart` and `task_progress.dart` - ports of the browser core's `agent/tasks.ts`
   and `task-progress.ts`: `createTaskBoard`, runs as background tasks. The shared budget is
   `RunControl.budget`, asked by the runner's `breach`. `test/tasks_test.dart`, the same cases.
+- `lib/src/agent/task_dispatcher.dart` - a port of `agent/task-dispatcher.ts`: `createTaskDispatcher`,
+  the tools of a fast model over a board. A security boundary: a test per guard and a mutation check
+  (`test/task_dispatcher_test.dart`, the same cases). `test/fixtures/task_dispatcher.json` holds the
+  prompt and the declarations; the browser core's test reads it too.
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),

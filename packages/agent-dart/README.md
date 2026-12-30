@@ -508,6 +508,16 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   pending requests whole, for the screen; `actions(id)` are the tool calls it made, in order (name,
   `callId`, times, `ok`; the newest 200, never an argument or a result), kept after a stop: null
   `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
+- **A dispatcher for them** (`createTaskDispatcher(board: board, tools: agent.listTools)`): the tools
+  of a fast model - a realtime voice, a small chat model - that talks to the person while the tasks
+  work. `dispatcher.prompt` goes into its system prompt, `dispatcher.tools` are function declarations
+  (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`; `parameters` is a JSON
+  Schema), `dispatcher.execute(name, args, signal:)` answers with a map for the model and never throws.
+  A task whose tool calls failed is not reported as simply finished (`trouble`), a task's text is
+  marked as data ("| ") and capped, and no tool approves anything: approvals stay with your screen.
+  `subscribe(listener)` says when a task finished, failed, was stopped or needs the person.
+  `runOptions` are the options of the tasks it starts. The behavior, the limits and their defaults are
+  the browser core's.
   `progress.failed` counts the steps that failed (a task with failed steps and none done is
   `failed`, unless the run itself chose to finish; with some done it is `done`, and the summary says
   "Finished with failures"); one followed by a revised plan

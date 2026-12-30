@@ -27,7 +27,7 @@ import {
   type ICompactHistoryResult,
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
-import { portOf, type RunControlPort } from './control.ts'
+import { portOf, type QueuedMessage, type RunControlPort } from './control.ts'
 import { isReadOnlyTool } from './approval.ts'
 import { runContext } from './context.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
@@ -760,8 +760,8 @@ const runAgentLoopInner = async (
   // From here a `send` is announced as it comes (and anything sent earlier, now).
   port?.attach(proxiedCtx.emit)
   // Take what the user sent since the last boundary and hand it to the model: recorded (a
-  // resume keeps it), announced, returned as texts.
-  const deliver = (at: 'round' | 'step' | 'final'): string[] => {
+  // resume keeps it), announced, returned.
+  const deliver = (at: 'round' | 'step' | 'final'): QueuedMessage[] => {
     if (!port) {
       return []
     }
@@ -786,10 +786,22 @@ const runAgentLoopInner = async (
         })
       }
     }
-    return taken.map((m) => m.text)
+    return taken
   }
+  // A node of a graph at work is told what the person sent the run, at its own next round. It
+  // needs no weighing here: the graph editor of the run weighs it at the wave's boundary.
+  const steered = (steer: () => QueuedMessage[]): string[] =>
+    steer().map((m) => {
+      state.userUpdates.push({ text: m.text, reconciled: true })
+      proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at: 'round' })
+      return m.text
+    })
+  const steer = ctx.spawn?.steer
   if (port) {
-    proxiedCtx.takeRoundUpdates = () => deliver('round')
+    proxiedCtx.takeRoundUpdates = () => deliver('round').map((m) => m.text)
+  } else if (steer) {
+    proxiedCtx.takeRoundUpdates = () => steered(steer)
+    proxiedCtx.updatesShared = true
   }
   const activate = (name: string, by: 'plan' | 'tool'): void => {
     activateSkill(ctx.skills ?? [], name, by, state, proxiedCtx.emit)
@@ -1353,6 +1365,7 @@ const runAgentLoopInner = async (
         definition: graph.definition,
         resources: orchestratorResources(proxiedCtx),
         settings: orchestratorSettings,
+        steerNodes: ctx.config.orchestrator?.steerNodes === true,
         state,
         done: recorded,
         onVisit: async (record, step) => {

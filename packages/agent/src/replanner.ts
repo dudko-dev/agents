@@ -96,6 +96,7 @@ export const decideNextAction = async (
               newUpdates,
               ctx.run?.pageContext,
               answered,
+              ctx.updatesShared,
             ),
             abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
           }).catch((err) => {

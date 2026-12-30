@@ -105,6 +105,13 @@ pub struct OrchestratorConfig {
     /// When the graph editor is asked, at a pause between waves (default failure, review,
     /// message). Empty: the graph never changes while it runs.
     pub revise_on: Option<Vec<GraphEditTrigger>>,
+    /// A message sent to the run (`RunControl::send`) also reaches the nodes AT WORK, each at its
+    /// own next tool-calling round (default false). The graph editor weighs it at the wave's
+    /// boundary either way (`revise_on`). OFF because several models then read one message: each is
+    /// told to change only its own task and leave new work to the editor, but a small model may
+    /// still do what it asks, so "send it to Ivan too" can be sent more than once. Turn it on where
+    /// the nodes' tools are safe to run twice, or are asked. On the wire: `steerNodes`.
+    pub steer_nodes: Option<bool>,
 }
 
 /// The effective settings (`IResolvedOrchestrator`).
