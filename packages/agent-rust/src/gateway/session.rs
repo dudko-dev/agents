@@ -1894,6 +1894,10 @@ impl Session {
         for (stream, cursor, event) in visit_writes {
             self.append_to(&mut s, Some(&stream), cursor, &event);
         }
+        // The run has the message on its own record by now: a restart must not queue it again.
+        if kind == "message.delivered" {
+            self.save(&s);
+        }
     }
 
     /// The visits of a turn's graph still at work when the turn ended: each one's stream ends

@@ -1197,7 +1197,8 @@ type AgentEventBody =
   | { type: 'page.context'; keys: string[]; at: 'run' | 'message'; dropped?: number }
   // The message reached the model. 'round' = between tool-calling rounds inside a step, so
   // the rest of that step can act on it (the replanner weighs it at the end of the step);
-  // 'step' = at a step boundary, where it forces the replanner to look at the plan;
+  // 'step' = at a step boundary, where it forces the replanner to look at the plan (in a graph: at
+  // the end of a wave, once the graph editor's decision about it is on record);
   // 'final' = just before the answer is written.
   | { type: 'message.delivered'; id: string; text: string; at: 'round' | 'step' | 'final' }
   // A request of the web_fetch tool, or of web_search to its search API: allowed or refused by the
@@ -1462,8 +1463,11 @@ export interface IRunSnapshot {
   toolCallCount?: number
   // What the user said while the run was going (RunControl.send), in order, and whether the
   // replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
-  // correction the user had already made.
-  userUpdates?: { text: string; reconciled: boolean }[]
+  // correction the user had already made. `queued`: one that still waited for the graph editor at
+  // this checkpoint (Orchestrator mode) - nothing was decided about it, and a resume puts it back
+  // in line, so it is not sent again. Only a checkpoint of a run at work has them (last in the
+  // list): a run that ended hands them back (`IAgentRunResult.undelivered`).
+  userUpdates?: { text: string; reconciled: boolean; queued?: true }[]
   // The page context in force (cleaned and capped: the latest one the run was given), so that a
   // resume prompts as the run did. Absent without one.
   pageContext?: CleanPageContext

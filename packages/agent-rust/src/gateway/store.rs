@@ -412,6 +412,53 @@ impl FileRunStore {
     }
 }
 
+/// The sessions' runs, without the messages that still wait in a run's queue: a session keeps its
+/// own (`steering`) and puts what a run did not take back in its inbox, so a run resumed after a
+/// restart must not have them too.
+pub(super) struct OwnQueue(pub Arc<dyn RunPersistence>);
+
+impl OwnQueue {
+    fn without_queue(snapshot: &RunSnapshot) -> std::borrow::Cow<'_, RunSnapshot> {
+        let mut snapshot = std::borrow::Cow::Borrowed(snapshot);
+        let updates = snapshot.user_updates.iter().flatten();
+        if updates.filter(|u| u.queued).count() > 0 {
+            let kept = &mut snapshot.to_mut().user_updates;
+            *kept = kept
+                .take()
+                .map(|u| u.into_iter().filter(|u| !u.queued).collect::<Vec<_>>())
+                .filter(|u| !u.is_empty());
+        }
+        snapshot
+    }
+}
+
+#[async_trait]
+impl RunPersistence for OwnQueue {
+    async fn on_run_start(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.0.on_run_start(snapshot).await
+    }
+    async fn on_step_complete(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.0
+            .on_step_complete(&Self::without_queue(snapshot))
+            .await
+    }
+    async fn on_run_complete(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.0.on_run_complete(snapshot).await
+    }
+    async fn on_run_resume(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.0.on_run_resume(snapshot).await
+    }
+    async fn on_run_park(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.0.on_run_park(snapshot).await
+    }
+    async fn load_run(&self, run_id: &str) -> Result<Option<RunSnapshot>> {
+        self.0.load_run(run_id).await
+    }
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        self.0.journal()
+    }
+}
+
 #[async_trait]
 impl RunPersistence for FileRunStore {
     async fn on_run_start(&self, snapshot: &RunSnapshot) -> Result<()> {

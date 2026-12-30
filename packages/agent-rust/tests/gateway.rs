@@ -3999,6 +3999,255 @@ async fn with_steer_nodes_a_read_message_runs_again_as_a_turn_after_a_restart_or
     }
 }
 
+/// Where the turn is cut short.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum At {
+    /// The process ends while the graph editor is asked about the message.
+    Editor,
+    /// The process is killed there: the run wrote no closing record.
+    Killed,
+    /// The run fails there: its journal cannot be written.
+    EditorFails,
+    /// The process ends in the node after the editor's decision.
+    Decided,
+    /// The node of the wave waits for a person's approval.
+    Parked,
+}
+
+fn copy_dir(from: &PathBuf, to: &PathBuf) {
+    std::fs::create_dir_all(to).unwrap();
+    for file in std::fs::read_dir(from).unwrap() {
+        let path = file.unwrap().path();
+        let into = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_dir(&path, &into);
+        } else {
+            std::fs::copy(&path, &into).unwrap();
+        }
+    }
+}
+
+/// "also mail Bob" is steered into a turn whose first node is at work, and the turn is cut short
+/// (`At`). The turns the session had once it is idle again, their steered messages, how often the
+/// editor was told the message, and how many turns were started for it.
+async fn steered_turns(at: At) -> (Vec<(String, usize)>, usize, usize) {
+    const BOB: &str = "also mail Bob";
+    let mut dir = store_dir(&format!("decided-{at:?}"));
+    let mut killed = None;
+    let runs = dir.clone();
+    let broken = Arc::new(AtomicBool::new(true));
+    let is_broken = broken.clone();
+    let model = Arc::new(
+        serve_with(move |_, seen| {
+            let messages = seen.body["messages"].to_string();
+            let system = system_of(seen);
+            if system.contains("You are the Orchestrator") {
+                return openai_json(
+                    &json!({
+                        "thought": "t",
+                        "entry": "work",
+                        "nodes": [
+                            {"id": "work", "role": "Works", "instructions": "x", "tools": ["look", "mail"]},
+                            {"id": "ship", "role": "Ships", "instructions": "x"},
+                        ],
+                        "edges": [{"from": "work", "to": "ship"}],
+                    })
+                    .to_string(),
+                );
+            }
+            if system.contains("You are the Graph Editor") {
+                if matches!(at, At::Editor | At::Killed) && is_broken.load(Ordering::SeqCst) {
+                    return Reply::hang();
+                }
+                if at == At::EditorFails && is_broken.swap(false, Ordering::SeqCst) {
+                    for file in std::fs::read_dir(runs.join("runs")).unwrap() {
+                        let path = file.unwrap().path();
+                        if path.to_string_lossy().ends_with(".journal.jsonl") {
+                            std::fs::remove_file(&path).unwrap();
+                            std::fs::create_dir(&path).unwrap();
+                        }
+                    }
+                }
+                return openai_json(r#"{"mode": "keep", "reason": "fine"}"#);
+            }
+            if messages.contains("You are the node \\\"work\\\"") {
+                return match tool_results(seen) {
+                    0 => openai_tool_call("look", json!({})),
+                    1 if at == At::Parked => openai_tool_call("mail", json!({})),
+                    _ => say(seen, "done"),
+                };
+            }
+            if at == At::Decided
+                && messages.contains("You are the node \\\"ship\\\"")
+                && is_broken.load(Ordering::SeqCst)
+            {
+                return Reply::hang();
+            }
+            say(seen, "done")
+        })
+        .await,
+    );
+    let (looking, go) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let open = |dir: &PathBuf| {
+        let mut config = config_of(&model);
+        config.mode = AgentMode::Orchestrator;
+        config.tool_approval = Some(ToolApprovalConfig {
+            mode: dudko_agent::ToolApprovalMode::AskWrites,
+            ..Default::default()
+        });
+        let (looking, go) = (looking.clone(), go.clone());
+        config.tools.insert(
+            "look".into(),
+            define_tool("Look.", json!({"type": "object"}), move |_, _| {
+                let (looking, go) = (looking.clone(), go.clone());
+                async move {
+                    looking.store(true, Ordering::SeqCst);
+                    while !go.load(Ordering::SeqCst) {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    Ok(json!("ok"))
+                }
+            })
+            .read_only(true),
+        );
+        config.tools.insert(
+            "mail".into(),
+            define_tool("Mail.", json!({"type": "object"}), |_, _| async {
+                Ok(json!("sent"))
+            }),
+        );
+        Gateway::builder(config, GatewayOptions::default())
+            .store(Arc::new(FileGatewayStore::new(dir).unwrap()))
+    };
+    let until = |what: &'static str, ready: Box<dyn Fn() -> bool + Send + Sync>| async move {
+        for _ in 0..1000 {
+            if ready() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("never: {what}");
+    };
+    let options = GatewayOptions::default();
+    let mut gateway = open(&dir).open().await.unwrap();
+    let listener = bind(&options).await.unwrap();
+    let mut url = format!("http://{}", listener.local_addr().unwrap());
+    let mut shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (status, body) = post(&format!("{url}/sessions"), json!({"message": "Look."})).await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    let l = looking.clone();
+    until("the node looks", Box::new(move || l.load(Ordering::SeqCst))).await;
+    let steered = json!({"text": BOB, "steer": true});
+    let (status, body) = post(&format!("{url}/sessions/{id}/messages"), steered).await;
+    assert_eq!(status, 202, "{body}");
+    go.store(true, Ordering::SeqCst);
+    if matches!(at, At::Editor | At::Killed | At::Decided) {
+        let m = model.clone();
+        until(
+            "the call the process ends in",
+            Box::new(move || {
+                m.requests().iter().any(|r| match at {
+                    At::Editor | At::Killed => system_of(r).contains("You are the Graph Editor"),
+                    _ => r.body["messages"]
+                        .to_string()
+                        .contains("You are the node \\\"ship\\\""),
+                })
+            }),
+        )
+        .await;
+        if at == At::Killed {
+            gateway.flush().await;
+            let left = store_dir("decided-left");
+            copy_dir(&dir, &left);
+            killed = Some(std::mem::replace(&mut dir, left));
+        }
+        gateway.close();
+        gateway.flush().await;
+        shutdown.cancel();
+        broken.store(false, Ordering::SeqCst);
+        gateway = open(&dir).open().await.unwrap();
+        let listener = bind(&options).await.unwrap();
+        url = format!("http://{}", listener.local_addr().unwrap());
+        shutdown = CancellationToken::new();
+        tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    }
+    let mut turns = vec![];
+    let mut idle = 0;
+    for _ in 0..1000 {
+        let (_, view) = get(&format!("{url}/sessions/{id}")).await;
+        // The person says yes, whenever it is asked.
+        let asked = view["parked"]["requests"].as_array().cloned();
+        for request in asked.into_iter().flatten() {
+            let item = request["requestId"].as_str().unwrap();
+            let yes = format!("{url}/sessions/{id}/answers/{item}");
+            post(&yes, json!({"approved": true})).await;
+        }
+        turns = view["turns"].as_array().cloned().unwrap_or_default();
+        // Idle, and nothing starts any more.
+        idle = if view["status"] == "idle" && !turns.is_empty() {
+            idle + 1
+        } else {
+            0
+        };
+        if idle > 20 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(idle > 20, "{turns:?}");
+    shutdown.cancel();
+    for dir in killed.iter().chain([&dir]) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    let told = |stage: &str, words: &str| {
+        model
+            .requests()
+            .iter()
+            .filter(|r| {
+                system_of(r).contains(stage) && r.body["messages"].to_string().contains(words)
+            })
+            .count()
+    };
+    let turns = turns
+        .iter()
+        .map(|t| {
+            let steered = match &t["steered"] {
+                Value::Array(all) => all.len(),
+                n => n.as_u64().unwrap_or(0) as usize,
+            };
+            (t["status"].as_str().unwrap().to_string(), steered)
+        })
+        .collect();
+    let editor = told(
+        "You are the Graph Editor",
+        &format!("the person wrote: {BOB}"),
+    );
+    (turns, editor, told("You are the Orchestrator", BOB))
+}
+
+/// Decided first, then delivered: a message the graph editor did not decide about is not the turn's.
+/// It is the session's next turn, once - the run that goes on after the restart does not have it
+/// too -, and one it decided about never is.
+#[tokio::test]
+async fn guard_a_steered_message_is_the_next_turn_until_the_graph_editor_decided_about_it() {
+    for (at, first, editor) in [
+        (At::Editor, "completed", 1),
+        (At::Killed, "completed", 1),
+        (At::EditorFails, "failed", 1),
+        (At::Parked, "completed", 0),
+    ] {
+        let turns = vec![(first.to_string(), 0), ("completed".to_string(), 0)];
+        assert_eq!(steered_turns(at).await, (turns, editor, 1), "{at:?}");
+    }
+    let turns = vec![("completed".to_string(), 1)];
+    assert_eq!(steered_turns(At::Decided).await, (turns, 1, 0));
+}
+
 #[tokio::test]
 async fn guard_a_graph_s_visit_stream_is_only_one_its_turn_wrote() {
     let model = serve_with(|_, seen| {

@@ -21,6 +21,24 @@
   `ExecutorPromptContext`, `ReplannerPromptContext`, `SynthesizerPromptContext` and
   `llm::tool_loop::ToolLoopOptions` gain `updates_shared`, `prompts::render_user_messages` takes a
   second argument (`shared`), and `QueuedMessage` can no longer be built outside the crate.
+- A message sent to a graph's run is no longer lost with the graph editor's call. In the Orchestrator
+  mode it was marked delivered, and the wave over, before the editor was asked: a stop during that
+  call or its approval, a call that failed, or a node of the wave that parked the run lost it. Now
+  the message stays queued until the editor decided; the decision and the snapshot come first, then
+  `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks again at the
+  next wave (twice in a row at most), and a checkpoint holds a message nobody decided about, so that
+  a run that died is resumed with it. With `Message` out of `revise_on`, or no edits left, its `at`
+  is `final`, not `step`. `steer_nodes: Some(true)` takes messages as before.
+- A graph's node that parks the run (a deferred result, a question or an approval answered from
+  outside) is no longer recorded as a finished visit with an empty answer: after the resume its model
+  goes on with the answer. A host's in-process subagent as a node's worker can park too.
+- Gateway: a steered message the turn's run took is not run again as a turn of its own after a
+  restart. Which ones it took was kept in memory only until the turn ended.
+- A stop no longer waits for a snapshot write of the graph that does not end.
+- With a call journal, a resumed graph finds the graph editor's recorded answer after the first one
+  instead of asking again.
+- "no edits left" is logged once per run, not at every wave.
+- For code that builds this public type field by field: `UserUpdate` gains `queued`.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
 

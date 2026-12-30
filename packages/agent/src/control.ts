@@ -89,9 +89,17 @@ export interface RunControlPort {
    * follow-up. It stays readable through `pending()` until the control serves another run.
    */
   detach(): string[]
-  /** Take every queued message, oldest first. */
-  drain(): QueuedMessage[]
-  /** The messages still queued, left in the queue: what a node at work is told (`ISpawnScope.steer`). */
+  /** Take every queued message, oldest first; with `only`, those of them that are still queued. */
+  drain(only?: readonly Pick<QueuedMessage, 'text'>[]): QueuedMessage[]
+  /**
+   * Messages a resumed run's checkpoint had still queued, put back first in line. Not announced
+   * again; one the host sent this control anew is not doubled.
+   */
+  restore(texts: readonly string[]): void
+  /**
+   * The messages still queued, left in the queue: what a node at work is told (`ISpawnScope.steer`),
+   * and what the graph editor is asked about (they leave the queue once its decision is on record).
+   */
   peek(): readonly QueuedMessage[]
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
@@ -164,10 +172,20 @@ export const createRunControl = (): RunControl => {
       queue = queue.filter((m) => !m.told?.length)
       return queue.map((m) => m.text)
     },
-    drain() {
-      const out = queue
-      queue = []
+    drain(only) {
+      const out = only ? queue.filter((m) => only.includes(m)) : queue
+      queue = only ? queue.filter((m) => !only.includes(m)) : []
       return out
+    },
+    restore(texts) {
+      const sent = queue.map((m) => m.text)
+      const back: QueuedMessage[] = []
+      for (const text of texts) {
+        const again = sent.indexOf(text)
+        if (again >= 0) sent.splice(again, 1)
+        else back.push({ id: `msg-${(seq += 1)}`, text })
+      }
+      queue = [...back, ...queue]
     },
     peek: () => [...queue],
     registerSubagent(info, stop) {

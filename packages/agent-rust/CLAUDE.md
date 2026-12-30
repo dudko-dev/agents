@@ -195,7 +195,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   revisions, wave) is the snapshot's `orchestrator` part: each live visit and each applied edit
   reaches the runner as a `GraphNote` it checkpoints before the graph goes on; a resume answers
   the recorded visits from it and the reviser replays the recorded edits up to its `wave`. The graph editor takes the run's messages at each wave's end
-  (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
+  (`GraphReviser::messages`: the `message` trigger) - decided first, then delivered
+  (`GraphNote::Decision`; `tests/orchestrator_messages.rs`). A node
   is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
 - `src/run_lease.rs` — `config.run_lease` (the Node core's `run-lease.ts`): the checks at
@@ -514,10 +515,15 @@ visit's control; `before_node` is asked before every visit and its note goes und
 request only; its error fails the node and the run's cancel ends its wait (two layers: the engine's race
 against the run's cancel, and the visit's own select on its token, which the engine's stop
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
-run takes the messages at each wave's end, asks the editor on them and tells it what the person
-wrote. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`, `guard_*`): off by default; the nodes at
-work READ the run's queue (`NodeSteer`), they never drain it - the boundary and its editor are as
-without it; each node once per message, in the shared words (`PROMPTS__SHARED_UPDATES_RULE`, from
+run asks the editor on the messages at each wave's end and tells it what the person wrote; they stay
+queued until its decision is on record (`tests/orchestrator_messages.rs`, `guard_*`: only what it was
+shown leaves the queue; state, snapshot, event, in that order; a stop drops the write and says the
+event; no abort check missing after its call or the approval), a checkpoint holds the rest as
+`queued` (`RunControl::restore` on a resume; the gateway keeps its own queue: `store::OwnQueue`), and
+a node that parks (`Error::RunParked`) is no visit: the reviser parks the run at the boundary before
+the editor is asked. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`, `guard_*`): off by default; the nodes at
+work READ the run's queue (`NodeSteer`), they never drain it - the boundary takes the messages before the
+editor is asked; each node once per message, in the shared words (`PROMPTS__SHARED_UPDATES_RULE`, from
 the Dart port's strings) at every stage of the node; the editor is told who read it and, by name
 only, the tools that change something called with success after reading; a message a node read is
 not `undelivered`; with a journal, what it was told is on record with its next model call

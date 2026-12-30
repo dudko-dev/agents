@@ -428,13 +428,9 @@ export interface IOrchestratedOptions {
   onVisit: (record: IGraphVisitRecord, step: IStepResult) => Promise<void>
   signal?: AbortSignal
   // The edits while the graph runs (`orchestrator.reviseOn`): the run's graph state (versions and
-  // revisions are added to it), the person's messages taken at a boundary, and a checkpoint after
-  // an applied edit. Without it the graph is static and a failed visit fails it.
-  edits?: {
-    snapshot: IOrchestratorSnapshot
-    takeMessages: () => GraphMessage[]
-    onRevision: () => Promise<void>
-  }
+  // revisions are added to it), the person's messages the editor weighs at a boundary, and what
+  // puts its decision on record. Without it the graph is static and a failed visit fails it.
+  edits?: Pick<IGraphReviserOptions, 'snapshot' | 'waitingMessages' | 'takeMessages' | 'onDecision'>
 }
 
 /** A message of the person as the graph editor reads it: who read it already, and what they did. */
@@ -833,10 +829,23 @@ export const singleTerminal = (run: IOrchestratedRun, definition: PipelineDefini
   return ran.length === 1
 }
 
+// After this many failed calls of the editor in a row it is not asked about messages any more.
+const MAX_EDITOR_FAILURES = 2
+
 export interface IGraphReviserOptions {
   snapshot: IOrchestratorSnapshot
-  takeMessages: () => GraphMessage[]
-  onRevision: () => Promise<void>
+  /** The person's messages still queued, left in the queue: the editor is asked about them first. */
+  waitingMessages: () => readonly GraphMessage[]
+  /**
+   * `steerNodes`: the nodes at work read the messages already, so they are taken (delivered,
+   * recorded) as the boundary comes, before the editor is asked - in place of `waitingMessages`.
+   */
+  takeMessages?: () => GraphMessage[]
+  /**
+   * The editor's decision is in the snapshot's state: `weighed` (what it was asked about) leaves the
+   * queue, the snapshot is written, then the messages are said to be delivered.
+   */
+  onDecision: (weighed: readonly GraphMessage[]) => Promise<void>
   request: string
   resources: IOrchestratorResources
   settings: IResolvedOrchestrator
@@ -851,6 +860,12 @@ export interface IGraphReviserOptions {
  * `reviseOn` and while edits are left; an edit is applied only if `applyGraphEdit` finds no issue,
  * and one that widens what the run does or follows untrusted input passes the run's approval gate
  * first (`orchestrator.edit`: 'autopilot' never asks, 'read-only' refuses, the others ask).
+ *
+ * Decide, then deliver: a message stays queued, and the boundary not passed, until the editor's
+ * decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
+ * `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
+ * nothing about the message, so the next boundary asks again - until it failed twice in a row:
+ * then the messages wait for the answer, and the editor is asked for its other reasons only.
  */
 export const createGraphReviser = (
   ctx: IAgentInternalContext,
@@ -863,6 +878,9 @@ export const createGraphReviser = (
   const recorded = new Map(snap.revisions.map((r) => [r.atWave, r]))
   let current: IGraphPlan = snap.graph
   let refused: string[] | undefined
+  // The editor's failures in a row, and whether the run said that no edits are left.
+  let failures = 0
+  let toldNoEdits = false
   const system = graphEditorSystemPrompt(renderOrchestratorCatalog(o.resources), o.settings)
   const versionNow = (): number => snap.versions?.at(-1)?.version ?? 1
   const announce = (
@@ -907,12 +925,23 @@ export const createGraphReviser = (
         ...(rec.reason ? { reason: rec.reason } : {}),
       }
     }
-    snap.wave = view.wave
+    const passed = (): void => {
+      snap.wave = view.wave
+    }
+    if (o.takeMessages) passed()
     const on = new Set(o.settings.reviseOn)
     const events: string[] = []
     let trigger: GraphEditTrigger | undefined
-    // The person's words are taken at every boundary (delivered, recorded), asked about or not.
-    const messages = o.takeMessages()
+    // Nobody to ask about them (`message` not in `reviseOn`, no edits left, an editor that keeps
+    // failing): they stay queued, for the answer.
+    const messages = o.takeMessages?.() ?? o.waitingMessages()
+    // The ones that leave the queue with the editor's decision; one sent while it thinks does not.
+    const asks = on.has('message') && (!!o.takeMessages || failures < MAX_EDITOR_FAILURES)
+    const weighed = !o.takeMessages && asks ? [...messages] : []
+    const decided = async (revision: boolean): Promise<void> => {
+      passed()
+      if (revision || weighed.length) await o.onDecision(weighed)
+    }
     if (on.has('failure') && view.failed.length) {
       trigger = 'failure'
       for (const f of view.failed)
@@ -933,7 +962,7 @@ export const createGraphReviser = (
         )
       }
     }
-    if (on.has('message') && messages.length) {
+    if (asks && messages.length) {
       trigger ??= 'message'
       for (const m of messages) events.push(personWrote(m))
     }
@@ -941,13 +970,20 @@ export const createGraphReviser = (
       trigger = 'wave'
       events.push(`wave ${view.wave - 1} finished`)
     }
-    if (!trigger) return undefined
+    if (!trigger) {
+      passed()
+      return undefined
+    }
     if ((snap.versions?.length ?? 0) >= o.settings.maxEdits) {
-      ctx.emit({
-        type: 'log',
-        level: 'warn',
-        message: `[orchestrator] no edits left (orchestrator.maxEdits = ${o.settings.maxEdits}): the graph goes on as it is`,
-      })
+      if (!toldNoEdits) {
+        toldNoEdits = true
+        ctx.emit({
+          type: 'log',
+          level: 'warn',
+          message: `[orchestrator] no edits left (orchestrator.maxEdits = ${o.settings.maxEdits}): the graph goes on as it is`,
+        })
+      }
+      passed()
       return undefined
     }
     const answers = Object.entries(
@@ -988,7 +1024,10 @@ export const createGraphReviser = (
       if (o.signal?.aborted) throw err
       const wasted = usageOfError(err)
       if (wasted) ctx.emit({ type: 'usage', phase: 'replan', usage: wasted })
-      // An editor that fails is "keep": the run goes on, and says so.
+      // An editor that fails is "keep": the run goes on, and says so. It weighed no message: they
+      // stay queued for the next boundary, or for the answer.
+      passed()
+      failures += 1
       ctx.emit({
         type: 'error',
         error: err instanceof Error ? err : new Error(String(err)),
@@ -996,7 +1035,13 @@ export const createGraphReviser = (
       })
       return undefined
     }
-    if (edit.mode === 'keep') return undefined
+    // The run ended while a model that does not hear the signal went on: nothing is decided.
+    o.signal?.throwIfAborted()
+    failures = 0
+    if (edit.mode === 'keep') {
+      await decided(false)
+      return undefined
+    }
     if (edit.mode === 'finish') {
       snap.revisions?.push({
         atWave: view.wave,
@@ -1005,7 +1050,7 @@ export const createGraphReviser = (
         reason: edit.reason,
       })
       announce({ ...edit, ops: [] }, trigger, 'applied')
-      await o.onRevision()
+      await decided(true)
       return { finish: true, reason: edit.reason }
     }
     const applied = applyGraphEdit(current, edit.ops ?? [], {
@@ -1023,6 +1068,7 @@ export const createGraphReviser = (
     if (issues.length) {
       refused = issues
       announce(edit, trigger, 'refused', { issues })
+      await decided(false)
       return undefined
     }
     const widens = graphEditWidens(current, applied.graph, applied.enqueue, o.resources, o.settings)
@@ -1049,8 +1095,10 @@ export const createGraphReviser = (
         if (o.signal?.aborted) throw err
         refused = [`the edit was not allowed: ${errorMessage(err)}`]
         announce(edit, trigger, 'refused', { issues: refused, diff })
+        await decided(false)
         return undefined
       }
+      o.signal?.throwIfAborted()
     }
     const definition = graphToPipeline(applied.graph, o.settings) as PipelineDefinition
     const version = versionNow() + 1
@@ -1074,7 +1122,7 @@ export const createGraphReviser = (
     refused = undefined
     o.untrustedSince.clear()
     announce(edit, trigger, 'applied', { graph: applied.graph, definition, diff })
-    await o.onRevision()
+    await decided(true)
     return {
       definition,
       ...(applied.enqueue.length ? { enqueue: applied.enqueue } : {}),

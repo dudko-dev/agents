@@ -260,6 +260,46 @@ impl RunControl {
         std::mem::take(&mut self.0.lock().unwrap().queue)
     }
 
+    /// Take those of `ids` that are still queued, oldest first.
+    pub(crate) fn drain_only(&self, ids: &[String]) -> Vec<QueuedMessage> {
+        let mut s = self.0.lock().unwrap();
+        let (taken, left) = std::mem::take(&mut s.queue)
+            .into_iter()
+            .partition(|m| ids.contains(&m.id));
+        s.queue = left;
+        taken
+    }
+
+    /// The messages still queued, left in the queue: what the graph editor is asked about (they
+    /// leave the queue once its decision is on record).
+    pub(crate) fn peek(&self) -> Vec<QueuedMessage> {
+        self.0.lock().unwrap().queue.clone()
+    }
+
+    /// Messages a resumed run's checkpoint had still queued, put back first in line. Not
+    /// announced again; one the host sent this control anew is not doubled.
+    pub(crate) fn restore(&self, texts: &[String]) {
+        let mut s = self.0.lock().unwrap();
+        let mut sent: Vec<String> = s.queue.iter().map(|m| m.text.clone()).collect();
+        let mut queue = vec![];
+        for text in texts {
+            if let Some(again) = sent.iter().position(|t| t == text) {
+                sent.remove(again);
+                continue;
+            }
+            s.seq += 1;
+            queue.push(QueuedMessage {
+                id: format!("msg-{}", s.seq),
+                text: text.clone(),
+                context: None,
+                told: vec![],
+                acted: vec![],
+            });
+        }
+        queue.append(&mut s.queue);
+        s.queue = queue;
+    }
+
     /// The messages still queued, left in the queue: what a node at work is told.
     fn peek_as(&self, node: &str, seen: &[String]) -> Vec<QueuedMessage> {
         let mut s = self.0.lock().unwrap();

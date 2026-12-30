@@ -877,8 +877,9 @@ pub(crate) struct GraphVisit {
 pub(crate) enum GraphNote {
     /// A visit finished, live (a replayed one is already in the run's record).
     Visit(Box<GraphVisit>),
-    /// An edit was applied, or the editor finished the graph.
-    Revision,
+    /// The editor decided (it is in the graph's state, the boundary passed): the ids of the
+    /// messages it weighed.
+    Decision(Vec<String>),
 }
 
 /// The channel a graph's notes go through, each with the answer the graph waits for.
@@ -936,6 +937,7 @@ async fn run_subagent_node(
     run: &NodeRun,
     node: &Value,
     request: &str,
+    visit: u32,
     cancel: &CancellationToken,
 ) -> Result<String> {
     let worker = s(node, "model");
@@ -953,16 +955,25 @@ async fn run_subagent_node(
     if let Some(profile) = profile {
         input["profile"] = json!(profile);
     }
+    let tool_call_id = format!("orchestrator-{}-{}", s(node, "id"), random_uuid());
+    if let Some(journal) = &run.journal {
+        journal.visit_tool_call(&tool_call_id, s(node, "id"), visit);
+    }
     let out = (tool.execute)(
         input,
         crate::tools::tool::ToolCallContext {
-            tool_call_id: format!("orchestrator-{}-{}", s(node, "id"), random_uuid()),
+            tool_call_id,
             cancel: cancel.clone(),
             run: None,
         },
     )
     .await?;
     Ok(match out {
+        Value::String(text)
+            if text == crate::agent::journal::PENDING_OUTPUT && run.journal.is_some() =>
+        {
+            return Err(Error::RunParked);
+        }
         Value::String(text) => text,
         other => other.to_string(),
     })
@@ -1094,7 +1105,12 @@ impl PipelineNodeRunner for GraphNodes {
             }
             Err(err) => {
                 // A visit that fails says so: the boundary asks the editor what now.
-                if ctx.cancel.is_cancelled() || self.outer.is_cancelled() {
+                // One that parks did not end: its answer is still to come, and the resume goes on
+                // with it.
+                if ctx.cancel.is_cancelled()
+                    || self.outer.is_cancelled()
+                    || matches!(err, Error::RunParked)
+                {
                     return Err(err);
                 }
                 let mut record = base;
@@ -1125,7 +1141,7 @@ impl GraphNodes {
         input: &PipelineNodeInput,
         ctx: &PipelineNodeContext,
     ) -> Result<NodeAnswer> {
-        let text = run_subagent_node(&self.run, node, request, &ctx.cancel).await?;
+        let text = run_subagent_node(&self.run, node, request, input.visit, &ctx.cancel).await?;
         let mut answer = NodeAnswer {
             text,
             tool_calls: vec![],
@@ -1260,6 +1276,10 @@ pub(crate) fn single_terminal(run: &OrchestratedRun, definition: &Value) -> bool
 struct EditorState {
     current: Value,
     refused: Option<Vec<String>>,
+    /// The editor's failures in a row.
+    failures: u32,
+    /// The run said that no edits are left.
+    told_no_edits: bool,
 }
 
 /// The reviser the engine asks at every wave's boundary (`createGraphReviser`). Up to the
@@ -1268,6 +1288,12 @@ struct EditorState {
 /// only on a trigger of `revise_on` and while edits are left; an edit is applied only if
 /// `apply_graph_edit` finds no issue, and one that widens what the run does or follows untrusted
 /// input passes the run's consent gate first (`orchestrator.edit`).
+///
+/// Decide, then deliver: a message stays queued, and the boundary not passed, until the editor's
+/// decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
+/// `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
+/// nothing about the message, so the next boundary asks again - until it failed twice in a row:
+/// then the messages wait for the answer, and the editor is asked for its other reasons only.
 pub(crate) struct GraphReviser {
     ctx: Arc<RunCtx>,
     request: String,
@@ -1281,10 +1307,24 @@ pub(crate) struct GraphReviser {
     replay_until: i64,
     notes: Option<GraphNotes>,
     pub untrusted_since: Arc<Mutex<Vec<String>>>,
-    /// The messages the host sent the run (`RunControl::send`), delivered at each wave's
-    /// boundary (`at: step`).
-    pub take_messages: Option<Arc<dyn Fn() -> Vec<QueuedMessage> + Send + Sync>>,
+    /// The messages the host sent the run (`RunControl::send`) and nobody decided about yet.
+    pub messages: GraphMessages,
 }
+
+/// Where the person's messages come from at a boundary.
+#[derive(Clone)]
+pub(crate) enum GraphMessages {
+    /// The run has no control.
+    None,
+    /// Looked at, and left in the queue: they leave it with the editor's decision.
+    Waiting(crate::agent::RunControl),
+    /// `steer_nodes`: the nodes at work read them already, so they are taken (delivered, recorded)
+    /// as the boundary comes, before the editor is asked.
+    Taken(Arc<dyn Fn() -> Vec<QueuedMessage> + Send + Sync>),
+}
+
+/// After this many failed calls of the editor in a row it is not asked about messages any more.
+const MAX_EDITOR_FAILURES: u32 = 2;
 
 impl GraphReviser {
     pub fn new(
@@ -1317,12 +1357,14 @@ impl GraphReviser {
             state: Mutex::new(EditorState {
                 current,
                 refused: None,
+                failures: 0,
+                told_no_edits: false,
             }),
             snap,
             replay_until,
             notes,
             untrusted_since: Arc::default(),
-            take_messages: None,
+            messages: GraphMessages::None,
         }
     }
 
@@ -1341,9 +1383,20 @@ impl GraphReviser {
             .map_or(0, Vec::len)
     }
 
-    async fn revised(&self) {
-        if let Some(notes) = &self.notes {
-            note(notes, GraphNote::Revision).await;
+    fn passed(&self, wave: u32) {
+        self.snap.lock().unwrap()["wave"] = json!(wave);
+    }
+
+    /// The decision is in the graph's state: the boundary is passed, what the editor weighed
+    /// leaves the queue, the checkpoint is written, then the messages are said to be delivered.
+    async fn decided(&self, wave: u32, revision: bool, weighed: &[String]) {
+        self.passed(wave);
+        if let Some(notes) = self
+            .notes
+            .as_ref()
+            .filter(|_| revision || !weighed.is_empty())
+        {
+            note(notes, GraphNote::Decision(weighed.to_vec())).await;
         }
     }
 
@@ -1486,15 +1539,41 @@ impl PipelineReviser for GraphReviser {
         if i64::from(view.wave) <= self.replay_until {
             return Ok(self.replay(view.wave));
         }
-        self.snap.lock().unwrap()["wave"] = json!(view.wave);
         let ctx = &*self.ctx;
+        // A node of the wave waits for an answer from outside: the run parks here, before anyone
+        // is asked about a wave that is not over. The nodes at work read the messages
+        // (`steer_nodes`): they are on the parked run's record.
+        if let Some(journal) = &ctx.shared.journal
+            && journal.round_pending()
+        {
+            if let GraphMessages::Taken(take) = &self.messages {
+                take();
+            }
+            journal.round_end()?;
+        }
         let settings = &self.settings;
         let on = &settings.revise_on;
         let mut events: Vec<String> = vec![];
         let mut trigger: Option<GraphEditTrigger> = None;
-        // The person's words are taken at every boundary (delivered, recorded), asked about or
+        // Nobody to ask about them (`message` not in `revise_on`, no edits left, an editor that
+        // keeps failing): they stay queued, for the answer.
+        let (wrote, waiting) = match &self.messages {
+            GraphMessages::None => (vec![], false),
+            GraphMessages::Waiting(control) => (control.peek(), true),
+            GraphMessages::Taken(take) => {
+                self.passed(view.wave);
+                (take(), false)
+            }
+        };
+        let asks = on.contains(&GraphEditTrigger::Message)
+            && (!waiting || self.state.lock().unwrap().failures < MAX_EDITOR_FAILURES);
+        // The ones that leave the queue with the editor's decision; one sent while it thinks does
         // not.
-        let wrote = self.take_messages.as_ref().map(|t| t()).unwrap_or_default();
+        let weighed: Vec<String> = wrote
+            .iter()
+            .filter(|_| waiting && asks)
+            .map(|m| m.id.clone())
+            .collect();
         if on.contains(&GraphEditTrigger::Failure) && !view.failed.is_empty() {
             trigger = Some(GraphEditTrigger::Failure);
             for f in &view.failed {
@@ -1538,7 +1617,7 @@ impl PipelineReviser for GraphReviser {
                 ));
             }
         }
-        if on.contains(&GraphEditTrigger::Message) && !wrote.is_empty() {
+        if asks && !wrote.is_empty() {
             trigger.get_or_insert(GraphEditTrigger::Message);
             for m in &wrote {
                 events.push(person_wrote(m));
@@ -1549,6 +1628,7 @@ impl PipelineReviser for GraphReviser {
             events.push(format!("wave {} finished", i64::from(view.wave) - 1));
         }
         let Some(trigger) = trigger else {
+            self.passed(view.wave);
             return Ok(None);
         };
         let (current, refused) = {
@@ -1557,10 +1637,13 @@ impl PipelineReviser for GraphReviser {
         };
         let edits = self.edits();
         if edits >= settings.max_edits as usize {
-            ctx.warn_event(&format!(
-                "[orchestrator] no edits left (orchestrator.maxEdits = {}): the graph goes on as it is",
-                settings.max_edits
-            ));
+            if !std::mem::replace(&mut self.state.lock().unwrap().told_no_edits, true) {
+                ctx.warn_event(&format!(
+                    "[orchestrator] no edits left (orchestrator.maxEdits = {}): the graph goes on as it is",
+                    settings.max_edits
+                ));
+            }
+            self.passed(view.wave);
             return Ok(None);
         }
         let mut answers: Vec<(String, String)> = vec![];
@@ -1609,7 +1692,10 @@ impl PipelineReviser for GraphReviser {
                     return Err(err);
                 }
                 self.add_usage(&usage_of_error(&err));
-                // An editor that fails is "keep": the run goes on, and says so.
+                // An editor that fails is "keep": the run goes on, and says so. It weighed no
+                // message: they stay queued for the next boundary, or for the answer.
+                self.passed(view.wave);
+                self.state.lock().unwrap().failures += 1;
                 let message = err.to_string();
                 ctx.warn(&format!(
                     "[orchestrator] the graph editor failed, the graph goes on as it is: {message}"
@@ -1622,6 +1708,11 @@ impl PipelineReviser for GraphReviser {
                 return Ok(None);
             }
         };
+        // The run ended as the answer came: nothing is decided.
+        if ctx.aborted() {
+            return Err(Error::aborted());
+        }
+        self.state.lock().unwrap().failures = 0;
         let mode = s(&edit, "mode");
         let reason = s(&edit, "reason").to_string();
         let ops: Vec<Value> = edit
@@ -1646,6 +1737,7 @@ impl PipelineReviser for GraphReviser {
             })
         };
         if mode == "keep" {
+            self.decided(view.wave, false, &weighed).await;
             return Ok(None);
         }
         if mode == "finish" {
@@ -1656,7 +1748,7 @@ impl PipelineReviser for GraphReviser {
                 json!({"atWave": view.wave, "version": version, "finish": true, "reason": reason}),
             );
             announce("finish", &[], "applied", Announced::default());
-            self.revised().await;
+            self.decided(view.wave, true, &weighed).await;
             return Ok(Some(PipelineRevision {
                 finish: true,
                 reason: Some(reason),
@@ -1692,6 +1784,7 @@ impl PipelineReviser for GraphReviser {
                     ..Default::default()
                 },
             );
+            self.decided(view.wave, false, &weighed).await;
             return Ok(None);
         }
         let widens = graph_edit_widens(
@@ -1741,7 +1834,11 @@ impl PipelineReviser for GraphReviser {
                         ..Default::default()
                     },
                 );
+                self.decided(view.wave, false, &weighed).await;
                 return Ok(None);
+            }
+            if ctx.aborted() {
+                return Err(Error::aborted());
             }
         }
         let definition =
@@ -1791,7 +1888,7 @@ impl PipelineReviser for GraphReviser {
                 ..Default::default()
             },
         );
-        self.revised().await;
+        self.decided(view.wave, true, &weighed).await;
         Ok(Some(PipelineRevision {
             definition: Some(definition),
             enqueue: applied.enqueue,

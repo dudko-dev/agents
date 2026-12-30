@@ -62,6 +62,12 @@ pub struct UserUpdate {
     pub text: String,
     #[serde(default)]
     pub reconciled: bool,
+    /// One that still waited for the graph editor at this checkpoint (the Orchestrator mode):
+    /// nothing was decided about it, and a resume puts it back in line, so it is not sent again.
+    /// Only a checkpoint of a run at work has them (last in the list): a run that ended hands
+    /// them back (`RunResult::undelivered`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub queued: bool,
 }
 
 /// One turn of the conversation a run was given.

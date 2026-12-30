@@ -5,6 +5,10 @@
 - **Change to events**: `step.tool-call` / `step.tool-result` carry `callId`, the id the tool was called with. A host that compares or stores these events whole sees one more field
 
 ### :bug: Fixes
+- **A message sent to a graph's run is no longer lost with the graph editor's call.** In the Orchestrator mode it was marked delivered, and the wave over, before the editor was asked: a stop during that call or its approval, or a call that failed, lost it. Now the message stays queued until the editor decided; the decision and the snapshot come first, then `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks again at the next wave (twice in a row at most), and a checkpoint holds a message nobody decided about (`userUpdates[].queued`), so that a run that died is resumed with it. With `message` out of `reviseOn`, or no edits left, its `at` is `final`, not `step`. `orchestrator.steerNodes: true` takes messages as before
+- A message that comes too late for a run without a synthesizer (`synthesize: false`, or `'auto'` when the steps' own words are the answer) is in `undelivered`. It was said to be delivered (`final`), and nobody read it
+- With `persistence.journal` a stopped Orchestrator-mode run keeps the visits and edits it had done. Its record was the one of the graph's start, so a resume ran them again. A resumed run also finds the graph editor's recorded answer after the first one, instead of asking again
+- "no edits left" is logged once per run, not at every wave
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the variation selectors and tags outside the BMP too
 
 # 1.12.0 / 2026-12-28
