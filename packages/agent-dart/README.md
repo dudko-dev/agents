@@ -350,7 +350,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). A message
   sent to the run is decided first, then delivered: `message.delivered` comes once the editor's
   decision about it is on record and the checkpoint is written, so a run stopped before that returns
-  it in `undelivered`, and an editor whose call failed is asked at the next pause. With
+  it in `undelivered`, and an editor whose call failed is asked at the next pause (after two failures
+  in a row a message alone asks it no more). A checkpoint of the running graph keeps the pending
+  messages, and a run resumed after a crash queues them again by itself. With
   `steerNodes: true` (off by default) a message sent to the run also reaches the nodes at work, each
   at its next tool-calling round, told to change only its own task: new work is the graph editor's
   to add, which is told what they did since (an instruction, not a guarantee: a small model may

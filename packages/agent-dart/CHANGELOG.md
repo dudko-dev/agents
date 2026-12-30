@@ -20,9 +20,15 @@
   resume did not ask again. It is now delivered once the editor's decision about it is on record and
   the checkpoint is written; until then it is pending, and comes back in `RunResult.undelivered` (a
   task's too) when the run is stopped. An editor whose call failed is asked at the end of the next
-  wave. With `'message'` out of `reviseOn`, or no edits left, the message is delivered with the
-  answer (`at: 'final'`, no longer `'step'`), or is in `undelivered` when no answer is written.
-  `steerNodes: true` is as it was.
+  wave; after two failures in a row a message alone does not make it asked again. A checkpoint of the
+  running graph keeps the pending messages (`queued` in `RunSnapshot.orchestrator`), and a resume
+  after a crash queues them again. With `'message'` out of `reviseOn`, or no edits left, the message
+  is delivered with the answer (`at: 'final'`, no longer `'step'`), or is in `undelivered` when no
+  answer is written. With `steerNodes: true` the order is as it was: the message is taken, and said to
+  be delivered, before the editor is asked.
+- **A stop no longer waits for the checkpoint of a graph's edit**: a store that hangs, or an
+  `onStepComplete` hook that stops the run and awaits its end, does not hold the run.
+- "No edits left" (`maxEdits`) is logged once a run, not at every wave.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
 - **Change to events, with or without a task board**: `StepToolCallEvent` / `StepToolResultEvent`

@@ -84,8 +84,11 @@ export interface QueuedMessage {
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
 export interface RunControlPort {
-  /** The run starts reading: from now on `send` announces itself. */
-  attach(emit: (event: AgentEvent) => void): void
+  /**
+   * The run starts reading: from now on `send` announces itself. `restored`: the messages the
+   * checkpoint of a resumed run still had queued, put before the ones sent since.
+   */
+  attach(emit: (event: AgentEvent) => void, restored?: readonly Omit<QueuedMessage, 'id'>[]): void
   /**
    * The run is over: whatever is still queued is returned, for the host to send as a
    * follow-up. It stays readable through `pending()` until the control serves another run.
@@ -163,13 +166,15 @@ export const createRunControl = (): RunControl => {
   }
 
   ports.set(control, {
-    attach(next) {
+    attach(next, restored) {
       // A control that already served a run starts clean: what that run never delivered went
       // back to the host, and must not be announced again for this one.
       if (ended) {
         queue = []
         children.clear()
       }
+      if (restored?.length)
+        queue = [...restored.map((m) => ({ ...m, id: `msg-${(seq += 1)}` })), ...queue]
       emit = next
       ended = false
       // Said before the run started reading: announce them now, in order.

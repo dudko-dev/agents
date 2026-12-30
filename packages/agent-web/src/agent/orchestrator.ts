@@ -892,6 +892,8 @@ export interface GraphReviserOptions {
   addUsage: (usage: IUsage) => void
 }
 
+const MAX_EDITOR_FAILURES = 2
+
 /**
  * The reviser the engine asks at every wave's boundary. Up to the boundary a resumed run had
  * passed it REPLAYS: the recorded revision of that wave, or nothing - the editor is never asked
@@ -903,7 +905,9 @@ export interface GraphReviserOptions {
  * Decide, then deliver: a message stays queued, and the boundary not passed, until the editor's
  * decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
  * `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
- * nothing about the message, so the next boundary asks again.
+ * nothing about the message, so the next boundary asks again - until it failed
+ * `MAX_EDITOR_FAILURES` times in a row: from then on a message alone does not ask it (it goes with
+ * a call made for another reason, which may succeed and start the count again).
  */
 export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): PipelineReviser => {
   const snap = o.snapshot
@@ -913,6 +917,8 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
   const recorded = new Map(snap.revisions.map((r) => [r.atWave, r]))
   let current: IGraphPlan = snap.graph
   let refused: string[] | undefined
+  let failures = 0
+  let saidNoEdits = false
   const system = graphEditorSystemPrompt(renderOrchestratorCatalog(o.resources), o.settings)
   const versionNow = (): number => snap.versions?.at(-1)?.version ?? 1
   const announce = (
@@ -965,7 +971,7 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
     // the answer.
     const messages = o.takeMessages?.() ?? o.waitingMessages()
     // The ones that leave the queue with the editor's decision; one sent while it thinks does not.
-    const weighed = !o.takeMessages && on.has('message') ? [...messages] : []
+    let weighed: QueuedMessage[] = []
     const decided = async (revision: boolean): Promise<void> => {
       passed()
       if (revision || weighed.length) await o.onDecision(weighed)
@@ -991,22 +997,26 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
         )
       }
     }
-    if (on.has('message') && messages.length) {
-      trigger ??= 'message'
-      for (const m of messages) events.push(personWrote(m))
-    }
+    const said = on.has('message') && messages.length > 0
+    if (said && (o.takeMessages || failures < MAX_EDITOR_FAILURES)) trigger ??= 'message'
     if (!trigger && on.has('wave')) {
       trigger = 'wave'
       events.push(`wave ${view.wave - 1} finished`)
+    }
+    if (said && trigger) {
+      for (const m of messages) events.push(personWrote(m))
+      if (!o.takeMessages) weighed = [...messages]
     }
     if (!trigger) {
       passed()
       return undefined
     }
     if ((snap.versions?.length ?? 0) >= o.settings.maxEdits) {
-      ctx.log.warn(
-        `[orchestrator] no edits left (orchestrator.maxEdits = ${o.settings.maxEdits}): the graph goes on as it is`,
-      )
+      if (!saidNoEdits)
+        ctx.log.warn(
+          `[orchestrator] no edits left (orchestrator.maxEdits = ${o.settings.maxEdits}): the graph goes on as it is`,
+        )
+      saidNoEdits = true
       passed()
       return undefined
     }
@@ -1048,6 +1058,7 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
       o.addUsage(usageOfError(err))
       // An editor that fails is "keep": the run goes on, and says so. It weighed no message: they
       // stay queued for the next boundary, or for the answer.
+      failures += 1
       passed()
       const message = err instanceof Error ? err.message : String(err)
       ctx.log.warn('[orchestrator] the graph editor failed, the graph goes on as it is:', message)
@@ -1056,6 +1067,7 @@ export const createGraphReviser = (ctx: AgentContext, o: GraphReviserOptions): P
     }
     // The run ended while a model that does not hear the signal went on: nothing is decided.
     ctx.signal?.throwIfAborted()
+    failures = 0
     if (edit.mode === 'keep') {
       await decided(false)
       return undefined

@@ -953,12 +953,13 @@ class Agent implements HelperAgent, TaskAgent {
       } catch (err) {
         // Unreachable by design (the core reports its own failures), but a run with a checkpoint
         // must still be closed out, not left looking as if it is executing.
-        port?.detach();
+        (track.port ?? port)?.detach();
         track.error ??= errorMessage(err);
         await track.complete?.call(null);
         rethrow;
       }
-      if (port != null) result.undelivered = port.detach();
+      final read = track.port ?? port;
+      if (read != null) result.undelivered = read.detach();
       await track.complete?.call(result);
       stopped = result.stopped;
       return result;
@@ -1051,7 +1052,7 @@ class Agent implements HelperAgent, TaskAgent {
   Future<RunResult> _runCore(
     String goal,
     RunOptions opts,
-    RunControl? port,
+    RunControl? hostControl,
     _RunTrack track,
     RunApproval? consent,
     RunCaller? caller,
@@ -1061,6 +1062,23 @@ class Agent implements HelperAgent, TaskAgent {
     // Validated BEFORE anything is emitted or spent: a bad id throws to the caller.
     final ownRunId = await resolveRunId(persistence, opts.runId, opts.resumeFromRunId);
     final resumed = await resolveResume(persistence, opts.resumeFromRunId);
+    // Messages the checkpoint of a graph still had queued (the last of its `userUpdates`): back in
+    // the queue - of a control of the run's own when the host gave none.
+    final saved = resumed?.userUpdates ?? const [];
+    final queued = resumed?.orchestrator?['queued'];
+    final queuedThen = queued is List ? queued.take(saved.length).toList() : const <Object?>[];
+    final waiting = [
+      for (final (i, m) in queuedThen.indexed)
+        (
+          text: saved[saved.length - queuedThen.length + i].text,
+          origin: m is Map && m['origin'] == 'another-tab' ? 'another-tab' : null,
+          context: m is Map && m['context'] is Map
+              ? (m['context'] as Map).cast<String, Object?>()
+              : null,
+        ),
+    ];
+    final port = hostControl ?? (waiting.isEmpty ? null : createRunControl());
+    track.port = port;
     // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
     final sessionId = resumed?.sessionId ?? opts.sessionId ?? cfg.sessionId;
     final runId = resumed?.runId ?? ownRunId ?? randomUuid();
@@ -1219,7 +1237,9 @@ class Agent implements HelperAgent, TaskAgent {
       );
     }
 
-    final userUpdates = <({String text, bool reconciled})>[...?resumed?.userUpdates];
+    final userUpdates = <({String text, bool reconciled})>[
+      ...saved.take(saved.length - waiting.length),
+    ];
     final reconciled = <int>{
       for (var i = 0; i < userUpdates.length; i += 1)
         if (userUpdates[i].reconciled) i,
@@ -1443,6 +1463,15 @@ class Agent implements HelperAgent, TaskAgent {
       };
     }
 
+    // One still queued, as a checkpoint keeps it beside its text (its context cleaned, as the run's).
+    Map<String, Object?> queuedRecord(QueuedMessage m) {
+      final context = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
+      return {
+        'origin': ?m.origin,
+        if (context != null) 'context': {for (final (k, v) in context.entries) k: v},
+      };
+    }
+
     List<QueuedMessage> deliver(String at) {
       if (port == null) return const [];
       final taken = port.drain();
@@ -1493,7 +1522,7 @@ class Agent implements HelperAgent, TaskAgent {
         ),
       );
     }
-    port?.attach(emit);
+    port?.attach(emit, waiting);
     var images = [...?opts.images, ...?opts.files];
     // Audio the user attached is transcribed once, here, and travels as text from now on (a
     // resumed run's saved goal already carries it); the other attachments go on as before.
@@ -1860,50 +1889,69 @@ class Agent implements HelperAgent, TaskAgent {
         String? finalText,
         String? error,
         int? completedAt,
-      }) => RunSnapshot(
-        runId: runId,
-        startedAt: startedAt,
-        status: status,
-        goal: text,
-        sessionId: sessionId,
-        plan: planned.plan,
-        skills: [...activeSkillNames],
-        // Copies: a store that keeps the object must not watch the loop change it.
-        remaining: [?inFlight, ...remaining],
-        trace: List.of(result.trace),
-        // A copy: a store that keeps the object must not watch the graph run change it.
-        orchestrator: orchestrator == null
-            ? null
-            : (jsonCopy(orchestrator) as Map).cast<String, Object?>(),
-        done: List.of(done),
-        findings: List.of(findings),
-        usage: usage,
-        iterations: inFlight != null ? iter - 1 : iter,
-        revisions: revisions,
-        toolCalls: counter.calls,
-        applied: result.applied,
-        discovered: List.of(discovered),
-        userUpdates: userUpdates.isEmpty
-            ? null
-            : [
-                for (var i = 0; i < userUpdates.length; i += 1)
-                  (text: userUpdates[i].text, reconciled: reconciled.contains(i)),
-              ],
-        escalations: escalationCount > 0 ? escalationCount : null,
-        subagentsSpawned: spawnRun != null && seed == null && spawnRun.root.spawned > 0
-            ? spawnRun.root.spawned
-            : null,
-        // The run's own count only: a helper's and a routed subagent's are their caller's.
-        questionsAsked:
-            askChannel != null && seed == null && askUserRoute == null && askChannel.asked.count > 0
-            ? askChannel.asked.count
-            : null,
-        attempt: attempt,
-        text: finalText,
-        error: error,
-        completedAt: completedAt,
-        pageContext: pageContext,
-      );
+      }) {
+        // What the person said that waits for the graph editor or the answer: a crash must not lose
+        // it. Not with `steerNodes`, where nodes may have acted on it already, and not once the run
+        // is over: it goes back to the host then (`undelivered`).
+        final queued =
+            orchestrator != null &&
+                status == 'executing' &&
+                !(config.orchestrator?.steerNodes ?? false)
+            ? port?.peek() ?? const <QueuedMessage>[]
+            : const <QueuedMessage>[];
+        return RunSnapshot(
+          runId: runId,
+          startedAt: startedAt,
+          status: status,
+          goal: text,
+          sessionId: sessionId,
+          plan: planned.plan,
+          skills: [...activeSkillNames],
+          // Copies: a store that keeps the object must not watch the loop change it.
+          remaining: [?inFlight, ...remaining],
+          trace: List.of(result.trace),
+          // A copy: a store that keeps the object must not watch the graph run change it.
+          orchestrator: orchestrator == null
+              ? null
+              : {
+                  ...(jsonCopy(orchestrator) as Map).cast<String, Object?>()..remove('queued'),
+                  if (queued.isNotEmpty) 'queued': [for (final m in queued) queuedRecord(m)],
+                },
+          done: List.of(done),
+          findings: List.of(findings),
+          usage: usage,
+          iterations: inFlight != null ? iter - 1 : iter,
+          revisions: revisions,
+          toolCalls: counter.calls,
+          applied: result.applied,
+          discovered: List.of(discovered),
+          userUpdates: userUpdates.isEmpty && queued.isEmpty
+              ? null
+              : [
+                  for (var i = 0; i < userUpdates.length; i += 1)
+                    (text: userUpdates[i].text, reconciled: reconciled.contains(i)),
+                  for (final m in queued) (text: m.text, reconciled: false),
+                ],
+          escalations: escalationCount > 0 ? escalationCount : null,
+          subagentsSpawned: spawnRun != null && seed == null && spawnRun.root.spawned > 0
+              ? spawnRun.root.spawned
+              : null,
+          // The run's own count only: a helper's and a routed subagent's are their caller's.
+          questionsAsked:
+              askChannel != null &&
+                  seed == null &&
+                  askUserRoute == null &&
+                  askChannel.asked.count > 0
+              ? askChannel.asked.count
+              : null,
+          attempt: attempt,
+          text: finalText,
+          error: error,
+          completedAt: completedAt,
+          pageContext: pageContext,
+        );
+      }
+
       Future<void> persist(SnapshotHook? hook, String name, RunSnapshot snapshot) async {
         if (hook == null) return;
         try {
@@ -1961,20 +2009,28 @@ class Agent implements HelperAgent, TaskAgent {
         };
         final untrustedSince = <String>{};
         final steerNodes = config.orchestrator?.steerNodes ?? false;
-        // The write of the editor's last decision: a stop during it waits for it, so that a message
-        // on record there is said to be delivered before the run ends.
-        Future<void>? deciding;
+        // A stop does not wait for the snapshot's write (the store may hang, or be what stopped the
+        // run): the decision is made, and the closing snapshot has it, so the messages are said to
+        // be delivered at once.
         Future<void> onDecision(List<QueuedMessage> weighed) async {
-          final said = [
+          final unsaid = [
             for (final m in port?.drain(weighed) ?? const <QueuedMessage>[])
               record(m, 'step', weighed: true),
           ];
+          void say() {
+            final now = List.of(unsaid);
+            unsaid.clear();
+            for (final one in now) {
+              one();
+            }
+          }
+
+          final release = opts.signal?.addListener(say);
           if (persistence != null) {
             await persist(persistence.onStepComplete, 'onStepComplete', buildSnapshot('executing'));
           }
-          for (final say in said) {
-            say();
-          }
+          release?.call();
+          say();
         }
 
         final revise = createGraphReviser(
@@ -1982,7 +2038,7 @@ class Agent implements HelperAgent, TaskAgent {
           snapshot: graph,
           waitingMessages: () => port?.peek() ?? const [],
           takeMessages: steerNodes ? () => deliver('step') : null,
-          onDecision: (weighed) => deciding = onDecision(weighed),
+          onDecision: onDecision,
           request: text,
           resources: graphResources,
           settings: orchestratorSettings,
@@ -2084,7 +2140,6 @@ class Agent implements HelperAgent, TaskAgent {
             untrustedSince: untrustedSince,
           );
         } catch (err) {
-          await deciding;
           if (isAborted()) return await stop();
           rethrow;
         }
@@ -2606,6 +2661,8 @@ class Agent implements HelperAgent, TaskAgent {
 
 /// What one run's closing needs (`RunTrack`): its error, and the closing write.
 class _RunTrack {
+  /// What the run reads its messages from: the host's control, or its own (a resume's).
+  RunControl? port;
   String? error;
   Future<void> Function(RunResult? result)? complete;
 

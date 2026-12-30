@@ -279,7 +279,9 @@ behind every decision.
   mount tools, `subagents` and `mode`), a subagent worker runs through its wrapped tool. A prompted-mode
   planner falls back to the plan. `tests/orchestrator.test.ts` here drives the loop. A person's message is decided, then
   delivered: it leaves the queue only with the editor's decision (`onDecision`: record, snapshot,
-  `message.delivered`), except with `steerNodes`, which takes it before the call. Docs: README,
+  `message.delivered`; a stop says it at once and never waits for the write), except with
+  `steerNodes`, which takes it before the call. A checkpoint of a running graph keeps the queued ones
+  (`orchestrator.queued`), a resume queues them again. Docs: README,
   `docs/capabilities.md`, `docs/security.md`, `docs/design.md`.
 - `src/sandbox/` — `config.sandbox` / the `run_js` tool: the model's code in QuickJS compiled to
   WebAssembly (optional peer `quickjs-emscripten`). `engine` (limits, the guest's runtime, the

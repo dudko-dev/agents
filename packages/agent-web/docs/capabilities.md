@@ -2475,10 +2475,18 @@ write); the message waits for the next boundary and is then shown to the model:
   decision (keep, edit, finish, or an edit that was refused) is on record and the checkpoint with it is
   written. Until then the message is still pending: a run stopped while the editor thinks, or while its
   edit waits for approval, returns it in `undelivered`, and a run resumed from the checkpoint asks the
-  editor again at that wave when you send it again. An editor whose call fails has decided nothing: it
-  is asked about the message at the end of the next wave. With `'message'` out of `reviseOn`, or no
+  editor again at that wave when you send it again. A stop does not wait for the checkpoint's write:
+  the decision stands, `message.delivered` comes at once and the closing checkpoint has it. An editor
+  whose call fails has decided nothing: it is asked about the message at the end of the next wave.
+  After two failures in a row a message alone does not make it asked any more (a call made for another
+  reason still carries the message, and one that succeeds starts the count again). With `'message'` out of `reviseOn`, or no
   edits left, the message waits for the answer (`at: 'final'`); when no answer is written
   (`synthesize: false`), it is in `undelivered`.
+- A checkpoint of a graph that is running keeps the messages still pending (the last of `userUpdates`,
+  `reconciled: false`, marked in `orchestrator.queued`). A run resumed after a crash puts them back in
+  its queue by itself, before what you send to it (`message.queued` is said again): do not send them
+  again. The closing checkpoint of a stopped run does not have them: they are in `undelivered`, and
+  sending them is up to you.
 - With `orchestrator.steerNodes: true` (**off** by default) a message also reaches the
   **nodes at work**, each at its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside `subagent.event`), so
   a correction does not wait for a wave to end. The run's own `message.delivered` then comes

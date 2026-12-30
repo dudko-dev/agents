@@ -1009,6 +1009,8 @@ Future<NodeAnswer> runSubagentNode(
 
 bool isTierWorker(Object? worker) => worker == null || _tierNames.contains(worker);
 
+const _maxEditorFailures = 2;
+
 /// The reviser the engine asks at every wave's boundary (`createGraphReviser`). Up to the
 /// boundary a resumed run had passed it REPLAYS: the recorded revision of that wave, or nothing -
 /// the editor is never asked again. Live, it asks the graph editor ("You are the Graph Editor")
@@ -1020,7 +1022,9 @@ bool isTierWorker(Object? worker) => worker == null || _tierNames.contains(worke
 /// Decide, then deliver: a message stays queued, and the boundary not passed, until the editor's
 /// decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
 /// `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
-/// nothing about the message, so the next boundary asks again.
+/// nothing about the message, so the next boundary asks again - until it failed
+/// [_maxEditorFailures] times in a row: from then on a message alone does not ask it (it goes with
+/// a call made for another reason, which may succeed and start the count again).
 ///
 /// [waitingMessages]: the person's messages still queued, left in the queue. [takeMessages]
 /// (`steerNodes`: the nodes at work read them already): they are taken - delivered, recorded - as
@@ -1049,6 +1053,8 @@ PipelineReviser createGraphReviser(
   final recorded = {for (final r in revisions) (r['atWave']! as num).toInt(): r};
   var current = (snap['graph']! as Map).cast<String, Object?>();
   List<String>? refused;
+  var failures = 0;
+  var saidNoEdits = false;
   final system = graphEditorSystemPrompt(
     renderOrchestratorCatalog(resources),
     maxTotalNodes: settings.maxTotalNodes,
@@ -1118,9 +1124,7 @@ PipelineReviser createGraphReviser(
     // the answer.
     final messages = takeMessages?.call() ?? waitingMessages();
     // The ones that leave the queue with the editor's decision; one sent while it thinks does not.
-    final weighed = takeMessages == null && on.contains('message')
-        ? List.of(messages)
-        : const <QueuedMessage>[];
+    var weighed = const <QueuedMessage>[];
     Future<void> decided({bool revision = false}) async {
       passed();
       if (revision || weighed.isNotEmpty) await onDecision(weighed);
@@ -1152,24 +1156,29 @@ PipelineReviser createGraphReviser(
         );
       }
     }
-    if (on.contains('message') && messages.isNotEmpty) {
-      trigger ??= 'message';
-      for (final m in messages) {
-        events.add(_personWrote(m));
-      }
-    }
+    final said = on.contains('message') && messages.isNotEmpty;
+    if (said && (takeMessages != null || failures < _maxEditorFailures)) trigger ??= 'message';
     if (trigger == null && on.contains('wave')) {
       trigger = 'wave';
       events.add('wave ${view.wave - 1} finished');
+    }
+    if (said && trigger != null) {
+      for (final m in messages) {
+        events.add(_personWrote(m));
+      }
+      if (takeMessages == null) weighed = List.of(messages);
     }
     if (trigger == null) {
       passed();
       return null;
     }
     if (versions.length >= settings.maxEdits) {
-      ctx.log.warn(
-        '[orchestrator] no edits left (orchestrator.maxEdits = ${settings.maxEdits}): the graph goes on as it is',
-      );
+      if (!saidNoEdits) {
+        ctx.log.warn(
+          '[orchestrator] no edits left (orchestrator.maxEdits = ${settings.maxEdits}): the graph goes on as it is',
+        );
+      }
+      saidNoEdits = true;
       passed();
       return null;
     }
@@ -1213,6 +1222,7 @@ PipelineReviser createGraphReviser(
       addUsage(usageOfError(err));
       // An editor that fails is "keep": the run goes on, and says so. It weighed no message: they
       // stay queued for the next boundary, or for the answer.
+      failures += 1;
       passed();
       final message = errorMessage(err);
       ctx.log.warn('[orchestrator] the graph editor failed, the graph goes on as it is:', message);
@@ -1221,6 +1231,7 @@ PipelineReviser createGraphReviser(
     }
     // The run ended while a model that does not hear the signal went on: nothing is decided.
     ctx.signal?.throwIfAborted();
+    failures = 0;
     final mode = edit['mode'];
     final reason = '${edit['reason'] ?? ''}';
     final ops = (edit['ops'] as List?) ?? const [];
