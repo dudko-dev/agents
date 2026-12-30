@@ -15,6 +15,7 @@
 // has a test per guard ("guard: ...").
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../abort.dart';
 import '../json.dart';
@@ -47,25 +48,45 @@ class TaskDispatcherTool {
 }
 
 class TaskCallCounts {
-  const TaskCallCounts({this.succeeded = 0, this.failed = 0, this.unanswered = 0});
+  const TaskCallCounts({
+    this.succeeded = 0,
+    this.failed = 0,
+    this.unanswered = 0,
+    this.recovered = 0,
+    this.refused = 0,
+  });
   final int succeeded;
 
-  /// Failed, or refused (by the person, a rule or a mode).
+  /// Failures that stand; a rule, a mode or a time limit that refused is one too.
   final int failed;
 
   /// No answer came (yet). Once the task is over: it may have taken effect all the same.
   final int unanswered;
 
-  TaskCallCounts _plus(bool? ok) => TaskCallCounts(
-    succeeded: succeeded + (ok == true ? 1 : 0),
-    failed: failed + (ok == false ? 1 : 0),
-    unanswered: unanswered + (ok == null ? 1 : 0),
-  );
+  /// Failed "on the way": a later call of the same tool succeeded, or the failed step was planned
+  /// again and that went well ([TaskAction.failure]). Whether that made up for it is not known.
+  final int recovered;
+
+  /// Refused by the person.
+  final int refused;
+
+  TaskCallCounts _plus(TaskAction a) {
+    final failure = a.ok == false ? (a.failure ?? 'failed') : null;
+    return TaskCallCounts(
+      succeeded: succeeded + (a.ok == true ? 1 : 0),
+      failed: failed + (failure == 'failed' ? 1 : 0),
+      unanswered: unanswered + (a.ok == null ? 1 : 0),
+      recovered: recovered + (failure == 'recovered' ? 1 : 0),
+      refused: refused + (failure == 'refused' ? 1 : 0),
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'succeeded': succeeded,
     'failed': failed,
     'unanswered': unanswered,
+    if (recovered > 0) 'recovered': recovered,
+    if (refused > 0) 'refused': refused,
   };
 }
 
@@ -87,6 +108,7 @@ class TaskCallDigest {
     required this.reads,
     required this.other,
     required this.tools,
+    this.notRun = 0,
     this.uncounted = 0,
   });
 
@@ -99,10 +121,14 @@ class TaskCallDigest {
   /// Calls the board does not name (one of the agent's own, a name made up): of unknown effect.
   final TaskCallCounts other;
 
-  /// The named tools, those with a failed or an unanswered call first; at most 8.
+  /// The named tools: first every one that may change something and has a failed or an unanswered
+  /// call, then the others up to 8 in all.
   final List<TaskToolCalls> tools;
 
-  /// Earlier answered calls the board no longer lists ([taskMaxActions]): how is not known.
+  /// Calls that never ran: wrong arguments, or no such tool. In no other count.
+  final int notRun;
+
+  /// Earlier calls that succeeded, of which the board no longer has the names.
   final int uncounted;
 
   Map<String, Object?> toJson() => compact({
@@ -110,6 +136,7 @@ class TaskCallDigest {
     'reads': reads.toJson(),
     'other': other.toJson(),
     'tools': [for (final t in tools) t.toJson()],
+    'notRun': notRun == 0 ? null : notRun,
     'uncounted': uncounted == 0 ? null : uncounted,
   });
 }
@@ -139,10 +166,11 @@ class TaskReport {
   final int approvals;
   final int questions;
 
-  /// Why the task did not simply go well; empty when it did. `failed-steps`: at any time, also when
-  /// a later plan went on; `failed-calls`: a call that may have changed something failed or was
-  /// refused; `unanswered-calls`: such a call never answered; `uncounted-calls`: more calls than
-  /// are listed; `undelivered`; `budget`.
+  /// What still stands against a task that is over; empty while it goes, and when nothing does.
+  /// `failed-steps`: steps that failed and were not planned again with success; `failed-calls`: a
+  /// call that may have changed something failed, and no later one of the same tool succeeded;
+  /// `failed-lookups`: every lookup failed; `unanswered-calls`: a call that may have changed
+  /// something never answered; `undelivered`; `budget`. What the person refused is not trouble.
   final List<String> trouble;
   final int undelivered;
   final bool budgetExceeded;
@@ -182,7 +210,7 @@ class TaskDispatcherEvent {
   /// The tool the approval is for, where it may be named.
   final String? tool;
 
-  /// `task_stop` ended it: its answer has said so already.
+  /// `task_stop` ended it: its answer says so.
   final bool asked;
 
   Map<String, Object?> toJson() => compact({
@@ -201,6 +229,10 @@ const _named = 3;
 /// The longest error text of a failed task the model is given.
 const _failureChars = 300;
 const _idChars = 128;
+const _nameChars = 60;
+
+/// The longest wait of the TypeScript core's timer: the same limit here.
+const _maxTimerMs = 0x7fffffff;
 
 const _tooMany = 'No more tasks can be taken now. One must finish, or be stopped, first.';
 const _noBudget = "The tasks' shared token budget is used up: nothing was started.";
@@ -214,7 +246,7 @@ const _steered =
 const _steeredQueued = 'Accepted: the task has not started yet and reads it when it does.';
 const _notGoing = 'The task is over or stopping: it did not get the message.';
 const _stopped = 'Stopped. What was already done is not undone.';
-const _stoppedLate = 'It had already ended when the stop came.';
+const _stoppedLate = 'It ended by itself before the stop took effect.';
 const _stopping =
     'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.';
 const _nothingGoing = 'No task was running or waiting.';
@@ -260,75 +292,104 @@ String _cleanLines(String text) =>
 bool _isOver(TaskState state) =>
     state == TaskState.done || state == TaskState.failed || state == TaskState.stopped;
 
-TaskCallDigest _digestOf(List<TaskAction> actions, int answered, Set<String> readOnly) {
+TaskCallDigest _digestOf(
+  List<TaskAction> actions,
+  ({int succeeded, int failed, int unanswered})? dropped,
+  Set<String> readOnly,
+) {
   var changing = const TaskCallCounts();
   var reads = const TaskCallCounts();
-  var other = const TaskCallCounts();
+  // Of the dropped ones the names are gone: what they may have changed is not known.
+  var other = TaskCallCounts(failed: dropped?.failed ?? 0, unanswered: dropped?.unanswered ?? 0);
   final byName = <String, TaskToolCalls>{};
-  var listed = 0;
+  var notRun = 0;
   for (final a in actions) {
-    if (a.ok != null) listed += 1;
+    if (a.failure == 'not-run') {
+      notRun += 1;
+      continue;
+    }
     final tool = a.tool;
     if (tool == null) {
-      other = other._plus(a.ok);
+      other = other._plus(a);
       continue;
     }
     final changes = !readOnly.contains(tool);
     if (changes) {
-      changing = changing._plus(a.ok);
+      changing = changing._plus(a);
     } else {
-      reads = reads._plus(a.ok);
+      reads = reads._plus(a);
     }
     byName[tool] = TaskToolCalls(
       name: tool,
       changing: changes,
-      counts: (byName[tool]?.counts ?? const TaskCallCounts())._plus(a.ok),
+      counts: (byName[tool]?.counts ?? const TaskCallCounts())._plus(a),
     );
   }
-  bool bad(TaskToolCalls t) => t.counts.failed + t.counts.unanswered > 0;
-  final all = byName.values;
+  int rank(TaskToolCalls t) =>
+      (t.counts.failed + t.counts.unanswered > 0
+          ? 0
+          : t.counts.recovered + t.counts.refused > 0
+          ? 2
+          : 4) +
+      (t.changing ? 0 : 1);
+  final sorted = [for (var r = 0; r < 6; r += 1) ...byName.values.where((t) => rank(t) == r)];
+  // A write that failed is never left out.
+  final most = math.max(_digestTools, sorted.where((t) => rank(t) == 0).length);
   return TaskCallDigest(
     changing: changing,
     reads: reads,
     other: other,
-    tools: [...all.where(bad), ...all.where((t) => !bad(t))].take(_digestTools).toList(),
-    uncounted: answered > listed ? answered - listed : 0,
+    tools: sorted.take(most).toList(),
+    notRun: notRun,
+    uncounted: dropped?.succeeded ?? 0,
   );
 }
 
 /// The calls in words, from a template: '' when there is nothing to say.
 String _wordsOf(TaskCallDigest calls, bool over) {
-  String names(int Function(TaskCallCounts c) kind, bool changing) {
+  String names(int Function(TaskCallCounts c) kind, {bool? changing, bool all = false}) {
     final used = [
       for (final t in calls.tools)
-        if (t.changing == changing && kind(t.counts) > 0) t.name,
+        if ((changing == null || t.changing == changing) && kind(t.counts) > 0) t.name,
     ];
+    final most = all ? used.length : _named;
     return used.isEmpty
         ? ''
-        : ' (${used.take(_named).join(', ')}${used.length > _named ? ' and more' : ''})';
+        : ' (${used.take(most).join(', ')}${used.length > most ? ' and more' : ''})';
   }
 
   String line(String head, TaskCallCounts counts, bool named) {
-    String part(int Function(TaskCallCounts c) kind, String words) =>
-        kind(counts) == 0 ? '' : '${kind(counts)} $words${named ? names(kind, true) : ''}';
+    // A write that failed or may have happened is always named.
+    String part(int Function(TaskCallCounts c) kind, String words, {bool all = true}) =>
+        kind(counts) == 0
+        ? ''
+        : '${kind(counts)} $words${named ? names(kind, changing: true, all: all) : ''}';
     final parts = [
-      part((c) => c.succeeded, 'succeeded'),
-      part((c) => c.failed, 'failed or refused'),
+      part((c) => c.failed, 'failed'),
       part(
         (c) => c.unanswered,
         over ? 'never answered and may have taken effect' : 'not answered yet',
       ),
+      part((c) => c.succeeded, 'succeeded', all: false),
     ].where((p) => p.isNotEmpty);
     return parts.isEmpty ? '' : '$head: ${parts.join(', ')}.';
   }
 
-  final failed = calls.reads.failed;
+  final TaskCallDigest(:changing, :reads, :other, :notRun, :uncounted) = calls;
+  String plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
+  final recovered = changing.recovered + reads.recovered + other.recovered;
+  final refused = changing.refused + reads.refused + other.refused;
   return [
-    line('Calls that may change something', calls.changing, true),
-    line('Other calls', calls.other, false),
-    if (failed > 0)
-      '$failed lookup${failed == 1 ? '' : 's'} failed${names((c) => c.failed, false)}.',
-    if (calls.uncounted > 0) 'Not counted here: ${calls.uncounted} earlier.',
+    line('Calls that may change something', changing, true),
+    line('Other calls', other, false),
+    if (reads.failed > 0)
+      '${plural(reads.failed, 'lookup')} failed${names((c) => c.failed, changing: false)}.',
+    if (recovered > 0)
+      '${plural(recovered, 'call')} failed on the way${names((c) => c.recovered)}.',
+    if (refused > 0) 'The person refused ${plural(refused, 'call')}${names((c) => c.refused)}.',
+    if (notRun > 0)
+      '${plural(notRun, 'call')} never ran: wrong arguments, or a tool that does not exist.',
+    if (uncounted > 0) 'Not counted here: $uncounted earlier that succeeded.',
   ].where((p) => p.isNotEmpty).join(' ');
 }
 
@@ -349,6 +410,9 @@ class _Refused implements Exception {
 /// something; a tool that is not in it, or is not marked read-only, may have. Of an MCP server's
 /// tools all must be.
 ///
+/// [agentName]: what the person calls the agent, said in the prompt, so that the model knows when it
+/// is addressed. One line, at most 60 characters are kept. None by default.
+///
 /// [runOptions]: the options of every task it starts, asked at each start. The model sets none of
 /// them.
 ///
@@ -356,10 +420,12 @@ class _Refused implements Exception {
 /// [maxInstructionsChars] (8000), [maxMessageChars] (2000): longer ones are refused, never cut.
 /// [maxResultChars]: the longest result text the model is given (2000), its line marks included.
 /// [maxTasks]: tasks described in one answer (10): those going first, then the newest finished.
-/// [stopWaitMs]: how long `task_stop` waits for a run to wind down before it answers (5000).
+/// [stopWaitMs]: how long `task_stop` waits for a run to wind down before it answers (5000;
+/// no more than 2^31 - 1).
 TaskDispatcher createTaskDispatcher({
   required TaskBoard board,
   required List<ToolCatalogEntry> Function() tools,
+  String? agentName,
   RunOptions Function()? runOptions,
   int maxTitleChars = 120,
   int maxInstructionsChars = 8000,
@@ -370,13 +436,14 @@ TaskDispatcher createTaskDispatcher({
 }) => TaskDispatcher._(
   board,
   tools,
+  cleanActionText((agentName ?? '').replaceAll('"', "'"), _nameChars),
   runOptions,
   _whole(maxTitleChars, 2, 'maxTitleChars'),
   _whole(maxInstructionsChars, 1, 'maxInstructionsChars'),
   _whole(maxMessageChars, 1, 'maxMessageChars'),
   _whole(maxResultChars, 10, 'maxResultChars'),
   _whole(maxTasks, 1, 'maxTasks'),
-  _whole(stopWaitMs, 0, 'stopWaitMs'),
+  math.min(_whole(stopWaitMs, 0, 'stopWaitMs'), _maxTimerMs),
 );
 
 /// The tools of a model that talks to the person and manages background tasks. Made with
@@ -385,6 +452,7 @@ class TaskDispatcher {
   TaskDispatcher._(
     this._board,
     this._catalog,
+    this._name,
     this._runOptions,
     this._maxTitle,
     this._maxInstructions,
@@ -395,6 +463,7 @@ class TaskDispatcher {
   );
   final TaskBoard _board;
   final List<ToolCatalogEntry> Function() _catalog;
+  final String _name;
   final RunOptions Function()? _runOptions;
   final int _maxTitle;
   final int _maxInstructions;
@@ -405,8 +474,11 @@ class TaskDispatcher {
 
   static const _idOf = 'The id of the task, as task_start or task_status gave it.';
 
-  /// For the model's system prompt, next to the host's own words ([taskDispatcherPrompt]).
-  String get prompt => taskDispatcherPrompt;
+  /// For the model's system prompt, next to the host's own words: [taskDispatcherPrompt], after a
+  /// line with the agent's name when it has one.
+  String get prompt => _name == '?'
+      ? taskDispatcherPrompt
+      : '${taskDispatcherName.replaceFirst('{name}', _name)}\n$taskDispatcherPrompt';
 
   late final List<TaskDispatcherTool> tools = List.unmodifiable([
     TaskDispatcherTool(
@@ -487,31 +559,34 @@ class TaskDispatcher {
 
   /// The names under which nothing but read-only tools go.
   Set<String> _readOnlyNames() {
-    final List<ToolCatalogEntry> catalog;
     try {
-      catalog = _catalog();
+      final catalog = _catalog();
+      final labels = taskToolLabels([for (final e in catalog) e.name]);
+      final names = labels.values.toSet();
+      for (final e in catalog) {
+        if (!e.readOnly) names.remove(labels[e.name]);
+      }
+      return names;
     } catch (_) {
+      // No catalogue: every call may have changed something.
       return const {};
     }
-    final labels = taskToolLabels([for (final e in catalog) e.name]);
-    final names = labels.values.toSet();
-    for (final e in catalog) {
-      if (!e.readOnly) names.remove(labels[e.name]);
-    }
-    return names;
   }
 
   TaskReport _reportOf(TaskInfo info) {
     final over = _isOver(info.state);
-    final calls = _digestOf(_board.actions(info.id), info.progress.toolCalls, _readOnlyNames());
-    final TaskCallDigest(:changing, :other) = calls;
+    final calls = _digestOf(_board.actions(info.id), info.progress.dropped, _readOnlyNames());
+    final TaskCallDigest(:changing, :reads, :other) = calls;
+    // Only of a task that is over: one that goes may still put right what failed.
     final trouble = [
-      if (info.progress.failedEver > 0) 'failed-steps',
-      if (changing.failed + other.failed > 0) 'failed-calls',
-      if (over && changing.unanswered + other.unanswered > 0) 'unanswered-calls',
-      if (calls.uncounted > 0) 'uncounted-calls',
-      if (info.undelivered > 0) 'undelivered',
-      if (info.budgetExceeded != null) 'budget',
+      if (over) ...[
+        if (info.progress.failed > 0) 'failed-steps',
+        if (changing.failed + other.failed > 0) 'failed-calls',
+        if (reads.failed > 0 && reads.succeeded == 0) 'failed-lookups',
+        if (changing.unanswered + other.unanswered > 0) 'unanswered-calls',
+        if (info.undelivered > 0) 'undelivered',
+        if (info.budgetExceeded != null) 'budget',
+      ],
     ];
     final summary = [
       // The board counts steps, and a step may end well around a call that did not.
@@ -595,9 +670,11 @@ class TaskDispatcher {
     final title = cleanActionText(args['title'], _maxTitle);
     if (title == '?') throw _Refused.invalid('"title" is empty.');
     final instructions = _textOf(args['instructions'], 'instructions', _maxInstructions);
-    final TaskInfo info;
+    // What the board says of a task that ended at once: this answer says it, not an event too.
+    final heard = _startHeard = <TaskInfo>[];
+    TaskInfo? started;
     try {
-      info = _board.start(
+      started = _board.start(
         instructions,
         title: title,
         options: _runOptions?.call() ?? const RunOptions(),
@@ -610,7 +687,18 @@ class TaskDispatcher {
       final now = _going();
       final running = now.where((t) => t.startedAt != null).length;
       return {..._refusal('busy', _tooMany), 'running': running, 'waiting': now.length - running};
+    } finally {
+      _startHeard = null;
+      for (final t in heard) {
+        // Null when the board refused.
+        if (t.id == started?.id) {
+          _told.add(t.id);
+        } else {
+          _hear(t);
+        }
+      }
     }
+    final info = started;
     if (_isOver(info.state)) {
       return info.budgetExceeded != null
           ? _refusal('budget', _noBudget)
@@ -653,8 +741,8 @@ class TaskDispatcher {
     };
   }
 
-  // The tasks `task_stop` is ending, for the events.
-  final _asked = <String>{};
+  // The tasks `task_stop` is ending, and in how many calls, for the events.
+  final _asked = <String, int>{};
 
   /// Stop these and say how each ended - or still goes, when it takes longer than [_stopWaitMs].
   Future<List<TaskReport>> _stopAndWait(List<String> ids, AbortSignal? signal) async {
@@ -665,7 +753,7 @@ class TaskDispatcher {
     });
     try {
       for (final id in ids) {
-        _asked.add(id);
+        _asked[id] = (_asked[id] ?? 0) + 1;
         _board.stop(id);
       }
       final waited = Completer<void>();
@@ -689,7 +777,14 @@ class TaskDispatcher {
     } finally {
       unsubscribe();
       // One that ends after this answer was not told of in it.
-      _asked.removeAll(ids);
+      for (final id in ids) {
+        final calls = (_asked[id] ?? 1) - 1;
+        if (calls > 0) {
+          _asked[id] = calls;
+        } else {
+          _asked.remove(id);
+        }
+      }
     }
   }
 
@@ -714,10 +809,19 @@ class TaskDispatcher {
     ];
     if (ids.isEmpty) return {..._listed(const []), 'message': _nothingGoing};
     final reports = await _stopAndWait(ids, signal);
-    return {
-      ..._listed(reports),
-      'message': reports.every((t) => _isOver(t.state)) ? _stopped : _stopping,
-    };
+    final stopped = reports.where((t) => t.state == TaskState.stopped).length;
+    final goes = reports.where((t) => !_isOver(t.state)).length;
+    final late = reports.length - stopped - goes;
+    final message = goes + late == 0
+        ? _stopped
+        : [
+            if (stopped > 0) '$stopped stopped.',
+            if (late > 0) '$late ended by ${late == 1 ? 'itself' : 'themselves'} first.',
+            if (goes > 0)
+              '$goes told to stop, but not ended yet: more may still turn out to be done, check with task_status.',
+            'What was already done is not undone.',
+          ].join(' ');
+    return {..._listed(reports), 'message': message};
   }
 
   _Json _result(_Json args) {
@@ -755,6 +859,9 @@ class TaskDispatcher {
   final _waiting = <String, List<String>>{};
   void Function()? _unsubscribe;
 
+  // Set while `task_start` asks the board: tasks that ended meanwhile wait here.
+  List<TaskInfo>? _startHeard;
+
   /// Hear when a task finishes, fails, is stopped or needs the person, once each, from now on.
   /// Returns what ends it.
   void Function() subscribe(void Function(TaskDispatcherEvent event) listener) {
@@ -790,6 +897,8 @@ class TaskDispatcher {
       asked: asked,
     );
     for (final listener in [..._listeners]) {
+      // One before it may have ended this one.
+      if (!_listeners.contains(listener)) continue;
       try {
         listener(event);
       } catch (_) {
@@ -802,9 +911,10 @@ class TaskDispatcher {
     final TaskInfo(:id, :state) = info;
     if (_told.contains(id)) return;
     if (_isOver(state)) {
+      if (_startHeard case final heard?) return heard.add(info);
       _told.add(id);
       _waiting.remove(id);
-      final byModel = _asked.remove(id) && state == TaskState.stopped;
+      final byModel = _asked.containsKey(id) && state == TaskState.stopped;
       return _tell(info, state == TaskState.done ? 'finished' : state.wire, asked: byModel);
     }
     final before = [...?_waiting[id]];
