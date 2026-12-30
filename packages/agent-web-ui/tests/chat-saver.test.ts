@@ -479,6 +479,26 @@ test('saveNow says whether every chat handed over is saved', async (t) => {
   assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'done hidden'])
 })
 
+test('saveNow waits for the last write of a chat let go of just before', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('shown', [])))
+  at.saver.update()
+  at.saver.update(running('hidden'))
+  await at.idle()
+  store.hold()
+  // Stopped: told as it ended, and let go of at once, as the controller does it.
+  at.saver.update(answered('hidden'))
+  at.saver.release('hidden')
+  let said: boolean | undefined
+  void at.saver.saveNow().then((saved) => (said = saved))
+  await breathe()
+  assert.equal(said, undefined, 'the write is still under way')
+  store.release()
+  await at.idle()
+  assert.equal(said, true)
+  assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'done hidden'])
+})
+
 test('saveNow writes what each answer under way has, without waiting for a draft', async (t) => {
   const store = new TestStore({ dbName: freshDb() })
   const long = { drafts: () => ({ intervalMs: 100_000 }) }

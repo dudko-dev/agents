@@ -141,6 +141,9 @@ export const DeviceModels = ({
   const [open, setOpen] = useState<Open>(() =>
     consentFor !== undefined ? { kind: 'consent', id: consentFor } : undefined,
   )
+  // Models whose deletion the host is still at (`onDelete` answered a promise): nothing is pressed
+  // twice, and nothing is downloaded meanwhile.
+  const [removing, setRemoving] = useState<readonly string[]>([])
   // What opened the dialog: the focus goes back there when it closes.
   const opener = useRef<HTMLElement | null>(null)
   const view = useMemo(
@@ -302,6 +305,7 @@ export const DeviceModels = ({
         data-phase={row.phase}
         data-fit={row.fit}
         data-selected={row.selected ? 'true' : undefined}
+        aria-busy={removing.includes(m.id) || undefined}
       >
         <div className="awr-dm__head">
           <span className="awr-dm__name">{m.name}</span>
@@ -400,7 +404,10 @@ export const DeviceModels = ({
                 data-testid="device-delete-confirm"
                 onClick={() => {
                   setOpen(undefined)
-                  void onDelete(m.id)
+                  const deleted = onDelete(m.id)
+                  if (!deleted) return
+                  setRemoving((ids) => [...ids, m.id])
+                  void deleted.finally(() => setRemoving((ids) => ids.filter((id) => id !== m.id)))
                 }}
               >
                 {L.delete}
@@ -426,6 +433,7 @@ export const DeviceModels = ({
                 className="awr-btn awr-btn--primary"
                 data-testid="device-download"
                 onClick={(e) => ask(row, e.currentTarget)}
+                disabled={removing.length > 0}
               >
                 {row.resume ? L.resume : L.download}
               </button>
@@ -435,6 +443,7 @@ export const DeviceModels = ({
                 type="button"
                 className="awr-btn awr-btn--danger"
                 data-testid="device-delete"
+                disabled={removing.length > 0}
                 onClick={() => setOpen({ kind: 'delete', id: m.id })}
               >
                 {L.delete}

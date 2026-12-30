@@ -10,6 +10,9 @@
 - `useChatHistory`'s `saveNow` saves the chats answered unseen as they are at that moment, not as they were last told
 - `<AgentChat onHiddenDrafts>` (and `<AgentComposer>`) says when a chat that is not shown holds typed text or files, which only the page keeps
 - The minimal `<Composer>` keeps the text when `onSubmit` returns `false`
+- A run of a command, a suggestion or a button that is refused puts its words into `<AgentComposer>`'s box with the reason; a send made while the agent is built again keeps the message (`RunRefusal` `not-ready`)
+- `<AgentComposer chatIds>` lets go of what was typed in a chat that was deleted; `convertFile` is told the chat its file goes into; `useChatHistory`'s `enabled` may be a function, asked at every write; `useAgent` takes `onApprovalModeChosen` and `runsHeld`
+- `<DeviceModels>` disables Delete and Download while a deletion the host answered with a promise is under way
 - `useAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run, outcome)` (a run is over, however it ended), for what a page keeps per run; the types `AgentRunInfo` and `AgentRunOutcome` are exported (on the next `@dudko.dev/agent-web-ui`)
 - **The card for a change to a site with access set up** (the core's `egress.siteHeaders`): what is done in plain words, the host, the whole address, the body and the header names, with "Allow once", "Always on the host" and "No"; a `DELETE` is drawn as a warning, and the call's row reads as its method and address (with the labels and styles of this `@dudko.dev/agent-web-ui`)
 - **The card for a site the assistant asks to read** (the core's `egress.ask`): the host and the whole address, with "Once", "Always" (that host) and "No"; `showSiteNote` hides the line saying "Always" adds the site to settings, and the row in the activity names the host

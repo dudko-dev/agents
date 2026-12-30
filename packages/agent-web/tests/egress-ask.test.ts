@@ -13,7 +13,9 @@ import {
   type Agent,
   type AgentEvent,
   type IEgressPolicy,
+  type RunOptions,
   type RunResult,
+  type SiteRunSource,
   type ToolApprovalContext,
   type ToolApprovalDecision,
   type ToolApprovalMode,
@@ -125,9 +127,9 @@ const setup = async (s: Setup) => {
   return { agent, net, asked, open, kept, model }
 }
 
-const run = async (agent: Agent) => {
+const run = async (agent: Agent, opts: RunOptions = {}) => {
   const events: AgentEvent[] = []
-  const result = await agent.run('read the pages', { onEvent: (e) => events.push(e) })
+  const result = await agent.run('read the pages', { ...opts, onEvent: (e) => events.push(e) })
   return { result, events }
 }
 
@@ -310,6 +312,17 @@ test('guard: "Always" is exactly that host, for the agent’s life, and the app 
     ['www.example.com'],
   )
   assert.deepEqual(x.kept, ['example.com'])
+})
+
+test('the app is told which run asked for the site it is to keep', async () => {
+  const told: (SiteRunSource | undefined)[] = []
+  const x = await setup({
+    rounds: [['https://example.com/a']],
+    answer: always,
+    egress: { onAllowHost: (_host, from) => void told.push(from) },
+  })
+  await run(x.agent, { sessionId: 'chat-x', runId: 'run-x' })
+  assert.deepEqual(told, [{ sessionId: 'chat-x', runId: 'run-x' }])
 })
 
 test('a store of the app’s that fails takes nothing back', async () => {

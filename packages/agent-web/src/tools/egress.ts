@@ -2,7 +2,12 @@ import { asSchema, jsonSchema } from 'ai'
 import { z } from 'zod'
 import { defineTool } from './define.js'
 import { markReadOnly, withCallConsent, type CallConsent } from './approval.js'
-import { withSiteConsent, type EgressSite, type SiteVerdict } from './site-consent.js'
+import {
+  withSiteConsent,
+  type EgressSite,
+  type SiteRunSource,
+  type SiteVerdict,
+} from './site-consent.js'
 import {
   SITE_BODY_MAX_BYTES,
   SITE_WRITE_METHODS,
@@ -132,9 +137,10 @@ export interface IEgressPolicy {
   ask?: boolean
   /**
    * With `ask`: the person answered "Always" for this host. It is allowed for the agent's life;
-   * keep it here to have it on the `allow` list next time.
+   * keep it here to have it on the `allow` list next time. `from`: the run that asked (with
+   * several runs at once, say a failure to keep it in that run's chat).
    */
-  onAllowHost?: (host: string) => void | Promise<void>
+  onAllowHost?: (host: string, from?: SiteRunSource) => void | Promise<void>
 }
 
 export interface IResolvedEgressPolicy {
@@ -1217,11 +1223,11 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): AgentTool =>
       const site = siteToAsk((input as { url?: unknown } | undefined)?.url, policy)
       return site && !allowed.has(site.host) ? site : undefined
     },
-    allow: (host) => {
+    allow: (host, from) => {
       allowed.add(host)
       // The app's to keep; a failure of its store takes nothing back.
       try {
-        void Promise.resolve(options.policy?.onAllowHost?.(host)).catch(() => {})
+        void Promise.resolve(options.policy?.onAllowHost?.(host, from)).catch(() => {})
       } catch {
         /* as above */
       }

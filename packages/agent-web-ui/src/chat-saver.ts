@@ -1381,6 +1381,9 @@ export class ChatSaver {
     })
     const followed = into === this.into ? others().map(([id]) => this.ask(id)) : followedNow
     for (const ask of followed) await within(this.saveStep(ask), WAIT_MS)
+    // A chat let go of just before (its run over, stopped for what needs the answers saved) may
+    // have its last write under way still.
+    await this.waited()
     const none = await this.retryAll()
     const { messages, sessionId } = this.host.screen()
     const unsaved = (id: string, held: ChatMessage[]): boolean => {
