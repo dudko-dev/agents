@@ -51,6 +51,10 @@ screen (see [Backup](#backup-and-moving-between-devices)).
   panel, to open, save or delete. On a computer, drop files on the chat or paste them.
 - **Exact answers.** It runs small JavaScript programs and SQL over your tables, on the device.
 - **Pictures, voice, web search** through a provider you connected that offers them.
+- **Reads web pages** from the sites on your list (Settings → Tools → Reading sites); for another
+  site it asks first.
+- **Changes settings by asking.** Ask in words and it proposes the change on a card; nothing changes
+  until you press **Allow once**. It never changes keys, approvals, limits or backups.
 - **Memory and search.** Notes and lessons kept between chats, and search in your files and past
   chats.
 - **Skills and MCP servers.** Your own instructions for kinds of tasks, and tools of servers you

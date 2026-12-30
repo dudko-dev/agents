@@ -20,6 +20,8 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Live demo](${SITE}/demo/): a planning AI agent in a browser tab that edits a sticky-notes board, calls your MCP servers and plays chess.
 - [AI Agent by dudko.dev](${SITE}/app-flutter/): the agent chat as a Flutter app compiled to WebAssembly, on your own provider key or an agent server, with your MCP servers; for Android [on Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent).
 - [Pipeline Studio](${SITE}/studio/): draw pipelines of AI agents on a canvas, save versions and run them in the browser or on your own executor.
+- [Chrome extension](${SITE}/docs/chrome/): Agent by dudko.dev in Chrome's side panel, on your own provider key, with tools for the browser's tabs and the pages you allow; [in the Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll).
+- [VS Code extension](${SITE}/docs/vscode/): an agent in VS Code that works on your project, on your own provider key; [on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent).
 
 ## Start here
 
@@ -27,6 +29,9 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Node agent](${SITE}/docs/node/): @dudko.dev/agent, for servers and CLIs, over MCP servers.
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
+- [Chat element](${SITE}/docs/element/): @dudko.dev/agent-web-element, the chat as a web component, for a page without React.
+- [Vue](${SITE}/docs/vue/), [Angular](${SITE}/docs/angular/) and [Svelte](${SITE}/docs/svelte/) bindings: @dudko.dev/agent-web-vue, @dudko.dev/agent-web-angular and @dudko.dev/agent-web-svelte.
+- [Headless UI](${SITE}/docs/ui/): @dudko.dev/agent-web-ui, the UI logic and stylesheets without a framework.
 - [Storage on IndexedDB](${SITE}/docs/store-indexeddb/): @dudko.dev/agent-store-indexeddb, the agent's chats and files in the browser.
 - [Agent protocol](${SITE}/docs/protocol/): @dudko.dev/agent-protocol, the HTTP + SSE API and storage contract, with conformance runners.
 - [Dart agent](${SITE}/docs/dart/) and [Flutter chat](${SITE}/docs/flutter/): dudko_agent and dudko_agent_flutter on pub.dev.

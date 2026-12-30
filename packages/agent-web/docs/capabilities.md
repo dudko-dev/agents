@@ -2986,7 +2986,8 @@ const refs = await new IndexedDBVault().listSecretIds() // nothing decrypted
 ```
 
 It exports `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`,
-`encryptJSON`, `decryptJSON` and their types - the same objects as the main entry's (in an ES module
+`encryptJSON`, `decryptJSON`, `findSecret` (what kind of credential a text looks like it holds, or
+`undefined`) and their types - the same objects as the main entry's (in an ES module
 build both load one chunk: one connection per database, one key), so the agent built later reads the
 key stored here. In CommonJS each entry is a copy of its own, on the same database. Importing the
 same names from the main entry now costs as little in a bundler that tree-shakes (they live in that
