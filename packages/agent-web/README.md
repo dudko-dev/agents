@@ -1302,8 +1302,8 @@ await watch.stop()
   connection that does not close (`onBlocked`, next to `version`, says so).
 - **The vault without the agent**: `@dudko.dev/agent-web/secrets` (`IndexedDBVault`,
   `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON`,
-  `decryptJSON`) loads `idb` and the vault only - for a page that stores or lists keys before (or
-  without) the agent. The same objects as the main entry's.
+  `decryptJSON`, `findSecret`) loads `idb` and the vault only - for a page that stores or lists keys
+  before (or without) the agent. The same objects as the main entry's.
 
 Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 [what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·
