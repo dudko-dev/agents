@@ -163,6 +163,34 @@ avoided goes in the README.
   the web by a conditional import; null elsewhere), `read_aloud.dart` (`ReadAloudController` =
   `useReadAloud`); the Listen buttons (`ReadAloudControl`, `AgentChat.readAloud`) in
   `widgets/messages.dart`. Tests: `test/read_aloud_test.dart` (the TS cases, fake engine and player).
+  `session/` (an entry of its own, `lib/voice_session.dart`: the chat imports none of it) - the
+  hands-free conversation, agent-web-ui's `./voice-session` ported file for file: `session.dart`
+  (`VoiceSession`, a `ValueListenable`), `transport.dart` (the seam), `endpointer.dart`,
+  `sentences.dart`, `approvals.dart` (which spoken "yes" counts), `gemini_live_transport.dart` with
+  `_connection`, `_reader`, `_audio` (the microphone and loudspeaker, a SEAM) and `_socket*`
+  (`dart:io` / the page's WebSocket). A change to those TypeScript files is made here too:
+  `tool/gen_voice_fixtures.mjs` writes `test/generated/voice_cases.json` (the pure functions) and
+  `voice_traces.json` (whole sessions, driven by seeded random steps through the TypeScript and
+  its tests' own server, sound and clock), and `test/voice_fixtures_test.dart` runs the port on both
+  and the generator's `--check`. After a change of the logic run it with more traces and another
+  seed too (edit the numbers, do not commit them). `tests/voice-{session,endpointer,sentences,
+  approvals,gemini-live}.test.ts` are ported case by case (`test/voice_*_test.dart`). Different on
+  purpose: enums where the web has strings, `wordsOf` writes the Greek final sigma as the other
+  one, the Unicode normalization is `unorm_dart`'s. NOT ported: the browser's sound of
+  `gemini-live-audio.ts` and the browser's detector of `detector.ts` (its worklet).
+  The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
+  `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
+  `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
+  `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
+  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (the core's
+  `Agent.decide` on the device, null on a server). Their
+  TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
+  `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
+  `controller_voice`, `controller_voice_lanes` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
+  scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: a run of
+  another tab, a core with no mode per run. A follow-up of a run that asked about its writes asks
+  too, shown or not (the web's shown one only while a view still holds the chat). Not tried with a real
+  microphone, on a device or against Google's servers.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
   speech plugin, no permission: an engine is the host's (the Flutter app's `lib/engines/`). Tests:
@@ -449,7 +477,27 @@ no recognizer built and nothing asked before the microphone button is tapped, le
 turning the button off aborting the recognizer; a recording's microphone let go on stop, cancel,
 the limit, a failed start or stop and dispose, a cancel while the permission is asked keeping
 nothing, an aborted dictation delivering nothing - `test/record_test.dart`, `test/local_model_test.dart`,
-`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`) and the session lock's
+`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`), the voice session (nothing
+opened before `start()`, `microphone` true at every moment, no spoken "yes" but the owner's, begun
+after the whole question and its echo, whole, in time and the last thing said; a question read
+otherwise than written never heard; what the model does of an overheard "yes" refused; the
+credential in no event, error or log - the `guard:` tests of `test/voice_approvals_test.dart`,
+`test/voice_session_test.dart`, `test/voice_gemini_live_test.dart`,
+`test/voice_live_socket_test.dart`), the voice conversation (nothing
+held or opened before `start()`; what runs by itself, is announced or is asked -
+`voiceAutopilotStep`, a server agent's requests always asked; a held run asking to its end and in
+its follow-up; no announced call after anybody spoke, may have spoken unheard, the card
+answered, autopilot went off or the conversation is closing; autopilot switched on by the button
+only; only the owner drives, stops or approves; the chain starting nothing without a clear "addressed"
+in time, words acting in the order said, a "stop" or the end dropping what is judged, overheard words
+sent once and by the person only, the name cleaned; a server's skill on the card only; the live model's
+functions carry the person's words, never the model's, and say only what happened; a recording
+never read with older sound, a clipped one never a yes; every end releasing the microphone, the
+timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
+`test/controller_voice_lanes_test.dart`,
+`test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
+`test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
+`test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
 `test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see

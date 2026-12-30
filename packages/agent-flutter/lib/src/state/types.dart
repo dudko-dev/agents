@@ -118,6 +118,10 @@ class ApprovalView extends JsonView {
   /// An explicit `ask` rule asked: no "Always allow" (the core asks it every time).
   String? get rule => s('rule');
 
+  /// Set when the core asks because code would run while the run acts on an MCP server's skill
+  /// (the core's `ToolApprovalRequest.mcpSkills`): a person decides, whatever the mode says.
+  List<String> get mcpSkills => [for (final x in list(json, 'mcpSkills')) '$x'];
+
   /// The tool's own words about the call: shown as plain text in place of the input.
   String? get summary => s('summary');
 
@@ -394,6 +398,10 @@ class ChatMessageView extends JsonView {
 
   /// An answer saved while it was written and read again with its run gone.
   bool get interrupted => b('interrupted');
+
+  /// An answer of a voice conversation, cut by the person speaking over it: [content] is what was
+  /// said aloud, this is the whole answer as it was written (the agent's memory has it too).
+  String? get written => s('written');
 
   /// Said to its run and never reached the model - yet, while the run goes (the composer shows it),
   /// or ever: a chat read again offers it as not delivered. Never drawn with the turn.

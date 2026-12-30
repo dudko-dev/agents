@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Voice session** (`package:dudko_agent_flutter/voice_session.dart`): the logic of a hands-free
+  conversation, as in the web package. `VoiceSession` (a `ValueListenable`) listens only from
+  `start()` to its end, closes itself after a silence and at its longest, and asks for approvals by
+  voice; `GeminiLiveTransport` holds the conversation with Google's Live API. The microphone and the
+  loudspeaker are the host's (`GeminiLiveAudio`). `Endpointer` and `SentenceSegmenter` work on
+  their own. New dependency: `unorm_dart` (MIT).
+- **A voice conversation that drives a chat** (`VoiceChat`, same entry): what is said runs the
+  chat's agent, its answer is read aloud, both are messages of the chat. By Google's Live API or by
+  a chain of speech-to-text, the agent and text-to-speech (`ChainedTransport`, `SpeechQueue`), with
+  the host's microphone and player. It acts only when it is spoken to (`listenFor`,
+  `assistantName`, `sendOverheard`). On autopilot a write that cannot be undone is announced first
+  and asked about when somebody speaks; off, every request is asked. With it `EnergyVoiceDetector`,
+  `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
+  (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
+  `RunOptions.toolApprovalMode` and `agent.decide`.
+- `LocalAgentController.run` shows the run as under way at once, also while the page context is
+  still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
+  works once the server has given the chat a session.
 - **The card for a site the assistant asks to read** (the core's `EgressPolicy(ask: true)`):
   `ToolApprovalPrompt` draws `SiteConsentCard` - the host and the whole address, with Once, Always
   (that host) and No; `showSiteNote` (on `AgentChat` and `ToolApprovalPrompt`) hides the line
