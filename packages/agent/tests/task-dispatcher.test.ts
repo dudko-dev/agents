@@ -853,6 +853,49 @@ test('digest: what the person refused is theirs, what a rule refused is a failur
   assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-calls'])
 })
 
+test("digest: a site the person kept out is theirs, by the gate's own event", async () => {
+  const catalog = [
+    { name: 'web_fetch', readOnly: true },
+    { name: 'wiki', readOnly: true },
+  ]
+  const { board, call, start, runs } = setUp({ tools: () => catalog }, {}, false, catalog)
+  const input = { url: 'https://a.example/1' }
+  const site = { host: 'a.example', url: input.url }
+  const again = 'egress denied: the person already declined a.example in this run.'
+  const read = async (
+    automatic: boolean,
+    name: string,
+    output: string,
+    asked: object = { site },
+  ) => {
+    const id = await start()
+    const run = runs.at(-1) as Playing
+    run.emit({ ...ask('s', 'web_fetch'), input, ...asked } as never)
+    run.emit({
+      type: 'tool.approval-resolved',
+      id: 's',
+      name: 'web_fetch',
+      approved: false,
+      automatic,
+    })
+    use(run, name, false, { input, output })
+    run.end()
+    await board.wait(id)
+    return (await call('task_status', { id })).task
+  }
+  const theirs = await read(false, 'web_fetch', again)
+  assert.equal(theirs?.trouble, undefined)
+  assert.equal(theirs?.summary, '| Finished. The person refused 1 call (web_fetch).')
+  // Nobody said no; another tool's words; another failure; another question than a site's.
+  for (const task of [
+    await read(true, 'web_fetch', again),
+    await read(false, 'wiki', again),
+    await read(false, 'web_fetch', `The page said: ${again}`),
+    await read(false, 'web_fetch', again, {}),
+  ])
+    assert.deepEqual(task?.trouble, ['failed-lookups'])
+})
+
 test('digest: a refusal is of its own call, not of a later one', async () => {
   const { board, call, start, runs } = setUp()
   const denied = 'Tool call denied by the user. Do not retry it'

@@ -4,6 +4,7 @@ import https from 'node:https'
 import { isIP } from 'node:net'
 import { Readable, Transform } from 'node:stream'
 import zlib from 'node:zlib'
+import type { EgressSite } from './site-consent.ts'
 
 // A fetch that is safe to hand to a model.
 //
@@ -47,6 +48,8 @@ export type EgressErrorCode =
 // Thrown for every refusal, with a message the model can read and act on.
 export class EgressError extends Error {
   readonly code: EgressErrorCode
+  // A person said no to the site (IEgressPolicy.ask), now or earlier in the run.
+  declined?: true
   constructor(code: EgressErrorCode, message: string) {
     super(message)
     this.name = 'EgressError'
@@ -57,6 +60,13 @@ export class EgressError extends Error {
     return this.message
   }
 }
+
+// Internal: `web_fetch` failed with this because a person said no to the site. The prompted tool
+// mode has the error's text only.
+export const isDeclinedSite = (output: unknown): boolean =>
+  typeof output === 'string'
+    ? /^egress denied: the person (already )?declined /.test(output)
+    : output instanceof EgressError && output.declined === true
 
 export interface IResolvedAddress {
   address: string
@@ -92,6 +102,13 @@ export interface IEgressPolicy {
   // Resolver; default the system's (dns.lookup, all addresses). The seam for tests and for a
   // resolver of your own (DoH, split-horizon).
   lookup?: (hostname: string) => Promise<IResolvedAddress[]>
+  // Put a site that is not on `allow` to the person instead of refusing it (default false; with no
+  // `allow` list there is nothing to ask about). The question goes to `toolApproval.onRequest`,
+  // with `site` in the request; `web_fetch` alone asks.
+  ask?: boolean
+  // With `ask`: the person answered "Always" for this host. It is allowed for the agent's life;
+  // keep it here to have it on the `allow` list next time.
+  onAllowHost?: (host: string) => void | Promise<void>
 }
 
 export interface IResolvedEgressPolicy {
@@ -106,6 +123,7 @@ export interface IResolvedEgressPolicy {
   timeoutMs: number
   ca?: string | string[]
   lookup: (hostname: string) => Promise<IResolvedAddress[]>
+  ask?: boolean
 }
 
 export const DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
@@ -122,8 +140,9 @@ export const resolveEgressPolicy = (policy: IEgressPolicy = {}): IResolvedEgress
     : protocols.includes('http')
       ? [443, 80]
       : [443]
+  const allow = (policy.allow ?? []).map(normalizePattern).filter(Boolean)
   return {
-    allow: (policy.allow ?? []).map(normalizePattern).filter(Boolean),
+    allow,
     deny: (policy.deny ?? []).map(normalizePattern).filter(Boolean),
     allowPrivateNetwork: policy.allowPrivateNetwork === true,
     protocols,
@@ -136,6 +155,7 @@ export const resolveEgressPolicy = (policy: IEgressPolicy = {}): IResolvedEgress
     timeoutMs: Math.max(1, policy.timeoutMs ?? 15_000),
     ...(policy.ca ? { ca: policy.ca } : {}),
     lookup: policy.lookup ?? systemLookup,
+    ...(policy.ask === true && allow.length > 0 ? { ask: true } : {}),
   }
 }
 
@@ -426,6 +446,54 @@ export const checkEgressUrl = (url: URL, policy: IResolvedEgressPolicy, method =
   }
 }
 
+// A name of plain letters, digits, hyphens, underscores and dots, with at least one dot: what a
+// person can read and judge.
+const PLAIN_NAME = /^(?=.{1,253}$)[a-z0-9_-]+(\.[a-z0-9_-]+)+$/
+// Names of hosts inside a network, whatever they resolve to.
+const INTERNAL_NAME = /\.(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/
+
+// The question `egress.ask` puts for `input`, or `undefined` when there is none: a host that is
+// allowed already, or an address that is refused whatever a person says - not https, credentials
+// in it, a port or method the policy does not permit, a denied host, a private, loopback,
+// link-local or metadata address or an internal name (also where private networks are allowed).
+// Nothing is looked up before the yes: a name that turns out to resolve to a non-public address
+// is refused at the connection.
+export const siteToAsk = (
+  input: unknown,
+  policy: IResolvedEgressPolicy,
+): EgressSite | undefined => {
+  if (!policy.ask || typeof input !== 'string') {
+    return undefined
+  }
+  let url: URL
+  try {
+    url = new URL(input)
+  } catch {
+    return undefined
+  }
+  const host = normalizeHost(url.hostname)
+  if (url.protocol !== 'https:' || policy.allow.some((p) => hostMatches(host, p))) {
+    return undefined
+  }
+  try {
+    checkEgressUrl(url, { ...policy, allow: [], allowPrivateNetwork: false }, 'GET')
+  } catch {
+    return undefined
+  }
+  if (!parseIp(host) && (!PLAIN_NAME.test(host) || INTERNAL_NAME.test(host))) {
+    return undefined
+  }
+  url.hash = ''
+  return { host, url: url.href }
+}
+
+// With `ask`: a redirect that stopped at a host off the allow list - where it led, and how many
+// hops it took to get there. For the one who can put it to a person (web_fetch); the error itself
+// reads the same.
+const offList = new WeakMap<object, { url: string; hops: number }>()
+export const offListHopOf = (err: unknown): { url: string; hops: number } | undefined =>
+  err instanceof EgressError ? offList.get(err) : undefined
+
 // A redirect may move between hosts (each hop is checked again) but never from https to http.
 export const checkRedirect = (from: URL, to: URL): void => {
   if (from.protocol === 'https:' && to.protocol === 'http:') {
@@ -647,7 +715,14 @@ export const createSafeFetch = (policy: IEgressPolicy = {}): SafeFetch => {
     const mode = init.redirect ?? 'follow'
 
     for (let hop = 0; ; hop += 1) {
-      checkEgressUrl(url, p, method)
+      try {
+        checkEgressUrl(url, p, method)
+      } catch (err) {
+        if (p.ask && hop > 0 && (err as EgressError).code === 'not-allowed-host') {
+          offList.set(err as EgressError, { url: url.href, hops: hop })
+        }
+        throw err
+      }
       let res: IncomingMessage
       try {
         res = await sendOnce(url, method, headers, body, signal, p)

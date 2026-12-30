@@ -2,6 +2,7 @@ import { cleanActionText } from './action-record.ts'
 import { ASK_USER_TOOL } from './ask-user-shared.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { GENERATE_IMAGE_TOOL, GENERATE_SPEECH_TOOL, TRANSCRIBE_AUDIO_TOOL } from './media-shared.ts'
+import { isDeclinedSite } from './safe-fetch.ts'
 import { RUN_JS_TOOL } from './sandbox-engine.ts'
 import { LOAD_SKILL_TOOL, READ_SKILL_FILE_TOOL } from './skills.ts'
 import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
@@ -322,6 +323,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   const dropped = { succeeded: 0, failed: 0, unanswered: 0 }
   const droppedOpen: { key: string; name: string }[] = []
   let unansweredQuestions = 0
+  // The person kept `web_fetch` from a site (`egress.ask`).
+  let siteRefused = false
   let toolCalls = 0
   let lastTool: string | undefined
 
@@ -432,6 +435,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       (succeeded
         ? (output as { changed?: unknown } | null | undefined)?.changed === false
         : isDeniedOutput(output))
+    // A "No" to a site holds for the run: a later call for it is refused without another question.
+    const declined = siteRefused && !succeeded && name === WEB_FETCH_TOOL && isDeclinedSite(output)
     const noAnswer = succeeded === true && name === ASK_USER_TOOL && !call.replied
     if (noAnswer) unansweredQuestions += 1
     const ok = succeeded === true && !refused && !noAnswer
@@ -439,7 +444,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       ? undefined
       : noAnswer
         ? 'no-answer'
-        : refused && call.refusal?.byPerson
+        : declined || (refused && call.refusal?.byPerson)
           ? 'refused'
           : neverRan(name, output)
             ? 'not-run'
@@ -495,7 +500,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         if (!event.approved) {
           const asks = asked.get(`${path}/approval:${event.id}`)?.request
           const request = asks?.type === 'tool.approval-requested' ? asks : undefined
-          const { skill } = request ?? {}
+          const { skill, site } = request ?? {}
+          if (site && !event.automatic) siteRefused = true
           const print = request && !skill ? printOf(request.input) : undefined
           const { name, automatic } = event
           refuse({ path, name, ...(print ? { print } : {}), byPerson: !automatic })

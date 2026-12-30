@@ -13,6 +13,15 @@ import {
   type McpSkillConsentView,
   type McpSkillGrants,
 } from './mcp-skills.ts'
+import {
+  createSiteRun,
+  settleSite,
+  type EgressSite,
+  type SiteConsent,
+  type SiteDecision,
+  type SiteRun,
+  type SiteVerdict,
+} from './site-consent.ts'
 import type {
   EventHandler,
   IToolApprovalConfig,
@@ -267,12 +276,19 @@ export interface IApprovalController {
     input: unknown,
     skill: McpSkillConsentView,
     opts: { signal?: AbortSignal },
-  ) => Promise<{
-    approved: boolean
-    remember?: boolean
-    reason?: string
-    by: 'person' | 'no-handler' | 'no-answer'
-  }>
+  ) => Promise<SiteDecision>
+  // `egress.ask`: settle the site a tool call needs (`consent`), asking the person when it is one
+  // nobody answered for in this run. The question is the same `onRequest`, with `site` in the
+  // request; the mode, the rules and "always allow" never answer it - "Always" is the tool's, for
+  // that host. A tool a rule or the mode denies is left to the gate, and nobody is asked.
+  // `covered`: this call's own question was shown, or the site is refused - the gate is not put
+  // on top of it.
+  askSite: (
+    name: string,
+    consent: SiteConsent,
+    input: unknown,
+    opts: { readOnly: boolean; signal?: AbortSignal; toolCallId?: string },
+  ) => Promise<{ covered: boolean; verdict?: SiteVerdict }>
 }
 
 // What the events say of a question the run parks on.
@@ -578,14 +594,27 @@ export const createApprovalController = (
 
   const mcpSkillGrants = createMcpSkillGrants()
 
-  // The same question as a tool call's, about a skill: no mode, no rule, no "always allow" of
-  // the tools' (a yes with remember is "Always for this server", kept by the caller).
-  const askSkill: IApprovalController['askSkill'] = async (input, skill, opts) => {
+  // The same question as a tool call's, about something else (a skill, a site): no mode, no
+  // rule, no "always allow" of the tools' answers it, and a yes with remember is the caller's to
+  // keep.
+  const askPerson = async (
+    what: {
+      name: string
+      // As the request and the event show it.
+      input: unknown
+      readOnly: boolean
+      toolCallId?: string
+      about: { skill: McpSkillConsentView } | { site: EgressSite }
+      // What the journal knows the question by.
+      question: Parameters<typeof journalQuestion>[0]
+    },
+    signal: AbortSignal | undefined,
+  ): Promise<SiteDecision> => {
     const store = runContext.getStore()
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
-    const name = 'load_skill'
+    const { name, input, readOnly, about } = what
     // persistence.journal: the question's stable id, and what is on record for it.
-    const { q, refusal } = questionOf({ kind: 'skill', toolName: name, input, skill })
+    const { q, refusal } = questionOf(what.question)
     const id = q?.id ?? randomUUID()
     const known = q?.recorded ?? q?.given
     const onRequest = config?.onRequest
@@ -602,20 +631,21 @@ export const createApprovalController = (
       id,
       name,
       input,
-      readOnly: true,
+      readOnly,
       ...(step ? { step } : {}),
       ...(subagent ? { subagent } : {}),
-      skill,
+      ...about,
     })
     const request: IToolApprovalRequest = {
       id,
       toolName: name,
       input,
-      readOnly: true,
+      readOnly,
+      ...(what.toolCallId ? { toolCallId: what.toolCallId } : {}),
       ...(step ? { step } : {}),
       ...(store?.runId ? { runId: store.runId } : {}),
       ...(subagent ? { subagent } : {}),
-      skill,
+      ...about,
     }
     const park = async (question: IJournalQuestion): Promise<never> => {
       await question.park(request)
@@ -645,11 +675,11 @@ export const createApprovalController = (
             (onRequest as NonNullable<typeof onRequest>)(request, { signal: asked.signal }),
           ),
           timeoutMs,
-          opts.signal,
+          signal,
         )
       } catch (err) {
         asked.abort(err)
-        if (opts.signal?.aborted) {
+        if (signal?.aborted) {
           emit({
             type: 'tool.approval-resolved',
             id,
@@ -705,9 +735,92 @@ export const createApprovalController = (
     }
   }
 
+  const askSkill: IApprovalController['askSkill'] = (input, skill, opts) =>
+    askPerson(
+      {
+        name: 'load_skill',
+        input,
+        readOnly: true,
+        about: { skill },
+        question: { kind: 'skill', toolName: 'load_skill', input, skill },
+      },
+      opts.signal,
+    )
+
+  // The address as a request shows it: what inputSanitizer takes out of an input's `url` is taken
+  // out of this one too (with no `url` left, the origin is all that is shown). The host is
+  // always the real one.
+  const shownSite = async (name: string, input: unknown, site: EgressSite): Promise<EgressSite> => {
+    if (!deps.sanitize) {
+      return site
+    }
+    const clean = await deps.sanitize(name, { ...(input as object), url: site.url })
+    const url = (clean as { url?: unknown } | null | undefined)?.url
+    return { host: site.host, url: typeof url === 'string' ? url : `${new URL(site.url).origin}/` }
+  }
+
+  // One run's answers with no question shared between calls (persistence.journal).
+  const unshared = (run: SiteRun): SiteRun => ({
+    refused: run.refused,
+    pending: new Map(),
+    get declined() {
+      return run.declined
+    },
+    set declined(n) {
+      run.declined = n
+    },
+  })
+
+  const askSite: IApprovalController['askSite'] = async (name, consent, input, opts) => {
+    if (!consent.question(input)) {
+      return { covered: false }
+    }
+    const { permission } = decideToolPermission({
+      name,
+      readOnly: opts.readOnly,
+      mode,
+      rules: config?.rules,
+      remembered,
+    })
+    if (permission === 'deny') {
+      return { covered: false }
+    }
+    const store = runContext.getStore()
+    const run = store?.sites ?? createSiteRun()
+    const { verdict, asked } = await settleSite({
+      // Under the journal each call asks its own question, so that a parked one gets its own
+      // answer back; the refusals are the run's all the same.
+      run: store?.journal ? unshared(run) : run,
+      consent,
+      input,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      wait: () => store?.state?.clock?.pause() ?? (() => {}),
+      ask: async (site) =>
+        askPerson(
+          {
+            name,
+            input: deps.sanitize ? await deps.sanitize(name, input) : input,
+            readOnly: opts.readOnly,
+            ...(opts.toolCallId ? { toolCallId: opts.toolCallId } : {}),
+            about: { site: await shownSite(name, input, site) },
+            // Bound to the site: an answer about one is never taken for another.
+            question: { kind: 'tool', toolName: name, input, site },
+          },
+          opts.signal,
+        ),
+    })
+    if (!verdict) {
+      return { covered: false }
+    }
+    // Answered by this call's own question, or refused: no other card. A yes given to another
+    // call's question is for the site alone, and this call still passes the gate.
+    return { covered: asked || 'refused' in verdict, verdict }
+  }
+
   return {
     mcpSkillGrants,
     askSkill,
+    askSite,
     getMode: () => mode,
     setMode: (next) => {
       if (!isToolApprovalMode(next)) {

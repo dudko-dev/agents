@@ -198,6 +198,7 @@ export {
   resolveEgressPolicy,
 } from './safe-fetch.ts'
 export type { EgressErrorCode, IEgressPolicy, IResolvedAddress, SafeFetch } from './safe-fetch.ts'
+export type { EgressSite } from './site-consent.ts'
 export { createWebFetchTool, createEgressTools, htmlToText, WEB_FETCH_TOOL } from './web-fetch.ts'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the safe fetch).
 export {
