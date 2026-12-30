@@ -1,7 +1,7 @@
 // The `./voice-session` entry: a hands-free conversation as a store - the session, its parts (the
-// end of a turn, sentences, the speech queue, approvals by voice) and the transports. Its own
-// entry: a chat without the voice mode carries none of it. No framework, no core; only the
-// Gemini Live transport opens a connection (to Google), once the session is started.
+// end of a turn, sentences, the speech queue, approvals by voice, the speech detector) and the
+// transports. Its own entry: a chat without the voice mode carries none of it. No framework, no
+// core; only the Gemini Live transport opens a connection (to Google), once the session is started.
 export * from './voice/endpointer.js'
 export * from './voice/sentences.js'
 export * from './voice/speech-queue.js'
@@ -21,3 +21,5 @@ export {
 } from './voice/gemini-live-connection.js'
 export * from './voice/gemini-live-transport.js'
 export * from './voice/session.js'
+export * from './voice/choose.js'
+export * from './voice/detector.js'
