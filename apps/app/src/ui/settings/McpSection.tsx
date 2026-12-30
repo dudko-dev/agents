@@ -27,6 +27,7 @@ import {
   type McpToolPermission,
 } from '../../mcp/servers.ts'
 import { useMcp } from '../../mcp/use-mcp.ts'
+import { askToEnd, stopWork } from '../../state/work.ts'
 import type { McpPrefill } from '../../agent/self-settings.ts'
 import { SelfSettingsCard, type SelfCardProps } from './SelfSettingsCard.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -891,7 +892,11 @@ const ServerRow = ({
             type="button"
             className="btn btn--small"
             disabled={busy}
-            onClick={() => act(() => manager.signOut(record.id))}
+            onClick={() => {
+              // The answers being written may be using the server: they stop first.
+              if (askToEnd(undefined, t('chats.stops')))
+                act(() => stopWork().then(() => manager.signOut(record.id)))
+            }}
           >
             {t('mcp.signOut')}
           </button>
@@ -901,8 +906,8 @@ const ServerRow = ({
           className="btn btn--small btn--danger"
           disabled={busy}
           onClick={() => {
-            if (window.confirm(t('mcp.removeConfirm', { name: record.name })))
-              act(() => manager.remove(record.id))
+            if (askToEnd(t('mcp.removeConfirm', { name: record.name }), t('chats.stops')))
+              act(() => stopWork().then(() => manager.remove(record.id)))
           }}
         >
           {t('mcp.remove')}

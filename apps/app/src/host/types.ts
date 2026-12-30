@@ -61,6 +61,13 @@ export interface AppHostFeatures {
    * from chat to chat and the address never changes.
    */
   paths: boolean
+  /**
+   * How many chats are answered at once (the controller's `backgroundRuns.maxRuns`): a chat left
+   * goes on answering, whatever this says. A model on this device answers one at a time anyway. 1
+   * where a run's tools act on what the person has open (an extension's tabs): a second chat waits
+   * for its turn.
+   */
+  chatsAtOnce: number
 }
 
 /** The module workers a feature runs in: named only by a host that offers the feature. */

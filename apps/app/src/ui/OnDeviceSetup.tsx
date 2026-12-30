@@ -8,6 +8,7 @@ import {
 import { formatBytes } from '../i18n/format.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { MessageKey } from '../i18n/en.ts'
+import { askToEnd, stopWork } from '../state/work.ts'
 import {
   askPersistence,
   deleteDeviceModel,
@@ -177,6 +178,9 @@ const OnDeviceSetup = ({
     stopWorker()
   }
   const remove = async (row: CatalogueRow) => {
+    // This stops the chat's worker: the answers being written stop first, asked, and are saved.
+    if (!askToEnd(undefined, t('chats.stops'))) return
+    await stopWork()
     const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
     await deleteDeviceModel(pageCaches(), row.record)

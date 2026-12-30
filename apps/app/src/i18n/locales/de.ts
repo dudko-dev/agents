@@ -285,6 +285,7 @@ const de: Catalog = {
   'chat.voiceMessage': 'Sprachnachricht',
   'chat.notHere':
     'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
+  'chats.stops': 'Antworten werden noch geschrieben. Damit werden sie angehalten.',
   'chat.emptyLead':
     'Fragen Sie in jeder Sprache. Für genaue Antworten – Summen, Daten, eine Liste ordnen – kann ich ein kleines Programm ausführen.',
   'chat.try1': 'Wie viele Tage sind es noch bis zum Jahresende?',

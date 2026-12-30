@@ -46,6 +46,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
+import { askToEnd, isWorking, stopWork } from '../state/work.ts'
 import { ReadingSitesCard } from './settings/ReadingSitesCard.tsx'
 import type { ToolFeatures } from '../agent/features.ts'
 import type { SelfCardProps } from './settings/SelfSettingsCard.tsx'
@@ -284,7 +285,8 @@ const ProviderRow = ({
                 : server
                   ? t('srv.removeConfirm', { server: PROVIDERS[id].label })
                   : t('set.removeConfirm', { provider: PROVIDERS[id].label })
-              if (window.confirm(question)) void onRemove()
+              // The answers being written may be on this key: they stop first, and are saved.
+              if (askToEnd(question, t('chats.stops'))) void stopWork().then(onRemove)
             }}
           >
             {t(onDevice ? 'device.remove' : server ? 'common.delete' : 'set.remove')}
@@ -600,7 +602,10 @@ const DeleteEverything = ({
           busy={busy}
           testId="delete-dialog"
         >
-          <p>{t('set.deleteAllConfirm')}</p>
+          <p>
+            {t('set.deleteAllConfirm')}
+            {isWorking() ? ` ${t('chats.stops')}` : ''}
+          </p>
           <div className="prow__actions dialog__actions">
             <button
               type="button"

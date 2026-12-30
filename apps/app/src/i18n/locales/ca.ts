@@ -290,6 +290,7 @@ const ca: Catalog = {
   'chat.voiceMessage': 'Missatge de veu',
   'chat.notHere':
     "Aquest xat no és en aquest dispositiu. Els xats es desen al navegador on es van crear: un enllaç a un xat només l'obre allà.",
+  'chats.stops': 'Encara s’estan escrivint respostes. Això les atura.',
   'chat.emptyLead':
     'Pregunta en qualsevol llengua. Per a respostes exactes, com sumes, dates o endreçar una llista, puc executar un petit programa.',
   'chat.try1': 'Quants dies falten perquè s’acabi l’any?',

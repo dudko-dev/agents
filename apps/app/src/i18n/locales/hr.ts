@@ -284,6 +284,7 @@ const hr: Catalog = {
   'chat.voiceMessage': 'Glasovna poruka',
   'chat.notHere':
     'Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.',
+  'chats.stops': 'Odgovori se još pišu. Ovo ih zaustavlja.',
   'chat.emptyLead':
     'Pitajte na bilo kojem jeziku. Za točne odgovore — zbrojeve, datume, sređivanje popisa — mogu pokrenuti mali program.',
   'chat.try1': 'Koliko je dana ostalo do kraja godine?',

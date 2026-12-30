@@ -283,6 +283,7 @@ const qu: Catalog = {
   'chat.voiceMessage': 'Kunka willakuy',
   'chat.notHere':
     'Kay rimanakuyqa manam kay antachapichu kachkan. Rimanakuykunaqa paqarisqan maskanapim waqaychasqa kachkan: huk tinkiqa chaypi chullallam kicharin.',
+  'chats.stops': 'Kutichiykunaqa qillqakuchkanraqmi. Kayqa sayachinqa.',
   'chat.emptyLead':
     'Ima simipipas tapuy. Chiqan kutichiykunapaq, yapaykuna, p’unchawkuna utaq huk listata allichay hina, huk huch’uy programata purichiyta atini.',
   'chat.try1': '¿Hayk’a p’unchawtaq watapa tukukunankama puchun?',

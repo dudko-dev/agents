@@ -281,6 +281,7 @@ const nb: Catalog = {
   'chat.voiceMessage': 'Talemelding',
   'chat.notHere':
     'Denne samtalen finnes ikke på denne enheten. Samtaler lagres i nettleseren der de ble laget: en lenke til en samtale åpner den bare der.',
+  'chats.stops': 'Det skrives fortsatt svar. Dette stopper dem.',
   'chat.emptyLead':
     'Spør på hvilket som helst språk. For nøyaktige svar – summer, datoer, å rydde i en liste – kan jeg kjøre et lite program.',
   'chat.try1': 'Hvor mange dager er det igjen av året?',

@@ -287,6 +287,7 @@ const ro: Catalog = {
   'chat.voiceMessage': 'Mesaj vocal',
   'chat.notHere':
     'Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.',
+  'chats.stops': 'Se scriu încă răspunsuri. Aceasta le oprește.',
   'chat.emptyLead':
     'Întrebați în orice limbă. Pentru răspunsuri exacte — sume, date, ordonarea unei liste — pot rula un mic program.',
   'chat.try1': 'Câte zile au mai rămas până la sfârșitul anului?',

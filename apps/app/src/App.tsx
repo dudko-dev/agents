@@ -982,6 +982,8 @@ export const App = ({
   const ownModels = screen.name === 'models' && connected.length > 1 && viewed === screen.provider
 
   const [running, setRunning] = useState(false)
+  // Something typed in a chat that is not shown (the chat keeps one box for each).
+  const [hiddenDrafts, setHiddenDrafts] = useState(false)
   const updating = useUpdate(running)
   // Nor is this window loaded again by the service worker while an answer is written, or in the
   // seconds after, in which its chat is saved.
@@ -1113,6 +1115,7 @@ export const App = ({
     chatKept.current =
       !inChat &&
       (running ||
+        hiddenDrafts ||
         Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()) ||
         // Files attached to it, or a recording being made.
         Boolean(document.querySelector('.awr-composer2 :is(.awr-files, .awr-recording)')))
@@ -1122,7 +1125,8 @@ export const App = ({
   // chat is opened. (With no provider there is no chat to open: the browser asks before the load.)
   const keeping = useSyncExternalStore(watchKeeping, isKeeping)
   useEffect(() => {
-    if (!keeping || inChat) return
+    // (A chat kept under the screen saves and starts again itself.)
+    if (!keeping || inChat || chatKept.current) return
     void import('./state/unsaved-chats.ts')
       .then(({ saveHeldChats }) => saveHeldChats({ voiceMessage: t('chat.voiceMessage') }))
       .then((saved) => {
@@ -1193,7 +1197,7 @@ export const App = ({
   if (!connections.loaded || !started) return <StartSplash />
 
   // The chat stays mounted under another screen while it has something to lose: an answer being
-  // written (its agent lives there), or a message typed and not sent.
+  // written, in any chat (its agent lives there), or a message typed and not sent.
   const chat = operator && (inChat || chatKept.current) && (
     <Suspense fallback={<Splash />}>
       <ChatRoute
@@ -1247,6 +1251,7 @@ export const App = ({
         onModels={() => open({ name: 'tiers', provider: operator })}
         onChooseModels={openChoice}
         onRunning={setRunning}
+        onHiddenDrafts={setHiddenDrafts}
         covered={!inChat}
         install={install}
         {...(talk ? { talk } : {})}

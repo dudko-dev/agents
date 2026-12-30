@@ -453,6 +453,42 @@ test('a chat change ends it, and so does opening another screen', async ({ page 
   await expect.poll(() => live(page)).toBe(0)
 })
 
+test('a chat not shown that asks does not reach the conversation of another', async ({ page }) => {
+  const WRITE = { name: 'fs_write', args: { path: 'notes.md', content: 'hi' } }
+  const other = script(WRITE)
+  const spoken = script()
+  await mockGemini(page, (c) => (c.user.includes('[typed]') ? other(c) : spoken(c)), {
+    transcribe: () => HEARD,
+  })
+  await open(page)
+  await turnOn(page)
+  await box(page).fill('[typed] Write a note')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.awr-approval')).toContainText('notes.md')
+  await page.getByRole('button', { name: 'New chat' }).first().click()
+  const row = page.locator('.awr-history__item', { hasText: '[typed]' })
+  await expect(row.locator('.awr-chatmark')).toHaveAttribute('data-activity', 'waiting')
+
+  await begin(page, 'Start without autopilot')
+  await expect(userSaid(page, HEARD)).toHaveCount(1, { timeout: 30_000 })
+  await expect(page.locator('.awr-msg--assistant').last()).toContainText(ANSWER)
+  // A move of the storage by another tab waits for the conversation, as for an answer.
+  const locks = await page.evaluate(async () =>
+    ((await navigator.locks.query()).held ?? []).map((l) => l.name ?? ''),
+  )
+  expect(locks.filter((name) => name.includes(':voice:'))).toHaveLength(1)
+  // Nothing of the other chat's request: no card, and not a word of it said.
+  await expect(page.locator('.awr-voiceask')).toHaveCount(0)
+  await expect(page.locator('.awr-approval')).toHaveCount(0)
+  const said = await page.evaluate(() => (window as unknown as { __said: string[] }).__said)
+  expect(said.join(' ')).not.toMatch(/notes|allow/i)
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+  // It waits where it was asked.
+  await row.locator('.awr-history__open').click()
+  await expect(page.locator('.awr-approval')).toContainText('notes.md')
+})
+
 test('/app/voice: its setting while it is off; on, the start dialog - never the microphone by itself', async ({
   page,
 }) => {

@@ -288,6 +288,7 @@ const it: Catalog = {
   'chat.voiceMessage': 'Messaggio vocale',
   'chat.notHere':
     'Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.',
+  'chats.stops': 'Alcune risposte sono ancora in corso. Così si interrompono.',
   'chat.emptyLead':
     'Chiedi in qualsiasi lingua. Per risposte esatte, come somme, date o un elenco da riordinare, posso eseguire un piccolo programma.',
   'chat.try1': 'Quanti giorni mancano alla fine dell’anno?',
