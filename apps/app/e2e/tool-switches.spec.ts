@@ -40,12 +40,19 @@ const start = async (page: Page) => {
   return gemini
 }
 
-const send = async (page: Page, text: string) => {
+const ask = async (page: Page, text: string) => {
   await page.getByRole('textbox', { name: 'Message' }).fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect(page.locator('.awr-msg--assistant').last()).not.toHaveClass(/is-pending/, {
+}
+
+const answered = (page: Page) =>
+  expect(page.locator('.awr-msg--assistant').last()).not.toHaveClass(/is-pending/, {
     timeout: 45_000,
   })
+
+const send = async (page: Page, text: string) => {
+  await ask(page, text)
+  await answered(page)
 }
 
 /** Every tool name offered in the requests since `from`. */
@@ -297,8 +304,14 @@ test('"Reading sites": web_fetch reads a listed site and no other; the list by r
   await card.getByRole('radio', { name: 'Any' }).check()
   await back(page)
   from = calls.length
-  await send(page, 'Anywhere.')
+  await ask(page, 'Anywhere.')
+  // With no list of sites each request is asked first.
+  const consent = (host: string) => page.locator('.awr-approval').filter({ hasText: host })
+  await consent('en.wikipedia.org').getByRole('button', { name: 'Allow once' }).click()
+  await consent('other.example.com').getByRole('button', { name: 'Deny' }).click()
+  await answered(page)
   expect(executorSystem(calls, from)).toContain('from any public site')
+  expect(asked).toEqual(['en.wikipedia.org', 'en.wikipedia.org'])
 
   await openTools(page)
   await card.getByRole('switch', { name: 'Reading sites' }).click()
