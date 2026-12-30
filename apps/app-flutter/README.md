@@ -1245,6 +1245,41 @@ What the platforms need for it (already in this app):
   and `NSPhotoLibraryUsageDescription` (the picker of pictures).
 - macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
 
+### The sound of a voice conversation
+
+`lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
+`package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
+`platformLiveAudio()`). Nothing in the app opens a microphone through it: the app has
+no voice screen.
+
+No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
+only, so what the agent says goes to each system's own player for raw samples:
+
+| Platform   | Microphone                                      | Echo cancelled by                                  | Loudspeaker (24 kHz)                              |
+| ---------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| Web        | `getUserMedia` and an AudioWorklet              | the browser                                        | Web Audio                                         |
+| Android    | `record_android`, the source and mode of a call | the system (`AcousticEchoCanceler`)                | AAudio by `dart:ffi`; Android 8.0 or newer        |
+| iOS, macOS | `record_darwin`                                 | Apple's voice processing                           | Audio Queue Services by `dart:ffi`                |
+| Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
+| Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
+
+- **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
+  the microphone would hear the agent and stop it: there what is heard while the agent sounds is
+  replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
+- **An open microphone hears, and the agent is heard.** Five seconds without a sound from the
+  microphone (a phone call, another program that took it), or with a loudspeaker that stands still
+  in the middle of an answer, end the session. A shorter interruption is waited out.
+- Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
+- Android: the sound stays in headphones that are there when the conversation starts, and comes from
+  the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
+  conversation on: until then it stays on the loudspeaker.
+  `MODIFY_AUDIO_SETTINGS` (`AndroidManifest.xml`) is for that and for the mode of a call; it is
+  granted with the app. A voice message is recorded by a Bluetooth headset from Android 12 on; before
+  it that would take this permission, and the recorder does not use it.
+- iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
+  for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
+- A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
 ## Voice
 
 Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.dart`):

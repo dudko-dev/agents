@@ -294,7 +294,24 @@ packages and the Rust crate, private apps and private examples (with their share
   recording, and Settings → Voice: voice messages (recorded by the composer's wave button)
   through a provider's speech-to-text - recording by `record` (BSD-3-Clause: 16-bit PCM in memory
   as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
-  a recording goes - and a Listen button - the device's voices (`packages/agent-flutter-tts`;
+  a recording goes - the sound of a voice conversation (`lib/engines/live_audio/`: agent-flutter's `GeminiLiveAudio`
+  for every platform, NO screen uses it yet - the voice screen brings its consent and `/privacy/` -;
+  the microphone by `record`, `parecord` on Linux, the page's own on the web (agent-web-ui's
+  `gemini-live-audio.ts` ported, its worklet copied character for character); the loudspeaker each
+  system's own C API for raw samples by `dart:ffi` - AAudio, Audio Queue Services, `waveOut` -,
+  `pacat` on Linux, Web Audio, no plugin added - Android's plays only a FULL buffer, so
+  `fed_player.dart` (pure Dart) keeps it small and pads the end with silence -; where nothing cancels the echo - Windows, PipeWire -
+  the microphone is silence while the agent sounds; a `guard:` test per guard, mutation-checked:
+  `test/live_audio_test.dart`, `test/live_audio_fed_player_test.dart`, `test/live_audio_pulse_test.dart` (a real PulseAudio of its own),
+  `test/web/live_audio_web_test.dart` (Chrome through `tool/chrome_sound.sh`, which lets it play),
+  `integration_test/live_audio_test.dart` (macOS, Windows, an Android emulator by
+  `tool/android_emulator_test.sh`); not tried with a real microphone or on a phone. Open there:
+  whether Apple's voice processing, which `record` runs with nothing to play, cancels what an Audio
+  Queue plays and how much it turns it down (it is "other audio" to it); a system that refuses to
+  cancel does so without a word (a Mac's combined device, an Android phone without the effect);
+  headphones connected during a conversation on Android do not get its sound, and A2DP-only ones may
+  leave it to the earpiece; closing while Android connects a Bluetooth headset opens the microphone for a moment before it
+  closes - `record` does one thing after another, nothing it hears is handed on) - and a Listen button - the device's voices (`packages/agent-flutter-tts`;
   speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
   `audioplayers` (MIT) - and search by meaning ON THIS DEVICE (`lib/search/device/`):
   multilingual-e5-small (MIT) pinned as the app's entry (revision, sizes, SHA-256), downloaded

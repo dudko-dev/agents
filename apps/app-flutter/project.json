@@ -52,7 +52,7 @@
       "cache": false
     },
     "flutter:test-web": {
-      "command": "flutter test --platform chrome test/web",
+      "command": "CHROME_REAL=\"$CHROME_EXECUTABLE\" CHROME_EXECUTABLE=\"$PWD/tool/chrome_sound.sh\" flutter test --platform chrome test/web",
       "options": { "cwd": "apps/app-flutter" },
       "dependsOn": ["flutter:get"],
       "cache": false

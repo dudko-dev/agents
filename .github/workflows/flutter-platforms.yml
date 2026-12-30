@@ -67,7 +67,7 @@ jobs:
           - platform: android
             name: Android (apk, debug)
             os: ubuntu-latest
-            timeout: 30
+            timeout: 45
             build: flutter build apk --debug
           - platform: windows
             name: Windows
@@ -172,6 +172,15 @@ jobs:
       - name: Text-to-speech
         if: matrix.platform == 'macos' || matrix.platform == 'windows'
         run: flutter test integration_test/tts_test.dart -d ${{ matrix.platform }}
+
+      # The loudspeaker of a voice conversation: the system's player for raw samples by dart:ffi.
+      - name: The voice conversation's loudspeaker
+        if: matrix.platform == 'macos' || matrix.platform == 'windows'
+        run: flutter test integration_test/live_audio_test.dart -d ${{ matrix.platform }}
+      # Android's in an emulator: it plays for nobody, at the pace of a real one.
+      - name: The voice conversation's loudspeaker (Android)
+        if: matrix.platform == 'android'
+        run: tool/android_emulator_test.sh integration_test/live_audio_test.dart
 
       # The self-update's helpers (lib/update/scripts.dart) on the systems they swap the app on:
       # Windows PowerShell 5.1, and macOS's own sh, mv and df (codesign, ditto and open stood in).
