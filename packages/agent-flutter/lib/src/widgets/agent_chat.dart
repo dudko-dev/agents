@@ -2284,10 +2284,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                     child: GivingColumn(
                       gives: 1,
                       gap: t.gap(8),
-                      // What a conversation by voice adds leaves the message box its row.
+                      // What a conversation by voice adds leaves the message box its rows.
                       least: dock == null || dockAlone || composer == null
                           ? 0
-                          : math.min(96, most / 2),
+                          : math.min(132, most / 2),
                       children: [
                         dock ?? const SizedBox.shrink(),
                         if (composer != null)

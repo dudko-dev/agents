@@ -74,11 +74,7 @@ void main() {
       (on(approval: asked(true), status: VoiceSessionStatus.thinking), VoicePhase.thinking),
       (on(microphone: VoiceMicrophone.off, status: VoiceSessionStatus.idle), VoicePhase.off),
       (
-        on(
-          microphone: VoiceMicrophone.off,
-          status: VoiceSessionStatus.idle,
-          error: Exception('x'),
-        ),
+        on(microphone: VoiceMicrophone.off, status: VoiceSessionStatus.idle, error: Exception('x')),
         VoicePhase.error,
       ),
       (
@@ -154,11 +150,8 @@ void main() {
   });
 
   test('the state line and the hint say what is going on, and why it failed', () {
-    VoiceViewState failed(Object error) => on(
-      microphone: VoiceMicrophone.off,
-      status: VoiceSessionStatus.idle,
-      error: error,
-    );
+    VoiceViewState failed(Object error) =>
+        on(microphone: VoiceMicrophone.off, status: VoiceSessionStatus.idle, error: error);
     String line(VoiceViewState s) => voiceStatusText(s, l);
     String hint(VoiceViewState s) => voiceHintText(s, l);
     expect(line(on()), l.t('voice.listening'));
