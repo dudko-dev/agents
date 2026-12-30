@@ -60,8 +60,18 @@ export interface VoiceSessionSnapshot {
 
 export type VoiceSessionEvent =
   | { type: 'started' }
-  /** Somebody said something. `forApproval`: it answered a request for approval, not the agent. */
-  | { type: 'user'; id: string; source: VoiceSource; text: string; forApproval: boolean }
+  /**
+   * Somebody said something, and began to at `at` (the session's clock, `now`). `forApproval`: it
+   * answered a request for approval, not the agent.
+   */
+  | {
+      type: 'user'
+      id: string
+      source: VoiceSource
+      text: string
+      at: number
+      forApproval: boolean
+    }
   /**
    * An answer ended. `text` is what was written, `spoken` what was said of it: when `interrupted`,
    * the transcript should show `spoken`.
@@ -175,7 +185,7 @@ interface Run {
   ending: boolean
   speaking: boolean
   reconnecting: boolean
-  talking: Map<string, VoiceSource>
+  talking: Map<string, { source: VoiceSource; at: number }>
   /** Utterances whose words are being recognized. */
   recognizing: Set<string>
   turns: Set<string>
@@ -332,8 +342,9 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
         if (!live()) return
         // Anything but the owner is somebody else.
         const whose = source === 'owner' ? 'owner' : 'other'
-        r.talking.set(id, whose)
-        r.approvals.utteranceStarted({ id, source: whose, at: now() - Math.max(0, agoMs) })
+        const at = now() - Math.max(0, agoMs)
+        r.talking.set(id, { source: whose, at })
+        r.approvals.utteranceStarted({ id, source: whose, at })
         update()
       },
       onUtteranceEnd(id) {
@@ -350,14 +361,15 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
           safely(() => options.onPartial?.({ from: 'agent', id, text }))
       },
       onTranscript(id, text, { incomplete = false } = {}) {
-        const source = r.talking.get(id)
-        if (!live() || !source) return
+        const utterance = r.talking.get(id)
+        if (!live() || !utterance) return
+        const { source, at } = utterance
         r.talking.delete(id)
         r.recognizing.delete(id)
         const words = text.trim()
         const forApproval = r.approvals.utteranceEnded(id, words, incomplete)
         if (words) {
-          emit({ type: 'user', id, source, text: words, forApproval })
+          emit({ type: 'user', id, source, text: words, at, forApproval })
           if (!forApproval && live() && !r.closing) transport.respond({ id, text: words, source })
         }
         update()

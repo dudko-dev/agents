@@ -32,7 +32,8 @@ let uid = 0
 
 /**
  * "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
- * the person; "fail" fails. A call for "contracts" fails, and the answer says that they are sent.
+ * the person ("choose twice" two times); "fail" fails. A call for "contracts" fails, and the answer
+ * says that they are sent.
  */
 export const taskChat = async (
   talk: (info: CallInfo) => Reply = () => ({ text: 'Fine.' }),
@@ -63,7 +64,7 @@ export const taskChat = async (
         if (/\bfail\b/.test(goal)) throw new Error('the model broke')
         return { text: JSON.stringify({ thought: 'Do it.', steps: [{ description: goal }] }) }
       case 'executor': {
-        if (info.results.length) return { text: 'Step done.' }
+        if (info.results.length >= (/\btwice\b/.test(goal) ? 2 : 1)) return { text: 'Step done.' }
         const [, verb, word] = /\b(write|mail|look)\s+(\w+)/.exec(goal) ?? []
         // "mail it" takes the address, or the file, that it was given somewhere.
         const text = (word === 'it' && /[\w.]+@[\w.]*\w|\w+\.md\b/.exec(info.user)?.[0]) || word

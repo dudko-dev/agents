@@ -156,7 +156,14 @@ test('a turn: heard, answered sentence by sentence, said, listening again', asyn
   await h.session.start()
   await h.say('What is new?')
   assert.deepEqual(h.of('user'), [
-    { type: 'user', id: 'utterance-1', source: 'owner', text: 'What is new?', forApproval: false },
+    {
+      type: 'user',
+      id: 'utterance-1',
+      source: 'owner',
+      text: 'What is new?',
+      at: 1000,
+      forApproval: false,
+    },
   ])
   assert.equal(h.session.getSnapshot().status, 'speaking')
   // The first sentence plays while only the next one has been made.

@@ -222,6 +222,8 @@ test('a question is answered aloud, and both sides are in the events', async () 
     id: 'utterance-1',
     source: 'owner',
     text: 'Почему небо голубое?',
+    // Speech is dated back a little.
+    at: 1700,
     forApproval: false,
   })
   assert.deepEqual(t.of('agent')[0], {
