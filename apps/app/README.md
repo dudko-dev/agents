@@ -1452,7 +1452,7 @@ Balanced one's).
 | Setting | Auto | Bounds |
 | --- | --- | --- |
 | Compact long conversations | on | on / off (off: a long chat stops once it no longer fits, and nothing is summarised to fit a smaller model) |
-| Compact at (% of the window) | 85 % | 50 - 95 |
+| Compact at (% of the window) | 85 %, earlier where the next answer would not fit after it (a small window, deep thinking) | 50 - 95 |
 | Who writes the summaries | the model that writes the answers | any connected chat model |
 | Steps in a plan | 8 | 1 - 30 |
 | Steps run per answer | 8 | 1 - 50 |

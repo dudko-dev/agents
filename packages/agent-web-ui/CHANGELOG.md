@@ -27,6 +27,7 @@
 - **One focus ring, not two:** on a page with its own `:focus-visible` rule the search of a side panel and the message box had a second, square ring inside the rounded one
 - **A chat binding says a chat is not on this device only when it is not:** a chat asked for and passed over by a newer request was reported as `not-here`. One the store no longer has is said to be not here, also while the list still shows it (`ChatSaver.open`'s `onMissing`; `open` of `createChatBinding` may resolve `'missing'`)
 - A chat answered while another is shown is handed to its saver before the host is told that its run ended, so a chat deleted meanwhile in another tab leaves no memory behind
+- `CompactionView` carries `fallback: true` of a compaction that could write no summary (the older part was shortened without one)
 - The placeholder of the search in the side panels ends with an ellipsis in a narrow panel instead of being cut
 - **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
 - **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page): attachments, waiting messages, notices and a long draft scroll in the message box, and a consent or question card is capped with its buttons in reach (styles of `awr-chat--short` / `awr-chat--tiny`)

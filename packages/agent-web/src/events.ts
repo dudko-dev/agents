@@ -199,6 +199,8 @@ type AgentEventBody =
       scope: 'history' | 'trace' | 'tool-results'
       beforeTokens: number
       afterTokens: number
+      /** No summary could be written: the older part was shortened without one. */
+      fallback?: true
     }
   /** A skill's instructions entered the context (picked by the planner, or loaded by a tool call). */
   /** `server`: the MCP server the skill came from (a skill served with `skills: true`). */

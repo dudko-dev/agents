@@ -119,7 +119,7 @@ reports them. The legacy `budgets` option still works; `limits.perCall` wins.
 `perCall` caps the output of ONE model call per phase. Unless you set them, the defaults are
 shares of the **context window** (`compaction.contextWindowTokens`, or a local model's own): at
 the default 128k window they are planner 800, executor 1200, replanner 400, **synthesizer 3000**
-(the answer the user reads) and compaction 1024; a 32k window gets 256 / 384 / 192 / 768 / 256, a
+(the answer the user reads) and compaction 1024 (none for a model that reasons); a 32k window gets 256 / 384 / 192 / 768 / 256, a
 4k one the floors (256 / 384 / 192 / 512 / 256) and a very large one more, up to ceilings of
 2000 / 8192 / 1500 / 8192 / 4096. `resolveBudgets(config, window)` returns them (`0` = no cap),
 and `stageOutputCap(config, stage, window)` says where one came from.
@@ -353,7 +353,7 @@ createAgent({
     // thresholdTokens: 100_000, // ...or an absolute number; it wins over the ratio
     keepRecentTurns: 4,          // transcript messages kept verbatim
     keepRecentSteps: 3,          // run steps kept verbatim
-    summaryMaxTokens: 1024,
+    summaryMaxTokens: 1024,      // cap of a summary call; default: a share of the window, none for a model that reasons
     maxToolOutputChars: 20_000,  // per tool result, as the MODEL sees it
     clearToolResultsAfterTokens: 32_000, // default: a quarter of the window; 0 = never
     keepToolResults: 3,          // newest tool results kept verbatim when clearing
@@ -402,6 +402,41 @@ and for what one step adds before the next check. The fixed prompt is estimated 
 tokens, your `systemPrompt`, the tool definitions, the skills; under tool search only a few
 definitions are sent, so the tools count at most 3 000).
 
+**Room for the answer.** The threshold is `min(thresholdRatio × window, window − reserve)`:
+compaction starts earlier where the next answer would not fit after the prompt. The reserve is the
+largest output cap among the planner, executor, replanner and synthesizer (the default share for a
+stage with no cap), plus, for a stage that thinks and has no cap of its own, what the thoughts may
+take: minimal 1,024, low 2,048, medium 8,192, high 16,384, xhigh 24,576, max 32,768, or its
+`budgetTokens` (a model that reasons with no `thinking` set counts as medium). At least 1,024
+tokens are kept and at most half the window, so a small window still works. At 85% the reserve only
+matters in a small window or with a large cap or deep thinking: with default settings and no
+thinking the threshold stays 85% of the window from 8k up. An explicit `thresholdTokens` is used as
+it is. `agent.compactionThresholdTokens` is the number (show it where you show how full the context
+is); `compactionThresholdTokens(config, window?)` gives it without an agent.
+
+A summary is a paid call, so a threshold lowered for the answer is acted on only where folding can
+get under it: what stays (the fixed prompt, the recent messages or steps and, for the step log, the
+summary and as much again) fits under it, and more is folded than a summary may take. Elsewhere the
+share of the window decides. After a run the stored transcript is judged by the share of the window:
+nothing is sent then, and the next run judges what it sends at its start.
+
+**The summary call** asks for no thinking where the provider takes that (`reasoning: 'none'` on the
+Anthropic, OpenAI, Azure, Google, Vertex, Bedrock, xAI, DeepSeek and gateway adapters, which turn it
+into what their model accepts; an OpenAI-compatible server is not sent it; a WebLLM model has its
+own switch turned off). A model that reasons gets no default output cap, because its thoughts count
+against one; `limits.perCall.compaction` and `summaryMaxTokens` still apply as you set them
+(`perCall.compaction: 0` = no cap), and `limits.whenThinking: 'ceiling'` sends a cap. An answer that
+is empty or fails is asked for once more, without the default cap; one out of time is not.
+
+**Without a summary** - the model wrote none - a context over the threshold is shortened without a
+model, for what the run sends and nothing else: the stored transcript and the run's checkpoints keep
+every message and step, and the next run asks for a summary again. The older messages (or steps)
+become a text that says so, holding the first request (or the earlier summary), the names, paths and
+links, the latest lines and the records of what was done, in 800 to 4,000 characters;
+`context.compacted` carries `fallback: true`. A run asks a failing summary model once and shortens
+on its own after that. `agent.compact()`, forced or not, then returns `compacted: false` and leaves
+the store as it is, and a stopped run folds nothing.
+
 **The estimate** counts by kind of character, because text is not one thing: letters ~2.5 to a
 token, digits and punctuation about one each, a space a quarter, a newline one, other scripts
 (Russian) two characters, CJK and emoji one. It was calibrated against Claude's tokenizer over
@@ -417,8 +452,9 @@ window is its own and the threshold follows it (never past 95% of it).
 **What the summariser is shown** is the newest part of what is being folded that fits 60% of the
 window.
 
-Each compaction emits `context.compacted { scope, beforeTokens, afterTokens }`
-(`scope`: `'history' | 'trace' | 'tool-results'`) and, when a model summarised,
+Each compaction emits `context.compacted { scope, beforeTokens, afterTokens, fallback? }`
+(`scope`: `'history' | 'trace' | 'tool-results'`; `fallback: true` when no summary could be
+written) and, when a model summarised,
 a `usage` event with phase `'compact'`. Without `compaction` (and without a
 local model, see below), the legacy `compressAfterChars` post-run compression
 applies.
@@ -4390,7 +4426,7 @@ neither.
 | `decision` | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead |
 | `usage` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
 | `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap, scope?: 'tasks'` — `scope: 'tasks'`: the budget the tasks of a [board](#background-tasks-a-board-of-runs) share |
-| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens` |
+| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens, fallback?` (no summary could be written: the older part was shortened without one) |
 
 **Tools, skills and consent**
 

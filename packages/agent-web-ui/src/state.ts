@@ -1815,7 +1815,12 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...state,
         compactions: [
           ...state.compactions,
-          { scope: event.scope, beforeTokens: event.beforeTokens, afterTokens: event.afterTokens },
+          {
+            scope: event.scope,
+            beforeTokens: event.beforeTokens,
+            afterTokens: event.afterTokens,
+            ...(event.fallback ? { fallback: true as const } : {}),
+          },
         ],
       }
 

@@ -329,6 +329,7 @@ export type { Learning, LearningConfig, SaveSkillInput, SkillStore } from './lea
 
 // ── Config ───────────────────────────────────────────────────────────────────
 export {
+  compactionThresholdTokens,
   outputCapNotice,
   resolveBudgets,
   resolveConfig,

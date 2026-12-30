@@ -643,6 +643,8 @@ export interface CompactionView {
   scope: 'history' | 'trace' | 'tool-results'
   beforeTokens: number
   afterTokens: number
+  /** No summary could be written: the older part was shortened without one. */
+  fallback?: true
 }
 
 /** An execution step with its accumulated text and tool calls. */

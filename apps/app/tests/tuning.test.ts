@@ -23,7 +23,12 @@ import {
   withTuning,
   withoutTuning,
 } from '../src/agent/tuning.ts'
-import { THRESHOLD_RATIO, historyFits, pickSummariser } from '../src/agent/fit-history.ts'
+import {
+  THRESHOLD_RATIO,
+  historyFits,
+  pickSummariser,
+  thresholdShare,
+} from '../src/agent/fit-history.ts'
 import { SETTINGS_VERSION, parseSettings } from '../src/state/settings.ts'
 import { HELPER_DESCRIPTION, HELPER_LIMITS, helperDescription } from '../src/agent/helpers.ts'
 import type { RolePicks } from '../src/models/rank.ts'
@@ -450,4 +455,18 @@ describe('migration (added fields, no version)', () => {
     assert.equal(adoptServerWindow(undefined, 'local:main', '12', ['a']), undefined)
     assert.equal(adoptServerWindow(undefined, 'local:main', undefined, ['a']), undefined)
   })
+})
+
+test('fitting follows the threshold of the core: less where the next answer needs the room', () => {
+  const config = { compaction: { auto: true } } as Parameters<typeof thresholdShare>[0]
+  assert.equal(thresholdShare(config, 128_000, 'auto'), THRESHOLD_RATIO)
+  assert.equal(thresholdShare(config, 8_192, 'high'), 0.5)
+  assert.equal(thresholdShare(config, 128_000, 'max', 0.95), 92_232 / 128_000)
+  assert.equal(thresholdShare(config, undefined, 'high', 0.7), 0.7)
+  // The chip's 'off' is the core's 'none': no room is kept for thoughts.
+  const thinks = { ...config, thinking: 'high' } as Parameters<typeof thresholdShare>[0]
+  assert.equal(thresholdShare(thinks, 8_192, 'off'), 6_963 / 8_192)
+  // Instructions that leave no room under the reserve: the person's share decides, as before.
+  assert.equal(thresholdShare(config, 8_192, 'high', 0.85, 3_696), 0.5)
+  assert.equal(thresholdShare(config, 8_192, 'high', 0.85, 3_697), 0.85)
 })
