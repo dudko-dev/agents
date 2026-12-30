@@ -152,7 +152,7 @@ export interface TaskToolName {
   foreignName?: true
 }
 
-/** This package's own tools, which `listTools()` leaves out: their names are written here. */
+/** This package's own tools: `listTools()` leaves some of them out, so their names are written here. */
 const BUILT_IN: readonly string[] = [
   ASK_USER_TOOL,
   FIND_TOOLS_TOOL,
@@ -248,6 +248,8 @@ interface Call {
   path: string
   /** Of its arguments; absent when they are not known. */
   print?: string
+  /** They are not what the tool was called with: another call may look the same. */
+  changed?: true
   /** The consent gate refused it. */
   refusal?: Refusal
   /** A question the person answered. */
@@ -333,7 +335,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     callId ? `${path}/#${callId}` : `${path}/${name}`
   const called = (
     path: string,
-    { name, input, callId }: Extract<AgentEvent, { type: 'step.tool-call' }>,
+    { name, input, callId, inputChanged }: Extract<AgentEvent, { type: 'step.tool-call' }>,
   ): void => {
     const tool = labelOf(name)
     const print = printOf(input)
@@ -349,6 +351,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       name,
       path,
       ...(print === undefined ? {} : { print }),
+      ...(inputChanged ? { changed: true } : {}),
       ...(refusal ? { refusal } : {}),
       began: (clock += 1),
       action: {
@@ -437,7 +440,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       const { ok: worked, failure: was } = c.action
       // Only a call made after the failure was known can be another try.
       if (worked !== false || c.name !== name || (c.ended ?? 0) > call.began) continue
-      const same = c.print !== undefined && c.print === call.print
+      const known = c.print !== undefined && !c.changed && !call.changed
+      const same = known && c.print === call.print
       if (!was || (was === 'retried' && same))
         c.action = { ...c.action, failure: same ? 'recovered' : 'retried' }
     }

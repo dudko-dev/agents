@@ -436,7 +436,8 @@ type AgentEventBody =
   /**
    * The message reached the model. `round` = between tool-calling rounds inside a step, so
    * the rest of that step can act on it (the replanner weighs it at the end of the step);
-   * `step` = at a step boundary, where it forces the replanner to look at the plan;
+   * `step` = at a step boundary, where it forces the replanner to look at the plan (in a graph:
+   * at the end of a wave, once the graph editor's decision about it is on record);
    * `final` = just before the answer is written.
    */
   | {
