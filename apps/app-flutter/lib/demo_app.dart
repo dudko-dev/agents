@@ -5464,7 +5464,7 @@ class DemoAppState extends State<DemoApp> {
         convert: 'always',
         // Files off (Settings → Tools): no Files panel nor its button, and an
         // attachment goes with its message only; the pictures an answer made still show.
-        showFiles: s.filesPanel && s.workspace,
+        showFilesPanel: s.filesPanel && s.workspace,
         showChatSearch: s.chatSearch,
         showFileSearch: s.fileSearch,
         keepAttachments: s.workspace,
