@@ -423,6 +423,7 @@ export {
 export type {
   TaskAgent,
   TaskBoard,
+  TaskBoardLimits,
   TaskBoardOptions,
   TaskInfo,
   TaskOutcome,

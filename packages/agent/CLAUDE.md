@@ -220,7 +220,8 @@
     `load_skill`, `read_skill_file`; `BUILT_IN` in `task-progress.ts` names all: a new built-in tool goes
     there), and an event may show other arguments than the call had (`inputChanged`, set in
     `executor.ts` and `slimEvent`): such a call is never the same as another. `limits` (one budget for all
-    tasks) is refused until the runner asks a budget on `RunControlPort`, as the sibling's does.
+    tasks) is on the control's port (`RunControlPort.budget`), asked by `budgetBreach` in `runner.ts`
+    and the executor's `stopWhen` of the run, its helpers and nodes.
     `task-progress.ts` is a security boundary: what a dispatcher model reads of a task. A new event
     or field read there needs a `guard:` test and a mutation check.
   - `task-dispatcher.ts` (`createTaskDispatcher`): the tools of a fast model (a voice, a small chat
