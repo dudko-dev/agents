@@ -815,10 +815,11 @@ belongs to the words it answers. A call that comes later than that is given to t
 same; a host that acts only on words not answered yet should refuse it. A shorter time writes
 answers down sooner, and leaves more calls too late. A call that comes after the person has said
 something else looks like a call for those newer words. "Mm-hm", of the model or of the person over
-the model, is heard and is no turn; nor does a bare "yes", "okay" or "right" over the model stop
-it. The person's other words stop an answer; a sound without words does not. The session's status is
-`thinking` until the answer is over: `turnEndMs` longer than the voice sounds. The transport plays what comes in a queue and cuts it itself at those words; Google advises a
-short queue and leaving the pause to the model, which would play on over the person for longer.
+the model, is heard and is no turn; nor does a bare "yes", "okay" or "right" over the model stop it.
+The person's other words stop an answer; a sound without words does not. The session's status is
+`thinking` until the answer is over: `turnEndMs` longer than the voice sounds. The transport plays
+what comes in a queue and cuts it itself at those words; Google advises a short queue and leaving
+the pause to the model, which would play on over the person for longer.
 
 **Functions.** The conversation goes on while a function runs, and the model tells the result when
 it comes. Google says that the model may fill the time or make a result up when a function takes

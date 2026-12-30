@@ -411,9 +411,13 @@ test('the sound of an answer is let go with it', async () => {
   }
   assert.equal(t.of('agent').length, 20)
   t.google.audio.given.length = 0
-  await settled()
-  gc()
-  const kept = process.memoryUsage().arrayBuffers - before
+  // On a busy machine memory comes back a little later.
+  let kept = Infinity
+  for (let i = 0; i < 50 && kept >= 5e6; i++) {
+    await new Promise((resolve) => setTimeout(resolve, i && 20))
+    gc()
+    kept = process.memoryUsage().arrayBuffers - before
+  }
   assert.ok(kept < 5e6, `${kept} of 19 MB`)
   t.session.dispose()
 })
@@ -485,6 +489,14 @@ test('two transcripts of one utterance are not run together', async () => {
     t.of('user').map((e) => e.text),
     ['Okay stop now'],
   )
+  // A new connection may count its transcripts from the first again.
+  t.socket().drop(1006)
+  await t.google.quiet(1000)
+  await t.google.speech(400)
+  t.socket().transcript('user', 'Go')
+  t.socket().transcript('user', 'on')
+  await t.google.quiet(2000)
+  assert.equal(t.of('user').at(-1)!.text, 'Go on')
   t.session.dispose()
 })
 

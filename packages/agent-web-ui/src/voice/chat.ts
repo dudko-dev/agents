@@ -305,6 +305,8 @@ interface Talk {
   spoke: boolean
   /** When the last of `unsent` was heard. */
   unsentAt: number
+  /** The messages as the last run left them: an exchange recorded after it is not of it. */
+  left?: readonly ChatMessage[]
   /** The model's answer that is not over yet. */
   answering?: string
   /** A bare "stop" was taken at once: what came of the run is in the messages from here on. */
@@ -902,6 +904,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const liveHeard = (t: Talk, text: string) => {
     // What the model did not act on in a while was not for it, unless it is answering just that.
     if (participant && !t.answering && now() - t.unsentAt > UNSENT_MS) t.unsent.length = 0
+    // A model that said nothing with `not_for_me` had no turn to end.
+    if (!t.answering) t.quiet = false
     t.spoke = true
     t.halted = undefined
     // A bare "stop" is taken at once: neither a name nor the model's call is waited for.
@@ -969,11 +973,12 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         result: call.status === 'calling' ? 'running' : call.ok === false ? 'failed' : 'done',
       }))
 
+  const leftBy = (t: Talk) => t.left ?? chat.getSnapshot().messages
+
   /** What exactly came of the runs since the chat had `before` messages. */
-  const outcomeOf = (before: number) => {
-    const answers = chat
-      .getSnapshot()
-      .messages.slice(before)
+  const outcomeOf = (t: Talk, before: number) => {
+    const answers = leftBy(t)
+      .slice(before)
       .filter((m) => m.role === 'assistant')
     const last = answers.at(-1)
     const calls = answers.flatMap(callsOf)
@@ -1029,7 +1034,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       if (halted === undefined && !s.isRunning) return reply({ state: 'nothing running' })
       const before = halted ?? Math.max(0, s.messages.length - 1)
       if (s.isRunning) stopRun(s)
-      if (await runOver(t, signal)) reply(outcomeOf(before))
+      if (await runOver(t, signal)) reply(outcomeOf(t, before))
     }
     switch (call.name) {
       case 'not_for_me':
@@ -1097,7 +1102,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
             error: chat.getSnapshot().error ?? 'The task could not be started.',
           })
         }
-        if (await runOver(t, signal)) reply(outcomeOf(before))
+        if (await runOver(t, signal)) reply(outcomeOf(t, before))
         return
       }
       default:
@@ -1114,6 +1119,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (s.sessionId !== t.sessionId || (s.messages !== t.messages && s.messages.length === 0))
       return end(t, 'left')
     t.messages = s.messages
+    t.left = s.isRunning ? undefined : (t.left ?? s.messages)
     session.setWorking(
       s.isRunning ||
         s.pendingApprovals.length > 0 ||
@@ -1248,7 +1254,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (reply !== undefined) return void say(reply)
     // A task already under way is told of by whoever waits for it.
     if (isRunning || !(await runOver(t, new AbortController().signal))) return
-    const last = lastAnswer(chat.getSnapshot().messages.slice(messages.length))
+    const last = lastAnswer(leftBy(t).slice(messages.length))
     if (last && !last.stopped) void say(last.error ? words.failed : speakableText(last.content))
   }
 

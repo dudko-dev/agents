@@ -681,11 +681,11 @@ export const createGeminiDuplexTransport = (
     let doubtUntil = -Infinity
     const readPerson = (id: string, text: string, type: string | undefined) => {
       if (!text && !writtenIn.has(id)) return
-      const more = !writtenIn.has(id)
+      const before = writtenIn.get(id)
       const u = writerOf(id)
       if (closed || u.done) return
       // The words of another transcript.
-      if (more && u.final && !/\s$/.test(u.final) && !/^\s/.test(text)) u.final += ' '
+      if (before !== u && u.final && !/\s$/.test(u.final) && !/^\s/.test(text)) u.final += ' '
       if (!u.ended && !textOf(u)) u.spokeAt = Math.max(u.start, now() - WORDS_LAG_MS)
       if (!textOf(u) && now() < doubtUntil) u.doubtful = true
       write(u, text, type)

@@ -266,6 +266,7 @@ test('an answered question and a new request are two things', async () => {
     'user: how are you',
     'assistant: Fine.',
   ])
+  assert.equal(h.result('c1').answer, ANSWER, 'the task’s own answer, not “Fine.”')
   assert.equal(c.calls.filter((x) => x.user.includes('how are you')).length, 0)
   h.voice.dispose()
   c.chat.dispose()
@@ -459,6 +460,43 @@ test('not_for_me: no result is given, nothing runs, is kept or sent later', asyn
   c.chat.dispose()
 })
 
+test('what is said after not_for_me is an exchange of its own, and is kept', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('did you feed the cat')
+  await h.call('n1', 'not_for_me')
+  await h.flush(2000)
+  await h.ask('how old is Rome')
+  await h.answer('Very old.')
+  await h.ask('write the notes')
+  await h.call('c1', 'request')
+  await waitFor(h, () => h.result('c1') !== undefined, 'the result')
+  await h.flush()
+  assert.deepEqual(c.said(), [
+    'user: write the notes',
+    `assistant: ${ANSWER}`,
+    'user: how old is Rome',
+    'assistant: Very old.',
+  ])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('what the model still says to words not for it is not kept, whatever is said over it', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('did you feed the cat')
+  h.socket().speak('I have no cat, but I can look for one.', 6000)
+  await h.call('n1', 'not_for_me')
+  await h.flush(3000)
+  await h.live.speech(300)
+  h.socket().transcript('user', 'okay')
+  await h.flush(20_000)
+  assert.deepEqual(c.said(), [])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('another name is the next interaction’s', async () => {
   const c = await chatOf()
   const h = await liveChat(c, { assistantName: 'Nova' })
@@ -482,6 +520,29 @@ test('what was overheard is sent by the button, and its answer is said', async (
   for (let i = 0; i < 200 && c.chat.getSnapshot().isRunning; i++) await h.flush()
   assert.deepEqual(c.said(), ['user: write the notes', `assistant: ${ANSWER}`])
   await waitFor(h, () => h.live.live.length > 0, 'the reader')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('the answer said for what was overheard is its own, not an older exchange', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('how are you')
+  await h.answer('Fine.')
+  await h.ask('write the notes')
+  await h.call('n1', 'not_for_me')
+  c.kit.hold()
+  assert.equal(h.voice.sendOverheard(h.voice.getSnapshot().overheard!.id), true)
+  // The older exchange waits for the end of the run.
+  await waitFor(h, () => c.kit.ran.length === 1, 'the tool')
+  await h.flush(2500)
+  c.kit.release()
+  await waitFor(h, () => c.said().length === 4, 'both exchanges')
+  assert.equal(c.said().at(-1), 'assistant: Fine.')
+  await waitFor(h, () => h.live.live.length > 0, 'the reader')
+  const said = () => JSON.stringify(h.live.live.map((s) => s.sent))
+  await waitFor(h, () => said().includes(ANSWER), 'the answer')
+  assert.ok(!said().includes('Fine.'))
   h.voice.dispose()
   c.chat.dispose()
 })
