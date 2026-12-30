@@ -2,7 +2,7 @@
 // in what is asked of it. It writes the tag down with `save_note` and answers `Answer tag.`;
 // `[q…]` asks the person a question instead, `[w…]` writes twice (the second time as `w…+`),
 // `[l…]` writes a lesson down, `[h…]` has a helper do the writing, `[e…]` calls a server's tool
-// that asks the person, `[f…]` fails.
+// that asks the person, `[f…]` fails (streamed: when [TaggedModel.fail] is called).
 
 import 'dart:async';
 import 'dart:convert';
@@ -55,6 +55,13 @@ class TaggedModel extends LanguageModel {
 
   void push(String tag, String text) => _answers[tag]!.add(TextDeltaPart(text));
 
+  /// The call under way breaks off: the provider refuses it.
+  void fail(String tag) {
+    final call = _answers.remove(tag)!;
+    call.addError(ApiCallError(message: 'the provider is gone', statusCode: 401));
+    unawaited(call.close());
+  }
+
   void end(String tag) {
     final answer = _answers.remove(tag)!;
     answer.add(
@@ -77,6 +84,10 @@ class TaggedModel extends LanguageModel {
       return _summarize();
     }
     if (streamed) {
+      // `[f…]`: the call is under way until the test breaks it off ([fail]), and stays refused.
+      if (tag.startsWith('f') && !system.contains('You are the SYNTHESIZER')) {
+        return _stream(tag, options.abortSignal);
+      }
       if (system.contains('You are the SYNTHESIZER')) {
         asked.add(tag);
         return _stream(tag, options.abortSignal);
