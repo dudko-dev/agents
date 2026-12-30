@@ -563,3 +563,47 @@ test('store: thinking - a derived store, setThinking before and after the contro
   agent.destroy()
   assert.equal(agent.setThinking('high'), false, 'destroyed')
 })
+
+// ── chats answered at once ───────────────────────────────────────────────
+
+test('store: backgroundRuns - a chat goes on, is marked and followed, through a controller made again', async () => {
+  const note = noteTool()
+  const config = base(noting().model, {
+    tools: { save_note: note.tool },
+    toolApproval: { mode: 'ask-writes' },
+  })
+  const agent = createAgent(config, { backgroundRuns: { maxRuns: 1 } })
+  const followed: string[] = []
+  const left: string[] = []
+  // Before there is a controller: followed once one is made.
+  agent.followHiddenChats({ update: (view) => followed.push(view.sessionId), release: () => {} })
+  agent.followHiddenChats({ update: (view) => left.push(view.sessionId), release: () => {} })()
+  assert.equal(agent.runRefusal(), undefined)
+
+  // Each round has a controller of its own: the one before is gone with its last subscriber.
+  for (const [asked, other] of [
+    ['a', 'b'],
+    ['c', 'd'],
+  ]) {
+    const chat = mount(agent)
+    await until(() => chat.last().isReady, 'the agent')
+    agent.loadChat({ sessionId: asked, messages: [] })
+    const run = agent.run('go')
+    await until(() => chat.last().pendingApprovals.length === 1, 'the consent')
+    agent.loadChat({ sessionId: other, messages: [] })
+    assert.deepEqual(chat.last().chats, { [asked]: 'waiting' })
+    assert.equal(chat.last().backgroundRuns, true)
+    assert.deepEqual(agent.runRefusal(), { reason: 'too-many-chats', limit: 1 })
+    assert.ok(followed.includes(asked), `${asked} is followed`)
+    if (asked === 'a') agent.stopChat(asked)
+    else agent.stopAll()
+    assert.equal((await run)?.stopped, true)
+    assert.equal(agent.runRefusal(), undefined)
+    chat.off()
+    await microtasks()
+  }
+  assert.deepEqual(left, [])
+  assert.equal(note.written.length, 0)
+  agent.destroy()
+  assert.doesNotThrow(() => agent.followHiddenChats({ update: () => {}, release: () => {} })())
+})

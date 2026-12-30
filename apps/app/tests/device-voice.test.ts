@@ -355,7 +355,8 @@ describe('Chatterbox-Turbo: a second model of your voice on this device', () => 
       assert.equal(parseSettings(JSON.stringify({ cloneModel: bad })).cloneModel, undefined)
   })
   test('the chosen model reads (the chat speaks with it) and Settings shows and downloads it', () => {
-    assert.match(src('ui/ChatScreen.tsx'), /speakOnDevice\(\s*reading\.model,/)
+    assert.match(src('ui/ChatScreen.tsx'), /deviceSpeakerOf\(reading, \{/)
+    assert.match(src('agent/speaker.ts'), /speakOnDevice\(\s*reading\.model,/)
     const ui = src('ui/settings/DeviceVoices.tsx')
     assert.match(ui, /const ready = useDeviceModel\(model\)\.state === 'ready'/)
     assert.match(ui, /<DeviceModel key=\{model\} id=\{model\} \/>/)

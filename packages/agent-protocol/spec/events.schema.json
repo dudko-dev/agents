@@ -1963,6 +1963,10 @@
             "callId": {
               "type": "string",
               "description": "The id the tool was called with, the same in the call and its result. Absent in the prompted tool mode."
+            },
+            "inputChanged": {
+              "const": true,
+              "description": "`input` is not what the model gave: the host's sanitizer changed it, or a long string was cut. Two such calls that look the same may differ."
             }
           }
         }

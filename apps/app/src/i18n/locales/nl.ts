@@ -521,6 +521,78 @@ const nl: Catalog = {
   'voice.pendingSetup':
     '{model}, gekozen bij Instellingen → Spraak, kan niet op dit apparaat draaien: kies daar een ander model.',
   'voice.pendingAction': 'Spraakinstellingen',
+  'talk.title': 'Gesprek',
+  'talk.lead':
+    'Praat handsfree: de assistent luistert, antwoordt hardop en luistert weer. Wat gezegd wordt blijft als tekst in de chat. Het geluid wordt niet bewaard.',
+  'talk.on': 'Spraakgesprek',
+  'talk.way': 'Manier van praten',
+  'talk.wayLive': 'Google AI-streaming',
+  'talk.wayChain': 'Herkennen en voorlezen',
+  'talk.price': 'Ongeveer {price} per minuut',
+  'talk.priceUnder': 'Minder dan {price} per minuut',
+  'talk.soundLive':
+    'Geluid wordt met uw sleutel naar Google AI gestreamd, en Google antwoordt hardop.',
+  'talk.soundSent': 'Geluid wordt met uw sleutel naar {provider} gestuurd om het uit te schrijven.',
+  'talk.soundServer': 'Geluid wordt naar uw server, {provider}, gestuurd om het uit te schrijven.',
+  'talk.soundGateway': 'Geluid gaat via uw Cloudflare AI Gateway om te worden uitgeschreven.',
+  'talk.soundHere':
+    'Spraak wordt op dit apparaat herkend en het geluid ervan wordt nergens heen gestuurd.',
+  'talk.readBy': '{provider} leest de antwoorden voor en ontvangt de tekst ervan.',
+  'talk.readBrowser': 'De stemmen van uw browser lezen de antwoorden voor.',
+  'talk.readHere': 'Een spraakmodel op dit apparaat leest de antwoorden voor.',
+  'talk.none':
+    'Verbind Google AI of een aanbieder met spraakherkenning, of download een spraakmodel, om hier te praten.',
+  'talk.name': 'Naam van de assistent',
+  'talk.nameHint': 'U kunt hem zo aanspreken. Leeg: geen naam.',
+  'talk.silence': 'Stoppen na een stilte van',
+  'talk.max': 'Langste gesprek',
+  'talk.minutes': '{count} min',
+  'talk.strict': 'Bij een gesproken ja hoort ook een getal',
+  'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.autopilot': 'Automatische piloot in gesprekken',
+  'talk.autopilotHint':
+    'Acties lopen zonder vragen; onomkeerbare worden eerst aangekondigd. Eenmaal verschijnt een waarschuwing.',
+  'talk.consentTitle': 'Geluid naar {provider} sturen?',
+  'talk.consentKept':
+    'Het geluid wordt niet bewaard. Wat gezegd is, wordt gewone berichten van de chat.',
+  'talk.consentAllow': 'Toestaan en starten',
+  'talk.autoTitle': 'Op de automatische piloot',
+  'talk.autoSoon':
+    'Dit wordt na de aankondiging uitgevoerd als u niets zegt. Zeg „{stop}” om te annuleren.',
+  'talk.autoIn':
+    'Dit wordt over {seconds} s uitgevoerd als u niets zegt. Zeg „{stop}” om te annuleren.',
+  'talk.stop': 'Stoppen',
+  'talk.errorKey':
+    'De sleutel van {provider} ontbreekt of is geweigerd. Controleer hem bij „Aanbieders”.',
+  'talk.errorOffline': 'U bent offline. Voor een gesprek is verbinding nodig.',
+  'talk.errorStart': 'Het gesprek kon niet beginnen.',
+  'talk.sayWrite': 'het bestand {path} schrijven',
+  'talk.sayDelete': 'het bestand {path} verwijderen',
+  'talk.saySkill': 'de vaardigheid {name} van de server {server} lezen',
+  'talk.saySetting': 'de instelling {label} van {from} in {to} veranderen',
+  'talk.saySettingTo': 'de instelling {label} in {to} veranderen',
+  'talk.sayAction': '{label} uitvoeren',
+  'talk.sayAddress': 'op {url}',
+  'talk.sayTool': 'het hulpmiddel {tool} gebruiken',
+  'talk.sayServerTool': 'het hulpmiddel {tool} van {server} gebruiken',
+  'talk.sayMore': 'en meer, op het scherm',
+  'talk.sayOn': 'aan',
+  'talk.sayOff': 'uit',
+  'talk.saySilence': 'Het is al een tijdje stil, dus ik stop met luisteren.',
+  'talk.sayTime': 'De tijdslimiet is bereikt, dus ik stop met luisteren.',
+  'talk.sayStopped': 'Gestopt.',
+  'talk.sayAutopilotOff':
+    'De automatische piloot staat uit. Elk verzoek om toestemming wacht op u.',
+  'talk.sayNotReady': 'Ik ben nog niet klaar.',
+  'talk.sayFailed': 'Dat is niet gelukt.',
+  'talk.sayAnnounce': 'Ik ga nu {action}. Zeg iets als ik eerst moet vragen.',
+  'talk.sayMayI': 'Mag ik {action}?',
+  'talk.sayMayICode': 'Mag ik {action}? Zeg „ja” en {code} om het toe te staan.',
+  'talk.sayOnScreen': 'Antwoord op het scherm, alstublieft.',
+  'talk.sayQuestion': '{question} De keuzes zijn: {options}.',
+  'talk.sayChoose': 'Kies een van deze: {options}.',
+  'talk.stopPhrases': 'stop, hou op, annuleer, annuleren',
+  'talk.askPhrases': 'vraag het me, automatische piloot uit',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':
@@ -573,6 +645,13 @@ const nl: Catalog = {
   'set.hostsFull': 'De lijst is vol. Verwijder een site om een andere toe te voegen.',
   'set.hostLast':
     'De laatste site blijft in de lijst. Zet lezen uit als er geen site gelezen mag worden.',
+  'set.hostsAsk':
+    'Is er een site nodig die niet in de lijst staat, dan vraagt de assistent het in de chat.',
+  'set.siteFromChat': 'toegevoegd vanuit de chat',
+  'set.siteListFull':
+    'De lijst met sites is vol, dus {host} is niet opgeslagen. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
+  'set.siteNotSaved':
+    '{host} kon niet aan de lijst met sites worden toegevoegd. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
   'set.ask': 'Vragen aan u',
   'set.askLead': 'De assistent kan bij u navragen wanneer hij iets mist.',
   'set.approvals': 'Bevestigingen',

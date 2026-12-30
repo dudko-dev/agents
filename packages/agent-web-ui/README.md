@@ -203,11 +203,11 @@ The contract:
   the config has no `model` yet) and starts following other tabs. Make one when the view appears.
 - `getSnapshot()` is everything the view draws: the `AgentUiState`, `status`, `isReady`,
   `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
-  `thinkingLevels`, `chats`. It is frozen,
+  `thinkingLevels`, `chats`, `backgroundRuns`. It is frozen,
   the same object while nothing changes and a new one after every change.
 - `subscribe(listener)` calls `listener` after every change - never at once - and returns the
   unsubscribe (React's `useSyncExternalStore` contract).
-- The methods: `run`, `stop`, `stopAll`, `runRefusal`, `followHiddenChats`, `send`,
+- The methods: `run`, `stop`, `stopAll`, `stopChat`, `runRefusal`, `followHiddenChats`, `send`,
   `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
@@ -233,8 +233,9 @@ Options (`AgentControllerOptions`): `onEvent`, `onRunEvent`, `onRunEnd`, `autoSt
 `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`, `thinking`,
 `thinkingLevels`, `backgroundRuns`. `onRunEvent(event, run)` is `onEvent`
 with the run the event is of (`AgentRunInfo`: `runId`, and the `sessionId` the run writes, shown or
-not); `onRunEnd(run)` is called once a run this controller started is over, however it ended,
-before a follow-up of it begins: keep what belongs to one run by `runId` and drop it there.
+not); `onRunEnd(run, outcome)` is called once a run this controller started is over, however it
+ended (`outcome`: `stopped`, and `error` when it failed), before a follow-up of it begins: keep
+what belongs to one run by `runId` and drop it there.
 `createInitialAgentSnapshot(config, options?)` is the snapshot before any controller exists (a
 first render that must not make one, a server render).
 
@@ -248,8 +249,8 @@ person opens another one.
 - The snapshot is the chat shown. `chats` names the others: `'working'`, `'waiting'` (for a consent
   or an answer of the person's), `'unseen'` or `'failed'` (over, not looked at since). Listeners
   hear nothing else of a hidden chat.
-- `stop` and `send` act on the shown chat, and `setThinking` on what is sent next; `stopAll()`
-  stops every chat (a page being frozen). `reset` clears the shown chat and stops its run; the
+- `stop` and `send` act on the shown chat, and `setThinking` on what is sent next;
+  `stopChat(id)` stops one chat, shown or not, and `stopAll()` every one. `reset` clears the shown chat and stops its run; the
   other chats go on.
 - At most `maxRuns` chats are answered at once (default 3, one that waits for the person counts),
   and only one of them by a model on this device. A run over a limit is refused, not queued:
@@ -488,6 +489,15 @@ of it) and `interrupted`. Show `spoken`: the person did not hear the rest. The s
 is given up to the word its audio had reached, estimated from the player's position; a browser voice
 (`speak`) does not tell its position, so there the cut sentence is left out. Code blocks are not
 read aloud, and count once the voice has passed them.
+
+### What a screen draws
+
+`VoiceViewState` is the session's snapshot and what its host knows besides (the elapsed seconds,
+the words heard and said, the level, autopilot, `assistantName`, `overheard`);
+`voiceViewStateOf(snapshot, host)` puts them together. `voicePhaseOf`, `voiceStatusText`,
+`voiceHintText`, `voiceCaption`, `voiceAssistantName`, `voiceProblemOf` and `formatVoiceClock` say
+what follows from it. The components are
+`@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
 
 ### The chained transport
 

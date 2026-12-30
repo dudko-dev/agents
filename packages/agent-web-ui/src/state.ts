@@ -273,6 +273,20 @@ const siteOf = (event: object): { site?: { host: string; url: string } } => {
     : {}
 }
 
+// The core's `siteWrite` (`egress.siteHeaders`): taken whole or not at all.
+const siteWriteOf = (event: object): Pick<ApprovalView, 'siteWrite'> => {
+  const w = (event as { siteWrite?: Partial<NonNullable<ApprovalView['siteWrite']>> }).siteWrite
+  const whole =
+    typeof w?.method === 'string' &&
+    typeof w.url === 'string' &&
+    typeof w.host === 'string' &&
+    Array.isArray(w.headers) &&
+    w.headers.every((h) => typeof h === 'string') &&
+    (w.body === undefined || typeof w.body === 'string') &&
+    (w.contentType === undefined || typeof w.contentType === 'string')
+  return whole ? { siteWrite: w as NonNullable<ApprovalView['siteWrite']> } : {}
+}
+
 const withoutSkillBody = (a: ApprovalView): ApprovalView => {
   if (!a.skill || a.skill.body === undefined) return a
   const { body: _body, ...skill } = a.skill
@@ -754,6 +768,7 @@ const applySubagent = (
                 ...(inner.mcpSkills?.length ? { mcpSkills: inner.mcpSkills } : {}),
                 ...summaryOf(inner.summary),
                 ...siteOf(inner),
+                ...siteWriteOf(inner),
                 ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
               },
@@ -1703,6 +1718,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...summaryOf(event.summary),
             ...changeOf(event),
             ...siteOf(event),
+            ...siteWriteOf(event),
             // Asked in the tab that runs the tool: shown here, answered there.
             ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',

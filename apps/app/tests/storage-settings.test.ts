@@ -117,6 +117,13 @@ describe('which permission is the stricter', () => {
       skillsOff: [[], ['one'], ['one', 'two']],
       selfSettings: [true, false],
       selfSettingsOff: [[], ['one'], ['one', 'two']],
+      voiceChat: [true, false],
+      voiceChatSilenceMinutes: [10, 3, 1],
+      voiceChatMaxMinutes: [60, 30, 5],
+      voiceChatStrict: [false, true],
+      voiceChatAutopilot: [true, false],
+      voiceChatAutopilotSeen: [true, false],
+      voiceChatConsent: [['google', 'openai'], ['google'], []],
     }
     // The fields of several limits have their own tests below.
     const rules = Object.entries(STRICTER).filter(

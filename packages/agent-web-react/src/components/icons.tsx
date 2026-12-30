@@ -44,6 +44,13 @@ export const StopIcon = ({ size, className }: IconProps) => (
   </svg>
 )
 
+export const StopAllIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="4" y="8" width="12" height="12" rx="2" />
+    <path d="M9 4h9a2 2 0 0 1 2 2v9" />
+  </svg>
+)
+
 export const SpinnerIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={['awr-spin', className].filter(Boolean).join(' ')}>
     <path d="M21 12a9 9 0 1 1-6.219-8.56" />

@@ -124,6 +124,17 @@ test('a chat not on this device: said, nothing created, the host told what is sh
   await view.settle(() => !now().bound.notHere, 'dismissed')
 })
 
+test('a chat listed still but deleted elsewhere is said to be not on this device', async (t) => {
+  const { view, store, now } = await mount(t, undefined)
+  await view.settle(() => now().agent.sessionId === B, 'the latest')
+  // Gone from the store, before the list was read again.
+  await store.delete(A)
+  assert.ok(now().history.chats.some((c) => c.id === A))
+  await view.commit({ chatId: A })
+  await view.settle(() => now().bound.notHere, 'the notice')
+  assert.equal(now().agent.sessionId, B)
+})
+
 test('a hostile chat id is never read from the store', async (t) => {
   const { view, store, changes, now } = await mount(t, '../../x')
   await view.settle(() => !now().history.loading, 'the list read')

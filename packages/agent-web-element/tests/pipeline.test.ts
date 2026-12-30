@@ -24,6 +24,7 @@ const registry = new Registry()
 const warnings: string[] = []
 console.warn = (msg: string) => warnings.push(String(msg))
 
+const { CHAT_CSS } = await import('../dist/element.js')
 const mod = await import('../dist/pipeline.js')
 const {
   definePipelineEditor,
@@ -104,9 +105,29 @@ test('guard tokens: on the host, not on .awr-pipeline; the non-token declaration
 
 test('guard tokens: a sheet without the three token rules is refused', () => {
   assert.throws(() => shadowPipelineCss('.awr-pipeline { color: red }'), /0 token rules/)
+})
+
+test('guard sheets: the ui package’s rules, all of them, without its comments', () => {
   const require = createRequire(import.meta.url)
-  const real = readFileSync(require.resolve('@dudko.dev/agent-web-ui/pipeline.css'), 'utf8')
-  assert.equal(PIPELINE_CSS, real, 'the sheet is the ui package’s, verbatim')
+  const rules = (css: string) =>
+    css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  for (const [name, css] of [
+    ['pipeline.css', PIPELINE_CSS],
+    ['styles.css', CHAT_CSS],
+  ] as const) {
+    const real = readFileSync(require.resolve(`@dudko.dev/agent-web-ui/${name}`), 'utf8')
+    assert.ok(rules(css) === rules(real), `${name}: the same rules`)
+    // Only the marks the element's code looks for are left (every page would load the rest).
+    const left = css.match(/\/\*[\s\S]*?\*\//g) ?? []
+    assert.deepEqual(
+      left.filter((c) => !/^\/\* awr-[a-z-]+:(start|end) \*\/$/.test(c)),
+      [],
+      name,
+    )
+  }
 })
 
 test('guard value: only an object with nodes and edges is drawn', () => {

@@ -60,7 +60,9 @@ export const useChatBinding = (
         const c = chatsRef.current
         if (!c) return false
         const listed = c.chats.some((x) => x.id === id)
-        const opened = await c.select(id)
+        let missing = false
+        const opened = await c.select(id, { onMissing: () => (missing = true) })
+        if (missing) return 'missing'
         // A history of the host's own may resolve nothing: what its list said then.
         return typeof opened === 'boolean' ? opened : listed
       },

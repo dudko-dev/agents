@@ -1,7 +1,13 @@
 # Unreleased
 
 ### :tada: Enhancements
-- `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+- **Several chats answered at once:** the property `backgroundRuns` and the attribute `background-runs` (off by default), the methods `stopAll`, `stopChat` and `runRefusal`, and the `options` `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal`, `confirmDeleteAnswering`. A run a limit refuses sends no `dd-agent-message`, and `dd-agent-run-end` is told once for each run, also of a chat that is not shown (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+- `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run, outcome)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+- `dd-agent-approval-requested` carries `siteWrite` for a change to a site with access set up, and the chat draws its card (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+- `dd-agent-approval-requested` carries `site` for a site the assistant asks to read (the core's `egress.ask`), the element takes `showSiteNote`, and the chat draws its card (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
+
+### :zap: Performance
+- **About 50 KB less to load:** the stylesheet inside the element no longer carries its comments
 
 ### :bug: Fixes
 - **A low chat keeps the header and Send on the screen** (a phone on its side, a keyboard up, a small box on a page); the model's chip keeps its name; file names deep in folders stay readable; messages read in their own direction (the chat of `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)

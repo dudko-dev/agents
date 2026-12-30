@@ -8,6 +8,7 @@ import 'package:dudko_agent_app/servers/server_calls.dart' show serverMarkOf;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
+import 'package:dudko_agent_app/settings/sites.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.id == id);
@@ -18,6 +19,7 @@ AgentConfig _config(
   Set<String> keys = const {'google'},
   bool onDevice = false,
   List<Skill> userSkills = const [],
+  void Function(String host)? onAllowHost,
 }) {
   final s = DemoSettings(set);
   final m = _model(model);
@@ -31,6 +33,7 @@ AgentConfig _config(
     effect: effectOf(s, m, keys),
     onDevice: onDevice,
     userSkills: userSkills,
+    onAllowHost: onAllowHost,
   );
 }
 
@@ -90,6 +93,101 @@ void main() {
     // Something that is not a host list (a credential in the wrong box) leaves the default.
     final wrong = DemoSettings({'egressAllow': 'sk-${'t3st' * 8}'});
     expect(wrong.egressAllow, defaultSettings['egressAllow']);
+  });
+
+  test('web_fetch: another site is asked about, and "Always" reaches the app', () {
+    final kept = <String>[];
+    final policy = _config(const {}, onAllowHost: kept.add).egress! as EgressPolicy;
+    expect(policy.ask, isTrue);
+    // Under the empty list ("Any") the core ignores `ask`.
+    expect(resolveEgressPolicy(policy).ask, isTrue);
+    final any = _config(const {'egressAllow': ''}).egress! as EgressPolicy;
+    expect(resolveEgressPolicy(any).ask, isFalse);
+    policy.onAllowHost!('example.com');
+    expect(kept, ['example.com']);
+  });
+
+  group('"Always" on a site the chat asked about', () {
+    const list = defaultEgressAllow;
+
+    test('the exact host goes on the list, marked as from a chat', () {
+      final added = allowSite(list, const [], 'example.com');
+      expect(added.refused, isNull);
+      expect(added.patch, {
+        'egressAllow': '$list, example.com',
+        'egressFromChat': ['example.com'],
+      });
+      // The marks of sites still listed stay; one of a site taken off meanwhile goes.
+      expect(
+        allowSite('a.example', const [
+          'a.example',
+          'gone.example',
+        ], 'b.example').patch['egressFromChat'],
+        ['a.example', 'b.example'],
+      );
+    });
+
+    test('never a wildcard, a range or an address: the exact host or nothing', () {
+      for (final host in [
+        '*.example.com',
+        '10.0.0.0/8',
+        'https://example.com/a',
+        'a_b.example',
+        '::1',
+      ]) {
+        final added = allowSite(list, const [], host);
+        expect(added.patch, isEmpty, reason: host);
+        expect(added.refused, SiteRefusal.bad, reason: host);
+      }
+    });
+
+    test('a site already there changes nothing; a full list and a key are refused', () {
+      final there = allowSite(list, const [], 'API.github.com');
+      expect(there.patch, isEmpty);
+      expect(there.refused, isNull);
+      final full = '${'a' * (egressAllowMax - 20)}.example';
+      expect(isEgressAllow(full), isTrue);
+      expect(allowSite(full, const [], 'one-more.example').refused, SiteRefusal.full);
+      final key = 'sk-ant-api03-${'Tq4w' * 10}.example';
+      expect(allowSite(list, const [], key).refused, SiteRefusal.secret);
+    });
+
+    test('"Any" stays "Any": one site there would be the only one read', () {
+      final added = allowSite('', const [], 'example.com');
+      expect(added.patch, isEmpty);
+      expect(added.refused, isNull);
+    });
+
+    test('the person\'s own change drops the marks of what they took or typed', () {
+      const marks = ['example.com'];
+      expect(keptChatSites(marks, 'a.example, example.com', 'a.example'), isEmpty);
+      expect(keptChatSites(marks, 'a.example', 'a.example, example.com'), isEmpty);
+      expect(keptChatSites(marks, 'a.example, example.com', 'example.com'), marks);
+      expect(keptChatSites(marks, 'a.example, example.com', ''), marks);
+      expect(keptChatSites(marks, '', 'a.example, example.com'), marks);
+    });
+
+    test('the marks as stored: exact hosts only', () {
+      expect(DemoSettings(const {}).egressFromChat, isEmpty);
+      for (final value in [
+        ['*.b.example'],
+        ['https://c.example'],
+        ['D.example'],
+        'a.example',
+        [3],
+      ]) {
+        expect(DemoSettings({'egressFromChat': value}).egressFromChat, isEmpty, reason: '$value');
+        expect(storableSettings({'egressFromChat': value}), isEmpty, reason: '$value');
+      }
+      expect(
+        storableSettings(const {
+          'egressFromChat': ['a.example'],
+        }),
+        {
+          'egressFromChat': ['a.example'],
+        },
+      );
+    });
   });
 
   test('a list of sites that names none is the default one, never "any"; only empty is', () {

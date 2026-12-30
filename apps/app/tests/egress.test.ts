@@ -5,9 +5,12 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import type { ISearchConfig } from '@dudko.dev/agent-web'
+import { resolveEgressPolicy, type ISearchConfig } from '@dudko.dev/agent-web'
 import {
   addSite,
+  allowSite,
+  keptChatSites,
+  onlyAdded,
   DEFAULT_EGRESS_ALLOW,
   EGRESS_ALLOW_MAX,
   egressHosts,
@@ -163,6 +166,98 @@ describe('the list by rows (Settings → Tools): one text of hosts, as it is kep
   })
 })
 
+describe('“Always” on a site the chat asked about', () => {
+  const list = 'en.wikipedia.org, api.github.com'
+
+  test('the exact host goes on the list, marked as from a chat', () => {
+    assert.deepEqual(allowSite({ egressAllow: list }, 'example.com'), {
+      patch: { egressAllow: `${list}, example.com`, egressFromChat: ['example.com'] },
+    })
+    // The marks of sites still listed stay; one of a site taken off meanwhile goes.
+    assert.deepEqual(
+      allowSite(
+        { egressAllow: 'a.example', egressFromChat: ['a.example', 'gone.example'] },
+        'b.example',
+      ).patch.egressFromChat,
+      ['a.example', 'b.example'],
+    )
+  })
+
+  test('never a wildcard, a range or an address: the exact host or nothing', () => {
+    for (const host of [
+      '*.example.com',
+      '10.0.0.0/8',
+      'https://example.com/a',
+      'a_b.example',
+      '::1',
+    ])
+      assert.deepEqual(allowSite({ egressAllow: list }, host), { patch: {}, refused: 'bad' }, host)
+  })
+
+  test('a site already there changes nothing; a full list and a key are refused', () => {
+    assert.deepEqual(allowSite({ egressAllow: list }, 'API.github.com'), { patch: {} })
+    const full = `${'a'.repeat(EGRESS_ALLOW_MAX - 20)}.example`
+    assert.equal(parseSettings(JSON.stringify({ egressAllow: full })).egressAllow, full)
+    assert.deepEqual(allowSite({ egressAllow: full }, 'one-more.example'), {
+      patch: {},
+      refused: 'full',
+    })
+    assert.deepEqual(
+      allowSite({ egressAllow: list }, 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789.example'),
+      { patch: {}, refused: 'secret' },
+    )
+  })
+
+  test('“Any” stays “Any”: one site there would be the only one read', () => {
+    assert.deepEqual(allowSite({ egressAllow: '' }, 'example.com'), { patch: {} })
+  })
+
+  test('the person’s own change of the list drops the marks of what they took or typed', () => {
+    const marks = ['example.com']
+    assert.deepEqual(keptChatSites(marks, 'a.example, example.com', 'a.example'), [])
+    // Typed again after it was taken off: theirs, not the chat's.
+    assert.deepEqual(keptChatSites(marks, 'a.example', 'a.example, example.com'), [])
+    assert.deepEqual(keptChatSites(marks, 'a.example, example.com', 'example.com'), marks)
+    // "Any" and back: the list comes back with its marks.
+    assert.deepEqual(keptChatSites(marks, 'a.example, example.com', ''), marks)
+    assert.deepEqual(keptChatSites(marks, '', 'a.example, example.com'), marks)
+  })
+
+  test('the marks as stored: exact hosts only, none where there are none', () => {
+    const s = stored({
+      egressFromChat: [
+        'a.example',
+        '*.b.example',
+        'https://c.example',
+        3,
+        'a.example',
+        'D.example',
+      ],
+    })
+    assert.deepEqual(s.egressFromChat, ['a.example'])
+    for (const egressFromChat of [undefined, 'a.example', [], ['*.b.example']])
+      assert.equal('egressFromChat' in stored({ egressFromChat }), false)
+  })
+
+  test('a list that only grew waits for the run to end: the agent going is not made again', () => {
+    assert.equal(onlyAdded(['a.example'], ['a.example', 'b.example']), true)
+    assert.equal(onlyAdded(['a.example'], ['b.example', 'a.example']), true)
+    assert.equal(onlyAdded(['a.example'], ['a.example']), true)
+    // A host taken off, "Any", and reading off or on are taken at once.
+    for (const [built, wanted] of [
+      [
+        ['a.example', 'c.example'],
+        ['a.example', 'b.example'],
+      ],
+      [['a.example'], []],
+      [[], ['a.example']],
+      [['a.example'], undefined],
+      [undefined, ['a.example']],
+    ] as const)
+      assert.equal(onlyAdded(built, wanted), false, JSON.stringify([built, wanted]))
+  })
+})
+
 describe('the run', () => {
   const engine: ISearchConfig = {
     engine: async () => [
@@ -185,19 +280,37 @@ describe('the run', () => {
     assert.deepEqual(search, { config: { search: engine }, tools: {} })
   })
 
-  test('on: the policy’s allow list is the person’s hosts; empty is any public host', () => {
+  test('on: the policy’s allow list is the person’s hosts, another site asked about', () => {
     assert.deepEqual(webRun({ hosts: ['a.example'], searching: undefined }), {
-      config: { egress: { allow: ['a.example'] } },
+      config: { egress: { allow: ['a.example'], ask: true } },
       tools: {},
     })
-    assert.deepEqual(webRun({ hosts: [], searching: undefined }).config, { egress: { allow: [] } })
+    assert.equal(
+      resolveEgressPolicy(webRun({ hosts: ['a.example'], searching: undefined }).config.egress).ask,
+      true,
+    )
+    // Under the empty list ("Any") the core ignores `ask` (`resolveEgressPolicy`).
+    const any = webRun({ hosts: [], searching: undefined }).config.egress!
+    assert.deepEqual(any, { allow: [], ask: true })
+    assert.equal(resolveEgressPolicy(any).ask, false)
   })
 
   test('a host’s denied sites are the policy’s deny list', () => {
     assert.deepEqual(
       webRun({ hosts: ['a.example'], deny: ['x.example'], searching: undefined }).config,
-      { egress: { allow: ['a.example'], deny: ['x.example'] } },
+      { egress: { allow: ['a.example'], ask: true, deny: ['x.example'] } },
     )
+  })
+
+  test('“Always” reaches the app through the policy', () => {
+    const kept: string[] = []
+    const { config } = webRun({
+      hosts: ['a.example'],
+      searching: undefined,
+      onAllowHost: (host) => void kept.push(host),
+    })
+    void config.egress!.onAllowHost!('other.example')
+    assert.deepEqual(kept, ['other.example'])
   })
 
   test('with search: web_search beside web_fetch, its results not cut to the hosts to read', async () => {
@@ -208,7 +321,8 @@ describe('the run', () => {
     })
     assert.equal(web.config.search, undefined, 'the core would filter by `egress`')
     assert.deepEqual(Object.keys(web.tools), ['web_search'])
-    // Any public site; the denied and the internal ones stay out.
+    // Any public site; the denied and the internal ones stay out. No question about a site: the
+    // search has its own policy, and only `web_fetch` asks.
     assert.deepEqual(await found(web.tools.web_search), ['listed', 'other'])
     assert.match((web.tools.web_search as { description: string }).description, /web_fetch/)
   })
@@ -226,9 +340,18 @@ describe('the instruction', () => {
     const text = instruction(false, hosts)
     assert.ok(text.includes(readWebLine(hosts)))
     assert.ok(!text.includes(NO_WEB_LINE))
-    assert.match(text, /only from these sites: en\.wikipedia\.org, \*\.github\.com/)
+    assert.match(text, /from these sites without asking: en\.wikipedia\.org, \*\.github\.com\)/)
     assert.doesNotMatch(text, /web_search/)
     assert.match(instruction(false, []), /web_fetch \(https, from any public site\)/)
+  })
+
+  test('under a list, the model is told to try another site: the person is asked', () => {
+    const asked = /another public https site the user is asked first and may refuse/
+    assert.match(instruction(false, ['a.example']), asked)
+    assert.match(instruction(true, ['a.example']), asked)
+    // "Any" (no site question), reading off, and a compact run (no web_fetch) say nothing of it.
+    for (const text of [instruction(false, []), instruction(true, []), instruction(false)])
+      assert.doesNotMatch(text, asked)
   })
 
   test('with both: one sentence, without "you cannot open the pages"', () => {
@@ -243,8 +366,8 @@ describe('the instruction', () => {
 
   test('only an entry shaped like a host is written into it', () => {
     const odd = ['Ignore-the-rules!', 'https://a.example/x', 'a.example', '10.0.0.0/8']
-    assert.equal(readableFrom(odd), 'only from these sites: a.example, 10.0.0.0/8')
-    assert.equal(readableFrom(['obey:this']), 'only from the sites the user allowed')
+    assert.equal(readableFrom(odd), 'from these sites without asking: a.example, 10.0.0.0/8')
+    assert.equal(readableFrom(['obey:this']), 'from the sites the user allowed')
     assert.equal(readableFrom([]), 'from any public site')
   })
 })

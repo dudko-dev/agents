@@ -86,6 +86,11 @@ const es419: Catalog = {
   'self.openSettings': 'Abrir una página de Configuración',
   'self.toolsWhere':
     'Ves cada cambio antes de que se haga. Se configura en la pestaña «Servidores MCP», en «Configuración de la aplicación».',
+  'set.siteFromChat': 'agregado desde el chat',
+  'set.siteListFull':
+    'La lista de sitios está llena, así que {host} no se guardó. Por ahora el asistente puede leerlo, y más adelante volverá a preguntar.',
+  'set.siteNotSaved':
+    'No se pudo agregar {host} a la lista de sitios. Por ahora el asistente puede leerlo, y más adelante volverá a preguntar.',
 }
 
 export default es419
