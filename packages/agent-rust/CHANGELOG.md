@@ -20,6 +20,11 @@
   `AgentEvent::ContextCompacted` gains `fallback`, and `memory::compress::CompressOptions` gains
   `default_max_tokens`, `thinking_max_tokens`, `reasons`, `on_reasoned`, `skip_model`,
   `on_summary_failed` and `on_fallback`.
+- A thinking level is sent to DeepSeek and to an OpenAI-compatible server of your own as the other
+  cores send it. DeepSeek (`deepseek`) was sent levels it does not have (`medium`, `xhigh`); it now
+  gets `thinking` on with an effort of `low`, `high` or `max`, or `thinking` off for `none`.
+  `none` reaches an `openai-compatible` endpoint as `reasoning_effort: "none"` (it was left out),
+  so one that honours it stops thinking. New: `providers::reasoning::resolve_deepseek_reasoning`.
 - A message can reach the graph's nodes at work: `OrchestratorConfig.steer_nodes: Some(true)` (off
   by default) lets the running nodes of the Orchestrator mode read `RunControl::send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
