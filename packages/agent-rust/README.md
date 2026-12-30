@@ -1013,9 +1013,18 @@ turning it on, put a tool that must not run twice behind an approval, or make it
 `Message` out of `revise_on`, or no edits left, nobody adds the new work, and the answer is written
 knowing the message. A message a node read is not in `RunResult.undelivered`: when the run is
 stopped before the boundary it is in no list, even if nobody acted on it. With a
-[call journal](#the-call-journal) what a node was told is part of its record: a resume tells it
-the same at the same round, so a write it made after reading is answered from the record, not made
-again. A message sent to the resumed run waits until the node's record is over.
+[call journal](#the-call-journal) what a node was told is on record with the reply to the request
+that carried it: a resume tells the node the same at the same round, so a write it made after
+reading is answered from the record, not made again. A message sent to the resumed run waits until
+the node's record is over. A resume does not keep everything:
+
+- The graph editor is not asked about a message a node read before the stop: new work it asked for
+  is not added, and the note of who read it and what they changed is gone. Send the message again
+  if that work matters.
+- A run stopped while the model is still answering the request that carries the message loses it:
+  nothing is on record, and it is not in `undelivered`.
+
+The journal keeps the text of the message, once for each node that read it.
 
 ### The call journal
 
@@ -1057,8 +1066,10 @@ stream (`src/agent/journal.rs`).
 A helper's run (`spawn_subagent`) and an in-process subagent's run write no snapshot of their
 own, and their calls go into the journal of the run the host started, under the call that
 started them (`<call position>/c<k>/...`): a resume runs that call again (it is not recorded
-itself), and the run inside it replays from the journal. A graph node's run is not journaled:
-the graph is replayed by its visits.
+itself), and the run inside it replays from the journal. So do the calls of a graph's node, under
+its visit (`g/<node>#<visit>/c0/...`): a visit that finished is answered from the run's snapshot,
+one that was cut short replays its own calls. With `steer_nodes` the entry of a model call also
+holds, in `told`, the text of the messages the person sent that the node was told just before it.
 
 ### Parking a run
 
@@ -1583,6 +1594,15 @@ starts again after a restart tells its conversation the message once. A stream's
 every row written while the log in memory keeps the newest: once the file holds twice what is
 kept (and more than 32 rows) it is rewritten to what is kept. One process per file store; for
 several, see "Several gateways on one Postgres" below.
+
+**Steered messages and `steer_nodes`**: a message sent with `"steer": true` that the turn's run did
+not take is not lost - after a restart, or a turn that failed, it becomes a message of its own, the
+next turn. The run takes it at the end of the graph's wave; that a node at work READ it does not
+count, because the node was told to leave new work to the graph editor, who has not seen it yet. So
+with `orchestrator.steer_nodes` on, a restart or a failed turn in the middle of a wave can run a
+message a node read again as a new turn, and what the node did for it is done twice (one mail more,
+say). Put a tool that must not run twice behind an approval, or make it idempotent. The text of a
+message a node read is in the run's journal too, on disk with `FileGatewayStore`.
 
 **Visitors** (`GatewayAuth::Visitor(Box::new(VisitorAuth { .. }))`, the swarm's `GATEWAY_AUTH=visitor`): the
 people of a public page reach the gateway, each only their own sessions. A visitor is named by

@@ -1291,7 +1291,9 @@ message waits for the next boundary and is then shown to the model:
   approval, or make it idempotent. With `'message'` out of `reviseOn`, or no edits left, nobody adds
   the new work, and the answer is written knowing the message. A message a node read is neither in
   `undelivered` nor in `control.pending()` once the run is over: when the run is stopped before the
-  boundary it is in no list, even if nobody acted on it. A graph a host runs
+  boundary it is in no list, even if nobody acted on it. Resumed, the run does not know of it: a node
+  that was at work starts again without it, the graph editor is not asked about it, and new work it
+  asked for is not added - send it again. A graph a host runs
   [on its own workers](#running-the-graph-on-your-own-workers) is not steered this way: its host
   hands the editor the messages (`proposeGraphEdit`'s `messages`).
 - Use one control per run. A hand-made object in its place is refused: only the ones

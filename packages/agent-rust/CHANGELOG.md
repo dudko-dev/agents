@@ -9,7 +9,9 @@
   something they called since. That is an instruction, not a guarantee: a small model may still act
   on the message in several nodes. With a call journal, what a node was told is on record
   (`JournalModelEntry::told`, a new optional field): a resume tells it the same at the same round
-  and repeats no write.
+  and repeats no write. The text of the message is in the journal, once for each node that read
+  it. In the gateway a restart or a failed turn can still run a read message again as a turn of its
+  own (README, "Steered messages and `steer_nodes`").
 - Change to events: `step.tool-call` / `step.tool-result` carry `call_id` (`callId` on the wire),
   the id the tool was called with (`None` in the prompted tool mode). A host that compares or
   stores these events whole sees one more field. `ToolLoopObserver` gains `tool_call_id`, which

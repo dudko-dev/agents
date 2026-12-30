@@ -855,9 +855,135 @@ async fn guard_a_new_message_does_not_reach_a_node_that_follows_its_record() {
     assert!(control.send("and make it red"));
     let (mails, events, asked) = resumed(Some(true), Some(control)).await;
     assert_eq!(mails.len(), 1);
+    assert!(
+        !serde_json::to_string(&events)
+            .unwrap()
+            .contains("journal.diverged")
+    );
+    // Every recorded round was answered from the record: one request is left to make.
+    assert_eq!(asked.len(), 1);
     assert_eq!(
         nested(&events),
         ["plan:round:also mail Bob", "plan:round:and make it red"]
     );
     assert_eq!(asked[0].matches("and make it red").count(), 1);
+}
+
+/// One attempt at the run: its system prompt, the call of `look` it is stopped in (counted in the
+/// attempt), and the one the person speaks in.
+struct Attempt {
+    prompt: Option<&'static str>,
+    stop_at: Option<usize>,
+    say_at: Option<usize>,
+}
+
+/// The mails after each attempt at one run (each but the first a resume of it). The node looks
+/// twice, mails, looks again and answers.
+async fn attempts(all: Vec<Attempt>) -> Vec<usize> {
+    let server = serve_with(|_, seen| {
+        if system_of(seen).contains("You are the Orchestrator") {
+            return openai_json(&one_node().to_string());
+        }
+        if is_editor(seen) {
+            return openai_json(r#"{"mode": "keep", "reason": "fine"}"#);
+        }
+        match (stage(seen), results(seen)) {
+            ("EXECUTOR", 0 | 1 | 3) => look(),
+            ("EXECUTOR", 2) => mail("Bob"),
+            _ => say(seen, "Done."),
+        }
+    })
+    .await;
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let mails = Arc::new(AtomicUsize::new(0));
+    let mut after = vec![];
+    for (i, a) in all.into_iter().enumerate() {
+        let mut config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", server.url))
+                .api_key("test"),
+        );
+        config.tool_mode = ToolMode::Native;
+        config.mode = AgentMode::Orchestrator;
+        config.system_prompt = a.prompt.map(str::to_string);
+        config.orchestrator = Some(OrchestratorConfig {
+            steer_nodes: Some(true),
+            ..Default::default()
+        });
+        config.tool_approval = Some(ToolApprovalConfig {
+            mode: ToolApprovalMode::Autopilot,
+            ..Default::default()
+        });
+        config.persistence = Some(store.clone());
+        let control = create_run_control();
+        let cancel = CancellationToken::new();
+        let looks = Arc::new(AtomicUsize::new(0));
+        let (speak, stop) = (control.clone(), cancel.clone());
+        config.tools.insert(
+            "look".into(),
+            define_tool("Look.", Value::Null, move |_, _| {
+                let n = looks.fetch_add(1, Ordering::SeqCst) + 1;
+                let (speak, stop) = (speak.clone(), stop.clone());
+                async move {
+                    if a.say_at == Some(n) {
+                        assert!(speak.send("also mail Bob"));
+                    }
+                    if a.stop_at == Some(n) {
+                        stop.cancel();
+                        std::future::pending::<()>().await;
+                    }
+                    Ok(json!("ok"))
+                }
+            })
+            .read_only(true),
+        );
+        let sent = mails.clone();
+        config.tools.insert(
+            "mail".into(),
+            define_tool("Mail.", Value::Null, move |_, _| {
+                sent.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!("sent")) }
+            }),
+        );
+        let options = RunOptions {
+            run_id: (i == 0).then(|| "r1".into()),
+            resume_from_run_id: (i > 0).then(|| "r1".into()),
+            control: Some(control),
+            cancel: Some(cancel),
+            ..Default::default()
+        };
+        let agent = create_agent(config).await.unwrap();
+        let run = agent.run(if i == 0 { "Go" } else { "" }, options);
+        let done = tokio::time::timeout(Duration::from_secs(60), run)
+            .await
+            .expect("the attempt ends")
+            .unwrap();
+        assert_eq!(done.stopped, a.stop_at.is_some(), "attempt {}", i + 1);
+        after.push(mails.load(Ordering::SeqCst));
+    }
+    after
+}
+
+/// A message read from the record by a node whose request differs from the recorded one (other
+/// settings) goes on record again with the call made: else the NEXT resume does not know of it,
+/// and makes every write after it again.
+#[tokio::test]
+async fn guard_a_message_read_from_the_record_goes_on_record_with_the_call_made_live() {
+    let attempt = |prompt, stop_at, say_at| Attempt {
+        prompt,
+        stop_at,
+        say_at,
+    };
+    let after = attempts(vec![
+        // Told at its third round, mails, stopped after.
+        attempt(None, Some(3), Some(2)),
+        // Other settings: goes on live from the start, and is stopped before the third round.
+        attempt(Some("Be brief."), Some(2), None),
+        // The message is attempt 1's, the request is not.
+        attempt(Some("Be brief."), Some(2), None),
+        attempt(Some("Be brief."), None, None),
+    ])
+    .await;
+    // One for each settings, none for the last resume.
+    assert_eq!(after, [1, 1, 2, 2]);
 }

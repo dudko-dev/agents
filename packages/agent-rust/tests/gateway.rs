@@ -3818,6 +3818,187 @@ async fn guard_a_graph_visit_a_restart_cut_short_resumes_from_its_own_journal() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// How the turn whose node read the message is cut short, after the node mailed.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Cut {
+    Restart,
+    Fails,
+}
+
+/// "also mail Bob" is steered into a turn whose node is at work; the turn is cut short once the
+/// node was asked for what comes after its mail (steering on) or its look (off). How often Bob was
+/// mailed once the session is idle again, and the turns it had, by status.
+async fn mailed_and_turns(steer_nodes: bool, cut: Cut) -> (u32, Vec<String>) {
+    let dir = store_dir(&format!("steered-{steer_nodes}-{cut:?}"));
+    let runs = dir.clone();
+    let broken = Arc::new(AtomicBool::new(true));
+    let is_broken = broken.clone();
+    let model = Arc::new(
+        serve_with(move |_, seen| {
+            let messages = seen.body["messages"].to_string();
+            if system_of(seen).contains("You are the Orchestrator") {
+                return openai_json(
+                    &json!({
+                        "thought": "t",
+                        "entry": "work",
+                        "nodes": [{"id": "work", "role": "Works", "instructions": "x", "tools": ["look", "mail"]}],
+                        "edges": [],
+                    })
+                    .to_string(),
+                );
+            }
+            if !messages.contains("You are the node") {
+                return say(seen, r#"{"mode": "keep", "reason": "fine"}"#);
+            }
+            let asked = messages.contains("also mail Bob");
+            match tool_results(seen) {
+                0 if !asked => openai_tool_call("look", json!({})),
+                _ if asked && !messages.contains("mailed-him") => openai_tool_call("mail", json!({})),
+                _ if is_broken.load(Ordering::SeqCst) => match cut {
+                    Cut::Restart => Reply::hang(),
+                    // The disk refuses the journal: the run fails at once, inside the visit.
+                    Cut::Fails => {
+                        is_broken.store(false, Ordering::SeqCst);
+                        for file in std::fs::read_dir(runs.join("runs")).unwrap() {
+                            let path = file.unwrap().path();
+                            if path.to_string_lossy().ends_with(".journal.jsonl") {
+                                std::fs::remove_file(&path).unwrap();
+                                std::fs::create_dir(&path).unwrap();
+                            }
+                        }
+                        say(seen, "done")
+                    }
+                },
+                _ => say(seen, "done"),
+            }
+        })
+        .await,
+    );
+    let (looking, go) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let mails = Arc::new(AtomicU32::new(0));
+    let open = || {
+        let mut config = config_of(&model);
+        config.mode = AgentMode::Orchestrator;
+        config.orchestrator = Some(dudko_agent::OrchestratorConfig {
+            steer_nodes: Some(steer_nodes),
+            ..Default::default()
+        });
+        config.tool_approval = Some(ToolApprovalConfig {
+            mode: dudko_agent::ToolApprovalMode::Autopilot,
+            ..Default::default()
+        });
+        let (looking, go, mails) = (looking.clone(), go.clone(), mails.clone());
+        config.tools.insert(
+            "look".into(),
+            define_tool("Look.", json!({"type": "object"}), move |_, _| {
+                let (looking, go) = (looking.clone(), go.clone());
+                async move {
+                    looking.store(true, Ordering::SeqCst);
+                    while !go.load(Ordering::SeqCst) {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    Ok(json!("ok"))
+                }
+            })
+            .read_only(true),
+        );
+        config.tools.insert(
+            "mail".into(),
+            define_tool("Mail Bob.", json!({"type": "object"}), move |_, _| {
+                mails.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!("mailed-him")) }
+            }),
+        );
+        Gateway::builder(config, GatewayOptions::default())
+            .store(Arc::new(FileGatewayStore::new(&dir).unwrap()))
+    };
+    let until = |what: &'static str, ready: Box<dyn Fn() -> bool + Send + Sync>| async move {
+        for _ in 0..1000 {
+            if ready() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("never: {what}");
+    };
+    let options = GatewayOptions::default();
+    let mut gateway = open().open().await.unwrap();
+    let listener = bind(&options).await.unwrap();
+    let mut url = format!("http://{}", listener.local_addr().unwrap());
+    let mut shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (status, body) = post(&format!("{url}/sessions"), json!({"message": "Look."})).await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    let l = looking.clone();
+    until("the node looks", Box::new(move || l.load(Ordering::SeqCst))).await;
+    let (status, body) = post(
+        &format!("{url}/sessions/{id}/messages"),
+        json!({"text": "also mail Bob", "steer": true}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    go.store(true, Ordering::SeqCst);
+    if cut == Cut::Restart {
+        let m = model.clone();
+        let after = if steer_nodes { 2 } else { 1 };
+        until(
+            "the node's next call",
+            Box::new(move || {
+                m.requests().iter().any(|r| {
+                    r.body["messages"].to_string().contains("You are the node")
+                        && tool_results(r) == after
+                })
+            }),
+        )
+        .await;
+        gateway.close();
+        gateway.flush().await;
+        shutdown.cancel();
+        broken.store(false, Ordering::SeqCst);
+        gateway = open().open().await.unwrap();
+        let listener = bind(&options).await.unwrap();
+        url = format!("http://{}", listener.local_addr().unwrap());
+        shutdown = CancellationToken::new();
+        tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    }
+    let mut turns = vec![];
+    for _ in 0..1000 {
+        let (_, view) = get(&format!("{url}/sessions/{id}")).await;
+        turns = view["turns"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| t["status"].as_str().unwrap_or_default().to_string())
+            .collect();
+        if view["status"] == "idle" && turns.len() > 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    shutdown.cancel();
+    let _ = std::fs::remove_dir_all(&dir);
+    (mails.load(Ordering::SeqCst), turns)
+}
+
+/// Pinned, not wanted: the gateway takes a message for delivered when the RUN took it, at the end
+/// of the graph's wave. One only a node read is kept - the node was told to leave new work to the
+/// editor, which has not heard of it - and is a turn of its own when the turn is cut short before
+/// that, so what the node did for it is done again. The README's gateway section says so.
+#[tokio::test]
+async fn with_steer_nodes_a_read_message_runs_again_as_a_turn_after_a_restart_or_a_failed_turn() {
+    for (cut, first) in [(Cut::Restart, "completed"), (Cut::Fails, "failed")] {
+        for (steer_nodes, mails) in [(true, 2), (false, 1)] {
+            let got = mailed_and_turns(steer_nodes, cut).await;
+            let turns = vec![first.to_string(), "completed".to_string()];
+            assert_eq!(got, (mails, turns), "{cut:?}, steer_nodes: {steer_nodes}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn guard_a_graph_s_visit_stream_is_only_one_its_turn_wrote() {
     let model = serve_with(|_, seen| {
