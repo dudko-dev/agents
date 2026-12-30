@@ -5868,7 +5868,7 @@ button.awr-voiceauto {
   top: 0;
 }
 .awr-voicescreen {
-  --awr-voice-copy: 10.5em;
+  --awr-voice-copy: 11.75em;
   position: relative;
   flex: 1 1 0;
   min-height: 0;
@@ -5923,7 +5923,39 @@ button.awr-voiceauto {
   gap: 0.9em;
   width: 100%;
   height: var(--awr-voice-copy);
+  /* Large text in a low window: the caption gives way first, then this scrolls. */
+  overflow: hidden auto;
   text-align: center;
+}
+.awr-voicescreen__head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: inherit;
+  max-width: 100%;
+}
+/* What the assistant is called: one line, however long. */
+.awr-voicescreen__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.awr-voicescreen__speaker {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--awr-muted);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.awr-voicescreen__caption:empty {
+  display: none;
 }
 .awr-voicescreen__state {
   flex: none;
@@ -6159,7 +6191,7 @@ button.awr-voicebar__mic {
   .awr-voicescreen__copy {
     flex: 0 1 15em;
     align-items: flex-start;
-    justify-content: center;
+    justify-content: safe center;
     min-width: 0;
     width: 15em;
     height: min(var(--awr-voice-copy), 100cqh - 16px);
@@ -6169,23 +6201,25 @@ button.awr-voicebar__mic {
   .awr-voicescreen__hint {
     display: none;
   }
+  /* The row as without a list of the host's; the list in what is left under it, out of the flow
+     so that it changes nothing of the row. */
   .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__stage {
+    position: relative;
+    display: flex;
+    gap: clamp(12px, 4cqw, 36px);
     align-self: stretch;
-    align-items: center;
-    grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / auto auto;
   }
   .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__orb {
     margin-block-end: calc(var(--awr-voice-orb) * 0.1);
   }
-  .awr-voicescreen.has-tasks:not(.has-card, .is-error) .awr-voicescreen__copy {
-    grid-row: 2;
-  }
-  /* As wide as the circle and the words, never wider: its own width counts for nothing. */
   .awr-voicescreen__tasks {
-    grid-row: 3;
-    grid-column: 1 / -1;
-    width: 0;
-    min-width: 100%;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    /* Under the taller of the two: the words' room, the circle with its margins. */
+    top: calc(
+      50% + max(min(var(--awr-voice-copy), 100cqh - 16px), clamp(80px, 38cqh, 120px) * 1.2) / 2
+    );
   }
   .awr-voicescreen__controls {
     position: static;
@@ -6284,8 +6318,19 @@ button.awr-voicebar__mic {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  min-width: 0;
+  min-width: min(7em, 28cqi);
   overflow-wrap: anywhere;
+}
+/* As wide as the state's words leave: a long name takes no width of its own. */
+.awr-voicebar__name {
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  color: var(--awr-muted);
+  font-size: 0.79em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .awr-voicebar__state {
   font-weight: 600;
@@ -6394,6 +6439,43 @@ button.awr-voicebar__mic {
 }
 .awr-chat--short .awr-voicebar {
   padding-block: 3px;
+}
+
+/* What it heard and did not take as said to it. */
+.awr-voiceoverheard {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  text-align: start;
+}
+.awr-voiceoverheard__words {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.awr-voiceoverheard .awr-btn {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .awr-voiceoverheard .awr-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.awr-voicebar .awr-voiceoverheard {
+  justify-content: space-between;
+  padding-block-end: 6px;
 }
 
 /* A request for approval. */
