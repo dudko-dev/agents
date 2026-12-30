@@ -1,8 +1,10 @@
 /**
  * What of the person's OWN words a background task may be given. A SECURITY BOUNDARY: a voice model
  * mishears, invents, and reads texts of others, so its account of what the person wants is never an
- * order. A task's order is what the person said; the model's text is a note of which part is that
- * task's, and claims that part: one part is never given twice. No words, no task.
+ * order. A task's order is what the person said; the model's text only picks which part of it is that
+ * task's, and claims that part: one part is never given twice. Of that text nothing but words the
+ * person said goes on - an address, a link, a number or a name that a page wrote cannot. No words,
+ * no task.
  */
 
 export interface TakenWords {
@@ -10,9 +12,14 @@ export interface TakenWords {
   text: string
   /** Heard just before, and nothing shows that it was said to the agent: no order. */
   before?: string
-  /** Which part of `text` is this task's, as the model puts it; absent when all of it is. */
+  /**
+   * Which part of `text` is this task's: words of `text`, picked by the model; absent when all of it
+   * is.
+   */
   pointer?: string
-  /** What the model notes as the parts of the other tasks that got these words. */
+  /** In the person's own words, what was asked of this task. */
+  part: string
+  /** The parts of the other tasks that got these words, picked in the same way. */
   others: () => string[]
   /** The task `id` has them. Until then they are held for it: nothing else gets them. */
   given: (id: string) => void
@@ -22,10 +29,12 @@ export interface TakenWords {
 
 export interface RefusedWords {
   /**
-   * `none`: nothing new was said. `given`: a task has that part. `unlike`: other parts are given,
-   * and the model's text has nothing of what is left.
+   * `none`: nothing new was said. `given`: a task has that part. `unlike`: the model's text has
+   * nothing of what they said.
    */
   refused: 'none' | 'given' | 'unlike'
+  /** The model was told so: the next such text gets all that is left of these words. */
+  told?: () => void
 }
 
 export interface OwnWords {
@@ -74,6 +83,8 @@ interface Said {
   starts: number[]
   closed: boolean
   used: boolean
+  /** The model was told once to use the words that were said. */
+  told?: boolean
   claims: Claim[]
 }
 
@@ -85,13 +96,30 @@ interface Word {
   telling: boolean
 }
 
+/** Of the languages that write short words small; one it lacks makes a repeated part look new. */
+const LITTLE = new Set(
+  (
+    'a an the to of in on at by for and or but not no is are was be am i me my we us our you he him ' +
+    'she her it its do did has had can may if as so up out off via too ' +
+    'и а но в во на по к ко с со у о об от до из за не ни да то это я мы ты вы он она оно мне мой моя ' +
+    'мою его ее их им ей нам вас вам нас бы же ли как что для при про под над без вот еще та те тот эту ' +
+    'і й є з зі із та це ти ви він що як від або ще ' +
+    'der die das den dem des ein und zu zum zur von vom mit für bei ist es ich du er sie wir ihr mir ' +
+    'dir im am auf aus ' +
+    'el la los las un una y e o u de del al en con por su sus mi tu te se lo le que si ' +
+    'les une du et ou à au aux par sur mon ma mes ta tes sa ses je il ne pas qui ' +
+    'gli di da dal nel ad ed per ti ci che non è é os um uma do dos das em no na com não ' +
+    'w ze od po się ve bir bu ile'
+  ).split(' '),
+)
+
 const POINTER_CHARS = 300
 
 /** Languages written without spaces: a run of letters is not one word. */
 const UNSPACED = /[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmr}\p{sc=Mymr}]/u
 
-export const wordsOf = (text: string): Word[] =>
-  [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].flatMap(({ 0: run, index }) => {
+export const wordsOf = (text: string): Word[] => {
+  const words = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].flatMap(({ 0: run, index }) => {
     const parts =
       UNSPACED.test(run) && typeof Intl.Segmenter === 'function'
         ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(run)]
@@ -101,13 +129,18 @@ export const wordsOf = (text: string): Word[] =>
       word: segment.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(),
       from: index + at,
       to: index + at + segment.length,
-      telling: segment.length > 3 || !/^\p{Ll}+$/u.test(segment),
+      telling: !(/^\p{Lu}?\p{Ll}*$/u.test(segment) && LITTLE.has(segment.toLowerCase())),
     }))
   })
+  // "Do it": then they are all there is.
+  return words.some((w) => w.telling) ? words : words.map((w) => ({ ...w, telling: true }))
+}
 
 /** The same word, in another form too: "отправь", "отправить"; "report", "reports". */
 export const isSameWord = (a: string, b: string): boolean => {
   if (a === b) return true
+  // 1500 is not 15000.
+  if (/\p{N}/u.test(a + b)) return false
   const [short, long] = a.length < b.length ? [a, b] : [b, a]
   let same = 0
   while (same < short.length && short[same] === long[same]) same++
@@ -115,12 +148,19 @@ export const isSameWord = (a: string, b: string): boolean => {
   return same > 3 && same >= short.length * 0.7
 }
 
-/** The model's text as one line, cut. */
+/** One line, cut. */
 const noteOf = (text: string): string => {
   const line = text.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()
   return line.length <= POINTER_CHARS
     ? line
     : `${Array.from(line.slice(0, POINTER_CHARS)).slice(0, -1).join('')}…`
+}
+
+/** Where in `words` one of the model's was said: that very word, else another form of it. */
+const placesOf = (words: Word[], { word }: Word): number[] => {
+  const where = (same: (w: Word) => boolean) => words.flatMap((w, i) => (same(w) ? [i] : []))
+  const exact = where((w) => w.word === word)
+  return exact.length ? exact : where((w) => isSameWord(w.word, word))
 }
 
 /**
@@ -153,16 +193,10 @@ export const createOwnWords = (
     words: Word[],
     mine: number[],
     at: number | undefined,
-    note: string,
+    /** Places in `words`, in the order of the model's text. */
+    picked: number[],
     task: string | undefined,
   ): TakenWords => {
-    const mark: Claim = {
-      words: new Set(mine),
-      task: task ?? '',
-      start: task === undefined,
-      pointer: note,
-    }
-    s.claims.push(mark)
     let begins = 0
     if (!options.judged) {
       const utterances = s.starts.map((from, i) => ({ from, to: s.starts[i + 1] }))
@@ -178,11 +212,30 @@ export const createOwnWords = (
     }
     const text = s.text.slice(begins).trim()
     const before = s.text.slice(0, begins).trim()
+    // Only words of the person's, as they said them: nothing the model wrote itself.
+    const quote = picked.length > 0 && picked.every((i, k) => i === picked[0] + k)
+    const note = noteOf(
+      quote
+        ? s.text.slice(Math.max(begins, words[picked[0]].from), words[picked.at(-1)!].to)
+        : picked
+            .filter((i) => words[i].from >= begins)
+            .map((i) => s.text.slice(words[i].from, words[i].to))
+            .join(' '),
+    )
+    const mark: Claim = {
+      words: new Set(mine),
+      task: task ?? '',
+      start: task === undefined,
+      pointer: note,
+    }
+    s.claims.push(mark)
     const all = words.every((w, i) => w.from < begins || mark.words.has(i))
+    const pointer = all ? '' : note
     return {
       text,
       ...(before ? { before } : {}),
-      ...(all || !note ? {} : { pointer: note }),
+      ...(pointer ? { pointer } : {}),
+      part: pointer || text,
       others: () =>
         s.claims
           .filter((c) => c.pointer && c.task !== (task ?? null))
@@ -224,8 +277,7 @@ export const createOwnWords = (
       said = said.filter((s) => s.claims.length)
     },
     take(pointer, task) {
-      const note = typeof pointer === 'string' ? noteOf(pointer) : ''
-      const wanted = wordsOf(note)
+      const wanted = wordsOf(typeof pointer === 'string' ? noteOf(pointer) : '')
       // A task that goes may be told what another one was, but not what another one does.
       const taken = (s: Said, i: number) =>
         s.claims.some((c) => c.words.has(i) && (task === undefined || c.start || c.task === task))
@@ -233,25 +285,28 @@ export const createOwnWords = (
       for (const s of [...said].reverse()) {
         const words = wordsOf(s.text)
         for (const quote of quotes(words, wanted)) {
-          if (quote.some((i) => !taken(s, i))) return claim(s, words, quote, quote[0], note, task)
-          given = true
+          if (quote.some((i) => words[i].telling && !taken(s, i)))
+            return claim(s, words, quote, quote[0], quote, task)
+          given ||= quote.some((i) => words[i].telling)
         }
       }
       if (given) return { refused: 'given' }
       const s = last()
       const words = wordsOf(s?.text ?? '')
       if (!s || !words.length) return { refused: 'none' }
-      const like = words.flatMap(({ word }, i) =>
-        wanted.some((w) => isSameWord(w.word, word)) ? [i] : [],
-      )
-      if (words.some((_, i) => taken(s, i))) {
-        if (!like.length) return { refused: isLeft(s) ? 'unlike' : 'given' }
-        if (!like.some((i) => words[i].telling && !taken(s, i))) return { refused: 'given' }
+      const free = (i: number) => words[i].telling && !taken(s, i)
+      const like = wanted.map((w) => placesOf(words, w))
+      const mine = [...new Set(like.flat())]
+      if (mine.some(free)) {
+        const picked = like.flatMap(([first]) => (first === undefined ? [] : [first]))
+        return claim(s, words, mine, undefined, picked, task)
       }
-      // Nothing in it is theirs: all they said is this task's, and the note is of no use.
-      return like.length
-        ? claim(s, words, like, undefined, note, task)
-        : claim(s, words, [...words.keys()], undefined, '', task)
+      const left = [...words.keys()].filter((i) => !taken(s, i))
+      if (mine.some((i) => words[i].telling) || !left.some(free)) return { refused: 'given' }
+      // Nothing in it tells which part it is. Told so once, the model gets what is left of them, and
+      // the note is the app's: all of that.
+      if (!s.told) return { refused: 'unlike', told: () => void (s.told = true) }
+      return claim(s, words, left, undefined, left, task)
     },
     mark() {
       const s = last()

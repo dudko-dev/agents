@@ -29,7 +29,22 @@ export interface VoiceTaskWords {
     text: string
     trouble: boolean
   }) => string
-  /** These tasks were started, and then the voice's own model failed: nothing else is known. */
+  /**
+   * The answer to a request that only started tasks: said by the app, as a model may say that all
+   * is done already. `asked`: what was asked of each, in the person's own words.
+   */
+  onIt: (asked: readonly string[]) => string
+  /** The model takes long to answer: said once, while it goes on. */
+  stillThinking: string
+  /**
+   * The model has taken too long and was stopped. `kept`: what they asked for is tried again when
+   * they next speak to the assistant.
+   */
+  gaveUp: (kept: boolean) => string
+  /**
+   * These tasks were started, and then the voice's own model failed: nothing else is known. In the
+   * person's own words, as in `onIt`.
+   */
   startedOnly: (titles: readonly string[]) => string
   /** The message left in the chat when the conversation ends while these tasks go on. */
   tasksGoOn: (titles: readonly string[]) => string
@@ -82,6 +97,12 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
         : `The task's own words${trouble ? ', which may leave that out' : ''}:\n\n`
     return `Background task "${title}": ${how}.${text ? `\n\n${own}${text}` : ''}`
   },
+  onIt: (asked) => `I'm on it: ${quoted(asked)}.`,
+  stillThinking: 'I am still thinking.',
+  gaveUp: (kept) =>
+    kept
+      ? 'That took me too long. I have kept what you asked for: say "go on" to try again, or "never mind".'
+      : 'That took me too long. If you asked for more, say it again.',
   startedOnly: (titles) =>
     `I have started: ${quoted(titles)}. Then something went wrong with my answer; if you asked for more, say it again.`,
   tasksGoOn: (titles) =>

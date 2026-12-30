@@ -64,7 +64,9 @@ export const taskChat = async (
         return { text: JSON.stringify({ thought: 'Do it.', steps: [{ description: goal }] }) }
       case 'executor': {
         if (info.results.length) return { text: 'Step done.' }
-        const [, verb, text] = /\b(write|mail|look)\s+(\w+)/.exec(goal) ?? []
+        const [, verb, word] = /\b(write|mail|look)\s+(\w+)/.exec(goal) ?? []
+        // "mail it" takes the address that it was given somewhere.
+        const text = (word === 'it' && /[\w.]+@[\w.]*\w/.exec(info.user)?.[0]) || word
         if (verb) {
           const name = { write: 'fs_write', mail: 'mail__send', look: 'look' }[verb]!
           return { toolCalls: [{ name, args: { text } }] }

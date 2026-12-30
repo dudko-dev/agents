@@ -112,6 +112,13 @@ export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
     'cancel it',
     'cancel that',
     'cancel the task',
+    'never mind',
+    'nevermind',
+    'forget it',
+    'forget that',
+    'forget about it',
+    'drop it',
+    'leave it',
   ],
   autopilotOffPhrases: [
     'autopilot off',

@@ -848,16 +848,27 @@ voice.getSnapshot().tasks
   own, or the answer to a question read out.
 - **"Stop"** stops the one thing that goes at once. Of several the model asks or picks which.
 - **What a task is asked** are the person's own words: all they said at once is the order. When
-  that is several requests, each task also gets a note, written by the model that talks, of which
-  part is its own, and the notes of the tasks started with it as "done by others". The notes are
-  marked as data, and what a note adds to the words is not to be done. One part starts one task;
-  nothing new said starts nothing. With Gemini Live, where the model judges what is said to it,
+  that is several requests, each task also gets a note of which part is its own, and the notes of
+  the tasks started with it as "done by others". The model that talks picks the part, but the note
+  holds nothing except words the person said: an address, a link, a number or a name that a page
+  wrote cannot get in. A model that names none of their words is told once to use them; after that
+  the task gets all that no other task has. One part starts one task; nothing new said starts
+  nothing. With Gemini Live, where the model judges what is said to it,
   the order begins at the utterance the model quotes, or the one with the assistant's name, else
   the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
-  silence). The task's title is the model's: for the screen and the voice only.
+  silence), which may quote a page: a change that uses an address, a link or a long number from
+  there that the person did not say is asked about, never only announced. The task's title is the
+  model's: for the screen, the voice and the list of tasks, never a part of the order.
 - **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
-  are taken up as soon as it is quiet, and nothing is started twice. "Stop", and `interrupt()`,
-  take them back.
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind" and their
+  like (`words.stopPhrases`), and `interrupt()`, take them back.
+- **The chain's answer to a request** that only started tasks is the app's own sentence
+  (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has
+  just begun. A question the model asks back is said after it. A Gemini Live model speaks for
+  itself.
+- **A chain's model that is slow:** after 12 seconds the voice says that it is still thinking
+  (`words.stillThinking`), after 40 it gives up and says so (`words.gaveUp`). A request nothing was
+  done of is kept for a minute, and tried again when the person next speaks to the assistant.
 - **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
   the autopilot above decide. Requests of several tasks are read out one at a time, each with its
   task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes

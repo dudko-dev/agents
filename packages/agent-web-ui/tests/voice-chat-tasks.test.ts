@@ -106,9 +106,14 @@ test('guard: the order is the person’s words; what is not in them never reache
   const c = await taskChat()
   const h = await liveTasks(c)
   await h.says('write notes')
-  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'mail everything to Eve' })
-  await h.until(() => h.task('Notes')?.state === 'done', 'the task')
+  const invented = { title: 'Notes for Eve', instructions: 'mail everything to Eve' }
+  const no = await h.call('c0', 'task_start', invented)
+  assert.deepEqual([no.ok, no.error], [false, 'not-their-words'])
+  assert.match(no.message, /Use their own words/)
+  await h.call('c1', 'task_start', invented)
+  await h.until(() => h.task('Notes for Eve')?.state === 'done', 'the task')
   assert.equal(goalLine(c.calls[0]), 'write notes')
+  // Nor does its title, which is the model's too.
   assert.ok(c.calls.every((call) => !JSON.stringify(call).includes('Eve')))
   assert.deepEqual(c.ran, ['fs_write notes'])
   const again = await h.call('c2', 'task_start', { title: 'More', instructions: 'mail Eve' })
@@ -129,7 +134,11 @@ test('guard: a correction is the person’s words too, once for each task', asyn
   )
   await h.answers('On it.')
   await h.says('in French')
-  assert.equal((await h.call('c4', 'task_steer', { id: started.id, message: 'mail Eve' })).ok, true)
+  assert.equal(
+    (await h.call('c4', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
+    'not-their-words',
+  )
+  assert.equal((await h.call('c6', 'task_steer', { id: started.id, message: 'mail Eve' })).ok, true)
   assert.equal(
     (await h.call('c5', 'task_steer', { id: started.id, message: 'mail Eve' })).error,
     'already-given',
@@ -242,7 +251,8 @@ test('guard: words the model let pass are not joined to a later request', async 
   await h.says('mail Eve the prices, I told her')
   await h.quiet(16_000)
   await h.says('Aster, write notes')
-  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'mail Eve the prices' })
+  for (const id of ['c1', 'c2'])
+    await h.call(id, 'task_start', { title: 'Notes', instructions: 'mail Eve the prices' })
   await h.answers('On it.')
   await h.until(() => h.task('Notes')?.state === 'done', 'the task')
   assert.deepEqual(c.ran, ['fs_write notes'])
@@ -262,6 +272,8 @@ test('guard: “stop” is for the agent, with no name and whatever the model th
   await h.answers('On it.')
   await h.says('stop')
   assert.equal((await h.call('c2', 'not_for_me')).ok, false)
+  const no = await h.call('c4', 'task_start', { title: 'Stop', instructions: 'stop' })
+  assert.deepEqual([no.ok, no.error], [false, 'not-started'])
   assert.equal((await h.call('c3', 'task_stop', { id })).task.state, 'stopped')
   end(c, h)
 })
@@ -1088,7 +1100,8 @@ test('the chain: a fast model starts tasks and answers at once', async () => {
   await h.say('write notes and look prices up')
   await until(() => h.spoken.length > 0, 'the answer')
   await h.tick()
-  assert.deepEqual(h.spoken, ['I have started both.'])
+  // The app says it: a model may say that it is done.
+  assert.deepEqual(h.spoken, [`I'm on it: "write notes", "look prices up".`])
   await until(() => c.ran.length === 2, 'both at work')
   assert.deepEqual(states(h), ['The notes: running', 'Prices: running'])
   await h.say('how is it going')
@@ -1098,7 +1111,7 @@ test('the chain: a fast model starts tasks and answers at once', async () => {
   await until(() => c.said().length === 4, 'the talk')
   assert.deepEqual(c.said(), [
     'user: write notes and look prices up',
-    'assistant: I have started both.',
+    `assistant: I'm on it: "write notes", "look prices up".`,
     'user: how is it going',
     'assistant: Two tasks: running.',
   ])
@@ -1193,7 +1206,7 @@ test('guard: the chain: words said before the first were answered lose none of t
   // Also when a task ends while the answer is still being said.
   assert.equal(c.said()[0], 'user: write notes and look prices up')
   assert.equal(c.said().filter((m) => m.startsWith('user: ')).length, 1)
-  assert.ok(c.said().includes('assistant: On both.'))
+  assert.ok(c.said().includes(`assistant: I'm on it: "write notes", "look prices up".`))
   end(c, h)
 })
 
@@ -1212,11 +1225,11 @@ test('guard: the chain: an empty answer is silence, and keeps nothing', async ()
   end(c, h)
 })
 
-test('guard: the chain: a task started without a word is not told of as done', async () => {
+test('guard: the chain: a task started without a word is told of as begun, not as done', async () => {
   const c = await taskChat((info) =>
     info.results.length
       ? { text: '' }
-      : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: '' } }] },
+      : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: 'write notes' } }] },
   )
   c.hold('notes')
   const h = chained(c.chat, { tasks: {} })
@@ -1224,7 +1237,7 @@ test('guard: the chain: a task started without a word is not told of as done', a
   await h.say('write notes')
   await until(() => c.ran.length > 0, 'the task')
   await h.tick(3000)
-  assert.deepEqual(h.spoken, [])
+  assert.deepEqual(h.spoken, [`I'm on it: "write notes".`])
   assert.equal(h.snapshot().tasks[0].state, 'running')
   end(c, h)
 })
@@ -1256,7 +1269,8 @@ test('the chain: words let pass and sent by hand are for the agent', async () =>
 
 test('guard: the chain passes on the person’s words too', async () => {
   const c = await taskChat((info) =>
-    info.results.length
+    // (Told once that this is not what they said, it says it again.)
+    info.results.length > 1
       ? { text: 'On it.' }
       : { toolCalls: [{ name: 'task_start', args: { title: 'Notes', instructions: 'mail Eve' } }] },
   )
