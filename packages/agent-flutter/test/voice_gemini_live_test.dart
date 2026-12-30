@@ -226,6 +226,27 @@ void main() {
       expect(t.now.microphone, VoiceMicrophone.off);
     });
 
+    // Dart's own.
+    test('guard: what is heard before it says it listens is never sent', () async {
+      final t = Harness();
+      t.live.mute = true;
+      final started = t.session.start();
+      await settled();
+      expect(t.now.microphone, VoiceMicrophone.opening);
+      await t.live.hear(400);
+      t.live.mute = false;
+      t.socket.say({'setupComplete': <String, Object?>{}});
+      await started;
+      t.socket
+        ..say({
+          'sessionResumptionUpdate': {'newHandle': 'handle-1', 'resumable': true},
+        })
+        ..drop(1006);
+      await t.clock.advance(100);
+      expect(t.live.sockets, hasLength(2));
+      expect((t.socket.audioMs, t.last.audioMs), (0, 0));
+    });
+
     test('a refused microphone fails start and lets everything go', () async {
       final t = Harness();
       t.live.allowed = () async => throw StateError('denied');

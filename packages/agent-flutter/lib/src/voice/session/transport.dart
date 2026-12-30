@@ -6,7 +6,7 @@ import 'package:dudko_agent/dudko_agent.dart' show AbortSignal;
 
 import 'approvals.dart';
 
-/// Carries a voice session. `createGeminiLiveTransport` is one over a realtime model.
+/// Carries a voice session. `GeminiLiveTransport` is one over a realtime model.
 ///
 /// The rule for every one: the model must not ACT on words the session has not released with
 /// [respond] - no answer heard, no function called. The session sees an utterance first; a "yes" to
