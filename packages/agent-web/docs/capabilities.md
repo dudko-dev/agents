@@ -2753,7 +2753,7 @@ See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens
 A board made with `undo` keeps what it takes to put a task's changes back:
 
 ```ts
-const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs }
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs, waitMs }
 
 board.undoable(id)      // what would be put back, and what cannot be: for your consent card
 await board.undo(id)    // stop it if it goes, then put back, the last change first
@@ -2770,8 +2770,10 @@ board.forgetUndo(id)    // the chat was deleted: let the saved versions go
 | your tool, marked `withUndo` | whatever its `undo` does |
 
 Everything else that may change something - an MCP server's tool, a tool without the mark,
-`generate_image`, a subagent tool of your own, a database - is counted as **cannot be undone**, with
-the tool's name and how many calls. Read-only tools are not counted.
+`generate_image`, a subagent tool of your own (with whatever its agent writes), a database - is
+counted as **cannot be undone**, with the tool's name and how many calls. Read-only tools are not
+counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator mode change
+belongs to the task like the rest.
 
 **Your own tool.** Say before the call whether it can be undone, and record each change before you
 make it:
@@ -2811,14 +2813,17 @@ because they can be taken back decides by this field. A call that was allowed as
 longer can be by the time it runs fails with nothing done.
 
 **The answer** is built from what was found and done, by no model: `undone`, `already` (as before),
-`changed` (changed since by the person or another task: left as it is), `unavailable`, `failed`
-(another `undo` tries again), `lost` (no earlier version kept), `irreversible`, and `before`
-(put back by an earlier undo, not touched again). `renderTaskUndo(report)` says it in English. The
-task's `summary` and `TaskInfo.undone` say it too.
+`changed` (not as the task left it - changed since by the person or another task, or the task's write
+failed: left as it is), `busy` (a call of the task is still changing it, because its tool does not
+heed the stop: left alone, ask again), `unavailable`, `failed` (another `undo` tries again), `lost`
+(no earlier version kept), `irreversible`, and `before` (put back by an earlier undo, not touched
+again). `renderTaskUndo(report)` says it in English. The task's `summary` and `TaskInfo.undone` say
+it too. A setting or an action of the app that failed half way is in the report as well.
 
 **Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops
-(`keepFinished`) takes its versions with it. `board.undo` asks nobody: ask the person first.
+(`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) for a call that is
+still going. `board.undo` asks nobody: ask the person first.
 
 ### `task_undo` for the dispatcher
 
@@ -2837,11 +2842,14 @@ const dispatcher = createTaskDispatcher({
 ```
 
 The tool stops the task first. It refuses without the person's words of this turn, or when the
-judge does not say that they ask for this undo (the judge sees the words and the task's title,
-nothing a task, a page or a file said). Then the chat's mode and rules apply, as to any change:
-the strictest of what `task_undo` and each tool whose change is taken back need. If a task does not
-end within `stopWaitMs`, nothing is undone and the model is told to say so. Without `undo` the
-dispatcher has no such tool and its prompt is unchanged.
+judge does not say that they ask for this undo (the judge sees the words, the task's title and the
+titles of the other tasks that changed something, nothing a task's answer, a page or a file said).
+The same words take back one task, unless the judge says they ask for several: a second `task_undo`
+for another task is refused. Then the chat's mode and rules apply, as to any change: the strictest of
+what `task_undo` and each tool whose change is taken back need (a file that `run_js` wrote needs
+`fs_write` too). A setting or an action of the app is asked about every time, on autopilot too, as
+making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
+told to say so. Without `undo` the dispatcher has no such tool and its prompt is unchanged.
 
 ## Several tabs
 

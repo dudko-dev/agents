@@ -118,8 +118,14 @@ export const createFileHost =
           )
         }
         const allowed = await approve?.(files.write, { path, content }, false)
+        // An undo of this write needs what the write tool needs, not the program's tool alone.
+        const under = files.write
+        const told: ToolUndo | undefined = undo && {
+          fits: (size) => undo.fits(size),
+          record: (change, known) => undo.record({ ...change, under } as typeof change, known),
+        }
         const info = await inFileTurn(files.vfs, path, () =>
-          changeFile(files.vfs, path, content, undo, allowed?.undoable, () =>
+          changeFile(files.vfs, path, content, told, allowed?.undoable, () =>
             files.vfs.write(path, content),
           ),
         )

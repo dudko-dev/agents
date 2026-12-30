@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   createAgent,
   createFileTools,
+  createSubagentTool,
   createTaskBoard,
   createTaskDispatcher,
   defineSkill,
@@ -418,7 +419,7 @@ test('guard: allowed as one that can be undone, and it no longer can: nothing is
 
 test('guard: the same holds for a write of run_js, and for a setting', async () => {
   const { asked, toolApproval } = asking(async (r) => {
-    if (r.toolName === 'fs_write') await t.vfs.write('/a.md', 'y'.repeat(100))
+    if (r.toolName === 'fs_write') await t.vfs.write('/a.md', 'y'.repeat(1000))
     if (r.toolName === 'set_app_setting') t.tasks.forgetUndo()
   })
   const app = { on: false }
@@ -436,11 +437,11 @@ test('guard: the same holds for a write of run_js, and for a setting', async () 
   })
   const t = await setUp(
     { toolApproval, sandbox: true, tools: settings.tools },
-    { maxTaskChars: 50 },
+    { maxTaskChars: 600 },
   )
   await t.vfs.write('/a.md', 'old')
   await t.run(['run_js', { code: 'fs.writeFile("/a.md", "new"); 1' }])
-  assert.equal(await t.text('/a.md'), 'y'.repeat(100))
+  assert.equal(await t.text('/a.md'), 'y'.repeat(1000))
   await t.run(['set_app_setting', { setting: 'on', value: 'on' }])
   assert.deepEqual(
     asked.map((r) => r.undoable),
@@ -793,4 +794,357 @@ test('guard: names of files are quoted, on one line and counted beyond ten', asy
   assert.match(answer.message ?? '', /12 things/)
   assert.equal(answer.undo?.undone?.length, 10)
   for (const line of answer.undo?.undone ?? []) assert.match(line, /^\| file [^\n]*$/)
+})
+
+// ── who is told "undoable", calls still going, halves of a change ───────────
+
+test('guard: a write of a host subagent is not put to the person as one that can be undone', async () => {
+  const theirs = new VirtualFileSystem({ memory: true })
+  const child = scriptedModel((info: CallInfo) =>
+    stageOf(info) === 'executor' && info.toolResults === 0
+      ? { toolCalls: [{ name: 'fs_write', args: { path: '/c.md', content: 'c' } }] }
+      : { text: 'Done.' },
+  )
+  const helper = createSubagentTool({
+    name: 'helper',
+    description: 'Writes',
+    config: { model: child.model, planning: false },
+    tools: createFileTools(theirs),
+  })
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ toolApproval, tools: { helper } })
+  const id = await t.run(['helper', { task: 'write it' }])
+  assert.equal((await theirs.read('/c.md'))?.content, 'c')
+  assert.deepEqual(
+    asked.map((r) => [r.toolName, r.undoable]),
+    [
+      ['helper', undefined],
+      ['fs_write', undefined],
+    ],
+  )
+  assert.deepEqual(
+    (await t.undone(id)).irreversible.map((x) => x.tool),
+    ['helper'],
+  )
+})
+
+test('guard: what a helper the model started writes is undone', async () => {
+  const t = await setUp({ subagents: { dynamic: true } })
+  const spawned = scriptedModel((info: CallInfo) => {
+    if (stageOf(info) !== 'executor' || info.toolResults) return { text: 'Done.' }
+    return info.user.includes('HELPER')
+      ? { toolCalls: [{ name: 'fs_write', args: { path: '/h.md', content: 'h' } }] }
+      : { toolCalls: [{ name: 'spawn_subagent', args: { task: 'HELPER', tools: ['fs_write'] } }] }
+  })
+  const agent = await createAgent({
+    model: spawned.model,
+    planning: false,
+    tools: createFileTools(t.vfs),
+    subagents: { dynamic: true },
+  })
+  const board = createTaskBoard({ agent, undo: true })
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  assert.equal(await t.text('/h.md'), 'h')
+  assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['/h.md'])
+  assert.ok(await t.gone('/h.md'))
+})
+
+test('guard: what a tool is still writing is not put back, and is put back once it has', async () => {
+  const app = { lamp: false }
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let began = (): void => {}
+  const beginning = new Promise<void>((resolve) => (began = resolve))
+  // It does not heed the stop.
+  const lamp = withUndo(
+    defineTool({
+      description: 'l',
+      inputSchema: z.object({}),
+      execute: async (_, options) => {
+        toolUndoOf(options)?.record({
+          kind: 'other',
+          name: 'lamp',
+          size: 1,
+          undo: () => (app.lamp ? ((app.lamp = false), 'undone' as const) : ('already' as const)),
+        })
+        began()
+        await gate
+        app.lamp = true
+        return 'on'
+      },
+    }),
+    () => true,
+  )
+  const t = await setUp({ tools: { lamp } }, { waitMs: 20 })
+  const { id } = t.tasks.start(goalOf(['lamp', {}]), { title: 'Do it' })
+  await beginning
+  const early = await dispatcherOf(t, { mode: () => 'autopilot' }).call(id)
+  assert.deepEqual(early.undo, { busy: ['| other lamp'] })
+  assert.match(early.message ?? '', /Still being written/)
+  release()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.deepEqual(names((await t.undone(id)).undone), ['lamp'])
+  assert.equal(app.lamp, false)
+})
+
+const settingsOf = (
+  app: { on: boolean },
+  write: (value: boolean) => void = (value) => void (app.on = value),
+) =>
+  createHostSettings({
+    settings: [
+      {
+        id: 'on',
+        label: 'On',
+        description: 'on',
+        type: 'boolean',
+        read: () => app.on,
+        write: (value) => write(value as boolean),
+      },
+    ],
+    actions: [
+      {
+        id: 'send',
+        label: 'Send',
+        description: 's',
+        run: () => {
+          throw new Error('half way')
+        },
+      },
+    ],
+  })
+
+test('guard: a setting or an action that fails half way is still told of', async () => {
+  const app = { on: false }
+  let broke = false
+  const settings = settingsOf(app, (value) => {
+    app.on = value
+    if (broke) return
+    broke = true
+    throw new Error('half way')
+  })
+  const t = await setUp({ tools: settings.tools, toolApproval: asking().toolApproval })
+  const id = await t.run(
+    ['set_app_setting', { setting: 'on', value: 'on' }],
+    ['run_app_action', { action: 'send' }],
+  )
+  assert.equal(app.on, true)
+  const report = await t.undone(id)
+  assert.deepEqual(names(report.undone), ['On'])
+  assert.equal(app.on, false)
+  assert.deepEqual(
+    report.irreversible.map((x) => [x.calls, x.unsure]),
+    [[1, 1]],
+  )
+})
+
+test('guard: a setting the app is still changing is not called as it was', async () => {
+  const app = { on: false }
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let began = (): void => {}
+  const beginning = new Promise<void>((resolve) => (began = resolve))
+  const settings = settingsOf(app, (async (value: boolean) => {
+    began()
+    await gate
+    app.on = value
+  }) as (value: boolean) => void)
+  const t = await setUp(
+    { tools: settings.tools, toolApproval: asking().toolApproval },
+    { waitMs: 20 },
+  )
+  const { id } = t.tasks.start(goalOf(['set_app_setting', { setting: 'on', value: 'on' }]), {
+    title: 'Do it',
+  })
+  await beginning
+  const early = await t.undone(id)
+  assert.deepEqual([names(early.busy), early.already], [['On'], []])
+  release()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.deepEqual(names((await t.undone(id)).undone), ['On'])
+  assert.equal(app.on, false)
+})
+
+test('guard: a setting is asked about also on autopilot', async () => {
+  const app = { on: false }
+  const t = await setUp({
+    tools: settingsOf(app).tools,
+    toolApproval: asking().toolApproval,
+  })
+  const id = await t.run(['set_app_setting', { setting: 'on', value: 'on' }])
+  const d = dispatcherOf(t, { mode: () => 'autopilot' })
+  assert.equal((await d.call(id)).ok, true)
+  assert.equal(d.asked.length, 1)
+  assert.equal(app.on, false)
+})
+
+test('guard: what run_js wrote needs the consent of writing a file', async () => {
+  const t = await setUp({ sandbox: true })
+  await t.vfs.write('/a.md', 'old')
+  const id = await t.run(['run_js', { code: 'fs.writeFile("/a.md", "js"); 1' }])
+  assert.deepEqual(t.tasks.undoable(id)?.tools, ['run_js', 'fs_write'])
+  const d = dispatcherOf(t, { mode: () => 'autopilot', rules: { fs_write: 'deny' } })
+  assert.equal((await d.call(id)).error, 'not-allowed')
+  assert.equal(await t.text('/a.md'), 'js')
+})
+
+for (const [what, call, after] of [
+  ['rewritten', lesson('one', 'v2'), 'undone'],
+  ['forgotten', ['forget_skill', { name: 'one' }] as Call, 'undone'],
+] as const) {
+  test(`guard: a lesson ${what} goes back to what the store held, not to what the agent read`, async () => {
+    const written = (description: string) =>
+      defineSkill({
+        name: 'one',
+        description,
+        content: `${LESSON} ${description}`,
+        origin: { kind: 'learned', at: 1_000, revision: 1 },
+      })
+    const store = new MemorySkillStore()
+    await store.save(written('Mine'))
+    const t = await setUp({ learning: { store } })
+    // Another tab writes it after this agent read it.
+    await store.save(written('Theirs'))
+    const id = await t.run(call)
+    assert.deepEqual(names((await t.undone(id))[after]), ['one'])
+    assert.deepEqual(await store.list(), [written('Theirs')])
+  })
+}
+
+test('guard: one utterance takes back one task, and the judge hears of the others', async () => {
+  const t = await setUp()
+  const first = await t.run(write('/a.md', 'a'))
+  const second = await t.run(write('/b.md', 'b'))
+  const d = dispatcherOf(t)
+  assert.equal((await d.call(second)).ok, true)
+  assert.match(
+    (d.judged[0] as { context: string }).context,
+    /Other tasks that changed something, newest first: \["The report"\]/,
+  )
+  assert.equal((await d.call(first)).error, 'not-asked')
+  assert.equal(await t.text('/a.md'), 'a')
+})
+
+test('guard: an append that would not fit twice over is not called undoable', async () => {
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ toolApproval }, { maxTaskChars: 20 })
+  await t.vfs.write('/a.md', 'x'.repeat(10))
+  await t.run(write('/a.md', 'y', { append: true }))
+  assert.equal(asked[0].undoable, undefined)
+})
+
+test('guard: a version put back is still ours when an earlier change of it is undone', async () => {
+  const t = await setUp()
+  const id = await t.run(write('/a.md', 'one'), write('/a.md', 'two'))
+  const report = await t.undone(id)
+  assert.deepEqual([names(report.undone), report.changed], [['/a.md'], []])
+  assert.ok(await t.gone('/a.md'))
+})
+
+test('guard: a write asked for during an undo of the file comes after it', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  const done = holdFirstRead(t.vfs, () => t.run(write('/a.md', 'theirs')))
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  await done()
+  assert.equal(await t.text('/a.md'), 'theirs')
+})
+
+test('guard: a task that leaves the board while it is undone is put back whole, then let go', async () => {
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const done: string[] = []
+  const slow = (name: string, wait?: Promise<void>) =>
+    ['slow', { name, wait: wait ? 'yes' : 'no' }] as Call
+  const tool = withUndo(
+    defineTool({
+      description: 's',
+      inputSchema: z.object({ name: z.string(), wait: z.string() }),
+      execute: async ({ name, wait }, options) => {
+        toolUndoOf(options)?.record({
+          kind: 'other',
+          name,
+          size: 1,
+          undo: async () => {
+            if (wait === 'yes') await gate
+            done.push(name)
+            return 'undone'
+          },
+        })
+        return 'ok'
+      },
+    }),
+    () => true,
+  )
+  const t = await setUp({ tools: { slow: tool } }, true, { keepFinished: 1 })
+  const id = await t.run(slow('older'), slow('newer', gate))
+  const undoing = t.tasks.undo(id)
+  await t.run()
+  assert.equal(t.tasks.get(id), undefined)
+  release()
+  assert.deepEqual(names((await undoing)?.undone ?? []), ['newer', 'older'])
+  assert.deepEqual(done, ['newer', 'older'])
+})
+
+/** The first read from now is held until `meanwhile` is over (or a moment passed), then given. */
+const holdFirstRead = (vfs: VirtualFileSystem, meanwhile: () => Promise<unknown>) => {
+  const read = vfs.read.bind(vfs)
+  let other: Promise<unknown> | undefined
+  vfs.read = async (path: string) => {
+    const file = await read(path)
+    if (!other) {
+      other = meanwhile()
+      await Promise.race([other, new Promise((resolve) => setTimeout(resolve, 300))])
+    }
+    return file
+  }
+  return async () => {
+    await other
+    vfs.read = read
+  }
+}
+
+test('guard: a deletion asked for during an undo of the file comes after it', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  const done = holdFirstRead(t.vfs, () => t.run(['fs_delete', { path: '/a.md' }]))
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  await done()
+  assert.ok(await t.gone('/a.md'))
+})
+
+test('guard: the same words written by the person after an undo are not taken for the task’s', async () => {
+  const t = await setUp()
+  const first = await t.run(write('/a.md', 'X'))
+  const second = await t.run(write('/a.md', 'Y'))
+  await t.undone(second)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  await t.vfs.write('/a.md', 'X')
+  assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'X')
+})
+
+test('guard: a setting is put to the person as one that can be undone only when its way back fits', async () => {
+  const app = { on: false }
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ tools: settingsOf(app).tools, toolApproval }, { maxTaskChars: 5 })
+  const id = await t.run(['set_app_setting', { setting: 'on', value: 'on' }])
+  assert.deepEqual([asked.length, asked[0].undoable, app.on], [1, undefined, true])
+  assert.deepEqual(names((await t.undone(id)).undone), [])
+})
+
+test('guard: a change allowed as one that can be undone is not made once it cannot be', async () => {
+  const app = { on: false }
+  let taskId = ''
+  const { asked, toolApproval } = asking(() => t.tasks.forgetUndo(taskId))
+  const t = await setUp({ tools: settingsOf(app).tools, toolApproval })
+  const { id } = t.tasks.start(goalOf(['set_app_setting', { setting: 'on', value: 'on' }]), {
+    title: 'Do it',
+  })
+  taskId = id
+  await t.tasks.wait(id)
+  assert.deepEqual([asked[0]?.undoable, app.on], [true, false])
 })

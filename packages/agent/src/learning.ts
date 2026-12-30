@@ -244,6 +244,28 @@ export const createLearning = async (
     }
   }
 
+  /**
+   * Tell the undo journal of a lesson about to be written (`after`) or forgotten. The version before
+   * is read from the store now: another tab or agent may have written it since this one last read.
+   */
+  const tellUndo = async (
+    undo: ToolUndo | undefined,
+    name: string,
+    after: ISkill | undefined,
+  ): Promise<void> => {
+    if (!undo) return
+    let before: ISkill | undefined
+    try {
+      const stored = (await store.list()).find((s) => s.name === name)
+      before = stored && lessonOf(stored)
+    } catch {
+      // No version to go back to.
+      undo.record({ kind: 'lesson', name })
+      return
+    }
+    if (before || after) undo.record(wayBack(before, after))
+  }
+
   const learned = (): ISkill[] => skills.filter((s) => s.origin?.kind === 'learned')
 
   const save = async (
@@ -308,7 +330,7 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
-    undo?.record(wayBack(existing, skill))
+    await tellUndo(undo, name, skill)
     await store.save(skill)
     const at = skills.findIndex((s) => s.name === name)
     if (at >= 0) {
@@ -334,7 +356,7 @@ export const createLearning = async (
     if (found < 0) {
       return false
     }
-    undo?.record(wayBack(skills[found], undefined))
+    await tellUndo(undo, rawName, undefined)
     await store.remove(rawName)
     // Looked up again: the list may have changed while the store worked.
     const at = find()

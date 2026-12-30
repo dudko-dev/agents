@@ -352,6 +352,10 @@ The journal is one import-free file in both cores (`task-undo-shared.ts`). It is
 purpose: a saved version on disk would be a second copy of the person's data that outlives the
 deletion of the chat.
 
+A stopped run can end while a tool is still at work (it need not heed the signal). Comparing then
+would call a thing "as before" just before it changes, so an undo waits for the calls still going and
+names what they have not finished instead of touching it.
+
 A file is compared by its text and by the time it was written, so another task that wrote the same
 words keeps its work; a version put back remembers the earlier times it stands for, so that an
 earlier task can be undone after a later one. Whether a call is undoable is answered before consent,

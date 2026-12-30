@@ -23,10 +23,11 @@ import {
   type TaskToolName,
 } from './task-progress.ts'
 import {
+  createUndoAsk,
   personAllowsUndo,
-  personAsksUndo,
   renderTaskUndo,
   type TaskDispatcherUndo,
+  type TaskUndoPlan,
   type TaskUndoItem,
   type TaskUndoReport,
   undoPermission,
@@ -215,7 +216,7 @@ export interface TaskDispatcherResult {
 
 /** The parts of a `TaskUndoReport` that hold something: "| file /report.md". */
 export type TaskUndoAnswer = Partial<
-  Record<'undone' | 'already' | 'changed' | 'unavailable' | 'failed' | 'lost', string[]>
+  Record<'undone' | 'already' | 'changed' | 'unavailable' | 'failed' | 'busy' | 'lost', string[]>
 >
 
 /** A change of a task that is worth saying aloud. */
@@ -300,7 +301,7 @@ const undoAnswerOf = (report: TaskUndoReport): TaskUndoAnswer => {
     items
       .slice(0, UNDO_NAMED)
       .map(({ kind, name }) => `| ${kind} ${cleanActionText(name, UNDO_NAME_CHARS)}`)
-  const kinds = ['undone', 'already', 'changed', 'unavailable', 'failed', 'lost'] as const
+  const kinds = ['undone', 'already', 'changed', 'unavailable', 'failed', 'busy', 'lost'] as const
   return Object.fromEntries(
     kinds.flatMap((kind) => (report[kind].length ? [[kind, named(report[kind])]] : [])),
   )
@@ -493,6 +494,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     )
   }
   const stoppedWords = undo ? `${STOPPED} ${CAN_UNDO}` : STOPPED
+  const askUndo = undo ? createUndoAsk(undo) : undefined
 
   const idOf = 'The id of the task, as task_start or task_status gave it.'
   const tools: TaskDispatcherTool[] = [
@@ -802,11 +804,17 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     signal?: AbortSignal,
   ): Promise<TaskDispatcherResult> => {
     const { id, title } = taskOf(args.id)
-    const permission = (names: readonly string[]) =>
-      undoPermission(names, permitted(undo, undo.mode()))
+    const permission = (names: readonly string[], items?: TaskUndoPlan['items']) =>
+      undoPermission(names, permitted(undo, undo.mode()), items)
     // Refused by the mode or a rule: the task is not even stopped.
     if (permission(['task_undo']) === 'deny') return refusal('not-allowed', NOT_ALLOWED)
-    if (!(await personAsksUndo(undo, title, signal))) {
+    // What else the words could mean: the other tasks with something to put back, newest first.
+    const others = board
+      .list()
+      .filter((t) => t.id !== id && board.undoable(t.id)?.items.length)
+      .reverse()
+      .map((t) => t.title)
+    if (!(await askUndo?.(id, title, others, signal))) {
       return signal?.aborted ? refusal('cancelled', CANCELLED) : refusal('not-asked', NOT_ASKED)
     }
     if (signal?.aborted) return refusal('cancelled', CANCELLED)
@@ -820,7 +828,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     if (!plan) return refusal('unknown-task', NO_SUCH_TASK)
     // With nothing to put back nobody is asked: the answer only says what there was.
     if (plan.items.length) {
-      const needs = permission(['task_undo', ...plan.tools])
+      const needs = permission(['task_undo', ...plan.tools], plan.items)
       const allowed =
         needs === 'allow' ||
         (needs === 'ask' && (await personAllowsUndo(undo, { id, title, plan }, signal)))

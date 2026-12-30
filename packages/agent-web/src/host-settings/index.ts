@@ -446,24 +446,21 @@ export const createHostSettings = (
     tools[GET_APP_SETTINGS] = markMainRunOnly(look)
   }
 
-  /** The change a call made, for the undo journal of the task it belongs to. */
-  const wayBack = (output: unknown) => {
-    const change = output as HostChange | { changed: false; status?: string }
-    // An action that was begun and not finished may have done something.
-    if (!change.changed)
-      return change.status ? { kind: 'action' as const, name: 'action' } : undefined
-    const { kind, label } = change
-    if (!change.undoable) return { kind, name: label }
-    return {
-      kind,
-      name: label,
-      undo: async (): Promise<UndoOutcome> => {
-        if ((await changeState(change)) === 'undone') return 'already'
-        const how = await undo(change)
-        return how === 'refused' ? 'unavailable' : how
-      },
-    }
-  }
+  /** A change about to be made, for the undo journal of the task it belongs to. */
+  const backOf = (change: HostChange) => ({
+    kind: change.kind,
+    name: change.label,
+    size: JSON.stringify(change).length,
+    ...(change.undoable
+      ? {
+          undo: async (): Promise<UndoOutcome> => {
+            if ((await changeState(change)) === 'undone') return 'already'
+            const how = await undo(change)
+            return how === 'refused' ? 'unavailable' : how
+          },
+        }
+      : {}),
+  })
 
   const prepareSetting = async (raw: unknown): Promise<ConsentPrepared> => {
     const { setting, value: asked } = (raw ?? {}) as { setting?: unknown; value?: unknown }
@@ -478,6 +475,16 @@ export const createHostSettings = (
     const from = await shown(s, current)
     const to = await shown(s, wanted.value)
     const note = noteOf(s, wanted.value)
+    const made: HostChange = {
+      changed: true,
+      kind: 'setting',
+      id: s.id,
+      label: line(s.label),
+      from,
+      to,
+      applies: s.applies ?? 'now',
+      undoable: true,
+    }
     return {
       change: {
         kind: 'setting',
@@ -488,7 +495,7 @@ export const createHostSettings = (
         ...(note ? { note: line(note, 400) } : {}),
       },
       key: `setting:${s.id}=${JSON.stringify(wanted.value)}`,
-      apply: async () => {
+      apply: async (doing) => {
         // What the person saw was "from → to": anything else by now is not what they allowed.
         if (!Object.is(await s.read(), current))
           return unchanged(
@@ -497,26 +504,15 @@ export const createHostSettings = (
         const again = await valueFor(s, wanted.value)
         if ('problem' in again || (await checked(s, wanted.value)))
           return unchanged('that value can no longer be set')
+        doing()
         try {
           await write(s, wanted.value)
         } catch {
           return unchanged('the app could not change it')
         }
-        const applies = s.applies ?? 'now'
-        const change: HostChange = {
-          changed: true,
-          kind: 'setting',
-          id: s.id,
-          label: line(s.label),
-          from,
-          to,
-          applies,
-          undoable: true,
-        }
-        return change
+        return made
       },
-      undoable: true,
-      undoOf: wayBack,
+      back: backOf(made),
     }
   }
 
@@ -586,6 +582,15 @@ export const createHostSettings = (
           const view = (await action.describe?.(input)) ?? {}
           if ('problem' in view) return nothing(line(view.problem, 400))
           const note = view.note ?? action.note
+          const made: HostChange = {
+            changed: true,
+            kind: 'action',
+            id: action.id,
+            label: line(action.label),
+            input,
+            ...(url ? { url } : {}),
+            undoable: action.undo !== undefined,
+          }
           return {
             change: {
               kind: 'action',
@@ -596,8 +601,9 @@ export const createHostSettings = (
               ...(note ? { note: line(note, 400) } : {}),
             },
             key: `action:${action.id}:${JSON.stringify(input)}`,
-            apply: async () => {
+            apply: async (doing: () => void) => {
               let outcome: HostActionOutcome
+              doing()
               try {
                 outcome = await action.run(input)
               } catch {
@@ -610,20 +616,9 @@ export const createHostSettings = (
                   status: 'not-finished',
                   ...(message ? { message } : {}),
                 }
-              const change: HostChange = {
-                changed: true,
-                kind: 'action',
-                id: action.id,
-                label: line(action.label),
-                input,
-                ...(url ? { url } : {}),
-                ...(message ? { message } : {}),
-                undoable: action.undo !== undefined,
-              }
-              return change
+              return message ? { ...made, message } : made
             },
-            undoable: action.undo !== undefined,
-            undoOf: wayBack,
+            back: backOf(made),
           }
         },
       },

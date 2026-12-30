@@ -124,7 +124,11 @@ export const wrapTool = (
     input: unknown,
     options: ToolExecutionOptions<unknown>,
   ): Promise<ToolUndoCall | undefined> => {
-    const journal = readOnly || builtIn ? undefined : runContext.getStore()?.control?.undo
+    // A helper's and a node's run has no control of its own: its calls belong to the task that
+    // started it, through the scope it was made in.
+    const store = runContext.getStore()
+    const journal =
+      readOnly || builtIn ? undefined : (store?.control ?? store?.state?.spawn?.control)?.undo
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
       const { undoable } = await deps.approval.gate(name, input, {

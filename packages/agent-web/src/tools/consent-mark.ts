@@ -52,18 +52,21 @@ export type ConsentPrepared =
       change: ToolChangeView
       /** The identity of this change: a refusal of it is remembered for the run. */
       key: string
-      /** Once a person allowed it. Returns the call's result. */
-      apply: () => unknown
-      /** The change can be undone (where the run's task keeps an undo journal). */
-      undoable?: boolean
       /**
-       * What was changed and the way back, from the result of `apply`. Without `undo` it cannot be
-       * undone; undefined: nothing was changed.
+       * Once a person allowed it. Calls `doing` right before it asks the app to change anything.
+       * Returns the call's result: `changed: true` when the change was made.
        */
-      undoOf?: (
-        output: unknown,
-      ) =>
-        { kind: 'setting' | 'action'; name: string; undo?: () => Promise<UndoOutcome> } | undefined
+      apply: (doing: () => void) => unknown
+      /**
+       * What changes, known before it is made: what a task's undo journal is told. Without `undo`
+       * it cannot be undone.
+       */
+      back: {
+        kind: 'setting' | 'action'
+        name: string
+        size: number
+        undo?: () => Promise<UndoOutcome>
+      }
     }
 
 /** Mark a tool as the main run's alone: see {@link withoutMainRunTools}. Returns it. */

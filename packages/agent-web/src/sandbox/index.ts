@@ -185,7 +185,8 @@ export const createSandbox = (
     const hostCall = files
       ? createFileHost(
           files,
-          approve,
+          // Its writes are recorded below, so one may be called undoable.
+          agentRun?.approveRecorded ?? approve,
           (file) =>
             agentRun?.emit({
               type: 'file.written',

@@ -1605,7 +1605,7 @@ model sees them.
 A board made with `undo` keeps what it takes to put a task's changes back:
 
 ```ts
-const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs }
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs, waitMs }
 
 board.undoable(id)      // what would be put back, and what cannot be: for your consent card
 await board.undo(id)    // stop it if it goes, then put back, the last change first
@@ -1624,18 +1624,24 @@ undone here is:
 
 Everything else that may change something - an MCP server's tool, a tool without the mark, a
 subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
-calls. `run_js` reaches nothing outside itself here.
+calls. `run_js` reaches nothing outside itself here. What a helper started with `spawn_subagent` and
+the nodes of the Orchestrator mode change belongs to the task like the rest.
 
 `IToolApprovalRequest.undoable` (and the `tool.approval-requested` event) is `true` when the call a
 person is asked about can be undone; absent: take it as one that cannot be. Saved versions are in
 memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
-report names what was put back, what was changed since and left, what failed and what cannot be
-undone (`renderTaskUndo` says it in words). `board.undo` asks nobody: ask the person first.
+report names what was put back, what was changed since and left, what a call is still changing
+(`busy`: its tool does not heed the stop; an undo waits `waitMs`, 10 seconds, and leaves it), what
+failed and what cannot be undone (`renderTaskUndo` says it in words). `board.undo` asks nobody: ask
+the person first.
 
 The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, undo })`:
 `said` (the person's own words of this turn), `decide` (a closed question about those words only:
-a small model of yours; anything but `'undo'` is a no), `mode`, `rules` and `approve`. It stops the
-task first, and refuses without the person's words, in `read-only` mode or against a `deny` rule.
+a small model of yours; `'undo'`, or `'several'` for words that ask for more than one task, anything
+else is a no), `mode`, `rules` and `approve`. It stops the task first, and refuses without the
+person's words, in `read-only` mode or against a `deny` rule. The same words take back one task
+unless they ask for several. A change recorded as `kind: 'setting'` or `'action'` is asked about
+every time.
 
 ## Page context: what the user is looking at
 

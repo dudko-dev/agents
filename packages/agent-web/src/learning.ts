@@ -277,6 +277,28 @@ export const createLearning = async (
     }
   }
 
+  /**
+   * Tell the undo journal of a lesson about to be written (`after`) or forgotten. The version before
+   * is read from the store now: another tab or agent may have written it since this one last read.
+   */
+  const tellUndo = async (
+    undo: ToolUndo | undefined,
+    name: string,
+    after: Skill | undefined,
+  ): Promise<void> => {
+    if (!undo) return
+    let before: Skill | undefined
+    try {
+      const stored = (await store.list()).find((s) => s.name === name)
+      before = stored && lessonOf(stored)
+    } catch {
+      // No version to go back to.
+      undo.record({ kind: 'lesson', name })
+      return
+    }
+    if (before || after) undo.record(wayBack(before, after))
+  }
+
   const learned = (): Skill[] => skills.filter((s) => s.origin?.kind === 'learned')
 
   const reload = async (): Promise<Skill[]> => {
@@ -365,7 +387,7 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
-    toolUndoOf(options)?.record(wayBack(existing, skill))
+    await tellUndo(toolUndoOf(options), name, skill)
     await store.save(skill)
     const at = skills.findIndex((s) => s.name === name)
     if (at >= 0) skills[at] = skill
@@ -388,9 +410,11 @@ export const createLearning = async (
   ): Promise<boolean> => {
     const at = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
     if (at < 0) return false
-    undo?.record(wayBack(skills[at], undefined))
+    await tellUndo(undo, rawName, undefined)
     await store.remove(rawName)
-    skills.splice(at, 1)
+    // Looked up again: the list may have changed while the store worked.
+    const now = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
+    if (now >= 0) skills.splice(now, 1)
     emit?.({ type: 'skill.forgotten', name: rawName })
     return true
   }
