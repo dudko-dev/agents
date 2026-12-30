@@ -532,7 +532,8 @@ is on record with its next model call (`JournalModelEntry::told`) and `JournalSc
 resumed node that and no newer message while its record is followed, else the rebuilt request
 differs and a write is made twice; a message read from the record goes on record again when the call
 is made live (other settings), for the next resume. The gateway counts only what the
-RUN's snapshot has as taken, never the event (`RunningRec::settle`; a message is at every moment in
+RUN's snapshot has as taken, never the event (`RunningRec::settle`; of a graph that goes on only
+the `reconciled` ones - decided about, or left to the answer of a graph that is over; a message is at every moment in
 the session's queue or on a snapshot: `tests/steered_support`, killed and closed, both stores): a message a node read runs again as a turn after a restart or a failed turn - pinned in
 `tests/gateway.rs`, a design decision still open. A human step (`tests/pipeline_human.rs`,
 `guard_*`): a spec that is not valid refused at `create_pipeline`; never an agent or the host's

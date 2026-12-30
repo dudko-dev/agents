@@ -2358,7 +2358,8 @@ impl Run<'_> {
         let updates = self.updates.lock().unwrap().clone();
         snapshot.user_updates = (!updates.is_empty()).then_some(updates);
         snapshot.parked = Some(parked.clone());
-        self.late_write_done().await;
+        // (No checkpoint is still being written: a stop went past it, and a stopped graph never
+        // comes to the boundary it would park at.)
         if let Some(store) = &self.persistence
             && let Err(err) = store.on_run_park(&snapshot).await
         {
@@ -3403,6 +3404,12 @@ impl Run<'_> {
         }
         if !own_words_only {
             deliver("final");
+            // The graph is over: the answer weighs what is left, on a resume too.
+            if graph_run.as_ref().is_some_and(|g| g.error.is_none()) {
+                for u in self.updates.lock().unwrap().iter_mut() {
+                    u.reconciled = true;
+                }
+            }
             let acted = result
                 .trace
                 .iter()

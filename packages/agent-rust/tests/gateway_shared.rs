@@ -518,7 +518,8 @@ async fn a_killed_gateway_s_turn_goes_on_in_another_process_once_its_leases_run_
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn guard_a_session_taken_over_after_a_delivery_loses_no_steered_message() {
     let db = database!();
-    steered_support::never_lost(|_| {
+    // One after another: the gateways of one database take each other's sessions.
+    steered_support::never_lost(1, |_| {
         let db = db.clone();
         Arc::new(move |config| {
             let db = db.clone();

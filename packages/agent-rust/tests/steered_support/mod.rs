@@ -10,6 +10,7 @@ use dudko_agent::{
     AgentConfig, AgentMode, Planning, ProviderModelSpec, ReplanAfter, Synthesize, ToolMode,
     define_tool,
 };
+use futures::StreamExt;
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -30,18 +31,24 @@ pub enum Taken {
     Final,
     /// Before the answer, a graph done whose editor is not asked about messages.
     GraphFinal,
+    /// The same, the graph ended by a node that failed: on a resume it may go on.
+    FailedFinal,
     /// The end of a graph's wave with `steer_nodes`: before the editor is asked.
     Wave,
+    /// The same, and the first process ends in the node after the editor's answer.
+    Weighed,
     /// The graph editor's decision.
     Decision,
 }
 
-pub const EVERY: [Taken; 6] = [
+pub const EVERY: [Taken; 8] = [
     Taken::Round,
     Taken::Step,
     Taken::Final,
     Taken::GraphFinal,
+    Taken::FailedFinal,
     Taken::Wave,
+    Taken::Weighed,
     Taken::Decision,
 ];
 
@@ -62,7 +69,7 @@ pub async fn served(gateway: &Gateway) -> String {
     url
 }
 
-fn config_of(model: &Server, taken: Taken) -> AgentConfig {
+fn config_of(model: &Server, taken: Taken, synthesize: Synthesize) -> AgentConfig {
     let mut config = AgentConfig::new(
         ProviderModelSpec::new("openai-compatible", "test-model")
             .base_url(format!("{}/v1", model.url))
@@ -72,12 +79,13 @@ fn config_of(model: &Server, taken: Taken) -> AgentConfig {
     config.planning = Planning::Off;
     config.replan = taken == Taken::Final;
     config.replan_after = ReplanAfter::Always;
-    config.synthesize = Synthesize::On;
+    config.synthesize = synthesize;
     if taken.graph() {
         config.mode = AgentMode::Orchestrator;
         config.orchestrator = Some(OrchestratorConfig {
-            steer_nodes: Some(taken == Taken::Wave),
-            revise_on: (taken == Taken::GraphFinal).then(|| vec![GraphEditTrigger::Failure]),
+            steer_nodes: Some(matches!(taken, Taken::Wave | Taken::Weighed)),
+            revise_on: matches!(taken, Taken::GraphFinal | Taken::FailedFinal)
+                .then(|| vec![GraphEditTrigger::Failure]),
             ..Default::default()
         });
     }
@@ -110,7 +118,7 @@ pub struct Came {
     pub told: usize,
 }
 
-pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
+pub async fn cut_short(taken: Taken, killed: bool, synthesize: Synthesize, open: Open) -> Came {
     let (working, steered, hangs, second) = (
         Arc::new(AtomicBool::new(false)),
         Arc::new(AtomicBool::new(false)),
@@ -144,9 +152,9 @@ pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
             // The call the message was delivered before: the first process ends in it.
             let after = match taken {
                 Taken::Round | Taken::Step | Taken::Final => all.contains(BOB),
-                Taken::GraphFinal => !editor && !node("work") && !node("ship"),
+                Taken::GraphFinal | Taken::FailedFinal => !editor && !node("work") && !node("ship"),
                 Taken::Wave => editor,
-                Taken::Decision => node("ship"),
+                Taken::Weighed | Taken::Decision => node("ship"),
             };
             if after && !second.load(Ordering::SeqCst) {
                 hangs.store(true, Ordering::SeqCst);
@@ -163,9 +171,12 @@ pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
                         std::thread::sleep(Duration::from_millis(5));
                     }
                 });
-                if matches!(taken, Taken::Round | Taken::Wave) {
+                if matches!(taken, Taken::Round | Taken::Wave | Taken::Weighed) {
                     return openai_tool_call("look", json!({}));
                 }
+            }
+            if taken == Taken::FailedFinal && node("work") {
+                return Reply::json(401, json!({"error": {"message": "no"}}));
             }
             if replanner {
                 return openai_json(r#"{"decision": "continue", "reason": "fine"}"#);
@@ -181,7 +192,10 @@ pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
         .enable_all()
         .build()
         .unwrap();
-    let (gateway, url) = first.spawn(open(config_of(&model, taken))).await.unwrap();
+    let (gateway, url) = first
+        .spawn(open(config_of(&model, taken, synthesize)))
+        .await
+        .unwrap();
     let post = |url: String, body: Value| {
         let client = client.clone();
         async move {
@@ -227,7 +241,7 @@ pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
     second.store(true, Ordering::SeqCst);
     let asked = model.requests().len();
 
-    let (gateway, url) = open(config_of(&model, taken)).await;
+    let (gateway, url) = open(config_of(&model, taken, synthesize)).await;
     let (mut idle, mut view) = (0, Value::Null);
     for _ in 0..1500 {
         // (A shared store: a session of a dead process is taken once its lease ran out.)
@@ -263,32 +277,45 @@ pub async fn cut_short(taken: Taken, killed: bool, open: Open) -> Came {
 
 /// A message is on disk at every moment: in the session's queue, or in a snapshot of the run.
 /// So a process that ends right after the delivery loses none - the run goes on with the ones
-/// its record has, and any other is the next turn (it may be heard twice, never not at all).
-pub async fn never_lost(open: impl Fn(String) -> Open) {
-    let mut wrong = vec![];
+/// somebody decided about, and any other is the next turn (it may be heard twice, never not at
+/// all). `at_once`: cases side by side, each on a store of its own.
+pub async fn never_lost(at_once: usize, open: impl Fn(String) -> Open) {
+    let mut cases = vec![];
     for taken in EVERY {
-        for killed in [true, false] {
-            let how = format!("{taken:?}-{killed}").to_lowercase();
-            let came = cut_short(taken, killed, open(how)).await;
-            let at = match taken {
-                Taken::Round => "round",
-                Taken::Final | Taken::GraphFinal => "final",
-                Taken::Step | Taken::Wave | Taken::Decision => "step",
-            };
-            // On the run's record: the decision always, and what a graph that was closed took.
-            // (A step's closing record is the run as the step began; a run with no step left
-            // starts afresh.)
-            let kept = taken == Taken::Decision || (taken.graph() && !killed);
-            let done = |n: usize| ("completed".to_string(), n);
-            let turns = if kept {
-                vec![done(1)]
-            } else {
-                vec![done(0), done(0)]
-            };
-            if came.told == 0 || came.turns != turns || came.delivered != [at] {
-                wrong.push(format!("{taken:?}, killed: {killed}: {came:?}"));
+        for synthesize in [Synthesize::On, Synthesize::Auto, Synthesize::Off] {
+            // (Without a call that writes the answer nothing is delivered to it.)
+            let answer = matches!(taken, Taken::Final | Taken::GraphFinal | Taken::FailedFinal);
+            if !answer || synthesize == Synthesize::On {
+                cases.extend([(taken, synthesize, true), (taken, synthesize, false)]);
             }
         }
     }
+    let open = &open;
+    let ran = futures::stream::iter(cases).map(|(taken, synthesize, killed)| async move {
+        let how = format!("{taken:?}-{synthesize:?}-{killed}").to_lowercase();
+        let came = cut_short(taken, killed, synthesize, open(how)).await;
+        let at = match taken {
+            Taken::Round => "round",
+            Taken::Final | Taken::GraphFinal | Taken::FailedFinal => "final",
+            Taken::Step | Taken::Wave | Taken::Weighed | Taken::Decision => "step",
+        };
+        // The run's: what the editor decided about, and what a graph that was over took for its
+        // answer - on record once the gateway was closed. (A step's closing record is the run as
+        // the step began; a run with no step left starts afresh.)
+        let kept = taken == Taken::Decision || (taken == Taken::GraphFinal && !killed);
+        let done = |n: usize| ("completed".to_string(), n);
+        let turns = if kept {
+            vec![done(1)]
+        } else {
+            vec![done(0), done(0)]
+        };
+        // Decided about, and no answer to write: nobody is told it again.
+        let over = taken == Taken::Decision && synthesize != Synthesize::On;
+        let case = format!("{taken:?}, {synthesize:?}, killed: {killed}: {came:?}");
+        let right = (came.told > 0 || over) && came.turns == turns && came.delivered == [at];
+        (!right).then_some(case)
+    });
+    let ran: Vec<_> = ran.buffer_unordered(at_once).collect().await;
+    let wrong: Vec<_> = ran.into_iter().flatten().collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

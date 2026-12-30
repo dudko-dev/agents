@@ -1615,9 +1615,10 @@ several, see "Several gateways on one Postgres" below.
 not take is not lost - after a restart, a takeover by another gateway, or a turn that failed, it
 becomes a message of its own, the next turn. The run's snapshot says which ones it took: the session
 keeps a message until a snapshot has it. So it can be heard twice, never not at all: one the run was
-told in a model call (the next round of a step, a step's end, the final answer, the graph editor's
-call with `orchestrator.steer_nodes`) is on no snapshot before that call's work is, and a process
-that ends there runs it again as the next turn. A graph editor's decision about a message is on the
+told in a model call (the next round of a step, a step's end, the final answer) is on no snapshot
+before that call's work is, and a process that ends there runs it again as the next turn. With
+`orchestrator.steer_nodes` no snapshot says that the graph editor weighed a message: until the graph
+is over and its answer is being written, a run that is resumed runs it again as the next turn. A graph editor's decision about a message is on the
 snapshot before `message.delivered` says so: that one is not run again. That a node at work READ a
 message does not count, because the node was told to leave new work to the graph editor, who has not seen
 it yet. So with `orchestrator.steer_nodes` on, a restart or a failed turn in the middle of a wave

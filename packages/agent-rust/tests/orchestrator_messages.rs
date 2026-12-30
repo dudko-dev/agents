@@ -894,14 +894,23 @@ async fn guard_a_run_cut_off_before_the_decision_has_the_message_on_its_checkpoi
 
 /// A store whose write goes on once its future is dropped, as one in a thread of its own does -
 /// and is slow.
-struct Detached(Arc<MemoryRunStore>, CancellationToken);
+struct Detached {
+    inner: Arc<MemoryRunStore>,
+    cancel: CancellationToken,
+    /// Stopped as the checkpoint with this many visits is being written.
+    visits: usize,
+}
 
 #[async_trait::async_trait]
 impl RunPersistence for Detached {
     async fn on_step_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
-        // Stopped as the first checkpoint is being written.
-        let (store, s) = (self.0.clone(), s.to_json());
-        self.1.cancel();
+        let (store, s) = (self.inner.clone(), s.to_json());
+        let visits = s["orchestrator"]["visits"].as_array().map_or(0, Vec::len);
+        if visits < self.visits {
+            store.put(RUN, s);
+            return Ok(());
+        }
+        self.cancel.cancel();
         let write = tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(150)).await;
             store.put(RUN, s);
@@ -910,18 +919,70 @@ impl RunPersistence for Detached {
         Ok(())
     }
     async fn on_run_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
-        self.0.on_run_complete(s).await
+        self.inner.on_run_complete(s).await
+    }
+    async fn on_run_park(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.inner.on_run_park(s).await
     }
     async fn load_run(&self, id: &str) -> dudko_agent::Result<Option<RunSnapshot>> {
-        self.0.load_run(id).await
+        self.inner.load_run(id).await
     }
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        self.inner.journal()
+    }
+}
+
+fn detached(
+    inner: &Arc<MemoryRunStore>,
+    cancel: &CancellationToken,
+    visits: usize,
+) -> Arc<dyn RunPersistence> {
+    let (inner, cancel) = (inner.clone(), cancel.clone());
+    Arc::new(Detached {
+        inner,
+        cancel,
+        visits,
+    })
+}
+
+/// A node of the wave waits for a person's answer as the run is stopped in the write of another
+/// one's visit: the run is stopped, not parked - it does not come to the boundary it would park
+/// at -, and the late checkpoint does not replace that record.
+#[tokio::test]
+async fn guard_a_stop_in_a_checkpoint_beside_a_node_that_waits_never_parks_the_run() {
+    let records = Arc::new(MemoryRunStore::with_journal());
+    let cancel = CancellationToken::new();
+    let r = talk(Talk {
+        during: None,
+        graph: json!({
+            "thought": "t",
+            "entry": "build",
+            "nodes": [node("build", &[]), node("left", &["later"]), node("right", &[])],
+            "edges": [{"from": "build", "to": "left"}, {"from": "build", "to": "right"}],
+        }),
+        // The other one ends once this one waits.
+        node: Arc::new(|id, seen, _| match id {
+            "left" if results(seen) == 0 => Some(openai_tool_call("later", json!({}))),
+            "right" => Some(openai_text("right done.").late(300)),
+            _ => None,
+        }),
+        host: Some((detached(&records, &cancel, 2), cancel)),
+        ..Default::default()
+    })
+    .await;
+    let journal = records.journal().unwrap().load(RUN).await.unwrap();
+    let journal = serde_json::to_string(&journal).unwrap();
+    assert!(journal.contains("\"pending\""), "the node waits: {journal}");
+    assert!(r.result.stopped && r.result.parked.is_none());
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(records.get(RUN).unwrap()["status"], "cancelled");
 }
 
 #[tokio::test]
 async fn guard_a_checkpoint_a_stop_went_past_never_replaces_the_closing_record() {
     let (records, cancel): (Arc<MemoryRunStore>, _) = (Arc::default(), CancellationToken::new());
     let r = talk(Talk {
-        host: Some((Arc::new(Detached(records.clone(), cancel.clone())), cancel)),
+        host: Some((detached(&records, &cancel, 0), cancel)),
         ..Default::default()
     })
     .await;

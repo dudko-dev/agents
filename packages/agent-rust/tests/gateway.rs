@@ -5205,7 +5205,7 @@ async fn guard_a_visitor_s_thinking_is_ignored_unless_the_operator_allows_it() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn guard_a_process_that_ends_after_a_delivery_loses_no_steered_message() {
-    steered_support::never_lost(|how| {
+    steered_support::never_lost(4, |how| {
         let dir = store_dir(&format!("never-lost-{how}"));
         Arc::new(move |config| {
             let dir = dir.clone();
@@ -5262,8 +5262,9 @@ async fn failed_step(attempts: u32, first_turn: &str) {
                     // It can be again before the next attempt (a second later).
                     std::thread::spawn(move || {
                         std::thread::sleep(Duration::from_millis(400));
-                        std::fs::remove_dir(&path).unwrap();
-                        std::fs::rename(&aside, &path).unwrap();
+                        // (The test with one attempt may be over.)
+                        let _ = std::fs::remove_dir(&path);
+                        let _ = std::fs::rename(&aside, &path);
                     });
                 }
             }

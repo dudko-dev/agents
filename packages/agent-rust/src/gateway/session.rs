@@ -3244,6 +3244,13 @@ impl Session {
         };
         match plan {
             Plan::Fresh => (plan, vec![]),
+            // A graph that goes on past a wave does not ask its editor about it again: what the
+            // wave took and nobody decided about (`steer_nodes`) is not the run's.
+            Plan::Resume if snapshot.orchestrator.is_some() => {
+                let updates = snapshot.user_updates.into_iter().flatten();
+                let decided = updates.filter(|u| u.reconciled).map(|u| u.text);
+                (plan, decided.collect())
+            }
             plan => (plan, taken),
         }
     }
