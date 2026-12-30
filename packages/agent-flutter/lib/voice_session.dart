@@ -24,6 +24,7 @@ export 'src/voice/session/sentences.dart';
 export 'src/voice/session/session.dart';
 export 'src/voice/session/speech_queue.dart';
 export 'src/voice/session/transport.dart';
+export 'src/voice/session/view.dart';
 export 'src/voice/recognizer.dart' show TranscribeAudio;
 export 'src/voice/record.dart' show MicError, MicProblem, RecordedAudio, Recording;
 export 'src/voice/speak.dart'
