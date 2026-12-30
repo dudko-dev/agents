@@ -623,9 +623,10 @@ void main() {
       expect(effort('executor'), ['max']);
       expect(effort('synthesizer'), ['medium']);
       server.requests.clear();
-      // 'none' turns it off for one run: no effort is asked for (the config's 'low' is not sent).
+      // 'none' turns it off for one run: an OpenAI-compatible server is told 'none' (not the
+      // config's 'low').
       await agent.run('do it now please', const RunOptions(thinking: 'none'));
-      expect(effort('executor'), [null]);
+      expect(effort('executor'), ['none']);
       expect(effort('synthesizer'), ['medium']);
       server.requests.clear();
       // false: the provider's own default - nothing about thinking is sent.

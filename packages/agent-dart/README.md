@@ -773,10 +773,21 @@ Every feature of the browser core is here, or has an analogue below.
     `UnsupportedFunctionalityError` instead: its tools need the Responses API, which this port
     does not speak. `providerOptions.openai.reasoningEffort` turns the rule off (it is sent as it
     is, and nothing is thrown).
-  - **Any other OpenAI-compatible endpoint** (`xai`, `deepseek`, `openai-compatible`): the level
-    as it is (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so
-    offer a model only its own levels) and nothing for `'none'`. The AI SDK's
-    `@ai-sdk/openai-compatible` has no table either; it sends `'none'` as `'none'`.
+  - **DeepSeek** (`deepseek`, as `@ai-sdk/deepseek` 3.0.105): `thinking: {type: 'enabled'}` with
+    a `reasoning_effort` of `'low'`, `'high'` or `'max'` (`'medium'` is `'low'`, `'xhigh'` is
+    `'high'`); `'none'` is `thinking: {type: 'disabled'}` and no effort.
+  - **Kimi** (`kimi`, as `@ai-sdk/moonshotai` 3.0.111): Kimi K3 and K3.1 get a `reasoning_effort`
+    of `'low'`, `'high'` or `'max'` (`'none'` is `'low'`: they always reason), K2.5 and K2.6 get
+    `thinking` on or off and no effort, K2.7 Code and Moonshot v1 get nothing. A model not listed
+    gets the effort, and `thinking: {type: 'disabled'}` for `'none'`.
+  - **Qwen, the Cloudflare gateway and your own server** (`qwen`, `cloudflare-gateway`,
+    `openai-compatible`, as `@ai-sdk/openai-compatible`): the level as it is, `'none'` included
+    (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so offer a
+    model only its own levels).
+  - **`openrouter`, `xai`, `gateway`**: the level as it is, nothing for `'none'`.
+
+    For all of these the options' `reasoningEffort` (for DeepSeek and Kimi, `thinking` too) wins
+    over the level.
   - **Anthropic** gets the budget above.
 
   The SDK's warnings (a level was mapped) are not reported. There is no WebLLM switch

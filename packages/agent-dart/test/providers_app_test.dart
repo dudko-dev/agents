@@ -148,6 +148,217 @@ void main() {
     });
   });
 
+  // The expected fields are what the AI SDK's packages of the web app send (`@ai-sdk/deepseek`
+  // 3.0.105, `@ai-sdk/moonshotai` 3.0.111, `@ai-sdk/openai-compatible` 3.0.112).
+  group("a thinking level in the request, as the provider's AI SDK package says it", () {
+    const levels = <String?>[
+      null,
+      'provider-default',
+      'none',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ];
+    const nothing = <String, Object?>{};
+    const on = <String, Object?>{
+      'thinking': {'type': 'enabled'},
+    };
+    const off = <String, Object?>{
+      'thinking': {'type': 'disabled'},
+    };
+    Map<String, Object?> effort(String level) => {'reasoning_effort': level};
+
+    /// The thinking fields of the request at each of [levels].
+    Future<List<Map<String, Object?>>> sent(
+      String type,
+      String model, {
+      Map<String, Object?>? options,
+    }) async {
+      final m = await build(
+        ProviderModelSpec(
+          providerType: type,
+          model: model,
+          credentialRef: 'k',
+          baseURL: type == 'openai-compatible' || type == 'cloudflare-gateway'
+              ? 'http://localhost:1/v1'
+              : null,
+        ),
+      );
+      return [
+        for (final level in levels)
+          {
+            for (final e
+                in m
+                    .requestBody(
+                      ModelCallOptions(
+                        messages: [ModelMessage.user('x')],
+                        reasoning: level,
+                        providerOptions: options == null ? null : {m.providerName: options},
+                      ),
+                      stream: false,
+                    )
+                    .entries)
+              if (e.key == 'reasoning_effort' || e.key == 'thinking') e.key: e.value,
+          },
+      ];
+    }
+
+    test('DeepSeek: thinking on or off, and an effort of low, high or max', () async {
+      for (final id in ['deepseek-v4-pro', 'deepseek-flash', 'deepseek-reasoner']) {
+        expect(await sent('deepseek', id), [
+          nothing,
+          nothing,
+          off,
+          {...on, ...effort('low')},
+          {...on, ...effort('low')},
+          {...on, ...effort('low')},
+          {...on, ...effort('high')},
+          {...on, ...effort('high')},
+          {...on, ...effort('max')},
+        ], reason: id);
+      }
+    });
+
+    test("DeepSeek: the call's own options win over the level", () async {
+      Future<Map<String, Object?>> at(Map<String, Object?> options) async =>
+          (await sent('deepseek', 'deepseek-v4-pro', options: options))[levels.indexOf('low')];
+      expect(await at({'reasoningEffort': 'medium'}), {...on, ...effort('high')});
+      expect(await at({'reasoningEffort': 'xhigh'}), {...on, ...effort('max')});
+      expect(
+        await at({
+          'thinking': {'type': 'adaptive'},
+        }),
+        {...on, ...effort('low')},
+      );
+      // The level 'none' names no effort, even with thinking forced on.
+      final forced = await sent(
+        'deepseek',
+        'deepseek-v4-pro',
+        options: {
+          'thinking': {'type': 'enabled'},
+        },
+      );
+      expect(forced[levels.indexOf('none')], on);
+      // Thinking off: no effort goes with it.
+      expect(
+        await at({
+          'thinking': {'type': 'disabled'},
+          'reasoningEffort': 'high',
+        }),
+        off,
+      );
+    });
+
+    test('Kimi K3 always reasons: an effort of low, high or max, no thinking field', () async {
+      for (final id in ['kimi-k3', 'kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed']) {
+        expect(await sent('kimi', id), [
+          nothing,
+          nothing,
+          effort('low'),
+          effort('low'),
+          effort('low'),
+          effort('low'),
+          effort('high'),
+          effort('high'),
+          effort('max'),
+        ], reason: id);
+      }
+      final own = await sent('kimi', 'kimi-k3', options: {'reasoningEffort': 'max'});
+      expect(own, List.filled(levels.length, effort('max')));
+    });
+
+    test('Kimi K2.5 and K2.6: thinking on or off, never an effort', () async {
+      for (final id in ['kimi-k2.5', 'kimi-k2.6']) {
+        expect(await sent('kimi', id), [nothing, nothing, off, on, on, on, on, on, on], reason: id);
+        expect(await sent('kimi', id, options: {'reasoningEffort': 'high'}), [
+          nothing,
+          nothing,
+          off,
+          on,
+          on,
+          on,
+          on,
+          on,
+          on,
+        ], reason: id);
+      }
+    });
+
+    test('Kimi K2.7 Code thinks on its own: nothing is sent for a level', () async {
+      for (final id in ['kimi-k2.7-code', 'kimi-k2.7-code-highspeed']) {
+        expect(await sent('kimi', id), List.filled(levels.length, nothing), reason: id);
+        expect(
+          await sent(
+            'kimi',
+            id,
+            options: {
+              'thinking': {'type': 'enabled'},
+            },
+          ),
+          List.filled(levels.length, on),
+          reason: id,
+        );
+        expect(
+          await sent(
+            'kimi',
+            id,
+            options: {
+              'thinking': {'type': 'disabled'},
+            },
+          ),
+          List.filled(levels.length, nothing),
+          reason: id,
+        );
+      }
+    });
+
+    test('Moonshot v1 does not reason; a Kimi model not listed is left to the API', () async {
+      expect(await sent('kimi', 'moonshot-v1-8k'), List.filled(levels.length, nothing));
+      expect(await sent('kimi', 'kimi-k9'), [
+        nothing,
+        nothing,
+        off,
+        effort('low'),
+        effort('low'),
+        effort('low'),
+        effort('high'),
+        effort('high'),
+        effort('max'),
+      ]);
+    });
+
+    test("Qwen, the Cloudflare gateway and your server: the level as it is, 'none' too", () async {
+      for (final type in ['qwen', 'cloudflare-gateway', 'openai-compatible']) {
+        expect(await sent(type, 'some-model'), [
+          for (final level in levels)
+            level == null || level == 'provider-default' ? nothing : effort(level),
+        ], reason: type);
+        expect(
+          await sent(type, 'some-model', options: {'reasoningEffort': 'own'}),
+          List.filled(levels.length, effort('own')),
+          reason: type,
+        );
+      }
+    });
+
+    test(
+      "OpenRouter, xAI and the Vercel gateway: the level as it is, nothing for 'none'",
+      () async {
+        for (final type in ['openrouter', 'xai', 'gateway']) {
+          expect(await sent(type, 'some-model'), [
+            for (final level in levels)
+              level == null || level == 'provider-default' || level == 'none'
+                  ? nothing
+                  : effort(level),
+          ], reason: type);
+        }
+      },
+    );
+  });
+
   group('your server: the base URL', () {
     const ok = {
       'http://localhost:11434': 'http://localhost:11434/v1',

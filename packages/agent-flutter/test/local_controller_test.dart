@@ -795,10 +795,10 @@ void main() {
       expect(c.setThinking('off'), isTrue);
       plain();
       await c.run('three');
-      // 'off' is the core's 'none': over Chat Completions no effort is asked for at all - and
-      // the config's 'medium' is not sent either.
+      // 'off' is the core's 'none': an OpenAI-compatible server is told so, not the config's
+      // 'medium'.
       expect(efforts(), isNotEmpty);
-      expect(efforts(), everyElement(isNull), reason: "'off' is the core's 'none'");
+      expect(efforts(), everyElement('none'), reason: "'off' is the core's 'none'");
       // Not offered (and not a level at all): refused, nothing changes.
       final before = c.value;
       expect(c.setThinking('low'), isFalse);

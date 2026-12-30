@@ -192,11 +192,11 @@ void main() {
       for (final level in ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
         expect(body(level)['reasoning_effort'], level);
       }
-      expect(body('none').containsKey('reasoning_effort'), isFalse);
+      expect(body('none')['reasoning_effort'], 'none');
       expect(body('provider-default').containsKey('reasoning_effort'), isFalse);
       expect(body(null).containsKey('reasoning_effort'), isFalse);
-      // Not OpenAI itself: no table, whatever the model is called.
-      for (final name in ['xai', 'deepseek', 'my-server']) {
+      // Not OpenAI itself: no table of OpenAI's, whatever the model is called.
+      for (final name in ['xai', 'my-server']) {
         final other = OpenAICompatibleModel(
           modelId: 'gpt-5',
           baseURL: 'http://127.0.0.1:1',
@@ -207,7 +207,7 @@ void main() {
           stream: false,
         );
         expect(sent('max')['reasoning_effort'], 'max', reason: name);
-        expect(sent('none').containsKey('reasoning_effort'), isFalse, reason: name);
+        expect(sent('none')['reasoning_effort'], name == 'xai' ? null : 'none', reason: name);
       }
     });
 
