@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- A key is typed here: the page may talk to Google's Live API and to nobody else. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' blob:; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; connect-src wss://generativelanguage.googleapis.com"
+    />
+    <link rel="icon" href="data:," />
+    <title>Voice microphone check: prototype</title>
+    <style>
+      :root { color-scheme: light dark; --line: #d5dae1; --dim: #55606e; --bad: #b3261e; --good: #1b6e3a; --box: #f2f4f7; }
+      @media (prefers-color-scheme: dark) { :root { --line: #39414d; --dim: #a3adba; --bad: #ff8a80; --good: #7ddc9c; --box: #1d232b; } }
+      * { box-sizing: border-box; }
+      body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 860px; padding: 16px; overflow-wrap: anywhere; }
+      h1 { font-size: 22px; margin: 0 0 8px; } h2 { font-size: 18px; margin: 24px 0 8px; }
+      p, ol { margin: 8px 0; } ol { padding-left: 24px; }
+      .note { color: var(--dim); font-size: 14px; }
+      .bad { color: var(--bad); } .good { color: var(--good); } .you { font-weight: 600; }
+      .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px 16px; align-items: end; }
+      label { display: grid; gap: 4px; font-size: 14px; color: var(--dim); min-width: 0; }
+      label.inline { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 16px; color: inherit; }
+      input:not([type='checkbox']), select, textarea { font: inherit; font-size: 16px; width: 100%; min-height: 44px; padding: 8px; }
+      input[type='checkbox'] { width: 20px; height: 20px; flex: none; }
+      button { font: inherit; min-height: 44px; padding: 8px 16px; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+      [hidden] { display: none !important; }
+      #status { font-size: 20px; font-weight: 600; } #status[data-on='true'] { color: var(--bad); }
+      #device { font-size: 18px; font-weight: 600; }
+      .meter { height: 16px; border: 1px solid var(--line); background: var(--box); } #level { height: 100%; width: 0; background: var(--good); }
+      dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; margin: 0; background: var(--box); padding: 12px; }
+      dt { color: var(--dim); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+      #log { height: 320px; overflow: auto; border: 1px solid var(--line); padding: 8px; font: 13px/1.5 ui-monospace, monospace; }
+      textarea { height: 200px; }
+    </style>
+  </head>
+  <body>
+    <h1>Voice microphone check</h1>
+    <p class="note">
+      A throwaway prototype. While a session runs, everything the microphone hears goes to Google, on your key and at
+      your cost. The key stays in this tab's memory: not stored, not logged, not in the page's address, sent to Google
+      only. A reload forgets it.
+    </p>
+    <p id="insecure" class="bad" hidden>
+      The browser gives this address no microphone. Open the page over https:// or at http://localhost.
+    </p>
+
+    <label
+      >Gemini API key, or an ephemeral token (auth_tokens/...)
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore />
+    </label>
+    <div class="buttons">
+      <button id="start">Start</button>
+      <button id="stop" disabled>Stop</button>
+      <button id="check">Check microphone only</button>
+    </div>
+    <div id="status" role="status">Off</div>
+
+    <h2>Microphone in use</h2>
+    <div id="device">Not open yet</div>
+    <div id="got" class="note"></div>
+    <div class="meter"><div id="level"></div></div>
+    <div class="note">Level: <span id="level-text">off</span></div>
+    <p id="deaf" class="bad" hidden>This microphone hears almost nothing. Is it the right one?</p>
+
+    <h2>What to do</h2>
+    <ol>
+      <li>Speak normally: five or six questions. Ask for the time too.</li>
+      <li>Ask for something long and interrupt it in the middle of a sentence, three times.</li>
+      <li>Loudspeaker at normal volume: press "Silent test" and say nothing. Self-interruptions should stay 0.</li>
+      <li>Stop, change the echo setting, Start, and repeat step 3 with each one.</li>
+      <li>Repeat all of it on the phone. Then "Copy report" on each device.</li>
+    </ol>
+    <div class="buttons">
+      <button id="silent" disabled>Silent test (20 s)</button>
+      <button id="ask" disabled>Ask me a yes / no question</button>
+    </div>
+
+    <h2>Settings</h2>
+    <p class="note">They take effect at the next Start; the output device at once.</p>
+    <div class="fields">
+      <label>Microphone <select id="microphone"><option value="">System default</option></select></label>
+      <label id="output-field">Output <select id="output"><option value="">System default</option></select></label>
+      <label
+        >Echo cancellation
+        <select id="echo">
+          <option value="on">on (the library's default)</option>
+          <option value="all">"all" (new Chrome only)</option>
+          <option value="off">off (to compare)</option>
+        </select>
+      </label>
+      <label
+        >Speech starts
+        <select id="start-sensitivity">
+          <option value="">Google's default</option>
+          <option value="low">low: less easily</option>
+          <option value="high">high: more easily</option>
+        </select>
+      </label>
+      <label
+        >Speech ends
+        <select id="end-sensitivity">
+          <option value="">Google's default</option>
+          <option value="low">low: later</option>
+          <option value="high">high: sooner</option>
+        </select>
+      </label>
+      <label
+        >Pause that ends your turn
+        <select id="pause">
+          <option value="">Google's default</option>
+          <option value="300">300 ms</option>
+          <option value="500">500 ms</option>
+          <option value="800">800 ms</option>
+          <option value="1200">1200 ms</option>
+        </select>
+      </label>
+      <label
+        >Echo guard (yes / no questions only)
+        <select id="guard">
+          <option value="0">0 ms</option>
+          <option value="250" selected>250 ms (default)</option>
+          <option value="600">600 ms</option>
+          <option value="1000">1000 ms</option>
+        </select>
+      </label>
+      <label
+        >Language
+        <select id="lang">
+          <option value="en-US">English</option>
+          <option value="ru-RU">Russian</option>
+        </select>
+      </label>
+      <label
+        >The session closes by itself
+        <select id="limits">
+          <option value="default">after 3 min of silence or 30 min</option>
+          <option value="none">never (long test; you pay for it)</option>
+        </select>
+      </label>
+    </div>
+    <label class="inline"><input id="noise" type="checkbox" checked /> Noise suppression</label>
+    <label class="inline"><input id="gain" type="checkbox" checked /> Automatic gain control</label>
+    <label class="inline"><input id="awake" type="checkbox" checked /> Keep the screen on during a session</label>
+    <label class="inline"
+      ><input id="headphones" type="checkbox" /> I am wearing headphones (a note in the report, changes nothing)</label
+    >
+    <p id="no-output" class="note" hidden>This browser does not let a page choose the output: use the system's settings.</p>
+
+    <h2 id="summary-title">Summary</h2>
+    <dl id="summary"><dt>Nothing measured yet</dt><dd></dd></dl>
+    <div class="buttons"><button id="copy">Copy report</button></div>
+    <label class="inline"><input id="with-words" type="checkbox" /> Include what was said</label>
+    <p id="copied" class="note" role="status"></p>
+    <textarea id="report" readonly hidden aria-label="Report"></textarea>
+
+    <h2>Log</h2>
+    <div id="log" tabindex="0"></div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
