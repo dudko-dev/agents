@@ -3067,7 +3067,7 @@ class DemoAppState extends State<DemoApp> {
 
   @override
   void dispose() {
-    _endTalk();
+    _endTalk(now: true);
     _stopHearingStorageFull?.call();
     for (final t in _readTimers.values) {
       t.cancel();
@@ -4461,13 +4461,19 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  /// The conversation closed, its microphone with it.
-  void _endTalk() {
+  /// The conversation closed, its microphone with it. [now] for the app's own end, when the chat
+  /// that drew it is gone already.
+  void _endTalk({bool now = false}) {
     final talk = _talk;
     if (talk == null) return;
     _talk = null;
     talk.kind.removeListener(_changed);
-    talk.dispose();
+    talk.close();
+    if (now) return talk.dispose();
+    // The chat that draws it lets go of it first.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => talk.dispose())
+      ..scheduleFrame();
   }
 
   ConversationSettings get _talkSettings => (

@@ -1309,10 +1309,12 @@ sound and who reads the answers. That permission is kept in this setting, apart 
 for your messages, and is forgotten when you switch the conversation off. A backup restores none
 of the two, nor the switch itself.
 
-It ends when you press End, when you open Settings or another screen over the chat, when you
-switch or remove the provider it runs on, and - on Android, iOS, macOS, Linux and Windows - when
-you leave the app. The web build keeps it while the tab is hidden. Other programs' sound is not
-paused for it. Where nothing cancels the echo (see
+It ends when you press End, when you open Settings or another screen over the chat, and - on
+Android, iOS, macOS, Linux and Windows - when you leave the app. The web build keeps it while the
+tab is hidden. A model picked from the chat's menu keeps it going; if your speech to text follows
+the model's provider and you have not allowed the new one to get your voice, nothing is sent to it:
+end the conversation and start it again to be asked. Other programs' sound is not paused for a
+conversation. Where nothing cancels the echo (see
 [The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
 button instead of speaking over it.
 

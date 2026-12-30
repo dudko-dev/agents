@@ -410,11 +410,18 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     voice?.dispose();
   }
 
-  @override
-  void dispose() {
+  /// The microphone closed and the chat no longer listened to, at once and with nobody told:
+  /// [dispose] is for after the chat that draws this conversation has let go of it.
+  void close() {
+    if (_disposed) return;
     _disposed = true;
     chat.removeListener(_chatChanged);
     _end();
+  }
+
+  @override
+  void dispose() {
+    close();
     screen.removeListener(notifyListeners);
     screen.dispose();
     state.dispose();
