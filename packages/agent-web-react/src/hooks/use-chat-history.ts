@@ -21,6 +21,8 @@ import {
   type ChatRecordStore,
   type ChatRecord,
   type ChatSummary,
+  searchChats,
+  type ChatSearchProvider,
 } from '@dudko.dev/agent-web-ui'
 import type { ChatMessage } from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from './use-agent.js'
@@ -122,6 +124,11 @@ export interface UseChatHistoryReturn {
    * again.
    */
   revision?: number
+  /**
+   * Search the saved chats of the store, on this device: the titles and what was said
+   * (`searchChats`). `<ChatHistoryList>` shows its field when this is there.
+   */
+  search?: ChatSearchProvider
   /** The last chat that could not be deleted (it is still in `chats`). */
   notDeleted?: UndeletedChat
   dismissNotDeleted?: () => void
@@ -1341,10 +1348,16 @@ export const useChatHistory = (
     forgetIfGone,
   ])
 
+  const search = useCallback<ChatSearchProvider>(
+    (query, signal) => searchChats(store, query, signal),
+    [store],
+  )
+
   return {
     chats,
     currentId: sessionId,
     loading,
+    search: enabled ? search : undefined,
     select,
     newChat: askedNewChat,
     moves,

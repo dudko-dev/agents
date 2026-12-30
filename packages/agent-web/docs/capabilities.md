@@ -3009,8 +3009,13 @@ const agent = await createAgent({
   tools: createFileTools(vfs), // the workspace generated files go to
   media: {
     imageModel: { model: 'gpt-image-1' }, // -> generate_image
-    speechModel: { model: 'gpt-4o-mini-tts' }, // -> generate_speech
-    transcriptionModel: { model: 'gpt-4o-mini-transcribe' }, // -> audio attachments + transcribe_audio
+    // generate_speech, on a provider of its own: it names its own key
+    speechModel: {
+      providerType: 'google',
+      model: 'gemini-3.8-flash-lite-tts',
+      credentialRef: 'google',
+    },
+    transcriptionModel: { model: 'gpt-transcribe' }, // -> audio attachments + transcribe_audio
   },
 })
 

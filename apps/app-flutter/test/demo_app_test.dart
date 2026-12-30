@@ -657,7 +657,7 @@ void main() {
     await choose(tester, 'stt-provider', 'OpenAI');
     expect(app.settings.sttProvider, 'openai');
     final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
-    expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-4o-transcribe'));
+    expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-transcribe'));
     expect('${h.config}', isNot(contains(openaiKey)));
     expect(find.text(sttSends('OpenAI')), findsOneWidget);
     // Another of its models: the agent is built again with it.

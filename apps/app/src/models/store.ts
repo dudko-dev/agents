@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { VoiceModels } from '../agent/voice.ts'
 import { ProviderError, asProviderError, type ProviderErrorCode } from '../providers/errors.ts'
 import { listModels } from '../providers/registry.ts'
 import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
@@ -17,6 +18,7 @@ import { LISTING_SCHEMA, isOutdated, isStale, pickTiers } from './tiers.ts'
 import { imageModels, pickImageModel } from './image.ts'
 import { keepEmbeddings } from './embeddings.ts'
 import { handPicked, modelUseOf, modelsInUse } from './in-use.ts'
+import { rankedVoiceModels } from './voice.ts'
 
 /**
  * The one owner of the providers' model listings: reading them (IndexedDB), refreshing them (on
@@ -38,6 +40,8 @@ export interface ModelsEntry {
 }
 
 const EMPTY: ModelsEntry = { loaded: false, refreshing: false }
+/** The voice models a call was refused since the page was loaded (`modelsStore.refused`). */
+const refusedHere = new Map<ProviderId, ReadonlySet<string>>()
 const entries = new Map<ProviderId, ModelsEntry>()
 const listeners = new Set<() => void>()
 const loading = new Set<ProviderId>()
@@ -173,6 +177,18 @@ export const modelsStore = {
     await putModels(next)
   },
 
+  /**
+   * A voice call was refused these models: they are not picked again while the page is open, and
+   * the list is read again. Not stored: such an answer can be wrong for a while, and a retired
+   * model leaves the provider's list itself.
+   */
+  async refused(provider: ProviderId, ids: readonly string[]): Promise<void> {
+    refusedHere.set(provider, new Set([...(refusedHere.get(provider) ?? []), ...ids]))
+    const record = entries.get(provider)?.record
+    if (record) set(provider, { record: { ...record } })
+    await modelsStore.refresh(provider)
+  },
+
   /** The person's image model for a provider (undefined: back to the app's pick), over the stored record. */
   async setImageModel(provider: ProviderId, id: string | undefined): Promise<void> {
     const record = (await getModels(provider)) ?? entries.get(provider)?.record
@@ -220,6 +236,7 @@ export const modelsStore = {
 
   async forget(provider: ProviderId): Promise<void> {
     stopTimer(provider)
+    refusedHere.delete(provider)
     await deleteModels(provider)
     set(provider, { record: undefined, loaded: true, error: undefined, again: false })
   },
@@ -227,6 +244,7 @@ export const modelsStore = {
   /** Everything forgotten (the "delete everything" of Settings). */
   reset(): void {
     for (const provider of [...timers.keys()]) stopTimer(provider)
+    refusedHere.clear()
     entries.clear()
     revision++
     for (const l of listeners) l()
@@ -305,7 +323,7 @@ const viewOf = (record: ModelsRecord, now: InUse): ModelsRecord => {
   const cached = views.get(record)
   if (cached?.key === now.key) return cached.view
   const used = modelsInUse(now.settings, record)
-  const gone = new Set(record.gone)
+  const gone = new Set([...(record.gone ?? []), ...(refusedHere.get(record.provider) ?? [])])
   const models = gone.size
     ? used.map((m) => (gone.has(m.id) ? { ...m, gone: true as const } : m))
     : used
@@ -316,6 +334,20 @@ const viewOf = (record: ModelsRecord, now: InUse): ModelsRecord => {
   views.set(record, { key: now.key, view })
   return view
 }
+
+/**
+ * What a voice call outside React asks of the lists (`agent/voice.ts`): the provider's other
+ * models of a kind, from the record read; `refused` is the caller's - when it may take effect.
+ */
+export const voiceModelsOf = (refused: VoiceModels['refused']): VoiceModels => ({
+  others: (kind, provider) => {
+    const record = modelsStore.get(provider).record
+    if (!record) return []
+    const models = viewOf(record, inUseNow()).listing.models
+    return rankedVoiceModels(kind, provider, models).map((m) => m.id)
+  },
+  refused,
+})
 
 /** The same snapshot while nothing changed (`useSyncExternalStore` asks for it on every render). */
 const snapshots = new Map<string, { revision: number; value: ModelsEntry[] }>()

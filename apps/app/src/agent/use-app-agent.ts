@@ -17,7 +17,7 @@ import { host } from '#app-host'
 import { getWorkspace, readBytes } from '../files/workspace.ts'
 import { TIERS, type Tier } from '../models/families.ts'
 import { roleKey, type ProviderListing, type RolePicks } from '../models/rank.ts'
-import { modelsStore } from '../models/store.ts'
+import { modelsStore, voiceModelsOf } from '../models/store.ts'
 import { runFacts } from '../models/roles.ts'
 import {
   watchImageModel,
@@ -25,6 +25,7 @@ import {
   watchTranscriptionModel,
   withSuccessor,
 } from '../models/watch.ts'
+import { servedTranscriptionModel } from './voice.ts'
 import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
 import {
   DEVICE_DECISION_MODEL,
@@ -317,6 +318,12 @@ export const useAppAgent = (options: {
   const goneNow = useRef(new Map<string, { provider: ProviderId; id: string }>())
   const repick = useRef(options.repick)
   repick.current = options.repick
+  // A speech-to-text model a run is refused: the next of the list takes the recording
+  // (`servedTranscriptionModel`), and the refused one is left out once no run goes.
+  const refusedNow = useRef<[ProviderId, readonly string[]][]>([])
+  const [voiceModels] = useState(() =>
+    voiceModelsOf((provider, ids) => void refusedNow.current.push([provider, ids])),
+  )
   // `web_search` (Settings: Web search): the core's built-in Google provider or an engine of the
   // app's, each with ITS provider's key, read from the vault at each search (never held here).
   const searchKey = options.search ? `${options.search.provider}|${options.search.modelId}` : ''
@@ -452,7 +459,12 @@ export const useAppAgent = (options: {
               const factory = PROVIDERS[transcription.provider].transcription
               if (!own || !factory) return undefined
               return watchTranscriptionModel(
-                await factory.build(transcription.modelId, own),
+                servedTranscriptionModel(
+                  await factory.build(transcription.modelId, own),
+                  transcription,
+                  (id) => factory.build(id, own),
+                  voiceModels,
+                ),
                 transcription.provider,
               )
             })().catch(() => undefined)
@@ -720,7 +732,15 @@ export const useAppAgent = (options: {
               const own = await getCredential(b.provider)
               const factory = PROVIDERS[b.provider].transcription
               if (!own || !factory) return undefined
-              return watchTranscriptionModel(await factory.build(b.modelId, own), b.provider)
+              return watchTranscriptionModel(
+                servedTranscriptionModel(
+                  await factory.build(b.modelId, own),
+                  { provider: b.provider, modelId: b.modelId },
+                  (id) => factory.build(id, own),
+                  voiceModels,
+                ),
+                b.provider,
+              )
             },
             files,
             maxCalls: MAX_IMAGES_PER_RUN,
@@ -993,6 +1013,11 @@ export const useAppAgent = (options: {
 
   // What a run found gone goes to the listings once no run goes: the picks move on then, and
   // never under a run.
+  useEffect(() => {
+    if (agent.isRunning || !appRuns.idle()) return
+    for (const [provider, ids] of refusedNow.current.splice(0))
+      void modelsStore.refused(provider, ids).catch(() => {})
+  }, [agent.isRunning, runsOver])
   useEffect(() => {
     if (agent.isRunning || !appRuns.idle() || goneNow.current.size === 0) return
     const marks = [...goneNow.current.values()]

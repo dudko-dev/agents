@@ -349,13 +349,50 @@ class ReadOtherNotice extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
+  Widget build(BuildContext context) => _ReadNotice(
+    boxKey: const ValueKey('read-other-language'),
+    dismissKey: const ValueKey('read-other-dismiss'),
+    text: voiceModelOther(model),
+    onDismiss: onDismiss,
+  );
+}
+
+/// An answer read by another voice because [provider] has none now (the app's `read-replaced`).
+class ReadReplacedNotice extends StatelessWidget {
+  const ReadReplacedNotice({super.key, required this.provider, required this.onDismiss});
+  final String provider;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => _ReadNotice(
+    boxKey: const ValueKey('read-replaced'),
+    dismissKey: const ValueKey('read-replaced-dismiss'),
+    text: tr('voice.readReplaced', {'provider': provider}),
+    onDismiss: onDismiss,
+  );
+}
+
+/// A line about the last reading, above the composer until dismissed.
+class _ReadNotice extends StatelessWidget {
+  const _ReadNotice({
+    required this.boxKey,
+    required this.dismissKey,
+    required this.text,
+    required this.onDismiss,
+  });
+  final Key boxKey;
+  final Key dismissKey;
+  final String text;
+  final VoidCallback onDismiss;
+
+  @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     return Semantics(
       liveRegion: true,
       container: true,
       child: Container(
-        key: const ValueKey('read-other-language'),
+        key: boxKey,
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
@@ -368,12 +405,8 @@ class ReadOtherNotice extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(voiceModelOther(model), style: look.text(size: 14).copyWith(height: 1.5)),
-            AppButton(
-              key: const ValueKey('read-other-dismiss'),
-              label: tr('common.dismiss'),
-              onPressed: onDismiss,
-            ),
+            Text(text, style: look.text(size: 14).copyWith(height: 1.5)),
+            AppButton(key: dismissKey, label: tr('common.dismiss'), onPressed: onDismiss),
           ],
         ),
       ),

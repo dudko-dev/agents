@@ -39,7 +39,10 @@ class ChatMotion {
     final t = AgentChatTheme.of(context);
     final motion = ChatMotionScope.of(context);
     final still =
-        motion != AgentMotion.auto || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+        motion != AgentMotion.auto ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        // iOS says it apart from `disableAnimations`.
+        (View.maybeOf(context)?.platformDispatcher.accessibilityFeatures.reduceMotion ?? false);
     return ChatMotion(
       move: still ? Duration.zero : t.motionBase,
       fade: motion == AgentMotion.none ? Duration.zero : t.motionFast,

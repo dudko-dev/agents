@@ -239,6 +239,8 @@ export interface SavedChat {
   createdAt: number
   updatedAt: number
   messages: SavedMessage[]
+  /** The conversation's usage so far (`IUsage`). */
+  totalUsage?: Row
 }
 
 /** The saved chats, as records, in the order of their ids. */
@@ -311,7 +313,7 @@ export const putChats = async (page: Page, chats: SavedChat[]) => {
           title: chat.title,
           created_at: chat.createdAt,
           content_at: chat.updatedAt,
-          usage_json: null,
+          usage_json: chat.totalUsage ? JSON.stringify(chat.totalUsage) : null,
           source: null,
           ...stamp,
           _pk: [owner, chat.id],

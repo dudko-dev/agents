@@ -24,12 +24,16 @@ import '../mcp/mcp_app_host.dart';
 import '../mcp/mcp_servers.dart';
 import '../page_context/page_context.dart';
 import '../page_context/page_env.dart';
+import '../search/chat_search.dart';
+import '../search/file_search.dart';
+import '../search/match.dart';
 import '../state/json.dart';
 import '../state/types.dart';
 import '../store/chat_binding.dart';
 import '../store/chat_history.dart';
 import '../theme/theme.dart';
 import '../composer/save_attachments.dart';
+import 'chat_search_body.dart';
 import 'composer.dart';
 import 'file_list.dart';
 import 'files.dart';
@@ -47,6 +51,8 @@ import 'page_context_chip.dart';
 import 'panels.dart';
 import 'parts.dart';
 import 'prompts.dart';
+import 'reveal.dart';
+import 'search_body.dart';
 
 /// The time of a saved chat as its row says it: the hour today, else the date (the web's
 /// `defaultTime`, written out: `HH:MM` / `YYYY-MM-DD`).
@@ -75,6 +81,11 @@ class ChatHistoryList extends StatelessWidget {
     this.chatBuilder,
     this.formatTime,
     this.headerEnd,
+    this.showChatSearch = true,
+    this.chatSearch,
+    this.readChat,
+    this.listError,
+    this.onOpenResult,
   });
   final List<ChatRecord> chats;
   final String? activeId;
@@ -97,6 +108,32 @@ class ChatHistoryList extends StatelessWidget {
 
   /// At the end of the heading's row (`AgentChat` puts its close button there when narrow).
   final Widget? headerEnd;
+
+  /// The "Search chats" field at the top, and its results in place of the list while something is
+  /// typed: chats by title, then by what their messages say. Off: no field, nothing read.
+  final bool showChatSearch;
+
+  /// A search of your own instead of the built-in one over [chats] ([SavedChatSearch]).
+  final ChatSearch? chatSearch;
+
+  /// Reads a chat listed without its messages ([ChatRecord.loaded] false), for the built-in
+  /// search: without it such a chat is found by its title only. Reading must change nothing
+  /// ([ChatPeek.peek]).
+  final Future<ChatRecord?> Function(String id)? readChat;
+
+  /// Why [chats] could not be listed, when they could not: the search says so.
+  final Object? listError;
+
+  /// A result was picked (default: [onSelect] with its chat; a result of the chat in view does
+  /// nothing). [ChatSearchHit.messageId] names the message the result shows.
+  final ValueChanged<ChatSearchHit>? onOpenResult;
+
+  void _openResult(ChatSearchHit hit) {
+    final open = onOpenResult;
+    if (open != null) return open(hit);
+    final chat = chats.where((c) => c.id == hit.chatId).firstOrNull;
+    if (chat != null && chat.id != activeId) onSelect(chat);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,40 +170,65 @@ class ChatHistoryList extends StatelessWidget {
             ?headerEnd,
           ],
         ),
-        if (chats.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(l.t('historyEmpty'), style: t.text(size: 12, color: t.muted)),
-          ),
         Expanded(
-          child: ListView.separated(
-            // `.awr-history__list`: 0 6 8, its rows 2 px apart; under a narrow panel's bar the
-            // bar's own 6 px margin, and 12 px at the end.
-            padding: EdgeInsets.fromLTRB(6, bar ? 6 : 0, 6, bar ? 12 : 8),
-            itemCount: chats.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 2),
-            itemBuilder: (context, i) {
-              final c = chats[i];
-              final active = c.id == activeId;
-              final row = _HistoryRow(
-                key: ValueKey('history-${c.id}'),
-                chat: c,
-                active: active,
-                // A listing that did not read the messages (`ChatRecord.loaded`) has no count.
-                meta: c.loaded
-                    ? '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}'
-                    : time(c.updatedAt),
-                onOpen: disabled || active ? null : () => onSelect(c),
-                onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
-                showDelete: onDelete != null,
-              );
-              return chatBuilder?.call(context, c, active, row) ?? row;
-            },
+          child: _searchable(
+            time,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (chats.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Text(l.t('historyEmpty'), style: t.text(size: 12, color: t.muted)),
+                  ),
+                Expanded(
+                  child: ListView.separated(
+                    // `.awr-history__list`: 0 6 8, its rows 2 px apart; under a narrow panel's
+                    // bar the bar's own 6 px margin, and 12 px at the end.
+                    padding: EdgeInsets.fromLTRB(6, bar ? 6 : 0, 6, bar ? 12 : 8),
+                    itemCount: chats.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 2),
+                    itemBuilder: (context, i) {
+                      final c = chats[i];
+                      final active = c.id == activeId;
+                      final row = _HistoryRow(
+                        key: ValueKey('history-${c.id}'),
+                        chat: c,
+                        active: active,
+                        // A listing that did not read the messages (`ChatRecord.loaded`) has no
+                        // count.
+                        meta: c.loaded
+                            ? '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}'
+                            : time(c.updatedAt),
+                        onOpen: disabled || active ? null : () => onSelect(c),
+                        onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
+                        showDelete: onDelete != null,
+                      );
+                      return chatBuilder?.call(context, c, active, row) ?? row;
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
+
+  Widget _searchable(String Function(int ms) time, Widget list) => !showChatSearch
+      ? list
+      : ChatSearchBody(
+          chats: chats,
+          activeId: activeId,
+          disabled: disabled,
+          search: chatSearch,
+          read: readChat,
+          listError: listError,
+          formatTime: time,
+          onOpen: _openResult,
+          child: list,
+        );
 }
 
 /// A saved chat's row (`.awr-history__item`): its title over its time and messages, the chat's
@@ -379,6 +441,10 @@ class AgentChat extends StatefulWidget {
     this.onOpenFoldersChange,
     this.showFilesMenu = true,
     this.showFilesNote = true,
+    this.showChatSearch = true,
+    this.showFileSearch = true,
+    this.chatSearch,
+    this.fileSearch,
   });
 
   final AgentController controller;
@@ -565,6 +631,21 @@ class AgentChat extends StatefulWidget {
   /// saved there.
   final bool showFiles;
 
+  /// The "Search chats" field of the chats' panel: titles and what the messages say, matched on
+  /// the device; a result opens its chat at the message (default true, with [history]). Off: no
+  /// field, nothing read - the web's `showChatSearch`.
+  final bool showChatSearch;
+
+  /// The "Search files" field of the files' panel: names and the text of text-like files
+  /// (default true, with [files]) - the web's `showFileSearch`.
+  final bool showFileSearch;
+
+  /// A search of the chats of your own instead of the built-in one over [history].
+  final ChatSearch? chatSearch;
+
+  /// A search of the files of your own instead of the built-in one over [files].
+  final FileSearch? fileSearch;
+
   /// The chips under an answer: the files its run wrote and the workspace files its text names
   /// (default true, with [files]) - the web's `showFileChips`.
   final bool showFileChips;
@@ -687,6 +768,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The whole chat is the composer's drop zone (the React chat passes its root).
   final _panelKey = GlobalKey(debugLabel: 'agent-chat-drop-zone');
   List<ChatRecord> _chats = const [];
+  Object? _historyError;
+
+  // What the panels' searches were left at (a panel closed and opened again), and the message a
+  // result asks the transcript to show.
+  var _chatSearch = SearchMemory();
+  var _fileSearch = SearchMemory();
+  MessageReveal? _reveal;
+  String? _revealChat;
   StreamSubscription<List<ChatRecord>>? _watch;
   // The person's own choice for the chats' panel; none yet: open beside a wide chat.
   late bool? _historyChoice = widget.defaultHistoryOpen;
@@ -797,6 +886,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   void _makeWorkspace() {
     _workspace?.dispose();
+    _fileSearch = SearchMemory();
     final vfs = widget.files;
     _workspace = vfs == null ? null : WorkspaceFiles(vfs);
   }
@@ -949,6 +1039,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (old.history != widget.history) {
       _listed = false;
       _started = false;
+      _chatSearch = SearchMemory();
+      _historyError = null;
       _watchHistory();
       _bind();
     } else {
@@ -961,15 +1053,22 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     unawaited(_watch?.cancel());
     final store = widget.history;
     if (store == null) return;
-    _watch = store.watch().listen((chats) {
-      if (!mounted) return;
-      _start(chats);
-      setState(() {
-        _chats = chats;
-        _listed = true;
-      });
-      _tellBinding();
-    }, onError: (Object e, StackTrace st) => _reportHistoryError(e, st, 'listing the saved chats'));
+    _watch = store.watch().listen(
+      (chats) {
+        if (!mounted) return;
+        _start(chats);
+        setState(() {
+          _chats = chats;
+          _listed = true;
+          _historyError = null;
+        });
+        _tellBinding();
+      },
+      onError: (Object e, StackTrace st) {
+        _reportHistoryError(e, st, 'listing the saved chats');
+        if (mounted) setState(() => _historyError = e);
+      },
+    );
   }
 
   /// Told after the frame: a folder opens while the panel is being built.
@@ -1191,6 +1290,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   }
 
   void _select(ChatRecord c) {
+    _reveal = null;
     if (c.id != widget.controller.value.sessionId) _binding?.intend(ChatChangeCause.pick, c.id);
     if (c.loaded) {
       _open(c);
@@ -1198,6 +1298,40 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       unawaited(_openRead(c));
     }
     if (_narrow) setState(() => _historyChoice = false);
+  }
+
+  /// A search result picked: its chat opened, the found message brought into view.
+  void _openResult(ChatSearchHit hit) {
+    final current = widget.controller.value.sessionId;
+    if (hit.chatId != current) {
+      _select(
+        _chats.where((c) => c.id == hit.chatId).firstOrNull ??
+            ChatRecord.header(
+              id: hit.chatId,
+              title: hit.title,
+              createdAt: hit.updatedAt,
+              updatedAt: hit.updatedAt,
+            ),
+      );
+    } else if (_narrow) {
+      _historyChoice = false;
+    }
+    final messageId = hit.messageId;
+    final snippet = hit.snippet;
+    setState(() {
+      _revealChat = hit.chatId;
+      _reveal = messageId == null
+          ? null
+          : MessageReveal(
+              messageId: messageId,
+              words: snippet == null
+                  ? const []
+                  : searchWords(
+                      [for (final r in snippet.ranges) r.textInside(snippet.text)].join(' '),
+                    ),
+              opened: hit.chatId != current,
+            );
+    });
   }
 
   void _newChat() {
@@ -1319,15 +1453,28 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 Semantics(
                   container: true,
                   label: l.t('history'),
-                  child: ChatHistoryList(
-                    chats: _chats,
-                    activeId: s.sessionId,
-                    onSelect: _select,
-                    onNew: _newChat,
-                    onDelete: (rec) => unawaited(_delete(rec)),
-                    // Switching while a run goes would leave it writing into another chat.
-                    disabled: s.isRunning,
-                    headerEnd: narrow ? close(() => setState(() => _historyChoice = false)) : null,
+                  child: SearchMemoryScope(
+                    memory: _chatSearch,
+                    child: ChatHistoryList(
+                      chats: _chats,
+                      activeId: s.sessionId,
+                      onSelect: _select,
+                      onNew: _newChat,
+                      onDelete: (rec) => unawaited(_delete(rec)),
+                      // Switching while a run goes would leave it writing into another chat.
+                      disabled: s.isRunning,
+                      headerEnd: narrow
+                          ? close(() => setState(() => _historyChoice = false))
+                          : null,
+                      showChatSearch: widget.showChatSearch,
+                      chatSearch: widget.chatSearch,
+                      readChat: switch (widget.history) {
+                        final ChatPeek store => store.peek,
+                        final store => store?.get,
+                      },
+                      listError: _historyError,
+                      onOpenResult: _openResult,
+                    ),
                   ),
                 ),
               )
@@ -1338,17 +1485,22 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 Semantics(
                   container: true,
                   label: l.t('files'),
-                  child: FilesPanel(
-                    files: _workspace!,
-                    htmlScripts: widget.htmlScripts,
-                    surfaceFactory: widget.sandboxedFrameFactory,
-                    initialPath: _filesPath,
-                    openRequest: _openRequest,
-                    view: _filesView,
-                    folders: widget.fileFolders,
-                    showMenu: widget.showFilesMenu,
-                    showNote: widget.showFilesNote,
-                    headerEnd: narrow ? close(() => setState(() => _filesOpen = false)) : null,
+                  child: SearchMemoryScope(
+                    memory: _fileSearch,
+                    child: FilesPanel(
+                      files: _workspace!,
+                      htmlScripts: widget.htmlScripts,
+                      surfaceFactory: widget.sandboxedFrameFactory,
+                      initialPath: _filesPath,
+                      openRequest: _openRequest,
+                      view: _filesView,
+                      folders: widget.fileFolders,
+                      showMenu: widget.showFilesMenu,
+                      showNote: widget.showFilesNote,
+                      showFileSearch: widget.showFileSearch,
+                      fileSearch: widget.fileSearch,
+                      headerEnd: narrow ? close(() => setState(() => _filesOpen = false)) : null,
+                    ),
                   ),
                 ),
               )
@@ -1631,6 +1783,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         : MessageList(
             inset: inset,
             state: s,
+            reveal: _revealChat == s.sessionId ? _reveal : null,
             narrow: narrow,
             trailing: waiting,
             onStopSubagent: widget.stoppableSubagents ? (id) => c.stopSubagent(id) : null,
@@ -1860,19 +2013,36 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               ),
       ),
       // A narrow header keeps the dot and drops the word.
-      if (widget.showStatus) StatusDot(status: status, showText: !narrow),
-      // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
-      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
-      // The conversation's total gives way first where the row has no room for it (the app's
-      // header drops it under 360 px; each answer still shows its own usage under it).
-      if (widget.showTotalUsage && !s.totalUsage.isEmpty)
+      if (widget.showStatus) StatusDot(status: status, showText: false),
+      // ... and so does a chat between two panels, once the usage has given way.
+      if (widget.showStatus && !narrow)
         HeaderPart(
           fit: HeaderFit.drop,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: narrow ? 120 : 420),
-            child: UsageBadge(usage: s.totalUsage, compact: narrow, title: l.t('totalUsage')),
+          joined: true,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: ExcludeSemantics(
+              child: Text(l.t('status.$status'), maxLines: 1, softWrap: false, style: t.text()),
+            ),
           ),
         ),
+      // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
+      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
+      // The conversation's total gives way first where the row has no room for it, each part of
+      // it whole and the last one first (each answer still shows its own usage under it).
+      if (widget.showTotalUsage && !s.totalUsage.isEmpty) ...[
+        HeaderPart(
+          fit: HeaderFit.drop,
+          child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
+        ),
+        if (!narrow)
+          for (var i = 0; i < usageParts(s.totalUsage, l).length; i++)
+            HeaderPart(
+              fit: HeaderFit.drop,
+              joined: true,
+              child: UsagePart(usage: s.totalUsage, index: i, title: l.t('totalUsage')),
+            ),
+      ],
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
           key: const ValueKey('files-open'),

@@ -852,7 +852,7 @@ test('UsageBadge: media and decision calls show only when there were some', () =
   const withCalls = html(
     createElement(UsageBadge, { usage: usage(1200, 40, { mediaCalls: 2, decisionCalls: 1 }) }),
   )
-  assert.match(withCalls, /1\.2k↑ 40↓ · 2 media calls · 1 decision call</)
+  assert.match(withCalls.replace(/<[^>]+>/g, ''), /1\.2k↑ 40↓ · 2 media calls · 1 decision call$/)
   assert.match(withCalls, /title="[^"]*2 media calls · 1 decision call"/)
   assert.doesNotMatch(
     html(

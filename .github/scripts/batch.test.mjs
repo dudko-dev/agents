@@ -203,7 +203,7 @@ test('from the command line: the gate on the combined tree, and the push only wh
   execFileSync('git', ['clone', '-q', '--bare', repo.cwd, remote])
   execFileSync('git', ['update-ref', 'refs/pull/7/head', head], { cwd: remote })
   repo.git('remote', 'add', 'origin', remote)
-  // A `gh` that answers the two requests the script makes, and a `pnpm` whose tests can fail.
+  // A `gh` that answers the requests the script makes, and a `pnpm` whose tests can fail.
   const bin = tmp()
   const answers = {
     'repos/{owner}/{repo}': { default_branch: 'main' },
@@ -219,7 +219,13 @@ test('from the command line: the gate on the combined tree, and the push only wh
     writeFileSync(join(bin, name), `#!/usr/bin/env node\n${body}\n`)
     chmodSync(join(bin, name), 0o755)
   }
-  script('gh', `process.stdout.write(JSON.stringify(${JSON.stringify(answers)}[process.argv[3]]))`)
+  const checks = `repos/{owner}/{repo}/commits/${head}/check-runs?check_name=CI%20result&per_page=100`
+  script(
+    'gh',
+    `const checks = { check_runs: JSON.parse(process.env.CI_RESULT ?? '[{"conclusion":"success"}]') }
+const answers = { ...${JSON.stringify(answers)}, [${JSON.stringify(checks)}]: checks }
+process.stdout.write(JSON.stringify(answers[process.argv[3]]))`,
+  )
   script(
     'pnpm',
     `const args = process.argv.slice(2).join(' ')
@@ -247,6 +253,18 @@ if (process.env.RED && args.startsWith('nx affected')) {
   const moved = run({}, 'demo', '7@0000000')
   assert.equal(moved.status, 1)
   assert.match(moved.stderr, /#7 moved since it was reviewed/)
+
+  // A run that was cancelled, is still going or never started is not a pass.
+  for (const [verdict, said] of [
+    ['[{"conclusion":"cancelled"}]', 'cancelled'],
+    ['[{"conclusion":null,"status":"in_progress"}]', 'in_progress'],
+    ['[]', 'missing'],
+  ]) {
+    const unproved = run({ CI_RESULT: verdict }, 'demo', '7')
+    assert.equal(unproved.status, 1)
+    assert.match(unproved.stderr, new RegExp(`#7 has no green CI at ${head}: .* is ${said}`))
+    assert.equal(repo.git('branch', '--list', 'batch/demo').trim(), '')
+  }
 
   const red = run({ RED: '1' }, 'demo', `7@${head.slice(0, 7)}`)
   assert.equal(red.status, 1, red.stderr)

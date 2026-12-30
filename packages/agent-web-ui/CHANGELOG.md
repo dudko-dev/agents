@@ -3,6 +3,11 @@
 ### :tada: Enhancements
 - Two options of the controller for what a host keeps per run: `onRunEvent(event, run)` gets every event with `{ runId, sessionId }` of its run, and `onRunEnd(run)` is called when a run is over, however it ended (`AgentRunInfo`)
 - A change of the app the assistant asks for (`createHostSettings` of the core): `ApprovalView.change` from the `tool.approval-requested` event, the types `ApprovalChange`, `HostChangeInfo`, `HostChangeState` and `HostSettingsHandle`, styles for the consent card, the line with "Undo" and the "App settings" card, and their labels in all 33 languages
+- **A voice session, `./voice-session`:** the logic of a hands-free conversation, with no UI. `createVoiceSession` (listening, thinking, speaking, background work, a silence and a duration limit, the microphone's state at every moment), `createChainedTransport` (your speech-to-text, answer and text-to-speech), `VoiceTransport` for another one, and the parts: `createEndpointer`, `createSentenceSegmenter`, `createSpeechQueue`. The person can speak over the agent, and the session says which part of the answer was said
+- **Approvals by voice** (`requestApproval`, `createVoiceApprovals`): a spoken "yes" counts only when it began after the question ended, came from the owner's microphone, was recorded whole and is in time; `strict` asks for a code or a button too
+
+### :bug: Fixes
+- **The chat's header keeps its buttons in a narrow or low window** (a phone on its side, a chat between two panels). A long usage line pushed them out and broke the status into a column of letters. The usage leaves out its last parts whole, then the status its word (the dot stays), then the title is cut
 
 # 1.15.1 / 2026-12-29
 

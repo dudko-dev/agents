@@ -484,6 +484,20 @@ describe('a run’s record goes whatever the run, or a listener, does', () => {
     assert.ok(hook.indexOf('= useAgent(') < hook.indexOf('owned.drop()'))
   })
 
+  test('what a run finds about the providers’ lists is written once no run goes', () => {
+    const hook = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    // The voice models a run was refused, and the models it found gone: facts of the listings,
+    // never written under a run - this chat's or another's.
+    assert.match(
+      hook,
+      /if \(agent\.isRunning \|\| !appRuns\.idle\(\)\) return\s+for \(const \[provider, ids\] of refusedNow\.current\.splice\(0\)\)\s+void modelsStore\.refused\(provider, ids\)\.catch\(\(\) => \{\}\)\s+\}, \[agent\.isRunning, runsOver\]\)/,
+    )
+    assert.match(
+      hook,
+      /if \(agent\.isRunning \|\| !appRuns\.idle\(\) \|\| goneNow\.current\.size === 0\) return/,
+    )
+  })
+
   test('a listener that throws keeps no database open and no other listener unheard', (t) => {
     const errors = t.mock.method(console, 'error', () => {})
     const runs = createAppRuns()
