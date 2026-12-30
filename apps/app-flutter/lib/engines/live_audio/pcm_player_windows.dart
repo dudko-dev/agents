@@ -1,6 +1,7 @@
 // Windows: waveOut (winmm.dll), on whatever the default device is.
 
 import 'dart:ffi';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dudko_agent_flutter/voice_session.dart' show geminiLiveOutputRate;
@@ -86,6 +87,10 @@ class WaveOutPlayer implements PcmPlayer {
       >(name);
 
   int? _handle;
+
+  /// Samples given since the last silence, and how many were heard when it was last asked.
+  int _given = 0;
+  int _heard = 0;
   final _headers = <Pointer<_Header>>[];
 
   @override
@@ -141,6 +146,7 @@ class WaveOutPlayer implements PcmPlayer {
       _check(result, 'write');
     }
     _headers.add(header);
+    _given += pcm.length;
   }
 
   /// Free what has been played; after a reset, all of it.
@@ -159,20 +165,28 @@ class WaveOutPlayer implements PcmPlayer {
   double playedMs() {
     final handle = _handle;
     if (handle == null) return 0;
+    // All of it is over, whatever the device counted.
+    if (_headers.every((h) => h.ref.flags & _done != 0)) return msOf(_heard = _given);
     final time = calloc<_Time>()..ref.type = _samples;
     try {
       final failed = _position(handle, time, sizeOf<_Time>()) != 0;
-      return failed || time.ref.type != _samples ? 0 : msOf(time.ref.sample);
+      // A device that is gone tells nothing: it stays where it was.
+      if (!failed && time.ref.type == _samples) _heard = math.max(_heard, time.ref.sample);
+      return msOf(math.min(_heard, _given));
     } finally {
       calloc.free(time);
     }
   }
 
   @override
+  void revive() {}
+
+  @override
   void silence() {
     final handle = _handle;
-    // The position begins anew with a reset.
     if (handle == null) return;
+    // The position begins anew with a reset.
+    _given = _heard = 0;
     _reset(handle);
     _free(handle, all: true);
   }

@@ -25,7 +25,7 @@ GeminiLiveAudio platformLiveAudio() => DeviceLiveAudio(
 bool liveAudioBargeIn(GeminiLiveAudio audio) => audio is! DeviceLiveAudio || audio.bargeIn;
 
 PcmPlayer platformPcmPlayer() => switch (defaultTargetPlatform) {
-  TargetPlatform.android => AAudioPlayer(),
+  TargetPlatform.android => aaudioPlayer(),
   TargetPlatform.iOS || TargetPlatform.macOS => AudioQueuePlayer(),
   TargetPlatform.windows => WaveOutPlayer(),
   TargetPlatform.linux => PulsePlayer(),

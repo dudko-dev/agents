@@ -17,6 +17,10 @@ abstract class PcmPlayer {
   /// How much of what was given since the last [silence] has been heard, in ms.
   double playedMs();
 
+  /// What was given is not being heard, for a second now: try to go on. A phone call stops the
+  /// loudspeaker, and its end does not always start it again.
+  void revive() {}
+
   /// Stop at once and forget the rest.
   void silence();
 

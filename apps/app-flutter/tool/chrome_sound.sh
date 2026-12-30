@@ -7,5 +7,7 @@ for name in google-chrome google-chrome-stable chromium chromium-browser; do
   [ -n "$real" ] && break
   real=$(command -v "$name")
 done
+mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+[ -z "$real" ] && [ -x "$mac" ] && real="$mac"
 [ -n "$real" ] || { echo "chrome_sound.sh: no Chrome; set CHROME_EXECUTABLE" >&2; exit 1; }
 exec "$real" --autoplay-policy=no-user-gesture-required "$@"

@@ -37,6 +37,12 @@ const _piece = geminiLiveInputRate * 40 ~/ 1000;
 /// Without a sound from the microphone for this long it is lost: a phone call, another program.
 const _stuckMs = 5000;
 
+/// A loudspeaker that says nothing of what it was given for this long is lost.
+const _mutedMs = 5000;
+
+/// Less than this is nothing: a position is rounded, or a sample short.
+const _nothingMs = 5;
+
 /// How long the room and the loudspeaker's own buffer go on after the last sound.
 const _tailMs = 400;
 
@@ -58,7 +64,9 @@ class DeviceLiveAudio extends GeminiLiveAudio {
   Timer? _watch;
   void Function(Object error)? _onLost;
   double _heardAt = 0;
-  double _givenMs = 0;
+  int _given = 0;
+  double _playedMs = 0;
+  double _movedAt = 0;
   double _soundAt = double.negativeInfinity;
   bool _closed = false;
 
@@ -85,8 +93,10 @@ class DeviceLiveAudio extends GeminiLiveAudio {
         onDone: () => _lose(StateError('The microphone was lost')),
       );
       _watch = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (_now() - _heardAt < _stuckMs) return;
-        _lose(StateError('The microphone was stopped by the system'));
+        if (_now() - _heardAt >= _stuckMs) {
+          return _lose(StateError('The microphone was stopped by the system'));
+        }
+        _watchPlayer();
       });
     } catch (_) {
       // Closed meanwhile: what failed was that.
@@ -96,6 +106,15 @@ class DeviceLiveAudio extends GeminiLiveAudio {
     } finally {
       // Closed while it was opening: whatever that opened goes too.
       if (_closed) _release();
+    }
+  }
+
+  void _watchPlayer() {
+    final muted = _left > 0 ? _now() - _movedAt : 0;
+    if (muted >= _mutedMs) {
+      _lose(StateError('The loudspeaker was stopped by the system'));
+    } else if (muted >= 1000) {
+      player.revive();
     }
   }
 
@@ -126,16 +145,28 @@ class DeviceLiveAudio extends GeminiLiveAudio {
   }
 
   bool _sounding() {
-    if (_givenMs - player.playedMs() > 0) _soundAt = _now();
+    if (_left > 0) _soundAt = _now();
     return _now() - _soundAt < _tailMs;
+  }
+
+  /// What was given and has not been heard, in ms.
+  double get _left {
+    final given = msOf(_given);
+    final played = math.min(given, player.playedMs());
+    if (played > _playedMs) {
+      _playedMs = played;
+      _movedAt = _now();
+    }
+    return given - _playedMs < _nothingMs ? 0 : given - _playedMs;
   }
 
   @override
   void play(Int16List pcm) {
     if (_closed || pcm.isEmpty) return;
     try {
+      if (_left == 0) _movedAt = _now();
       player.play(pcm);
-      _givenMs += msOf(pcm.length);
+      _given += pcm.length;
       _soundAt = _now();
     } catch (err) {
       // Not from inside the transport's call.
@@ -144,13 +175,14 @@ class DeviceLiveAudio extends GeminiLiveAudio {
   }
 
   @override
-  num playedMs() => _closed ? 0 : math.min(_givenMs, player.playedMs());
+  num playedMs() => _closed ? 0 : msOf(_given) - _left;
 
   @override
   void silence() {
     if (_closed) return;
-    if (_givenMs - player.playedMs() > 0) _soundAt = _now();
-    _givenMs = 0;
+    if (_left > 0) _soundAt = _now();
+    _given = 0;
+    _playedMs = 0;
     player.silence();
   }
 

@@ -1,8 +1,6 @@
 // Android: AAudio (libaaudio.so, Android 8.0 and newer), as the voice of a call: the system then
-// cancels it from the microphone, which `record` opens the same way. Written to without waiting, by
-// a timer: the sound comes faster than it is heard.
+// cancels it from the microphone, which `record` opens the same way. How it is fed: `fed_player.dart`.
 
-import 'dart:async';
 import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,21 +8,43 @@ import 'dart:typed_data';
 import 'package:dudko_agent_flutter/voice_session.dart' show geminiLiveOutputRate;
 import 'package:ffi/ffi.dart';
 
+import 'fed_player.dart';
 import 'pcm_player.dart';
 
 typedef _Handle = Pointer<Void>;
+
+final class _TimeSpec extends Struct {
+  @Long()
+  external int seconds;
+  @Long()
+  external int nanoseconds;
+}
 
 const _pcm16 = 1;
 const _speech = 1;
 const _voiceCommunication = 2;
 const _disconnected = -899;
+const _monotonic = 1;
 
-/// Two seconds: more than the timer is ever late, and little to throw away.
-const _capacity = geminiLiveOutputRate * 2;
+/// 100 ms wait in the system. The buffer is filled before anything is heard, so it is small.
+const _buffer = geminiLiveOutputRate ~/ 10;
 
-class AAudioPlayer implements PcmPlayer {
-  static DynamicLibrary? _library;
-  static DynamicLibrary get _lib => _library ??= DynamicLibrary.open('libaaudio.so');
+PcmPlayer aaudioPlayer() => FedPlayer(_AAudioStream.new);
+
+class _AAudioStream implements SampleStream {
+  _AAudioStream() : _stream = _open();
+  final _Handle _stream;
+  bool _closed = false;
+
+  static final _lib = _load();
+  static DynamicLibrary _load() {
+    try {
+      return DynamicLibrary.open('libaaudio.so');
+    } catch (_) {
+      throw UnsupportedError('A voice conversation needs Android 8.0 or newer');
+    }
+  }
+
   static final _createBuilder = _lib
       .lookupFunction<Int32 Function(Pointer<_Handle>), int Function(Pointer<_Handle>)>(
         'AAudio_createStreamBuilder',
@@ -37,35 +57,31 @@ class AAudioPlayer implements PcmPlayer {
   static final _deleteBuilder = _call('AAudioStreamBuilder_delete');
   static final _requestStart = _call('AAudioStream_requestStart');
   static final _closeStream = _call('AAudioStream_close');
-  static final _writeStream = _lib
+  static final _setBufferSize = _lib
+      .lookupFunction<Int32 Function(_Handle, Int32), int Function(_Handle, int)>(
+        'AAudioStream_setBufferSizeInFrames',
+      );
+  static final _write = _lib
       .lookupFunction<
         Int32 Function(_Handle, Pointer<Int16>, Int32, Int64),
         int Function(_Handle, Pointer<Int16>, int, int)
       >('AAudioStream_write');
-  static final _framesRead = _count('AAudioStream_getFramesRead');
-  static final _framesWritten = _count('AAudioStream_getFramesWritten');
+  static final _framesRead = _lib.lookupFunction<Int64 Function(_Handle), int Function(_Handle)>(
+    'AAudioStream_getFramesRead',
+  );
+  static final _timestamp = _lib
+      .lookupFunction<
+        Int32 Function(_Handle, Int32, Pointer<Int64>, Pointer<Int64>),
+        int Function(_Handle, int, Pointer<Int64>, Pointer<Int64>)
+      >('AAudioStream_getTimestamp');
+  static final _clock = DynamicLibrary.process()
+      .lookupFunction<
+        Int32 Function(Int32, Pointer<_TimeSpec>),
+        int Function(int, Pointer<_TimeSpec>)
+      >('clock_gettime');
 
   static int Function(_Handle) _call(String name) =>
       _lib.lookupFunction<Int32 Function(_Handle), int Function(_Handle)>(name);
-  static int Function(_Handle) _count(String name) =>
-      _lib.lookupFunction<Int64 Function(_Handle), int Function(_Handle)>(name);
-
-  _Handle? _stream;
-  final _waiting = <Int16List>[];
-  int _given = 0;
-  int _left = 0;
-  Timer? _pump;
-  bool _closed = false;
-
-  @override
-  Future<void> open() async {
-    try {
-      _lib;
-    } catch (_) {
-      throw UnsupportedError('A voice conversation needs Android 8.0 or newer');
-    }
-    _openDevice();
-  }
 
   static void _check(int result, String what) {
     if (result < 0) {
@@ -73,7 +89,7 @@ class AAudioPlayer implements PcmPlayer {
     }
   }
 
-  _Handle _openDevice() {
+  static _Handle _open() {
     final out = calloc<_Handle>();
     _Handle? builder;
     try {
@@ -86,7 +102,6 @@ class AAudioPlayer implements PcmPlayer {
       set('setSampleRate', geminiLiveOutputRate);
       set('setChannelCount', 1);
       set('setFormat', _pcm16);
-      set('setBufferCapacityInFrames', _capacity);
       // Android 9.
       if (_lib.providesSymbol('AAudioStreamBuilder_setUsage')) {
         set('setUsage', _voiceCommunication);
@@ -94,10 +109,11 @@ class AAudioPlayer implements PcmPlayer {
       }
       _check(_openStream(made, out), 'open');
       final stream = out.value;
+      _setBufferSize(stream, _buffer);
       final started = _requestStart(stream);
       if (started < 0) _closeStream(stream);
       _check(started, 'start');
-      return _stream = stream;
+      return stream;
     } finally {
       if (builder != null) _deleteBuilder(builder);
       calloc.free(out);
@@ -105,92 +121,48 @@ class AAudioPlayer implements PcmPlayer {
   }
 
   @override
-  void play(Int16List pcm) {
-    if (_closed) return;
-    // The caller may use its list again.
-    _waiting.add(Int16List.fromList(pcm));
-    _given += pcm.length;
-    _left += pcm.length;
-    _write();
-    if (_left > 0) {
-      _pump ??= Timer.periodic(const Duration(milliseconds: 20), (_) {
-        try {
-          _write();
-        } catch (_) {
-          // The next piece tells it.
-          _stopPump();
-        }
-        if (_left == 0) _stopPump();
-      });
-    }
-  }
-
-  void _stopPump() {
-    _pump?.cancel();
-    _pump = null;
-  }
-
-  void _write() {
-    var stream = _stream ?? _openDevice();
-    var reopened = false;
-    while (_waiting.isNotEmpty) {
-      final pcm = _waiting.first;
-      final buffer = calloc<Int16>(pcm.length);
-      int written;
-      try {
-        buffer.asTypedList(pcm.length).setAll(0, pcm);
-        written = _writeStream(stream, buffer, pcm.length, 0);
-      } finally {
-        calloc.free(buffer);
-      }
-      if (written == _disconnected && !reopened) {
-        // Headphones were plugged in or out: the same sound on the device of now.
-        reopened = true;
-        _drop();
-        stream = _openDevice();
-        continue;
-      }
+  int write(Int16List pcm) {
+    // Never more than two seconds at a time into the system's memory.
+    final n = math.min(pcm.length, geminiLiveOutputRate * 2);
+    final buffer = calloc<Int16>(n);
+    try {
+      buffer.asTypedList(n).setRange(0, n, pcm);
+      final written = _write(_stream, buffer, n, 0);
+      if (written == _disconnected) throw const StreamLost();
       _check(written, 'write');
-      if (written == 0) return;
-      _left -= written;
-      if (written < pcm.length) {
-        _waiting[0] = Int16List.sublistView(pcm, written);
-        return;
-      }
-      _waiting.removeAt(0);
+      return written;
+    } finally {
+      calloc.free(buffer);
     }
   }
 
-  void _drop() {
-    final stream = _stream;
-    _stream = null;
-    if (stream != null) _closeStream(stream);
-  }
-
-  /// What was given but for what waits here and in the stream.
   @override
-  double playedMs() {
-    final stream = _stream;
-    final inside = stream == null ? 0 : math.max(0, _framesWritten(stream) - _framesRead(stream));
-    return msOf(math.max(0, _given - _left - inside));
-  }
+  int get taken => _closed ? 0 : math.max(0, _framesRead(_stream));
 
+  /// The sample that leaves the loudspeaker now: the one of the last known moment, and the time
+  /// since. The system's way to it (Bluetooth: a quarter of a second) is behind [taken].
   @override
-  void silence() {
-    _stopPump();
-    _waiting.clear();
-    _left = 0;
-    if (_given == 0) return;
-    _given = 0;
-    // Closed: silent at once. Its own flush needs a pause that takes its time. The next piece opens
-    // one again.
-    _drop();
+  int get heard {
+    final all = taken;
+    final out = calloc<Int64>(2);
+    final time = calloc<_TimeSpec>();
+    try {
+      if (_closed || _timestamp(_stream, _monotonic, out, out + 1) < 0) return all;
+      if (_clock(_monotonic, time) != 0) return all;
+      final now = time.ref.seconds * 1000000000 + time.ref.nanoseconds;
+      final since = (now - out[1]) * geminiLiveOutputRate ~/ 1000000000;
+      return math.min(all, math.max(0, out[0] + since));
+    } finally {
+      calloc
+        ..free(out)
+        ..free(time);
+    }
   }
 
   @override
   void close() {
+    if (_closed) return;
     _closed = true;
-    silence();
-    _drop();
+    _closeStream(_stream);
   }
 }

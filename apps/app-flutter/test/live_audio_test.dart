@@ -63,6 +63,8 @@ class FakePlayer implements PcmPlayer {
   @override
   double playedMs() => heard;
   @override
+  void revive() => log.add('revive');
+  @override
   void silence() {
     heard = 0;
     log.add('silence');
@@ -89,14 +91,11 @@ class Rig {
 
 class FakeRecorder implements LiveRecorder {
   bool allowed = true;
-  List<InputDevice> devices = const [];
   Completer<bool>? asking;
   RecordConfig? config;
   int disposed = 0;
   @override
   Future<bool> hasPermission() => asking?.future ?? Future.value(allowed);
-  @override
-  Future<List<InputDevice>> listInputDevices() async => devices;
   @override
   Future<Stream<Uint8List>> startStream(RecordConfig config) async {
     this.config = config;
@@ -180,8 +179,9 @@ void main() {
         rig.audio.close();
         rig.microphone.starting!.complete();
         await opening;
-        expect(rig.microphone.log.last, 'close');
-        expect(rig.player.log.last, 'close');
+        // Once at once, and again for what was opened since.
+        expect(rig.microphone.log, ['prepare', 'start', 'close', 'close']);
+        expect(rig.player.log, ['open', 'close', 'close']);
         expect(rig.microphone.sound.hasListener, isFalse);
       },
     );
@@ -257,6 +257,7 @@ void main() {
       rig.audio.play(Int16List(2400));
       rig.now = 600;
       rig.audio.silence();
+      rig.now = 950;
       rig.hear(loud);
       expect(rig.heard.last.first, 0);
       rig
@@ -293,12 +294,65 @@ void main() {
     rig.audio.close();
   });
 
+  testWidgets('guard: a loudspeaker that stops is started again, and lost after five seconds', (
+    tester,
+  ) async {
+    final rig = Rig();
+    await rig.open();
+    Future<void> pass(int seconds, {num heard = 0}) async {
+      for (var i = 0; i < seconds; i++) {
+        rig.now += 1000;
+        rig.player.heard += heard;
+        rig.hear(List.filled(640, 0));
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    // Nothing to say is not a loudspeaker that stopped.
+    await pass(20);
+    rig.audio.play(Int16List(24000 * 12));
+    // It starts late: counted from what was given, not from the quiet before.
+    await tester.pump(const Duration(seconds: 1));
+    expect(rig.lost, isEmpty);
+    expect(rig.player.log, isNot(contains('revive')));
+    await pass(4, heard: 1000);
+    expect(rig.player.log, isNot(contains('revive')));
+    await pass(4);
+    expect(rig.player.log, contains('revive'));
+    expect(rig.lost, isEmpty);
+    await pass(5, heard: 1000);
+    expect(rig.lost, isEmpty, reason: 'it goes on');
+    await pass(6);
+    expect(rig.lost, hasLength(1));
+    rig.audio.close();
+  });
+
+  test('guard: a position a sample short is the end; one that goes back stays', () async {
+    final rig = Rig(cancelsEcho: false);
+    await rig.open();
+    for (final n in [1001, 2003, 777]) {
+      rig.audio.play(Int16List(n));
+    }
+    rig.player.heard = msOf(3000);
+    expect(rig.audio.playedMs(), closeTo(125, 0.01));
+    rig.player.heard = 0;
+    expect(rig.audio.playedMs(), closeTo(125, 0.01));
+    rig.player.heard = msOf(3780);
+    expect(rig.audio.playedMs(), msOf(3781));
+    rig
+      ..now = 400
+      ..hear(List.filled(640, 900));
+    expect(rig.heard.last.first, 900);
+    rig.audio.close();
+  });
+
   group('record', () {
     test('the echo is cancelled, a call pauses it, a new device is followed', () async {
       final recorder = FakeRecorder();
       final microphone = RecordMicrophone(
         platform: TargetPlatform.android,
         recorder: () => recorder,
+        headphones: () async => false,
       );
       await microphone.prepare();
       await microphone.start();
@@ -314,15 +368,12 @@ void main() {
       expect(microphone.cancelsEcho, isTrue);
     });
 
-    test('Android: the sound stays in a headset', () async {
-      final recorder = FakeRecorder()
-        ..devices = const [
-          InputDevice(id: '1', label: 'phone', type: InputDeviceType.builtIn),
-          InputDevice(id: '2', label: 'headset', type: InputDeviceType.wiredHeadset),
-        ];
+    test('guard: Android: the sound stays in headphones', () async {
+      final recorder = FakeRecorder();
       final microphone = RecordMicrophone(
         platform: TargetPlatform.android,
         recorder: () => recorder,
+        headphones: () async => true,
       );
       await microphone.prepare();
       await microphone.start();
@@ -361,6 +412,9 @@ void main() {
         asked.asking!.complete(true);
         await preparing;
         await expectLater(closed.start(), throwsStateError);
+        // Closed before it was asked: the person is not asked at all.
+        final never = RecordMicrophone(recorder: () => fail('a recorder was made'))..close();
+        await expectLater(never.prepare(), throwsStateError);
         expect(asked.config, isNull);
         expect(asked.disposed, 1);
       },
@@ -372,6 +426,7 @@ void main() {
       for (final (modules, cancels) in [
         ('7\tmodule-filter-apply\t\t\n', true),
         ('1\tlibpipewire-module-rt\t\t\n', false),
+        ('2\tmodule-null-sink\t\t\n', false),
         (null, false),
       ]) {
         final started = <FakeProcess>[];
@@ -436,6 +491,17 @@ void main() {
       expect(started[1].written, [3, 0]);
       player.close();
       expect(started[1].signals, [ProcessSignal.sigkill]);
+    });
+
+    test('guard: closed while pacat starts: it is killed', () async {
+      final process = FakeProcess('pacat', const []);
+      final launching = Completer<Process>();
+      final player = PulsePlayer(start: (_, _) => launching.future);
+      final opening = player.open();
+      player.close();
+      launching.complete(process);
+      await opening;
+      expect(process.signals, [ProcessSignal.sigkill]);
     });
 
     test('pacat that ends by itself: the next piece fails', () async {

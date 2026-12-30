@@ -1248,11 +1248,13 @@ only, so what the agent says goes to each system's own player for raw samples:
 - **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
   the microphone would hear the agent and stop it: there what is heard while the agent sounds is
   replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
-- **An open microphone hears.** Five seconds without a sound from it (a phone call, another program
-  that took it) end the session. A shorter interruption is waited out.
+- **An open microphone hears, and the agent is heard.** Five seconds without a sound from the
+  microphone (a phone call, another program that took it), or with a loudspeaker that stands still
+  in the middle of an answer, end the session. A shorter interruption is waited out.
 - Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
-- Android: the sound stays in a headset that is there when the conversation starts, and comes from
-  the loudspeaker otherwise. `MODIFY_AUDIO_SETTINGS` is for that and for the mode of a call; it is
+- Android: the sound stays in headphones that are there when the conversation starts, and comes from
+  the loudspeaker otherwise. An answer goes on in the device that is plugged in meanwhile.
+  `MODIFY_AUDIO_SETTINGS` is for that and for the mode of a call; it is
   granted with the app.
 - A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
 

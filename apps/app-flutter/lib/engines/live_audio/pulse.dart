@@ -153,6 +153,9 @@ class PulsePlayer implements PcmPlayer {
   }
 
   @override
+  void revive() {}
+
+  @override
   double playedMs() => _clock.playedMs();
 
   @override

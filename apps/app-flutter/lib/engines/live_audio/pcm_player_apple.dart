@@ -1,6 +1,7 @@
 // iOS and macOS: Audio Queue Services (AudioToolbox). The microphone's plugin sets the audio session
 // (play and record) and turns voice processing on; that cancels what this plays.
 
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -111,6 +112,7 @@ class AudioQueuePlayer implements PcmPlayer {
   /// What is enqueued since the last silence, in order: address and samples.
   final _queued = <({int address, int samples})>[];
   int _over = 0;
+  bool _ran = false;
   final _clock = SoundClock(monotonicMs, leadMs: 50);
 
   static void _check(int status, String what) {
@@ -162,8 +164,11 @@ class AudioQueuePlayer implements PcmPlayer {
     for (var at = 0; at < pcm.length; at += _piece) {
       _give(queue, Int16List.sublistView(pcm, at, math.min(pcm.length, at + _piece)));
     }
-    // Also after a phone call stopped it. A queue that runs goes on.
-    _check(_start(queue, nullptr), 'Start');
+    // A queue that runs goes on.
+    final status = _start(queue, nullptr);
+    // During a phone call it is refused: [revive] tries again.
+    if (!_ran) _check(status, 'Start');
+    _ran = true;
   }
 
   void _give(Pointer<Void> queue, Int16List pcm) {
@@ -189,6 +194,12 @@ class AudioQueuePlayer implements PcmPlayer {
   double playedMs() =>
       math.min(_clock.playedMs(), msOf(_over + (_queued.isEmpty ? 0 : _queued.first.samples)));
 
+  /// After a phone call it does not start by itself.
+  @override
+  void revive() {
+    if (_queue case final queue?) _start(queue, nullptr);
+  }
+
   @override
   void silence() {
     final queue = _queue;
@@ -208,10 +219,12 @@ class AudioQueuePlayer implements PcmPlayer {
   void close() {
     final queue = _queue;
     _queue = null;
-    // At once, with its buffers; it calls nothing afterwards.
+    // At once, with its buffers.
     if (queue != null) _dispose(queue, 1);
-    _callback?.close();
+    // A call of the queue's own thread that is on its way would end the app if this were gone.
+    final callback = _callback;
     _callback = null;
+    if (callback != null) Timer(const Duration(seconds: 1), callback.close);
     _forget();
   }
 }

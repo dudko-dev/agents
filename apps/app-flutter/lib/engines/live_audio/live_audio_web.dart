@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -174,8 +175,9 @@ class WebLiveAudio extends GeminiLiveAudio {
   double _heardAt() {
     final output = _output;
     if (output == null) return 0;
-    final late = output.outputLatency;
-    return output.currentTime - (late > 0 ? late : output.baseLatency);
+    // Not in every Safari.
+    final late = (output as JSObject).getProperty<JSNumber?>('outputLatency'.toJS)?.toDartDouble;
+    return output.currentTime - (late != null && late > 0 ? late : output.baseLatency);
   }
 
   @override

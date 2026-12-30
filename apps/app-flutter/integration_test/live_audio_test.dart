@@ -1,5 +1,5 @@
 // The loudspeaker of a voice conversation for real: the system's own player for raw samples, bound
-// by dart:ffi (flutter-platforms.yml: macOS and Windows). No microphone: a runner has none that
+// by dart:ffi (flutter-platforms.yml: macOS, Windows, and an Android emulator). No microphone: a runner has none that
 // may be asked for.
 //
 // A runner may have no sound device: then `open` or `play` must fail with the player's own error,
@@ -8,6 +8,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:dudko_agent_app/engines/live_audio/headphones.dart';
 import 'package:dudko_agent_app/engines/live_audio/live_audio_native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,10 @@ Future<void> _pass(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Android tells whether headphones are there', (tester) async {
+    expect(await headphonesChannel.invokeMethod<bool>('headphones'), isFalse);
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
 
   testWidgets('it plays, tells what was heard, is silent at once and plays again', (tester) async {
     await tester.runAsync(() async {
@@ -44,7 +49,7 @@ void main() {
       await _pass(1500);
       final all = player.playedMs();
       debugPrint('LIVE AUDIO: at the end: $all ms heard');
-      expect(all, closeTo(1000, 20));
+      expect(all, closeTo(1000, 1));
 
       player.play(_tone(3000));
       await _pass(300);
@@ -54,9 +59,14 @@ void main() {
       expect(clock.elapsedMilliseconds, lessThan(200));
       expect(player.playedMs(), lessThan(1));
 
-      player.play(_tone(300));
-      await _pass(1000);
-      expect(player.playedMs(), closeTo(300, 20));
+      // The next answers, the first of them shorter than any buffer.
+      for (final ms in [40, 300]) {
+        player.play(_tone(ms));
+        await _pass(ms + 900);
+        debugPrint('LIVE AUDIO: of $ms ms: ${player.playedMs()} ms heard');
+        expect(player.playedMs(), closeTo(ms, 1));
+        player.silence();
+      }
 
       // Given while it still sounds, and closed: nothing crashes afterwards.
       player
