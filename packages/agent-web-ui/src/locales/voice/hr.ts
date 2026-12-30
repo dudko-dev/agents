@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '„{text}”',
   please: 'molim, molim te, molim vas',
   stopPhrases:
-    'stop, stani, stanite, zaustavi, zaustavite, zaustavi to, prestani, prestanite, otkaži, otkaži to, prekini, prekini to, zaustavi zadatak, otkaži zadatak, stoj, dosta, dosta je',
+    'stop, stani, stanite, zaustavi, zaustavite, zaustavi to, prestani, prestanite, otkaži, otkaži to, prekini, prekini to, zaustavi zadatak, otkaži zadatak, stoj, dosta',
   takeBackPhrases:
     'zaboravi to, više nije važno, zaboravi, zaboravite, zaboravi na to, pusti to, ostavi to, ne treba više',
   taskDone: 'Zadatak {title} je završen.',

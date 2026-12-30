@@ -41,38 +41,38 @@ const quotedIn = (text: string): string[] =>
 
 /**
  * What people say alone and mean no command by: "yes" and the like, "no", "thanks", "wait", and
- * "it doesn't matter", which answers a question.
+ * what answers a question: "it doesn't matter", "that's enough".
  */
 const COMMON: Record<string, string> = {
-  en: 'yes, yeah, yep, sure, ok, okay, go ahead, do it, no, thanks, wait, so, right, enough, it doesn’t matter, doesn’t matter',
+  en: 'yes, yeah, yep, sure, ok, okay, go ahead, do it, no, thanks, wait, so, right, enough, it doesn’t matter, doesn’t matter, that’s enough',
   ru: 'да, ага, хорошо, ладно, давай, конечно, нет, спасибо, подожди, неважно, всё равно, без разницы',
   uk: 'так, ага, добре, гаразд, давай, звісно, ні, дякую, зачекай, неважливо, байдуже, все одно',
   be: 'так, ага, добра, давай, вядома, не, дзякуй, пачакай, няважна, усё роўна',
   pl: 'tak, no, dobrze, dobra, jasne, okej, nie, dziękuję, dzięki, czekaj, nieważne, obojętnie, wszystko jedno',
   cs: 'ano, jo, dobře, jasně, tak jo, ne, děkuji, díky, počkej, to nevadí, na tom nezáleží, to je jedno',
   sk: 'áno, hej, dobre, jasné, nie, ďakujem, počkaj, to nevadí, na tom nezáleží, to je jedno',
-  hr: 'da, može, dobro, naravno, ne, hvala, čekaj, nije važno, svejedno',
-  sr: 'да, може, добро, наравно, не, хвала, чекај, није важно, свеједно',
-  'sr-Latn': 'da, može, dobro, naravno, ne, hvala, čekaj, nije važno, svejedno',
+  hr: 'da, može, dobro, naravno, ne, hvala, čekaj, nije važno, svejedno, dosta je',
+  sr: 'да, може, добро, наравно, не, хвала, чекај, није важно, свеједно, доста је',
+  'sr-Latn': 'da, može, dobro, naravno, ne, hvala, čekaj, nije važno, svejedno, dosta je',
   bg: 'да, добре, разбира се, не, благодаря, чакай, няма значение, все едно',
-  ro: 'da, bine, sigur, desigur, nu, mulțumesc, așteaptă, lasă, nu contează',
-  hu: 'igen, ja, jó, rendben, persze, nem, köszönöm, várj, elég, nem érdekes, nem fontos, mindegy',
-  de: 'ja, gut, klar, genau, in Ordnung, nein, danke, warte, egal, schon gut, ist egal, das ist egal',
-  fr: 'oui, ouais, d’accord, bien sûr, vas-y, non, merci, attends, ce n’est pas grave, peu importe, ça m’est égal',
-  'fr-CA': 'oui, ouais, d’accord, correct, vas-y, non, merci, attends, peu importe',
+  ro: 'da, bine, sigur, desigur, nu, mulțumesc, așteaptă, lasă, nu contează, ajunge',
+  hu: 'igen, ja, jó, rendben, persze, nem, köszönöm, várj, elég, nem érdekes, nem fontos, mindegy, elég volt',
+  de: 'ja, gut, klar, genau, in Ordnung, nein, danke, warte, egal, schon gut, ist egal, das ist egal, es reicht',
+  fr: 'oui, ouais, d’accord, bien sûr, vas-y, non, merci, attends, ce n’est pas grave, peu importe, ça m’est égal, ça suffit',
+  'fr-CA': 'oui, ouais, d’accord, correct, vas-y, non, merci, attends, peu importe, ça suffit',
   it: 'sì, va bene, certo, d’accordo, no, grazie, aspetta, non importa, è uguale',
   es: 'sí, vale, claro, de acuerdo, no, gracias, espera, para eso, no importa, da igual',
   'es-419': 'sí, dale, claro, está bien, no, gracias, espera, para eso, no importa, da igual',
   pt: 'sim, está bem, claro, pois, não, obrigado, espera, para isso, não importa, tanto faz',
   'pt-BR': 'sim, tá bom, claro, pode, não, obrigado, espera, para isso, não importa, tanto faz',
-  nl: 'ja, goed, prima, zeker, nee, dank je, wacht, maakt niet uit',
-  da: 'ja, jo, okay, fint, selvfølgelig, nej, tak, vent, lige meget, det er lige meget',
-  sv: 'ja, jo, visst, okej, bra, nej, tack, vänta, det spelar ingen roll',
-  nb: 'ja, jo, greit, ok, selvfølgelig, nei, takk, vent, det spiller ingen rolle, det er det samme',
-  fi: 'kyllä, joo, juu, hyvä, selvä, ei, kiitos, odota, Peru, ei sillä väliä, ihan sama',
-  el: 'ναι, εντάξει, βέβαια, όχι, ευχαριστώ, περίμενε, δεν πειράζει, δεν έχει σημασία',
+  nl: 'ja, goed, prima, zeker, nee, dank je, wacht, maakt niet uit, zo is het genoeg',
+  da: 'ja, jo, okay, fint, selvfølgelig, nej, tak, vent, lige meget, det er lige meget, det er nok',
+  sv: 'ja, jo, visst, okej, bra, nej, tack, vänta, det spelar ingen roll, det räcker',
+  nb: 'ja, jo, greit, ok, selvfølgelig, nei, takk, vent, det spiller ingen rolle, det er det samme, det holder',
+  fi: 'kyllä, joo, juu, hyvä, selvä, ei, kiitos, odota, Peru, ei sillä väliä, ihan sama, riittää',
+  el: 'ναι, εντάξει, βέβαια, όχι, ευχαριστώ, περίμενε, δεν πειράζει, δεν έχει σημασία, φτάνει',
   sq: 'po, mirë, në rregull, sigurisht, jo, faleminderit, prit, s’ka rëndësi, nuk ka rëndësi',
-  ca: 'sí, d’acord, és clar, val, no, gràcies, espera, no importa, tant és',
+  ca: 'sí, d’acord, és clar, val, no, gràcies, espera, no importa, tant és, ja n’hi ha prou',
   tr: 'evet, tamam, olur, peki, hayır, teşekkürler, bekle, önemli değil, fark etmez',
   ht: 'wi, dakò, oke, non, mèsi, tann, sa pa fè anyen',
   qu: 'arí, allinmi, manan, sulpayki, suyay',
@@ -241,7 +241,7 @@ describe('the commands', () => {
 
   test('what people shout to stop it is heard', () => {
     const shouts: Record<string, string> = {
-      en: 'That’s enough!, Stop now!',
+      en: 'Stop now!, Stop right there!',
       ru: 'Стой!, Хватит!, Перестань!',
       uk: 'Стій!, Досить!, Годі!',
       be: 'Стой!, Хопіць!',
@@ -252,10 +252,10 @@ describe('the commands', () => {
       sr: 'Стој!, Доста!',
       'sr-Latn': 'Stoj!, Dosta!',
       bg: 'Стига!',
-      ro: 'Ajunge!, Încetează!',
-      hu: 'Állj meg!, Elég volt!',
-      de: 'Aufhören!, Es reicht!, Schluss jetzt!',
-      fr: 'Ça suffit!, Arrête tout!',
+      ro: 'Încetează!',
+      hu: 'Állj meg!, Elég legyen!',
+      de: 'Aufhören!, Schluss jetzt!',
+      fr: 'Arrête tout!',
       it: 'Basta!, Basta così!',
       es: '¡Basta!, ¡Ya basta!',
       'es-419': '¡Basta!, ¡Ya basta!',
@@ -264,9 +264,9 @@ describe('the commands', () => {
       nl: 'Stop nu!, Hou op!',
       da: 'Stop nu!, Hold op!',
       sv: 'Sluta nu!, Lägg av!',
-      nb: 'Slutt nå!, Det holder!',
-      fi: 'Riittää!, Lopeta jo!',
-      el: 'Φτάνει!',
+      nb: 'Slutt nå!',
+      fi: 'Lopeta jo!',
+      el: 'Σταμάτα τώρα!, Ακύρωσε το!, Σταμάτησε το!',
       sq: 'Mjaft!',
       ca: 'Prou!',
       tr: 'Yeter!, Yeter artık!',
@@ -286,9 +286,20 @@ describe('the commands', () => {
     assert.ok(!hasVoicePhrase('das ist schön', ['schon']))
     assert.ok(hasVoicePhrase('das ist schon da', ['schön']))
     assert.ok(!hasVoicePhrase('das ist schon für mich', ['schön']))
-    // Another letter is no accent; "ё" is written both ways.
+    assert.ok(isVoicePhrase('ξέχασε το', entries.get('el')!.words.takeBackPhrases))
+    // Another letter is no accent.
     assert.ok(!isVoicePhrase('мои', ['мой']))
-    assert.ok(isVoicePhrase('все, стой', ['всё, стой']))
+  })
+
+  test('“ё” is “е”, written either way on either side', () => {
+    for (const [said, phrase] of [
+      ['все, стой', 'всё, стой'],
+      ['Всё', 'Все'],
+      ['ещё', 'Еще'],
+      ['ЕЩЁ', 'еще'],
+    ])
+      assert.ok(isVoicePhrase(said, [phrase]), said)
+    assert.ok(hasVoicePhrase('ну всё, хватит', ['все']))
   })
 
   test('a host’s own words in a script without spaces', () => {

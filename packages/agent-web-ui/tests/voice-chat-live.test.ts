@@ -596,3 +596,36 @@ test('what was overheard goes to the agent on the person’s press, and its answ
   h.voice.dispose()
   c.chat.dispose()
 })
+
+test('guard: an option that is a stop phrase answers the question, whatever the model calls', async () => {
+  for (const name of ['request', 'stop']) {
+    const c = await chatOf({ askUser: true })
+    const h = await liveChat(c, { words: { stopPhrases: ['stop', 'london'] } })
+    await h.ask('choose a city')
+    await h.call('c1', 'request')
+    await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'the question')
+    await h.flush()
+    await h.ask('London')
+    assert.ok(c.chat.getSnapshot().isRunning, `${name}: the run goes on`)
+    await h.call('c2', name)
+    assert.equal(h.result('c2')!.note, 'The answer was passed to the task.', name)
+    await until(() => h.result('c1') !== undefined, 'the result')
+    assert.equal(h.result('c1')!.state, 'finished', name)
+    assert.ok(c.calls.some((call) => call.results.some((r) => r.includes('London'))))
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
+test('guard: with a question waiting, a stop phrase that is no option of it stops at once', async () => {
+  const c = await chatOf({ askUser: true })
+  const h = await liveChat(c)
+  await h.ask('choose a city')
+  await h.call('c1', 'request')
+  await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'the question')
+  await h.flush()
+  await h.ask('stop')
+  await until(() => !c.chat.getSnapshot().isRunning, 'the stop')
+  h.voice.dispose()
+  c.chat.dispose()
+})

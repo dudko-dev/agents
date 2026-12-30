@@ -31,7 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   quote: '«{text}»',
   please: 'takk, vær så snill',
   stopPhrases:
-    'stopp, stopp det, stopp nå, slutt med det, avbryt, avbryt det, stopp oppgaven, avbryt oppgaven, slutt, slutt nå, det holder',
+    'stopp, stopp det, stopp nå, slutt med det, avbryt, avbryt det, stopp oppgaven, avbryt oppgaven, slutt, slutt nå',
   takeBackPhrases:
     'glem det, bare glem det, glem alt om det, dropp det, la det være, det trengs ikke lenger',
   taskDone: 'Oppgaven {title} er ferdig.',

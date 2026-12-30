@@ -960,11 +960,12 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
 Without background tasks (`tasks: false`, or an agent on a server):
 
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
-  steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
+  steps. While a run goes on, an utterance steers it, and "stop" stops it. While its question
+  waits, the words of an option are the answer, also when the option is called "Cancel". Speaking over the voice
   stops the voice, never the run.
 - **Gemini Live:** the live model only talks; the agent does the work. Its functions:
   `request` (sends the person's own words, each once), `status`, `stop` (only when the
-  person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
+  person has spoken since; words that are an option of a waiting question answer it), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
   and the model is told to add nothing. What the model answers by itself is added to the chat, and
   to memory marked as said with no tool.
 
@@ -1480,11 +1481,11 @@ const voice = createVoiceChat({ ...options, words: await loadVoiceWords(navigato
 - **The commands** are lists of what a person says to stop (`stopPhrases`), to take a request back
   (`takeBackPhrases`) and to switch autopilot off (`autopilotOffPhrases`), each also with the
   language's "please" before or after it. "Stop" in English is heard in every language. No phrase
-  is in both of the first two lists, and an answer to a question ("yes", "it doesn't matter") is in
-  none.
+  is in both of the first two lists, and what answers a question ("yes", "it doesn't matter",
+  "that's enough") is in none.
 - **Case and punctuation do not matter.** Accents count, since they tell words apart ("annule" is a
   command, "annulé" is not), but words written without any are also found without them: "zrus to" is
-  "Zruš to!". The options of a question are matched in the same way. A phrase of your own in a
+  "Zruš to!", and "ё" is "е". The options of a question are matched in the same way. A phrase of your own in a
   script without spaces (Japanese, Chinese, Thai) is found with or without them.
 - **Your own wording.** Change the words you like, `{ ...words, stopPhrases: [...] }`, or build all
   of them from a catalog: `voiceWordsFromCatalog({ ...catalog, onIt: '...' })`, where `catalog` is
