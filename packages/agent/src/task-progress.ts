@@ -205,14 +205,30 @@ const neverRan = (name: string, output: unknown): boolean =>
     `unknown tool "${name}"`,
   ].some((words) => output.replace(/^AI_\w+: /, '').startsWith(words))
 
-/** The value as JSON with the keys in order; undefined when it has none. */
+/** An object of keys and values, from any realm: what JSON shows whole. */
+const isPlain = (value: object): boolean => {
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === null || Object.getPrototypeOf(proto) === null
+}
+
+/**
+ * The value as JSON with the keys in order; undefined when it has none. So it is for what JSON would
+ * show as something else - a `Set` as `{}`, NaN as `null`, a function as nothing -: two of those
+ * would look the same. A `Date` or a `URL` says what it is.
+ */
 const canonical = (value: unknown): string | undefined => {
   try {
-    return JSON.stringify(value, (_key, v: unknown) =>
-      v && typeof v === 'object' && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-        : v,
-    )
+    return JSON.stringify(value, (_key, v: unknown) => {
+      if (
+        typeof v === 'function' ||
+        typeof v === 'symbol' ||
+        (typeof v === 'number' && !Number.isFinite(v))
+      )
+        throw new TypeError('not JSON')
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+      if (!isPlain(v)) throw new TypeError('not JSON')
+      return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+    })
   } catch {
     return undefined
   }
@@ -304,7 +320,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // Refusals told of before their call was.
   let early: Refusal[] = []
   const dropped = { succeeded: 0, failed: 0, unanswered: 0 }
-  const droppedOpen: string[] = []
+  const droppedOpen: { key: string; name: string }[] = []
   let unansweredQuestions = 0
   let toolCalls = 0
   let lastTool: string | undefined
@@ -369,7 +385,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     const [gone] = calls.splice(at, 1)
     if (gone.action.ok === undefined) {
       dropped.unanswered += 1
-      droppedOpen.push(gone.key)
+      droppedOpen.push({ key: gone.key, name: gone.name })
     } else dropped[gone.action.ok ? 'succeeded' : 'failed'] += 1
   }
   const openCall = (path: string, name: string): Call[] =>
@@ -400,9 +416,9 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     { name, ok: succeeded, output, callId }: Extract<AgentEvent, { type: 'step.tool-result' }>,
   ): void => {
     const key = keyOf(path, name, callId)
-    const call = calls.find((c) => c.key === key && c.action.ok === undefined)
+    const call = calls.find((c) => c.key === key && c.name === name && c.action.ok === undefined)
     if (!call) {
-      const at = droppedOpen.indexOf(key)
+      const at = droppedOpen.findIndex((d) => d.key === key && d.name === name)
       if (at < 0) return
       droppedOpen.splice(at, 1)
       dropped.unanswered -= 1

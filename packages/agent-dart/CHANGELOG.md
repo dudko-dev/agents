@@ -22,6 +22,9 @@
   (`TaskAction.failure`, `TaskProgress.dropped`). The prompt tells the model to act only when it is
   addressed (`agentName`), a task's text comes marked as data, and
   no tool can approve anything.
+- **Task board**: a site the person kept `web_fetch` from (`EgressPolicy.ask`) counts as refused by the
+  person, with the run's later calls for it, not as a failed lookup. An answer belongs to the call
+  with its id and its name, and arguments with a key that is no text are never taken for the same.
 - **A message can reach the graph's nodes at work**: `OrchestratorConfig(steerNodes: true)` (off by
   default) lets the running nodes of the Orchestrator mode read `RunControl.send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task

@@ -3,6 +3,8 @@ import test from 'node:test'
 import { z } from 'zod'
 import {
   createAgent,
+  createTaskBoard,
+  createTaskDispatcher,
   createGuardedFetch,
   createSubagentTool,
   createWebFetchTool,
@@ -146,6 +148,35 @@ const read = async (s: Setup) => {
 }
 
 // ── off unless asked for ─────────────────────────────────────────────────────
+
+test('a site the person refused is no failed lookup of a task, one nobody answered for is', async () => {
+  const told = async (s: Setup) => {
+    const { agent } = await setup(s)
+    const board = createTaskBoard({ agent })
+    const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+    const { id } = await dispatcher.execute('task_start', { title: 'Read', instructions: 'Read.' })
+    await board.wait(id as string)
+    const { task } = await dispatcher.execute('task_status', { id })
+    return [task?.trouble, task?.calls.reads.refused, task?.calls.reads.failed]
+  }
+  const a = 'https://a.example/1'
+  assert.deepEqual(await told({ rounds: [[a]], answer: no }), [undefined, 1, 0])
+  // Another address of the site, at once and later: refused with it, without a question.
+  const more = [[a, 'https://a.example/2'], ['https://a.example/3']]
+  assert.deepEqual(await told({ rounds: more, answer: no }), [undefined, 3, 0])
+  // What the policy refuses by itself is not the person's.
+  assert.deepEqual(await told({ rounds: [[a], ['http://b.example/']], answer: no }), [
+    ['failed-lookups'],
+    1,
+    1,
+  ])
+  const nobody: Answer = () => new Promise(() => {})
+  assert.deepEqual(await told({ rounds: [[a]], answer: nobody, timeoutMs: 50 }), [
+    ['failed-lookups'],
+    undefined,
+    1,
+  ])
+})
 
 test('guard: without `ask` an unlisted host is refused as ever and nobody is asked', async () => {
   const r = await read({

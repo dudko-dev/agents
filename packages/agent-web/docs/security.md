@@ -1483,7 +1483,7 @@ is built from the run's events under these guards, each with a test (`tests/task
   digits, `_ . : -`, at most 128); arguments and results are never kept (a
   fingerprint of the arguments tells inside the board whether two calls are the same; nothing gives
   it out). `failure` is one of five fixed words. That the person refused is read from the consent gate's own event, never from a
-  result's text alone; that a call never ran, from the tool loop's own sentence for that very name.
+  result's text alone (a later `web_fetch` of a site they refused: also from the core's own error); that a call never ran, from the tool loop's own sentence for that very name.
   In the prompted tool mode an error of a tool is text as well, so a server could imitate that
   sentence: the call is then counted as one that never ran, not hidden.
 

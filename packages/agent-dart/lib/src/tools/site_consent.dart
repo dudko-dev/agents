@@ -43,10 +43,13 @@ SiteConsent? siteConsentOf(AgentTool? tool) =>
 
 /// What was answered for one call, for its `execute`: [granted] or [refused], never both.
 class SiteVerdict {
-  const SiteVerdict.granted(EgressSite this.granted) : refused = null;
-  const SiteVerdict.refused(String this.refused) : granted = null;
+  const SiteVerdict.granted(EgressSite this.granted) : refused = null, declined = false;
+  const SiteVerdict.refused(String this.refused, {this.declined = false}) : granted = null;
   final EgressSite? granted;
   final String? refused;
+
+  /// Refused because a person said no, now or earlier in the run.
+  final bool declined;
 }
 
 final _verdicts = Expando<SiteVerdict>('siteVerdict');
@@ -107,12 +110,16 @@ Future<({SiteVerdict? verdict, bool asked})> settleSite({
     final site = consent.question(input);
     if (site == null) return (verdict: null, asked: false);
     final host = site.host;
-    ({SiteVerdict? verdict, bool asked}) refuse(String message, {required bool asked}) =>
-        (verdict: SiteVerdict.refused(message), asked: asked);
+    ({SiteVerdict? verdict, bool asked}) refuse(
+      String message, {
+      required bool asked,
+      bool declined = false,
+    }) => (verdict: SiteVerdict.refused(message, declined: declined), asked: asked);
     if (run.refused.contains(host)) {
       return refuse(
         'egress denied: the person already declined $host in this run. Do not retry it. $_carryOn',
         asked: false,
+        declined: true,
       );
     }
     // One question per site at a time: the calls of the same address share its answer, a call of
@@ -156,6 +163,7 @@ Future<({SiteVerdict? verdict, bool asked})> settleSite({
         return refuse(
           'egress denied: the person declined $host$why. Do not retry this address in this run. $_carryOn',
           asked: true,
+          declined: true,
         );
       }
       final message = decision.by == 'no-handler'
