@@ -367,6 +367,14 @@ export const ES_LABELS: AgentLabels = {
     heldBy === 'this-tab'
       ? 'Esperando a que termine la otra ejecución de esta conversación…'
       : 'Esperando a que la otra pestaña termine esta conversación…',
+  tooManyChatsAnswering: (n) =>
+    form(
+      n,
+      'Hay 1 conversación respondiendo. Espere a que termine o deténgala.',
+      `Hay ${n} conversaciones respondiendo. Espere a que termine una o detenga una.`,
+    ),
+  deviceModelBusy:
+    'Otra conversación está respondiendo con el modelo de este dispositivo. Espere a que termine o deténgala.',
   fromAnotherTab: 'desde otra pestaña',
 
   failed: 'error',
@@ -1100,6 +1108,14 @@ export const DE_LABELS: AgentLabels = {
     heldBy === 'this-tab'
       ? 'Wartet, bis der andere Lauf dieser Unterhaltung fertig ist…'
       : 'Wartet, bis der andere Tab diese Unterhaltung beendet…',
+  tooManyChatsAnswering: (n) =>
+    form(
+      n,
+      'In 1 Unterhaltung wird geantwortet. Warten Sie, bis die Antwort fertig ist, oder halten Sie sie an.',
+      `In ${n} Unterhaltungen wird geantwortet. Warten Sie, bis eine Antwort fertig ist, oder halten Sie eine an.`,
+    ),
+  deviceModelBusy:
+    'Eine andere Unterhaltung antwortet mit dem Modell auf diesem Gerät. Warten Sie, bis sie fertig ist, oder halten Sie sie an.',
   fromAnotherTab: 'aus einem anderen Tab',
 
   failed: 'fehlgeschlagen',

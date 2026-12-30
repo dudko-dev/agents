@@ -1,6 +1,7 @@
 import { cleanActionText } from '../memory/action-record.js'
 import { cleanPageContextText } from '../page-context-shared.js'
 import {
+  TASK_DISPATCHER_NAME,
   TASK_DISPATCHER_NOTE,
   TASK_DISPATCHER_PROMPT,
   TASK_RESULT_DESCRIPTION,
@@ -11,6 +12,7 @@ import {
 } from '../prompts.js'
 import type { TaskBoard, TaskInfo, TaskStartOptions } from './tasks.js'
 import {
+  type TaskProgress,
   taskToolLabels,
   type TaskAction,
   type TaskState,
@@ -50,6 +52,11 @@ export interface TaskDispatcherOptions {
    * not marked read-only, may have. Of an MCP server's tools all must be.
    */
   tools: () => readonly (TaskToolName & { readOnly?: boolean })[]
+  /**
+   * What the person calls the agent: said in the prompt, so that the model knows when it is
+   * addressed. One line, at most 60 characters are kept. None by default.
+   */
+  agentName?: string
   /** The run options of every task it starts, asked at each start. The model sets none of them. */
   runOptions?: () => Omit<TaskStartOptions, 'title'>
   /** The longest title kept (default 120, what the board keeps); a longer one is cut. */
@@ -62,16 +69,26 @@ export interface TaskDispatcherOptions {
   maxResultChars?: number
   /** Tasks described in one answer (default 10): those going first, then the newest finished. */
   maxTasks?: number
-  /** How long `task_stop` waits for a run to wind down before it answers (ms, default 5000). */
+  /**
+   * How long `task_stop` waits for a run to wind down before it answers (ms, default 5000; no more
+   * than a timer can hold, 2^31 - 1).
+   */
   stopWaitMs?: number
 }
 
 export interface TaskCallCounts {
   succeeded: number
-  /** Failed, or refused (by the person, a rule or a mode). */
+  /** Failures that stand; a rule, a mode or a time limit that refused is one too. */
   failed: number
   /** No answer came (yet). Once the task is over: it may have taken effect all the same. */
   unanswered: number
+  /**
+   * Failed "on the way": a later call of the same tool succeeded, or the failed step was planned
+   * again and that went well (`TaskAction.failure`). Whether that made up for it is not known.
+   */
+  recovered?: number
+  /** Refused by the person. */
+  refused?: number
 }
 
 /** What a task's tool calls came to: catalogue names and counts, nothing else (`actions(id)`). */
@@ -82,24 +99,25 @@ export interface TaskCallDigest {
   reads: TaskCallCounts
   /** Calls the board does not name (a page's tool, one of the agent's own): of unknown effect. */
   other: TaskCallCounts
-  /** The named tools, those with a failed or an unanswered call first; at most 8. */
+  /**
+   * The named tools: first every one that may change something and has a failed or an unanswered
+   * call, then the others up to 8 in all.
+   */
   tools: (TaskCallCounts & { name: string; changing: boolean })[]
-  /** Earlier answered calls the board no longer lists (`TASK_MAX_ACTIONS`): how is not known. */
+  /** Calls that never ran: wrong arguments, or no such tool. In no other count. */
+  notRun?: number
+  /** Earlier calls that succeeded, of which the board no longer has the names. */
   uncounted?: number
 }
 
 /**
- * Why a task did not simply go well. `failed-steps`: at any time, also when a later plan went on;
- * `failed-calls`: a call that may have changed something failed or was refused;
- * `unanswered-calls`: such a call never answered; `uncounted-calls`: more calls than are listed.
+ * What still stands against a task that is over. `failed-steps`: steps that failed and were not
+ * planned again with success; `failed-calls`: a call that may have changed something failed, and no
+ * later one of the same tool succeeded; `unanswered-calls`: such a call never answered;
+ * `failed-lookups`: every lookup failed. What the person refused is not trouble.
  */
 export type TaskTrouble =
-  | 'failed-steps'
-  | 'failed-calls'
-  | 'unanswered-calls'
-  | 'uncounted-calls'
-  | 'undelivered'
-  | 'budget'
+  'failed-steps' | 'failed-calls' | 'failed-lookups' | 'unanswered-calls' | 'undelivered' | 'budget'
 
 /** A task as the model may read it: `title` and `summary` are quoted ("| "). */
 export interface TaskReport {
@@ -110,7 +128,7 @@ export interface TaskReport {
   summary: string
   /** What waits for the person now. */
   pending: { approvals: number; questions: number }
-  /** Absent when nothing went wrong. */
+  /** Absent while the task goes, and when nothing that went wrong still stands. */
   trouble?: TaskTrouble[]
   undelivered?: number
   budgetExceeded?: true
@@ -162,12 +180,15 @@ export interface TaskDispatcherEvent {
   note: string
   /** The tool the approval is for, where it may be named. */
   tool?: string
-  /** `task_stop` ended it: its answer has said so already. */
+  /** `task_stop` ended it: its answer says so. */
   asked?: true
 }
 
 export interface TaskDispatcher {
-  /** For the model's system prompt, next to the host's own words (`TASK_DISPATCHER_PROMPT`). */
+  /**
+   * For the model's system prompt, next to the host's own words: `TASK_DISPATCHER_PROMPT`, after a
+   * line with the agent's name when it has one.
+   */
   readonly prompt: string
   readonly tools: readonly TaskDispatcherTool[]
   /**
@@ -178,7 +199,7 @@ export interface TaskDispatcher {
   execute(
     name: string,
     args: unknown,
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal } | null,
   ): Promise<TaskDispatcherResult>
   /**
    * Hear when a task finishes, fails, is stopped or needs the person, once each, from now on.
@@ -191,7 +212,10 @@ const DIGEST_TOOLS = 8
 const NAMED = 3
 /** The longest error text of a failed task the model is given. */
 const FAILURE_CHARS = 300
+/** The longest wait a timer can hold: a longer one would fire at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1
 const ID_CHARS = 128
+const NAME_CHARS = 60
 
 const TOO_MANY = 'No more tasks can be taken now. One must finish, or be stopped, first.'
 const NO_BUDGET = "The tasks' shared token budget is used up: nothing was started."
@@ -205,7 +229,7 @@ const STEERED =
 const STEERED_QUEUED = 'Accepted: the task has not started yet and reads it when it does.'
 const NOT_GOING = 'The task is over or stopping: it did not get the message.'
 const STOPPED = 'Stopped. What was already done is not undone.'
-const STOPPED_LATE = 'It had already ended when the stop came.'
+const STOPPED_LATE = 'It ended by itself before the stop took effect.'
 const STOPPING =
   'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.'
 const NOTHING_GOING = 'No task was running or waiting.'
@@ -259,56 +283,89 @@ const isOver = (state: TaskState): boolean =>
 
 const digestOf = (
   actions: readonly TaskAction[],
-  answered: number,
+  dropped: TaskProgress['dropped'],
   readOnly: ReadonlySet<string>,
 ): TaskCallDigest => {
   const none = (): TaskCallCounts => ({ succeeded: 0, failed: 0, unanswered: 0 })
   const digest = { changing: none(), reads: none(), other: none() }
   const byName = new Map<string, TaskCallCounts & { name: string; changing: boolean }>()
-  let listed = 0
-  for (const { tool, ok } of actions) {
-    const how = ok === undefined ? 'unanswered' : ok ? 'succeeded' : 'failed'
-    if (ok !== undefined) listed += 1
+  let notRun = 0
+  for (const { tool, ok, failure } of actions) {
+    if (failure === 'not-run') {
+      notRun += 1
+      continue
+    }
+    const how = ok === undefined ? 'unanswered' : ok ? 'succeeded' : (failure ?? 'failed')
+    const count = (counts: TaskCallCounts): void => {
+      counts[how] = (counts[how] ?? 0) + 1
+    }
     if (tool === undefined) {
-      digest.other[how] += 1
+      count(digest.other)
       continue
     }
     const changing = !readOnly.has(tool)
-    digest[changing ? 'changing' : 'reads'][how] += 1
+    count(digest[changing ? 'changing' : 'reads'])
     const entry = byName.get(tool) ?? { name: tool, changing, ...none() }
-    entry[how] += 1
+    count(entry)
     byName.set(tool, entry)
   }
+  // Of these the names are gone: what they may have changed is not known.
+  digest.other.failed += dropped?.failed ?? 0
+  digest.other.unanswered += dropped?.unanswered ?? 0
   const all = [...byName.values()]
-  const bad = (t: TaskCallCounts): boolean => t.failed + t.unanswered > 0
-  const tools = [...all.filter(bad), ...all.filter((t) => !bad(t))].slice(0, DIGEST_TOOLS)
-  const uncounted = Math.max(0, answered - listed)
-  return { ...digest, tools, ...(uncounted ? { uncounted } : {}) }
+  const stands = (t: TaskCallCounts): boolean => t.failed + t.unanswered > 0
+  const rank = (t: (typeof all)[number]): number =>
+    (stands(t) ? 0 : t.recovered || t.refused ? 2 : 4) + (t.changing ? 0 : 1)
+  const sorted = all.sort((a, b) => rank(a) - rank(b))
+  // A write that failed is never left out.
+  const tools = sorted.slice(0, Math.max(DIGEST_TOOLS, sorted.filter((t) => !rank(t)).length))
+  const uncounted = dropped?.succeeded
+  return {
+    ...digest,
+    tools,
+    ...(notRun ? { notRun } : {}),
+    ...(uncounted ? { uncounted } : {}),
+  }
 }
 
 /** The calls in words, from a template: '' when there is nothing to say. */
 const wordsOf = (calls: TaskCallDigest, over: boolean): string => {
-  const names = (kind: keyof TaskCallCounts, changing: boolean): string => {
-    const used = calls.tools.filter((t) => t.changing === changing && t[kind] > 0)
-    const shown = used.slice(0, NAMED).map((t) => t.name)
-    return shown.length ? ` (${shown.join(', ')}${used.length > NAMED ? ' and more' : ''})` : ''
+  type Kind = keyof TaskCallCounts
+  const names = (kind: Kind, changing?: boolean): string => {
+    const used = calls.tools.filter(
+      (t) => (changing === undefined || t.changing === changing) && t[kind],
+    )
+    // A write that failed or may have happened is always named.
+    const most = changing && (kind === 'failed' || kind === 'unanswered') ? used.length : NAMED
+    const shown = used.slice(0, most).map((t) => t.name)
+    return shown.length ? ` (${shown.join(', ')}${used.length > most ? ' and more' : ''})` : ''
   }
   const line = (head: string, counts: TaskCallCounts, named: boolean): string => {
-    const part = (kind: keyof TaskCallCounts, words: string): string =>
+    const part = (kind: Kind, words: string): string =>
       counts[kind] ? `${counts[kind]} ${words}${named ? names(kind, true) : ''}` : ''
     const parts = [
-      part('succeeded', 'succeeded'),
-      part('failed', 'failed or refused'),
+      part('failed', 'failed'),
       part('unanswered', over ? 'never answered and may have taken effect' : 'not answered yet'),
+      part('succeeded', 'succeeded'),
     ].filter(Boolean)
     return parts.length ? `${head}: ${parts.join(', ')}.` : ''
   }
-  const { failed } = calls.reads
+  const { changing, reads, other, notRun = 0, uncounted = 0 } = calls
+  const all = (kind: Kind): number =>
+    (changing[kind] ?? 0) + (reads[kind] ?? 0) + (other[kind] ?? 0)
+  const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
+  const recovered = all('recovered')
+  const refused = all('refused')
   return [
-    line('Calls that may change something', calls.changing, true),
-    line('Other calls', calls.other, false),
-    failed ? `${failed} lookup${failed === 1 ? '' : 's'} failed${names('failed', false)}.` : '',
-    calls.uncounted ? `Not counted here: ${calls.uncounted} earlier.` : '',
+    line('Calls that may change something', changing, true),
+    line('Other calls', other, false),
+    reads.failed ? `${plural(reads.failed, 'lookup')} failed${names('failed', false)}.` : '',
+    recovered ? `${plural(recovered, 'call')} failed on the way${names('recovered')}.` : '',
+    refused ? `The person refused ${plural(refused, 'call')}${names('refused')}.` : '',
+    notRun
+      ? `${plural(notRun, 'call')} never ran: wrong arguments, or a tool that does not exist.`
+      : '',
+    uncounted ? `Not counted here: ${uncounted} earlier that succeeded.` : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -329,12 +386,13 @@ const invalid = (message: string): Refused => new Refused(refusal('invalid-argum
 /** Make the tools of a model that manages the tasks of `board`: see `TaskDispatcher`. */
 export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispatcher => {
   const { board } = options
+  const name = cleanActionText((options.agentName ?? '').replace(/"/g, "'"), NAME_CHARS)
   const maxTitle = whole(options.maxTitleChars, 120, 2, 'maxTitleChars')
   const maxInstructions = whole(options.maxInstructionsChars, 8000, 1, 'maxInstructionsChars')
   const maxMessage = whole(options.maxMessageChars, 2000, 1, 'maxMessageChars')
   const maxResult = whole(options.maxResultChars, 2000, 10, 'maxResultChars')
   const maxTasks = whole(options.maxTasks, 10, 1, 'maxTasks')
-  const stopWaitMs = whole(options.stopWaitMs, 5000, 0, 'stopWaitMs')
+  const stopWaitMs = Math.min(whole(options.stopWaitMs, 5000, 0, 'stopWaitMs'), MAX_TIMER_MS)
 
   const idOf = 'The id of the task, as task_start or task_status gave it.'
   const tools: TaskDispatcherTool[] = [
@@ -384,32 +442,35 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
 
   /** The names under which nothing but read-only tools go. */
   const readOnlyNames = (): Set<string> => {
-    let catalog: ReturnType<TaskDispatcherOptions['tools']>
     try {
-      catalog = options.tools()
+      const catalog = options.tools()
+      const labels = taskToolLabels(catalog)
+      const names = new Set(labels.values())
+      for (const { name, readOnly } of catalog) {
+        if (readOnly !== true) names.delete(labels.get(name) ?? '')
+      }
+      return names
     } catch {
+      // No catalogue: every call may have changed something.
       return new Set()
     }
-    const labels = taskToolLabels(catalog)
-    const names = new Set(labels.values())
-    for (const { name, readOnly } of catalog) {
-      if (readOnly !== true) names.delete(labels.get(name) ?? '')
-    }
-    return names
   }
 
   const reportOf = (info: TaskInfo): TaskReport => {
     const over = isOver(info.state)
-    const calls = digestOf(board.actions(info.id), info.progress.toolCalls, readOnlyNames())
-    const { changing, other } = calls
-    const trouble: TaskTrouble[] = [
-      ...(info.progress.failedEver ? (['failed-steps'] as const) : []),
-      ...(changing.failed + other.failed ? (['failed-calls'] as const) : []),
-      ...(over && changing.unanswered + other.unanswered ? (['unanswered-calls'] as const) : []),
-      ...(calls.uncounted ? (['uncounted-calls'] as const) : []),
-      ...(info.undelivered ? (['undelivered'] as const) : []),
-      ...(info.budgetExceeded ? (['budget'] as const) : []),
-    ]
+    const calls = digestOf(board.actions(info.id), info.progress.dropped, readOnlyNames())
+    const { changing, reads, other } = calls
+    // Only of a task that is over: one that goes may still put right what failed.
+    const trouble: TaskTrouble[] = over
+      ? [
+          ...(info.progress.failed ? (['failed-steps'] as const) : []),
+          ...(changing.failed + other.failed ? (['failed-calls'] as const) : []),
+          ...(reads.failed && !reads.succeeded ? (['failed-lookups'] as const) : []),
+          ...(changing.unanswered + other.unanswered ? (['unanswered-calls'] as const) : []),
+          ...(info.undelivered ? (['undelivered'] as const) : []),
+          ...(info.budgetExceeded ? (['budget'] as const) : []),
+        ]
+      : []
     const summary = [
       // The board counts steps, and a step may end well around a call that did not.
       info.state === 'done' && trouble.length ? 'Not everything worked.' : '',
@@ -492,7 +553,10 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const title = cleanActionText(args.title, maxTitle)
     if (title === '?') throw invalid('"title" is empty.')
     const instructions = textOf(args.instructions, 'instructions', maxInstructions)
-    let info: TaskInfo
+    // What the board says of a task that ended at once: this answer says it, not an event too.
+    const heard: TaskInfo[] = []
+    let info!: TaskInfo
+    startHeard = heard
     try {
       info = board.start(instructions, { ...options.runOptions?.(), title })
     } catch (err) {
@@ -503,6 +567,13 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       const now = going()
       const running = now.filter((t) => t.startedAt !== undefined).length
       return { ...refusal('busy', TOO_MANY), running, waiting: now.length - running }
+    } finally {
+      startHeard = undefined
+      for (const t of heard) {
+        // Undefined when the board refused.
+        if (t.id === (info as TaskInfo | undefined)?.id) told.add(t.id)
+        else hear(t)
+      }
     }
     if (isOver(info.state)) {
       return info.budgetExceeded
@@ -528,8 +599,8 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     return { ok: true, state, message: state === 'queued' ? STEERED_QUEUED : STEERED }
   }
 
-  // The tasks `task_stop` is ending, for the events.
-  const asked = new Set<string>()
+  // The tasks `task_stop` is ending, and in how many calls, for the events.
+  const asked = new Map<string, number>()
 
   /** Stop these and say how each ended - or still goes, when it takes longer than `stopWaitMs`. */
   const stopAndWait = async (ids: string[], signal?: AbortSignal): Promise<TaskReport[]> => {
@@ -540,7 +611,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     })
     try {
       for (const id of ids) {
-        asked.add(id)
+        asked.set(id, (asked.get(id) ?? 0) + 1)
         board.stop(id)
       }
       await new Promise<void>((resolve) => {
@@ -560,7 +631,11 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     } finally {
       unsubscribe()
       // One that ends after this answer was not told of in it.
-      for (const id of ids) asked.delete(id)
+      for (const id of ids) {
+        const calls = (asked.get(id) ?? 1) - 1
+        if (calls) asked.set(id, calls)
+        else asked.delete(id)
+      }
     }
   }
 
@@ -582,10 +657,22 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const ids = [...begun, ...now.filter((t) => t.startedAt === undefined)].map((t) => t.id)
     if (!ids.length) return { ...listed([]), message: NOTHING_GOING }
     const reports = await stopAndWait(ids, signal)
-    return {
-      ...listed(reports),
-      message: reports.every((t) => isOver(t.state)) ? STOPPED : STOPPING,
-    }
+    const stopped = reports.filter((t) => t.state === 'stopped').length
+    const goes = reports.filter((t) => !isOver(t.state)).length
+    const late = reports.length - stopped - goes
+    const message = !(goes + late)
+      ? STOPPED
+      : [
+          stopped ? `${stopped} stopped.` : '',
+          late ? `${late} ended by ${late === 1 ? 'itself' : 'themselves'} first.` : '',
+          goes
+            ? `${goes} told to stop, but not ended yet: more may still turn out to be done, check with task_status.`
+            : '',
+          'What was already done is not undone.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+    return { ...listed(reports), message }
   }
 
   const result = (args: Record<string, unknown>): TaskDispatcherResult => {
@@ -617,11 +704,15 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
   const told = new Set<string>()
   const waiting = new Map<string, string[]>()
   let unsubscribe: (() => void) | undefined
+  // Set while `task_start` asks the board: tasks that ended meanwhile wait here.
+  let startHeard: TaskInfo[] | undefined
 
   const requestsOf = (info: TaskInfo): string[] => info.pending.map((p) => `${p.kind}:${p.id}`)
   const tell = (event: Omit<TaskDispatcherEvent, 'id' | 'task' | 'note'>, info: TaskInfo): void => {
     const whole = { ...event, id: info.id, task: reportOf(info), note: TASK_DISPATCHER_NOTE }
     for (const listener of [...listeners]) {
+      // One before it may have ended this one.
+      if (!listeners.has(listener)) continue
       try {
         listener(whole)
       } catch {
@@ -633,9 +724,10 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const { id, state } = info
     if (told.has(id)) return
     if (state === 'done' || state === 'failed' || state === 'stopped') {
+      if (startHeard) return void startHeard.push(info)
       told.add(id)
       waiting.delete(id)
-      const byModel = asked.delete(id) && state === 'stopped'
+      const byModel = asked.has(id) && state === 'stopped'
       const reason = state === 'done' ? 'finished' : state
       return tell({ reason, ...(byModel ? { asked: true as const } : {}) }, info)
     }
@@ -656,9 +748,13 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
   }
 
   return {
-    prompt: TASK_DISPATCHER_PROMPT,
+    prompt:
+      name === '?'
+        ? TASK_DISPATCHER_PROMPT
+        : `${TASK_DISPATCHER_NAME.replace('{name}', () => name)}\n${TASK_DISPATCHER_PROMPT}`,
     tools,
-    async execute(name, args, { signal } = {}) {
+    async execute(name, args, given) {
+      const signal = given?.signal
       if (!tools.some((t) => t.name === name)) {
         return refusal(
           'unknown-tool',
@@ -667,18 +763,18 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       }
       if (signal?.aborted) return refusal('cancelled', CANCELLED)
       try {
-        const given = read(name, args)
+        const input = read(name, args)
         switch (name) {
           case 'task_start':
-            return start(given)
+            return start(input)
           case 'task_status':
-            return status(given)
+            return status(input)
           case 'task_steer':
-            return steer(given)
+            return steer(input)
           case 'task_stop':
-            return await stop(given, signal)
+            return await stop(input, signal)
           default:
-            return result(given)
+            return result(input)
         }
       } catch (err) {
         return err instanceof Refused ? err.result : refusal('failed', UNEXPECTED)

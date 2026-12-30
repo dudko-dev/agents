@@ -286,8 +286,8 @@ class TaskBoard {
   /// screen, never for a model.
   List<AgentEvent> requests(String id) => _tasks[id]?.tracker.requests() ?? const [];
 
-  /// What the task did, in the order it was called: its tool calls and its subagents', the newest
-  /// [taskMaxActions], kept with the finished (or stopped) task. Names, ids and times under the
+  /// What the task did, in the order it was called: its tool calls and its subagents', at most
+  /// [taskMaxActions] (the rest: [TaskProgress.dropped]), kept with the finished (or stopped) task. Names, ids and times under the
   /// rules of the summary, never an argument or a result, so a model may be given it.
   List<TaskAction> actions(String id) => _tasks[id]?.tracker.actions() ?? const [];
 

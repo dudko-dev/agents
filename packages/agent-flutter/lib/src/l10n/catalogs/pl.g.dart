@@ -273,6 +273,17 @@ const Map<String, Object> catalogPl = {
       'Karta, w której asystent pracował nad tym czatem, została zamknięta, zanim skończył.',
   'sessionBusyTab': 'Czekam, aż druga karta skończy ten czat…',
   'sessionBusyRun': 'Czekam, aż skończy się druga odpowiedź w tym czacie…',
+  'tooManyChatsAnswering': {
+    'one': 'Asystent odpowiada w {count} czacie. Poczekaj, aż skończy, albo go zatrzymaj.',
+    'few':
+        'Asystent odpowiada w {count} czatach. Poczekaj, aż w którymś skończy, albo któryś zatrzymaj.',
+    'many':
+        'Asystent odpowiada w {count} czatach. Poczekaj, aż w którymś skończy, albo któryś zatrzymaj.',
+    'other':
+        'Asystent odpowiada w {count} czatach. Poczekaj, aż w którymś skończy, albo któryś zatrzymaj.',
+  },
+  'deviceModelBusy':
+      'Model na tym urządzeniu odpowiada w innym czacie. Poczekaj, aż skończy, albo go zatrzymaj.',
   'fromAnotherTab': 'z innej karty',
   'failed': 'błąd',
   'toolUnfinished': 'nieukończone',

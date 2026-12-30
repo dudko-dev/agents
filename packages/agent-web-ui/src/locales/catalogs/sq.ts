@@ -247,6 +247,12 @@ export const catalog: AgentLabelCatalog = {
   remoteGone: 'Skeda ku asistenti po punonte për këtë bisedë u mbyll para se ai të mbaronte.',
   sessionBusyTab: 'Në pritje që skeda tjetër ta mbarojë këtë bisedë…',
   sessionBusyRun: 'Në pritje që të mbarojë përgjigjja tjetër në këtë bisedë…',
+  tooManyChatsAnswering: {
+    one: 'Asistenti po përgjigjet në {count} bisedë. Prisni të mbarojë ose ndaleni.',
+    other: 'Asistenti po përgjigjet në {count} biseda. Prisni të mbarojë njëra ose ndaloni njërën.',
+  },
+  deviceModelBusy:
+    'Modeli në këtë pajisje po përgjigjet në një bisedë tjetër. Prisni të mbarojë ose ndaleni.',
   fromAnotherTab: 'nga një skedë tjetër',
   failed: 'dështoi',
   toolUnfinished: 'pa përfunduar',

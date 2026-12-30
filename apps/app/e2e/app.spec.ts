@@ -355,7 +355,17 @@ test('a page that fails to render offers Reload and Reset this chat - never a bl
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen.' }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  // Buttons of a button's height, and the three together, not shared out over the window.
+  const reload = page.getByRole('button', { name: 'Reload' })
+  await expect(reload).toBeVisible()
+  const tall = await reload.evaluate((el) => el.getBoundingClientRect().height)
+  expect(tall).toBeLessThan(60)
+  const gap = await reload.evaluate(
+    (el) =>
+      el.getBoundingClientRect().top -
+      el.closest('.crashed')!.querySelector('h1')!.getBoundingClientRect().bottom,
+  )
+  expect(gap).toBeLessThan(40)
   await page.getByRole('button', { name: 'Reset this chat' }).click()
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await expect(page.getByText('Something went wrong')).toHaveCount(0)

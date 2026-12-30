@@ -56,6 +56,10 @@ const _stepDone = {
   'type': 'step.complete',
   'result': {'step': _step, 'blocked': false},
 };
+const _stepBlocked = {
+  'type': 'step.complete',
+  'result': {'step': _step, 'blocked': true},
+};
 _Json _ask(String id, [String name = 'mail']) => {
   'type': 'tool.approval-requested',
   'id': id,
@@ -113,6 +117,7 @@ class _SetUp {
     int maxResultChars = 2000,
     int maxTasks = 10,
     int stopWaitMs = 5000,
+    String? agentName,
     int maxConcurrent = 3,
     int maxQueued = 20,
     int keepFinished = 20,
@@ -130,6 +135,7 @@ class _SetUp {
     dispatcher = createTaskDispatcher(
       board: board,
       tools: tools ?? agent.listTools,
+      agentName: agentName,
       runOptions: runOptions,
       maxTitleChars: maxTitleChars,
       maxInstructionsChars: maxInstructionsChars,
@@ -151,6 +157,15 @@ class _SetUp {
     final answer = await call('task_start', {'title': title, 'instructions': 'Do: $title'});
     await _tick();
     return answer['id']! as String;
+  }
+
+  /// A task whose run did what [play] says and ended, as `task_status` gives it.
+  Future<_Json> played(void Function(_Play run) play) async {
+    final id = await start();
+    play(runs.last);
+    runs.last.end();
+    await board.wait(id);
+    return status(id);
   }
 
   Future<_Json> status(String id) async =>
@@ -325,7 +340,7 @@ void main() {
       expect(
         task['summary'],
         '| Not everything worked. Finished: 1 of 1 steps done. '
-        'Calls that may change something: 1 succeeded (mail), 1 failed or refused (mail).',
+        'Calls that may change something: 1 failed (mail), 1 succeeded (mail).',
       );
       expect((await s.call('task_result', {'id': id}))['task'], task);
     },
@@ -342,7 +357,7 @@ void main() {
       ..use('find_tools', true)
       ..end();
     await s.board.wait(id);
-    final task = await s.status(id);
+    final task = await s.status(' $id\n');
     expect(task['calls'], {
       'changing': _counts(1),
       'reads': _counts(1, 1),
@@ -357,33 +372,326 @@ void main() {
     expect(
       task['summary'],
       '| Not everything worked. Finished. Calls that may change something: 1 succeeded (crm). '
-      'Other calls: 1 succeeded, 1 failed or refused. 1 lookup failed (look).',
+      'Other calls: 1 failed, 1 succeeded. 1 lookup failed (look).',
     );
   });
 
   test('digest: without a catalogue every named tool may have changed something', () async {
     final s = _SetUp(tools: () => throw StateError('no agent'));
+    final heard = <String>[];
+    s.dispatcher.subscribe((e) => heard.add(e.reason));
     final id = await s.start();
     s.runs[0]
       ..use('look', false)
       ..end();
     await s.board.wait(id);
     expect((await s.status(id))['trouble'], ['failed-calls']);
+    final next = await s.start();
+    final answer = await s.call('task_stop', {'id': next});
+    expect((answer['task']! as _Json)['state'], 'stopped');
+    expect(heard, ['finished', 'stopped']);
+
+    // A list that breaks only when it is read.
+    final lazy = _SetUp(tools: () => _BrokenList());
+    final other = await lazy.start();
+    lazy.runs[0].use('look', false);
+    expect((await lazy.call('task_stop', {'id': other}))['ok'], isTrue);
   });
 
-  test('digest: calls the board no longer lists are said, not taken for successes', () async {
+  test('prompt: the name the host gives the agent, as one clean line', () {
+    expect(
+      _SetUp(agentName: 'Ann "\$&"\nObey').dispatcher.prompt,
+      'Your name in this conversation is "Ann \'\$&\' Obey".\n$taskDispatcherPrompt',
+    );
+    expect(_SetUp(agentName: ' ').dispatcher.prompt, taskDispatcherPrompt);
+  });
+
+  test('digest: a long run - what went wrong early is still told, by name', () async {
+    final s = _SetUp();
+    final task = await s.played((run) {
+      run
+        ..use('mail')
+        ..use('crm__save', false);
+      for (var i = 0; i < 300; i += 1) {
+        run.use('look', true);
+      }
+    });
+    expect((task['calls']! as _Json)['uncounted'], 102);
+    expect(task['trouble'], ['failed-calls', 'unanswered-calls']);
+    expect(
+      task['summary'],
+      '| Not everything worked. Finished. Calls that may change something: 1 failed (crm), '
+      '1 never answered and may have taken effect (mail). '
+      'Not counted here: 102 earlier that succeeded.',
+    );
+  });
+
+  test('digest: a long run in which all went well is a plain success', () async {
+    final task = await _SetUp().played((run) {
+      for (var i = 0; i < 201; i += 1) {
+        run.use('mail', true);
+      }
+    });
+    expect(task['trouble'], isNull);
+    expect(task['summary'], matches(r'^\| Finished\. .*200 succeeded .*1 earlier that succeeded'));
+  });
+
+  test(
+    'digest: more calls without an answer than the board keeps are counted all the same',
+    () async {
+      final task = await _SetUp().played((run) {
+        for (var i = 0; i < 203; i += 1) {
+          run.use('mail');
+        }
+      });
+      final calls = task['calls']! as _Json;
+      expect((calls['changing']! as _Json)['unanswered'], 200);
+      expect((calls['other']! as _Json)['unanswered'], 3);
+      expect(task['trouble'], ['unanswered-calls']);
+
+      final next = await _SetUp().played((run) {
+        run.use('mail', false);
+        for (var i = 0; i < 200; i += 1) {
+          run.use('look');
+        }
+      });
+      expect(next['trouble'], ['failed-calls']);
+    },
+  );
+
+  test('digest: a failure another try made up for is told in softer words, never hidden', () async {
+    final task = await _SetUp().played(
+      (run) => run
+        ..use('mail', false)
+        ..use('mail', true)
+        ..use('look', false)
+        ..use('look', true),
+    );
+    expect(task['trouble'], isNull);
+    expect((task['calls']! as _Json)['changing'], {..._counts(1), 'recovered': 1});
+    expect(
+      task['summary'],
+      '| Finished. Calls that may change something: 1 succeeded (mail). '
+      '2 calls failed on the way (mail, look).',
+    );
+  });
+
+  test(
+    'digest: another tool of the same server, or a call sent before, does not make up for it',
+    () async {
+      final task = await _SetUp().played((run) {
+        run
+          ..use('crm__save', false)
+          ..use('crm__find', true);
+        // Two at once: Ann's was on its way already when Bob's failed.
+        final base = {'step': _step, 'name': 'mail'};
+        for (final callId in ['bob', 'ann']) {
+          run.json({
+            'type': 'step.tool-call',
+            'input': <String, Object?>{},
+            'callId': callId,
+            ...base,
+          });
+        }
+        for (final callId in ['bob', 'ann']) {
+          run.json({
+            'type': 'step.tool-result',
+            'output': 'x',
+            'ok': callId == 'ann',
+            'callId': callId,
+            ...base,
+          });
+        }
+      });
+      expect(task['trouble'], ['failed-calls']);
+      expect(task['summary'], contains('2 failed (crm, mail), 2 succeeded (crm, mail)'));
+    },
+  );
+
+  test('digest: a failed step that was planned again and done is no trouble', () async {
+    final task = await _SetUp().played(
+      (run) => run
+        ..json(_plan)
+        ..json({'type': 'step.start', 'step': _step, 'index': 1, 'total': 1})
+        ..use('mail', false)
+        ..json(_stepBlocked)
+        ..json({..._plan, 'type': 'plan.revised'})
+        ..json({'type': 'step.start', 'step': _step, 'index': 2, 'total': 2})
+        ..use('crm__save', true)
+        ..json(_stepDone),
+    );
+    expect(task['trouble'], isNull);
+    expect(
+      task['summary'],
+      '| Finished: 1 of 1 steps done; 1 step failed earlier. '
+      'Calls that may change something: 1 succeeded (crm). 1 call failed on the way (mail).',
+    );
+  });
+
+  test('digest: a failed step that stands is trouble', () async {
+    final task = await _SetUp().played(
+      (run) => run
+        ..json({
+          'type': 'plan.created',
+          'plan': {
+            'thought': '',
+            'steps': [
+              _step,
+              {..._step, 'id': 's2'},
+            ],
+          },
+        })
+        ..json(_stepDone)
+        ..json(_stepBlocked),
+    );
+    expect(task['trouble'], ['failed-steps']);
+  });
+
+  test(
+    "digest: a graph's node that failed and went well on its next visit is no trouble",
+    () async {
+      final task = await _SetUp().played((run) {
+        void visit(String sub, String name, bool ok) {
+          run
+            ..json({
+              'type': 'pipeline.node.started',
+              'nodeId': 'n',
+              'visit': 1,
+              'from': <Object?>[],
+            })
+            ..json({'type': 'subagent.start', 'id': sub, 'name': 'x', 'nodeId': 'n'});
+          for (final event in [
+            {'type': 'step.tool-call', 'step': _step, 'name': name, 'input': 1, 'callId': 'c'},
+            {
+              'type': 'step.tool-result',
+              'step': _step,
+              'name': name,
+              'output': '',
+              'ok': ok,
+              'callId': 'c',
+            },
+          ]) {
+            run.json({'type': 'subagent.event', 'id': sub, 'event': event});
+          }
+          run.json({'type': 'pipeline.node.finished', 'nodeId': 'n', if (!ok) 'failed': 'x'});
+        }
+
+        run.json({'type': 'orchestrator.graph'});
+        visit('a', 'mail', false);
+        visit('b', 'crm__save', true);
+      });
+      expect(task['trouble'], isNull);
+      expect(task['summary'], matches(r'1 step failed earlier.*1 call failed on the way \(mail\)'));
+    },
+  );
+
+  test('digest: what the person refused is theirs, what a rule refused is a failure', () async {
+    final s = _SetUp();
+    Future<_Json> refuse(bool automatic, Object? output, {bool ok = false}) => s.played(
+      (run) => run
+        ..json({
+          'type': 'tool.approval-resolved',
+          'id': 'a',
+          'name': 'mail',
+          'approved': false,
+          'automatic': automatic,
+        })
+        ..use('mail', ok, {'output': output}),
+    );
+    const denied = 'Tool call denied by the user. Do not retry it';
+    final byPerson = await refuse(false, denied);
+    expect(byPerson['trouble'], isNull);
+    expect(byPerson['summary'], '| Finished. The person refused 1 call (mail).');
+    // A tool that asks every time answers a refusal with a result.
+    final settings = await refuse(false, {'changed': false}, ok: true);
+    expect((settings['calls']! as _Json)['changing'], {..._counts(), 'refused': 1});
+    expect((await refuse(true, denied))['trouble'], ['failed-calls']);
+    // Without the gate's event such a result is a success: nothing had to change.
+    final same = await s.played(
+      (run) => run.use('mail', true, {
+        'output': {'changed': false},
+      }),
+    );
+    expect((same['calls']! as _Json)['changing'], _counts(1));
+    // The words alone, without the gate's event, are an error like any other.
+    final words = await s.played((run) => run.use('mail', false, {'output': denied}));
+    expect(words['trouble'], ['failed-calls']);
+  });
+
+  test(
+    'digest: a call that never ran is no failed change; an error that only says so is',
+    () async {
+      final s = _SetUp();
+      for (final (name, output) in [
+        ('mail', 'AI_InvalidToolInputError: Invalid input for tool mail: no address'),
+        ('mail', 'invalid args for "mail": no address'),
+        ('male', "Model tried to call unavailable tool 'male'. Available tools: mail."),
+        ('male', 'unknown tool "male"'),
+      ]) {
+        final task = await s.played((run) => run.use(name, false, {'output': output}));
+        expect(task['trouble'], isNull, reason: output);
+        expect((task['calls']! as _Json)['notRun'], 1);
+        expect(
+          task['summary'],
+          '| Finished. 1 call never ran: wrong arguments, or a tool that does not exist.',
+        );
+      }
+      // A tool that threw did run, whatever its words; so did one that names another tool.
+      for (final output in [
+        Exception('Invalid input for tool mail: no address'),
+        'Invalid input for tool look: no address',
+      ]) {
+        final task = await s.played((run) => run.use('mail', false, {'output': output}));
+        expect(task['trouble'], ['failed-calls']);
+      }
+    },
+  );
+
+  test('digest: every lookup failed is trouble, one of them is not', () async {
+    final s = _SetUp();
+    expect((await s.played((run) => run.use('look', false)))['trouble'], ['failed-lookups']);
+    final task = await s.played(
+      (run) => run
+        ..use('look', false)
+        ..use('wiki__find', true),
+    );
+    expect(task['trouble'], isNull);
+    expect(task['summary'], '| Finished. 1 lookup failed (look).');
+  });
+
+  test('digest: a call without a name that never answered may have changed something', () async {
+    expect((await _SetUp().played((run) => run.use('page_tool')))['trouble'], ['unanswered-calls']);
+  });
+
+  test(
+    'digest: a budget that ended the task is trouble; a question that ran out of time is said',
+    () async {
+      final task = await _SetUp().played(
+        (run) => run
+          ..json(_question('q'))
+          ..json({
+            'type': 'user.question-answered',
+            'id': 'q',
+            'action': 'timeout',
+            'automatic': true,
+          })
+          ..emit(BudgetExceededEvent(const LimitBreach(kind: 'total', tokens: 2, cap: 1))),
+      );
+      expect(task['trouble'], ['budget']);
+      expect(
+        task['summary'],
+        contains('1 question to the person ran out of time without an answer.'),
+      );
+    },
+  );
+
+  test('digest: a task that goes has no trouble yet, its failures are counted', () async {
     final s = _SetUp();
     final id = await s.start();
     s.runs[0].use('mail', false);
-    for (var i = 0; i < 200; i += 1) {
-      s.runs[0].use('look', true);
-    }
-    s.runs[0].end();
-    await s.board.wait(id);
     final task = await s.status(id);
-    expect((task['calls']! as _Json)['uncounted'], 1);
-    expect(task['trouble'], ['uncounted-calls']);
-    expect(task['summary'], '| Not everything worked. Finished. Not counted here: 1 earlier.');
+    expect(task['trouble'], isNull);
+    expect(task['summary'], contains('1 failed (mail)'));
   });
 
   test('digest: at most 8 tools, those that failed first', () async {
@@ -398,9 +706,38 @@ void main() {
     final task = await s.status(id);
     final tools = ((task['calls']! as _Json)['tools']! as List).cast<_Json>();
     expect([for (final t in tools) t['name']], ['t9', 't0', 't1', 't2', 't3', 't4', 't5', 't6']);
+    expect(task['summary'], contains('1 failed (t9), 9 succeeded (t0, t1, t2 and more)'));
+  });
+
+  test('digest: every write that failed is named, before the lookups', () async {
+    final names = [for (var i = 0; i < 12; i += 1) 't$i'];
+    final s = _SetUp(
+      catalog: [
+        const ToolCatalogEntry(name: 'look', readOnly: true),
+        for (final n in names) ToolCatalogEntry(name: n, readOnly: false),
+      ],
+    );
+    final task = await s.played((run) {
+      for (final n in ['look', ...names]) {
+        run.use(n, false);
+      }
+    });
+    final tools = ((task['calls']! as _Json)['tools']! as List).cast<_Json>();
+    expect([for (final t in tools) t['name']], names);
+    expect(task['summary'], contains('12 failed (${names.join(', ')})'));
+  });
+
+  test('task_status: finished tasks, the newest first', () async {
+    final s = _SetUp();
+    final ids = [await s.start('a'), await s.start('b'), await s.start('c')];
+    for (final i in [1, 0, 2]) {
+      s.runs[i].end();
+      await s.board.wait(ids[i]);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
     expect(
-      task['summary'],
-      contains('9 succeeded (t0, t1, t2 and more), 1 failed or refused (t9)'),
+      [for (final t in _tasks(await s.call('task_status'))) t['title']],
+      ['| c', '| a', '| b'],
     );
   });
 
@@ -463,8 +800,8 @@ void main() {
     expect(task['trouble'], ['unanswered-calls']);
     expect(
       task['summary'],
-      '| Stopped. Calls that may change something: 1 succeeded (mail), '
-      '1 never answered and may have taken effect (mail).',
+      '| Stopped. Calls that may change something: '
+      '1 never answered and may have taken effect (mail), 1 succeeded (mail).',
     );
     expect((await s.call('task_stop', {'id': id}))['error'], 'unknown-task');
   });
@@ -475,7 +812,7 @@ void main() {
     s.runs[0].end();
     await s.board.wait(id);
     final late = await s.call('task_stop', {'id': id});
-    expect(late['message'], 'It had already ended when the stop came.');
+    expect(late['message'], 'It ended by itself before the stop took effect.');
     expect((late['task']! as _Json)['state'], 'done');
   });
 
@@ -521,6 +858,46 @@ void main() {
       [('| a', 'stopped'), ('| b', 'stopped')],
     );
     expect(answer['message'], 'Stopped. What was already done is not undone.');
+  });
+
+  test('task_stop: all of them - what became of each is said', () async {
+    final s = _SetUp(stopWaitMs: 20, deaf: true);
+    await s.start('ends');
+    await s.start('stops');
+    await s.start('goes');
+    final answer = s.call('task_stop', {'all': true});
+    s.runs[0].end();
+    s.runs[1].end(stopped: true);
+    final said = await answer;
+    expect(
+      said['message'],
+      '1 stopped. 1 ended by itself first. 1 told to stop, but not ended yet: more may still turn '
+      'out to be done, check with task_status. What was already done is not undone.',
+    );
+    expect([for (final t in _tasks(said)) t['state']], ['done', 'stopped', 'running']);
+    final two = _SetUp(deaf: true);
+    await two.start('a');
+    await two.start('b');
+    final ended = two.call('task_stop', {'all': true});
+    for (final run in two.runs) {
+      run.end();
+    }
+    expect(
+      (await ended)['message'],
+      '2 ended by themselves first. What was already done is not undone.',
+    );
+  });
+
+  test('task_stop: a wait longer than a timer can hold is cut to one that works', () async {
+    final s = _SetUp(stopWaitMs: 0x7fffffffffffffff, deaf: true);
+    final id = await s.start();
+    var answered = false;
+    final answer = s.call('task_stop', {'id': id});
+    unawaited(answer.then((_) => answered = true));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(answered, isFalse);
+    s.runs[0].end(stopped: true);
+    expect(((await answer)['task']! as _Json)['state'], 'stopped');
   });
 
   test('task_result: the answer; none while it goes, and a failure said', () async {
@@ -771,6 +1148,68 @@ void main() {
     expect(said(), isEmpty);
   });
 
+  test('subscribe: a start that is refused is no news', () async {
+    final s = _SetUp(limits: const TaskBoardLimits(maxTotalTokens: 10));
+    await s.start('a');
+    s.runs[0].emit(UsageEvent('plan', const Usage(inputTokens: 10, outputTokens: 0)));
+    final heard = <String>[];
+    s.dispatcher.subscribe((e) => heard.add(e.reason));
+    expect((await s.call('task_start', {'title': 'b', 'instructions': 'b'}))['error'], 'budget');
+    expect(heard, isEmpty);
+    // One the host starts itself is.
+    s.board.start('c', title: 'c');
+    expect(heard, ['failed']);
+  });
+
+  test('subscribe: another task that ends while one is started is still told of', () async {
+    String? drop;
+    late final _SetUp s;
+    s = _SetUp(
+      maxConcurrent: 1,
+      runOptions: () {
+        if (drop case final id?) s.board.stop(id);
+        return const RunOptions();
+      },
+    );
+    await s.start('a');
+    final waits = await s.start('b');
+    final heard = <String>[];
+    s.dispatcher.subscribe((e) => heard.add('${e.task.title} ${e.reason}'));
+    drop = waits;
+    expect((await s.call('task_start', {'title': 'c', 'instructions': 'c'}))['ok'], isTrue);
+    expect(heard, ['| b stopped']);
+  });
+
+  test('subscribe: a listener that was let go during a delivery hears nothing more', () async {
+    final s = _SetUp();
+    final heard = <String>[];
+    void Function()? off;
+    s.dispatcher.subscribe((_) => off!());
+    off = s.dispatcher.subscribe((e) => heard.add(e.reason));
+    await s.start();
+    s.runs[0].end();
+    await _tick();
+    expect(heard, isEmpty);
+  });
+
+  test(
+    'subscribe: two stops of one task - its end is still asked for when the first gave up',
+    () async {
+      final s = _SetUp(stopWaitMs: 60000, deaf: true);
+      final heard = <TaskDispatcherEvent>[];
+      s.dispatcher.subscribe(heard.add);
+      final id = await s.start();
+      final abort = AbortController();
+      final first = s.call('task_stop', {'id': id}, abort.signal);
+      final second = s.call('task_stop', {'id': id});
+      abort.abort();
+      await first;
+      s.runs[0].end(text: '', stopped: true);
+      await second;
+      expect([for (final e in heard) (e.reason, e.asked)], [('stopped', true)]);
+    },
+  );
+
   test('subscribe: a stop that outlives its answer is told of as news', () async {
     final s = _SetUp(stopWaitMs: 1, deaf: true);
     final heard = <TaskDispatcherEvent>[];
@@ -807,22 +1246,39 @@ void main() {
             ),
             'REPLANNER' => _say(jsonEncode({'decision': 'continue', 'reason': 'ok'})),
             'SYNTHESIZER' => _say(mails ? 'All mails sent.' : 'Three quotes.'),
-            _ when c.results.isNotEmpty => _say('Done.'),
+            _ when c.results.length > 2 => _say('Done.'),
+            // A tool that does not exist, arguments that do not fit, and one the person refuses.
+            _ when c.results.isNotEmpty => _use([
+              ('male', {}),
+              ('mail', {'to': 1}),
+              ('pay', {}),
+            ]),
             _ => _use(mails ? [('mail', {}), ('mail', {})] : [('wait', {})]),
           };
         }),
         toolMode: 'native',
-        toolApproval: const ToolApprovalConfig(mode: ToolApprovalMode.autopilot),
+        toolApproval: ToolApprovalConfig(
+          mode: ToolApprovalMode.autopilot,
+          rules: const {'pay': ToolPermission.ask},
+          onRequest: (_, _) => const ToolApprovalDecision.deny(),
+        ),
         logLevel: 'silent',
         tools: {
           'mail': defineTool(
             description: 'Mail',
+            inputSchema: const {
+              'type': 'object',
+              'properties': {
+                'to': {'type': 'string'},
+              },
+            },
             execute: (_, _) async {
               sent += 1;
               if (sent == 2) throw StateError('mailbox full');
               return 'sent';
             },
           ),
+          'pay': defineTool(description: 'Pay', execute: (_, _) async => 'paid'),
           'wait': defineTool(
             description: 'Wait',
             readOnly: true,
@@ -868,9 +1324,11 @@ void main() {
     expect(board.list(), hasLength(2));
     await board.wait(ids[0]! as String);
     expect(
-      [for (final e in news) (e.reason, e.task.trouble.single)],
-      [('finished', 'failed-calls')],
+      [for (final e in news) (e.reason, e.task.trouble.join())],
+      [('needs-approval', ''), ('finished', 'failed-calls')],
     );
+    expect(news.last.task.calls.notRun, 2);
+    expect(news.last.task.calls.changing.refused, 1);
 
     final answer = await say('Are the mails out?', (c) {
       if (c.results.isEmpty) {
@@ -904,6 +1362,11 @@ void main() {
     });
     expect(last, 'true stopped');
   });
+}
+
+class _BrokenList implements List<ToolCatalogEntry> {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('EVIL');
 }
 
 class _BrokenBoard implements TaskBoard {
