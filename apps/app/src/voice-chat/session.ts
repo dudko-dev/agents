@@ -41,6 +41,10 @@ export const chatOf = (
   showSpoken: (messageId, spoken, sessionId) => controller.showSpoken(messageId, spoken, sessionId),
   askAboutWrites: () => controller.askAboutWrites(),
   decide: (question, how) => controller.decide(question, how),
+  forgetSession: (id, options) => controller.forgetSession(id, options),
+  get taskHost() {
+    return controller.taskHost
+  },
   get agent() {
     return controller.agent
   },

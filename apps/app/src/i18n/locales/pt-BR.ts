@@ -561,6 +561,14 @@ const ptBR: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Um “sim” falado também precisa de um número',
   'talk.strictHint': 'Para permitir uma ação por voz, diga “sim” e o número que ouvir.',
+  'talk.tasks': 'Várias coisas ao mesmo tempo',
+  'talk.tasksHint':
+    'Até 3 tarefas trabalham em segundo plano enquanto você fala. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la. Desativado: uma coisa por vez.',
+  'talk.taskTokens': 'Orçamento de tokens das tarefas',
+  'talk.taskTokensHint':
+    'Para todas as tarefas de uma conversa juntas. Quando acaba, perguntamos se é para continuar.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Sem limite',
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
     'As ações são executadas sem perguntas; as irreversíveis são anunciadas antes. Um aviso aparece uma vez.',

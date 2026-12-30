@@ -154,6 +154,9 @@ const backToChat = (page: Page) => page.getByRole('button', { name: 'Back to the
 /** A question the app or the library asks outside a run: one word comes back (`agent.decide`). */
 const isVerdict = (c: GeminiCall) => c.system.startsWith('You answer one closed question')
 
+/** The quick model that talks while tasks work: it has the task functions, and nothing else. */
+const isTalk = (c: GeminiCall) => c.tools.includes('task_start')
+
 /**
  * A scripted model: whether words were said to the assistant and what an answer to a request
  * means are its closed questions; `call` is the tool the first step uses.
@@ -166,6 +169,7 @@ const script =
   (c: GeminiCall) => {
     // A spoken reply is never read as a yes here: what allows an action is the person's tap.
     if (isVerdict(c)) return { text: c.system.includes('"addressed"') ? forIt() : 'unclear' }
+    if (isTalk(c)) return { text: ANSWER }
     if (c.stage === 'planner') return plan('Do what was asked')
     if (c.stage === 'replanner')
       return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
@@ -182,13 +186,23 @@ const open = async (page: Page) => {
   await expect(box(page)).toBeVisible()
 }
 
-/** Set up by recognition and read aloud; the conversation is on from the start. */
-const turnOn = async (page: Page, more?: () => Promise<void>) => {
+const tasksSwitch = (page: Page) =>
+  block(page).getByRole('switch', { name: 'Several things at once' })
+
+/**
+ * Set up by recognition and read aloud; one thing at a time, unless it is `tasks`. The
+ * conversation is on from the start, and so is doing several things at once.
+ */
+const turnOn = async (page: Page, { tasks = false } = {}) => {
   await openVoiceSettings(page)
+  await expect(tasksSwitch(page)).toBeChecked()
+  if (!tasks) {
+    await tasksSwitch(page).click()
+    await expect(page.getByTestId('talk-task-tokens')).toHaveCount(0)
+  }
   await block(page)
     .getByRole('radio', { name: /Recognition and read aloud/ })
     .check()
-  await more?.()
   await backToChat(page)
   await expect(talkButton(page)).toBeVisible()
 }
@@ -426,6 +440,144 @@ test('on autopilot an action that cannot be undone is announced first, and Stop 
   } finally {
     await mcp.close()
   }
+})
+
+test('several things at once: two from one sentence, asked after, one stopped, the other goes on without the conversation', async ({
+  page,
+}) => {
+  test.slow()
+  // Each is said once; the fake microphone's loop plays on, unheard.
+  let words = ''
+  const transcribe = () => {
+    const now = words
+    words = ''
+    return now
+  }
+  const trains = 'find trains to Oslo'
+  const hotels = 'find hotels in Bergen'
+  const found = 'The Harbour Hotel has rooms.'
+  let letGo = () => {}
+  const held = new Promise<void>((resolve) => (letGo = resolve))
+  const task = script()
+  const gemini = await mockGemini(
+    page,
+    (c) => {
+      if (isTalk(c)) {
+        const done = c.functionResponses
+        const [goal] = /GOAL:[^\n]*\n?[^\n]*/i.exec(c.user) ?? ['']
+        if (/how is it going/i.test(goal)) {
+          if (!done.length) return { call: { name: 'task_status', args: {} } }
+          const running = JSON.stringify(done[0].response).match(/"running"/g) ?? []
+          return { text: `Both are being worked on: ${running.length}.` }
+        }
+        if (/stop the trains/i.test(goal)) {
+          if (!done.length) return { call: { name: 'task_status', args: {} } }
+          const id = /"id":"([^"]+)","title":"\| Trains"/.exec(
+            JSON.stringify(done[0].response),
+          )?.[1]
+          return done.length === 1
+            ? { call: { name: 'task_stop', args: { id: id ?? '' } } }
+            : { text: 'The trains are stopped.' }
+        }
+        const of = [
+          { title: 'Trains', instructions: trains },
+          { title: 'Hotels', instructions: hotels },
+        ][done.length]
+        return of ? { call: { name: 'task_start', args: of } } : { text: 'I have started both.' }
+      }
+      if (c.stage === 'executor') return { text: 'Looked it up.', waitFor: held }
+      if (c.stage === 'synthesizer') return { text: found }
+      return task(c)
+    },
+    { transcribe },
+  )
+  const said = () =>
+    page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(' '))
+  await open(page)
+  await turnOn(page, { tasks: true })
+  await begin(page)
+  words = `Please ${trains} and ${hotels}.`
+  const list = page.getByRole('region', { name: 'Background tasks' })
+  const row = (title: string) => list.locator('.awr-voicetask', { hasText: title })
+  await expect(list.locator('.awr-voicetask')).toHaveCount(2, { timeout: 60_000 })
+  await expect.poll(said, { timeout: 30_000 }).toContain('on it')
+  const atWork = () => gemini.calls.filter((c) => c.stage === 'executor' && !isTalk(c)).length
+  await expect.poll(atWork, { timeout: 30_000 }).toBe(2)
+
+  words = 'How is it going?'
+  await expect.poll(said, { timeout: 60_000 }).toContain('Both are being worked on: 2.')
+  await expect(list.locator('.awr-voicetask.is-working')).toHaveCount(2)
+
+  words = 'Stop the trains please.'
+  await expect(row('Trains')).toHaveClass(/is-stopped/, { timeout: 60_000 })
+  await expect(row('Hotels')).toHaveClass(/is-working/)
+
+  // The conversation is over and another chat is open: it goes on, and leaving the page asks.
+  const chat = new URL(page.url()).pathname
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+  await page.getByRole('button', { name: 'New chat' }).first().click()
+  await expect(userSaid(page, trains)).toHaveCount(0)
+  await expect(row('Hotels')).toHaveClass(/is-working/)
+  expect(await asksBeforeLeaving(page)).toBe(true)
+
+  // The next conversation has it in its list, and says when it is over.
+  await talkButton(page).click()
+  await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await expect.poll(() => live(page)).toBe(1)
+  await expect(row('Hotels')).toHaveClass(/is-working/)
+  letGo()
+  await expect(row('Hotels')).toHaveClass(/is-done/, { timeout: 30_000 })
+  await expect.poll(said, { timeout: 60_000 }).toContain('Hotels')
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+  await expect.poll(() => asksBeforeLeaving(page)).toBe(false)
+
+  // What came of it is in the chat it was asked in, and there after a reload.
+  await expect(page.locator('.awr-msg--assistant', { hasText: found })).toHaveCount(0)
+  await page.goto(chat)
+  await expect(userSaid(page, trains)).toHaveCount(1)
+  await expect(page.locator('.awr-msg--assistant', { hasText: found })).toHaveCount(1)
+  // Two tasks, and no run of the chat's own.
+  expect(gemini.calls.filter((c) => c.stage === 'planner')).toHaveLength(2)
+})
+
+test('a phone: a task’s request that the voice leaves to the screen has its buttons there', async ({
+  page,
+}) => {
+  test.slow()
+  await page.setViewportSize({ width: 390, height: 844 })
+  let words = 'Write a note that says hi.'
+  const task = script({ name: 'fs_write', args: { path: 'notes.md', content: 'hi' } })
+  await mockGemini(
+    page,
+    (c) =>
+      isTalk(c) && !c.functionResponses.length
+        ? {
+            call: { name: 'task_start', args: { title: 'Note', instructions: 'Write a note' } },
+          }
+        : task(c),
+    { transcribe: () => words },
+  )
+  await open(page)
+  await turnOn(page, { tasks: true })
+  await begin(page, 'Start without autopilot')
+  await expect(page.locator('.awr-voiceask')).toContainText('Allow this action?', {
+    timeout: 60_000,
+  })
+  words = 'Hmm, the weather.'
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(' ')), {
+      timeout: 90_000,
+    })
+    .toContain('on the screen')
+  words = ''
+  const allow = page.getByRole('button', { name: 'Allow', exact: true })
+  await expect(allow).toBeInViewport()
+  await allow.click()
+  await expect(page.locator('.awr-voicetask.is-done')).toHaveCount(1, { timeout: 30_000 })
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
 })
 
 test('a chat change ends it, and so does opening another screen', async ({ page }) => {

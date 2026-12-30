@@ -546,6 +546,14 @@ const sq: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
   'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
+  'talk.tasks': 'Disa gjëra njëherësh',
+  'talk.tasksHint':
+    'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',
+  'talk.taskTokens': 'Buxheti i tokenëve të detyrave',
+  'talk.taskTokensHint':
+    'Për të gjitha detyrat e një bisede së bashku. Kur mbaron, pyeteni nëse duhet vazhduar.',
+  'talk.tokens': '{tokens} tokenë',
+  'talk.tokensNone': 'Pa kufi',
   'talk.autopilot': 'Autopiloti në biseda',
   'talk.autopilotHint':
     'Veprimet kryhen pa pyetje; ato të pakthyeshme njoftohen më parë. Një paralajmërim shfaqet një herë.',

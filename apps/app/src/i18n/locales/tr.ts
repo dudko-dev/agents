@@ -539,6 +539,14 @@ const tr: Catalog = {
   'talk.minutes': '{count} dk',
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
   'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
+  'talk.tasks': 'Aynı anda birkaç iş',
+  'talk.tasksHint':
+    'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',
+  'talk.taskTokens': 'Görevlerin token bütçesi',
+  'talk.taskTokensHint':
+    'Bir konuşmanın tüm görevleri için toplam. Bittiğinde devam edilsin mi diye sorulur.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Sınır yok',
   'talk.autopilot': 'Konuşmalarda otopilot',
   'talk.autopilotHint':
     'İşlemler sorulmadan çalışır; geri alınamayanlar önce duyurulur. Bir kez uyarı gösterilir.',

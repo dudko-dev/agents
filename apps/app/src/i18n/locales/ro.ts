@@ -562,6 +562,14 @@ const ro: Catalog = {
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
     'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+  'talk.tasks': 'Mai multe lucruri deodată',
+  'talk.tasksHint':
+    'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',
+  'talk.taskTokens': 'Bugetul de tokeni al sarcinilor',
+  'talk.taskTokensHint':
+    'Pentru toate sarcinile unei conversații la un loc. Când se termină, sunteți întrebat dacă să continue.',
+  'talk.tokens': '{tokens} tokeni',
+  'talk.tokensNone': 'Fără limită',
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
     'Acțiunile rulează fără întrebări; cele ireversibile sunt anunțate înainte. Avertismentul apare o singură dată.',

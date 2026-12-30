@@ -2,12 +2,14 @@
 import { speechSynthesisSupported } from '@dudko.dev/agent-web-react'
 import { cleanAssistantName } from '@dudko.dev/agent-web-ui/voice-session'
 import { useState } from 'react'
+import { formatTokens } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import type { ProviderId } from '../../providers/types.ts'
 import {
   VOICE_CHAT_MAX_MINUTES,
   VOICE_CHAT_NAME_CHARS,
   VOICE_CHAT_SILENCE_MINUTES,
+  VOICE_CHAT_TASK_TOKENS,
   type SettingsPatch,
 } from '../../state/settings.ts'
 import { priceOf, wayOf, waysFor, type ChainRoute, type VoiceWay } from '../../voice-chat/logic.ts'
@@ -27,6 +29,9 @@ export interface TalkSettings {
   autopilotSeen: boolean
   /** The providers the person agreed to send the sound to. */
   consent: readonly ProviderId[]
+  /** Several things at once, and the tokens they may spend together (0: no limit). */
+  tasks: boolean
+  taskTokens: number
   /** A Google key is connected: the streamed way can work. */
   googleKey: boolean
   /** The routed speech to text and read aloud: the other way. */
@@ -34,22 +39,26 @@ export interface TalkSettings {
   onChange: (patch: SettingsPatch) => void
 }
 
-/** A limit in minutes; the value of a backup that the list lacks is listed too. */
-const Minutes = ({
+/** A limit; the value of a backup that the list lacks is listed too. */
+const Limit = ({
   label,
   testId,
   value,
   offered,
+  text,
+  hint,
   onValue,
 }: {
   label: string
   testId: string
   value: number
   offered: readonly number[]
-  onValue: (minutes: number) => void
+  text: (value: number) => string
+  hint?: string
+  onValue: (value: number) => void
 }) => {
-  const { t } = useI18n()
-  const minutes = [...new Set([...offered, value])].sort((a, b) => a - b)
+  // (0, no limit, is the last.)
+  const values = [...new Set([...offered, value])].sort((a, b) => (a || Infinity) - (b || Infinity))
   return (
     <label className="field">
       <span className="field__label">{label}</span>
@@ -59,19 +68,21 @@ const Minutes = ({
         value={value}
         onChange={(e) => onValue(Number(e.target.value))}
       >
-        {minutes.map((n) => (
+        {values.map((n) => (
           <option key={n} value={n}>
-            {t('talk.minutes', { count: n })}
+            {text(n)}
           </option>
         ))}
       </select>
+      {hint && <span className="muted small">{hint}</span>}
     </label>
   )
 }
 
 export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { chain, onChange } = talk
+  const minutes = (count: number) => t('talk.minutes', { count })
   const ways = waysFor({
     googleKey: talk.googleKey,
     chain,
@@ -163,20 +174,44 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
                   />
                   <span className="muted small">{t('talk.nameHint')}</span>
                 </label>
-                <Minutes
+                <Limit
                   label={t('talk.silence')}
                   testId="talk-silence"
                   value={talk.silenceMinutes}
                   offered={VOICE_CHAT_SILENCE_MINUTES}
+                  text={minutes}
                   onValue={(voiceChatSilenceMinutes) => onChange({ voiceChatSilenceMinutes })}
                 />
-                <Minutes
+                <Limit
                   label={t('talk.max')}
                   testId="talk-max"
                   value={talk.maxMinutes}
                   offered={VOICE_CHAT_MAX_MINUTES}
+                  text={minutes}
                   onValue={(voiceChatMaxMinutes) => onChange({ voiceChatMaxMinutes })}
                 />
+                {row(
+                  t('talk.tasks'),
+                  t('talk.tasksHint'),
+                  talk.tasks,
+                  (voiceChatTasks) => onChange({ voiceChatTasks }),
+                  'talk-tasks',
+                )}
+                {talk.tasks && (
+                  <Limit
+                    label={t('talk.taskTokens')}
+                    testId="talk-task-tokens"
+                    value={talk.taskTokens}
+                    offered={VOICE_CHAT_TASK_TOKENS}
+                    text={(n) =>
+                      n
+                        ? t('talk.tokens', { tokens: formatTokens(locale, n) })
+                        : t('talk.tokensNone')
+                    }
+                    hint={t('talk.taskTokensHint')}
+                    onValue={(voiceChatTaskTokens) => onChange({ voiceChatTaskTokens })}
+                  />
+                )}
                 {row(
                   t('talk.autopilot'),
                   t('talk.autopilotHint'),

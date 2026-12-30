@@ -64,7 +64,7 @@ import {
   type HelperProfile,
 } from './helpers.ts'
 import type { ModelFailure } from './use-unavailable.ts'
-import { appRuns, modeOfCall, ownRuns } from './runs.ts'
+import { appRuns, modeOfCall, ownRuns, type TaskRuns } from './runs.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
@@ -589,7 +589,11 @@ export const useAppAgent = (options: {
   // The search of the person's files and chats: its three tools, on the page's one index. The
   // chat a run is in (the call's session) is left out of `search_chats`.
   const [allKnowledgeTools] = useState(() =>
-    createKnowledgeTools({ index: options.knowledge.index, chats: options.knowledge.chats }),
+    createKnowledgeTools({
+      index: options.knowledge.index,
+      chats: options.knowledge.chats,
+      chatOf: appRuns.chatOf,
+    }),
   )
   // A voice of the person's own from THEIR recording in this chat, on their own server - only
   // a clip the person sent here (`getPersonClips`, filled by `ChatRoute`'s send), never a file a
@@ -598,6 +602,7 @@ export const useAppAgent = (options: {
   ownServerRef.current = options.ownServer
   const [allVoiceTools] = useState(() =>
     createVoiceTools({
+      chatOf: appRuns.chatOf,
       clips: getPersonClips(),
       read: (path) => readBytes(files, path),
       server: async () => {
@@ -1066,6 +1071,11 @@ export const useAppAgent = (options: {
     [owned],
   )
 
+  const taskRuns = useMemo<TaskRuns>(
+    () => ({ observe: owned.observe, end: onRunEnd }),
+    [owned, onRunEnd],
+  )
+
   // The chat's level is the app's (`settings.thinking`): the controller offers that one level
   // only, so it always holds it - 'auto' sends nothing, any other is the next run's
   // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
@@ -1163,6 +1173,8 @@ export const useAppAgent = (options: {
     runs: appRuns,
     /** The agent's config, as tuned. */
     config,
+    /** Runs of this agent beside the chat's own - background tasks - are kept here too. */
+    taskRuns,
     /** What the run took instead of a fine setting the models cannot take (`tuneConfig`). */
     tuningNotes: tuned.notes,
     /** The window every step of a run fits. */

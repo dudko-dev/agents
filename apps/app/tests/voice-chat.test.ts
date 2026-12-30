@@ -320,10 +320,21 @@ describe('what is stored of it', () => {
   })
 })
 
+describe('several things at once', () => {
+  test('on unless switched off, with a budget; what is not one is the standard one', () => {
+    const of = (value: unknown) => parseSettings(JSON.stringify({ voiceChatTaskTokens: value }))
+    assert.equal(parseSettings('{}').voiceChatTasks, true)
+    assert.equal(parseSettings('{"voiceChatTasks":false}').voiceChatTasks, false)
+    for (const bad of [undefined, null, '5', -1, 1.5, 9_999, 1e9])
+      assert.equal(of(bad).voiceChatTaskTokens, 1_000_000, String(bad))
+    for (const kept of [0, 10_000, 250_000]) assert.equal(of(kept).voiceChatTaskTokens, kept)
+  })
+})
+
 describe('a conversation under way', () => {
   test('counts as running: no update of the app loads the page under it', () => {
     const route = readFileSync(new URL('../src/ui/ChatRoute.tsx', import.meta.url), 'utf8')
-    assert.match(route, /onRunning\(agent\.isRunning \|\| unseen \|\| talking\)/)
+    assert.match(route, /onRunning\(agent\.isRunning \|\| unseen \|\| talking \|\| working\)/)
     assert.match(route, /onTalking=\{setTalking\}/)
   })
 })

@@ -555,6 +555,14 @@ const sk: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „áno“ treba číslo',
   'talk.strictHint': 'Ak chcete akciu povoliť hlasom, povedzte „áno“ a číslo, ktoré počujete.',
+  'talk.tasks': 'Viac vecí naraz',
+  'talk.tasksHint':
+    'Počas rozhovoru pracujú na pozadí až 3 úlohy. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť. Vypnuté: jedna vec po druhej.',
+  'talk.taskTokens': 'Rozpočet tokenov úloh',
+  'talk.taskTokensHint':
+    'Pre všetky úlohy jedného rozhovoru spolu. Keď sa minie, opýtame sa vás, či pokračovať.',
+  'talk.tokens': '{tokens} tokenov',
+  'talk.tokensNone': 'Bez obmedzenia',
   'talk.autopilot': 'Autopilot v rozhovoroch',
   'talk.autopilotHint':
     'Akcie bežia bez otázok, nezvratné sa vopred ohlásia. Upozornenie sa zobrazí raz.',

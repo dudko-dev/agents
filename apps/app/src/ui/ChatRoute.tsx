@@ -38,6 +38,7 @@ import {
   watchKeeping,
 } from '../state/other-tabs.ts'
 import type { AppSettings, PictureChoice } from '../state/settings.ts'
+import { voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -247,6 +248,7 @@ export default function ChatRoute(props: {
     buildOne,
     overhead,
     runs,
+    taskRuns,
     helpers,
     siteNotSaved,
     dismissSiteNotSaved,
@@ -294,9 +296,11 @@ export default function ChatRoute(props: {
   const answering = mine || unseen
   // A conversation by voice is work going on, as a run is: no update loads the page under it.
   const [talking, setTalking] = useState(false)
+  // Nor under what it started in the background, which goes on without it.
+  const working = useSyncExternalStore(watchVoiceTasks, voiceTasksGo)
   useEffect(
-    () => onRunning(agent.isRunning || unseen || talking),
-    [agent.isRunning, unseen, talking, onRunning],
+    () => onRunning(agent.isRunning || unseen || talking || working),
+    [agent.isRunning, unseen, talking, working, onRunning],
   )
   useEffect(() => () => onRunning(false), [onRunning])
   // What is typed in a chat not shown is only in this page: no update loads the page over it.
@@ -656,6 +660,8 @@ export default function ChatRoute(props: {
         offerTalk={props.offerTalk}
         onTalkOffered={props.onTalkOffered}
         onTalking={setTalking}
+        taskRuns={taskRuns}
+        tasksGo={working}
         onHiddenDrafts={setDrafts}
         voice={props.voice}
         voicePending={props.voicePending}

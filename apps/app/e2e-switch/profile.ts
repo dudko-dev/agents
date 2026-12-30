@@ -275,6 +275,8 @@ export const asBackedUpNow = (entries: Record<string, unknown>) => ({
     voiceChatAutopilot: true,
     voiceChatAutopilotSeen: false,
     voiceChatConsent: [],
+    voiceChatTasks: true,
+    voiceChatTaskTokens: 1_000_000,
   },
 })
 

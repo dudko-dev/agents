@@ -50,8 +50,12 @@ const helperStarted = (event: AgentEvent): string | undefined => {
 }
 
 export interface AppRuns {
-  /** Every event of a run this page's controller runs (`useAgent`'s `onRunEvent`). */
-  observe: (event: AgentEvent, run: AgentRunInfo) => void
+  /**
+   * Every event of a run this page's controller runs (`useAgent`'s `onRunEvent`), and of a
+   * background task: `sessionId` is then the chat it belongs to, and `said` the person's words for
+   * it, as its events do not tell them apart (`capabilities/ledger.ts`).
+   */
+  observe: (event: AgentEvent, run: AgentRunInfo, said?: () => readonly string[]) => void
   /**
    * The run is over (`useAgent`'s `onRunEnd`): its record is dropped, and what it leaves goes to
    * the subscribers. Undefined for a run that never began. Never throws: a subscriber that does
@@ -72,6 +76,11 @@ export interface AppRuns {
   ledgerOf: (toolOptions: unknown) => RunLedger
   /** The session of a run that goes, by its id or a helper's. */
   sessionOf: (runId: string) => string | undefined
+  /**
+   * The chat a tool call belongs to: its run's session, and for a background task, which runs in a
+   * session of its own, the chat it was started from.
+   */
+  chatOf: (toolOptions: unknown) => string | undefined
   /** No run goes. */
   idle: () => boolean
 }
@@ -82,13 +91,13 @@ export const createAppRuns = (): AppRuns => {
   const byId = new Map<string, Run>()
   const listeners = new Set<(ended: EndedRun) => void>()
 
-  const observe = (event: AgentEvent, { runId, sessionId }: AgentRunInfo): void => {
+  const observe: AppRuns['observe'] = (event, { runId, sessionId }, said) => {
     if (!runId) return
     let run = going.get(runId)
     if (!run) {
       // A run that still waits for its session has not begun.
       if (event.type !== 'run.start') return
-      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(), failures: [] }
+      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(said), failures: [] }
       going.set(runId, run)
       byId.set(runId, run)
     }
@@ -143,6 +152,10 @@ export const createAppRuns = (): AppRuns => {
       return (runId ? byId.get(runId)?.ledger : undefined) ?? createRunLedger()
     },
     sessionOf: (runId) => byId.get(runId)?.sessionId,
+    chatOf: (toolOptions) => {
+      const run = toolRunContextOf(toolOptions)
+      return (run?.runId ? byId.get(run.runId)?.sessionId : undefined) ?? run?.sessionId
+    },
     idle: () => going.size === 0,
   }
 }
@@ -179,16 +192,22 @@ export const ownRuns = (
     closeDatabasesOf(sql, ended, runs.idle())
   }
   return {
-    observe: (event: AgentEvent, run: AgentRunInfo): void => {
+    observe: ((event, run, said) => {
       if (run.runId) own.add(run.runId)
-      runs.observe(event, run)
-    },
+      runs.observe(event, run, said)
+    }) as AppRuns['observe'],
     end,
     /** The controller is disposed: what it ran and has not ended goes now. */
     drop: (): void => {
       for (const runId of own) end({ runId })
     },
   }
+}
+
+/** What a run beside the chat's own - a background task - tells of itself: `ownRuns`' two hooks. */
+export interface TaskRuns {
+  observe: AppRuns['observe']
+  end: (run: AgentRunInfo) => void
 }
 
 /** A server's question, with the chat of the run whose call asks it (when a run does). */

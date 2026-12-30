@@ -1,0 +1,112 @@
+// The background tasks of a conversation by voice (Settings → Voice → Conversation): their board
+// (`state/voice-tasks.ts`), and what the app keeps for a task as for a run of its chat.
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import * as core from '@dudko.dev/agent-web'
+import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
+import { createAppRuns, ownRuns } from '../src/agent/runs.ts'
+import { voiceTaskBoard, voiceTasksGo, watchVoiceTasks } from '../src/state/voice-tasks.ts'
+
+/** A chat controller whose agent's runs last until they are let go. */
+const controllerOf = (model: unknown = 'cloud') => {
+  const ends: (() => void)[] = []
+  const agent = {
+    models: { executor: model },
+    listTools: () => [],
+    run: (_goal: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((resolve) => {
+        const end = () => resolve({ final: 'ok', trace: [], stopped: signal.aborted, usage: {} })
+        ends.push(end)
+        signal.addEventListener('abort', end)
+      }),
+  }
+  const current = { core, agent, config: {} }
+  let there = true
+  return {
+    controller: {
+      taskHost: { current: () => (there ? current : undefined) },
+    } as unknown as Pick<AgentController, 'taskHost'>,
+    endAll: () => ends.splice(0).forEach((end) => end()),
+    leave: () => void (there = false),
+  }
+}
+const start = (board: core.TaskBoard, n = 1) =>
+  Array.from({ length: n }, (_, i) => board.start('x', { title: `T${i}` }))
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+describe('the board of a chat’s background tasks', () => {
+  test('one per controller: the next conversation has the tasks of the one before', async () => {
+    const a = controllerOf()
+    const b = controllerOf()
+    const board = voiceTaskBoard(a.controller, 1_000_000)!
+    assert.equal(voiceTaskBoard(a.controller, 1_000_000), board)
+    assert.notEqual(voiceTaskBoard(b.controller, 1_000_000), board)
+    start(board)
+    // Another budget is for later: a task that goes keeps its board.
+    assert.equal(voiceTaskBoard(a.controller, 0), board)
+    await settled()
+    a.endAll()
+    await settled()
+    assert.notEqual(voiceTaskBoard(a.controller, 0), board)
+    a.leave()
+    assert.equal(voiceTaskBoard(a.controller, 0), undefined)
+  })
+
+  test('three at once, the others wait; the page is not loaded again while one goes', async () => {
+    const { controller, endAll } = controllerOf()
+    const board = voiceTaskBoard(controller, 0)!
+    let told = 0
+    const off = watchVoiceTasks(() => told++)
+    assert.equal(voiceTasksGo(), false)
+    start(board, 4)
+    assert.deepEqual(
+      board.list().map((t) => t.state),
+      ['running', 'running', 'running', 'queued'],
+    )
+    assert.equal(voiceTasksGo(), true)
+    assert.equal(told, 1)
+    await settled()
+    endAll()
+    await settled()
+    assert.equal(voiceTasksGo(), true, 'the fourth has begun')
+    endAll()
+    await settled()
+    assert.equal(voiceTasksGo(), false)
+    assert.equal(told, 2)
+    off()
+  })
+})
+
+describe('a task’s record, as a run’s', () => {
+  const observe = (runs: Pick<ReturnType<typeof createAppRuns>, 'observe'>) =>
+    runs.observe(
+      { type: 'run.start', goal: 'the goal', runId: 't' } as never,
+      { runId: 't', sessionId: 'chat' },
+      () => ['x'],
+    )
+  const call = { agentRun: { runId: 't', sessionId: 'task-t' } }
+
+  test('its databases close with it, and no agent is built anew while it goes', () => {
+    const runs = createAppRuns()
+    const closed: string[] = []
+    const own = ownRuns(runs, { close: (id) => closed.push(id), closeAll: () => closed.push('*') })
+    observe(own)
+    assert.equal(runs.idle(), false)
+    assert.deepEqual(runs.ledgerOf(call).said(), ['x'])
+    assert.deepEqual(closed, [])
+    own.end({ runId: 't' })
+    assert.equal(runs.idle(), true)
+    assert.deepEqual(closed, ['t', '*'])
+  })
+
+  test('its chat is the one it was started from; a run’s is its session', () => {
+    const runs = createAppRuns()
+    assert.equal(runs.chatOf(call), 'task-t', 'nothing is known of it: no chat’s')
+    observe(runs)
+    assert.equal(runs.chatOf(call), 'chat')
+    assert.equal(runs.chatOf({ agentRun: { runId: 'r', sessionId: 'other' } }), 'other')
+    assert.equal(runs.chatOf(undefined), undefined)
+    assert.deepEqual(runs.ledgerOf(call).said(), ['x'])
+  })
+})
