@@ -702,9 +702,10 @@ have "twelve" for "12".
 **Long conversations.** OpenAI ends a session after 60 minutes, and a session cannot be continued
 on another connection. The transport makes a new one, in a pause when it can, and also when the
 connection is lost, and tells the model the conversation so far as text: about the last 60,000
-characters of it. What the person was saying at that moment is sent again, up to a minute of it.
-`reconnecting` is `true` meanwhile. After several failed attempts the session ends with `error`. So
-it does when the browser or the system stops the sound for more than 5 seconds.
+characters of it. What the person was saying at that moment is sent again, up to a minute of it, and
+a function called while they spoke waits until it was heard. `reconnecting` is `true` meanwhile.
+After several failed attempts the session ends with `error`. So it does when the browser or the
+system stops the sound for more than 5 seconds.
 
 This transport is written from OpenAI's documentation and tested against a stand-in of its server.
 It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.

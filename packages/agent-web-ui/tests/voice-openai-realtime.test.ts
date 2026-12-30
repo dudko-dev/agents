@@ -708,6 +708,135 @@ test('a blocking function: the answer goes on with the result, in the same turn'
   }
 })
 
+test('a blocking function whose answer broke off: its result is told after it', async () => {
+  for (const lost of [true, false]) {
+    const t = setup(wait)
+    await t.start()
+    await t.ask('Сколько?')
+    t.socket().speak('Минуту, пожалуйста, я смотрю', 2000)
+    t.socket().call('w', 'wait')
+    if (lost) t.socket().drop(1006)
+    else t.socket().finish(t.socket().answering!, 'incomplete', { reason: 'max_output_tokens' })
+    await t.clock.advance(500)
+    t.session.sendFunctionResult('w', 42)
+    await t.clock.advance(2000)
+    assert.equal(t.of('agent').length, 1)
+    assert.match(JSON.stringify(t.socket().answering!.context), /"output":"42"/)
+    t.socket().speak('Сорок два.', 300)
+    t.socket().done()
+    await t.clock.advance(400)
+    assert.deepEqual(t.said()[1], ['Сорок два.', false])
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
+test('an answer to a result that fails before a word is an error, not silence', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Найди')
+  t.socket().speak('Ищу.', 200)
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  await t.clock.advance(300)
+  t.session.sendFunctionResult('c1', 'x')
+  await settled()
+  t.socket().finish(t.socket().answering!, 'failed', {
+    type: 'failed',
+    error: { type: 'insufficient_quota', message: 'You have no quota.' },
+  })
+  assert.match(String(t.of('error')[0]?.error), /no quota/)
+  assert.equal(t.of('agent').length, 1)
+  t.session.dispose()
+})
+
+test('a result is told after what the host said, whenever that reading ends', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Найди')
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  await settled()
+  void t.session.say('Привет')
+  await settled()
+  const { reading } = t.socket()
+  t.socket().speak('Привет', 300, reading)
+  await t.clock.advance(400)
+  t.session.sendFunctionResult('c1', 'x')
+  // OpenAI tells of the end long after the last sound.
+  await t.clock.advance(1000)
+  assert.equal(t.socket().answering, undefined)
+  t.socket().done(reading)
+  await t.clock.advance(10)
+  assert.ok(t.socket().answering)
+  t.session.dispose()
+})
+
+test('a result spoken over before a word of it was heard is told after a noise', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Найди')
+  t.socket().call('c1', 'find')
+  t.socket().done()
+  await settled()
+  t.session.sendFunctionResult('c1', 'x')
+  await settled()
+  const first = t.socket().answering!
+  t.socket().speak('Нашёл.', 300)
+  t.socket().start()
+  await t.live.hear(200)
+  t.socket().end('')
+  await t.clock.advance(100)
+  const again = t.socket().answering!
+  assert.ok(again && again !== first)
+  // But not once the person wanted silence.
+  t.session.interrupt()
+  await t.clock.advance(1000)
+  assert.equal(t.socket().answering, undefined)
+  t.session.dispose()
+})
+
+test('a cancelled answer OpenAI never ends does not hold up the next for ever', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('?')
+  t.socket().speak('Да', 300)
+  const { answering } = t.socket()
+  t.socket().finish = () => {}
+  t.session.interrupt()
+  await t.ask('И это?')
+  assert.equal(t.socket().of('response.create').length, 1)
+  answering!.over = true
+  await t.clock.advance(5100)
+  assert.equal(t.socket().of('response.create').length, 2)
+  t.session.dispose()
+})
+
+test('interrupt from the handler of one call: the next is not made', async () => {
+  const t = setup(find)
+  await t.start()
+  await t.ask('Найди')
+  t.socket().start()
+  t.socket().call('c1', 'find')
+  t.socket().call('c2', 'find')
+  t.socket().done()
+  const push = t.events.push.bind(t.events)
+  t.events.push = (e) => {
+    const { length } = t.events
+    push(e)
+    if (e.type === 'function-call') t.session.interrupt()
+    return length + 1
+  }
+  t.socket().end('')
+  await settled()
+  assert.deepEqual(
+    t.of('function-call').map((c) => c.id),
+    ['c1'],
+  )
+  assert.ok(!t.socket().items.some((i) => i.call_id === 'c2'), 'the model did not call it')
+  t.session.dispose()
+})
+
 test('a blocking call is taken back when the person goes on; a late result is nothing', async () => {
   const t = setup(wait)
   await t.start()
@@ -750,6 +879,39 @@ test('guard: a call made while the person speaks waits for their words', async (
       t.socket().done()
       await t.clock.advance(400)
       assert.deepEqual(t.said(), [['Готово.', false]])
+    }
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
+test('guard: a call waits for words the connection was lost in', async () => {
+  for (const text of ['Нет, стой!', undefined]) {
+    const t = setup(find)
+    await t.start()
+    await t.ask('Удали это')
+    t.socket().start()
+    t.socket().call('c1', 'find')
+    t.socket().done()
+    await t.live.hear(400)
+    t.socket().drop(1006)
+    await t.live.hear(1000)
+    assert.equal(t.of('function-call').length, 0)
+    if (text) {
+      t.socket().start(1000)
+      await t.live.hear(3000)
+      assert.equal(t.of('function-call').length, 0, 'however long they speak')
+      t.socket().end(text)
+      await settled()
+      assert.equal(t.of('function-call').length, 0)
+      assert.ok(!t.socket().items.some((i) => i.call_id))
+    } else {
+      // It was no speech after all.
+      await t.live.hear(2500)
+      assert.equal(t.of('function-call').length, 1)
+      t.session.sendFunctionResult('c1', 'x')
+      await settled()
+      assert.match(JSON.stringify(t.socket().answering!.context), /"output":"x"/)
     }
     assert.deepEqual(t.live.errors, [])
     t.session.dispose()
@@ -819,10 +981,11 @@ test('guard: a reply for approval is not given to the model, which forgets the s
 })
 
 test('guard: nothing is asked of the model while a reply for approval is not settled', async () => {
-  const t = setup(find, yes)
+  // A blocking function: its answer goes on as soon as it may, held or not.
+  const t = setup(wait, yes)
   await t.start()
   await t.ask('Найди')
-  t.socket().call('c1', 'find')
+  t.socket().call('c1', 'wait')
   t.socket().done()
   await settled()
   const result = await approve(t)
@@ -1113,6 +1276,24 @@ test('an answer the connection was lost in is said as far as it came; one not be
   assert.deepEqual(t.said()[1], ['Да.', false])
 })
 
+test('an answer that broke off: words whose sound never came were not said', async () => {
+  const words = 'Встреча завтра в десять, потом обед с Иваном и звонок маме.'
+  for (const how of ['lost', 'failed']) {
+    const t = setup()
+    await t.start()
+    await t.ask('?')
+    t.socket().speak(words, 600)
+    if (how === 'lost') t.socket().drop(1006)
+    else t.socket().finish(t.socket().answering!, 'failed', { type: 'failed' })
+    await t.clock.advance(1000)
+    assert.deepEqual(t.said(), [['Встреча', true]])
+    if (how === 'lost') assert.deepEqual(t.socket().memory, ['?', 'Встреча'])
+    else assert.match(t.socket().memory[1]!, /^600 ms of/)
+    assert.deepEqual(t.live.errors, [])
+    t.session.dispose()
+  }
+})
+
 test('speech the connection was lost in is heard again', async () => {
   const t = setup()
   await t.start()
@@ -1136,7 +1317,7 @@ test('speech the connection was lost in is heard again', async () => {
   await t.live.hear(5000)
   t.socket().drop(1006)
   await t.clock.advance(600)
-  assert.ok(t.socket().audioMs <= 2040, `${t.socket().audioMs}`)
+  assert.ok(t.socket().audioMs <= 5400, `${t.socket().audioMs}`)
 })
 
 test('guard: a reply the connection was lost in is dated as it was said', async () => {
@@ -1154,6 +1335,28 @@ test('guard: a reply the connection was lost in is dated as it was said', async 
   await t.clock.advance(900)
   assert.notEqual(result()?.decision, 'allow', 'begun under the question')
   t.session.dispose()
+})
+
+test('guard: speech a hanging connection never told of can only refuse if it is cut', async () => {
+  for (const [spokeMs, decision] of [
+    [12_000, undefined],
+    [4000, 'allow'],
+  ] as const) {
+    const t = setup({}, yes)
+    await t.start()
+    const result = await approve(t)
+    await t.live.hear(15_000)
+    // They speak, and nothing comes from OpenAI any more.
+    await t.live.hear(spokeMs)
+    t.socket().drop(1006)
+    await t.clock.advance(10)
+    assert.ok(t.socket().audioMs >= 9000 && t.socket().audioMs <= 10_100)
+    t.socket().start(Math.min(spokeMs, t.socket().audioMs))
+    t.socket().end('отправляй')
+    await t.clock.advance(900)
+    assert.equal(result()?.decision, decision)
+    t.session.dispose()
+  }
 })
 
 test('guard: speech that lost its beginning can only refuse', async () => {

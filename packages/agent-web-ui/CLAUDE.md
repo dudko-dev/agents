@@ -485,7 +485,8 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   made while the person speaks waits for their words. Speech is dated back by 300 ms, by the piece
   of sound it is in and the fastest delivery since (`heardAt`: a busy page), an unannounced one to
   the end of the last. After a reconnection it is dated as it was said, and is `incomplete` when
-  its beginning was not kept.
+  its beginning was not kept, or when it may have begun before what is sent again (a connection
+  that hangs tells of no speech). A call that waited for words waits for them there too.
 - **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
   a subprotocol, so the constructor's error and the socket never leave that file, and every text of
   OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).

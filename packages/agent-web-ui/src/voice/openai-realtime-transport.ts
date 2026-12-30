@@ -20,7 +20,7 @@ import {
   type RealtimeAudioOptions,
 } from './realtime-audio.js'
 import type { SynthesizeSpeech } from './speak.js'
-import type { VoiceTransport, VoiceTransportHandlers } from './transport.js'
+import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
 
 /** What the model does with a function's result when it comes. */
 export type OpenAIRealtimeScheduling =
@@ -110,8 +110,10 @@ const WORDS_MS = 15_000
 const ANSWER_MS = 30_000
 /** One that was cancelled is over by then, whether OpenAI says so or not. */
 const CANCEL_MS = 5000
-/** Sound from before a lost connection that OpenAI may not have noticed as speech. */
-const UNNOTICED_MS = 2000
+/** Sound from before a lost connection that OpenAI may not have noticed, or not told of, as speech. */
+const UNNOTICED_MS = 10_000
+/** Speech that is sent again is noticed by then. */
+const HEARD_AGAIN_MS = 3000
 /** Speech kept to be sent again on another connection. */
 const KEEP_AUDIO_MS = 60_000
 const RECONNECT_MS = [0, 500, 1000, 2000, 4000]
@@ -407,12 +409,12 @@ export const createOpenAIRealtimeTransport = (
       for (const part of turn.said) {
         const heard = heardIn(turn, part)
         const { text, samples, done } = part
-        if ((done || turn.finished) && heard >= samples) {
+        if (done && heard >= samples) {
           spoken += text
           continue
         }
         // Its words come before its sound: that takes at least as long as words like these take.
-        const whole = done || turn.finished ? samples : text.length * CHARACTER
+        const whole = done ? samples : text.length * CHARACTER
         return spoken + wordsUpTo(text, heard / Math.max(samples, whole))
       }
       return spoken
@@ -428,7 +430,7 @@ export const createOpenAIRealtimeTransport = (
       if (turn.epoch === epoch) {
         for (const part of turn.said) {
           const heard = heardIn(turn, part)
-          if (heard >= part.samples && (part.done || turn.finished)) continue
+          if (part.done && heard >= part.samples) continue
           if (heard < OUT) forget(part.id)
           else
             send({
@@ -444,7 +446,11 @@ export const createOpenAIRealtimeTransport = (
       if (turn.own && interrupted && !turn.error && heardOf(turn.clip) === 0) owed = true
       if (spoken.trim()) remember(message('assistant', spoken.trim()), turn.epoch === epoch)
       if (player.clip === turn.clip) player.halt()
-      if (!turn.told) return
+      if (!turn.told) {
+        // An answer to a function's result: the host knows of no turn that failed.
+        if (turn.error !== undefined && !closed) handlers.onError(turn.error, { fatal: false })
+        return
+      }
       handlers.onTurnEnd({
         id: turn.id,
         text: turn.said.map((s) => s.text).join(''),
@@ -464,6 +470,8 @@ export const createOpenAIRealtimeTransport = (
       if (turn.over) return
       turn.finished = true
       turn.error = error
+      // Of one that broke off there may be words whose sound never came.
+      if (error === undefined && !turn.cut) for (const part of turn.said) part.done = true
       player.complete(turn.clip)
       settleTurn(turn)
       if (!closed) pump()
@@ -510,7 +518,7 @@ export const createOpenAIRealtimeTransport = (
       leaveIfQuiet()
       // Words that may never be released are in its memory while they are not settled.
       if (!live || active || utterances.length) return
-      let turn = turns.find((t) => !t.asked && t.blocking.size === 0)
+      let turn = turns.find((t) => !t.asked && !t.finished && !t.calls.length && !t.blocking.size)
       if (!turn) {
         if (!owed || held || player.clip || turns.length || host.clips().length) return
         turn = newTurn(true)
@@ -538,8 +546,9 @@ export const createOpenAIRealtimeTransport = (
 
     const called = new Map<string, { name: string; turn: Turn }>()
     const callFunctions = (turn: Turn) => {
-      for (const { id, name, args } of turn.calls.splice(0)) {
-        if (closed) return
+      // The host may end the turn over any of them.
+      while (turn.calls.length && !turn.over) {
+        const { id, name, args } = turn.calls.shift()!
         called.set(id, { name, turn })
         if (blocks(name)) turn.blocking.add(id)
         remember(
@@ -555,7 +564,16 @@ export const createOpenAIRealtimeTransport = (
         }
         if (called.has(id)) handlers.onFunctionCall({ id, name, arguments: parsed })
       }
-      finishIfDone(turn)
+      if (!closed) finishIfDone(turn)
+    }
+    /** Nobody speaks, and nothing they said is waited for: what waited for that goes on. */
+    const callWaiting = () => {
+      if (utterances.length) return
+      for (const turn of [...turns]) {
+        callFunctions(turn)
+        if (closed) return
+        settleTurn(turn)
+      }
     }
     const answerCall = (id: string, output: unknown) =>
       remember({
@@ -658,12 +676,8 @@ export const createOpenAIRealtimeTransport = (
       // Nobody released it: the model must not know of it.
       if (offered) forget(u.item)
       offered = undefined
-      if (utterances.length === 0)
-        for (const turn of [...turns]) {
-          callFunctions(turn)
-          if (closed) return
-          settleTurn(turn)
-        }
+      callWaiting()
+      if (closed) return
       goOn()
       pump()
     }
@@ -681,13 +695,15 @@ export const createOpenAIRealtimeTransport = (
     /** The connection ends soon: leave it in the next quiet moment. */
     let leaving = false
     let stopLeaving: (() => void) | undefined
+    let stopHearingAgain: (() => void) | undefined
     let opening: { resolve: () => void; reject: (err: unknown) => void } | undefined
     /** When the sound sent on this connection was heard: `endMs` of it at `at`. */
     let sent: { endMs: number; at: number }[] = []
     /** Sound that may have to be sent again. */
     let kept: { pcm: Int16Array; at: number }[] = []
-    /** What a new connection has to hear begins here. */
+    /** What a new connection has to hear begins here; `resendCut`: maybe in the middle of a word. */
     let resendFrom = 0
+    let resendCut = false
     /** An utterance that began before this lost its beginning. */
     let cutUntil = -Infinity
 
@@ -744,10 +760,13 @@ export const createOpenAIRealtimeTransport = (
             handlers.onReconnecting(false)
             if (closed) return
             const pieces = kept.filter(({ at }) => at >= resendFrom)
-            // More was said than was kept.
-            cutUntil =
-              pieces.length && pieces[0].at - resendFrom > 500 ? pieces[0].at + 1000 : -Infinity
+            const cut = resendCut || (pieces.length > 0 && pieces[0].at - resendFrom > 500)
+            cutUntil = pieces.length && cut ? pieces[0].at + 1000 : -Infinity
             for (const { pcm, at } of pieces) sendAudio(pcm, at)
+            stopHearingAgain = timer(() => {
+              callWaiting()
+              goOn()
+            }, HEARD_AGAIN_MS)
           } else handedOn = now()
           opening?.resolve()
           opening = undefined
@@ -771,6 +790,7 @@ export const createOpenAIRealtimeTransport = (
       live = false
       leaving = false
       stopLeaving?.()
+      stopHearingAgain?.()
       if (ready && now() - liveSince >= STABLE_MS) failures = 0
       const wait = RECONNECT_MS[failures++]
       if (final || wait === undefined) return handlers.onError(error, { fatal: true })
@@ -779,7 +799,10 @@ export const createOpenAIRealtimeTransport = (
         utterances = []
         const wanted = open.find((u) => !u.unwanted)
         const over = Math.max(handedOn, ...open.map((u) => u.endedAt ?? u.start))
-        resendFrom = wanted ? wanted.start : Math.max(over, now() - UNNOTICED_MS)
+        const from = Math.max(over, now() - UNNOTICED_MS)
+        resendFrom = wanted ? wanted.start : from
+        // A connection that hangs before it is lost tells of no speech: it may be under way here.
+        resendCut = !wanted && from > over
         handlers.onReconnecting(true)
         for (const u of open) {
           u.stopWaiting?.()
@@ -800,7 +823,7 @@ export const createOpenAIRealtimeTransport = (
         }
         for (const reading of [...readings.values()]) if (reading.asked) reading.on.failed(error)
         if (closed) return
-        for (const turn of [...turns]) callFunctions(turn)
+        // Calls that waited for the person's words go on waiting: those are heard again.
         pump()
       }
       if (!closed) timer(connect, wait)
@@ -928,7 +951,8 @@ export const createOpenAIRealtimeTransport = (
         }
         case 'response.output_item.done':
           if (event.item?.type === 'function_call') return heedCall(turn, event.item)
-          for (const said of turn.said) if (said.id === id) said.done = true
+          if ((event.item?.status ?? 'completed') === 'completed')
+            for (const said of turn.said) if (said.id === id) said.done = true
       }
     }
     const heedCall = (
@@ -999,6 +1023,12 @@ export const createOpenAIRealtimeTransport = (
       }
     }
 
+    /** What waited for the host's words goes on after them. */
+    const saying = (said: Promise<SpokenText>) => {
+      void said.then(goOn)
+      return said
+    }
+
     return {
       async open() {
         // The microphone first, in the tap's own task; OpenAI only once it may listen.
@@ -1047,9 +1077,9 @@ export const createOpenAIRealtimeTransport = (
         goOn()
         pump()
       },
-      say: (text: string) => host.say(text, { question: false }),
+      say: (text: string) => saying(host.say(text, { question: false })),
       ask: (text: string, context: { signal: AbortSignal; onStart: () => void }) =>
-        host.say(text, { question: true, ...context }),
+        saying(host.say(text, { question: true, ...context })),
       hold(on: boolean) {
         held = on
         if (!on || !host.asking()) player.pauseSoon(on)
@@ -1069,7 +1099,8 @@ export const createOpenAIRealtimeTransport = (
         const { name, turn } = call
         called.delete(id)
         answerCall(id, output)
-        if (turn.blocking.delete(id) && !turn.over) {
+        // One that broke off is not gone on with: the result is told after it.
+        if (turn.blocking.delete(id) && !turn.over && !turn.finished) {
           if (turn.blocking.size === 0) turn.asked = false
           return goOn()
         }

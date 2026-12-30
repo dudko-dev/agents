@@ -629,6 +629,29 @@ test('some models’ transcripts have the marks around the text', async () => {
   assert.deepEqual(await said, { completed: true, spoken: 'Готово, Пётр!' })
 })
 
+test('a wrong reading that comes in one message is not heard', async () => {
+  const t = setup()
+  await t.start()
+  void t.session.say('Один два три')
+  await settled()
+  const reader = t.live.sockets.at(-1)!
+  reader.say({
+    serverContent: {
+      outputTranscription: { text: 'Один два' },
+      modelTurn: {
+        parts: [
+          { inlineData: { data: Buffer.from(new Int16Array(4800).buffer).toString('base64') } },
+        ],
+      },
+      generationComplete: true,
+    },
+  })
+  await settled()
+  assert.equal(t.live.audio.given.length, 0)
+  assert.equal(t.live.sockets.length, 3, 'asked again')
+  t.session.dispose()
+})
+
 test('a reader that stays silent is asked again, and given up', async () => {
   const t = setup({}, yes)
   await t.start()

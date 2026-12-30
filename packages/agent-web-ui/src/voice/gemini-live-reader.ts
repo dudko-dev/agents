@@ -21,10 +21,12 @@ export const readWithGeminiLive = (
         message: ({ serverContent: content }) => {
           if (!content) return
           on.alive()
-          if (content.outputTranscription?.text) on.words(content.outputTranscription.text)
+          const last = !!(content.generationComplete || content.turnComplete || content.interrupted)
+          const words = content.outputTranscription?.text
+          if (words || last) on.words(words ?? '', last)
           for (const { inlineData } of content.modelTurn?.parts ?? [])
             if (inlineData?.data) on.sound(decodePcm(inlineData.data))
-          if (content.generationComplete || content.turnComplete || content.interrupted) on.done()
+          if (last) on.done()
         },
         closed: (error) => on.failed(error),
       },
