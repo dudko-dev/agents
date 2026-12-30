@@ -1283,10 +1283,13 @@ message waits for the next boundary and is then shown to the model:
   stopped before that (its call not answered, its edit still waiting for the approval) hands the
   message back, and a resume that is given it asks the editor at that same boundary; a stop never
   waits for the snapshot's write. A call that fails decided nothing: the next wave's end asks again,
-  until the editor failed twice in a row. Then, and with `'message'` out of `reviseOn` or no edits
-  left, the message waits for the answer (`at: 'final'`), or is `undelivered`. A checkpoint of a run
-  at work holds a message nobody decided about (`userUpdates`, `queued: true`): a run that died is
-  resumed with it, so do not send it again; its page context is not kept. With
+  until the editor failed twice in a row: then a message alone does not make it asked any more (a call
+  made for another reason still carries it, and one that succeeds starts the count again). With
+  `'message'` out of `reviseOn`, or no edits left, the message waits for the answer (`at: 'final'`);
+  when no answer is written (`synthesize: false`) it is `undelivered`. A checkpoint of a graph at work
+  keeps the messages still waiting (the last of `userUpdates`, marked in `orchestrator.queued`): a run
+  resumed after a crash puts them back in its queue, before what you send to it (`message.queued` is
+  said again), so do not send them again. With
   `orchestrator.steerNodes: true` (**off** by default) it also reaches the **nodes at work**, each at
   its own next tool-calling round (their `message.delivered`, `at: 'round'`, comes inside
   `subagent.event`), so a correction does not wait for a wave to end. The message is then taken when

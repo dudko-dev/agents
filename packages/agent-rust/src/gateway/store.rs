@@ -420,13 +420,18 @@ pub(super) struct OwnQueue(pub Arc<dyn RunPersistence>);
 impl OwnQueue {
     fn without_queue(snapshot: &RunSnapshot) -> std::borrow::Cow<'_, RunSnapshot> {
         let mut snapshot = std::borrow::Cow::Borrowed(snapshot);
-        let updates = snapshot.user_updates.iter().flatten();
-        if updates.filter(|u| u.queued).count() > 0 {
-            let kept = &mut snapshot.to_mut().user_updates;
-            *kept = kept
-                .take()
-                .map(|u| u.into_iter().filter(|u| !u.queued).collect::<Vec<_>>())
-                .filter(|u| !u.is_empty());
+        let graph = snapshot.orchestrator.as_ref();
+        if graph.is_some_and(|o| o.get("queued").is_some()) {
+            let own = snapshot.to_mut();
+            let queued = own
+                .orchestrator
+                .as_mut()
+                .and_then(|o| o.as_object_mut()?.remove("queued"))
+                .and_then(|q| Some(q.as_array()?.len()))
+                .unwrap_or(0);
+            let kept = own.user_updates.take().unwrap_or_default();
+            let kept = kept[..kept.len().saturating_sub(queued)].to_vec();
+            own.user_updates = (!kept.is_empty()).then_some(kept);
         }
         snapshot
     }

@@ -82,8 +82,11 @@ export interface QueuedMessage {
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
 export interface RunControlPort {
-  /** The run starts reading: from now on `send` announces itself. */
-  attach(emit: (event: AgentEvent) => void): void
+  /**
+   * The run starts reading: from now on `send` announces itself. `restored`: the messages the
+   * checkpoint of a resumed run still had queued, put before the ones sent since.
+   */
+  attach(emit: (event: AgentEvent) => void, restored?: readonly Omit<QueuedMessage, 'id'>[]): void
   /**
    * The run is over: whatever is still queued is returned, for the host to send as a
    * follow-up. It stays readable through `pending()` until the control serves another run.
@@ -91,11 +94,6 @@ export interface RunControlPort {
   detach(): string[]
   /** Take every queued message, oldest first; with `only`, those of them that are still queued. */
   drain(only?: readonly Pick<QueuedMessage, 'text'>[]): QueuedMessage[]
-  /**
-   * Messages a resumed run's checkpoint had still queued, put back first in line. Not announced
-   * again; one the host sent this control anew is not doubled.
-   */
-  restore(texts: readonly string[]): void
   /**
    * The messages still queued, left in the queue: what a node at work is told (`ISpawnScope.steer`),
    * and what the graph editor is asked about (they leave the queue once its decision is on record).
@@ -152,13 +150,14 @@ export const createRunControl = (): RunControl => {
   }
 
   ports.set(control, {
-    attach(next) {
+    attach(next, restored = []) {
       // A control that already served a run starts clean: what that run never delivered went
       // back to the host, and must not be announced again for this one.
       if (ended) {
         queue = []
         children.clear()
       }
+      queue = [...restored.map((m) => ({ ...m, id: `msg-${(seq += 1)}` })), ...queue]
       emit = next
       ended = false
       // Said before the run started reading: announce them now, in order.
@@ -176,16 +175,6 @@ export const createRunControl = (): RunControl => {
       const out = only ? queue.filter((m) => only.includes(m)) : queue
       queue = only ? queue.filter((m) => !only.includes(m)) : []
       return out
-    },
-    restore(texts) {
-      const sent = queue.map((m) => m.text)
-      const back: QueuedMessage[] = []
-      for (const text of texts) {
-        const again = sent.indexOf(text)
-        if (again >= 0) sent.splice(again, 1)
-        else back.push({ id: `msg-${(seq += 1)}`, text })
-      }
-      queue = [...back, ...queue]
     },
     peek: () => [...queue],
     registerSubagent(info, stop) {

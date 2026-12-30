@@ -422,9 +422,15 @@ interface IRunFrame {
   actionRecord: () => string | undefined
 }
 
-// The messages that waited for the graph editor when the checkpoint was written.
-const queuedOf = (snapshot: IRunSnapshot | undefined): string[] =>
-  (snapshot?.userUpdates ?? []).filter((u) => u.queued).map((u) => u.text)
+// The messages the checkpoint of a graph still had queued: the last of its `userUpdates`.
+const queuedOf = (snapshot: IRunSnapshot | undefined): Omit<QueuedMessage, 'id'>[] => {
+  const saved = snapshot?.userUpdates ?? []
+  const queued = snapshot?.orchestrator?.queued?.slice(0, saved.length) ?? []
+  return queued.map((m, i) => ({
+    text: saved[saved.length - queued.length + i].text,
+    ...(m.context ? { context: m.context } : {}),
+  }))
+}
 
 export const runAgentLoop = async (
   ctx: IAgentInternalContext,
@@ -685,7 +691,9 @@ const runAgentLoopInner = async (
     mcpSkillConsent: createMcpSkillRunConsent(),
     traceSummary: resumed?.traceSummary,
     traceSummaryUpTo: resumed?.traceSummaryUpTo ?? 0,
-    userUpdates: (resumed?.userUpdates ?? []).filter((u) => !u.queued).map((u) => ({ ...u })),
+    userUpdates: (resumed?.userUpdates ?? [])
+      .slice(0, (resumed?.userUpdates?.length ?? 0) - queuedOf(resumed).length)
+      .map((u) => ({ ...u })),
     escalations: resumed?.escalations ?? 0,
     ...(resumed?.subagentsSpawned ? { subagentsSpawned: resumed.subagentsSpawned } : {}),
     ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
@@ -765,9 +773,8 @@ const runAgentLoopInner = async (
     })
   }
   // From here a `send` is announced as it comes (and anything sent earlier, now).
-  port?.attach(proxiedCtx.emit)
   // What still waited for the graph editor when the resumed run was cut off waits for it again.
-  port?.restore(queuedOf(resumed))
+  port?.attach(proxiedCtx.emit, queuedOf(resumed))
   // A message of the user goes into the run's record (a resume keeps it); returns what says so.
   const record = (
     m: QueuedMessage,
@@ -1030,6 +1037,8 @@ const runAgentLoopInner = async (
   let orchestrator: IOrchestratorSnapshot | undefined = resumed?.orchestrator
     ? (JSON.parse(JSON.stringify(resumed.orchestrator)) as IOrchestratorSnapshot)
     : undefined
+  // Back in the queue already: a checkpoint says what is queued as it is written.
+  delete orchestrator?.queued
   const orchestratorSettings = resolveOrchestrator(ctx.config.orchestrator)
   const announceGraph = (snap: IOrchestratorSnapshot): void => {
     proxiedCtx.emit({
@@ -1245,11 +1254,16 @@ const runAgentLoopInner = async (
   // stepIndex / currentPlan / trace, with no re-execution of completed steps.
   const persistCheckpoint = async (queued: readonly QueuedMessage[] = []): Promise<void> => {
     const snapshot = buildSnapshot('executing')
-    if (queued.length) {
+    if (queued.length && snapshot.orchestrator) {
       snapshot.userUpdates = [
         ...(snapshot.userUpdates ?? []),
-        ...queued.map((m) => ({ text: m.text, reconciled: false, queued: true as const })),
+        ...queued.map((m) => ({ text: m.text, reconciled: false })),
       ]
+      // Its context cleaned, as the run's.
+      snapshot.orchestrator.queued = queued.map((m) => {
+        const context = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+        return context ? { context: Object.fromEntries(context.entries) } : {}
+      })
     }
     await callPersistence('onStepComplete', snapshot)
   }
@@ -1391,18 +1405,23 @@ const runAgentLoopInner = async (
       // resumed with it.
       await persistCheckpoint(steerNodes ? [] : port?.peek())
     }
-    // The messages of the editor's last decision, said to be delivered once its write is done. A
-    // stop does not wait for a write: they are said then (the closing record has the decision).
-    let decidedNow: (() => void)[] = []
-    const sayDelivered = (): void => {
-      for (const say of decidedNow.splice(0)) {
+    // A stop does not wait for the snapshot's write (the store may hang, or be what stopped the
+    // run): the decision is made, and the closing snapshot has it, so the messages are said to be
+    // delivered at once.
+    const onDecision = async (weighed: readonly Pick<QueuedMessage, 'text'>[]): Promise<void> => {
+      const unsaid = (port?.drain(weighed) ?? []).map((m) => record(m, 'step', true))
+      const say = (): void => {
+        for (const one of unsaid.splice(0)) {
+          one()
+        }
+      }
+      if (signal?.aborted) {
         say()
       }
-    }
-    const onDecision = async (weighed: readonly Pick<QueuedMessage, 'text'>[]): Promise<void> => {
-      decidedNow = (port?.drain(weighed) ?? []).map((m) => record(m, 'step', true))
+      signal?.addEventListener('abort', say, { once: true })
       await persistGraph()
-      sayDelivered()
+      signal?.removeEventListener('abort', say)
+      say()
     }
     markBoundary()
     if (journal) {
@@ -1434,7 +1453,6 @@ const runAgentLoopInner = async (
         },
       })
     } catch (err) {
-      sayDelivered()
       proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })
       await callPersistence(
         'onRunComplete',

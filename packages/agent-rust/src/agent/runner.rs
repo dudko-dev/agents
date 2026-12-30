@@ -1,7 +1,7 @@
 //! `create_agent` and the loop of one run (`runner.ts`).
 
 use super::context::{ExecutorTiers, RunCtx, TierModel};
-use super::control::RunControl;
+use super::control::{RunControl, Waiting};
 use super::journal::{
     GRAPH_SEGMENT, JournalScope, JournaledModel, ParkedItem, ParkedRun, check_no_journal,
     load_journal,
@@ -991,15 +991,22 @@ struct Progress {
 type RecordMessage =
     Arc<dyn Fn(&QueuedMessage, &str, bool) -> Box<dyn FnOnce() + Send> + Send + Sync>;
 
-/// The messages that waited for the graph editor when the checkpoint was written.
-fn queued_of(snapshot: Option<&RunSnapshot>) -> Vec<String> {
-    snapshot
-        .and_then(|s| s.user_updates.as_ref())
+/// The messages the checkpoint of a graph still had queued (the last of its `user_updates`), with
+/// their page context; and the updates before them.
+fn queued_of(snapshot: Option<&RunSnapshot>) -> (Vec<UserUpdate>, Vec<Waiting>) {
+    let mut taken = snapshot
+        .and_then(|s| s.user_updates.clone())
+        .unwrap_or_default();
+    let marks = snapshot
+        .and_then(|s| s.orchestrator.as_ref()?.get("queued")?.as_array().cloned())
+        .unwrap_or_default();
+    let queued = taken.split_off(taken.len().saturating_sub(marks.len()));
+    let waiting = queued
         .into_iter()
-        .flatten()
-        .filter(|u| u.queued)
-        .map(|u| u.text.clone())
-        .collect()
+        .zip(marks)
+        .map(|(u, mark)| (u.text, mark["context"].as_object().cloned()))
+        .collect();
+    (taken, waiting)
 }
 
 impl Run<'_> {
@@ -1108,12 +1115,31 @@ impl Run<'_> {
         }
         let mut snapshot = self.snapshot(p, result, RunStatus::Executing);
         let waiting = self.port.as_ref().filter(|_| queued).map(|c| c.peek());
-        if let Some(waiting) = waiting.filter(|w| !w.is_empty()) {
+        if let (Some(waiting), Some(graph)) = (
+            waiting.filter(|w| !w.is_empty()),
+            &mut snapshot.orchestrator,
+        ) {
+            // Its context cleaned, as the run's.
+            let config = &self.core.page_context_config;
+            graph["queued"] = waiting
+                .iter()
+                .map(|m| {
+                    let context = m.context.as_ref()?;
+                    clean_page_context(&serde_json::Value::Object(context.clone()), Some(config))
+                })
+                .map(|context| match context {
+                    Some(c) => {
+                        let entries = c.entries.into_iter().map(|(k, v)| (k, v.into()));
+                        let entries: serde_json::Map<_, _> = entries.collect();
+                        serde_json::json!({"context": entries})
+                    }
+                    None => serde_json::json!({}),
+                })
+                .collect();
             let updates = snapshot.user_updates.get_or_insert_default();
             updates.extend(waiting.into_iter().map(|m| UserUpdate {
                 text: m.text,
                 reconciled: false,
-                queued: true,
             }));
         }
         tokio::select! {
@@ -1735,11 +1761,11 @@ impl Agent {
         }
         // The run's control: the host's, or - for a helper - the one of the run that started it.
         // Resumed with a message that still waits, and no control of the host's: it needs a queue.
-        let waited = queued_of(resumed.as_ref());
+        let (had, waiting) = queued_of(resumed.as_ref());
         let port = options
             .control
             .clone()
-            .or_else(|| (!waited.is_empty()).then(crate::agent::RunControl::new));
+            .or_else(|| (!waiting.is_empty()).then(crate::agent::RunControl::new));
         let steer = seed.as_ref().and_then(|s| s.steer.clone());
         let control = port
             .clone()
@@ -1842,15 +1868,7 @@ impl Agent {
         };
         // What the user says while the run goes: taken at a boundary, recorded in the run's
         // state (and its snapshots), announced, and kept in the conversation.
-        let updates: Arc<Mutex<Vec<UserUpdate>>> = Arc::new(Mutex::new(
-            resumed
-                .as_ref()
-                .and_then(|r| r.user_updates.clone())
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|u| !u.queued)
-                .collect(),
-        ));
+        let updates: Arc<Mutex<Vec<UserUpdate>>> = Arc::new(Mutex::new(had));
         let record: RecordMessage = {
             let (updates, emit) = (updates.clone(), emit.clone());
             let (memory, session) = (memory.clone(), session.clone());
@@ -1860,7 +1878,6 @@ impl Agent {
                 updates.lock().unwrap().push(UserUpdate {
                     text: m.text.clone(),
                     reconciled,
-                    queued: false,
                 });
                 // A context sent with the message replaces the run's: only the latest one is
                 // shown.
@@ -1998,7 +2015,6 @@ impl Agent {
                         updates.lock().unwrap().push(UserUpdate {
                             text: m.text.clone(),
                             reconciled: true,
-                            queued: false,
                         });
                         emit(AgentEvent::MessageDelivered {
                             id: m.id.clone(),
@@ -2110,10 +2126,9 @@ impl Agent {
             );
         }
         if let Some(port) = &port {
-            port.attach(emit.clone());
             // What still waited for the graph editor when the resumed run was cut off waits for
             // it again.
-            port.restore(&waited);
+            port.attach(emit.clone(), waiting);
         }
         let planning = options.planning.unwrap_or(config.planning);
         let mut progress = Progress::default();
@@ -2510,7 +2525,12 @@ impl Run<'_> {
                 ));
             }
             graph = Some((o["graph"].clone(), o["definition"].clone()));
-            p.graph = Some(Arc::new(Mutex::new(o.clone())));
+            let mut o = o.clone();
+            // Back in the queue already: a checkpoint says what is queued as it is written.
+            if let Some(o) = o.as_object_mut() {
+                o.remove("queued");
+            }
+            p.graph = Some(Arc::new(Mutex::new(o)));
         }
         let mut laid_out: Option<Plan> = None;
         if graph_first {

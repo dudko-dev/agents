@@ -398,11 +398,8 @@ fn on_record(store: &Store) -> Value {
 
 /// Whether a checkpoint has a message the run took (not one that still waits).
 fn taken(s: &Value) -> bool {
-    s["userUpdates"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|u| u["queued"].is_null())
+    let count = |v: &Value| v.as_array().map_or(0, Vec::len);
+    count(&s["userUpdates"]) > count(&s["orchestrator"]["queued"])
 }
 
 /// `n` nodes in a row: `build`, `n1`, ...
@@ -692,7 +689,8 @@ async fn a_stop_during_that_write_keeps_the_decision_and_says_that_the_message_i
     assert!(r.result.stopped);
     assert_eq!(r.undelivered(), [""; 0]);
     let at = |kind: &str| r.events.iter().position(|e| e["type"] == kind);
-    assert!(at("message.delivered").unwrap() < at("stopped").unwrap());
+    assert!(at("message.delivered").unwrap() < at("pipeline.finished").unwrap());
+    assert!(at("pipeline.finished").unwrap() < at("stopped").unwrap());
     let kept = on_record(&store);
     assert_eq!(kept["orchestrator"]["wave"], json!(1));
     assert_eq!(kept["userUpdates"][0]["text"], SAID);
@@ -833,29 +831,38 @@ async fn guard_a_run_cut_off_before_the_decision_has_the_message_on_its_checkpoi
             .unwrap();
         assert_eq!(
             at["userUpdates"],
-            json!([{"text": SAID, "reconciled": false, "queued": true}])
+            json!([{"text": SAID, "reconciled": false}])
         );
-        // Sent again by a host that did not know, it is not doubled. Resumed without a control, it
-        // is heard all the same.
-        for (say, alone) in [
-            (vec![], false),
-            (vec![SAID.to_string()], false),
-            (vec![], true),
-        ] {
+        assert_eq!(at["orchestrator"]["queued"], json!([{}]));
+        // Resumed without a control, it is heard all the same; it comes before what is sent since.
+        for (say, alone) in [(vec![], true), (vec!["and round".to_string()], false)] {
             store.inner.put(RUN, at.clone());
             let second = talk(Talk {
-                say,
+                say: say.clone(),
                 alone,
                 ..again(&store, &first)
             })
             .await;
             assert_eq!(second.calls, calls);
             assert_eq!(second.editors(SAID), 1);
-            assert_eq!(second.delivered, [format!("step:{SAID}")]);
+            let all: Vec<String> = [SAID.to_string()].into_iter().chain(say).collect();
+            let queued = of(&second.events, "message.queued");
+            let queued: Vec<&str> = queued.iter().map(|e| e["text"].as_str().unwrap()).collect();
+            assert_eq!(queued, all);
             assert_eq!(
-                on_record(&store)["userUpdates"],
-                json!([{"text": SAID, "reconciled": true}])
+                second.delivered,
+                all.iter().map(|t| format!("step:{t}")).collect::<Vec<_>>()
             );
+            let last = on_record(&store);
+            assert_eq!(
+                last["userUpdates"],
+                json!(
+                    all.iter()
+                        .map(|t| json!({"text": t, "reconciled": true}))
+                        .collect::<Vec<_>>()
+                )
+            );
+            assert_eq!(last["orchestrator"]["queued"], Value::Null);
         }
     }
     // A run that ended hands it back: its record has no queue.
@@ -870,6 +877,7 @@ async fn guard_a_run_cut_off_before_the_decision_has_the_message_on_its_checkpoi
     .await;
     assert_eq!(alone.undelivered(), [SAID]);
     assert_eq!(on_record(&last)["userUpdates"], Value::Null);
+    assert_eq!(on_record(&last)["orchestrator"]["queued"], Value::Null);
 }
 
 #[tokio::test]
@@ -899,6 +907,22 @@ async fn an_editor_that_failed_twice_in_a_row_is_not_asked_about_messages_again(
         r.delivered,
         [format!("step:{SAID}"), "final:and round".to_string()]
     );
+}
+
+#[tokio::test]
+async fn a_call_made_for_another_reason_takes_the_message_with_it_after_two_failures() {
+    let r = talk(Talk {
+        graph: chain(5),
+        editor: Arc::new(|n, _| (n == 3).then(keep)),
+        orchestrator: OrchestratorConfig {
+            revise_on: Some(vec![GraphEditTrigger::Message, GraphEditTrigger::Wave]),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .await;
+    assert_eq!(r.editors(SAID), 3);
+    assert_eq!(r.delivered, [format!("step:{SAID}")]);
 }
 
 #[tokio::test]
@@ -967,6 +991,16 @@ async fn a_decided_message_keeps_its_page_context_and_is_in_the_conversation() {
     assert_eq!(r.delivered, [format!("step:{SAID}")]);
     let pages = of(&r.events, "page.context");
     assert_eq!(pages[0]["keys"], json!(["page"]));
+    // One still queued keeps it too, on the checkpoint and after it.
+    let writes = store.writes.lock().unwrap().clone();
+    let at = writes
+        .iter()
+        .find(|s| s["orchestrator"]["queued"].is_array());
+    let at = at.unwrap().clone();
+    assert_eq!(
+        at["orchestrator"]["queued"],
+        json!([{"context": {"page": "the shop"}}])
+    );
     assert!(
         on_record(&store)["pageContext"]
             .to_string()
@@ -977,6 +1011,11 @@ async fn a_decided_message_keeps_its_page_context_and_is_in_the_conversation() {
         kept.iter()
             .any(|m| m.role == "user" && m.content.contains(SAID))
     );
+    store.inner.put(RUN, at);
+    let second = talk(again(&store, &r)).await;
+    assert_eq!(second.delivered, [format!("step:{SAID}")]);
+    let pages = of(&second.events, "page.context");
+    assert_eq!(pages[0]["keys"], json!(["page"]));
 }
 
 #[tokio::test]

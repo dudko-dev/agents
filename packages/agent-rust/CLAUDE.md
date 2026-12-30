@@ -518,8 +518,8 @@ reaches only after it - a mutation check removes both, and the engine's alone); 
 run asks the editor on the messages at each wave's end and tells it what the person wrote; they stay
 queued until its decision is on record (`tests/orchestrator_messages.rs`, `guard_*`: only what it was
 shown leaves the queue; state, snapshot, event, in that order; a stop drops the write and says the
-event; no abort check missing after its call or the approval), a checkpoint holds the rest as
-`queued` (`RunControl::restore` on a resume; the gateway keeps its own queue: `store::OwnQueue`), and
+event; no abort check missing after its call or the approval), a checkpoint keeps the rest (`orchestrator.queued`, put back by
+`RunControl::attach`; the gateway keeps its own queue: `store::OwnQueue`), and
 a node that parks (`Error::RunParked`) is no visit: the reviser parks the run at the boundary before
 the editor is asked. `orchestrator.steer_nodes` (`tests/steer_nodes.rs`, `guard_*`): off by default; the nodes at
 work READ the run's queue (`NodeSteer`), they never drain it - the boundary takes the messages before the

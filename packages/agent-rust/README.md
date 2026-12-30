@@ -1006,27 +1006,30 @@ decision and the wave that is over, the snapshot, then `message.delivered`. A ru
 that (the call not answered, its edit still waiting for the approval) or parked by a node of the
 wave hands the message back in `RunResult.undelivered`, and a resume that is given it asks the
 editor at that same boundary; a stop never waits for the snapshot's write. A call that fails decided
-nothing: the next wave's end asks again, until the editor failed twice in a row. Then, and with
-`Message` out of `revise_on` or no edits left, the message waits for the answer (`at: final`), or is
-`undelivered`. A checkpoint of a run at work holds a message nobody decided about
-(`UserUpdate.queued`): a run that died is resumed with it, so do not send it again; its page context
-is not kept. With `OrchestratorConfig.steer_nodes: Some(true)` (**off** by default) it also reaches
-the nodes at work, each at its own next tool-calling round (their `message.delivered`, `at:
-"round"`, comes inside `subagent.event`). The message is then taken as the wave ends, before the
-editor is asked, not once it decided. A node past its last tool round, or a subagent worker, does
-not see it. Because several nodes read one message, they are told to apply only what changes their
-own task and to start no new work for it; the graph editor is told which nodes read it, which tools
-that change something each of them called since (names only), and that new work is its to add, once.
-**"At most once" across nodes is an instruction to the models, not a guarantee**: a small model may
-still mail the person a message named from several nodes. Before turning it on, put a tool that must
-not run twice behind an approval, or make it idempotent. With `Message` out of `revise_on`, or no
-edits left, nobody adds the new work, and the answer is written knowing the message. A message a
-node read is not in `RunResult.undelivered`: when the run is stopped before the boundary it is in no
-list, even if nobody acted on it. With a [call journal](#the-call-journal) what a node was told is
-on record with the reply to the request that carried it: a resume tells the node the same at the
-same round, so a write it made after reading is answered from the record, not made again, while the
-run's settings stay the same. A message sent to the resumed run waits until the node's record is
-over. A resume does not keep everything:
+nothing: the next wave's end asks again, until the editor failed twice in a row: then a message
+alone does not make it asked any more (a call made for another reason still carries it, and one that
+succeeds starts the count again). With `Message` out of `revise_on`, or no edits left, the message
+waits for the answer (`at: final`); when no answer is written (`Synthesize::Off`) it is
+`undelivered`. A checkpoint of a graph at work keeps the messages still waiting (the last of
+`user_updates`, marked in `orchestrator.queued`): a run resumed after a crash puts them back in its
+queue, before what you send to it (`message.queued` is said again), so do not send them again. With
+`OrchestratorConfig.steer_nodes: Some(true)` (**off** by default) it also reaches the nodes at work,
+each at its own next tool-calling round (their `message.delivered`, `at: "round"`, comes inside
+`subagent.event`). The message is then taken as the wave ends, before the editor is asked, not once
+it decided. A node past its last tool round, or a subagent worker, does not see it. Because several
+nodes read one message, they are told to apply only what changes their own task and to start no new
+work for it; the graph editor is told which nodes read it, which tools that change something each of
+them called since (names only), and that new work is its to add, once. **"At most once" across nodes
+is an instruction to the models, not a guarantee**: a small model may still mail the person a
+message named from several nodes. Before turning it on, put a tool that must not run twice behind an
+approval, or make it idempotent. With `Message` out of `revise_on`, or no edits left, nobody adds
+the new work, and the answer is written knowing the message. A message a node read is not in
+`RunResult.undelivered`: when the run is stopped before the boundary it is in no list, even if
+nobody acted on it. With a [call journal](#the-call-journal) what a node was told is on record with
+the reply to the request that carried it: a resume tells the node the same at the same round, so a
+write it made after reading is answered from the record, not made again, while the run's settings
+stay the same. A message sent to the resumed run waits until the node's record is over. A resume
+does not keep everything:
 
 - The graph editor is not asked about a message a node read before the stop: new work it asked for
   is not added, and the note of who read it and what they changed is gone. Send the message again

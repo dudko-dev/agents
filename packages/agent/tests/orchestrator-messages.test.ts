@@ -64,6 +64,10 @@ const editorsTold = (requests: IChatRequest[], text = SAID): number =>
 const mail = () =>
   tool({ description: 'Mail', inputSchema: z.object({}), execute: async () => 'sent' })
 
+/** Whether a checkpoint has a message the run took (not one that still waits). */
+const taken = (s: IRunSnapshot): boolean =>
+  (s.userUpdates?.length ?? 0) > (s.orchestrator?.queued?.length ?? 0)
+
 type Editor = (call: number, control: RunControl, stop: () => void) => unknown
 
 /**
@@ -313,7 +317,7 @@ test('messages: delivered only once the decision is on record and the snapshot i
       during: 'build',
       editor: () => answer,
       onWrite: async (s, events) => {
-        if (!s.userUpdates?.some((u) => !u.queued)) return
+        if (!taken(s)) return
         await new Promise((resolve) => setTimeout(resolve, 5))
         writes.push({
           visits: s.orchestrator?.visits.length,
@@ -340,7 +344,7 @@ test('messages: a stop during that write - the decision stands, the message is d
   const r = await talk({
     during: 'build',
     onWrite: async (s, _events, stop) => {
-      if (!s.userUpdates?.some((u) => !u.queued)) return
+      if (!taken(s)) return
       stop()
       await new Promise((resolve) => setTimeout(resolve, 20))
     },
@@ -349,14 +353,15 @@ test('messages: a stop during that write - the decision stands, the message is d
   assert.deepEqual(r.undelivered, [])
   const types = r.events.map((e) => e.type)
   assert.ok(types.includes('message.delivered'))
-  assert.ok(types.indexOf('message.delivered') < types.indexOf('error'))
+  assert.ok(types.indexOf('message.delivered') < types.indexOf('pipeline.finished'))
+  assert.ok(types.indexOf('pipeline.finished') < types.indexOf('error'))
   assert.equal(r.snapshots.at(-1)?.orchestrator?.wave, 1)
 })
 
 test('messages: a decided wave is not asked again on resume', async () => {
   const first = await talk({ during: 'build' })
   assert.equal(editorsTold(first.requests), 1)
-  const at = first.snapshots.find((s) => s.userUpdates?.some((u) => !u.queued)) as IRunSnapshot
+  const at = first.snapshots.find(taken) as IRunSnapshot
   assert.equal(at.orchestrator?.visits.length, 1)
   const again = await talk({ from: at })
   assert.deepEqual(again.calls, ['node:ship', 'synthesizer'])
@@ -383,7 +388,7 @@ test('messages: a snapshot write that never ends does not hold a stop', async ()
         during: 'build',
         editor: () => fixer(),
         onWrite: (s, _events, stop) => {
-          if (!s.userUpdates?.some((u) => !u.queued)) return
+          if (!taken(s)) return
           stop()
           return new Promise(() => {})
         },
@@ -412,20 +417,34 @@ test('messages: a run cut off before the decision - the checkpoint has the messa
     [2, ['editor', 'synthesizer']],
   ] as const) {
     const at = first.snapshots.find((s) => s.orchestrator?.visits.length === visits) as IRunSnapshot
-    assert.deepEqual(at.userUpdates, [{ text: SAID, reconciled: false, queued: true }])
-    // Sent again by a host that did not know, it is not doubled.
-    // Resumed without a control, it is heard all the same.
-    for (const o of [{}, { say: [SAID] }, { alone: true }]) {
+    assert.deepEqual(at.userUpdates, [{ text: SAID, reconciled: false }])
+    assert.deepEqual(at.orchestrator?.queued, [{}])
+    // Resumed without a control, it is heard all the same; it comes before what is sent since.
+    for (const o of [{ alone: true }, { say: ['and round'] }]) {
       const again = await talk({ from: at, ...o })
       assert.deepEqual(again.calls, calls)
       assert.equal(editorsTold(again.requests), 1)
-      assert.deepEqual(again.delivered, [`step:${SAID}`])
-      assert.deepEqual(again.snapshots.at(-1)?.userUpdates, [{ text: SAID, reconciled: true }])
+      const all = [SAID, ...(o.say ?? [])]
+      assert.deepEqual(
+        ofType(again.events, 'message.queued').map((e) => e.text),
+        all,
+      )
+      assert.deepEqual(
+        again.delivered,
+        all.map((text) => `step:${text}`),
+      )
+      const last = again.snapshots.at(-1)
+      assert.deepEqual(
+        last?.userUpdates,
+        all.map((text) => ({ text, reconciled: true })),
+      )
+      assert.equal(last?.orchestrator?.queued, undefined)
     }
   }
   // A run that ended hands it back: its record has no queue.
   const alone = await talk({ during: 'ship', editor: down }, { synthesize: false })
   assert.equal(alone.snapshots.at(-1)?.userUpdates, undefined)
+  assert.equal(alone.snapshots.at(-1)?.orchestrator?.queued, undefined)
 })
 
 /** `n` nodes in a row. */
@@ -454,6 +473,15 @@ test('messages: an editor that failed twice in a row is not asked about them aga
   assert.equal(editorsTold(r.requests), 2)
   assert.equal(editorsTold(r.requests, 'and round'), 2)
   assert.deepEqual(r.delivered, [`step:${SAID}`, 'final:and round'])
+})
+
+test('messages: a call made for another reason takes the message with it after two failures', async () => {
+  const r = await talk(
+    { during: 'build', graph: chain(5), editor: (n) => (n === 3 ? undefined : down()) },
+    { orchestrator: { reviseOn: ['message', 'wave'] } },
+  )
+  assert.equal(editorsTold(r.requests), 3)
+  assert.deepEqual(r.delivered, [`step:${SAID}`])
 })
 
 test('messages: "no edits left" is said once a run', async () => {
@@ -504,6 +532,12 @@ test('messages: a decided one keeps its page context, and is in the conversation
   assert.deepEqual(of[0]?.keys, ['page'])
   const at = r.snapshots.find((s) => s.userUpdates?.some((u) => u.reconciled))
   assert.ok(JSON.stringify(at?.pageContext).includes('the shop'))
+  // One still queued keeps it too, on the checkpoint and after it.
+  const queued = r.snapshots.find((s) => s.orchestrator?.queued) as IRunSnapshot
+  assert.deepEqual(queued.orchestrator?.queued, [{ context: { page: 'the shop' } }])
+  const again = await talk({ from: queued })
+  assert.deepEqual(again.delivered, [`step:${SAID}`])
+  assert.deepEqual(ofType(again.events, 'page.context').at(-1)?.keys, ['page'])
   const said = kept.filter((m) => m.role === 'user').map((m) => JSON.stringify(m.content))
   assert.ok(said.some((c) => c.includes(SAID)))
 })

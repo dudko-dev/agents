@@ -1293,7 +1293,8 @@ struct EditorState {
 /// decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
 /// `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
 /// nothing about the message, so the next boundary asks again - until it failed twice in a row:
-/// then the messages wait for the answer, and the editor is asked for its other reasons only.
+/// from then on a message alone does not ask it (it goes with a call made for another reason, which
+/// may succeed and start the count again).
 pub(crate) struct GraphReviser {
     ctx: Arc<RunCtx>,
     request: String,
@@ -1323,7 +1324,7 @@ pub(crate) enum GraphMessages {
     Taken(Arc<dyn Fn() -> Vec<QueuedMessage> + Send + Sync>),
 }
 
-/// After this many failed calls of the editor in a row it is not asked about messages any more.
+/// After this many failed calls of the editor in a row a message alone does not ask it any more.
 const MAX_EDITOR_FAILURES: u32 = 2;
 
 impl GraphReviser {
@@ -1555,8 +1556,8 @@ impl PipelineReviser for GraphReviser {
         let on = &settings.revise_on;
         let mut events: Vec<String> = vec![];
         let mut trigger: Option<GraphEditTrigger> = None;
-        // Nobody to ask about them (`message` not in `revise_on`, no edits left, an editor that
-        // keeps failing): they stay queued, for the answer.
+        // Nobody to ask about them (`message` not in `revise_on`, no edits left): they stay queued,
+        // for the answer.
         let (wrote, waiting) = match &self.messages {
             GraphMessages::None => (vec![], false),
             GraphMessages::Waiting(control) => (control.peek(), true),
@@ -1565,15 +1566,6 @@ impl PipelineReviser for GraphReviser {
                 (take(), false)
             }
         };
-        let asks = on.contains(&GraphEditTrigger::Message)
-            && (!waiting || self.state.lock().unwrap().failures < MAX_EDITOR_FAILURES);
-        // The ones that leave the queue with the editor's decision; one sent while it thinks does
-        // not.
-        let weighed: Vec<String> = wrote
-            .iter()
-            .filter(|_| waiting && asks)
-            .map(|m| m.id.clone())
-            .collect();
         if on.contains(&GraphEditTrigger::Failure) && !view.failed.is_empty() {
             trigger = Some(GraphEditTrigger::Failure);
             for f in &view.failed {
@@ -1617,15 +1609,22 @@ impl PipelineReviser for GraphReviser {
                 ));
             }
         }
-        if asks && !wrote.is_empty() {
+        let said = on.contains(&GraphEditTrigger::Message) && !wrote.is_empty();
+        if said && (!waiting || self.state.lock().unwrap().failures < MAX_EDITOR_FAILURES) {
             trigger.get_or_insert(GraphEditTrigger::Message);
-            for m in &wrote {
-                events.push(person_wrote(m));
-            }
         }
         if trigger.is_none() && on.contains(&GraphEditTrigger::Wave) {
             trigger = Some(GraphEditTrigger::Wave);
             events.push(format!("wave {} finished", i64::from(view.wave) - 1));
+        }
+        // The ones that leave the queue with the editor's decision; one sent while it thinks does
+        // not.
+        let mut weighed: Vec<String> = vec![];
+        if said && trigger.is_some() {
+            events.extend(wrote.iter().map(person_wrote));
+            if waiting {
+                weighed = wrote.iter().map(|m| m.id.clone()).collect();
+            }
         }
         let Some(trigger) = trigger else {
             self.passed(view.wave);

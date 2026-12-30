@@ -26,8 +26,9 @@
   call or its approval, a call that failed, or a node of the wave that parked the run lost it. Now
   the message stays queued until the editor decided; the decision and the snapshot come first, then
   `message.delivered`. A stop before that leaves it `undelivered`, a failed call asks again at the
-  next wave (twice in a row at most), and a checkpoint holds a message nobody decided about, so that
-  a run that died is resumed with it. With `Message` out of `revise_on`, or no edits left, its `at`
+  next wave (after two failures in a row a message alone does not make the editor asked), and a
+  checkpoint of the running graph keeps the messages still waiting (`orchestrator.queued`), so that a
+  run resumed after a crash queues them again. With `Message` out of `revise_on`, or no edits left, its `at`
   is `final`, not `step`. `steer_nodes: Some(true)` takes messages as before.
 - A graph's node that parks the run (a deferred result, a question or an approval answered from
   outside) is no longer recorded as a finished visit with an empty answer: after the resume its model
@@ -38,7 +39,6 @@
 - With a call journal, a resumed graph finds the graph editor's recorded answer after the first one
   instead of asking again.
 - "no edits left" is logged once per run, not at every wave.
-- For code that builds this public type field by field: `UserUpdate` gains `queued`.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
 

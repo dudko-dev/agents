@@ -829,7 +829,7 @@ export const singleTerminal = (run: IOrchestratedRun, definition: PipelineDefini
   return ran.length === 1
 }
 
-// After this many failed calls of the editor in a row it is not asked about messages any more.
+// After this many failed calls of the editor in a row a message alone does not ask it any more.
 const MAX_EDITOR_FAILURES = 2
 
 export interface IGraphReviserOptions {
@@ -865,7 +865,8 @@ export interface IGraphReviserOptions {
  * decision (keep, edit, finish, a refused edit) is on record. Stopped before that, the message is
  * `undelivered` and a resume asks the editor at this boundary; an editor that fails decided
  * nothing about the message, so the next boundary asks again - until it failed twice in a row:
- * then the messages wait for the answer, and the editor is asked for its other reasons only.
+ * from then on a message alone does not ask it (it goes with a call made for another reason, which
+ * may succeed and start the count again).
  */
 export const createGraphReviser = (
   ctx: IAgentInternalContext,
@@ -932,12 +933,11 @@ export const createGraphReviser = (
     const on = new Set(o.settings.reviseOn)
     const events: string[] = []
     let trigger: GraphEditTrigger | undefined
-    // Nobody to ask about them (`message` not in `reviseOn`, no edits left, an editor that keeps
-    // failing): they stay queued, for the answer.
+    // Nobody to ask about them (`message` not in `reviseOn`, no edits left): they stay queued, for
+    // the answer.
     const messages = o.takeMessages?.() ?? o.waitingMessages()
     // The ones that leave the queue with the editor's decision; one sent while it thinks does not.
-    const asks = on.has('message') && (!!o.takeMessages || failures < MAX_EDITOR_FAILURES)
-    const weighed = !o.takeMessages && asks ? [...messages] : []
+    let weighed: GraphMessage[] = []
     const decided = async (revision: boolean): Promise<void> => {
       passed()
       if (revision || weighed.length) await o.onDecision(weighed)
@@ -962,13 +962,15 @@ export const createGraphReviser = (
         )
       }
     }
-    if (asks && messages.length) {
-      trigger ??= 'message'
-      for (const m of messages) events.push(personWrote(m))
-    }
+    const said = on.has('message') && messages.length > 0
+    if (said && (o.takeMessages || failures < MAX_EDITOR_FAILURES)) trigger ??= 'message'
     if (!trigger && on.has('wave')) {
       trigger = 'wave'
       events.push(`wave ${view.wave - 1} finished`)
+    }
+    if (said && trigger) {
+      for (const m of messages) events.push(personWrote(m))
+      if (!o.takeMessages) weighed = [...messages]
     }
     if (!trigger) {
       passed()

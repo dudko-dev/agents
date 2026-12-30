@@ -202,7 +202,7 @@
     delivered (`createGraphReviser`'s `onDecision`, the runner's; `tests/orchestrator-messages.test.ts`)
     - the queue is only looked at (`peek`), what the editor weighed leaves it with its decision, then
     the snapshot, then the event; a stop never waits for a write; a checkpoint of the graph holds
-    the rest as `queued` and a resume puts them back (`restore`). `orchestrator.steerNodes` (off by
+    the rest (`orchestrator.queued`) and a resume puts them back (`attach`'s `restored`). `orchestrator.steerNodes` (off by
     default; the browser sibling's, `tests/steer-nodes.test.ts`): the nodes at work also READ the
     queue (`peek`, `steerOf` in `orchestrator.ts`, `ISpawnScope.steer`) and never drain it - the
     wave's boundary and its graph editor stay as they are. A node is told in the shared words

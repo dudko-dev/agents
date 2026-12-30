@@ -52,6 +52,9 @@ pub struct SubagentInfo {
     pub role: Option<String>,
 }
 
+/// A message the checkpoint of a resumed run still had queued: its text and page context.
+pub(crate) type Waiting = (String, Option<crate::page_context::PageContext>);
+
 #[derive(Default)]
 struct State {
     seq: u64,
@@ -224,14 +227,28 @@ impl RunControl {
 
     // ── the runner's side ──
 
-    /// The run starts reading: from now on `send` announces itself.
-    pub(crate) fn attach(&self, emit: Emit) {
+    /// The run starts reading: from now on `send` announces itself. `restored`: the messages the
+    /// checkpoint of a resumed run still had queued, put before the ones sent since.
+    pub(crate) fn attach(&self, emit: Emit, restored: Vec<Waiting>) {
         let queued = {
             let mut s = self.0.lock().unwrap();
             if s.ended {
                 s.queue.clear();
                 s.children.clear();
             }
+            let mut queue = vec![];
+            for (text, context) in restored {
+                s.seq += 1;
+                queue.push(QueuedMessage {
+                    id: format!("msg-{}", s.seq),
+                    text,
+                    context,
+                    told: vec![],
+                    acted: vec![],
+                });
+            }
+            queue.append(&mut s.queue);
+            s.queue = queue;
             s.emit = Some(emit.clone());
             s.ended = false;
             s.queue.clone()
@@ -274,30 +291,6 @@ impl RunControl {
     /// leave the queue once its decision is on record).
     pub(crate) fn peek(&self) -> Vec<QueuedMessage> {
         self.0.lock().unwrap().queue.clone()
-    }
-
-    /// Messages a resumed run's checkpoint had still queued, put back first in line. Not
-    /// announced again; one the host sent this control anew is not doubled.
-    pub(crate) fn restore(&self, texts: &[String]) {
-        let mut s = self.0.lock().unwrap();
-        let mut sent: Vec<String> = s.queue.iter().map(|m| m.text.clone()).collect();
-        let mut queue = vec![];
-        for text in texts {
-            if let Some(again) = sent.iter().position(|t| t == text) {
-                sent.remove(again);
-                continue;
-            }
-            s.seq += 1;
-            queue.push(QueuedMessage {
-                id: format!("msg-{}", s.seq),
-                text: text.clone(),
-                context: None,
-                told: vec![],
-                acted: vec![],
-            });
-        }
-        queue.append(&mut s.queue);
-        s.queue = queue;
     }
 
     /// The messages still queued, left in the queue: what a node at work is told.
