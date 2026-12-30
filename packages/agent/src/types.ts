@@ -14,6 +14,7 @@ import type {
   IOrchestratorConfig,
 } from './orchestrator-shared.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
+import type { EgressSite } from './site-consent.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
 import type { IMediaConfig, IRunFile } from './media.ts'
@@ -311,6 +312,12 @@ export interface IToolApprovalRequest {
   // The tool's own summary of the call (withApprovalSummary): plain text for the consent card, in
   // place of the raw input. Cleaned of control characters, capped.
   summary?: string
+  // Set when the question is about a site that is not on the `egress.allow` list (`egress.ask`):
+  // the host and the full address `web_fetch` would request (`inputSanitizer` applies to it as to
+  // `input.url`). Show these, not `input`. No mode, rule or "always allow" of a tool answers it;
+  // approve with `remember: true` for "Always" - that host, exactly, for the agent's life. A "no"
+  // is kept for the run.
+  site?: EgressSite
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -1113,6 +1120,8 @@ type AgentEventBody =
       rule?: string
       // See IToolApprovalRequest.summary: the tool's own words about the call, for the card.
       summary?: string
+      // See IToolApprovalRequest.site: the request is about a site off the allow list.
+      site?: EgressSite
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

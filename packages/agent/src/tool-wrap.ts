@@ -17,7 +17,9 @@ import {
   runJournaledToolCall,
   type IJournalToolHooks,
 } from './journal.ts'
+import { siteConsentOf, type SiteConsent, type SiteVerdict } from './site-consent.ts'
 import { beginWrite, recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
+import type { ISiteCallOptions } from './web-fetch.ts'
 
 export interface IToolWrapDeps {
   approval: IApprovalController
@@ -111,19 +113,45 @@ export const wrapTool = (
   const codeExecution = isCodeExecutionTool(tool)
   const summarize = approvalSummaryOf(tool)
   const builtIn = opts.builtIn === true
+  // A tool that asks for sites (web_fetch under `egress.ask`): read off the tool itself, the
+  // wrapped copy does not carry the mark.
+  const sites = builtIn ? undefined : siteConsentOf(tool)
   const inner = tool.execute as
     ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
-  const before = async (input: unknown, options: ToolExecutionOptions<unknown>) => {
+  // The budget, then the consent: resolves to the options the call runs with.
+  const before = async (
+    input: unknown,
+    options: ToolExecutionOptions<unknown>,
+  ): Promise<ToolExecutionOptions<unknown>> => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
-      await deps.approval.gate(name, input, {
-        readOnly,
-        builtIn,
-        ...(codeExecution ? { codeExecution } : {}),
-        signal: options?.abortSignal,
-        ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
-        ...(summarize ? { summarize } : {}),
-      })
+      const askSite = (consent: SiteConsent, asked: unknown) =>
+        deps.approval.askSite(name, consent, asked, {
+          readOnly,
+          ...(options?.abortSignal ? { signal: options.abortSignal } : {}),
+          ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
+        })
+      const site = sites ? await askSite(sites, input) : undefined
+      if (!site?.covered) {
+        await deps.approval.gate(name, input, {
+          readOnly,
+          builtIn,
+          ...(codeExecution ? { codeExecution } : {}),
+          signal: options?.abortSignal,
+          ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
+          ...(summarize ? { summarize } : {}),
+        })
+      }
+      if (!sites) {
+        return options
+      }
+      const forSite: ISiteCallOptions = {
+        ...(site?.verdict ? { egressSite: site.verdict } : {}),
+        // A redirect to another site off the list: the same question, about that one.
+        egressAsk: async (hop): Promise<SiteVerdict | undefined> =>
+          (await askSite(hop, input)).verdict,
+      }
+      return { ...options, ...forSite }
     } catch (err) {
       release()
       throw err
@@ -193,12 +221,12 @@ export const wrapTool = (
                 if (earlier) {
                   return replayOutput(earlier.output)
                 }
-                await before(input, options)
+                const asRun = await before(input, options)
                 const settle = beginWrite(step, name, input)
                 let last: unknown
                 let over = false
                 try {
-                  for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+                  for await (const value of inner(input, asRun) as AsyncIterable<unknown>) {
                     last = value
                     values.push(value)
                   }
@@ -225,12 +253,12 @@ export const wrapTool = (
             yield replayOutput(earlier.output)
             return
           }
-          await before(input, options)
+          const asRun = await before(input, options)
           const settle = beginWrite(step, name, input)
           let last: unknown
           let over = false
           try {
-            for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+            for await (const value of inner(input, asRun) as AsyncIterable<unknown>) {
               if (isDeferredResult(value)) {
                 throw new DeferRefusedError(name)
               }
@@ -249,11 +277,11 @@ export const wrapTool = (
             if (earlier) {
               return replayOutput(earlier.output)
             }
-            await before(input, options)
+            const asRun = await before(input, options)
             const settle = beginWrite(step, name, input)
             let output: unknown
             try {
-              output = await inner(input, options)
+              output = await inner(input, asRun)
             } catch (err) {
               settle(undefined, options?.abortSignal?.aborted)
               throw err

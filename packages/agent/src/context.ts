@@ -3,6 +3,7 @@ import type { RunControlPort } from './control.ts'
 import type { IRunState } from './internal.ts'
 import type { IJournalScope } from './journal.ts'
 import type { ISharedLimits } from './shared-limits.ts'
+import type { SiteRun } from './site-consent.ts'
 import type { EventHandler, IPlanStep } from './types.ts'
 
 export interface IRunContext {
@@ -38,6 +39,9 @@ export interface IRunContext {
   // run the host started has the root scope; a run started inside one of its tool calls (a helper,
   // an in-process subagent) a scope of its own in the same journal.
   journal?: IJournalScope
+  // The answers about sites (`egress.ask`) of the run the host started: a run started inside it
+  // (a helper, a graph node, an in-process subagent) has the same ones.
+  sites?: SiteRun
 }
 
 // Per-run context. Propagates through awaits, so any code reachable from

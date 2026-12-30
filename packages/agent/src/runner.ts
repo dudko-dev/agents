@@ -30,6 +30,7 @@ import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { createRunControl, portOf, type QueuedMessage, type RunControlPort } from './control.ts'
 import { isReadOnlyTool } from './approval.ts'
 import { runContext } from './context.ts'
+import { createSiteRun } from './site-consent.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
@@ -520,6 +521,8 @@ export const runAgentLoop = async (
     const sandboxOwner = owning?.sandboxOwner ?? { ended: false }
     const rootRunId = outer?.rootRunId ?? outer?.runId ?? runId
     const sharedLimits = ctx.config.sharedLimits ?? outer?.sharedLimits
+    // A site a person said no to stays refused in the runs started inside this one.
+    const sites = outer?.sites ?? createSiteRun()
     // A lost lease stops the run at once, its tools included; so does a park or a failed journal
     // append.
     const runOptions: IAgentRunOptions =
@@ -536,6 +539,7 @@ export const runAgentLoop = async (
         sandboxDir,
         sandboxOwner,
         rootRunId,
+        sites,
         ...(sharedLimits ? { sharedLimits } : {}),
         ...(port ? { control: port } : {}),
         ...(journal ? { journal } : {}),

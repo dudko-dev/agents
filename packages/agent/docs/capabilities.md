@@ -1677,6 +1677,45 @@ Approval: an open-internet `web_fetch` is a way to leak data through the URL, so
 
 What it is not: a sandbox for what a fetched *page says* — that stays data the model reads, which is why the result is flagged untrusted. And it does not govern the provider's own calls, or the MCP servers and tools you configure — those are your configuration, not the model's. A subagent has its own `egress` (none unless you set it). The browser sibling cannot pin DNS; see `@dudko.dev/agent-web`.
 
+### Asking about a site that is not on the list
+
+With `ask: true` a host that is not on the `allow` list is put to the person instead of refused. Off by default.
+
+```ts
+const agent = await createAgent({
+  // ...
+  egress: {
+    allow: ['docs.example.com'],
+    ask: true,
+    onAllowHost: (host) => saveToSettings(host), // "Always": yours to keep
+  },
+  toolApproval: {
+    onRequest: (req) => (req.site ? showSiteCard(req.site) : showCard(req)),
+  },
+})
+```
+
+`req.site` (also on `tool.approval-requested`) is `{ host, url }`, taken from the parsed URL: the host as it is connected to (a name in other scripts as punycode) and the full address that will be requested. Show these, not `input`, which is the model's words. `inputSanitizer` applies to `site.url` as to `input.url`.
+
+| Answer | Meaning |
+| --- | --- |
+| `true` | **Once**: this call, this address. |
+| `{ approved: true, remember: true }` | **Always**: exactly this host (no subdomain, no parent) for the agent's life; `onAllowHost` is told. The library stores nothing. |
+| `false` | **No**: the model is told not to retry, and the host is not asked about again in this run. |
+
+- **Only what a yes could fetch is asked about**: a public `https` host on a port the policy permits. A private, loopback, link-local or metadata address, an internal name (also with `allowPrivateNetwork`), credentials in the URL, a denied host, `http` and a host that is not a plain name are refused without a question, as without `ask`. A request a person allowed reaches public `https` only. Nothing is looked up before the yes: a name that turns out to resolve to a non-public address is refused at the connection.
+- **A redirect to another host off the list is asked about the same way**, hop by hop, before anything is sent to it. `maxRedirects` counts over the whole call.
+- **Asked in every approval mode**, `'autopilot'` included, and whatever a rule that allows `web_fetch` or its "always allow" say. A rule or a mode that refuses `web_fetch` refuses the call with no question. Where `web_fetch` itself needs consent, the one card covers both. "Always" is about the host, never "always allow `web_fetch`".
+- **With nobody to ask** (no `onRequest`; a worker subagent, which has none) the call is refused and says so. A `web_fetch` of yours that a worker is lent as a host tool is judged the same way: refused unless the host is already allowed.
+- **One question per host at a time.** Calls of the same address made at once share its answer; "Always" and "No" answer every waiting call of the host; after "Once" a waiting call of another address asks about its own. With `persistence.journal` every call asks its own question, so that a parked one gets its own answer back.
+- **A run stops asking after 3 "No"s.** Helpers and in-process subagents share the run's "No"s; a helper's question carries `subagent`.
+- **It can park** like any approval: `{ park: true }`, then `answers` on the resume. An answer is bound to the site it was asked about.
+- `toolApproval.timeoutMs` and a stop work as for any approval, and the time a person takes counts neither against `egress.timeoutMs` nor against the step's limit.
+- Without an `allow` list `ask` means nothing, and a `fetch` of your own passed to `createWebFetchTool` is asked nothing. `web_search` keeps the results a yes would open (not a grounded search's redirect links).
+- On a [task board](#background-tasks-a-board-of-runs) a site the person said no to counts as a call the person refused, not as a failed lookup.
+
+Without `ask` nothing changes: the same refusals, the same words.
+
 ## Search: finding the page to fetch
 
 `web_fetch` reads a page the model already knows the address of. `search` is its companion: one tool, `web_search({ query, maxResults?, freshness? })`, that returns a short list of `{ title, url, snippet, date? }`. **Off by default**, and the library ships **no key and no third-party search API**: you pass a search engine of your own (a function - [recipes below](#search-engine-recipes) for Tavily, Brave and SearXNG), or name the one built-in provider, **Google Search through Gemini grounding**, which needs a Gemini API key and nothing else.
