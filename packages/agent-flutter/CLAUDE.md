@@ -177,7 +177,9 @@ avoided goes in the README.
   approvals,gemini-live}.test.ts` are ported case by case (`test/voice_*_test.dart`). Different on
   purpose: enums where the web has strings, `wordsOf` writes the Greek final sigma as the other
   one, the Unicode normalization is `unorm_dart`'s. NOT ported: `chained-transport.ts`,
-  `speech-queue.ts`, the browser's sound of `gemini-live-audio.ts`. Not tried with a real
+  `speech-queue.ts`, the conversation that drives a chat (`chat.ts`, `chat-words.ts`,
+  `addressed.ts`, `autopilot.ts`, `choose.ts`, `detector.ts`, `level.ts`), the browser's sound of
+  `gemini-live-audio.ts`. Not tried with a real
   microphone, on a device or against Google's servers.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no

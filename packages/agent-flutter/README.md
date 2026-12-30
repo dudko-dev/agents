@@ -621,7 +621,8 @@ states, events, times and decisions. It draws nothing, and the chat does not use
 ```dart
 import 'package:dudko_agent_flutter/voice_session.dart';
 
-final voice = VoiceSession(
+late final VoiceSession voice;
+voice = VoiceSession(
   transport: GeminiLiveTransport(
     credentials: () async => GeminiLiveCredential.apiKey(await readKey()),
     lang: 'en-US',
