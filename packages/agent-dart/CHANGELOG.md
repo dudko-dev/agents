@@ -10,6 +10,24 @@
   `ToolApprovalRequest.change` and `tool.approval-requested`'s `change` (`ToolChangeView`) say what
   would change. `decideToolPermission(everyTime:)`, `AgentTool.mainRunOnly`,
   `AgentTool.consentEveryTime`.
+- **Several runs at once.** A tool is told the session of its run (`ToolRunContext.sessionId`). A
+  consent mode can be chosen for one run (`setToolApprovalMode(mode, forRun: (runId: id))`,
+  `RunOptions(toolApprovalMode:)`, `toolApprovalModeOf`, `approveAppToolCall(runId:, mode:)`): a
+  stricter one applies to every run at once, a looser one only to the run it is given to; the mode
+  later runs begin with is loosened only by a choice made without `forRun`. A call
+  waiting its turn on an MCP server behind another run's call does not spend its step's time, and
+  says so (`mcp.call-waiting`, `mcp.call-resumed`).
+- **A server's question during a subagent's tool call is a subagent's question**, as in the browser
+  core. During a call of an in-process subagent's child, or of a host tool given to a worker
+  subagent, it was asked as the run's own: it is now refused unasked while `elicitation.subagents`
+  is off (the default), and the call fails. When it is on, the request and the events say which
+  subagent asks, and a worker's host tool emits the `mcp.elicitation-*` events, which it did not.
+  Such questions, a helper's and a nested subagent's too, count toward the one
+  `elicitation.maxPerRun` of the run the host started.
+- **A run started from a subagent's event holds none of its parent's session.** A run or a
+  `compact()` the host started from an event of a subagent's run was taken for the subagent's and
+  did not wait for the session its parent holds, so the two could write one transcript at once. It
+  now waits, or throws `SessionBusyError`, like any other.
 
 ## 0.3.3
 

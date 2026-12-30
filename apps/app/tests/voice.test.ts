@@ -114,7 +114,7 @@ const assertOwnKeyOnly = (sent: Sent[], provider: 'google' | 'openai', host: str
 
 describe('who can: transcription and speech where the AI SDK has the model and a browser is answered', () => {
   test('Google and OpenAI transcribe and speak, OpenRouter and the gateway transcribe; the others do not (no audio API, or none a page may call)', () => {
-    const able = PROVIDER_ORDER.filter(canTranscribe)
+    const able = PROVIDER_ORDER.filter((p) => canTranscribe(p))
     assert.deepEqual(able, ['google', 'openai', 'openrouter', 'cloudflare-gateway'])
     assert.deepEqual(
       PROVIDER_ORDER.filter((p) => canSpeak(p)),
@@ -130,20 +130,27 @@ describe('who can: transcription and speech where the AI SDK has the model and a
 
   test("OpenAI's listing: the transcribe models and whisper-1, the tts models - never a chat or realtime one", () => {
     const stt = voiceModels('transcription', 'openai', openaiModels).map((m) => m.id)
-    assert.ok(stt.includes('gpt-4o-transcribe') && stt.includes('whisper-1'), stt.join(','))
-    assert.ok(stt.every((id) => /transcribe|whisper/.test(id) && !/realtime|diarize/.test(id)))
+    assert.ok(stt.includes('gpt-transcribe') && stt.includes('whisper-1'), stt.join(','))
+    assert.ok(stt.includes('gpt-4o-transcribe'), stt.join(','))
+    assert.ok(
+      stt.every((id) => /transcribe|whisper/.test(id) && !/realtime|diarize|live/.test(id)),
+      stt.join(','),
+    )
     const tts = voiceModels('speech', 'openai', openaiModels).map((m) => m.id)
     assert.ok(tts.includes('gpt-4o-mini-tts') && tts.includes('tts-1'), tts.join(','))
     assert.ok(tts.every((id) => /tts/.test(id) && !/realtime|audio-preview/.test(id)))
     assert.equal(
       pickVoiceModel('transcription', 'openai', openaiModels)?.model.id,
-      'gpt-4o-transcribe',
+      'gpt-transcribe',
     )
     assert.equal(pickVoiceModel('speech', 'openai', openaiModels)?.model.id, 'gpt-4o-mini-tts')
-    // A mini transcriber comes first when the key lists one (half the price).
-    const withMini = [...openaiModels, { id: 'gpt-4o-mini-transcribe', label: 'x', tools: true }]
+    // Without it, a mini transcriber comes first (the cheapest of the others).
+    const older = [
+      ...openaiModels.filter((m) => m.id !== 'gpt-transcribe'),
+      { id: 'gpt-4o-mini-transcribe', label: 'x', tools: true },
+    ]
     assert.equal(
-      pickVoiceModel('transcription', 'openai', withMini)?.model.id,
+      pickVoiceModel('transcription', 'openai', older)?.model.id,
       'gpt-4o-mini-transcribe',
     )
   })

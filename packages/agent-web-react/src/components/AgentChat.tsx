@@ -26,6 +26,7 @@ import {
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'
+import { useRevealMessage } from '../hooks/use-reveal.js'
 import { useChatHistory, type UseChatHistoryReturn } from '../hooks/use-chat-history.js'
 import { useChatBinding } from '../hooks/use-chat-binding.js'
 import {
@@ -295,6 +296,21 @@ export interface AgentChatProps {
   openFolders?: Readonly<Record<string, boolean>>
   /** A folder of the Files panel was opened or closed - keep these. */
   onOpenFoldersChange?: (openFolders: Record<string, boolean>) => void
+  /**
+   * The search field of the chats panel (default true): titles and what was said, over the saved
+   * chats on this device; a result opens the chat at the message. Off: no field, no keys taken,
+   * no chat read.
+   */
+  showChatSearch?: boolean
+  /**
+   * The search field of the Files panel (default true): paths and the text of text files, on this
+   * device. Off: no field, no keys taken, no file read.
+   */
+  showFileSearch?: boolean
+  /** A search of your own in place of the built-in search of the chats. */
+  chatSearch?: ChatHistoryListProps['chatSearch']
+  /** A search of your own in place of the built-in search of the files. */
+  fileSearch?: FilesPanelProps['fileSearch']
   /** Files panel open at first (default false). */
   defaultFilesOpen?: boolean
   /** Below this width (px) side panels overlay the chat instead of sitting beside it (default 760). */
@@ -673,6 +689,10 @@ const AgentChatInner = ({
   filesWidth,
   onHistoryWidthChange,
   onFilesWidthChange,
+  showChatSearch = true,
+  showFileSearch = true,
+  chatSearch,
+  fileSearch,
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
@@ -1012,12 +1032,14 @@ const AgentChatInner = ({
     if (firstId !== undefined && !arriving) openedRef.current.count++
     openedRef.current.first = firstId
   }
-  useFollowScroll(
+  const followScroll = useFollowScroll(
     bodyRef,
     agent.messages.filter((m) => m.role === 'user').length,
     arriving,
     openedRef.current.count,
   )
+  // A message the chats' search found: brought into view once its chat is the one shown.
+  const reveal = useRevealMessage(bodyRef, chats?.currentId, agent.messages, followScroll.release)
   const panelAllowed = appPanel !== false && appPanel !== null
   const panelTarget = typeof appPanel === 'object' && appPanel ? appPanel : undefined
   const asSheet = !panelTarget && (appPanel === 'sheet' || Boolean(narrow))
@@ -1287,6 +1309,12 @@ const AgentChatInner = ({
             }}
             disabled={agent.isRunning}
             headerEnd={closeHistory}
+            showChatSearch={showChatSearch}
+            chatSearch={chatSearch}
+            onOpenResult={(chatId, found) => {
+              if (narrow) setHistoryOpen(false)
+              if (found) reveal({ chatId, ...found })
+            }}
           />
           {/* `display: contents`: the slot lays out as before, and a narrow panel's rules
               (the header bar, 44 px rows) leave what it holds alone. */}
@@ -1574,6 +1602,8 @@ const AgentChatInner = ({
               }}
               initialPath={fileAsked?.path}
               openRequest={fileAsked?.n}
+              showFileSearch={showFileSearch}
+              fileSearch={fileSearch}
             />
           </ImageViewerProvider>
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}

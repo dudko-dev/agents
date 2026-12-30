@@ -117,6 +117,7 @@ class VoiceSection extends StatelessWidget {
   const VoiceSection({
     super.key,
     required this.connected,
+    required this.listed,
     required this.nameOf,
     required this.sttProvider,
     required this.onSttProvider,
@@ -152,6 +153,9 @@ class VoiceSection extends StatelessWidget {
     this.deviceTts,
   });
   final List<String> connected;
+
+  /// A provider's models for voice (`ModelListings.forVoice`); null while not read.
+  final List<ModelInfo>? Function(String provider) listed;
   final String Function(String provider) nameOf;
 
   /// The provider that turns speech into text (the person's, or the app's pick); none.
@@ -214,8 +218,11 @@ class VoiceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    final sttAble = connected.where(canTranscribe).toList();
-    final ttsAble = canProvide ? connected.where(canSpeak).toList() : const <String>[];
+    // Only what a provider's list has a model for is offered.
+    final sttAble = connected.where((id) => canTranscribe(id, listed(id))).toList();
+    final ttsAble = canProvide
+        ? connected.where((id) => canSpeak(id, listed(id))).toList()
+        : const <String>[];
     final small = look.text(size: 14, color: look.muted).copyWith(height: 1.55);
     Widget label(String text) =>
         Text(text, style: look.text(weight: const FontWeight(550)).copyWith(height: 1.55));

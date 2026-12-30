@@ -60,7 +60,7 @@ permissions:
 
 env:
   # The same pin as ci.yml's "Flutter" job: bump both together.
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
   # SmolLM2-360M-Instruct (Apache-2.0), GGUF q8_0, 386 MB: the address names a revision, and the
   # package checks the SHA-256 before the engine sees the file. Bump them together, on purpose.
   MODEL_URL: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f/smollm2-360m-instruct-q8_0.gguf

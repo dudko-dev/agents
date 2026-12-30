@@ -357,7 +357,8 @@ The Dart core (`dart`) behaves as the browser core in every row below.
 
 Events only one core has: Node `log`, `run.parked`, `journal.diverged`, `lease.lost`,
 `revisions.exceeded`; the browser `run.start`, `stopped`, `file.written` / `file.deleted`,
-`mcp.app`, `model.load`, `session.acquired` / `session.busy`.
+`mcp.app`, `mcp.call-waiting` / `mcp.call-resumed`, `model.load`, `session.acquired` /
+`session.busy`.
 
 ## This package
 

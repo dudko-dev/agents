@@ -64,6 +64,7 @@ function Assistant() {
   - [A limit on the message box: long pastes as files](#a-limit-on-the-message-box-long-pastes-as-files)
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
+- [Search over chats and files](#search-over-chats-and-files)
 - [Tool consent](#tool-consent)
 - [An agent on a server (the swarm's gateway)](#an-agent-on-a-server-the-swarms-gateway)
 - [Page context: what the person is looking at](#page-context-what-the-person-is-looking-at)
@@ -423,7 +424,7 @@ const createRecognizer = useMemo(
   () =>
     createRecordingRecognizer({
       transcribe: async (audio, { signal }) => {
-        const { text } = await transcribe({ model: openai.transcription('gpt-4o-mini-transcribe'),
+        const { text } = await transcribe({ model: openai.transcription('gpt-transcribe'),
           audio: new Uint8Array(await audio.blob.arrayBuffer()), abortSignal: signal })
         return text
       },
@@ -2025,11 +2026,67 @@ yourself, `uploadInputProps` (the hidden file input's `accept` and the like), `s
 `openFolders` / `onOpenFoldersChange`, `initialPath` / `openRequest` (bring a file into view), `htmlPreview`, `notice` (a
 problem of your own, under the header), `onOpen(file)` (a row was clicked, in addition to the
 preview), `removeErrorText(path, error)` (what to say when a delete failed; default: the error's
-message), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
-end of its header row). A picture's preview opens the
+message), `renderFile(file, fallback)` to draw a row yourself, `headerEnd` (a node at the
+end of its header row), `showFileSearch` (default true) and `fileSearch`
+([search](#search-over-chats-and-files)). A picture's preview opens the
 [image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
 follows `imageViewer` / `renderImageViewer`). The ZIP writer is `@dudko.dev/agent-web-ui/zip`
 (`zipFiles(workspace)`).
+
+## Search over chats and files
+
+The chats panel and the Files panel each have a search field at their top. They are **two settings
+of their own**, both on by default, on `<AgentChat>` and on the panel used alone:
+
+| Prop | Default | Off means |
+| --- | --- | --- |
+| `showChatSearch` (`<AgentChat>`, `<ChatHistoryList>`) | `true` | no field in the chats panel, no room kept for it, no keys taken, no chat read |
+| `showFileSearch` (`<AgentChat>`, `<FilesPanel>`) | `true` | the same for the Files panel: no file read |
+
+```tsx
+<AgentChat history files={vfs} showChatSearch={false} />          // files only
+<AgentChat history files={vfs} showFileSearch={false} />          // chats only
+<AgentChat history files={vfs} showChatSearch={false} showFileSearch={false} />
+```
+
+What is searched, all of it on this device - nothing is sent anywhere, and it is a search for the
+words, not for the meaning:
+
+- **Chats**: the title; what the person wrote and what the assistant answered, as read (not the
+  Markdown marks or the addresses behind links), and the chat's notices. Not the model's hidden
+  reasoning, not the arguments or results of tools, not keys. Results come in two groups, "In the
+  title" and "In messages" (the text around the first match, the date, how many places). Opening one
+  opens the chat and brings the message into view, marked for a moment.
+- **Files**: names and paths ("By name", with download and delete as in the list), then the text of
+  text files up to 1 MiB ("In the text"). A binary or a larger file is found by its name only.
+
+While a file search is typed, its results take the folder list's place, each row naming its folder.
+Pressing a result opens its preview right under it, as in the list - one at a time, and a second
+press closes it. Clearing the search gives the list back as it was left: the same folders open, the
+same preview, the same place in the scroll. A file written meanwhile (by the agent, or an upload)
+moves nothing that is listed: it goes under the results, and the next change of the query lists all
+of them in order. "Show in Files" from the transcript clears the search and shows the file. `renderFile` draws the
+list's rows; the results draw their own.
+
+Case, accents and full-width forms do not matter ("cafe" finds "Café", "елка" finds "ёлка"; "й" and
+"и" stay different letters); several words must all be there (at most 16 are taken). Escape or the
+× clears the field; the arrows move through the results, Enter opens the first one.
+
+The chats are read one at a time, and results appear as they are found; typing again stops the
+search before. A store that keeps a cache of the chats it read gives `peek(id)` beside `get(id)`
+(`ChatRecordStore`): the search reads with `peek`, so it does not push the open chats out of it.
+What could not be read is said under the results.
+
+**A search of your own** (a server's index, another store) goes in place of the built-in one:
+`chatSearch` and `fileSearch` take `(query, signal) => hits` (`ChatSearchProvider`,
+`FileSearchProvider`) - an array, or an async iterable to show results as they come. The built-in
+ones are exported too (`searchChats(store, query, signal)`, `searchFiles(vfs, query, signal)`), and
+`useChatHistory()` returns `search` over its store. With `showChatSearch={false}` /
+`showFileSearch={false}` a search of your own is not called either.
+
+Motion follows the chat's [motion setting](#customising): the list and the results cross-fade, rows
+that stay slide to their new place, a preview opens and closes by its height, and with reduced
+motion or `motion="none"` nothing travels.
 
 ## Tool consent
 

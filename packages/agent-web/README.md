@@ -513,7 +513,8 @@ const result = await mcp.apps!.callAppTool('travel', 'flights.book', args)
   `'app'`, or that the server does not list - before anything is sent.
 - **Consent for an app's calls** - `agent.approveAppToolCall(call, onEvent?, signal?, options?)`
   - is the agent's own gate (`toolApproval`: its mode, rules, handler and timeout), the same as
-  for the model's calls: `'autopilot'` asks nothing - writes and destructive tools included -,
+  for the model's calls (the mode: that of the chat named by `options.runId` / `options.mode`,
+  else the agent's own): `'autopilot'` asks nothing - writes and destructive tools included -,
   an explicit rule still wins (`'ask'` asks, `'deny'` refuses), `'ask-writes'` asks before a write.
   "Always allow" given to an app is remembered for apps only and for THAT app: `appGrantKey` - the
   server's identity on its connection (`call.serverId`, from `McpAppTool.serverId`: opaque, new
@@ -911,7 +912,10 @@ const agent = await createAgent({
     timeoutMs: 300_000,
   },
 })
-agent.setToolApprovalMode('autopilot') // flip the switch at any time
+// flip the switch at any time; with several runs going, a looser mode reaches only the run named -
+// pass each chat's mode on its runs: agent.run(input, { toolApprovalMode })
+// (an MCP App's call names its chat too: approveAppToolCall(..., { runId, mode }))
+agent.setToolApprovalMode('autopilot', { runId })
 await agent.compact() // summarise the stored transcript now (waits for a run of the session; { wait: false } throws instead)
 ```
 

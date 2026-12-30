@@ -1712,29 +1712,48 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
-  SpeechModel? _gatewaySpeech(String modelId) => _gatewayMedia(
-    (root, headers) => GatewaySpeechModel(
-      modelId: modelId,
-      root: root,
-      readHeaders: headers,
-      client: _imageClient,
-    ),
+  SpeechModel? _gatewaySpeech(String modelId, http.Client client) => _gatewayMedia(
+    (root, headers) =>
+        GatewaySpeechModel(modelId: modelId, root: root, readHeaders: headers, client: client),
   );
 
-  TranscriptionModel? _transcriptionOf(String provider, String modelId) {
-    if (isGatewayProvider(provider)) {
-      return _gatewayMedia(
-        (root, headers) => GatewayTranscriptionModel(
-          modelId: modelId,
-          root: root,
-          readHeaders: headers,
-          client: _imageClient,
-        ),
-      );
-    }
-    final spec = _specOn(provider, modelId);
-    return spec == null ? null : transcriptionModelOf(spec, _keys, client: _imageClient);
-  }
+  /// The speech-to-text model: a model the provider refuses hands the recording to the next of
+  /// its list (`servedTranscriptionModel`).
+  TranscriptionModel? _transcriptionOf(String provider, String modelId) => servedTranscriptionModel(
+    provider,
+    modelId,
+    (id, client) {
+      if (isGatewayProvider(provider)) {
+        return _gatewayMedia(
+          (root, headers) => GatewayTranscriptionModel(
+            modelId: id,
+            root: root,
+            readHeaders: headers,
+            client: client,
+          ),
+        );
+      }
+      final spec = _specOn(provider, id);
+      return spec == null ? null : transcriptionModelOf(spec, _keys, client: client);
+    },
+    client: _imageClient,
+    models: _voiceModels,
+  );
+
+  /// What a voice call asks of the lists. What it was refused is left out once nothing is being
+  /// read (`_aloud`), and the list is read again.
+  late final VoiceModels _voiceModels = (
+    others: (kind, provider) => [
+      for (final m in rankedVoiceModels(kind, provider, _listings.forVoice(provider) ?? const []))
+        m.id,
+    ],
+    refused: (provider, ids) => _aloud.later(() {
+      if (!mounted) return;
+      _listings.refuseVoice(provider, ids);
+      _readQuietly(provider);
+    }),
+  );
+  final _aloud = ReadingQueue();
 
   /// Pictures: the lines about generate_image and drawing an SVG always (the app's files
   /// section), and with an image model the core's `generate_image` (`config.media`) - that
@@ -1818,13 +1837,14 @@ class DemoAppState extends State<DemoApp> {
       chosen: _settings.sttProvider.isEmpty ? null : _settings.sttProvider,
       operator: _ownProvider,
       connected: _cloudConnected,
+      listed: _listings.forVoice,
     );
     if (provider == null) return null;
     final model = _settings.sttModel.isEmpty ? null : _settings.sttModel;
     final pick = pickVoiceModel(
       'transcription',
       provider,
-      _listings.of(provider)?.models ?? const [],
+      _listings.forVoice(provider) ?? const [],
       model,
     );
     if (pick == null) return null;
@@ -1840,13 +1860,14 @@ class DemoAppState extends State<DemoApp> {
       chosen: _settings.ttsProvider.isEmpty ? null : _settings.ttsProvider,
       operator: _ownProvider,
       connected: _speechConnected,
+      listed: _listings.forVoice,
     );
     if (provider == null) return null;
     final model = _settings.ttsModel.isEmpty ? null : _settings.ttsModel;
     final pick = pickVoiceModel(
       'speech',
       provider,
-      _listings.of(provider)?.models ?? const [],
+      _listings.forVoice(provider) ?? const [],
       model,
     );
     if (pick == null) return null;
@@ -1874,7 +1895,7 @@ class DemoAppState extends State<DemoApp> {
 
   /// What reads the answers aloud: the device's voices (the default), the provider's voice chosen
   /// or a voice model on this device - one speaker while nothing about it changes, so a reading
-  /// under way goes on.
+  /// under way goes on. With no provider voice to be had, the device's.
   ReadAloudOptions? _readAloud() {
     if (!_settings.readAloud) return null;
     final tts = _ttsChoice;
@@ -1889,24 +1910,40 @@ class DemoAppState extends State<DemoApp> {
       voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
     );
     final to = tts == null ? null : _recipientOf(tts.provider);
+    _voiceless = _settings.readAloudEngine != 'provider' || player == null
+        ? null
+        : voicelessProvider(
+            _settings.ttsProvider.isEmpty ? _ownProvider : _settings.ttsProvider,
+            _cloudConnected,
+            _listings.forVoice,
+          );
     if (tts != null && spec != null && to != null) {
-      key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}/${spec.baseURL}';
+      key =
+          'provider:${tts.provider}/${tts.modelId}/${tts.voice}/${spec.baseURL}'
+          '/${_settings.deviceVoice}';
       final synthesize = synthesizeWith(
         tts,
         spec,
         _keys,
         client: _imageClient,
-        ready: isGatewayProvider(tts.provider) ? _gatewaySpeech(tts.modelId) : null,
+        build: isGatewayProvider(tts.provider) ? _gatewaySpeech : null,
+        models: _voiceModels,
       );
-      make = () => createAudioSpeaker(
-        // The answer's text goes to the provider only once the person allowed it (the consent
-        // gate's question, kept as every other one); a "no" sends nothing.
-        synthesize: (text, {lang, required signal}) async {
-          if (!await _consentTo(to)) throw SpeechFailure(readNotAllowed(to.name));
-          return synthesize(text, lang: lang, signal: signal);
-        },
-        player: player!,
-      );
+      make = () {
+        final cloud = createAudioSpeaker(
+          // The answer's text goes to the provider only once the person allowed it (the consent
+          // gate's question, kept as every other one); a "no" sends nothing.
+          synthesize: (text, {lang, required signal}) async {
+            if (!await _consentTo(to)) throw SpeechFailure(readNotAllowed(to.name));
+            return synthesize(text, lang: lang, signal: signal);
+          },
+          player: player!,
+        );
+        // No speech model of it takes the text: the device's voice reads.
+        return engine == null
+            ? cloud
+            : withVoiceFallback(cloud, deviceSpeaker(), () => _sayReplaced(tts.provider));
+      };
     } else if (reader != null && player != null) {
       // A voice model on this device: nothing is sent; a language it does not have is read by
       // the device's voices, said once.
@@ -1927,8 +1964,9 @@ class DemoAppState extends State<DemoApp> {
           },
         );
       };
-    } else if (_settings.readAloudEngine != 'provider' && engine != null) {
-      // The device's voices - also while the model chosen is not on this device.
+    } else if (engine != null) {
+      // The device's voices - also while the model chosen is not on this device, or no provider
+      // has a voice.
       key = 'device:${_settings.deviceVoice}';
       make = deviceSpeaker;
     } else {
@@ -1936,9 +1974,23 @@ class DemoAppState extends State<DemoApp> {
     }
     if (_speakKey != key) {
       _speakKey = key;
-      _speak = make();
+      final speak = make();
+      _speak = _aloud.track((text, {lang, required onState}) {
+        if (_voiceless case final provider?) _sayReplaced(provider);
+        return speak(text, lang: lang, onState: onState);
+      });
     }
     return ReadAloudOptions(speak: _speak!, lang: _settings.lang);
+  }
+
+  /// The provider chosen to read by while its list has no speech model (`_readAloud`).
+  String? _voiceless;
+
+  /// An answer read by another voice because [provider] has none now: said above the composer
+  /// until dismissed (the app's `read-replaced`).
+  String? _readReplaced;
+  void _sayReplaced(String provider) {
+    if (mounted) setState(() => _readReplaced = _nameOf(provider));
   }
 
   /// Reading aloud's model on this device, while Read by is set to it and it is here (chosen and
@@ -4261,12 +4313,14 @@ class DemoAppState extends State<DemoApp> {
       chosen: s.sttProvider.isEmpty ? null : s.sttProvider,
       operator: _ownProvider,
       connected: _cloudConnected,
+      listed: _listings.forVoice,
     );
     final tts = resolveVoiceProvider(
       kind: 'speech',
       chosen: s.ttsProvider.isEmpty ? null : s.ttsProvider,
       operator: _ownProvider,
       connected: _speechConnected,
+      listed: _listings.forVoice,
     );
     final engine = _deps.speechEngine;
     // Who recognises dictation here: the browser's own service on the web, the device's where the
@@ -4278,12 +4332,13 @@ class DemoAppState extends State<DemoApp> {
       future: engine == null ? null : _deviceVoices ??= engine.voices(),
       builder: (context, voices) => VoiceSection(
         connected: _speechConnected,
+        listed: _listings.forVoice,
         nameOf: _nameOf,
         sttProvider: stt,
         // A provider chosen keeps the model chosen: another provider's listing does not have it,
         // so there the app's pick holds (the app's `setSttProvider`).
         onSttProvider: (id) => _update({'sttProvider': id, 'sttEngine': 'provider'}),
-        sttListing: stt == null ? null : _listings.of(stt)?.models,
+        sttListing: stt == null ? null : _listings.forVoice(stt),
         sttModel: s.sttModel,
         onSttModel: (id) => _update({'sttModel': id}),
         dictation: s.dictation,
@@ -4301,7 +4356,7 @@ class DemoAppState extends State<DemoApp> {
         onReadEngine: (e) => _update({'readAloudEngine': e}),
         ttsProvider: _deps.audioPlayer == null ? null : tts,
         onTtsProvider: (id) => _update({'ttsProvider': id}),
-        ttsListing: tts == null ? null : _listings.of(tts)?.models,
+        ttsListing: tts == null ? null : _listings.forVoice(tts),
         ttsModel: s.ttsModel,
         onTtsModel: (id) => _update({'ttsModel': id}),
         ttsVoice: s.ttsVoice,
@@ -5032,7 +5087,8 @@ class DemoAppState extends State<DemoApp> {
         // A picture being made on this device: how far it is, with Stop (the app's
         // `DeviceImageLine`). A piece the model on this device could not read (another
         // language): said above the composer until dismissed.
-        composerBuilder: _readOther == null && _devicePictures == null && waits == null
+        composerBuilder:
+            _readOther == null && _readReplaced == null && _devicePictures == null && waits == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5045,6 +5101,11 @@ class DemoAppState extends State<DemoApp> {
                     ReadOtherNotice(
                       model: _readOther!,
                       onDismiss: () => setState(() => _readOther = null),
+                    ),
+                  if (_readReplaced case final provider?)
+                    ReadReplacedNotice(
+                      provider: provider,
+                      onDismiss: () => setState(() => _readReplaced = null),
                     ),
                   Flexible(child: fallback),
                 ],
@@ -5166,6 +5227,7 @@ class _SelfControls implements SelfControls {
     chosen: settings.ttsProvider.isEmpty ? null : settings.ttsProvider,
     operator: app._ownProvider,
     connected: app._speechConnected,
+    listed: app._listings.forVoice,
   );
   @override
   bool get playsAudio => app._deps.audioPlayer != null;

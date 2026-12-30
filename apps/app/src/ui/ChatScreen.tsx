@@ -32,13 +32,16 @@ import {
   createBrowserSpeaker,
   createRecordingRecognizer,
   languageOfText,
+  speechSynthesisSupported,
 } from '@dudko.dev/agent-web-react'
 import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import {
+  VoiceModelRefused,
   byCloneLanguage,
   byModelLanguage,
+  readingQueue,
   synthesizeOnDeviceWith,
   synthesizeWithModel,
   synthesizeWith,
@@ -84,6 +87,7 @@ import { ModelPicker, PICKER_FROM, pickerModelsOf, usePickerLists } from './Mode
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
+import { modelsStore, voiceModelsOf } from '../models/store.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import {
   isMarkerOnly,
@@ -906,7 +910,8 @@ export const ChatScreen = ({
     [agent, tracked, track, watchRun, keeping],
   )
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
-  // provider's speech-to-text model with its key (decrypted at the call). The browser's own
+  // provider's speech-to-text model with its key (decrypted at the call; a model it refuses
+  // hands the recording to the next of its list, and is marked). The browser's own
   // service only when the person chose it (Settings: Voice).
   // On this device: the same recorder, the recording to the on-device Whisper (nothing sent).
   const dictating = voice.dictation?.engine === 'provider' ? voice.dictation.choice : undefined
@@ -915,7 +920,15 @@ export const ChatScreen = ({
     () =>
       dictating
         ? createRecordingRecognizer({
-            transcribe: transcribeWith(dictating, { credential: getCredential, t }),
+            transcribe: transcribeWith(dictating, {
+              credential: getCredential,
+              t,
+              // Marked once the words are in the box: a change of the model in use makes a
+              // new recorder, which drops the dictation under way.
+              models: voiceModelsOf((provider, ids) =>
+                setTimeout(() => void modelsStore.refused(provider, ids).catch(() => {})),
+              ),
+            }),
           })
         : dictatingHere
           ? createRecordingRecognizer({
@@ -925,77 +938,94 @@ export const ChatScreen = ({
     [dictating, dictatingHere, locale, t],
   )
   // Read aloud: the device's voices (the default), or the provider's (its key, at each Listen).
+  // A provider with no speech model left reads by the device's voice, and it is said.
   const reading = voice.readAloud
+  const voiceless = voice.voiceless
+  // What a reading finds (a refused model) takes effect after it: never under it.
+  const [aloud] = useState(readingQueue)
+  const built = useMemo(() => {
+    if (!reading) return undefined
+    if (reading.engine === 'provider') {
+      const { choice } = reading
+      const cloud = createAudioSpeaker({
+        synthesize: synthesizeWith(choice, {
+          credential: getCredential,
+          t,
+          models: voiceModelsOf((provider, ids) =>
+            aloud.later(() => void modelsStore.refused(provider, ids).catch(() => {})),
+          ),
+        }),
+      })
+      // The person's own server that does not answer, or a provider that takes the text with no
+      // model of its list: the device's voice reads.
+      return isServerProvider(choice.provider) || speechSynthesisSupported()
+        ? withReadFallback(cloud, createBrowserSpeaker({ voice: reading.deviceVoice }), (why) =>
+            why instanceof VoiceModelRefused
+              ? setReadReplaced(choice.provider)
+              : setReadFellBack(true),
+          )
+        : cloud
+    }
+    return reading.engine === 'clone'
+      ? // The person's voice on this device reads English; any other language the device's.
+        byCloneLanguage(
+          createAudioSpeaker({
+            synthesize: synthesizeOnDeviceWith(reading.voice, {
+              t,
+              clip: deviceClip,
+              language: (text) => languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
+              speak: (text, voice, signal, language) =>
+                speakOnDevice(
+                  reading.model,
+                  text,
+                  voice,
+                  signal,
+                  speakBoundMs(text.length),
+                  language,
+                ),
+            }),
+          }),
+          createBrowserSpeaker({ voice: reading.deviceVoice }),
+          locale,
+          () => setReadOther(true),
+          (lang) => cloneSpeaksIn(reading.model, lang),
+        )
+      : reading.engine === 'model'
+        ? // A model on this device in one of its own voices; a language it lacks, the
+          // device's voice.
+          byModelLanguage(
+            reading.model,
+            createAudioSpeaker({
+              synthesize: synthesizeWithModel({
+                t,
+                language: (text) => languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
+                say: (text, language, signal) =>
+                  sayOnDevice(
+                    reading.model,
+                    text,
+                    reading.voice,
+                    language,
+                    signal,
+                    sayBoundMs(text.length),
+                  ),
+              }),
+            }),
+            createBrowserSpeaker({ voice: reading.deviceVoice }),
+            locale,
+            () => setReadOther(true),
+          )
+        : createBrowserSpeaker({ voice: reading.voice })
+  }, [reading, t, locale, aloud])
   const speak = useMemo(
     () =>
-      !reading
-        ? undefined
-        : reading.engine === 'provider'
-          ? isServerProvider(reading.choice.provider)
-            ? // The person's own server: when it does not answer, the device's voice reads.
-              withReadFallback(
-                createAudioSpeaker({
-                  synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
-                }),
-                createBrowserSpeaker({ voice: reading.deviceVoice }),
-                () => setReadFellBack(true),
-              )
-            : createAudioSpeaker({
-                synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
-              })
-          : reading.engine === 'clone'
-            ? // The person's voice on this device reads English; any other language the device's.
-              byCloneLanguage(
-                createAudioSpeaker({
-                  synthesize: synthesizeOnDeviceWith(reading.voice, {
-                    t,
-                    clip: deviceClip,
-                    language: (text) =>
-                      languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
-                    speak: (text, voice, signal, language) =>
-                      speakOnDevice(
-                        reading.model,
-                        text,
-                        voice,
-                        signal,
-                        speakBoundMs(text.length),
-                        language,
-                      ),
-                  }),
-                }),
-                createBrowserSpeaker({ voice: reading.deviceVoice }),
-                locale,
-                () => setReadOther(true),
-                (lang) => cloneSpeaksIn(reading.model, lang),
-              )
-            : reading.engine === 'model'
-              ? // A model on this device in one of its own voices; a language it lacks, the
-                // device's voice.
-                byModelLanguage(
-                  reading.model,
-                  createAudioSpeaker({
-                    synthesize: synthesizeWithModel({
-                      t,
-                      language: (text) =>
-                        languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
-                      say: (text, language, signal) =>
-                        sayOnDevice(
-                          reading.model,
-                          text,
-                          reading.voice,
-                          language,
-                          signal,
-                          sayBoundMs(text.length),
-                        ),
-                    }),
-                  }),
-                  createBrowserSpeaker({ voice: reading.deviceVoice }),
-                  locale,
-                  () => setReadOther(true),
-                )
-              : createBrowserSpeaker({ voice: reading.voice }),
-    [reading, t, locale],
+      built &&
+      aloud.track((text, options) => {
+        if (voiceless) setReadReplaced(voiceless)
+        return built(text, options)
+      }),
+    [built, voiceless, aloud],
   )
+  const [readReplaced, setReadReplaced] = useState<ProviderId>()
   const [readOther, setReadOther] = useState(false)
   const [readFellBack, setReadFellBack] = useState(false)
   // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
@@ -1506,6 +1536,19 @@ export const ChatScreen = ({
                   type="button"
                   className="btn btn--small"
                   onClick={() => setReadOther(false)}
+                >
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
+            {readReplaced && (
+              <p className="notice notice--bar" role="status" data-testid="read-replaced">
+                <InfoIcon />
+                <span>{t('voice.readReplaced', { provider: PROVIDERS[readReplaced].label })}</span>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  onClick={() => setReadReplaced(undefined)}
                 >
                   {t('common.dismiss')}
                 </button>

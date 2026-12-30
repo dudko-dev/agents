@@ -441,8 +441,7 @@ const da: Catalog = {
   'voice.sttModel': 'Tale-til-tekst-model',
   'voice.sttSends':
     'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
-  'voice.sttCostOpenai':
-    'OpenAI tager betaling pr. minut lyd: ca. $0.003 (gpt-4o-mini-transcribe) til $0.006 (gpt-4o-transcribe, whisper-1).',
+  'voice.sttCostOpenai': 'OpenAI tager betaling pr. minut lyd: ca. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google afregner lyden som input-tokens til modellen (ca. 25 i sekundet); en gratis nøgle har en daglig grænse.',
   'voice.sttCostOpenrouter':
@@ -498,6 +497,8 @@ const da: Catalog = {
   'voice.failed': 'Tale til tekst virkede ikke: {reason}',
   'voice.ttsCostLocal': 'Gratis: din egen server læser op.',
   'voice.readFallback': 'Din server svarede ikke, så dette svar læses op med denne enheds stemme.',
+  'voice.readReplaced':
+    '{provider} har ingen stemme til rådighed lige nu, så dette svar læses op med en anden stemme.',
   'voice.readFailed': 'Oplæsningen virkede ikke: {reason}',
   'voice.notTranscript':
     'Modellen svarede ikke med en udskrift af det, der blev sagt: vælg en anden tale-til-tekst-model under Indstillinger → Stemme.',

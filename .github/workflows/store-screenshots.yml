@@ -29,7 +29,7 @@ permissions:
 
 env:
   # The pin is apps/app-flutter/flutter-sdk.json (as flutter-platforms.yml's).
-  FLUTTER_VERSION: 3.50.2
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   shots:

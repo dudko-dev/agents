@@ -96,6 +96,10 @@ export interface DemoSettings {
   history: boolean
   /** The workspace (virtual file system) panel. */
   filesPanel: boolean
+  /** The search field of the chats panel (`showChatSearch`). */
+  chatSearch: boolean
+  /** The search field of the Files panel (`showFileSearch`). */
+  fileSearch: boolean
   /**
    * The message box holds 4,000 characters (`longText`): a longer paste or dictation becomes a
    * text file, and the model gets its beginning and its path.
@@ -152,6 +156,8 @@ export const DEFAULT_SETTINGS: DemoSettings = {
   showUsage: true,
   history: true,
   filesPanel: true,
+  chatSearch: true,
+  fileSearch: true,
   messageLimit: true,
   lang: 'en',
   skin: 'default',
