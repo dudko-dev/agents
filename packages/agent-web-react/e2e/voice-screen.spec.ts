@@ -392,6 +392,14 @@ test('on a wide chat the bar stands in the message box’s place; "Text" brings 
   await entry(page).click()
   await expect(bar(page)).toBeVisible()
   await expect(box(page)).toBeHidden()
+  // Off the window's edge, also where a host took the footer's padding away.
+  const gap = await page.evaluate(() => {
+    const footer = window.e2eDom.all('.awr-chat__footer')[0] as HTMLElement
+    footer.style.paddingBottom = '0'
+    const bar = window.e2eDom.all('.awr-voicebar')[0]!
+    return footer.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom
+  })
+  expect(gap).toBeGreaterThanOrEqual(8)
   await page.getByRole('button', { name: L.text, exact: true }).click()
   await expect(box(page)).toHaveValue('a draft')
   await expect(bar(page)).toBeVisible()

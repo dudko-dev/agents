@@ -6173,6 +6173,11 @@ button.awr-voicebar__mic {
   gap: 8px;
   min-width: 0;
 }
+/* Alone at the foot of the chat: off the window's edge, also where a host took the footer's
+   padding away. */
+.awr-voicedock.is-alone {
+  margin-block-end: 8px;
+}
 .awr-voicedock.is-alone ~ :not(.awr-chat__error) {
   display: none;
 }
@@ -6395,7 +6400,8 @@ button.awr-voicebar__mic {
   padding: 0;
   border: 1px solid var(--awr-border);
   border-radius: 18px;
-  background: var(--awr-bg);
+  /* The card's tint over the page: opaque also in a skin whose tints are not. */
+  background: linear-gradient(var(--awr-card-bg), var(--awr-card-bg)), var(--awr-bg);
   color: var(--awr-fg);
   font-family: var(--awr-font);
   line-height: 1.45;
@@ -6415,6 +6421,8 @@ button.awr-voicebar__mic {
   padding: clamp(14px, 5vw, 22px);
   overflow-wrap: anywhere;
   hyphens: auto;
+  /* Long compounds only: everyday words are not cut in two. */
+  hyphenate-limit-chars: 11 4 4;
 }
 .awr-voicedialog__title {
   margin: 0;
@@ -6459,10 +6467,17 @@ button.awr-voicebar__mic {
   background: color-mix(in srgb, var(--awr-accent) 9%, transparent);
 }
 .awr-voiceway input {
+  appearance: none;
+  box-sizing: border-box;
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--awr-accent);
+  border: 2px solid var(--awr-muted);
+  border-radius: 50%;
+  background: transparent;
+}
+.awr-voiceway input:checked {
+  border: 5px solid var(--awr-accent);
 }
 .awr-voiceway:has(input:focus-visible) {
   outline: 2px solid var(--awr-focus);
