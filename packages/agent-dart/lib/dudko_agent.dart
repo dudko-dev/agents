@@ -157,7 +157,8 @@ export 'src/subagent/tool.dart'
     show createSubagentTool, SubagentToolOptions, SubagentProfile, subagentWorkerOf;
 export 'src/thinking.dart';
 export 'src/tiers.dart' hide beginWrite, failedStepNote;
-export 'src/tools/approval.dart';
+export 'src/tools/approval.dart'
+    hide CallConsent, CallConsentSource, withCallConsent, callConsentSourceOf, isReadOnlyCall;
 export 'src/tools/consent_mark.dart' show ToolChangeValue, ToolChangeView, ToolChangeLine;
 export 'src/tools/ask_user.dart';
 export 'src/tools/egress.dart' hide siteToAsk, egressFollowsRedirects, isDeclinedSite;
@@ -165,7 +166,7 @@ export 'src/tools/site_consent.dart' show EgressSite;
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';
 export 'src/tools/search.dart';
-export 'src/tools/tool.dart';
+export 'src/tools/tool.dart' hide strippedInput;
 export 'src/tools/web_search.dart';
 export 'src/tools/media.dart';
 export 'src/tools/media_shared.dart';

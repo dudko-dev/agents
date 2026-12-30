@@ -149,7 +149,7 @@ void serveSubagentWorker(
           removeAbort?.call();
         });
       },
-    );
+    )..keptKeys = spec.keptKeys;
   }
 
   Future<void> run(Map<Object?, Object?> msg) async {

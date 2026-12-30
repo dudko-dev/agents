@@ -7,6 +7,7 @@ import 'limits.dart';
 import 'loop_types.dart';
 import 'tools/consent_mark.dart';
 import 'tools/site_consent.dart' show EgressSite;
+import 'tools/site_keys.dart' show EgressSiteWrite;
 
 typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
 
@@ -383,6 +384,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     this.app,
     this.change,
     this.site,
+    this.siteWrite,
   });
   final String id;
   final String name;
@@ -410,6 +412,10 @@ class ToolApprovalRequestedEvent extends AgentEvent {
   /// Set when `web_fetch` wants a site that is not on the allow list (see
   /// `ToolApprovalRequest.site`).
   final EgressSite? site;
+
+  /// Set when `web_fetch` wants to write to a site with access set up (see
+  /// `ToolApprovalRequest.siteWrite`).
+  final EgressSiteWrite? siteWrite;
   @override
   String get type => 'tool.approval-requested';
   @override
@@ -429,6 +435,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     'summary': summary,
     'change': change?.toJson(),
     'site': site?.toJson(),
+    'siteWrite': siteWrite?.toJson(),
   });
 }
 

@@ -33,17 +33,22 @@ class ProxiedToolSpec {
     required this.description,
     required this.inputSchema,
     this.readOnly = false,
+    this.keptKeys = const [],
   });
   final String name;
   final String description;
   final Object? inputSchema;
   final bool readOnly;
 
+  /// `AgentTool.keptKeys` of the host tool: the worker's proxy passes them on.
+  final List<String> keptKeys;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'description': description,
     'inputSchema': inputSchema,
     'readOnly': readOnly,
+    if (keptKeys.isNotEmpty) 'keptKeys': keptKeys,
   };
 
   static ProxiedToolSpec? fromJson(Object? raw) {
@@ -53,6 +58,9 @@ class ProxiedToolSpec {
       description: raw['description'] is String ? raw['description'] as String : '',
       inputSchema: raw['inputSchema'],
       readOnly: raw['readOnly'] == true,
+      keptKeys: raw['keptKeys'] is List
+          ? [for (final k in raw['keptKeys'] as List) '$k']
+          : const [],
     );
   }
 }
