@@ -1303,8 +1303,7 @@ a:hover {
   .app__badge {
     display: none;
   }
-  /* Fonts differ between devices (CI's took it 7 px over): the row's gap shrinks too, and the
-   * links can never push the header past the screen. */
+  /* Fonts differ between devices: the row's gap shrinks too. */
   .app__header {
     gap: 6px;
     padding-right: 6px;
@@ -1312,13 +1311,19 @@ a:hover {
   }
   .app__brand {
     gap: 6px;
+    min-width: 0;
     font-size: 15px;
     white-space: nowrap;
   }
-  .app__links {
+  /* Where the device's font is wide the name gives way, never a link. */
+  .app__name {
     min-width: 0;
-    gap: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app__links {
+    flex: none;
+    gap: 0;
     font-size: 13px;
   }
   .app__links a {

@@ -2448,6 +2448,13 @@ button.inuse__head {
   font-weight: 550;
   overflow-wrap: break-word;
 }
+/* Two cards beside each other on the narrowest phone: a long word needs the smaller size where the
+   device's font is wide. */
+@media (max-width: 360px) {
+  .look__name {
+    font-size: 0.875rem;
+  }
+}
 /* The picture: the look's page, its service bar, an answer, a line of text and the accent. */
 .look__chip {
   position: relative;

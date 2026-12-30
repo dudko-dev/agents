@@ -23,6 +23,8 @@ test.afterEach(async () => {
 
 /** Whether the last character of the element's text is on screen where it can be read. */
 const endIsSeen = (el: Element) => {
+  // Of a letter behind an ellipsis the browser gives the ellipsis's place: the name must fit.
+  if (el.scrollWidth > el.clientWidth) return false
   const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   let last: Text | undefined
   while (texts.nextNode()) last = texts.currentNode as Text
@@ -31,7 +33,7 @@ const endIsSeen = (el: Element) => {
   range.setStart(last, last.length - 1)
   range.setEnd(last, last.length)
   const at = range.getBoundingClientRect()
-  const hit = document.elementFromPoint(at.right - 1, at.top + at.height / 2)
+  const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)
   return at.width > 0 && at.right <= window.innerWidth && !!hit && (el === hit || el.contains(hit))
 }
 
