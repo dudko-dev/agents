@@ -396,7 +396,11 @@ test('modern elicit_state: only the exact state that was handed out is accepted'
     const other = String(askedOf(await call(mcp, 'elicit_twice', FORM)).requestState)
     const refusals: [string, unknown][] = [
       ['the payload changed under the old signature', `${forged}.${signature}`],
-      ['one character of the signature changed', `${body}.${signature.slice(0, -2)}AA`],
+      // Its first character, to another one: an ending written over could be the ending it had.
+      [
+        'one character of the signature changed',
+        `${body}.${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`,
+      ],
       ['a character appended', `${state}A`],
       ['padding appended: the same bytes, not the same string', `${state}=`],
       ['whitespace around it', ` ${state} `],
