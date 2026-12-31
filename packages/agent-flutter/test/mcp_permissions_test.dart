@@ -83,7 +83,8 @@ Future<void> press(WidgetTester tester, Finder finder) async {
 /// The tool's permission select: [words] chosen in it.
 Future<void> permit(WidgetTester tester, String key, String words) async {
   await press(tester, find.byKey(ValueKey('mcp-permission-$key')));
-  await press(tester, find.text(words).last);
+  // The menu's item, not a box that shows the same words.
+  await press(tester, find.widgetWithText(ChatMenuItem, words));
 }
 
 Map<String, ToolPermission> rules(McpServers servers) =>
@@ -198,5 +199,81 @@ void main() {
     expect(find.text('for the app only'), findsOneWidget);
     await permit(tester, 'files__paint', 'Never');
     expect(rules(servers), {'files__paint': ToolPermission.deny});
+  });
+
+  testWidgets('guard: a group "Always allow" over tools that may destroy data says how many '
+      'first', (tester) async {
+    final servers = await connected(
+      tester,
+      FakeMcp([
+        toolOf('wipe'),
+        toolOf('drop', destructive: true),
+        toolOf('note', destructive: false),
+        toolOf('look', readOnly: true),
+      ]),
+    );
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('4 tools'));
+    expect(find.text('All tools · 4'), findsOneWidget);
+    expect(find.text('Changes or deletes data · 3'), findsOneWidget);
+    expect(find.text('Read-only · 1'), findsOneWidget);
+    expect(find.text('Interactive · 1'), findsNothing);
+    final warning = find.textContaining('Tools here that may delete or change data on the server:');
+
+    await permit(tester, 'group-write', 'Always allow');
+    expect(find.textContaining('on the server: 2.'), findsOneWidget);
+    expect(rules(servers), isEmpty);
+    await press(tester, find.text('Cancel'));
+    expect(warning, findsNothing);
+    await permit(tester, 'group-write', 'Always allow');
+    await press(tester, find.text('Allow anyway'));
+    expect(rules(servers), {
+      'files__wipe': ToolPermission.allow,
+      'files__drop': ToolPermission.allow,
+      'files__note': ToolPermission.allow,
+    });
+
+    // One tool changed on its own: its group is "Custom", with how many hold each choice.
+    await permit(tester, 'files__drop', 'Never');
+    final group = find.byKey(const ValueKey('mcp-permission-group-write'));
+    expect(find.descendant(of: group, matching: find.text('Custom')), findsOneWidget);
+    expect(find.text('Always allow: 2 · Never: 1'), findsOneWidget);
+
+    // Nothing that destroys in the read-only group: no question. "All tools" sets every one.
+    await permit(tester, 'group-read', 'Always allow');
+    expect(warning, findsNothing);
+    expect(rules(servers)['files__look'], ToolPermission.allow);
+    await permit(tester, 'group-all', 'Always ask');
+    expect(rules(servers).values.toSet(), {ToolPermission.ask});
+    expect(rules(servers), hasLength(4));
+    await permit(tester, 'group-all', 'As the consent mode says');
+    expect(rules(servers), isEmpty);
+  });
+
+  testWidgets('a long list has a name filter; a group\'s choice still covers all of it', (
+    tester,
+  ) async {
+    final servers = await connected(
+      tester,
+      FakeMcp([
+        for (var i = 0; i < 21; i++) toolOf('read_$i', readOnly: true),
+        toolOf('write_note', destructive: false),
+      ]),
+    );
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('22 tools'));
+    Finder row(String name) => find.byKey(ValueKey('mcp-row-files__$name'));
+    // More than 15: its rows are not drawn until opened.
+    expect(row('read_0'), findsNothing);
+    expect(row('write_note'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('mcp-filter')), 'READ_2');
+    await tester.pumpAndSettle();
+    expect(find.text('Matching: 2 of 21'), findsOneWidget);
+    expect(row('read_2'), findsOneWidget);
+    expect(row('read_20'), findsOneWidget);
+    expect(row('read_0'), findsNothing);
+    expect(row('write_note'), findsNothing);
+    await permit(tester, 'group-read', 'Never');
+    expect(rules(servers), hasLength(21));
   });
 }

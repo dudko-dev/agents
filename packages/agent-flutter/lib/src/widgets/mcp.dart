@@ -27,6 +27,8 @@ import 'parts.dart';
 import 'select.dart';
 import 'steps.dart';
 
+part 'mcp_tools.dart';
+
 /// Opens a link of URL mode (the host's: `url_launcher`, a browser tab). Called only from the
 /// person's tap on "Open", and only for an address [elicitationLink] says may be opened.
 typedef OpenElicitationLink = Future<void> Function(Uri url);
@@ -955,19 +957,7 @@ class _ServerCard extends StatelessWidget {
                 l.n('mcpTools', view.tools.length),
                 style: t.text(weight: FontWeight.w600),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final tool in view.tools)
-                    _ToolRow(
-                      // Keyed: a warning open on a row stays with its tool.
-                      key: ValueKey('mcp-row-${tool.key}'),
-                      servers: servers,
-                      spec: s,
-                      tool: tool,
-                    ),
-                ],
-              ),
+              child: _ToolsPanel(servers: servers, spec: s, tools: view.tools),
             ),
           ],
           SizedBox(height: t.gap(8)),
@@ -1012,189 +1002,6 @@ class _ServerCard extends StatelessWidget {
                 fontSize: 14,
                 onPressed: () => unawaited(_remove(context)),
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A tool that may destroy data: MCP's `destructiveHint`, which means something only for a tool
-/// that is not read-only.
-bool _destroys(McpListedTool tool) => tool.destructive && !tool.readOnly;
-
-/// One listed tool and the person's permission for it. "Always allow" on a tool that may destroy
-/// data is said first and kept only on the second press.
-class _ToolRow extends StatefulWidget {
-  const _ToolRow({super.key, required this.servers, required this.spec, required this.tool});
-  final McpServers servers;
-  final McpServerSpec spec;
-  final McpListedTool tool;
-
-  @override
-  State<_ToolRow> createState() => _ToolRowState();
-}
-
-class _ToolRowState extends State<_ToolRow> {
-  /// "Always allow" chosen on a tool that may destroy data, not kept yet.
-  bool _confirming = false;
-
-  @override
-  void didUpdateWidget(_ToolRow old) {
-    super.didUpdateWidget(old);
-    if (old.spec.toolPermissions[old.tool.key] != widget.spec.toolPermissions[widget.tool.key]) {
-      _confirming = false;
-    }
-  }
-
-  void _save(ToolPermission? permission) {
-    setState(() => _confirming = false);
-    unawaited(widget.servers.setToolPermission(widget.spec.name, widget.tool.key, permission));
-  }
-
-  void _choose(String value) {
-    final rule = widget.spec.toolPermissions[widget.tool.key];
-    if (value == 'allow' && _destroys(widget.tool) && rule != ToolPermission.allow) {
-      setState(() => _confirming = true);
-      return;
-    }
-    _save(switch (value) {
-      'allow' => ToolPermission.allow,
-      'ask' => ToolPermission.ask,
-      'deny' => ToolPermission.deny,
-      _ => null,
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    final tool = widget.tool;
-    final rule = widget.spec.toolPermissions[tool.key];
-    final value = _confirming
-        ? 'allow'
-        : switch (rule) {
-            null => 'default',
-            ToolPermission.allow => 'allow',
-            ToolPermission.ask => 'ask',
-            ToolPermission.deny => 'deny',
-          };
-    final small = t.fontSize * 0.86;
-    // `.mcp-tool`: the tool's key (mono) with its badges, its title and words, its rule.
-    return Padding(
-      key: ValueKey('mcp-tool-${tool.key}'),
-      padding: EdgeInsets.only(top: t.gap(10)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // The server's name and words for its tool: plain text.
-              Text(tool.mounted ? tool.key : tool.name, style: t.text(mono: true, size: small)),
-              // Not offered to the model: the server's own app may still call it.
-              if (!tool.mounted) _Pill(l.t('mcpAppOnly')),
-              if (tool.readOnly) _Pill(l.t('mcpReadOnly')),
-              if (tool.destructive) _Pill(l.t('mcpDestructive'), color: t.danger),
-            ],
-          ),
-          if (tool.title != null && tool.title != tool.name)
-            Text(tool.title!, style: t.text(size: small)),
-          if (tool.description.isNotEmpty)
-            Text(
-              tool.description,
-              style: t.text(size: small, color: t.muted),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-          SizedBox(height: t.gap(6)),
-          ChatSelect<String>(
-            key: ValueKey('mcp-permission-${tool.key}'),
-            label: l.t('mcpPermission'),
-            value: value,
-            options: [
-              for (final v in const ['default', 'allow', 'ask', 'deny'])
-                (v, l.t('mcpPermission.$v')),
-            ],
-            onChanged: _choose,
-          ),
-          _Unfold(
-            open: _confirming,
-            child: _Warning(
-              key: ValueKey('mcp-warn-${tool.key}'),
-              words: l.t('mcpPermissionWarn'),
-              confirm: l.t('mcpPermissionWarnConfirm'),
-              onConfirm: () => _save(ToolPermission.allow),
-              onCancel: () => setState(() => _confirming = false),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// What opens under a row grows into its place, unless motion is reduced.
-class _Unfold extends StatelessWidget {
-  const _Unfold({required this.open, required this.child});
-  final bool open;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 160),
-    curve: Curves.easeOut,
-    alignment: Alignment.topCenter,
-    child: open ? child : const SizedBox(width: double.infinity),
-  );
-}
-
-/// A warning with the one press that goes on, and Cancel (`.mcp-tool__warn`).
-class _Warning extends StatelessWidget {
-  const _Warning({
-    super.key,
-    required this.words,
-    required this.confirm,
-    required this.onConfirm,
-    required this.onCancel,
-  });
-  final String words;
-  final String confirm;
-  final VoidCallback onConfirm;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    return Padding(
-      padding: EdgeInsets.only(top: t.gap(6)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(words, style: t.text(color: t.danger)),
-          ),
-          SizedBox(height: t.gap(6)),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChatButton(
-                label: confirm,
-                danger: true,
-                minHeight: 36,
-                fontSize: 14,
-                onPressed: onConfirm,
-              ),
-              ChatButton(label: l.t('cancel'), minHeight: 36, fontSize: 14, onPressed: onCancel),
             ],
           ),
         ],

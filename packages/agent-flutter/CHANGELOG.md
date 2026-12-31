@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `McpServersPanel`: the tools are grouped (for the app only, changes or deletes data,
+  interactive, read-only), with a permission for each group and for all of them, and a filter by
+  name for a long list. `McpServers.setToolPermissions` sets several at once.
 - `McpServersPanel`: a tool only the server's app may call is marked "for the app only", and has
   its permission too.
 - `thinkingChoiceLabel(l, id, fellBack:)`: a kept level the run's models do not offer reads as
