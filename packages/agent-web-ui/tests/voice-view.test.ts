@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { defaultLabels, MicError } from '../dist/index.js'
 import {
   formatVoiceClock,
+  GeminiDuplexError,
   GeminiLiveError,
+  OpenAIRealtimeError,
   voiceApprovalSayText,
   voiceAssistantName,
   voiceCaption,
@@ -79,6 +81,12 @@ test('why it failed, from the error the session kept', () => {
     [new Error('The microphone was lost'), 'lost'],
     [new Error('The sound was stopped by the browser or the system'), 'lost'],
     [new GeminiLiveError('The connection to Gemini Live could not be made'), 'network'],
+    [new OpenAIRealtimeError('The connection to OpenAI could not be made'), 'network'],
+    [new OpenAIRealtimeError('OpenAI Realtime closed the connection (1006)', 1006), 'network'],
+    [new OpenAIRealtimeError('Incorrect API key', 'invalid_api_key'), 'unknown'],
+    [new GeminiDuplexError('The connection to Gemini Duplex could not be made'), 'network'],
+    [new GeminiDuplexError('Gemini Duplex refused (503)', 503), 'network'],
+    [new GeminiDuplexError('Gemini Duplex refused (401)', 401), 'unknown'],
     [new TypeError('Failed to fetch'), 'network'],
     [new TypeError('Load failed'), 'network'],
     [new TypeError('x is not a function'), 'unknown'],
