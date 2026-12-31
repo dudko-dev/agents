@@ -369,8 +369,8 @@ export interface RunOptions {
   toolGrant?: readonly string[]
   /**
    * The person said yes to this `toolGrant`: the approval mode's own question is not asked for its
-   * tools. Rules (`ask`, `deny`), `read-only` and what is asked every time still hold. Not kept
-   * for a resume.
+   * tools. Rules (`ask`, `deny`), `read-only`, what is asked every time, a question about a site
+   * and a write with a site's key still hold. Not kept for a resume.
    */
   toolGrantApproved?: boolean
 }
@@ -2277,6 +2277,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
                     readOnly: req.readOnly,
                     step: req.step,
                     ...(req.rule ? { rule: req.rule } : {}),
+                    ...(req.beyondGrant ? { beyondGrant: req.beyondGrant } : {}),
                   }),
                 resolved: (res) => emit({ type: 'tool.approval-resolved', ...res }),
                 wait: clock.pause,

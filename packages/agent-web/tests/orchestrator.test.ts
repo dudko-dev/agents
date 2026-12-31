@@ -103,6 +103,7 @@ const run = async (
   route: (info: CallInfo) => Reply,
   extra: Partial<BrowserAgentConfig> = {},
   goal = 'Write a note about the fact.',
+  options: Parameters<Awaited<ReturnType<typeof createAgent>>['run']>[1] = {},
 ) => {
   const scripted = scriptedModel(route)
   const snapshots: RunSnapshot[] = []
@@ -118,7 +119,7 @@ const run = async (
     ...extra,
   })
   const events: AgentEvent[] = []
-  const result = await agent.run(goal, { onEvent: (e) => void events.push(e) })
+  const result = await agent.run(goal, { ...options, onEvent: (e) => void events.push(e) })
   return { calls: scripted.calls.map(callOf), infos: scripted.calls, events, result, snapshots }
 }
 
@@ -370,6 +371,28 @@ test('edits: a widening edit asks under ask-writes; no means refused - autopilot
   })
   assert.equal(asked.length, 1, 'autopilot asked nothing')
   assert.equal(ofType(auto.events, 'pipeline.revised').length, 1)
+})
+
+test('guard: in a run with a grant a widening edit is no yes of the grant, and says so', async () => {
+  const save = defineTool({
+    description: 'Save',
+    inputSchema: z.object({}),
+    execute: async () => 'ok',
+  })
+  const r = await run(
+    editScript(fixer(['save'])),
+    {
+      tools: { ...tools(), save },
+      toolApproval: { mode: 'autopilot', onRequest: () => ({ approved: false }) },
+    },
+    'Write a note about the fact.',
+    { toolGrant: ['save'], toolGrantApproved: true },
+  )
+  assert.deepEqual(
+    ofType(r.events, 'tool.approval-requested').map((e) => [e.name, e.beyondGrant]),
+    [['orchestrator.edit', true]],
+  )
+  assert.equal(ofType(r.events, 'pipeline.revised').length, 0)
 })
 
 test('edits: a resume replays the applied edits at their waves, never asking the editor', async () => {
@@ -1051,12 +1074,13 @@ test('messages: a checkpoint with a decided one and a queued one - only the queu
 
 test('messages: the page context of a queued one is cleaned before it is saved', async () => {
   const r = await talk(
-    { during: 'build', context: { path: '/orders/42', card: '4242' } },
+    { during: 'build', context: { path: '/orders/42', card: 'CARD-4242' } },
     { pageContext: { exclude: ['card'] } },
   )
   const at = r.snapshots.find((s) => s.orchestrator?.queued)
   assert.deepEqual(at?.orchestrator?.queued, [{ context: { path: '/orders/42' } }])
-  assert.ok(!JSON.stringify(r.snapshots).includes('4242'))
+  // A marker no random id or time can hold by chance.
+  assert.ok(!JSON.stringify(r.snapshots).includes('CARD-4242'))
 })
 
 test('messages: one from another tab is still from there after a resume', async () => {

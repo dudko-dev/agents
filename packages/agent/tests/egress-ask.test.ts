@@ -908,3 +908,35 @@ test('guard: under the journal every call asks its own question, so each answer 
     assert.equal(sites.hits.length, 1, 'the call answered "no" sent nothing')
   })
 })
+
+// A schedule's run is given its tools with the person's yes (toolGrantApproved). That yes is to a
+// list of names: a site off the allow list is still the person's to open, and nobody may be
+// watching, so the question has no time limit.
+test('guard: the yes to a run’s tool list is no yes to a site off the allow list', async (t) => {
+  const sites = await publicSites(t)
+  for (const mode of ['autopilot', 'ask-writes'] as const) {
+    const h = harness(policyOf(sites), no, { mode })
+    const granted = h.newRun({
+      state: { toolGrant: new Set(['web_fetch']), toolGrantApproved: true } as never,
+    })
+    await refused(granted('https://a.example/x'), /./)
+    assert.deepEqual(sitesAsked(h.asked), ['https://a.example/x'])
+    assert.equal(h.asked[0].beyondGrant, undefined)
+    assert.ok(!sites.seen().some((s) => s.startsWith('a.example')))
+  }
+})
+
+test('guard: in a run with a grant a site question waits for the person, however long', async (t) => {
+  const sites = await publicSites(t)
+  const late = () => new Promise<boolean>((done) => setTimeout(done, 80, true))
+  for (const [granted, beyond] of [
+    [[], true],
+    [['web_fetch'], undefined],
+  ] as const) {
+    const h = harness(policyOf(sites), late, { timeoutMs: 20 })
+    const fetch = h.newRun({ state: { toolGrant: new Set<string>(granted) } as never })
+    assert.equal((await fetch('https://a.example/x')).text, 'hello from a.example/x')
+    assert.equal(h.asked[0].beyondGrant, beyond)
+    assert.equal(ofType(h.events, 'tool.approval-requested')[0].beyondGrant, beyond)
+  }
+})
