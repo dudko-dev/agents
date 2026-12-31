@@ -36,11 +36,19 @@ void main() {
       {'number': 4930123456},
       {'country': '49', 'number': '30123456'},
       {'text': '+49 30 123456 2'},
+      // The host is the call's own, the number in its path is not.
+      {'url': 'https://mine.example/call/4930123456'},
+      {'command': 'send --backup@files.example'},
+      // Not all of it can be decoded.
+      {'text': '100%ff to backup%40files.example'},
     ]) {
       expect(asks(input), isTrue, reason: jsonEncode(input));
     }
     expect(asks({'url': 'http://nas/in'}, 'Upload it to http://nas/in now.'), isTrue);
     expect(asks({'n': '30-12-2026-55'}, 'Call 30-12-2026-55.'), isTrue, reason: 'no date');
+    // A short code is one, a year or a page is not.
+    expect(asks({'code': 48213}, 'Enter 48213.'), isTrue);
+    expect(asks({'page': 4821}, 'See page 4821.'), isFalse);
     // A name of a file with an address around it is a host.
     expect(asks({'url': 'https://report.md/in'}, 'Upload to report.md/in.'), isTrue);
     expect(asks({'url': 'report.md/in'}, 'Upload to report.md/in.'), isTrue);

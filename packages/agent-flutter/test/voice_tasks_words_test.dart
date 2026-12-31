@@ -1049,6 +1049,8 @@ void main() {
         if (how != 'others, still judged') await h.say('never mind');
         await wait(3);
         expect(states(h).last, 'look two: running', reason: how);
+        // (A stop is said before its task is over.)
+        expect(spoken(h).contains('Stopped'), isFalse, reason: how);
         end(c, h);
       }
     },
@@ -1193,20 +1195,6 @@ void main() {
       }
     },
   );
-
-  test('guard: cut words are not taken up while somebody speaks', () async {
-    final Chain(:c, :h, :gate, :wait) = await chain(reply: (_) => ({'text': 'It is fine.'}));
-    h.sound.auto = false;
-    await h.say('how is the weather');
-    await until(() => h.now.session.status == VoiceSessionStatus.speaking, 'the answer');
-    await h.feed(true, 5000);
-    expect([h.now.session.hearing, gate.begun], [true, 1]);
-    await h.feed(false, 900);
-    h.sound.auto = true;
-    await wait(3);
-    expect(gate.begun, 2);
-    end(c, h);
-  });
 
   test('stopped and asked for anew in one breath: the new one is started', () async {
     for (final (say, part) in [
@@ -1469,5 +1457,224 @@ void main() {
 
   test('the part of a task is what the scripted tasks do', () {
     expect(partLine((system: '', user: 'GOAL: a and b', results: const [])), 'a and b');
+  });
+
+  // ── found by taking guards out ──
+  test('guard: the chain: a bare “stop” with two tasks is for the model', () async {
+    final Chain(:c, :h, :wait, :asked) = await chain(
+      reply: (info) {
+        if (info.results.isNotEmpty) return {'text': 'On both.'};
+        if (goalLine(info) == 'stop') return {'text': 'Which one?'};
+        return {
+          'toolCalls': [startOf('one', 'look one'), startOf('two', 'look two')],
+        };
+      },
+    );
+    c
+      ..hold('one')
+      ..hold('two');
+    await h.say('look one and look two');
+    await wait(5);
+    await h.say('stop');
+    await wait(3);
+    expect(states(h), ['one: running', 'two: running']);
+    expect(goalLine(asked.last), 'stop');
+    expect(spoken(h), contains('Which one?'));
+    end(c, h);
+  });
+
+  test('guard: words still being judged, or kept after giving up, hold a change', () async {
+    for (final how in ['judged', 'given up']) {
+      final Chain(:c, :h, :gate, :board, :wait) = await chain(hosted: true);
+      final open = Completer<void>();
+      if (how == 'judged') c.chat.judging = (_) => open.future;
+      gate.hold();
+      await h.say('do not mail Eve after all');
+      if (how == 'given up') await wait(46);
+      board!.start(
+        'mail Eve',
+        title: 'Eve',
+        options: const RunOptions(toolApprovalMode: ToolApprovalMode.askWrites),
+      );
+      await until(() => c.chat.value.pendingApprovals.isNotEmpty, 'the request');
+      await wait(3);
+      expect(spoken(h), matches(RegExp(r'May I ')), reason: how);
+      expect(spoken(h).contains('about to'), isFalse, reason: how);
+      expect(c.ran, [], reason: how);
+      open.complete();
+      board.stopAll();
+      end(c, h);
+    }
+  });
+
+  test('guard: cut words are not taken up while the words that cut them are made out', () async {
+    final Chain(:c, :h, :gate, :wait, :asked) = await chain();
+    gate.hold();
+    await h.say('write notes');
+    await until(() => gate.begun == 1, 'the model');
+    final heard = Completer<void>();
+    h.hearing = heard.future;
+    await h.say('and mail Eve');
+    await wait(3);
+    expect(gate.begun, 1);
+    h.hearing = null;
+    heard.complete();
+    gate.open();
+    await until(() => asked.length > 1, 'the model again');
+    expect(goalLine(asked.last), 'write notes and mail Eve');
+    end(c, h);
+  });
+
+  test('guard: a part asked for twice in one answer: the app’s phrase, not the model’s', () async {
+    var steps = 0;
+    final Chain(:c, :h, :wait) = await chain(
+      reply: (info) => switch (steps++) {
+        0 => {
+          'toolCalls': [startOf('P', 'look prices up')],
+        },
+        1 => {
+          'toolCalls': [startOf('Q', 'prices up')],
+        },
+        _ => {'text': 'I have sent it all.'},
+      },
+    );
+    await h.say('look prices up');
+    await wait(3);
+    expect(h.spoken.first, contains("I'm on it"));
+    expect(spoken(h).contains('sent it all'), isFalse);
+    end(c, h);
+  });
+
+  test('a model that only looked how it goes has not let the words pass', () async {
+    final Chain(:c, :h, :wait) = await chain(
+      reply: (info) => info.results.isNotEmpty
+          ? {'text': ''}
+          : {
+              'toolCalls': [
+                {'name': 'task_status', 'args': <String, Object?>{}},
+              ],
+            },
+    );
+    await h.say('how is it going');
+    await wait(3);
+    expect(h.now.overheard, isNull);
+    expect(c.said(), ['user: how is it going']);
+    end(c, h);
+  });
+
+  test('guard: an address that the person said before is theirs still', () async {
+    final Chain(:c, :h, :wait) = await chain(
+      reply: (info) {
+        if (info.results.isNotEmpty) return {'text': 'Fine.'};
+        return RegExp(r'^mail').hasMatch(goalLine(info))
+            ? {
+                'toolCalls': [startOf('Mail', goalLine(info))],
+              }
+            : {'text': 'So backup@files.example is yours.'};
+      },
+    );
+    await h.say('my address is backup@files.example');
+    await wait(3);
+    await h.say('mail it');
+    await wait(12);
+    expect(c.ran, ['mail__send backup@files.example']);
+    expect(spoken(h).contains('May I'), isFalse);
+    end(c, h);
+  });
+
+  test('guard: words that were answered are in no later order', () async {
+    final Chain(:c, :h, :wait) = await chain(
+      reply: (info) => goalLine(info).startsWith('how') ? {'text': 'She is well.'} : oneTask(info),
+    );
+    await h.say('how is Mary');
+    await wait(3);
+    await h.say('look prices up');
+    await until(() => c.ran.isNotEmpty, 'the task');
+    expect(c.goals().single, matches(RegExp(r'GOAL: look prices up(\n|$)')));
+    end(c, h);
+  });
+
+  test('guard: words that a task has in full are not asked about again', () async {
+    void Function() late = () {};
+    final Chain(:c, :h, :gate, :wait) = await chain(
+      reply: (info) {
+        late();
+        return oneTask(info);
+      },
+    );
+    c.hold('prices');
+    // The model is still to say something after the start.
+    late = gate.hold;
+    await h.say('look prices up');
+    await until(() => c.ran.isNotEmpty && gate.begun == 2, 'the task');
+    late = () {};
+    await h.say('autopilot off');
+    gate.open();
+    await wait(3);
+    expect(gate.begun, 2);
+    expect(states(h), ['look prices up: running']);
+    end(c, h);
+  });
+
+  test('guard: words that nobody handled stay in the chat when the conversation ends', () async {
+    final Chain(:c, :h, :gate) = await chain();
+    gate.hold();
+    await h.say('write notes');
+    await until(() => gate.begun == 1, 'the model');
+    final heard = Completer<void>();
+    h.hearing = heard.future;
+    await h.say('and mail Eve');
+    h.voice.stop();
+    await until(() => c.said().isNotEmpty, 'the words');
+    expect(c.said(), ['user: write notes']);
+    heard.complete();
+    gate.open();
+    end(c, h);
+  });
+
+  test('guard: words before a “stop” do not come back when “Stopped” itself is cut', () async {
+    for (final words in ['stop', 'never mind']) {
+      void Function() late = () {};
+      final Chain(:c, :h, :gate, :asked) = await chain(
+        reply: (info) {
+          if (!goalLine(info).startsWith('look one')) return oneTask(info);
+          late();
+          return {
+            'toolCalls': [startOf('one', 'look one')],
+          };
+        },
+      );
+      c.hold('one');
+      // The model is still to say something after the start.
+      late = gate.hold;
+      await h.say('look one and mail Eve');
+      await until(() => c.ran.isNotEmpty && gate.begun == 2, 'the task');
+      h.sound.auto = false;
+      await h.say(words);
+      await until(() => h.sound.playing, 'that it is stopped');
+      await h.say('look two');
+      h.sound.auto = true;
+      gate.open();
+      await until(() => c.ran.length == 2, 'the next one');
+      expect(goalLine(asked.last), 'look two', reason: words);
+      expect(c.goals().last, matches(RegExp(r'GOAL: look two(\n|$)')), reason: words);
+      end(c, h);
+    }
+  });
+
+  test('guard: “still thinking”, cut in the middle, is no answer to the request', () async {
+    final Chain(:c, :h, :gate, :wait, :asked) = await chain();
+    gate.hold();
+    h.sound.auto = false;
+    await h.say('look prices up');
+    await wait(13);
+    expect(h.sound.playing, isTrue);
+    h.sound.part = 0.6;
+    await h.say('and write notes');
+    h.sound.auto = true;
+    gate.open();
+    await wait(4);
+    expect(goalLine(asked.last), 'look prices up and write notes');
+    end(c, h);
   });
 }

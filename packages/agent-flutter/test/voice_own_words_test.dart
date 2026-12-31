@@ -182,6 +182,10 @@ void main() {
     expect(refused(own, '发送合同'), 'given');
   });
 
+  test('guard: one character of such a script tells nothing', () {
+    expect(refused(heard('发送合同'), '同意'), 'unlike');
+  });
+
   test('a note of a script without spaces is written as it was said', () {
     final own = heard('buy tea, ดู ไทย ครับ and go');
     // Out of order, so the note is put together from the words picked.

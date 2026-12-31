@@ -617,6 +617,32 @@ void main() {
     expect(h.result?.decision.name, 'allow');
   });
 
+  test('words that came while those for somebody else were read are not lost', () async {
+    final reader = Reader();
+    final h = Harness(read: reader.call)..request();
+    await h.ask();
+    await h.hear('did you feed the cat');
+    await h.hear('yes');
+    await reader.answer(0, VoiceApprovalVerdict.none);
+    await h.hear('send it');
+    expect(h.reads.last.$2, 'yes send it');
+  });
+
+  test('words are kept when the same ones of the question before were for somebody else', () async {
+    final reader = Reader();
+    final h = Harness(read: reader.call)..request();
+    await h.ask();
+    await h.hear('well');
+    await h.hear('maybe');
+    await reader.answer(1, unclear);
+    expect(h.asked.length, 2);
+    await h.ask();
+    await h.hear('well');
+    await reader.answer(0, VoiceApprovalVerdict.none);
+    await h.hear('send it');
+    expect(h.reads.last.$2, 'well send it');
+  });
+
   test('guard: nothing but words for somebody else is a refusal when the time is over', () async {
     final h = Harness(read: (_, _) async => VoiceApprovalVerdict.none)..request();
     await h.ask();

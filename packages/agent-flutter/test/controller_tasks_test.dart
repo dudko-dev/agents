@@ -6,6 +6,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/scripted_model.dart';
 import 'helpers/voice_chat.dart' hide Reply;
 import 'helpers/voice_tasks.dart';
 
@@ -189,5 +190,83 @@ void main() {
     await run;
     board.stopAll();
     c.chat.dispose();
+  });
+
+  test('guard: dispose leaves no question of a task waiting', () async {
+    final c = await taskChat(askUser: true);
+    final board = boardOf(c);
+    final id = board.start('choose', title: 'A task', options: ask).id;
+    await until(() => c.chat.value.pendingQuestions.length == 1, 'the question');
+    c.chat.dispose();
+    await board.wait(id).timeout(const Duration(seconds: 5));
+    expect(board.get(id)!.state.wire, anyOf('stopped', 'failed', 'done'));
+  });
+
+  test('guard: another agent gets the key of its own provider only', () async {
+    final model = await ScriptedModel.start();
+    addTearDown(model.close);
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Hello.'},
+    });
+    final keys = ProviderCredentialStore(MemoryVaultForTests());
+    await keys.saveKey(
+      ref: 'own',
+      providerType: 'openai-compatible',
+      baseURL: model.baseURL,
+      apiKey: 'sk-own',
+    );
+    await keys.saveKey(ref: 'other', providerType: 'anthropic', apiKey: 'sk-ant');
+    final c = await taskChat();
+    for (final (ref, key) in [('own', 'sk-own'), ('other', null)]) {
+      model.lastAuthorization = '';
+      try {
+        final agent = await c.chat.taskHost.create(
+          AgentConfig(
+            model: ProviderModelSpec(
+              providerType: 'openai-compatible',
+              model: 'conformance',
+              baseURL: model.baseURL,
+              credentialRef: ref,
+            ),
+            credentials: keys,
+            planning: false,
+            synthesize: false,
+          ),
+        );
+        await agent.run('Hi');
+      } catch (_) {
+        if (key != null) rethrow;
+      }
+      expect(model.lastAuthorization, key == null ? isNot(contains('sk-')) : contains(key));
+    }
+    c.chat.dispose();
+  });
+
+  test('guard: after a task an app’s call goes by the mode the chat shows', () async {
+    for (final (mode, asks) in [('ask-writes', true), ('autopilot', false)]) {
+      final c = await taskChat(
+        mode: asks ? ToolApprovalMode.autopilot : ToolApprovalMode.askWrites,
+      );
+      c.chat.taskHost.signal(c.sessionId);
+      c.chat.setApprovalMode(mode);
+      final call = c.chat.approveAppToolCall(
+        const AppToolCallRequest(
+          tool: 'demo__remove_trip',
+          toolName: 'remove_trip',
+          server: 'demo',
+          resourceUri: 'ui://demo/board.html',
+          input: <String, Object?>{},
+          readOnly: false,
+        ),
+      )..ignore();
+      for (var i = 0; i < 5; i++) {
+        await turn();
+      }
+      expect(c.chat.value.pendingApprovals.length, asks ? 1 : 0, reason: mode);
+      if (asks) c.chat.approve(c.chat.value.pendingApprovals.single.id);
+      await call.timeout(const Duration(seconds: 5));
+      c.chat.dispose();
+    }
   });
 }

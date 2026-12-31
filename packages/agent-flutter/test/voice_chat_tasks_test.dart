@@ -579,6 +579,7 @@ void main() {
     expect(states(h), ['Notes: running', 'Prices: running']);
     await h.call('c3', 'task_stop', {'id': h.task('Notes')!.id});
     await h.answers('I stopped the notes.');
+    expect(states(h), ['Notes: stopped', 'Prices: running']);
     await h.says('Stop!');
     await h.until(() => h.task('Prices')!.state.wire == 'stopped', 'the stop');
     expect(states(h), ['Notes: stopped', 'Prices: stopped']);
@@ -1601,4 +1602,130 @@ void main() {
       end(c, h);
     },
   );
+
+  // ── found by taking guards out ──
+  test('guard: words of one conversation are not the next one’s', () async {
+    final c = await taskChat();
+    final h = await liveTasks(c);
+    await h.says('mail Bob');
+    h.voice.stop();
+    await h.start();
+    final late = await h.call('c1', 'task_start', {'title': 'Bob', 'instructions': 'mail Bob'});
+    expect(late['error'], 'no-words');
+    expect(h.voice.value.tasks, []);
+    end(c, h);
+  });
+
+  test('a talk goes on from what the chat shows last', () async {
+    final c = await taskChat();
+    await c.chat.run('my cat is called Tom');
+    final h = await liveTasks(c);
+    await h.says('write notes');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
+    await until(() => c.goals().length == 2, 'the plan');
+    expect(c.goals().last, contains('\n| user: my cat is called Tom\n| assistant: '));
+    end(c, h);
+  });
+
+  test('a question nobody could hear is read once more, then left to its card', () async {
+    for (final (mute, read) in [(1, 1), (2, 0)]) {
+      final c = await taskChat(askUser: true);
+      final h = await liveTasks(c);
+      h.mute(mute);
+      await h.says('choose Paris or London');
+      await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose'});
+      await h.answers('On it.');
+      await h.quiet(6000);
+      expect(h.synthesized.length, read);
+      await h.says('Rome');
+      final answer = await h.call('c2', 'answer_question');
+      expect(answer['error'], read == 1 ? 'unclear' : 'no-words');
+      // The options are a model's words.
+      if (read == 1) expect(answer['options'], ['| Paris', '| London']);
+      end(c, h);
+    }
+  });
+
+  test('news that no voice can be made of is tried three times', () async {
+    final c = await taskChat();
+    final h = await liveTasks(c, synthesize: (_) async => throw StateError('no voice'));
+    await h.says('write notes');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
+    await h.answers('On it.');
+    await h.quiet(15_000);
+    expect(h.synthesized.length, 3);
+    end(c, h);
+  });
+
+  test('guard: a request that a task was given is not taken for talk after all', () async {
+    final c = await taskChat();
+    c.hold('notes');
+    final h = await liveTasks(c);
+    await h.says('look notes up');
+    final id = (await h.call('c1', 'task_start', {
+      'title': 'Notes',
+      'instructions': 'look notes up',
+    }))['id'];
+    await h.answers('On it.');
+    await h.says('add October');
+    await h.call('c2', 'task_steer', {'id': id, 'message': 'add October'});
+    await h.call('c3', 'not_for_me');
+    expect(h.voice.value.overheard, isNull);
+    expect(c.said().last, 'user: add October');
+    end(c, h);
+  });
+
+  test('guard: words that the model answered start nothing any more', () async {
+    final c = await taskChat();
+    final h = await liveTasks(c);
+    await h.says('mail Bob the keys');
+    await h.answers('He has them already.');
+    await h.quiet(3000);
+    final late = await h.call('c1', 'task_start', {
+      'title': 'Bob',
+      'instructions': 'mail Bob the keys',
+    });
+    expect(late['error'], 'no-words');
+    end(c, h);
+  });
+
+  test('guard: the news is said to its end though the last words were for others', () async {
+    final c = await taskChat();
+    c.hold('notes');
+    final h = await liveTasks(c);
+    await h.says('look notes up');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'look notes up'});
+    await h.answers('On it.');
+    await h.says('did you see the match');
+    await h.call('c2', 'not_for_me');
+    c.release('notes');
+    await h.until(() => h.synthesized.isNotEmpty, 'the news');
+    await h.quiet(9000);
+    expect(h.synthesized.length, 1, reason: 'not begun again');
+    end(c, h);
+  });
+
+  test('guard: a look at the tasks, or a refused start, does not handle the words', () async {
+    for (final (name, args) in [
+      ('task_status', <String, Object?>{}),
+      ('task_start', {'title': 'Food', 'instructions': 'Order pizza'}),
+    ]) {
+      final c = await taskChat();
+      final board = createTaskBoard(agent: () => c.chat.agent!);
+      final h = await liveTasks(c, tasks: VoiceTasksOptions(board: board));
+      await h.says('do not mail Ann after all');
+      await h.call('c1', name, args);
+      board.start(
+        'mail Ann',
+        title: 'Ann',
+        options: const RunOptions(toolApprovalMode: ToolApprovalMode.askWrites),
+      );
+      await until(() => c.chat.value.pendingApprovals.isNotEmpty, 'the request');
+      await h.until(() => h.synthesized.isNotEmpty, 'the question');
+      expect(h.synthesized.first, startsWith('May I'), reason: name);
+      expect(c.ran, [], reason: name);
+      board.stopAll();
+      end(c, h);
+    }
+  });
 }
