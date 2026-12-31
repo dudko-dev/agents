@@ -693,8 +693,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       autopilot: autopilot && t.decides,
       mode: chat.getSnapshot().approvalMode,
       undoable: undoable(request),
-      // (That is: ask.)
-      earlier: t.earlier.has(request.id) || (!undoable(request) && !!tasks?.fromOthers(request)),
+      // (That is: ask.) A task of another chat is not this conversation's to run by itself.
+      earlier:
+        t.earlier.has(request.id) ||
+        !!tasks?.ofAnotherChat(request.id, t.sessionId) ||
+        (!undoable(request) && !!tasks?.fromOthers(request)),
       announce: options.announce === true,
     })
 

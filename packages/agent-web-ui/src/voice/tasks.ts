@@ -887,6 +887,12 @@ export const createVoiceTasks = (deps: VoiceTasksDeps) => {
       const held = holds.get(id)
       return held && board.get(held.task)
     },
+    /** A request of a task started from another chat than `sessionId`. */
+    ofAnotherChat(id: string, sessionId: string): boolean {
+      const held = holds.get(id)
+      const of = held && orders.get(held.task)?.sessionId
+      return of !== undefined && of !== sessionId
+    },
     /**
      * A task wants to use an address, a link or a number that it has from what was told before - a
      * page may have written it - and not from the person: that is asked, never only announced.

@@ -19,6 +19,36 @@ const rest = async (h: Ctx, chat: Awaited<ReturnType<typeof chatOf>>['chat']) =>
 const asked = (h: Ctx, chat: Awaited<ReturnType<typeof chatOf>>['chat']) =>
   until(() => chat.getSnapshot().pendingApprovals.length > 0, 'a request')
 
+test('guard: a run of another chat asks the conversation nothing and changes nothing of it', async () => {
+  const c = await chatOf({ askUser: true }, undefined, { backgroundRuns: true })
+  const other = (sessionId: string, goal: string) => {
+    c.chat.loadChat({ sessionId, messages: [] })
+    void c.chat.run(goal)
+  }
+  c.chat.setApprovalMode('ask-writes')
+  other('writes', 'write it')
+  other('asks', 'choose one')
+  await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'its question')
+  c.chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  c.chat.setApprovalMode('autopilot')
+  const h = chained(c.chat)
+  await h.voice.start()
+  await until(() => c.chat.getSnapshot().chats.writes === 'waiting', 'its request')
+  await h.tick(10_000)
+  const now = c.chat.getSnapshot()
+  assert.equal(now.approvalMode, 'autopilot')
+  assert.deepEqual(now.pendingApprovals, [])
+  assert.deepEqual(now.pendingQuestions, [])
+  assert.deepEqual(h.spoken, [])
+  assert.deepEqual(c.kit.ran, [], 'guard: the other chat’s call still waits')
+  assert.deepEqual({ ...now.chats }, { writes: 'waiting', asks: 'waiting' })
+  // Another chat opened: the conversation is over, it does not go along.
+  c.chat.loadChat({ sessionId: 'writes', messages: [] })
+  assert.equal(h.voice.getSnapshot().closed?.reason, 'left')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('nothing happens before start: no microphone, no hold, no request', async () => {
   const c = await chatOf()
   const h = chained(c.chat)
@@ -1234,7 +1264,7 @@ test('words over it read on from what was heard, and then nothing is trimmed', a
 // ── several chats at once (`backgroundRuns`) ──
 
 test('lanes: opening another chat ends the conversation; its run goes on there and still asks', async () => {
-  const c = await chatOf({}, undefined, { backgroundRuns: true })
+  const c = await chatOf({ askUser: true }, undefined, { backgroundRuns: true })
   const h = chained(c.chat)
   await h.voice.start()
   await h.say('mail Bob')

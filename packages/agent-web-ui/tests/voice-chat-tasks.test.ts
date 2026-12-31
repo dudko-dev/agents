@@ -1234,6 +1234,30 @@ test('another chat ends the conversation; the task goes on and answers in its ow
   end(c, h)
 })
 
+test('guard: autopilot of a conversation runs no call of another chat’s task by itself', async () => {
+  for (const other of [true, false]) {
+    const c = await taskChat()
+    c.hold('twice')
+    const h = await liveTasks(c, { announce: false })
+    await h.says('write twice')
+    await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write twice' })
+    await h.until(() => c.ran.length === 1, 'the first write, on autopilot')
+    h.voice.stop()
+    if (other) c.chat.loadChat({ sessionId: 'another' })
+    await h.start()
+    c.release('twice')
+    if (other) {
+      await h.until(() => h.voice.getSnapshot().session.approval !== undefined, 'the question')
+      await h.quiet(2000)
+      assert.deepEqual(c.ran, ['fs_write twice'])
+      assert.equal(c.chat.getSnapshot().pendingApprovals.length, 1, 'its card waits')
+    } else {
+      await h.until(() => c.ran.length === 2, 'the second, in its own chat')
+    }
+    end(c, h)
+  }
+})
+
 test('guard: a cleared, a deleted chat and a disposed one stop their tasks', async () => {
   for (const how of ['reset', 'forget', 'dispose'] as const) {
     const c = await taskChat()
