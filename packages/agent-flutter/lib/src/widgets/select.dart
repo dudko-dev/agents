@@ -16,6 +16,7 @@ class ChatSelect<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     required this.label,
+    this.placeholder = '',
     this.minHeight = minTarget,
     this.fontSize,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -31,10 +32,13 @@ class ChatSelect<T> extends StatelessWidget {
   final List<(T, String)> options;
   final ValueChanged<T> onChanged;
   final String label;
+
+  /// What the box says while [value] is none of the [options].
+  final String placeholder;
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
+    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? placeholder;
     return ChatMenuAnchor(
       align: ChatMenuAlign.stretch,
       semanticLabel: label,

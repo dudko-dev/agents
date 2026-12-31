@@ -729,14 +729,20 @@ class McpServers extends ChangeNotifier {
   }
 
   /// The person's rule for one tool (null: the consent mode decides).
-  Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) async {
+  Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) =>
+      setToolPermissions(name, {toolKey: permission});
+
+  /// [setToolPermission] for several tools at once, by their keys: one write of the list.
+  Future<void> setToolPermissions(String name, Map<String, ToolPermission?> choices) async {
     final spec = _specs[name];
     if (spec == null) return;
     final rules = {...spec.toolPermissions};
-    if (permission == null) {
-      rules.remove(toolKey);
-    } else {
-      rules[toolKey] = permission;
+    for (final MapEntry(key: toolKey, value: permission) in choices.entries) {
+      if (permission == null) {
+        rules.remove(toolKey);
+      } else {
+        rules[toolKey] = permission;
+      }
     }
     _specs[name] = spec.copyWith(toolPermissions: rules);
     final view = _views[name];
