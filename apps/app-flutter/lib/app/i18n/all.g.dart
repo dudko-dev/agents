@@ -635,6 +635,7 @@ const appWordKeys = <String>[
   'set.keyWriteNote',
   'set.keyWrites',
   'set.language',
+  'set.languageAuto',
   'set.models',
   'set.onlyAllowed',
   'set.operator',

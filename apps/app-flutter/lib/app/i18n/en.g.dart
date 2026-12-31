@@ -553,6 +553,7 @@ const appWordsEn =
     'Otherwise the assistant can only read. Changes are confirmed by the chat’s usual rules.\u0001'
     'Can change data\u0001'
     'Language\u0001'
+    'Automatic: {language}\u0001'
     'Models\u0001'
     'Only allowed\u0001'
     'Answers in the chat\u0001'

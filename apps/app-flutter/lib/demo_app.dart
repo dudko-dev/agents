@@ -3103,6 +3103,8 @@ class DemoAppState extends State<DemoApp> {
         if (!mounted || tag != _settings.lang || !appLanguageLoaded(tag)) return;
         setState(() {});
         _rebuildAll();
+        // The agent too: its cards of "App settings" speak the language that was just read.
+        _apply();
       }),
     );
   }
@@ -4388,7 +4390,9 @@ class DemoAppState extends State<DemoApp> {
     width: compact ? 132 : null,
     child: LanguageSelect(
       key: ValueKey(compact ? 'bar-lang' : 'select-lang'),
-      value: _settings.lang,
+      // Automatic: nothing kept, the device's language followed.
+      value: _settings.overrides['lang'] as String?,
+      detected: deviceLanguage(),
       names: appLocaleNames,
       onChanged: (v) => _update({'lang': v}),
     ),
