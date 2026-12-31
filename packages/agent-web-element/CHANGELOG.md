@@ -1,4 +1,4 @@
-# Unreleased
+# 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements
 - The `options` take `showFilesPanel`, `showChatNotHere`, `hostSettings` and `showHostChanges` of the React chat: a page can hide the Files panel or the note about a chat that is not here, and show each change the assistant made to the page's app with "Undo"

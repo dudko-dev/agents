@@ -1,4 +1,4 @@
-# Unreleased
+# 0.2.0 / 2026-12-31
 
 ### :tada: Enhancements
 - A backup of the Flutter app (`agent.dudko.dev/flutter-demo-backup`) may carry the header values of sites with keys under the passphrase

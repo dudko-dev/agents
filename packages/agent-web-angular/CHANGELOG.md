@@ -1,4 +1,4 @@
-# Unreleased
+# 1.9.0 / 2026-12-31
 
 ### :tada: Enhancements
 - **Several chats answered at once:** `injectAgent` takes `backgroundRuns` and has `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`; the types `RunRefusal`, `ChatActivity`, `HiddenChatFollower`, `ChatView`, `RunGoalOptions` and `AgentControllerMethods` are exported (on the next `@dudko.dev/agent-web-ui`)

@@ -1,4 +1,4 @@
-# Unreleased
+# 1.9.0 / 2026-12-31
 
 ### :tada: Enhancements
 - **The controller underneath is exposed:** `useAgent` returns `controller` (a ref), for what the methods do not cover - a voice conversation's `askAboutWrites`, `record`, `showSpoken` and `decide`; the types `AgentController` and `ChatExchange` are exported

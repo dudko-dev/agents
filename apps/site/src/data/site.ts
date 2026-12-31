@@ -13,6 +13,7 @@ import agentDartQuickjsPubspec from '../../../../packages/agent-dart-quickjs/pub
 import agentDartSqlitePubspec from '../../../../packages/agent-dart-sqlite/pubspec.yaml?raw'
 import agentFlutterPubspec from '../../../../packages/agent-flutter/pubspec.yaml?raw'
 import agentLlamadartPubspec from '../../../../packages/agent-flutter-llamadart/pubspec.yaml?raw'
+import agentTtsPubspec from '../../../../packages/agent-flutter-tts/pubspec.yaml?raw'
 import agentStorePubspec from '../../../../packages/agent-store-dart/pubspec.yaml?raw'
 import agentStoreIndexeddbPubspec from '../../../../packages/agent-store-indexeddb-dart/pubspec.yaml?raw'
 import agentStoreSqlitePubspec from '../../../../packages/agent-store-sqlite-dart/pubspec.yaml?raw'
@@ -244,8 +245,9 @@ const versionOf = (text: string, file: string): string => {
 /**
  * The ports of the agent to other languages and the Dart packages around them, with the versions in
  * this repository: the landing page's "In Dart, Flutter and Rust" group, three to a row on a wide
- * screen (the agents, then storage, then what a Dart agent can be given). Each has a docs page
- * (scripts/sync-docs.mjs PAGES).
+ * screen (the agents, then storage, then what a Dart agent or a Flutter app can be given). Each
+ * has a docs page (scripts/sync-docs.mjs PAGES) but the plugin for reading aloud, which links its
+ * README.
  */
 export const PORTS = [
   {
@@ -343,5 +345,15 @@ export const PORTS = [
       label: 'pub.dev',
       href: 'https://pub.dev/packages/dudko_agent_flutter_llamadart',
     },
+  },
+  {
+    name: 'dudko_agent_flutter_tts',
+    version: versionOf(agentTtsPubspec, 'packages/agent-flutter-tts/pubspec.yaml'),
+    where: 'Flutter · reading aloud',
+    summary:
+      'A text read aloud with the device’s own voices on Android, iOS, macOS and Windows: a plugin with no speech engine and no voice of its own.',
+    install: 'flutter pub add dudko_agent_flutter_tts',
+    docs: `${REPO}/tree/main/packages/agent-flutter-tts#readme`,
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_flutter_tts' },
   },
 ] as const

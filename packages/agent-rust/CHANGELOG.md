@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+_2026-12-31_
 
 - Compaction works with a model that thinks, as in the browser core. The summary call had a small
   output cap that the reasoning counts against (OpenAI, Gemini), so the summary came back empty,

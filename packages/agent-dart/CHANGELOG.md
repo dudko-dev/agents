@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.4
+
+_2026-12-31_
 
 - `mcpToolKey(server, tool)`: the key a server's tool is mounted under, for a rule or a choice
   filed about it.

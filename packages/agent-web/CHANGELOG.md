@@ -1,4 +1,4 @@
-# Unreleased
+# 1.13.0 / 2026-12-31
 
 ### :tada: Enhancements
 - **A settings form can check a site without a copy of the rules**: `siteEntryProblem`, `siteHeaderNameProblem` and `siteHeaderValueProblem` answer what is wrong with an entry of `egress.siteHeaders` instead of throwing; they are also in the new `@dudko.dev/agent-web/site-headers` entry, which loads no `ai`, `zod` or agent
