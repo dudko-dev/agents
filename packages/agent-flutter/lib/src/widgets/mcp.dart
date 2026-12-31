@@ -1095,7 +1095,9 @@ class _ToolRowState extends State<_ToolRow> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // The server's name and words for its tool: plain text.
-              Text(tool.key, style: t.text(mono: true, size: small)),
+              Text(tool.mounted ? tool.key : tool.name, style: t.text(mono: true, size: small)),
+              // Not offered to the model: the server's own app may still call it.
+              if (!tool.mounted) _Pill(l.t('mcpAppOnly')),
               if (tool.readOnly) _Pill(l.t('mcpReadOnly')),
               if (tool.destructive) _Pill(l.t('mcpDestructive'), color: t.danger),
             ],
@@ -1109,19 +1111,17 @@ class _ToolRowState extends State<_ToolRow> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-          if (tool.mounted) ...[
-            SizedBox(height: t.gap(6)),
-            ChatSelect<String>(
-              key: ValueKey('mcp-permission-${tool.key}'),
-              label: l.t('mcpPermission'),
-              value: value,
-              options: [
-                for (final v in const ['default', 'allow', 'ask', 'deny'])
-                  (v, l.t('mcpPermission.$v')),
-              ],
-              onChanged: _choose,
-            ),
-          ],
+          SizedBox(height: t.gap(6)),
+          ChatSelect<String>(
+            key: ValueKey('mcp-permission-${tool.key}'),
+            label: l.t('mcpPermission'),
+            value: value,
+            options: [
+              for (final v in const ['default', 'allow', 'ask', 'deny'])
+                (v, l.t('mcpPermission.$v')),
+            ],
+            onChanged: _choose,
+          ),
           _Unfold(
             open: _confirming,
             child: _Warning(

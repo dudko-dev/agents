@@ -47,7 +47,7 @@ Map<String, Object?> toolOf(String name, {bool? readOnly, bool? destructive}) =>
 };
 
 /// A server `files` connected to [fake].
-Future<McpServers> connected(WidgetTester tester, FakeMcp fake) async {
+Future<McpServers> connected(WidgetTester tester, FakeMcp fake, {bool apps = false}) async {
   final servers = McpServers(
     vault: MemoryVaultForTests(),
     redirectUrl: 'dudkoagent://oauth',
@@ -55,7 +55,7 @@ Future<McpServers> connected(WidgetTester tester, FakeMcp fake) async {
   );
   addTearDown(servers.dispose);
   await tester.runAsync(
-    () => servers.add(const McpServerSpec(name: 'files', url: 'https://mcp.example/mcp')),
+    () => servers.add(McpServerSpec(name: 'files', url: 'https://mcp.example/mcp', apps: apps)),
   );
   expect(servers.server('files')!.status, McpServerStatus.connected);
   return servers;
@@ -168,5 +168,35 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(servers.server('files'), isNull);
+  });
+
+  testWidgets('a tool for the server\'s app only is marked, and has its permission', (
+    tester,
+  ) async {
+    final servers = await connected(
+      tester,
+      FakeMcp([
+        toolOf('look', readOnly: true),
+        {
+          ...toolOf('paint', readOnly: true),
+          '_meta': {
+            'ui': {
+              'resourceUri': 'ui://files/paint',
+              'visibility': ['app'],
+            },
+          },
+        },
+      ]),
+      apps: true,
+    );
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('2 tools'));
+    final paint = find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('mcp-row-'),
+    );
+    expect(paint, findsNWidgets(2));
+    expect(find.text('for the app only'), findsOneWidget);
+    await permit(tester, 'files__paint', 'Never');
+    expect(rules(servers), {'files__paint': ToolPermission.deny});
   });
 }
