@@ -12,7 +12,7 @@ database lives in an isolate of its own, and the engine holds the guards itself.
 ```yaml
 dependencies:
   dudko_agent: ^0.3.0
-  dudko_agent_sqlite: ^0.1.1
+  dudko_agent_sqlite: ^0.1.2
 ```
 
 ```dart

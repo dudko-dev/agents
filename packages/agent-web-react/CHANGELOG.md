@@ -1,4 +1,4 @@
-# Unreleased
+# 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements
 - `<VoiceStartDialog>` puts its words in `.awr-voicedialog__text`, which scrolls over the buttons and says on `.awr-voicedialog__in` (`data-more`) that there is more

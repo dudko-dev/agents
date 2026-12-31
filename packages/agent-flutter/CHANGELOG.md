@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
+
+_2026-12-31_
 
 - **Background tasks by voice**: what a task spends counts in its chat's total; a chat left is
   kept until its task has put what became of it there; a token budget of the tasks
   (`VoiceTasksOptions.limits`, or a host's board) that is used up is asked about, and nothing
-  starts until the person says yes. Breaking for a host's own `ChatTaskHost`: `keep`, `spent`,
-  `ask`.
+  starts until the person says yes.
 - **The list of background tasks**: `VoiceScreenController(tasks:, onStopTask:)` lists them on the
   screen of a conversation, over the bar and the message box and beside a wide chat, also after the
   conversation (`VoiceTaskList`); a request says which task asks.
@@ -35,9 +36,7 @@
   same after a conversation, under the finger that pressed End. The start dialog's buttons that
   start, a request's Allow, Retry and an overheard line's Send take no press for their first 700 ms,
   so a double tap accepts nothing (`SettledPress`, exported for a host's own question).
-  `VoiceScreenOptions.buttonPlace` (`VoiceButtonPlace.send` / `header`). Breaking for a host's own
-  `AgentChatVoice`: `parts` takes `composer`, `AgentChatVoiceParts.header` may be null and has
-  `entry`.
+  `VoiceScreenOptions.buttonPlace` (`VoiceButtonPlace.send` / `header`).
 - Deleting the chat on screen opens the new one before the agent's memory of the old one is
   cleared, so what is written as it is left (a conversation by voice had not kept it yet) goes too.
 - `pickerRows`, `PickerModel`, `togglePin`, `withRecent`, `pinnedMax` and `recentMax` are exported:
