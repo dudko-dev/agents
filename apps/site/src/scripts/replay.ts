@@ -34,6 +34,8 @@ export const replayWhileVisible = (
   new IntersectionObserver(
     ([entry]) => {
       visible = Boolean(entry?.isIntersecting)
+      // For what moves by CSS alone: it pauses while this is off.
+      root.toggleAttribute('data-onscreen', visible)
       if (visible) void loop()
     },
     { threshold: 0.35 },
