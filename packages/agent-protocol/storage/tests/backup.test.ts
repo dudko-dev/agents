@@ -102,7 +102,7 @@ test('the committed fixtures are what the index froze, and the generator agrees'
 
 test("an old fixture is the app's own file, byte for byte (while the app still has it)", () => {
   const old = index.archives.filter((a) => a.group === 'old')
-  assert.equal(old.length, 12)
+  assert.equal(old.length, 13)
   for (const a of old) {
     const own = join(REPO_ROOT, a.source!)
     if (existsSync(own))
