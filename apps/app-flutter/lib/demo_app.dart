@@ -5097,7 +5097,7 @@ class DemoAppState extends State<DemoApp> {
     maxMinutes: _settings.voiceChatMaxMinutes,
     strict: _settings.voiceChatStrict,
     autopilot: _settings.voiceChatAutopilot,
-    autopilotSeen: _settings.voiceChatAutopilotSeen,
+    autopilotSeenVersion: _settings.voiceChatAutopilotSeenVersion,
     consent: _settings.voiceChatConsent,
     approvalMode: _settings.approvalMode,
   );

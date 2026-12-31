@@ -116,7 +116,7 @@ final Map<String, void Function(_Here here)> _carried = {
   'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
   'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
   'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
-  'voiceChatAutopilotSeen': (h) => expect(h.set['voiceChatAutopilotSeen'], true),
+  'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
   // GUARD: a server's permission is kept under its address here, which an id does not say.
   'voiceChatConsent': (h) => expect(h.set['voiceChatConsent'], ['provider:google']),
   'imageGeneration': (h) => expect(h.set['imageGeneration'], false),

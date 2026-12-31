@@ -258,8 +258,8 @@ bool _voiceChatKinds(Map<Object?, Object?> s) {
         'voiceChat',
         'voiceChatStrict',
         'voiceChatAutopilot',
-        'voiceChatAutopilotSeen',
       ].every((k) => opt(k, (v) => v is bool)) &&
+      opt('voiceChatAutopilotSeenVersion', (v) => v is num) &&
       opt('voiceChatWay', (v) => str(v, 16)) &&
       opt('voiceChatName', (v) => str(v, 200)) &&
       opt('voiceChatSilenceMinutes', (v) => v is num) &&
@@ -400,6 +400,9 @@ void _voiceChat(Map<Object?, Object?> s, Map<String, Object?> out) {
   if (s['voiceChatMaxMinutes'] case final num minutes when minutes.isFinite) {
     out['voiceChatMaxMinutes'] = minutes.round().clamp(1, 120);
   }
+  if (s['voiceChatAutopilotSeenVersion'] case final num seen when seen.isFinite) {
+    out['voiceChatAutopilotSeenVersion'] = seen.round().clamp(0, 1000);
+  }
   if (s['voiceChatConsent'] case final List<Object?> agreed) {
     // A cloud provider's permission for its sound means the same here. A server's is kept under
     // its address here, which the web's id does not say: it is asked again.
@@ -464,7 +467,7 @@ Part<Map<String, Object?>> webSettings(
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
     'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser', //
-    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot', 'voiceChatAutopilotSeen',
+    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }

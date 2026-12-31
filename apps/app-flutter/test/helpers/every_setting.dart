@@ -111,7 +111,7 @@ const everySetting = <String, Object?>{
   'voiceChatMaxMinutes': 60,
   'voiceChatStrict': true,
   'voiceChatAutopilot': false,
-  'voiceChatAutopilotSeen': true,
+  'voiceChatAutopilotSeenVersion': 2,
   'voiceChatConsent': ['provider:google'],
 };
 

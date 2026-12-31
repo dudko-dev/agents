@@ -288,7 +288,7 @@ Conversation _conversation(
       maxMinutes: 30,
       strict: false,
       autopilot: false,
-      autopilotSeen: false,
+      autopilotSeenVersion: 0,
       consent: consent,
       approvalMode: 'ask-writes',
     ),

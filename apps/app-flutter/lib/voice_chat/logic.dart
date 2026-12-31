@@ -90,10 +90,15 @@ MinutePrice? priceOf(String way, ChainRoute chain) {
 /// The chat modes a conversation may run actions in by itself; a stricter one is kept.
 bool carries(String mode) => mode == 'autopilot' || mode == 'ask-writes';
 
+/// The version of the warning's words (the web app's `AUTOPILOT_WARNING`): one accepted in an
+/// earlier form is shown once more.
+const autopilotWarningVersion = 2;
+
 /// Whether the start dialog warns that autopilot will be on: the setting is on, the chat asks
-/// about changes, and the warning was not accepted before.
-bool warnsAutopilot({required bool setting, required String mode, required bool seen}) =>
-    setting && mode == 'ask-writes' && !seen;
+/// about changes, and this form of the warning was not accepted before ([seen]: the version
+/// accepted, 0 none).
+bool warnsAutopilot({required bool setting, required String mode, required int seen}) =>
+    setting && mode == 'ask-writes' && seen < autopilotWarningVersion;
 
 /// The autopilot a conversation starts with. On only with the setting on and the person's word for
 /// it: the chat is on autopilot already, the warning shown now was accepted ([accepted], the
@@ -101,7 +106,7 @@ bool warnsAutopilot({required bool setting, required String mode, required bool 
 bool autopilotFor({
   required bool setting,
   required String mode,
-  required bool seen,
+  required int seen,
   required bool accepted,
 }) {
   if (!setting || !carries(mode)) return false;

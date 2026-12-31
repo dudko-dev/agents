@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import 'device_audio.dart';
 import 'microphone_record.dart';
+import 'lead_player.dart';
 import 'pcm_player.dart';
 import 'pcm_player_android.dart';
 import 'pcm_player_apple.dart';
@@ -18,7 +19,7 @@ GeminiLiveAudio platformLiveAudio() => DeviceLiveAudio(
   microphone: defaultTargetPlatform == TargetPlatform.linux
       ? PulseMicrophone()
       : RecordMicrophone(),
-  player: platformPcmPlayer(),
+  player: LeadPlayer(platformPcmPlayer()),
 );
 
 /// The person can speak over the agent: false where nothing cancels its echo.

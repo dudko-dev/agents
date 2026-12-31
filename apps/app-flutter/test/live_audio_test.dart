@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart' show pcmToWav;
 import 'package:dudko_agent_app/engines/live_audio/capture_worklet.dart';
 import 'package:dudko_agent_app/engines/live_audio/device_audio.dart';
+import 'package:dudko_agent_app/engines/live_audio/lead_player.dart';
 import 'package:dudko_agent_app/engines/live_audio/microphone_record.dart';
 import 'package:dudko_agent_app/engines/live_audio/pcm_player.dart';
 import 'package:dudko_agent_app/engines/live_audio/pulse.dart';
@@ -633,6 +634,73 @@ void main() {
     expect(clock.playedMs(), 250);
     clock.reset();
     expect(clock.playedMs(), 0);
+  });
+
+  testWidgets('a streamed voice starts a moment later, more so each time it runs out', (
+    tester,
+  ) async {
+    var now = 1000.0;
+    final inner = FakePlayer();
+    final player = LeadPlayer(inner, now: () => now);
+    List<String> played() => [...inner.log.where((l) => l.startsWith('play '))];
+    Future<void> after(int ms) async {
+      now += ms;
+      await tester.pump(Duration(milliseconds: ms));
+    }
+
+    // 100 ms of sound.
+    final piece = Int16List(2400);
+    player.play(piece);
+    expect(played(), isEmpty, reason: 'held for the lead');
+    await after(199);
+    expect(played(), isEmpty);
+    await after(1);
+    expect(played(), hasLength(1));
+    // While sound is left, the next one goes straight on.
+    player.play(piece);
+    expect(played(), hasLength(2));
+    // Ran out in the middle of an answer: 0.3 s now, and pieces that come meanwhile wait with it,
+    // in their order.
+    await after(500);
+    player.play(piece);
+    player.play(Int16List(1));
+    await after(299);
+    expect(played(), hasLength(2));
+    await after(1);
+    expect(played(), ['play 2400', 'play 2400', 'play 2400', 'play 1']);
+    // 0.4 s at most.
+    await after(500);
+    player.play(piece);
+    await after(399);
+    expect(played(), hasLength(4));
+    await after(1);
+    expect(played(), hasLength(5));
+    await after(500);
+    player.play(piece);
+    await after(399);
+    expect(played(), hasLength(5));
+    await after(1);
+    expect(played(), hasLength(6));
+    // A long pause begins something new: the short lead again.
+    await after(5000);
+    player.play(piece);
+    await after(200);
+    expect(played(), hasLength(7));
+    // Silenced, what is held goes, and the next one begins anew.
+    await after(500);
+    player.play(piece);
+    player.silence();
+    await after(1000);
+    expect(played(), hasLength(7));
+    player.play(piece);
+    await after(200);
+    expect(played(), hasLength(8));
+    // Closed, nothing more comes.
+    await after(500);
+    player.play(piece);
+    player.close();
+    await after(1000);
+    expect(played(), hasLength(8));
   });
 
   group('WAV', () {
