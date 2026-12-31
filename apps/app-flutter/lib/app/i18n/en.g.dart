@@ -313,6 +313,7 @@ const appWordsEn =
     'Name (optional)\u0001'
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.\u0001'
     'Remove\u0001'
+    'Remove {name} from this device, with its headers and sign-in?\u0001'
     'MCP servers\u0001'
     'Address\u0001'
     'Add\u0001'
