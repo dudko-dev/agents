@@ -94,4 +94,15 @@ void main() {
       expect(sameThinkingLevels(['auto'], null), isFalse);
     },
   );
+
+  test('a level the models do not offer: the default says so', () {
+    final en = AgentLabels.english;
+    expect(thinkingChoiceLabel(en, 'auto'), 'Default');
+    expect(
+      thinkingChoiceLabel(en, 'auto', fellBack: 'xhigh'),
+      'Default (Extra high not available for these models)',
+    );
+    // Only the default says it.
+    expect(thinkingChoiceLabel(en, 'high', fellBack: 'xhigh'), 'High');
+  });
 }
