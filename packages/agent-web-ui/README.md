@@ -501,7 +501,7 @@ read aloud, and count once the voice has passed them.
 One cannot talk over the very first sentence of a conversation. The browser's echo canceller needs
 a moment to learn the loudspeaker, so the assistant's own words come back through the microphone and
 would stop it. For the first `openingGuardMs` of sound it makes (2500; every transport takes it, 0
-turns it off) the chained transport takes what the owner's microphone hears for silence, and the
+turns it off) the chained transport takes what the person's own microphone hears for silence, and the
 others send silence to their provider. Stopping by a button works at once, and what is said as soon
 as the sound is over is heard.
 
