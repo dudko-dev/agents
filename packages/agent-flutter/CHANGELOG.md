@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The button into a conversation stands in the message box**, in Send's place while there is
+  nothing to send, and "/voice" starts the same. A press begun before the button took Stop's or
+  Send's place, and any within 700 ms of it, opens no microphone; a key held down is one press.
+  `VoiceScreenOptions.buttonPlace` (`VoiceButtonPlace.send` / `header`). Breaking for a host's own
+  `AgentChatVoice`: `parts` takes `composer`, `AgentChatVoiceParts.header` may be null and has
+  `entry`.
 - Deleting the chat on screen opens the new one before the agent's memory of the old one is
   cleared, so what is written as it is left (a conversation by voice had not kept it yet) goes too.
 - `pickerRows`, `PickerModel`, `togglePin`, `withRecent`, `pinnedMax` and `recentMax` are exported:

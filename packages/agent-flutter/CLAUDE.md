@@ -206,7 +206,12 @@ avoided goes in the README.
   (`emOf`) in `screen.dart` / `bar.dart` / `dialog.dart`. `controller.dart` is `use-voice-chat.tsx`
   (what stands where, the focus, the indicator over what covers the header), `options.dart` the
   public options, `header.dart`, `approval.dart`, `orb.dart` (drawn, no assets) and `parts.dart` the
-  pieces. The chat knows only the slot, `widgets/voice_slot.dart` (`AgentChatVoice`, its parts, and
+  pieces. The way in is the composer's (`AgentChatVoiceEntry` in the parts, `composer.dart`): in
+  Send's place while the box is empty, and "/voice" (`SlashCommand.opensView`: run inside the
+  Enter, also while the agent works). Guards, `test/voice_button_test.dart`: a press begun before
+  the button took Stop's or Send's place, or within 700 ms of it (the press's start and its end),
+  starts nothing; key repeats are swallowed. NOT ported: the web's `'toolbar'` place and the
+  narrow-bar squeeze; a focus kept on the button when it turns into Send. The chat knows only the slot, `widgets/voice_slot.dart` (`AgentChatVoice`, its parts, and
   `AgentChatVoiceCover`: a side panel lies over the chat), and gives way with
   `widgets/giving_column.dart`. A change to the web's screen is made here too. Different on
   purpose: in a wide chat whose side panels leave the column thin (less the header's margin: 300 px
