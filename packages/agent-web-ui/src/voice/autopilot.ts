@@ -35,9 +35,10 @@ export const voiceAutopilotStep = (
   if (!autopilot || earlier) return 'ask'
   if (mode !== 'autopilot' && mode !== 'ask-writes') return 'ask'
   // A change of the app, an app's own call, a server's skill, an explicit rule, code under a
-  // server's skill: each is a person's to decide. A read asked about is one of these too.
+  // server's skill, a tool outside what a schedule's run was allowed: each is a person's to
+  // decide. A read asked about is one of these too.
   if (request.change || request.app || request.skill || request.rule) return 'ask'
-  if (request.mcpSkills?.length || request.readOnly) return 'ask'
+  if (request.mcpSkills?.length || request.beyondGrant || request.readOnly) return 'ask'
   return undoable || !announce ? 'run' : 'announce'
 }
 

@@ -265,6 +265,10 @@ const changeOf = (event: object): { change?: ApprovalChange } => {
   return whole ? { change: c as ApprovalChange } : {}
 }
 
+// The core's `beyondGrant`: read as data, for the cores whose event does not declare it.
+const beyondGrantOf = (event: object): Pick<ApprovalView, 'beyondGrant'> =>
+  (event as { beyondGrant?: unknown }).beyondGrant === true ? { beyondGrant: true } : {}
+
 // The core's `site` (`egress.ask`): taken whole or not at all.
 const siteOf = (event: object): { site?: { host: string; url: string } } => {
   const s = (event as { site?: { host?: unknown; url?: unknown } }).site
@@ -766,6 +770,7 @@ const applySubagent = (
                 ...(inner.skill ? { skill: inner.skill } : {}),
                 ...(inner.rule ? { rule: inner.rule } : {}),
                 ...(inner.mcpSkills?.length ? { mcpSkills: inner.mcpSkills } : {}),
+                ...beyondGrantOf(inner),
                 ...summaryOf(inner.summary),
                 ...siteOf(inner),
                 ...siteWriteOf(inner),
@@ -1715,6 +1720,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.skill ? { skill: event.skill } : {}),
             ...(event.rule ? { rule: event.rule } : {}),
             ...(event.mcpSkills?.length ? { mcpSkills: event.mcpSkills } : {}),
+            ...beyondGrantOf(event),
             ...summaryOf(event.summary),
             ...changeOf(event),
             ...siteOf(event),

@@ -75,6 +75,7 @@ test('what a person has to decide is asked, undoable or not', () => {
     { rule: 'mail__*' },
     { mcpSkills: ['s/n'] },
     { readOnly: true },
+    { beyondGrant: true },
   ]
   for (const over of cases) {
     assert.equal(step({}, over), 'ask', JSON.stringify(over))
