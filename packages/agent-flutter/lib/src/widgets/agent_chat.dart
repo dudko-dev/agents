@@ -419,6 +419,11 @@ class AgentChatActions {
   void newChat() => _chat?._newChat();
 }
 
+/// The narrowest column whose header holds, beside its own buttons, a conversation's offer, or
+/// ([on]) its indicator: the time and the autopilot's badge, about 300 px in the longest language.
+double _voiceRoom(BuildContext context, {required bool on}) =>
+    on ? 200 + MediaQuery.textScalerOf(context).scale(300) : 300;
+
 class AgentChat extends StatefulWidget {
   const AgentChat({
     super.key,
@@ -2317,6 +2322,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       builder: (context, box) {
         // On a phone held upright the header stays as it is when the keyboard opens.
         final lowHeader = low && box.maxWidth >= 500;
+        // A wide chat whose side panels leave this column thin (a tablet): the header has no room
+        // for a conversation's indicator, or its offer, among its buttons.
+        final margin = lowHeader ? null : widget.headerStyle?.margin;
+        final below =
+            talk != null &&
+            !narrow &&
+            box.maxWidth - (margin?.horizontal ?? 0) < _voiceRoom(context, on: talk.active);
         final header = widget.showHeader
             ? _header(
                 context,
@@ -2330,6 +2342,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 filesOpen,
                 talk,
                 low: lowHeader,
+                voiceBelow: below,
               )
             : null;
         return Column(
@@ -2339,8 +2352,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             // gets the glass on that box (`_header`), not a full-width pane behind it.
             if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
             ?notHere,
-            // A header of the host's own, or none: the conversation's indicator has a row.
-            if (header == null && talk != null)
+            // A header of the host's own or none, or one with no room: the conversation's indicator
+            // has a row.
+            if ((header == null || below) && talk != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
                 child: Align(alignment: AlignmentDirectional.centerEnd, child: talk.header),
@@ -2421,6 +2435,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool filesOpen,
     AgentChatVoiceParts? talk, {
     required bool low,
+    required bool voiceBelow,
   }) {
     final status = s.isRunning ? 'running' : s.status;
     final talking = talk?.active ?? false;
@@ -2491,7 +2506,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               child: UsagePart(usage: s.totalUsage, index: i, title: l.t('totalUsage')),
             ),
       ],
-      ?talk?.header,
+      if (!voiceBelow) ?talk?.header,
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
           key: const ValueKey('files-open'),

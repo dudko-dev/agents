@@ -989,6 +989,8 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
   `onAutopilotOff` the header only says that autopilot is on.
 - `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
   state for each frame; without it they follow `state.level`.
+- Where both side panels leave a wide chat's column too thin (a tablet), the header's button and
+  indicator have a row of their own under it.
 - A screen reader is told the state and a request's question, not each word heard or said. With
   `MediaQuery.disableAnimations` nothing moves.
 - The words are the labels `voice.*`, in all 33 languages; `ways`, `auto` and a request's `title`,

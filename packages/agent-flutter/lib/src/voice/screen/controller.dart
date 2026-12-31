@@ -457,9 +457,16 @@ class _VoiceHeadState extends State<_VoiceHead> {
               },
             ),
           ];
+          // Two lines where the two do not stand side by side (a thin column).
           return widget.compact
               ? VoicePill(children: parts)
-              : Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: parts);
+              : Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: parts,
+                );
         },
       ),
     );

@@ -209,7 +209,9 @@ avoided goes in the README.
   pieces. The chat knows only the slot, `widgets/voice_slot.dart` (`AgentChatVoice`, its parts, and
   `AgentChatVoiceCover`: a side panel lies over the chat), and gives way with
   `widgets/giving_column.dart`. A change to the web's screen is made here too. Different on
-  purpose: a failure in a narrow bar has its buttons under the words; a failure put away stays away
+  purpose: in a wide chat whose side panels leave the column thin (less the header's margin: 300 px
+  for the button, 500 px and more with the text's size for the indicator) the header's part has a
+  row of its own - the web's header squeezes by CSS, this one cannot; a failure in a narrow bar has its buttons under the words; a failure put away stays away
   whatever it says next, until a start; the indicator over a sheet or a page is an entry of the root
   overlay. NOT ported: the list of background tasks. Tests: `test/voice_screen_test.dart` (what a tap
   does, the guards), `test/voice_screen_fit_test.dart` (every state at every size, text at twice the

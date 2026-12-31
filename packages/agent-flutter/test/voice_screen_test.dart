@@ -203,6 +203,51 @@ void main() {
       }
     });
 
+    testWidgets('a tablet with both panels: a row of its own, and the header fits', (tester) async {
+      final r = VoiceRig(tester);
+      late ChatStore store;
+      await tester.runAsync(() async {
+        store = ChatStore(await newDatabaseFactoryMemory().openDatabase('tablet'));
+      });
+      Widget build(VoiceRig r) => AgentChat(
+        key: const ValueKey('chat'),
+        controller: r.chat,
+        voice: r.voice,
+        history: store,
+        defaultHistoryOpen: true,
+        files: VirtualFileSystem(),
+        // Panels as wide as these leave a tablet's column about 230 px, as the app's do.
+        historyWidth: 270,
+        filesWidth: 270,
+        coarsePointer: true,
+        locale: 'it',
+        headerStart: const SizedBox(width: 40, height: 24),
+        headerEnd: const SizedBox(width: 44, height: 44),
+        headerStyle: const ChatHeaderStyle(margin: EdgeInsets.symmetric(horizontal: 20)),
+      );
+      final title = find.byKey(const ValueKey('files-open'));
+      // The row is under the header: lower than the header's own buttons.
+      bool below(Finder what) => tester.getTopLeft(what).dy >= tester.getBottomLeft(title).dy;
+      for (final (width, scale) in const [(768.0, 1.0), (900.0, 1.0), (1024.0, 2.0)]) {
+        final at = '$width x$scale';
+        await r.show(voiceOff);
+        await r.pump(size: Size(width, 1024), scale: scale, build: build);
+        if (find.byKey(const ValueKey('files-add')).evaluate().isEmpty) await r.tap(title);
+        expect(find.byKey(const ValueKey('files-add')), findsOneWidget, reason: at);
+        expect(tester.takeException(), isNull, reason: '$at offer');
+        expect(voiceKey('entry'), findsOneWidget, reason: at);
+        expect(voiceKey('entry').hitTestable(), findsOneWidget, reason: at);
+        if (width == 768) expect(below(voiceKey('entry')), isTrue, reason: '$at: in the header');
+        await r.show(voiceOn(autopilot: true));
+        expect(tester.takeException(), isNull, reason: '$at on');
+        expect(below(voiceKey('timer')), isTrue, reason: '$at on: in the header');
+        expectIndicator(tester, at);
+      }
+      // A wide window has room for it among the header's buttons.
+      await r.pump(size: const Size(1600, 1000), build: build);
+      expect(below(voiceKey('timer')), isFalse);
+    });
+
     testWidgets('without a header, and with one of the host’s own', (tester) async {
       final r = VoiceRig(tester, start: voiceOn());
       for (final size in [_phone, _desktop]) {

@@ -30,7 +30,9 @@
   `AgentChat(voice: VoiceScreenController(...))`, off unless given): a button in the header, the
   dialog before a start with its price, limits and the autopilot warning, the microphone's
   indicator with the time wherever you are in the chat, a bar in the message box's place and, on a
-  narrow or low chat, a screen of its own; approvals on a card, a failure with Retry. It draws a
+  narrow or low chat, a screen of its own; approvals on a card, a failure with Retry. Where both
+  side panels leave a wide chat's column too thin for them (a tablet), the header's button and
+  indicator have a row of their own under it. It draws a
   `VoiceViewState` and opens no microphone. `AgentChatVoice` is the slot for a screen of your own.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
