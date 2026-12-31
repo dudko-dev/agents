@@ -46,6 +46,13 @@ String controllerThinkingOf(String choice) => switch (choice) {
   _ => thinkingChoices.contains(choice) ? choice : 'auto',
 };
 
+/// The settings' word for one of the controller's levels (`controllerThinkingOf` the other way).
+String settingsThinkingOf(String level) => switch (level) {
+  'auto' => 'off',
+  'off' => 'none',
+  _ => level,
+};
+
 const approvalModes = ['autopilot', 'ask-writes', 'ask-all', 'read-only'];
 const chatSkins = ['default', 'glass'];
 const chatThemes = ['auto', 'light', 'dark'];

@@ -42,6 +42,7 @@ import 'app/roles_screen.dart';
 import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/thinking_levels.dart';
 import 'app/summariser.dart';
 import 'app/site_key_form.dart';
 import 'app/tools_ui.dart';
@@ -1847,7 +1848,7 @@ class DemoAppState extends State<DemoApp> {
       ratio: window == null
           ? defaultCompactionThresholdRatio
           : thresholdShare(
-              config.copyWith(thinking: _settings.thinking == 'off' ? null : _settings.thinking),
+              config.copyWith(thinking: thinkingRunLevelOf(_thinkingLevel)),
               window,
               overhead,
             ),
@@ -2658,7 +2659,7 @@ class DemoAppState extends State<DemoApp> {
       tunings: _listings.tunings,
       roleTuning: _settings.roleTuning,
       window: window > 0 ? window : null,
-      chatThinking: _settings.thinking != 'off',
+      chatThinking: _thinkingLevel != 'auto',
     );
     // A role that calls tools through instructions makes the run prompted: the core's tool mode
     // is one per run (`runFacts().prompted`).
@@ -2971,12 +2972,29 @@ class DemoAppState extends State<DemoApp> {
     old?.dispose();
   }
 
+  /// The chat's thinking by the roles' models; null where they say nothing (an agent on a
+  /// server, a list not read yet): every level is offered.
+  ChatThinking? get _chatThinking {
+    final stored = controllerThinkingOf(_settings.thinking);
+    if (_model.runtime == ModelRuntime.device) return chatThinkingOf(const [], stored);
+    final roles = _roles;
+    return roles == null ? null : chatThinkingOf(chatThinkingLevels(roles), stored);
+  }
+
+  /// The level the next run is given.
+  ThinkingChoice get _thinkingLevel =>
+      _chatThinking?.level ?? controllerThinkingOf(_settings.thinking);
+
+  /// The level the controller was last given: a change from it is the chat's own.
+  String? _liveThinking;
+
   /// The consent mode and the thinking level: applied at once, mid-run even.
   void _live() {
     final c = _controller;
     if (c == null) return;
     if (c.value.approvalMode != _settings.approvalMode) c.setApprovalMode(_settings.approvalMode);
-    final thinking = controllerThinkingOf(_settings.thinking);
+    final thinking = _thinkingLevel;
+    _liveThinking = thinking;
     if (c.value.thinking != thinking) c.setThinking(thinking);
   }
 
@@ -2990,12 +3008,14 @@ class DemoAppState extends State<DemoApp> {
     if (mode != _settings.approvalMode && approvalModes.contains(mode)) {
       patch['approvalMode'] = mode;
     }
-    final thinking = switch (c.value.thinking) {
-      'auto' => 'off',
-      'off' => 'none',
-      final level => level,
-    };
-    if (thinking != _settings.thinking && settingsThinkingChoices.contains(thinking)) {
+    final thinking = settingsThinkingOf(c.value.thinking);
+    // Only a level the chat itself chose: the level kept is not overwritten by the one a run
+    // fell back to.
+    if (_liveThinking != null &&
+        c.value.thinking != _liveThinking &&
+        thinking != _settings.thinking &&
+        settingsThinkingChoices.contains(thinking)) {
+      _liveThinking = c.value.thinking;
       patch['thinking'] = thinking;
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
@@ -4705,7 +4725,7 @@ class DemoAppState extends State<DemoApp> {
       for (final t in tiers)
         jsonEncode(_listings.tunings[tuningKey(roles[t].provider, roles[t].model.id)]?.toJson()),
       jsonEncode(levels),
-      _settings.thinking != 'off',
+      _thinkingLevel != 'auto',
     ].join(',');
   }
 
@@ -5670,6 +5690,21 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The chat's thinking chip with the levels the roles' models take; null: the package's own.
+  ComposerThinkingChip? _thinkingChip(BuildContext context) {
+    final thinking = _chatThinking;
+    if (thinking == null || thinking.offered.length < 2) return null;
+    final l = AgentLabels.of(context);
+    return ComposerThinkingChip(
+      value: thinking.level,
+      options: [
+        for (final id in thinking.offered)
+          (id: id, label: thinkingChoiceLabel(l, id, fellBack: thinking.fellBack)),
+      ],
+      onChange: (level) => _update({'thinking': settingsThinkingOf(level)}),
+    );
+  }
+
   Widget _chat(BuildContext context, Map<String, String> tokens) {
     final look = DemoLook.read(context);
     final c = _controller;
@@ -5855,7 +5890,9 @@ class DemoAppState extends State<DemoApp> {
         model: c is RemoteAgentController ? null : _modelChip(model),
         // The thinking chip: the controller's level for the NEXT run - the same setting as
         // Settings → Models → Advanced.
-        showThinking: s.thinkingChip,
+        // No chip where no model can be told to think (on this device).
+        showThinking: s.thinkingChip && _chatThinking?.offered.isEmpty != true,
+        thinking: s.thinkingChip ? _thinkingChip(context) : null,
         showCommands: s.commands,
         commands: s.orchestrate
             ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
