@@ -108,7 +108,7 @@ test.describe('a phone with a status bar and a home indicator', () => {
     ).toBeLessThanOrEqual(0)
   })
 
-  test('without insets (a browser tab, an installed Android app) nothing is added', async ({
+  test('without insets (a browser tab, an installed Android app) the message box keeps off the edge', async ({
     page,
   }) => {
     await chat(page)
@@ -116,7 +116,7 @@ test.describe('a phone with a status bar and a home indicator', () => {
     expect(at.html).toBe(at.window.height)
     expect(at.header.top).toBe(BAR_TOP)
     expect(at.footer.bottom).toBe(at.window.height)
-    expect(at.composer.bottom).toBe(at.window.height)
+    expect(at.composer.bottom).toBe(at.window.height - 8)
     expect(at.body.left).toBe(0)
     expect(at.body.right).toBe(at.window.width)
     expect(
