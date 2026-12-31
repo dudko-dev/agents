@@ -75,7 +75,7 @@ export interface UseAgentReturn extends AgentControllerMethods {
   /**
    * The controller underneath, once made (`undefined` before the mount and on the server). For
    * what the refs and methods do not cover: a voice conversation's `askAboutWrites`, `record`,
-   * `showSpoken` and `decide`. `dispose` is the scope's to call.
+   * `showSpoken`, `markHeard` and `decide`. `dispose` is the scope's to call.
    */
   controller: Readonly<ShallowRef<AgentController | undefined>>
 }

@@ -621,8 +621,8 @@ export interface AgentController extends AgentControllerActions {
 /**
  * Every method a binding forwards to its caller: the actions, and what runs in several chats add.
  * A binding typed by it does not compile while one is missing. What a voice conversation needs
- * (`askAboutWrites`, `record`, `showSpoken`, `decide`) is not among them: it drives the
- * controller itself.
+ * (`askAboutWrites`, `record`, `showSpoken`, `markHeard`, `decide`) is not among them: it drives
+ * the controller itself.
  */
 export type AgentControllerMethods = Omit<
   AgentController,

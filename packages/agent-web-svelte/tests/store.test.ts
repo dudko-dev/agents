@@ -610,7 +610,7 @@ test('store: backgroundRuns - a chat goes on, is marked and followed, through a 
 
 // ── the controller ───────────────────────────────────────────────────────
 
-test('store: the live controller is exposed - a voice conversation drives it: record, showSpoken, askAboutWrites, decide', async () => {
+test('store: the live controller is exposed - a voice conversation drives it: record, showSpoken, markHeard, askAboutWrites, decide', async () => {
   // The model's every answer outside the stages is one word: `decide`'s.
   const agent = createAgent(base(plain('yes').model))
   assert.equal(agent.controller, undefined, 'nothing is made for a store nobody reads')
@@ -630,6 +630,7 @@ test('store: the live controller is exposed - a voice conversation drives it: re
       'dispose',
       'followRefusals',
       'getSnapshot',
+      'markHeard',
       'record',
       'showSpoken',
     ],
@@ -638,6 +639,9 @@ test('store: the live controller is exposed - a voice conversation drives it: re
   assert.equal(controller.record({ user: 'what is said', assistant: 'what is answered' }), true)
   await until(() => view.last().messages.length === 2, 'the exchange in the store')
   controller.showSpoken(view.last().messages[1].id, 'what is')
+  assert.equal(view.last().messages[1].content, 'what is')
+  controller.markHeard(view.last().messages[1].id, 4)
+  assert.equal(view.last().messages[1].heardUpTo, 4)
   assert.equal(view.last().messages[1].content, 'what is')
   const release = controller.askAboutWrites()
   assert.equal(typeof release, 'function')
