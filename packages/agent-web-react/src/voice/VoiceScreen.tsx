@@ -12,6 +12,7 @@ import { motionOf } from '../components/flip.js'
 import { MicControl, orbModeOf, Overheard, type VoiceViewProps } from './controls.js'
 import { KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
+import { SettledButton } from './SettledButton.js'
 import { VoiceApproval } from './VoiceApproval.js'
 import { VoiceOrb } from './VoiceOrb.js'
 import { cx, useIsoLayoutEffect } from './shared.js'
@@ -192,9 +193,9 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
             {failed ? (
               <>
                 {onRetry && (
-                  <button type="button" className="awr-btn awr-btn--primary" onClick={onRetry}>
+                  <SettledButton className="awr-btn awr-btn--primary" onClick={onRetry}>
                     {L.voice.retry}
-                  </button>
+                  </SettledButton>
                 )}
                 {onDismiss && (
                   <button type="button" className="awr-btn" onClick={onDismiss}>

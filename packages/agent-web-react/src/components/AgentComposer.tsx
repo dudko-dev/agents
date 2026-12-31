@@ -2035,7 +2035,8 @@ export const AgentComposer = ({
   const pressedAt = useRef<number | undefined>(undefined)
   useIsoLayoutEffect(() => {
     // `busy` and `canSend` too: a conversation under way offers no button, but Stop is there.
-    if (!talks) spot.current.meant ||= voiceInSend || busy || canSend
+    // And with no way in at all, a conversation's bar stood here.
+    if (!talks) spot.current.meant ||= voiceInSend || busy || canSend || !voiceEntry
     else if (spot.current.meant) spot.current = { meant: false, since: performance.now() }
   })
   /** When the press behind this click began: now, for a click with none (a screen reader's). */

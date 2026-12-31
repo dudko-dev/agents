@@ -334,8 +334,9 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
       active: active && on,
       // What this view asks about is not asked a second time by the transcript.
       ...(active && asked ? { approvalId: asked.id } : {}),
-      // The way in for the message box; while the microphone is on there is none.
-      ...(!on && place !== 'header'
+      // The way in for the message box; while the microphone is on there is none, and none while
+      // a conversation that failed still stands in the box's place: Close, tapped twice, begins none.
+      ...(!active && place !== 'header'
         ? {
             entry: {
               place,

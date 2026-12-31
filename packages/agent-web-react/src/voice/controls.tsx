@@ -7,6 +7,7 @@ import type { AgentLabels, AgentLabelsOverride } from '../index.js'
 import { MicIcon } from '../components/icons.js'
 import { MicOffIcon } from './icons.js'
 import type { VoiceOrbMode, VoiceWaveMode } from './VoiceOrb.js'
+import { SettledButton } from './SettledButton.js'
 import { cx, type VoiceLevels } from './shared.js'
 
 /** What the bar and the screen both take. */
@@ -62,9 +63,9 @@ export const Overheard = ({
       {L.voice.notSent(`\u2068${words.text}\u2069`)}
     </span>
     {onSend && (
-      <button type="button" className="awr-btn" onClick={() => onSend(words.id)}>
+      <SettledButton key={words.id} className="awr-btn" onClick={() => onSend(words.id)}>
         {L.send}
-      </button>
+      </SettledButton>
     )}
   </div>
 )

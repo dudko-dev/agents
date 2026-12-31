@@ -20,6 +20,7 @@ export { VoiceScreen, type VoiceScreenProps } from './voice/VoiceScreen.js'
 export { VoiceStartDialog, type VoiceStartDialogProps } from './voice/VoiceStartDialog.js'
 export { VoiceTasks, type VoiceTasksProps } from './voice/VoiceTasks.js'
 export { VoiceApproval, type VoiceApprovalProps } from './voice/VoiceApproval.js'
+export { SettledButton } from './voice/SettledButton.js'
 export type { VoiceViewProps } from './voice/controls.js'
 export type { VoiceLevels, VoiceLimits, VoiceStartChoice, VoiceWay } from './voice/shared.js'
 export {

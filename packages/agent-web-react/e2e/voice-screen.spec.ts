@@ -292,6 +292,7 @@ test('a conversation starts from the tap alone: the dialog, then Start inside it
 
   await entry(page).click()
   await dialog(page).getByText('Recognition and speech').click()
+  await page.waitForTimeout(750)
   await dialog(page).getByRole('button', { name: L.beginAsking }).click()
   await expect(dialog(page)).toBeHidden()
   await expect(chip(page)).toBeVisible()
@@ -302,6 +303,7 @@ test('a conversation starts from the tap alone: the dialog, then Start inside it
 test('Start turns autopilot on; the badge switches it off', async ({ page }) => {
   await open(page, { options: { warnAutopilot: true } })
   await entry(page).click()
+  await page.waitForTimeout(750)
   await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
   await page.getByRole('button', { name: L.autopilotOff }).click()
   await expect(page.locator('.awr-voiceauto')).toHaveCount(0)
@@ -315,6 +317,7 @@ test('without a dialog the button starts inside its own tap, and Retry too', asy
   await expect(chip(page)).toBeVisible()
   await set(page, { microphone: 'off', status: 'idle', problem: 'network' })
   await expect(chip(page)).toHaveCount(0)
+  await page.waitForTimeout(750)
   await page.getByRole('button', { name: L.retry }).click()
   await expect(chip(page)).toBeVisible()
   await set(page, { microphone: 'off', status: 'idle', problem: 'lost' })
@@ -322,6 +325,53 @@ test('without a dialog the button starts inside its own tap, and Retry too', asy
   await expect(bar(page)).toHaveCount(0)
   await expect(box(page)).toBeVisible()
   expect(await calls(page)).toEqual(['start - false in click', 'start - false in click', 'dismiss'])
+})
+
+test('guard: the second tap of a double one starts nothing and allows nothing', async ({
+  page,
+}) => {
+  // Twice where the button is: at once, and after the moment is over.
+  const middle = async (button: Locator): Promise<[number, number]> => {
+    const at = (await button.boundingBox())!
+    return [at.x + at.width / 2, at.y + at.height / 2]
+  }
+  const tapsOnce = async (button: Locator, call: string) => {
+    await expect(button).toBeVisible()
+    const [x, y] = await middle(button)
+    const before = await calls(page)
+    await page.mouse.click(x, y)
+    expect(await calls(page)).toEqual(before)
+    await page.waitForTimeout(800)
+    await page.mouse.click(x, y)
+    await expect.poll(() => calls(page)).toEqual([...before, call])
+  }
+  await open(page, { options: { warnAutopilot: true } })
+  await entry(page).click()
+  await tapsOnce(
+    dialog(page).getByRole('button', { name: L.begin, exact: true }),
+    'start - true in click',
+  )
+  await set(page, { approval: APPROVAL })
+  await tapsOnce(page.getByRole('button', { name: L.allow, exact: true }), 'answer a1 allow')
+  await set(page, { overheard: { id: 'o1', text: 'not for it' } })
+  await tapsOnce(
+    page.locator('.awr-voiceoverheard').getByRole('button', { name: defaultLabels.send }),
+    'send o1',
+  )
+  await set(page, { overheard: undefined, microphone: 'off', status: 'idle', problem: 'network' })
+  await tapsOnce(page.getByRole('button', { name: L.retry }), 'start - true in click')
+})
+
+test('guard: a double tap on Close, after a conversation failed, begins none', async ({ page }) => {
+  await open(page, { options: { confirm: false } })
+  const at = (await entry(page).boundingBox())!
+  await set(page, { microphone: 'off', status: 'idle', problem: 'lost' })
+  // Long after it failed: the message box waited under the bar.
+  await page.waitForTimeout(1000)
+  await page.getByRole('button', { name: defaultLabels.close, exact: true }).click()
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+  await page.waitForTimeout(100)
+  expect(await calls(page)).toEqual(['dismiss'])
 })
 
 test('a dialog open when a conversation begins does not come back after it', async ({ page }) => {
@@ -763,6 +813,7 @@ test('a request for approval is answered by its own buttons', async ({ page }) =
   await open(page, { state: { microphone: 'on', status: 'listening' } })
   await set(page, { approval: APPROVAL })
   await expect(screen(page).getByText('yes, create it')).toBeVisible()
+  await page.waitForTimeout(750)
   await page.getByRole('button', { name: L.allow, exact: true }).click()
   await expect(page.locator('.awr-voiceask')).toHaveCount(0)
   await set(page, { approval: { ...APPROVAL, id: 'a2' } })
@@ -1483,8 +1534,11 @@ test.describe('touch', () => {
       await resize(page, width!, height!)
       const at = `${width}x${height}`
       expect(await small(), `entry ${at}`).toEqual([])
+      // The button stands where End was a moment ago.
+      await page.waitForTimeout(750)
       await entry(page).click()
       expect(await small(), `dialog ${at}`).toEqual([])
+      await page.waitForTimeout(750)
       await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
       expect(await small(), `talking ${at}`).toEqual([])
       await set(page, { approval: APPROVAL })

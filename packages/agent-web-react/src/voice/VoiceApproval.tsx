@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { voiceApprovalSayText, type VoiceViewApproval } from '@dudko.dev/agent-web-ui/voice-session'
 import { useLabels, type AgentLabelsOverride } from '../index.js'
 import { ShieldIcon } from '../components/icons.js'
+import { SettledButton } from './SettledButton.js'
 import { cx } from './shared.js'
 
 /** What is quoted in the "Say ..." line, in the quotes of each language. */
@@ -57,13 +58,13 @@ export const VoiceApproval = ({
       )}
       <div className="awr-voiceask__actions">
         {!approval.auto && (
-          <button
-            type="button"
+          <SettledButton
+            key={approval.id}
             className="awr-btn awr-btn--primary"
             onClick={() => onAnswer(approval.id, 'allow')}
           >
             {L.voice.allow}
-          </button>
+          </SettledButton>
         )}
         <button type="button" className="awr-btn" onClick={() => onAnswer(approval.id, 'deny')}>
           {approval.auto?.stop ?? L.deny}

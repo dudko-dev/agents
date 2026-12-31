@@ -601,7 +601,8 @@ offered only while the button is (not while a conversation goes), and is left ou
 
 A custom `header` slot keeps the header's parts (the indicator, and the button where it is the
 header's) on a row of their own. A layout of your own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
-`VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`.
+`VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`, and `SettledButton` (a button that takes no pointer's
+press for a moment after it appears: for a consent of your own that opens under the tap that asked for it).
 
 ## Talking to the agent while it works
 
