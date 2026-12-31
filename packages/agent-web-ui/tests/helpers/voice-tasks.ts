@@ -25,6 +25,31 @@ export const partLine = (info: CallInfo) =>
   /as the voice assistant noted it[^\n]*\n\| ([^\n]*)/.exec(info.user)?.[1] ?? goalLine(info)
 /** The question whether words were for the assistant. */
 export const isJudge = (info: CallInfo) => info.system.startsWith('You answer one closed question')
+/** The question whether a task that ended did what was asked. */
+export const isCheck = (info: CallInfo) => info.system.includes('A background task has ended')
+/** The chain's model asked to put news into words. */
+export const isTell = (info: CallInfo) =>
+  info.system.includes('a note of the app about work of yours')
+/** Tells of the tasks a note names, in the app's own English. */
+export const tellsOf = (info: CallInfo): Reply => ({
+  text: [
+    ...info.user.matchAll(
+      /^\| [^:\n]+: (.*) \((done|failed|stopped|unfinished)(, not everything worked)?\)$/gm,
+    ),
+  ]
+    .map(([, title, state, trouble]) =>
+      state === 'done'
+        ? trouble
+          ? `"${title}" has finished, but not everything in it worked.`
+          : `"${title}" is finished.`
+        : state === 'failed'
+          ? `"${title}" has failed.`
+          : state === 'stopped'
+            ? `"${title}" was stopped.`
+            : `"${title}" is not done.`,
+    )
+    .join(' '),
+})
 /** A call of the chain's fast model, not of a task. */
 export const isTalk = (info: CallInfo) => info.system.includes('You talk with the person')
 
@@ -40,6 +65,8 @@ export const taskChat = async (
   over: Partial<BrowserAgentConfig> = {},
   /** Whether words were for the assistant, as the chain asks it. */
   judge: (words: string) => string = () => 'addressed',
+  /** What is answered when asked whether a task did what was asked. */
+  done: (info: CallInfo) => string = () => 'done',
 ) => {
   const ran: string[] = []
   const gates = new Map<string, { wait: Promise<void>; open: () => void }>()
@@ -56,6 +83,7 @@ export const taskChat = async (
       },
     })
   const { model, calls } = scriptedModel((info): Reply => {
+    if (isCheck(info)) return { text: done(info) }
     if (isJudge(info)) return { text: judge(judgedWords(info.user)) }
     if (isTalk(info)) return talk(info)
     const goal = partLine(info)
@@ -178,7 +206,14 @@ export const liveTasks = async (
     ...over,
   })
   let sockets = 0
+  let newsHeard = 0
   const socket = () => live.sockets.at(-1)!
+  /** The news the model was given to tell of, oldest first. */
+  const news = (): string[] =>
+    live.sockets
+      .flatMap((s) => s.messages)
+      .map((m) => m.realtimeInput?.text)
+      .filter((text) => typeof text === 'string' && text.startsWith('(From the app'))
   const flush = async (ms = 0) => {
     // The microphone hears the quiet too: the server dates speech by the sound it was sent.
     await live.hear(ms)
@@ -233,6 +268,22 @@ export const liveTasks = async (
       socket().speak(text, 300)
       socket().done()
       await flush(3000)
+    },
+    news,
+    /** Waits for news, and has the model say `said` of it; gives the news. */
+    async tells(said = 'It is done.'): Promise<string> {
+      await h.until(() => news().length > newsHeard, 'news for the model')
+      const note = news()[newsHeard++]
+      await h.answers(said)
+      return note
+    },
+    /** Waits for news, and the model says nothing of it. */
+    async ignores(): Promise<string> {
+      await h.until(() => news().length > newsHeard, 'news for the model')
+      const note = news()[newsHeard++]
+      socket().done()
+      await flush()
+      return note
     },
     /** A question for approval was read out, and what is said now is a reply. */
     async asked(what: string) {

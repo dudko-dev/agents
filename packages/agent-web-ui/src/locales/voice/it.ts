@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Attività in background {title}: {how}.',
   howDone: 'terminata',
   howTrouble: 'terminata, ma non tutto è riuscito',
+  howUnfinished: 'non completata, o solo in parte',
   howFailed: 'non riuscita',
   howStopped: 'fermata',
   howStoppedTrouble: 'fermata; non tutto è riuscito, o non si sa',

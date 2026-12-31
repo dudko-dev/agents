@@ -967,6 +967,8 @@ export interface VoiceLabels {
   taskDone: string
   /** It ended, and something in it did not work. */
   taskTrouble: string
+  /** It ended, and not all of what was asked was done. */
+  taskUnfinished: string
   taskFailed: string
   taskStopped: string
   taskStopping: string
@@ -1871,6 +1873,7 @@ export const defaultLabels: AgentLabels = {
     taskAnswer: 'Needs an answer',
     taskDone: 'Done',
     taskTrouble: 'Done with problems',
+    taskUnfinished: 'Not done',
     taskFailed: 'Failed',
     taskStopped: 'Stopped',
     taskStopping: 'Stopping…',

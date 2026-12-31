@@ -31,7 +31,7 @@ import 'level.dart';
 import 'opening.dart';
 import 'phrases.dart' show optionsSaid;
 import 'session.dart';
-import 'speech_queue.dart' show bargeInAfterMs;
+import 'speech_queue.dart' show bargeInAfterMs, bargeInAfterVoicedMs;
 import 'task_talk.dart';
 import 'tasks.dart';
 import 'transport.dart';
@@ -61,6 +61,7 @@ class VoiceChatChain extends VoiceChatTransport {
     this.createPlayer,
     this.speak,
     this.bargeInMs = bargeInAfterMs,
+    this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -71,6 +72,7 @@ class VoiceChatChain extends VoiceChatTransport {
   final SpeechAudioPlayer Function()? createPlayer;
   final SpeakText? speak;
   final num bargeInMs;
+  final num bargeInVoicedMs;
   final String? lang;
   final EndpointerOptions endpointer;
   final num openingGuardMs;
@@ -245,6 +247,9 @@ const _tasksNote = '(Said aloud in a voice conversation. The work runs in backgr
 
 /// Tasks that end within this are told of together.
 const _newsJoinMs = 500;
+
+/// The longest the chain's model has to put news into words; then the app's own are said.
+const _newsComposeMs = 10000;
 
 /// The chain's model has not answered for this long: said so.
 const _thinkingMs = 12000;
@@ -451,6 +456,15 @@ class _Talk {
   /// The function calls under way, and the chain's questions whether words were for it.
   final calls = <String, AbortController>{};
 
+  /// The turn in which a live model tells the news it was given.
+  ({String id, VoiceTasksNews news})? announcing;
+
+  /// The news that is being told: not heard yet.
+  VoiceTasksNews? telling;
+
+  /// The turn in which it asked for a result: what that one says is not the result yet.
+  String? askedIn;
+
   // ── background tasks ──
   /// Null: one run of the chat at a time.
   final VoiceTasks? tasks;
@@ -556,7 +570,7 @@ enum _Judged { acted, kept, dropped }
 enum _For { addressed, answer }
 
 /// The live transport is told its functions when it is made: made anew when these change.
-class _RenewedTransport extends VoiceTransport {
+class _RenewedTransport extends VoiceTransport implements VoiceAnnouncer {
   _RenewedTransport(this.make, this.tasksOf);
   final VoiceTransport Function(VoiceTasks? of) make;
   final VoiceTasks? Function() tasksOf;
@@ -577,6 +591,11 @@ class _RenewedTransport extends VoiceTransport {
       _made.respond(id: id, text: text, source: source);
   @override
   Future<SpokenText> say(String text) => _made.say(text);
+  // Made for a live model only, which all announce.
+  @override
+  String? announce(String note) => (_made as VoiceAnnouncer).announce(note);
+  @override
+  void note(String text) => (_made as VoiceAnnouncer).note(text);
   @override
   Future<SpokenText> ask(
     String text, {
@@ -912,7 +931,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }
 
   /// Stop a background task (the person's button), also when no conversation goes.
-  bool stopTask(String id) => !_disposed && (_tasks?.stop(id) ?? false);
+  bool stopTask(String id) => !_disposed && (_tasks?.stop(id, tapped: true) ?? false);
 
   /// Stop what is being said.
   void interrupt() {
@@ -1329,18 +1348,17 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     _later(t, () => unawaited(read()), 0);
   }
 
-  /// What became of the tasks, said when nobody speaks and nothing is asked.
+  /// What became of the tasks, told when nobody speaks and nothing is asked.
   void _newsStep(_Talk t) {
     final tasks = t.tasks;
-    if (t.newsDue || tasks == null || !tasks.hasNews) return;
+    if (t.newsDue || t.announcing != null || tasks == null || !tasks.hasNews) return;
     t.newsDue = true;
     Future<void> tell() async {
       if (_quiet(t)) {
         if (tasks.takeNews() case final news?) {
           // "Never mind" is about this now.
           t.begun = [];
-          final said = await _say(news.text);
-          _talk == t && !said.completed && said.spoken.isEmpty ? news.back() : news.said();
+          await _tellNews(t, news);
         }
       }
       t.newsDue = false;
@@ -1349,6 +1367,69 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     }
 
     _later(t, () => unawaited(tell()), _newsJoinMs);
+  }
+
+  /// The chain's model puts the news into words; '' when it cannot, or takes too long.
+  Future<String> _compose(_Talk t, String note) async {
+    final controller = AbortController();
+    final id = 'news-${++_ids}';
+    t.calls[id] = controller;
+    try {
+      final text = await _inTime(t, _taskTalk!.tell(note, controller.signal), _newsComposeMs);
+      return text?.trim() ?? '';
+    } catch (err) {
+      if (!controller.signal.aborted) debugPrint('the news could not be put into words: $err');
+      return '';
+    } finally {
+      controller.abort();
+      t.calls.remove(id);
+    }
+  }
+
+  /// In the assistant's own words where a model can say it: a live one is handed the news and
+  /// speaks of it as a turn of its own, the chain's composes it first. In the app's words where
+  /// none can, or one has failed twice.
+  Future<void> _tellNews(_Talk t, VoiceTasksNews news) async {
+    t.telling = news;
+    void again({bool counted = true}) {
+      t.telling = null;
+      news.back(counted: counted);
+    }
+
+    if (!_chained && !news.last) {
+      // (What was heard before was not for it: this is the app's own.)
+      t.silent = false;
+      if (_session.announce(news.note) case final sent?) {
+        // Not now: somebody is about to speak, or an answer goes.
+        if (sent.turn case final turn?) {
+          t.announcing = (id: turn, news: news);
+        } else {
+          again(counted: false);
+        }
+        return;
+      }
+    }
+    final composed = _chained && !news.last ? await _compose(t, news.note) : '';
+    if (_talk != t) return;
+    // They began to speak while it was put into words: at the next pause.
+    if (composed.isNotEmpty && !_quiet(t)) return again(counted: false);
+    final said = await _say(composed.isEmpty ? news.text : composed);
+    if (_talk != t) return;
+    if (!said.completed && said.spoken.isEmpty) return again();
+    _told(
+      t,
+      said.spoken.isNotEmpty ? said.spoken : (composed.isEmpty ? news.text : composed),
+      news,
+    );
+  }
+
+  /// The news was heard: the chat shows what the assistant said of it.
+  void _told(_Talk t, String said, VoiceTasksNews news) {
+    // Before it: what was said to and by the model until now.
+    _recordAnswered(t, forget: false);
+    chat.record(assistant: said, note: _tasksNote, sessionId: t.sessionId);
+    t.telling = null;
+    news.said();
   }
 
   // ── what the person says ──
@@ -2205,6 +2286,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       if (t?.tasks case final of?) return _letPass(t!, of);
     }
     final had = _chained ? 1 : (t?.unsent.length ?? 0);
+    // A live model may say a word before it calls: that turn has not told the result.
+    if (t != null && !_chained && name == 'task_result') t.askedIn = t.answering;
     final result = await _tasks!.execute(name, args, signal);
     if (t == null) return result;
     final id = result['id'];
@@ -2426,6 +2509,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         _heard = text;
         // The next words: what was not for the assistant before them is gone.
         _overheard = null;
+        t.tasks?.unconveyed();
         t.hearings++;
         t.current?.spoke = true;
         if (source == VoiceSource.owner) {
@@ -2461,6 +2545,23 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         if (!turn.interrupted) _heard = '';
         if (turn.spoken.trim().isNotEmpty) t.talkedAt = now();
         t.turning = false;
+        if (t.announcing case final told? when told.id == turn.id) {
+          t.announcing = null;
+          final said = turn.spoken.trim();
+          if (said.isEmpty) {
+            t.telling = null;
+            told.news.back();
+          } else {
+            _told(t, said, told.news);
+          }
+          _publish();
+          // What ended meanwhile, or what was not heard.
+          _newsStep(t);
+          return;
+        }
+        // The answer that says a result which was read for them.
+        if (turn.spoken.trim().isNotEmpty && turn.id != t.askedIn) t.tasks?.conveyed();
+        if (turn.id == t.askedIn) t.askedIn = null;
         if (_chained && t.tasks != null) {
           // (Not said for want of a voice is not cut: asked again it would fail again.)
           _conversed(t, turn.spoken, interrupted: turn.interrupted && turn.error == null);
@@ -2515,6 +2616,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       // Words nothing showed to be for the assistant are not kept.
       if (user.isNotEmpty && !_takesPart) chat.record(user: user, sessionId: t.sessionId);
     }
+    t.telling?.back(counted: false);
     t.tasks?.left(t.sessionId, cleared: cleared || (_disposing && !t.tasks!.hosted));
     t.release();
     if (_active == t.replace) _active = null;
@@ -2552,6 +2654,10 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       now: now,
       judged: _chained || !_takesPart,
       answerOf: _answerOf,
+      // (The chain's model is told at the start of each turn.)
+      know: (note) {
+        if (_talk != null && !_chained) _session.note(note);
+      },
       beforeRecord: () {
         final t = _talk;
         if (t == null) return;
@@ -2581,6 +2687,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       messages: () => chat.value.messages,
       sessionId: () => chat.value.sessionId,
       call: _taskCall,
+      assistantName: () => _assistantName,
     );
     return of;
   }
@@ -2605,6 +2712,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           createPlayer: o.createPlayer,
           speak: o.speak,
           bargeInMs: o.bargeInMs,
+          bargeInVoicedMs: o.bargeInVoicedMs,
           lang: o.lang,
           endpointer: o.endpointer,
           openingGuardMs: o.openingGuardMs,

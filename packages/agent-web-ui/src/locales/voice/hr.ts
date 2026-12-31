@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Pozadinski zadatak {title}: {how}.',
   howDone: 'završen',
   howTrouble: 'završen, ali nije sve u njemu uspjelo',
+  howUnfinished: 'nije obavljen ili nije u cijelosti',
   howFailed: 'nije uspio',
   howStopped: 'zaustavljen',
   howStoppedTrouble: 'zaustavljen; nije sve uspjelo ili to nije poznato',

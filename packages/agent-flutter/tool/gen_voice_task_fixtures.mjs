@@ -198,7 +198,7 @@ for (let i = 0; i < 400; i++) {
 const title = () => pick(['Notes', 'mail Eve', 'Отчёт', 'say "hi"', 'x'])
 const news = () => ({
   title: title(),
-  state: pick(['done', 'failed']),
+  state: pick(['done', 'failed', 'stopped', 'unfinished']),
   answer: chance(0.5) ? '' : sentence(1, 4),
   trouble: chance(0.3),
 })
@@ -210,7 +210,7 @@ for (let i = 0; i < 80; i++) {
     add(fn, [titles], W[fn](titles))
   const task = {
     title: title(),
-    state: pick(['done', 'failed', 'stopped']),
+    state: pick(['done', 'failed', 'stopped', 'unfinished']),
     text: chance(0.4) ? '' : sentence(1, 5),
     trouble: chance(0.4),
   }

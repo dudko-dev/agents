@@ -113,7 +113,7 @@ VoiceTaskNews news(Object? of) {
   final t = of! as Json;
   return VoiceTaskNews(
     title: t['title']! as String,
-    failed: t['state'] == 'failed',
+    state: VoiceTaskEnd.values.byName(t['state']! as String),
     answer: t['answer']! as String,
     trouble: t['trouble']! as bool,
   );

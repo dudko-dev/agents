@@ -756,6 +756,7 @@ const Map<String, Object> catalogDa = {
   'voice.taskAnswer': 'Kræver et svar',
   'voice.taskDone': 'Færdig',
   'voice.taskTrouble': 'Færdig med problemer',
+  'voice.taskUnfinished': 'Ikke udført',
   'voice.taskFailed': 'Mislykkedes',
   'voice.taskStopped': 'Stoppet',
   'voice.taskStopping': 'Stopper…',

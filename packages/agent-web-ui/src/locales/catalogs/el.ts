@@ -781,6 +781,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Χρειάζεται απάντηση',
   'voice.taskDone': 'Ολοκληρώθηκε',
   'voice.taskTrouble': 'Ολοκληρώθηκε με προβλήματα',
+  'voice.taskUnfinished': 'Δεν ολοκληρώθηκε',
   'voice.taskFailed': 'Απέτυχε',
   'voice.taskStopped': 'Σταμάτησε',
   'voice.taskStopping': 'Διακόπτεται…',

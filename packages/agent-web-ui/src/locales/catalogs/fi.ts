@@ -764,6 +764,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Tarvitsee vastauksen',
   'voice.taskDone': 'Valmis',
   'voice.taskTrouble': 'Valmis, mutta ongelmia oli',
+  'voice.taskUnfinished': 'Ei tehty',
   'voice.taskFailed': 'Epäonnistui',
   'voice.taskStopped': 'Pysäytetty',
   'voice.taskStopping': 'Pysäytetään…',

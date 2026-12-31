@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Sarcina din fundal {title}: {how}.',
   howDone: 'încheiată',
   howTrouble: 'încheiată, dar nu totul a reușit',
+  howUnfinished: 'neîndeplinită sau doar parțial',
   howFailed: 'eșuată',
   howStopped: 'oprită',
   howStoppedTrouble: 'oprită; nu totul a reușit sau nu se știe',

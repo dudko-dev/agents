@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Úloha na pozadí {title}: {how}.',
   howDone: 'dokončená',
   howTrouble: 'dokončená, ale nie všetko sa v nej podarilo',
+  howUnfinished: 'nesplnená alebo splnená len sčasti',
   howFailed: 'nepodarila sa',
   howStopped: 'zastavená',
   howStoppedTrouble: 'zastavená; nie všetko sa podarilo alebo to nie je známe',

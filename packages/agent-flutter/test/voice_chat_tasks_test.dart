@@ -301,6 +301,7 @@ void main() {
     await h.call('c1', 'task_start', {'title': 'Weather', 'instructions': 'look weather up'});
     await h.answers('Looking.');
     await h.until(() => h.task('Weather')?.state.wire == 'done', 'the task');
+    await h.tells('Sunny.');
     expect(c.goals()[0], matches(RegExp(r'\| assistant: In Paris\. Shall I look anything up\?')));
     // Much later it is another exchange.
     await h.quiet(70_000);
@@ -317,7 +318,7 @@ void main() {
     await h.says('look weather up');
     await h.call('c1', 'task_start', {'title': 'Weather', 'instructions': 'look weather up'});
     await h.answers('Looking.');
-    await h.until(() => h.synthesized.isNotEmpty, 'the news');
+    await h.tells('The weather is in.');
     await h.quiet(2000);
     await h.says('mail Bob that');
     await h.call('c2', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob that'});
@@ -368,13 +369,14 @@ void main() {
     await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
     await h.answers('I am on it.');
     c.release('notes');
+    await h.tells('Your notes are written.');
     await h.until(() => c.said().length >= 3, 'the messages');
+    // The chat shows what the assistant said; what the task wrote is in the agent's memory.
     expect(c.said(), [
       'user: write notes',
       'assistant: I am on it.',
-      'assistant: Background task "Notes": finished.\n\nThe task\'s own words:\n\nAll about write notes.',
+      'assistant: Your notes are written.',
     ]);
-    await until(() => c.chat.value.messages.length == 3, 'the record');
     await h.quiet(400);
     final remembered = (await c.remembered()).join('\n');
     expect(remembered, matches(RegExp(r'Background task "Notes": finished')));
@@ -400,18 +402,19 @@ void main() {
     await h.answers('On it.');
     c.release('notes');
     c.release('prices');
-    await h.until(() => h.synthesized.isNotEmpty, 'the news');
+    final both = await h.tells('Both are done.');
+    expect(both, contains('The notes (done)'));
+    expect(both, contains('Prices (done)'));
     await h.quiet(4000);
-    expect(h.synthesized, ['Finished: "The notes", "Prices".']);
+    expect(h.news.length, 1);
 
     await h.says('look weather up');
     await h.call('c3', 'task_start', {'title': 'Weather', 'instructions': 'look weather up'});
     await h.answers('Looking.');
-    await h.until(() => h.synthesized.length > 1, 'the news of one');
+    expect(await h.tells('Sunny.'), contains('All about look weather up.'));
     await h.quiet(4000);
-    expect(h.synthesized.sublist(1), [
-      'The task "Weather" is finished. It answers: All about look weather up.',
-    ]);
+    expect(h.news.length, 2);
+    expect(h.synthesized, [], reason: 'the model says it in its own words');
     end(c, h);
   });
 
@@ -426,11 +429,11 @@ void main() {
     c.release('notes');
     await until(() => h.task('Notes')!.state.wire == 'done', 'the end');
     await h.live.hear(4000);
-    expect(h.synthesized, [], reason: 'nothing over the person');
+    expect(h.news, [], reason: 'nothing over the person');
     await h.ends('and another thing');
     await h.answers('Yes?');
-    await h.until(() => h.synthesized.isNotEmpty, 'the news');
-    expect(h.synthesized[0], matches(RegExp(r'"Notes" is finished')));
+    expect(await h.tells(), contains('Notes (done)'));
+    expect(h.news.length, 1);
     end(c, h);
   });
 
@@ -442,17 +445,15 @@ void main() {
       await h.says('write contracts');
       await h.call('c1', 'task_start', {'title': 'Contracts', 'instructions': 'write contracts'});
       await h.answers('On it.');
-      await h.until(() => h.synthesized.isNotEmpty, 'the news');
+      final news = await h.tells('The contracts did not go out.');
       expect(h.task('Contracts')!.trouble, isTrue);
+      expect(news, contains('Contracts (done, not everything worked)'));
+      expect(news, isNot(contains('contracts are sent')));
+      await until(() => c.said().any((m) => m.contains('did not go out')), 'the reply');
+      expect(c.said().any((m) => m.contains('Background task')), isFalse);
       expect(
-        h.synthesized[0],
-        matches(RegExp(r'"Contracts" has finished, but not everything in it worked')),
-      );
-      expect(h.synthesized[0], isNot(matches(RegExp(r'sent'))));
-      expect(
-        c.said().firstWhere((m) => m.contains('Background task')),
-        'assistant: Background task "Contracts": finished, but not everything in it worked.\n\n'
-        "The task's own words, which may leave that out:\n\nThe contracts are sent.",
+        (await c.remembered()).join('\n'),
+        contains('Background task "Contracts": finished, but not everything in it worked.'),
       );
       end(c, h);
     },
@@ -603,15 +604,15 @@ void main() {
       'instructions': 'write notes',
     }))['id'];
     await h.answers('On it.');
-    await h.until(() => h.synthesized.isNotEmpty, 'the failure');
-    expect(h.synthesized[0], matches(RegExp(r'"Bad" failed')));
+    expect(await h.tells('That one failed.'), contains('Bad (failed'));
     expect(h.task('Bad')!.trouble, isTrue);
     await h.says('stop the notes');
     await h.call('c3', 'task_stop', {'id': id});
     await h.answers('Stopped.');
     await h.quiet(3000);
-    expect(h.synthesized.length, 1);
-    expect(c.said().any((m) => m.contains('Background task "Notes": stopped')), isTrue);
+    expect(h.news.length, 1);
+    await h.quiet(400);
+    expect((await c.remembered()).join('\n'), contains('Background task "Notes": stopped'));
     end(c, h);
   });
 
@@ -1278,12 +1279,14 @@ void main() {
   test('guard: news nobody could hear is said again', () async {
     final c = await taskChat();
     final h = await liveTasks(c);
-    h.mute(1);
     await h.says('write notes');
     await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
     await h.answers('On it.');
-    await h.until(() => h.synthesized.isNotEmpty, 'the news');
-    expect(h.synthesized[0], matches(RegExp(r'"Notes" is finished')));
+    await h.ignores();
+    expect(await h.tells('Your notes are written.'), contains('Notes (done)'));
+    await h.quiet(3000);
+    expect(h.news.length, 2);
+    expect(c.said().where((m) => m.contains('written')), hasLength(1));
     end(c, h);
   });
 
@@ -1301,6 +1304,7 @@ void main() {
     await h.start();
     await h.quiet(3000);
     expect(h.synthesized, []);
+    expect(h.news, []);
     expect(c.said().join(','), matches(RegExp(r'"Notes": finished')));
     end(c, h);
   });
@@ -1598,12 +1602,12 @@ void main() {
     await until(() => c.ran.length == 2, 'both at work');
     c.release('notes');
     await board.wait('$id');
-    await next.until(() => next.synthesized.any((s) => s.contains('"Notes"')), 'the news');
-    Iterable<String> records() => c.said().where((m) => m.contains('"Notes": finished'));
+    expect(await next.tells('Your notes are written.'), contains('Notes (done)'));
+    Iterable<String> records() => c.said().where((m) => m.contains('are written'));
     await until(() => records().isNotEmpty, 'the record');
     await next.quiet(1000);
     expect(records(), hasLength(1));
-    expect(first.synthesized, isEmpty);
+    expect(first.news, isEmpty);
     end(c, next);
   });
 
@@ -2012,7 +2016,7 @@ void main() {
       await h.says('write contracts');
       await h.call('c1', 'task_start', {'title': 'Contracts', 'instructions': 'write contracts'});
       await h.answers('On it.');
-      await h.until(() => h.synthesized.isNotEmpty, 'the news');
+      await h.tells('It did not work.');
       expect([told[0].trouble, told[0].answer], [true, '']);
       end(c, h);
     },
@@ -2067,8 +2071,12 @@ void main() {
     await h.says('write notes');
     await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
     await h.answers('On it.');
-    await h.quiet(15_000);
-    expect(h.synthesized.length, 3);
+    // Twice the model is given it, then the app's own voice has one try.
+    await h.ignores();
+    await h.ignores();
+    await h.quiet(30_000);
+    expect(h.news.length, 2);
+    expect(h.synthesized.length, 1);
     end(c, h);
   });
 
@@ -2114,9 +2122,10 @@ void main() {
     await h.says('did you see the match');
     await h.call('c2', 'not_for_me');
     c.release('notes');
-    await h.until(() => h.synthesized.isNotEmpty, 'the news');
+    await h.tells('Your notes are here.');
     await h.quiet(9000);
-    expect(h.synthesized.length, 1, reason: 'not begun again');
+    expect(h.news.length, 1, reason: 'not begun again');
+    expect(c.said().where((m) => m.contains('notes are here')), hasLength(1));
     end(c, h);
   });
 
@@ -2218,6 +2227,7 @@ void main() {
 
   test('guard: a spoken yes to the budget is the person’s, said after the question', () async {
     final (:c, :h, question: _) = await spent();
+    await h.tells('It ended early.');
     await h.quiet(4000);
     // The model alone agrees to nothing.
     expect((await h.call('c2', 'answer_question'))['ok'], isFalse);
@@ -2420,6 +2430,204 @@ void main() {
     await h.says('look trains up');
     expect((await h.call('c3', 'task_start', order))['ok'], isTrue);
     end(c, h);
+  });
+
+  // ── the end of a task is told ──
+
+  /// As the apps run it: a live model, and no speech synthesis of the app's own.
+  Future<(TaskChat, LiveTasks)> asTheApps({
+    Map<String, AgentTool>? tools,
+    String Function(CallInfo info)? done,
+    bool announce = true,
+  }) async {
+    final c = await taskChat(tools: tools, done: done);
+    final h = await liveTasks(c, synthesis: false, announce: announce);
+    return (c, h);
+  }
+
+  test('a task that ends while nobody speaks: the assistant tells of it by itself, once', () async {
+    final (c, h) = await asTheApps();
+    c.hold('mails');
+    await h.says('look mails up');
+    await h.call('c1', 'task_start', {'title': 'Mails', 'instructions': 'look mails up'});
+    await h.answers('On it.');
+    await h.quiet(5000);
+    c.release('mails');
+    await until(() => h.task('Mails')!.state.wire == 'done' && h.task('Mails')!.isOver, 'the end');
+    final ended = h.clock.now();
+    await h.until(() => h.news.isNotEmpty, 'the news for the model');
+    expect(h.clock.now() - ended, lessThanOrEqualTo(1000), reason: 'at the first pause');
+    final note = await h.tells('One letter, from Bob.');
+    expect(note, contains('Mails (done)'));
+    expect(note, contains('All about look mails up.'));
+    expect(h.live.sockets, hasLength(1), reason: 'no second connection that reads it out');
+    await until(() => c.said().any((m) => m.contains('One letter')), 'shown');
+    expect(c.said().last, 'assistant: One letter, from Bob.');
+    expect(c.said().any((m) => m.contains('Background task')), isFalse);
+    expect(h.task('Mails')!.result, contains('All about look mails up.'));
+    await h.quiet(30_000);
+    expect(h.news, hasLength(1));
+    // Asked after it: the real state.
+    await h.says('and?');
+    final status = await h.call('c2', 'task_status');
+    expect((status['tasks']! as List).cast<Json>().single['state'], 'done');
+    end(c, h);
+  });
+
+  test('the news waits for the end of the assistant’s own words', () async {
+    final (c, h) = await asTheApps();
+    c.hold('mails');
+    await h.says('look mails up');
+    await h.call('c1', 'task_start', {'title': 'Mails', 'instructions': 'look mails up'});
+    h.socket().speak('Let me tell you something long while that goes.', 3000);
+    c.release('mails');
+    await until(() => h.task('Mails')!.isOver, 'the end');
+    await h.flush(1500);
+    expect(h.news, isEmpty);
+    h.socket().done();
+    await h.quiet(4000);
+    expect(h.news, hasLength(1));
+    end(c, h);
+  });
+
+  test('a result the person asked for and heard is not told again', () async {
+    final (c, h) = await asTheApps();
+    c.hold('mails');
+    await h.says('look mails up');
+    final id = (await h.call('c1', 'task_start', {
+      'title': 'Mails',
+      'instructions': 'look mails up',
+    }))['id'];
+    await h.answers('On it.');
+    // They speak as it ends.
+    await h.begins();
+    c.release('mails');
+    await until(() => h.task('Mails')!.isOver, 'the end');
+    await h.live.hear(2000);
+    await h.ends('is it done');
+    final result = await h.call('c2', 'task_result', {'id': id});
+    expect(result['ok'], isTrue);
+    await h.answers('Yes: one letter, from Bob.');
+    // Nor after their next words.
+    await h.says('thanks');
+    await h.answers('You are welcome.');
+    await h.quiet(30_000);
+    expect(h.news, isEmpty);
+    end(c, h);
+  });
+
+  test('a task stopped on the screen is told of as stopped', () async {
+    final (c, h) = await asTheApps();
+    c.hold('mails');
+    await h.says('look mails up');
+    await h.call('c1', 'task_start', {'title': 'Mails', 'instructions': 'look mails up'});
+    await h.answers('On it.');
+    h.voice.stopTask(h.task('Mails')!.id);
+    expect(await h.tells('Stopped.'), contains('Mails (stopped'));
+    end(c, h);
+  });
+
+  test('the conversation ends while the news is told: the chat still gets it', () async {
+    final (c, h) = await asTheApps();
+    await h.says('look mails up');
+    await h.call('c1', 'task_start', {'title': 'Mails', 'instructions': 'look mails up'});
+    await h.answers('On it.');
+    await h.until(() => h.news.isNotEmpty, 'the news for the model');
+    h.voice.stop();
+    await until(() => c.said().any((m) => m.contains('"Mails": finished')), 'the record');
+    end(c, h);
+  });
+
+  test(
+    'a draft for a “send” request is unfinished, said so, and taken up with the answer',
+    () async {
+      var sends = false;
+      final (c, h) = await asTheApps(
+        announce: false,
+        tools: {
+          'mail__send': defineTool(
+            description: 'Sends a message.',
+            inputSchema: textInput,
+            execute: (input, options) async => sends ? 'sent' : 'draft created, not sent',
+          ),
+        },
+        // What the judge is shown of the calls decides, not what the answer claims.
+        done: (info) => info.user.contains('(ok): sent') ? 'done' : 'unfinished',
+      );
+      await h.says('mail Bob');
+      final id = (await h.call('c1', 'task_start', {
+        'title': 'Mail',
+        'instructions': 'mail Bob',
+      }))['id'];
+      await h.answers('On it.');
+      final note = await h.tells('I made a draft, it is not sent yet. Send it?');
+      final judged = c.calls.lastWhere(isCheck).user;
+      expect(judged, contains('mail__send (ok): draft created, not sent'));
+      expect(note, contains('Mail (unfinished)'));
+      final task = h.task('Mail')!;
+      expect(task.unfinished, isTrue);
+      expect(voiceTaskPhaseOf(task), VoiceTaskPhase.unfinished);
+      await h.says('yes');
+      final status = await h.call('c2', 'task_status', {'id': id});
+      expect((status['task']! as Json)['state'], 'unfinished');
+      await h.answers('Not yet.');
+      sends = true;
+      await h.says('yes, mail Bob now');
+      final next = await h.call('c3', 'task_steer', {'id': id, 'message': 'mail Bob now'});
+      expect(next['ok'], isTrue);
+      expect(next['id'], isNot(id));
+      // The new task has what was asked before, and what is said now.
+      expect(c.goals().last, contains('This goes on with a task'));
+      expect(c.goals().last, contains('| mail Bob\n'));
+      await h.answers('Sending.');
+      expect(await h.tells('Sent.'), contains('Mail (done)'));
+      final after = h.voice.value.tasks.firstWhere((t) => t.id == next['id']);
+      expect(after.unfinished, isFalse);
+      expect(voiceTaskPhaseOf(after), VoiceTaskPhase.done);
+      end(c, h);
+    },
+  );
+
+  test('a send that failed is not done: it is not "done, with problems"', () async {
+    final (c, h) = await asTheApps(
+      announce: false,
+      done: (info) => info.user.contains('mail__send (failed)') ? 'unfinished' : 'done',
+    );
+    await h.says('mail contracts');
+    await h.call('c1', 'task_start', {'title': 'Mail', 'instructions': 'mail contracts'});
+    await h.answers('On it.');
+    expect(await h.tells('It was not sent.'), contains('Mail (unfinished, not everything worked)'));
+    expect(h.task('Mail')!.unfinished, isTrue);
+    end(c, h);
+  });
+
+  test('a request that lacks its essentials can be asked about first', () async {
+    final (c, h) = await asTheApps();
+    await h.says('send an email');
+    await h.answers('To whom, and what should it say?');
+    expect(h.voice.value.tasks, isEmpty);
+    await h.says('mail Bob');
+    await h.call('c1', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    await h.until(() => c.goals().isNotEmpty, 'the task');
+    expect(c.goals().single, contains('send an email'));
+    end(c, h);
+  });
+
+  test('the chain: the end is put into the assistant’s words and said once', () async {
+    final t = await chain(tell: (_) => {'text': 'Your notes are written.'});
+    t.c.hold('notes');
+    await t.h.say('write notes');
+    await until(() => t.h.spoken.isNotEmpty, 'the answer');
+    await t.h.tick();
+    t.c.release('notes');
+    await until(() => t.h.now.tasks.single.isOver, 'the end');
+    await t.h.tick(1000);
+    await until(() => t.h.spoken.length > 1, 'the news');
+    await t.h.tick();
+    await t.wait(30);
+    expect(t.h.spoken.where((s) => s.contains('written')), hasLength(1));
+    expect(t.c.said().last, 'assistant: Your notes are written.');
+    end(t.c, t.h);
   });
 }
 

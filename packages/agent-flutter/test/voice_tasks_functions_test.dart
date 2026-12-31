@@ -27,6 +27,7 @@ VoiceTasks functionsOf(
     judged: judged,
     answerOf: (_, words) => QuestionOther(words),
     beforeRecord: () {},
+    know: (_) {},
     onChange: () {},
   );
   addTearDown(of.dispose);
@@ -255,6 +256,7 @@ void main() {
         messages: () => const [],
         sessionId: () => chat.value.sessionId,
         call: (_, _, _) async => null,
+        assistantName: () => null,
         fast: VoiceTasksModel(model: fast),
       );
       await expectLater(talk.reply('hello', AbortController().signal), throwsStateError);
@@ -275,6 +277,7 @@ void main() {
         messages: () => c.chat.value.messages,
         sessionId: () => c.chat.value.sessionId,
         call: (_, _, _) async => null,
+        assistantName: () => null,
         fast: VoiceTasksModel(model: fast, toolMode: 'native'),
       );
       await expectLater(talk.reply('hello', AbortController().signal), throwsStateError);

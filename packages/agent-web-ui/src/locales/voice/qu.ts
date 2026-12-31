@@ -49,6 +49,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Qhipapi ruwana {title}: {how}.',
   howDone: 'tukusqa',
   howTrouble: 'tukusqa, ichaqa manan llapanchu allin lluqsirqan',
+  howUnfinished: 'mana ruwasqa, utaq huk parteyllam ruwasqa',
   howFailed: 'mana atikurqachu',
   howStopped: 'sayasqa',
   howStoppedTrouble: 'sayasqa; manan llapanchu allin lluqsirqan, utaq mana yachakunchu',

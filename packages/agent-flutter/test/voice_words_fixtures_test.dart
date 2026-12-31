@@ -63,7 +63,7 @@ String say(VoiceChatWords w, Object? key, List<Object?> a) => switch (key) {
     for (final t in (a[0]! as List).cast<Json>())
       VoiceTaskNews(
         title: t['title']! as String,
-        failed: t['state'] == 'failed',
+        state: VoiceTaskEnd.values.byName(t['state']! as String),
         answer: t['answer']! as String,
         trouble: t['trouble']! as bool,
       ),

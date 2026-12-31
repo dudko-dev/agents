@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Εργασία στο παρασκήνιο {title}: {how}.',
   howDone: 'ολοκληρώθηκε',
   howTrouble: 'ολοκληρώθηκε, αλλά δεν πέτυχαν όλα',
+  howUnfinished: 'δεν έγινε ή έγινε μόνο εν μέρει',
   howFailed: 'απέτυχε',
   howStopped: 'διακόπηκε',
   howStoppedTrouble: 'διακόπηκε· δεν πέτυχαν όλα ή δεν είναι γνωστό',

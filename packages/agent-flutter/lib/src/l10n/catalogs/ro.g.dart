@@ -815,6 +815,7 @@ const Map<String, Object> catalogRo = {
   'voice.taskAnswer': 'Are nevoie de un răspuns',
   'voice.taskDone': 'Gata',
   'voice.taskTrouble': 'Gata, dar cu probleme',
+  'voice.taskUnfinished': 'Nefinalizată',
   'voice.taskFailed': 'Nu a reușit',
   'voice.taskStopped': 'Oprită',
   'voice.taskStopping': 'Se oprește…',

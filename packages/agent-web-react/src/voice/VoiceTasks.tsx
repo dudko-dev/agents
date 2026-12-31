@@ -64,6 +64,7 @@ const ICONS: Record<VoiceTaskPhase, ComponentType<IconProps>> = {
   queued: ClockIcon,
   done: CheckIcon,
   trouble: AlertIcon,
+  unfinished: AlertIcon,
   failed: XIcon,
   stopped: StopIcon,
 }
@@ -300,6 +301,12 @@ export const VoiceTasks = ({
             <StopIcon size={16} />
             <span>{L.stop}</span>
           </button>
+        )}
+        {!live && task.result && (
+          <details className="awr-voicetask__result">
+            <summary>{L.graphVisitAnswer}</summary>
+            <div dir="auto">{task.result}</div>
+          </details>
         )}
         {request && (
           <VoiceApproval

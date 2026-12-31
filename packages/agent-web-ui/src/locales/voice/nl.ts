@@ -50,6 +50,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Achtergrondtaak {title}: {how}.',
   howDone: 'klaar',
   howTrouble: 'klaar, maar niet alles is gelukt',
+  howUnfinished: 'niet of niet helemaal gedaan',
   howFailed: 'mislukt',
   howStopped: 'gestopt',
   howStoppedTrouble: 'gestopt; niet alles is gelukt, of dat is niet bekend',

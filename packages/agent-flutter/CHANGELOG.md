@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **The end of a background task by voice is told at the first pause.** With the realtime voice it
+  could be lost or come late: the app's own sentence was read by a second connection, which plays nothing
+  when what it says is not the text to the letter. The talking model now gets the news as data
+  (`VoiceAnnouncer`), says it in its own words and knows of it; a result it has already told is not
+  told again. The chain has its model put it into words.
+- The transcript shows the assistant's short reply, not the raw "Background task ...: finished"
+  record (`recordUnseen`: kept in the agent's memory only). The whole text is on the task's card.
+- **A voice task is called done only for what was done:** a model is asked whether its calls did
+  all the person asked; when not, the task is `unfinished` ("not done",
+  `VoiceTaskPhase.unfinished`), is told of as that, and `task_steer` goes on with it (a new task
+  with the old request and the new words).
+- The app's own words for an ended task (`tasksOver`, said only when no model can tell it) name
+  the state and no longer read the answer aloud: it is on the screen.
+- **Breaking for a host's own task words:** `VoiceTaskNews` takes `state` (`VoiceTaskEnd`) where
+  it took `failed`; `VoiceTaskEnd` has `unfinished`.
+- **A breath no longer stops the assistant** (the chain): `EnergyVoiceDetector` says whether a
+  sound has the tone of a voice (`VoiceFrame.voiced`), and `bargeInVoicedMs` (default 100, 0 = off)
+  of it is needed to stop the assistant at once. Loud sound without it goes to the recognizer, and
+  stops the assistant when words are in it.
+- The voice assistant's instructions: ask one short question first when something essential is
+  missing; one short acknowledgement and no hesitation sounds; never say it is checking or sending
+  without a task or a call; take a short "and?" as a question about the task.
+
 ## 0.8.0
 
 _2026-12-31_

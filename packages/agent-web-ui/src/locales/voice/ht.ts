@@ -49,6 +49,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Travay an background {title}: {how}.',
   howDone: 'fini',
   howTrouble: 'fini, men se pa tout bagay ki mache',
+  howUnfinished: 'pa fèt, oswa sèlman an pati',
   howFailed: 'pa mache',
   howStopped: 'sispann',
   howStoppedTrouble: 'sispann; se pa tout bagay ki mache, oswa nou pa konnen',

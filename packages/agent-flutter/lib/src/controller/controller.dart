@@ -447,6 +447,11 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// taken (empty, disposed, an agent on a server).
   bool record({String? user, String? assistant, String? note, String? sessionId}) => false;
 
+  /// As [record], for the agent alone: kept in its memory, and not shown in the transcript. A
+  /// controller that does not say otherwise records it as [record] does.
+  bool recordUnseen({String? user, String? assistant, String? note, String? sessionId}) =>
+      record(user: user, assistant: assistant, note: note, sessionId: sessionId);
+
   /// The voice was cut on this answer and did not go back to it: the message shows [spoken] (its
   /// beginning), the whole answer stays on it (`written`). Nothing changes while the answer is
   /// being written, or when [spoken] is not a proper beginning of it. [sessionId]: the chat the

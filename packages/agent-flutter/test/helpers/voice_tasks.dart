@@ -91,6 +91,32 @@ String partLine(CallInfo info) =>
 /// The question whether words were for the assistant.
 bool isJudge(CallInfo info) => info.system.startsWith('You answer one closed question');
 
+/// The question whether a task that ended did what was asked.
+bool isCheck(CallInfo info) => info.system.contains('A background task has ended');
+
+/// The chain's model asked to put news into words.
+bool isTell(CallInfo info) => info.system.contains('a note of the app about work of yours');
+
+/// Tells of the tasks a note names, in the app's own English.
+Reply tellsOf(CallInfo info) {
+  final line = RegExp(
+    r'^\| [^:\n]+: (.*) \((done|failed|stopped|unfinished)(, not everything worked)?\)$',
+    multiLine: true,
+  );
+  return {
+    'text': [
+      for (final m in line.allMatches(info.user))
+        switch ((m[2], m[3] != null)) {
+          ('done', false) => '"${m[1]}" is finished.',
+          ('done', true) => '"${m[1]}" has finished, but not everything in it worked.',
+          ('failed', _) => '"${m[1]}" has failed.',
+          ('stopped', _) => '"${m[1]}" was stopped.',
+          _ => '"${m[1]}" is not done.',
+        },
+    ].join(' '),
+  };
+}
+
 /// A call of the chain's fast model, not of a task.
 bool isTalk(CallInfo info) => info.system.contains('You talk with the person');
 
@@ -117,11 +143,14 @@ var _ids = 0;
 /// the person ("choose twice" two times, "choose freely" takes words of their own too); "fail" fails.
 /// "dark" `set_app_setting`. A call for "contracts" fails, and the answer says that they are sent.
 class TaskChat {
-  TaskChat._(this.talk, this.judge);
+  TaskChat._(this.talk, this.judge, this.done);
   final Reply Function(CallInfo info) talk;
 
   /// Whether words were for the assistant, as the chain asks it.
   final String Function(String words) judge;
+
+  /// What is answered when asked whether a task did what was asked.
+  final String Function(CallInfo info) done;
   late final CountingChat chat;
   late final model = RoutedModel(_route);
   final memory = MemoryStore();
@@ -151,6 +180,7 @@ class TaskChat {
   );
 
   Reply _route(CallInfo info) {
+    if (isCheck(info)) return {'text': done(info)};
     if (isJudge(info)) return {'text': judge(judgedLine(info))};
     if (isTalk(info)) return talk(info);
     final goal = partLine(info);
@@ -247,11 +277,16 @@ class TaskChat {
 Future<TaskChat> taskChat({
   Reply Function(CallInfo info)? talk,
   String Function(String words)? judge,
+  String Function(CallInfo info)? done,
   Object? askUser,
   ToolApprovalMode? mode,
   Map<String, AgentTool>? tools,
 }) async {
-  final c = TaskChat._(talk ?? (_) => {'text': 'Fine.'}, judge ?? (_) => 'addressed');
+  final c = TaskChat._(
+    talk ?? (_) => {'text': 'Fine.'},
+    judge ?? (_) => 'addressed',
+    done ?? (_) => 'done',
+  );
   c.chat = CountingChat(
     AgentConfig(
       model: c.model,
@@ -339,6 +374,33 @@ class LiveTasks implements Talking {
         ...(((m['toolResponse'] as Map?)?['functionResponses'] as List?) ?? const []).cast<Json>(),
   ];
 
+  /// The news the model was given to tell of, oldest first.
+  List<String> get news => [
+    for (final s in live.sockets)
+      for (final m in s.messages)
+        if ((m['realtimeInput'] as Map?)?['text'] case final String text
+            when text.startsWith('(From the app'))
+          text,
+  ];
+  var _newsHeard = 0;
+
+  /// Waits for news, and has the model say [said] of it; gives the news.
+  Future<String> tells([String said = 'It is done.']) async {
+    await until(() => news.length > _newsHeard, 'news for the model');
+    final note = news[_newsHeard++];
+    await answers(said);
+    return note;
+  }
+
+  /// Waits for news, and the model says nothing of it.
+  Future<String> ignores() async {
+    await until(() => news.length > _newsHeard, 'news for the model');
+    final note = news[_newsHeard++];
+    socket().done();
+    await flush();
+    return note;
+  }
+
   /// The model calls a function; its result.
   Future<Json> call(String id, String name, [Json args = const {}]) async {
     socket()
@@ -393,6 +455,9 @@ Future<LiveTasks> liveTasks(
   String? assistantName,
   GeminiLiveThinking? thinkingLevel,
   Future<void> Function(String text)? synthesize,
+
+  /// False: as the apps run it, with no speech synthesis of the app's own.
+  bool synthesis = true,
 }) async {
   final h = LiveTasks._();
   h.voice = VoiceChat(
@@ -404,12 +469,14 @@ Future<LiveTasks> liveTasks(
       createAudio: h.live.createAudio,
       thinkingLevel: thinkingLevel,
       openingGuardMs: 0,
-      synthesize: (text, {lang, required signal}) async {
-        if (h._mute-- > 0) throw StateError('no voice');
-        h.synthesized.add(text);
-        await synthesize?.call(text);
-        return soundOf(text.substring(0, text.length < 20 ? text.length : 20));
-      },
+      synthesize: !synthesis
+          ? null
+          : (text, {lang, required signal}) async {
+              if (h._mute-- > 0) throw StateError('no voice');
+              h.synthesized.add(text);
+              await synthesize?.call(text);
+              return soundOf(text.substring(0, text.length < 20 ? text.length : 20));
+            },
     ),
     now: h.clock.now,
     setTimer: h.clock.setTimer,
@@ -436,12 +503,14 @@ Reply oneTask(CallInfo info) => info.results.isNotEmpty
 
 /// A conversation by the chain, its tasks started by a fast model of its own ([gate]).
 class Chain {
-  Chain._(this.c, this.h, this.gate, this.board);
+  Chain._(this.c, this.h, this.gate, this.board, this.asked);
   final TaskChat c;
   final Chained h;
   final RoutedModel gate;
   final TaskBoard? board;
-  List<CallInfo> get asked => gate.calls;
+
+  /// The calls of the chain's model that were about what the person said.
+  final List<CallInfo> asked;
   Future<void> Function(num seconds) get wait => (seconds) async {
     for (var i = 0; i < seconds; i++) {
       await h.tick(1000);
@@ -451,6 +520,7 @@ class Chain {
 
 Future<Chain> chain({
   Reply Function(CallInfo info) reply = oneTask,
+  Reply Function(CallInfo info) tell = tellsOf,
   String Function(String words)? judge,
   String? assistantName,
   bool autopilot = true,
@@ -459,7 +529,12 @@ Future<Chain> chain({
   bool hosted = false,
   Map<String, AgentTool>? tools,
 }) async {
-  final fast = RoutedModel(reply);
+  final asked = <CallInfo>[];
+  final fast = RoutedModel((info) {
+    if (isTell(info)) return tell(info);
+    asked.add(info);
+    return reply(info);
+  });
   final c = await taskChat(judge: judge, askUser: askUser, tools: tools);
   final board = hosted ? createTaskBoard(agent: () => c.chat.agent!) : null;
   final h = Chained(
@@ -473,7 +548,7 @@ Future<Chain> chain({
     announce: announce,
   );
   await h.voice.start();
-  return Chain._(c, h, fast, board);
+  return Chain._(c, h, fast, board, asked);
 }
 
 String spoken(Chained h) => h.spoken.join(' ');

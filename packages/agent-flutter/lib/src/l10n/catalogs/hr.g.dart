@@ -796,6 +796,7 @@ const Map<String, Object> catalogHr = {
   'voice.taskAnswer': 'Čeka odgovor',
   'voice.taskDone': 'Gotovo',
   'voice.taskTrouble': 'Gotovo, ali uz probleme',
+  'voice.taskUnfinished': 'Nije obavljeno',
   'voice.taskFailed': 'Nije uspjelo',
   'voice.taskStopped': 'Zaustavljeno',
   'voice.taskStopping': 'Zaustavljam…',

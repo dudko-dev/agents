@@ -771,6 +771,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Válaszra vár',
   'voice.taskDone': 'Kész',
   'voice.taskTrouble': 'Kész, de problémákkal',
+  'voice.taskUnfinished': 'Nincs kész',
   'voice.taskFailed': 'Nem sikerült',
   'voice.taskStopped': 'Leállítva',
   'voice.taskStopping': 'Leállítás…',

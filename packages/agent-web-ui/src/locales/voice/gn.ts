@@ -48,6 +48,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Tembiapo tapykuegua {title}: {how}.',
   howDone: 'opáma',
   howTrouble: 'opáma, ha katu ndaha’éi opavave osẽporãva',
+  howUnfinished: 'ndojejapói, térã peteĩ vore añoite ojejapo',
   howFailed: 'ndoikói',
   howStopped: 'opyta',
   howStoppedTrouble: 'opyta; ndaha’éi opavave osẽporãva, térã ndojekuaái',

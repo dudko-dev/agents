@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `<VoiceTasks>`: a task that did not do all that was asked has its own icon and state ("not done"), and a task's whole result opens under its row (needs `VoiceChatTask.unfinished` and `result` of the next `@dudko.dev/agent-web-ui`)
+
 # 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements
