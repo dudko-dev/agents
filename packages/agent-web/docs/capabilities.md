@@ -2861,10 +2861,16 @@ itself (`learning`), listed or loaded, counts as an earlier turn: it may repeat 
 the new terms from there. A paused one stays paused and keeps the tokens it spent. One that runs for its
 only time is not changed: let it finish, or cancel it.
 
-**Events** (`subscribe`), each with the record: `schedule.created` (`changed` for a change), `fired`
-(`report`, or `task`: its id on the board), `skipped` (`still-running`, `busy`, `late`), `missed`,
-`paused` (`budget`, `person`), `ended` (`done`, `over`, `cancelled`, `chat-gone`, `tasks-gone`,
-`interrupted`). They are not events of a run.
+**Events** (`subscribe`), each with the record. They are not events of a run.
+
+| Event | Payload |
+| --- | --- |
+| `schedule.created` | `schedule, at, changed?` (`changed`: an existing one was changed) |
+| `schedule.fired` | `schedule, at, report?, task?, unavailable?, madeUp?` (`task`: its id on the board; `unavailable`: granted tools the chat does not have now; `madeUp`: a missed one, carried out on the person's word) |
+| `schedule.skipped` | `schedule, at, reason: 'still-running' \| 'busy' \| 'late', count` |
+| `schedule.missed` | `schedule, at, count` |
+| `schedule.paused` | `schedule, at, reason: 'budget' \| 'person'` |
+| `schedule.ended` | `schedule, at, reason: 'done' \| 'over' \| 'cancelled' \| 'chat-gone' \| 'tasks-gone' \| 'interrupted'` |
 
 - **Missed.** What came due while the app was closed or asleep is not made up for. There is one `missed`
   with the count, and the person decides: `settleMissed(id, 'run')` once, or `'skip'`. The model can do
@@ -4548,6 +4554,10 @@ attempt, and its events come again with that attempt's numbers. Events outside a
 own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`, and what a run says while it waits for
 its session - `session.busy`, `session.acquired`, the `stopped` of a stop during that wait) carry
 neither.
+
+A schedule's own events go to its `subscribe`, not to `onEvent`: `schedule.created`, `schedule.fired`,
+`schedule.skipped`, `schedule.missed`, `schedule.paused` and `schedule.ended`, in
+[Schedules](#schedules-reports-and-runs-at-a-time).
 
 **The loop**
 
