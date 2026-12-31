@@ -234,6 +234,7 @@ List<Widget> rolesScreen(
   required VoidCallback onContinue,
   List<Widget> inUse = const [],
   TuneModel? onTune,
+  void Function(String tier)? onSearch,
   Map<String, String> roleTuning = const {},
   void Function(String role, String? level)? onThinking,
 }) {
@@ -241,8 +242,10 @@ List<Widget> rolesScreen(
   final several = input.several;
   final keep = {for (final c in input.choices.values) c.id};
   var hidden = 0;
+  var offered = 0;
   for (final l in input.listings) {
     hidden += hiddenCountOf(l.provider, l.models);
+    offered += chatListOf(l.provider, l.models, showAll: showAll, keep: keep).length;
   }
   return [
     Text(
@@ -313,6 +316,7 @@ List<Widget> rolesScreen(
                   ],
                   onChanged: (v) => onChoice(tier, _choiceOf(v)),
                 ),
+                if (onSearch != null && offered > pickerFrom) _searchButton(tier, onSearch),
                 if (onTune != null) _tuneButton(tier, pick.provider, pick.model, onTune),
                 if (onThinking != null && thinkingRoles.contains(tier))
                   _RoleThinking(
@@ -422,6 +426,7 @@ List<Widget> providerModelsScreen(
   required VoidCallback onContinue,
   List<Widget> inUse = const [],
   TuneModel? onTune,
+  void Function(String tier)? onSearch,
 }) {
   final look = DemoLook.read(context);
   final name = input.nameOf(provider);
@@ -434,6 +439,9 @@ List<Widget> providerModelsScreen(
     own: own,
   );
   final keep = {for (final c in input.choices.values) c.id};
+  final offered = listing == null
+      ? 0
+      : chatListOf(provider, listing.models, showAll: showAll, keep: keep).length;
   return [
     Text(
       tr('tiers.providerLead', {'provider': name}),
@@ -500,6 +508,7 @@ List<Widget> providerModelsScreen(
               ],
               onChanged: (v) => onChoice(r.tier, _choiceOf(v)),
             ),
+            if (onSearch != null && offered > pickerFrom) _searchButton(r.tier, onSearch),
             if (onTune != null)
               if (r.model case final m?) _tuneButton(r.tier, provider, m.model, onTune),
           ],
@@ -521,6 +530,20 @@ List<Widget> providerModelsScreen(
 
 /// Opens a model's fine settings (the app's `tune` screen).
 typedef TuneModel = void Function(String provider, ModelInfo model);
+
+/// A role's choice among more models than this has "Search…" too (the app's `PICKER_FROM`).
+const pickerFrom = 20;
+
+/// "Search…" under a role's choice: the picker, with the pinned and recent models on top.
+Widget _searchButton(String tier, void Function(String tier) onSearch) => Align(
+  alignment: AlignmentDirectional.centerStart,
+  child: AppButton(
+    key: ValueKey('search-$tier'),
+    label: tr('picker.open'),
+    small: true,
+    onPressed: () => onSearch(tier),
+  ),
+);
 
 /// "Fine-tune {model}" under a role's select (`.btn--small.btn--ghost.tier__tune`, 40 px).
 Widget _tuneButton(String tier, String provider, ModelInfo model, TuneModel onTune) => SizedBox(

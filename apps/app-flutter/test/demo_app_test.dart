@@ -3850,6 +3850,40 @@ void main() {
     expect(h.listings.requests.length, before);
   });
 
+  testWidgets('the roles: among many models a role has Search…, pinned and recent on top', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    await tap(tester, find.byKey(const ValueKey('search-smart')));
+    expect(app.screens.last, 'role-pick');
+    Finder row(String id) => find.byKey(ValueKey('pick-model-$id'));
+    final rows = find.byWidgetPredicate((w) {
+      final key = w.key;
+      return key is ValueKey<String> && key.value.startsWith('pick-model-');
+    });
+    final first = tester.widgetList(rows).first.key! as ValueKey<String>;
+    final id = first.value.substring('pick-model-'.length);
+    await tap(tester, find.byKey(ValueKey('pin-model-$id')));
+    expect(app.settings.pinnedModels, hasLength(1));
+    // (Above the fold: the press scrolled its row to the top.)
+    expect(find.text('Pinned', skipOffstage: false), findsOneWidget);
+    // Its fine settings from its row, and back.
+    await tap(tester, find.byKey(ValueKey('tune-model-$id')));
+    expect(app.screens.last, 'tune');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    await tap(tester, row(id).first);
+    expect(app.screens.last, 'tiers', reason: 'back on the roles');
+    final choice = app.listings.choices['smart']!;
+    expect(app.settings.pinnedModels, [choice]);
+    expect(app.settings.recentModels.first, choice);
+    expect((h.config.planner! as ProviderModelSpec).model, choice.id);
+  });
+
   testWidgets('the chat\'s thinking level is over a model\'s fine setting at once', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h, size: const Size(1280, 1800));

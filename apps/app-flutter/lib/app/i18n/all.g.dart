@@ -518,6 +518,7 @@ const appWordKeys = <String>[
   'pick.why.noWebgpu',
   'pick.why.unsupported',
   'picker.none',
+  'picker.open',
   'picker.pin',
   'picker.pinned',
   'picker.recent',

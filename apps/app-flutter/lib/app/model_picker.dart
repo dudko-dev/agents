@@ -30,6 +30,7 @@ class ChatModelPicker extends StatefulWidget {
     required this.showAll,
     required this.onShowAll,
     required this.onPick,
+    this.onTune,
   });
   final List<PickerSection> sections;
 
@@ -48,6 +49,9 @@ class ChatModelPicker extends StatefulWidget {
   final bool showAll;
   final ValueChanged<bool> onShowAll;
   final ValueChanged<RoleModel> onPick;
+
+  /// A row's fine settings (null: no such button).
+  final void Function(String provider, ModelInfo model)? onTune;
 
   @override
   State<ChatModelPicker> createState() => _ChatModelPickerState();
@@ -187,37 +191,70 @@ class _ChatModelPickerState extends State<ChatModelPicker> {
             ),
           ),
         ),
-        ControlSemantics(
-          button: true,
-          label: pin,
-          onTap: () => widget.onPin(choice),
-          child: Tooltip(
-            message: pin,
-            waitDuration: const Duration(milliseconds: 600),
-            child: ChatPressable(
-              key: ValueKey('pin-model-${r.key}'),
-              onPressed: () => widget.onPin(choice),
-              builder: (context, state) => Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: state.hovered ? Color.lerp(look.bg, look.fg, 0.07) : null,
-                  border: state.focused ? Border.all(color: look.chat.focus, width: 2) : null,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  pinned ? Icons.star : Icons.star_border,
-                  size: 22,
-                  color: pinned ? look.accentStrong : look.muted,
-                ),
-              ),
+        if (widget.onTune case final onTune?)
+          if (_modelOf(choice) case final model?)
+            _button(
+              look,
+              key: ValueKey('tune-model-${r.key}'),
+              label: tr('tune.openFor', {'model': item.label}),
+              icon: Icons.tune,
+              color: look.muted,
+              onPressed: () => onTune(choice.provider, model),
             ),
-          ),
+        _button(
+          look,
+          key: ValueKey('pin-model-${r.key}'),
+          label: pin,
+          icon: pinned ? Icons.star : Icons.star_border,
+          color: pinned ? look.accentStrong : look.muted,
+          onPressed: () => widget.onPin(choice),
         ),
       ],
     );
   }
+
+  ModelInfo? _modelOf(RoleModel choice) {
+    for (final s in widget.sections) {
+      if (s.provider != choice.provider) continue;
+      for (final m in s.models) {
+        if (m.model.id == choice.id) return m.model;
+      }
+    }
+    return null;
+  }
+
+  /// A row's own control: a round 48 px target.
+  Widget _button(
+    DemoLook look, {
+    required Key key,
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onPressed,
+  }) => ControlSemantics(
+    button: true,
+    label: label,
+    onTap: onPressed,
+    child: Tooltip(
+      message: label,
+      waitDuration: const Duration(milliseconds: 600),
+      child: ChatPressable(
+        key: key,
+        onPressed: onPressed,
+        builder: (context, state) => Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: state.hovered ? Color.lerp(look.bg, look.fg, 0.07) : null,
+            border: state.focused ? Border.all(color: look.chat.focus, width: 2) : null,
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 22, color: color),
+        ),
+      ),
+    ),
+  );
 
   /// Under the last row: nothing found, and the models left out.
   Widget _end(DemoLook look, bool none) => Padding(
