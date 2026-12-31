@@ -13,6 +13,7 @@ import '../settings/look.dart';
 import 'controls.dart';
 import 'i18n.dart';
 import 'roles_screen.dart' show whyText;
+import 'words.dart' show compactTokens;
 
 /// One connected provider's models in the picker.
 typedef PickerSection = ({String provider, String name, List<ListedModel> models});
@@ -58,7 +59,6 @@ class _ChatModelPickerState extends State<ChatModelPicker> {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    final reasons = <(String, String), String>{};
     final rows = pickerRows(
       [
         for (final s in widget.sections)
@@ -68,10 +68,7 @@ class _ChatModelPickerState extends State<ChatModelPicker> {
               providerLabel: s.name,
               id: m.model.id,
               label: m.model.label,
-              note: switch (m.reason) {
-                final reason? => reasons[(s.provider, m.model.id)] = whyText(reason),
-                null => null,
-              },
+              note: _noteOf(m),
             ),
       ],
       query: _query,
@@ -110,6 +107,22 @@ class _ChatModelPickerState extends State<ChatModelPicker> {
         ),
       ],
     );
+  }
+
+  /// What the list knows of a model: its window, whether it takes tools and images, and why it
+  /// is not among the models of the chat.
+  String? _noteOf(ListedModel m) {
+    final window = m.model.contextWindow;
+    final parts = [
+      if (window != null && !m.model.windowAssumed) compactTokens(window),
+      if (m.model.tools) tr('picker.tools'),
+      if (m.model.vision == true) tr('picker.vision'),
+      ?switch (m.reason) {
+        final reason? => whyText(reason),
+        null => null,
+      },
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   Widget _head(DemoLook look, PickerRow row) => Padding(

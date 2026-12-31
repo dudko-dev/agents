@@ -2581,6 +2581,8 @@ void main() {
     }
 
     await openPicker();
+    // What is known of a model stands under its name: its window, that it takes tools.
+    expect(find.textContaining(RegExp(r'\d[KM] · tools')), findsWidgets);
     final second = rows()[1];
     expect(find.text('Pinned'), findsNothing);
     await tap(tester, find.byKey(ValueKey('pin-model-$second')));
