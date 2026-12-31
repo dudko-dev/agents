@@ -1331,10 +1331,11 @@ only, so what the agent says goes to each system's own player for raw samples:
 ## A conversation by voice
 
 Speak to the agent and hear it answer, with the chat going on underneath: your words and its
-answers are ordinary messages of the chat. It is on from the start: its button stands in the
-chat's header wherever one of the two ways below can work, and Settings → Voice → Conversation
-switches it off. Nothing listens before you press that button, a bar says that it listens for as
-long as it does, and no sound is stored. It works with an agent on this device, not with a server
+answers are ordinary messages of the chat. It is on from the start: wherever one of the two ways
+below can work, its button stands in the message box in Send's place while there is nothing to
+send ("/voice" does the same), and Settings → Voice → Conversation switches it off. Nothing
+listens before you press it, a press meant for Stop or Send never counts, a bar says that it
+listens for as long as it does, and no sound is stored. It works with an agent on this device, not with a server
 you connected.
 
 Two ways, chosen there:
@@ -1348,12 +1349,18 @@ Two ways, chosen there:
 
 The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
 counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
-two switches: **autopilot** (on: actions run without questions while you talk, ones that cannot be
-undone are announced first - writing or deleting a file of the app's workspace counts as one that
-can be, though no earlier version is kept -, a badge says so, and there is one warning if the chat's
-own mode was different) and **a spoken yes needs a number** (to allow an action by voice you say yes and the
-number you hear). With autopilot off, a request to allow something is asked aloud and you answer
-aloud.
+two switches: **autopilot** (on: actions run at once while you talk, ones that cannot be undone
+too - writing or deleting a file of the app's workspace keeps no earlier version -, a badge says
+so, and a warning is shown before the first time if the chat's own mode asks) and **a spoken yes
+needs a number** (to allow an action by voice you say yes and the number you hear).
+
+Still asked on autopilot: a change of the app's own settings, a site off your list, a server's
+skill and code run under it, an action you have a rule for, and a request older than the
+conversation. A question is short - what will be done and the one thing that tells which - and the
+card on screen has everything. A "yes" said over the question has it asked once more, words that
+only say yes are never taken for a request, and the question heard back through the microphone is
+no answer. The first 2.5 seconds of the assistant's sound cannot be spoken over (the echo canceller
+needs them), and a streamed voice starts 0.2 s later, up to 0.4 s where it keeps running out.
 
 One request runs at a time, as the chat's own run: the app does not run background tasks by voice.
 

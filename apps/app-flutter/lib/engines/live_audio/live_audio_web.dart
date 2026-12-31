@@ -23,9 +23,6 @@ bool liveAudioBargeIn(GeminiLiveAudio audio) => true;
 /// A context that does not run for this long hears and says nothing: the session must end.
 const _stuck = Duration(seconds: 5);
 
-/// Sound given now starts this much later, so that the next piece arrives in time.
-const _lead = 0.05;
-
 class WebLiveAudio extends GeminiLiveAudio {
   bool _closed = false;
   web.MediaStream? _stream;
@@ -36,6 +33,8 @@ class WebLiveAudio extends GeminiLiveAudio {
   /// What has played out and is no longer in [_nodes].
   double _past = 0;
   double _next = 0;
+  // A streamed voice arrives unevenly: what begins anew starts a little later.
+  final _lead = VoiceLead();
 
   /// Keep a context running: a phone call or the system suspends it, and nothing would be heard
   /// while the page shows an open microphone. Completes when it runs, or with an error when it does
@@ -171,7 +170,7 @@ class WebLiveAudio extends GeminiLiveAudio {
       ..buffer = buffer
       ..connect(output.destination);
     final now = output.currentTime;
-    if (_next < now) _next = now + _lead;
+    _next = _lead.startOf(_next, now);
     node.start(_next);
     _nodes.add((node: node, at: _next, duration: buffer.duration));
     _next += buffer.duration;

@@ -32,6 +32,12 @@ export 'i18n/all.g.dart' show appLocales, appLocaleNames, appLocalesUnreviewed;
 final _catalogs = <String, Map<String, Object>>{};
 final _loading = <String, Future<void>>{};
 
+final _voice = <String, Map<String, String>>{};
+
+/// What a conversation by voice says and listens for in the app's language (the ui library's
+/// catalog, read with the language's words); empty in English: the Flutter package's own.
+Map<String, String> voiceCatalog() => _voice[appLanguage] ?? const {};
+
 Map<String, Object> _catalogOf(String tag) =>
     _catalogs[tag] ?? (_catalogs['en'] ??= unpackAppWords(appWordsEn));
 
@@ -57,7 +63,10 @@ Future<void> loadAppLanguage(String tag) {
 
 Future<void> _read(String tag) async {
   try {
-    _catalogs[tag] = unpackAppWords(await readAppWords(tag));
+    final text = await readAppWords(tag);
+    final voice = unpackVoiceWords(text);
+    _catalogs[tag] = unpackAppWords(text);
+    _voice[tag] = voice;
   } catch (_) {
     // Not read: the app stays in its language.
   } finally {
@@ -69,6 +78,7 @@ Future<void> _read(String tag) async {
 @visibleForTesting
 void forgetAppLanguages() {
   _catalogs.removeWhere((tag, _) => tag != 'en');
+  _voice.clear();
   _words = _wordsOf('en');
 }
 

@@ -232,7 +232,7 @@ class DemoSettings {
   int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
   bool get voiceChatStrict => _v('voiceChatStrict');
   bool get voiceChatAutopilot => _v('voiceChatAutopilot');
-  bool get voiceChatAutopilotSeen => _v('voiceChatAutopilotSeen');
+  int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
   List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
 
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
@@ -483,7 +483,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'voiceChatMaxMinutes': 30,
   'voiceChatStrict': false,
   'voiceChatAutopilot': true,
-  'voiceChatAutopilotSeen': false,
+  'voiceChatAutopilotSeenVersion': 0,
   'voiceChatConsent': const <String>[],
   'lang': 'en',
   // Glass is the look of a first start (`Appearance.glass`: this skin, no preset, dark). Only what
@@ -611,6 +611,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'voiceChatName' => value is String && value.length <= voiceNameChars && findSecret(value) == null,
   'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
   'voiceChatMaxMinutes' => _intIn(value, 1, 120),
+  'voiceChatAutopilotSeenVersion' => _intIn(value, 0, 1000),
   'voiceChatConsent' =>
     value is List &&
         value.length <= 16 &&

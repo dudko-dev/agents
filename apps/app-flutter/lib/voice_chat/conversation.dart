@@ -30,7 +30,7 @@ typedef ConversationSettings = ({
   int maxMinutes,
   bool strict,
   bool autopilot,
-  bool autopilotSeen,
+  int autopilotSeenVersion,
   List<String> consent,
   String approvalMode,
 });
@@ -240,7 +240,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       warnAutopilot: warnsAutopilot(
         setting: talk.autopilot,
         mode: talk.approvalMode,
-        seen: talk.autopilotSeen,
+        seen: talk.autopilotSeenVersion,
       ),
       approvalModeName: host.approvalModeName(),
       needsChat: snapshot.pendingQuestions.isNotEmpty || _leftToChat,
@@ -262,7 +262,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       autopilotFor(
         setting: talk.autopilot,
         mode: talk.approvalMode,
-        seen: talk.autopilotSeen,
+        seen: talk.autopilotSeenVersion,
         accepted: choice.autopilot,
       ),
     );
@@ -281,7 +281,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     final warned = warnsAutopilot(
       setting: talk.autopilot,
       mode: talk.approvalMode,
-      seen: talk.autopilotSeen,
+      seen: talk.autopilotSeenVersion,
     );
     final providers = notAgreed(soundTo(way, host.route().chain.stt), talk.consent, host.soundKey);
     // Nothing to ask: begun at once, inside the tap.
@@ -351,7 +351,9 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       voice.start().then(
         (_) {
           // The warning is shown once: accepted, and the conversation began.
-          if (warned && autopilot && !_disposed) host.save({'voiceChatAutopilotSeen': true});
+          if (warned && autopilot && !_disposed) {
+            host.save({'voiceChatAutopilotSeenVersion': autopilotWarningVersion});
+          }
         },
         // The state says why (the microphone refused, no connection).
         onError: (Object _) {},
