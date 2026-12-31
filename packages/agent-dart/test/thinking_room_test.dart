@@ -45,10 +45,15 @@ void main() {
       // The default: nothing is sent, the provider's own limit applies.
       expect(stageOutputCap(base, 'planner', 4096).tokens, isNull);
       final own = base.copyWith(limits: const TokenLimits(whenThinking: 'ceiling'));
-      expect(stageOutputCap(own, 'planner', 4096).tokens, 2000);
-      expect(stageOutputCap(own, 'executor', 4096).tokens, 8192);
-      expect(stageOutputCap(own, 'replanner', 4096).tokens, 1500);
-      expect(stageOutputCap(own, 'synthesizer', 4096).tokens, 8192);
+      expect(stageOutputCap(own, 'planner', 128000).tokens, 2000);
+      expect(stageOutputCap(own, 'executor', 128000).tokens, 8192);
+      expect(stageOutputCap(own, 'replanner', 128000).tokens, 1500);
+      expect(stageOutputCap(own, 'synthesizer', 128000).tokens, 8192);
+      // Never more than half the window: a server refuses a request that cannot fit.
+      expect(stageOutputCap(own, 'planner', 8192).tokens, 2000);
+      expect(stageOutputCap(own, 'executor', 8192).tokens, 4096);
+      expect(stageOutputCap(own, 'replanner', 2048).tokens, 1024);
+      expect(stageOutputCap(own, 'synthesizer', 8192).tokens, 4096);
       expect(
         outputCapNotice(own, 'planner', 4096, 'length'),
         "[planner] the model's output was cut off at 2000 tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.planner to raise it",
@@ -110,6 +115,28 @@ void main() {
         },
       );
     }
+
+    test('a small window: the ceiling sent is half of it', () async {
+      server = await startLocalOpenAI(
+        (req) => stageOf(req) == 'planner'
+            ? ScriptedReply(text: plan(['Do it']))
+            : const ScriptedReply(text: 'ok'),
+      );
+      final agent = await createAgent(
+        AgentConfig(
+          model: spec(server),
+          thinking: 'high',
+          limits: const TokenLimits(whenThinking: 'ceiling'),
+          compaction: const CompactionConfig(contextWindowTokens: 8192),
+          logLevel: 'silent',
+        ),
+      );
+      await agent.run('do it now please');
+      expect(
+        {for (final r in server.requests) stageOf(r): capOf(r)},
+        {'planner': 2000, 'executor': 4096, 'synthesizer': 4096},
+      );
+    });
 
     test(
       'a plan cut off on a server that reports no reasoning tokens is made again with the ceiling',
