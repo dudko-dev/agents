@@ -3,39 +3,42 @@ import { expect, test, type Page } from './test.ts'
 import { mockGemini, plan } from './gemini.ts'
 
 /**
- * Voice in the demo, in a real page: a voice message recorded from Chromium's FAKE microphone
- * (`--use-fake-device-for-media-stream`: a tone, no device needed) through the real
- * `MediaRecorder`, sent, transcribed by the real `@ai-sdk/google` transcription model against the
- * scripted endpoint; and the Listen button of an answer read by a stubbed `speechSynthesis` (it
- * records what it is asked to say). Every track `getUserMedia` handed out is watched: when a
- * recording ends - attached, discarded - none is live.
+ * Voice in the demo, in a real page: an audio file attached to a message, transcribed by the real
+ * `@ai-sdk/google` transcription model against the scripted endpoint; the Listen button of an
+ * answer read by a stubbed `speechSynthesis` (it records what it is asked to say); and dictation
+ * over a scripted `SpeechRecognition`. Voice turn by turn has a spec of its own.
  */
 
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
-const launch = (args: string[]) => ({
-  ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
-  args,
-})
 test.use({
-  launchOptions: launch(['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']),
-  permissions: ['microphone'],
+  launchOptions: existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {},
 })
 
-/** Every track of the page's `getUserMedia`, and a `speechSynthesis` that records utterances. */
+/** A second of a tone, as an audio file. */
+const toneFile = () => {
+  const rate = 16_000
+  const file = Buffer.alloc(44 + rate * 2)
+  file.write('RIFF', 0)
+  file.writeUInt32LE(36 + rate * 2, 4)
+  file.write('WAVEfmt ', 8)
+  file.writeUInt32LE(16, 16)
+  file.writeUInt16LE(1, 20)
+  file.writeUInt16LE(1, 22)
+  file.writeUInt32LE(rate, 24)
+  file.writeUInt32LE(rate * 2, 28)
+  file.writeUInt16LE(2, 32)
+  file.writeUInt16LE(16, 34)
+  file.write('data', 36)
+  file.writeUInt32LE(rate * 2, 40)
+  for (let i = 0; i < rate; i++)
+    file.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 300) * 3000), 44 + i * 2)
+  return { name: 'note.wav', mimeType: 'audio/wav', buffer: file }
+}
+
+/** A `speechSynthesis` that records utterances. */
 const instrument = async (page: Page) =>
   page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>
-    const tracks: MediaStreamTrack[] = []
-    w.__tracks = tracks
-    const md = navigator.mediaDevices
-    if (md?.getUserMedia) {
-      const real = md.getUserMedia.bind(md)
-      md.getUserMedia = async (c) => {
-        const stream = await real(c)
-        tracks.push(...stream.getTracks())
-        return stream
-      }
-    }
     const said: { text: string; lang: string }[] = []
     const queue: { onstart?: () => void; onend?: () => void; onerror?: (e: object) => void }[] = []
     w.__said = said
@@ -68,14 +71,6 @@ const instrument = async (page: Page) =>
     Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
   })
 
-const liveTracks = (page: Page) =>
-  page.evaluate(
-    () =>
-      ((window as unknown as { __tracks: MediaStreamTrack[] }).__tracks ?? []).filter(
-        (t) => t.readyState === 'live',
-      ).length,
-  )
-
 const openWithKey = async (page: Page) => {
   await page.goto('/')
   await page.getByPlaceholder('AIza…').fill('AIza-test-key')
@@ -83,7 +78,7 @@ const openWithKey = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Send' })).toBeVisible()
 }
 
-test('a voice message: recorded, attached, transcribed before planning, played in the chat', async ({
+test('an audio file attached: transcribed before planning, played in the chat', async ({
   page,
 }) => {
   await instrument(page)
@@ -93,50 +88,24 @@ test('a voice message: recorded, attached, transcribed before planning, played i
     { transcribe: () => 'Book a table for two at seven.' },
   )
   await openWithKey(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  const strip = page.locator('.awr-recording')
-  await expect(strip).toContainText('Recording 0:0')
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-  expect(await liveTracks(page)).toBe(1)
-  // Send waits for the recording.
-  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled()
-  await page.waitForTimeout(1200)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
-  await expect(strip).toHaveCount(0)
-  await expect(page.locator('.awr-files .awr-file__name')).toHaveText([/^voice-.*\.webm$/])
-  expect(await liveTracks(page), 'the microphone is let go').toBe(0)
+  await page.locator('.awr-composer2 input[type=file]').setInputFiles(toneFile())
+  await expect(page.locator('.awr-files .awr-file__name')).toHaveText(['note.wav'])
   await page.getByRole('button', { name: 'Send' }).click()
 
   const answer = page.locator('.awr-msg--assistant').last()
   await expect(answer.locator('.awr-msg__bubble')).toHaveText('Booked for two.')
   expect(calls.transcriptions).toHaveLength(1)
-  expect(calls.transcriptions[0].mimeType).toBe('audio/webm')
+  expect(calls.transcriptions[0].mimeType).toBe('audio/wav')
   expect(calls.transcriptions[0].bytes).toBeGreaterThan(100)
   expect(calls.find((c) => c.stage === 'planner')?.user).toContain('Book a table for two at seven.')
-  await expect(answer.locator('.awr-transcript__summary')).toContainText(/Transcript of voice-/)
-  // The person's message plays the recording, read from the workspace into a blob: URL - the
-  // recording alone, no text bubble, with its length.
+  await expect(answer.locator('.awr-transcript__summary')).toContainText(/Transcript of note/)
+  // The person's message plays the file, read from the workspace into a blob: URL, with its
+  // length.
   const user = page.locator('.awr-msg--user').last()
   const player = user.locator('audio')
   await expect(player).toHaveAttribute('src', /^blob:/)
   await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
-  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
-  await expect(user.locator('.awr-msg__audiolen')).toHaveText(/^0:0[1-9]$/)
   await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(0.5)
-})
-
-test('a discarded recording sends nothing and lets the microphone go', async ({ page }) => {
-  await instrument(page)
-  const calls = await mockGemini(page, () => ({ text: 'ok' }))
-  await openWithKey(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.locator('.awr-recording')).toBeVisible()
-  await page.waitForTimeout(400)
-  await page.getByRole('button', { name: 'Discard the recording' }).click()
-  await expect(page.locator('.awr-recording')).toHaveCount(0)
-  await expect(page.locator('.awr-files')).toHaveCount(0)
-  expect(await liveTracks(page)).toBe(0)
-  expect(calls.transcriptions).toHaveLength(0)
 })
 
 test('Listen reads the answer as words, one at a time, with Pause / Resume / Stop', async ({
@@ -180,25 +149,6 @@ test('Listen reads the answer as words, one at a time, with Pause / Resume / Sto
   await second.getByRole('button', { name: 'Listen' }).click()
   await page.evaluate(() => (window as unknown as { __finishSpeech: () => void }).__finishSpeech())
   await expect(second.getByRole('button', { name: 'Listen' })).toBeVisible()
-})
-
-test.describe('the microphone refused', () => {
-  test.use({ permissions: [] })
-  test('a refused microphone is said in words, with how to allow it', async ({ page }) => {
-    await instrument(page)
-    await page.addInitScript(() => {
-      // Headless Chromium has no prompt to refuse: the browser's refusal, as it comes.
-      navigator.mediaDevices.getUserMedia = () =>
-        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
-    })
-    await mockGemini(page, () => ({ text: 'ok' }))
-    await openWithKey(page)
-    await page.getByRole('button', { name: 'Record a voice message' }).click()
-    await expect(page.locator('.awr-notice')).toContainText(
-      "The microphone is blocked for this site. Allow it in the browser's site settings",
-    )
-    await expect(page.locator('.awr-recording')).toHaveCount(0)
-  })
 })
 
 test("Listen reads an answer in ITS language (a Russian answer in an English interface) and sits right under the answer's text", async ({

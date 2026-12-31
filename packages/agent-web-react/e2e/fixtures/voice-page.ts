@@ -7,6 +7,7 @@ import { AgentChat, useAgent, type AgentChatProps } from '../../dist/index.js'
 import styles from '../../dist/styles.css'
 import {
   useVoiceChat,
+  useVoiceTurns,
   type UseVoiceChatOptions,
   type VoiceChatTask,
   type VoiceViewState,
@@ -42,6 +43,8 @@ export interface VoicePageOptions {
   manual?: boolean
   /** `false`: a chat without `voice`. */
   voice?: boolean
+  /** The chat has voice turn by turn too: its button stands in the message box. */
+  turns?: boolean
   chat?: Partial<
     Pick<AgentChatProps, 'theme' | 'motion' | 'composer' | 'title' | 'style' | 'history'>
   >
@@ -245,6 +248,9 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
       : {}),
   })
 
+  // Only its button: nothing here hears the person (`voice-turns.spec.ts` has the mode).
+  const turns = useVoiceTurns({ create: undefined })
+
   const header: ReactNode =
     options.header === 'own'
       ? createElement('div', { className: 'own-header' }, 'My header')
@@ -254,6 +260,7 @@ const Page = ({ options }: { options: VoicePageOptions }) => {
     history: true,
     title: 'Agent App',
     ...(options.voice === false ? {} : { voice }),
+    ...(options.turns ? { voiceTurns: turns } : {}),
     ...(options.header ? { slots: { header } } : {}),
     ...(options.lang ? { labels: LABELS[options.lang] } : {}),
     ...options.chat,

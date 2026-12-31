@@ -62,6 +62,9 @@ export interface UseVoiceTurnsOptions {
   /** Ask before the first switching on in a chat (default true). The autopilot warning is always
    * asked once. */
   confirm?: boolean
+  /** What the person agrees to in the start dialog (say, who gets the sound): in a chat it is
+   * asked again when this changes. */
+  consentKey?: string
   disabled?: boolean
   labels?: AgentLabelsOverride
   /** The waveform button of the message box (default true). */
@@ -145,6 +148,7 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
   }, [])
 
   const chat = useRef('')
+  const agreement = () => `${chat.current}\n${latest.current.consentKey ?? ''}`
   // What each chat was asked and answered: the dialog comes once per chat.
   const consents = useRef(new Map<string, { autopilot: boolean; warned: boolean }>())
   const [dialog, setDialog] = useState<'start' | 'setup'>()
@@ -173,7 +177,7 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
       setDialog('setup')
       return ''
     }
-    const consent = consents.current.get(chat.current)
+    const consent = consents.current.get(agreement())
     if ((!consent && (o.confirm ?? true)) || (o.warnAutopilot && !consent?.warned))
       setDialog('start')
     else begin(Boolean(consent?.autopilot && o.warnAutopilot))
@@ -305,59 +309,64 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
       ) : null,
       extra: (
         <>
-          <VoiceStartDialog
-            open={dialog === 'start' && !on}
-            onStart={({ autopilot }) => {
-              consents.current.set(chat.current, {
-                autopilot,
-                warned: Boolean(latest.current.warnAutopilot),
-              })
-              setDialog(undefined)
-              // Inside the tap: nothing may be awaited before this.
-              begin(autopilot)
-            }}
-            onCancel={() => setDialog(undefined)}
-            className="is-turn"
-            title={<VoiceTurnsHeading>{L.turns.title}</VoiceTurnsHeading>}
-            lead={L.turns.lead}
-            about={
-              engines && (
-                <div className="awr-voiceway is-on">
-                  <span className="awr-voiceway__head">
-                    <span className="awr-voiceway__title">
-                      {L.turns.engines(engines.recognition, engines.voice)}
+          {/* In the page only while asked: a chat's closed dialog is the conversation's alone. */}
+          {dialog === 'start' && !on && (
+            <VoiceStartDialog
+              open
+              onStart={({ autopilot }) => {
+                consents.current.set(agreement(), {
+                  autopilot,
+                  warned: Boolean(latest.current.warnAutopilot),
+                })
+                setDialog(undefined)
+                // Inside the tap: nothing may be awaited before this.
+                begin(autopilot)
+              }}
+              onCancel={() => setDialog(undefined)}
+              className="is-turn"
+              title={<VoiceTurnsHeading>{L.turns.title}</VoiceTurnsHeading>}
+              lead={L.turns.lead}
+              about={
+                engines && (
+                  <div className="awr-voiceway is-on">
+                    <span className="awr-voiceway__head">
+                      <span className="awr-voiceway__title">
+                        {L.turns.engines(engines.recognition, engines.voice)}
+                      </span>
                     </span>
-                  </span>
-                  {engines.note && <span className="awr-voiceway__note">{engines.note}</span>}
-                  {onSettings && (
-                    <button
-                      type="button"
-                      className="awr-turnlink"
-                      onClick={() => {
-                        setDialog(undefined)
-                        onSettings()
-                      }}
-                    >
-                      {L.turns.settings}
-                    </button>
-                  )}
-                </div>
-              )
-            }
-            autopilotWarning={L.turns.autopilotWarning}
-            autopilotNote={L.turns.autopilotWarningNote(
-              approvalModeName ?? L.modes['ask-writes'].label,
-            )}
-            {...(limits ? { limits } : {})}
-            {...(warnAutopilot ? { warnAutopilot } : {})}
-            {...words}
-          />
-          <VoiceTurnsSetupDialog
-            open={dialog === 'setup'}
-            onClose={() => setDialog(undefined)}
-            {...(onSetUp ? { onSetUp } : {})}
-            {...words}
-          />
+                    {engines.note && <span className="awr-voiceway__note">{engines.note}</span>}
+                    {onSettings && (
+                      <button
+                        type="button"
+                        className="awr-turnlink"
+                        onClick={() => {
+                          setDialog(undefined)
+                          onSettings()
+                        }}
+                      >
+                        {L.turns.settings}
+                      </button>
+                    )}
+                  </div>
+                )
+              }
+              autopilotWarning={L.turns.autopilotWarning}
+              autopilotNote={L.turns.autopilotWarningNote(
+                approvalModeName ?? L.modes['ask-writes'].label,
+              )}
+              {...(limits ? { limits } : {})}
+              {...(warnAutopilot ? { warnAutopilot } : {})}
+              {...words}
+            />
+          )}
+          {dialog === 'setup' && (
+            <VoiceTurnsSetupDialog
+              open
+              onClose={() => setDialog(undefined)}
+              {...(onSetUp ? { onSetUp } : {})}
+              {...words}
+            />
+          )}
           <div className="awr-voicesr" role="status" aria-live="polite">
             {announced}
           </div>

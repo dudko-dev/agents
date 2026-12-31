@@ -17,6 +17,8 @@ export interface TurnsWaveProps {
 /** The bars' pitch, and how often one is added. */
 const PITCH = 7
 const BAR_MS = 100
+/** Half the height of a bar in silence. */
+const QUIET = 2.5
 
 const LINES = [
   { k: 0.052, v: 5.2, a: 1, width: 2.6, alpha: 1 },
@@ -90,7 +92,8 @@ export const TurnsWave = ({ kind, levels, className }: TurnsWaveProps) => {
         c.lineWidth = 3
         for (let i = 0, x = w - 3; x > 0; i++, x = w - 3 - (i - 1) * PITCH - shift) {
           const level = i === 0 ? now : (heard.current[heard.current.length - i] ?? 0)
-          const half = Math.max(0.1, level * (mid - 3))
+          // A silent bar stays a short bar, never a dot: dots are the agent at work.
+          const half = Math.max(QUIET, level * (mid - 3))
           // The oldest fade out to the left.
           c.globalAlpha = 0.3 + 0.7 * Math.min(1, x / (w * 0.55))
           c.beginPath()

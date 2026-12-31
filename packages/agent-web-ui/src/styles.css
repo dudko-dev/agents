@@ -7588,14 +7588,21 @@ button.awr-voicebar__mic {
 .awr-face__slot > * {
   grid-area: 1 / 1;
 }
+/* Around Send, which is bigger under a finger. */
 .awr-face__ring {
-  width: 48px;
-  height: 48px;
+  width: 42px;
+  height: 42px;
   transform: rotate(-90deg);
   fill: none;
   stroke: var(--awr-border);
   stroke-width: 3;
   pointer-events: none;
+}
+@media (pointer: coarse) {
+  .awr-face__ring {
+    width: 48px;
+    height: 48px;
+  }
 }
 /* A clock, not a motion: it lasts as long as the countdown (set on the element) and runs evenly. */
 .awr-face__ringrun {

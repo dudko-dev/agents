@@ -182,6 +182,7 @@ const mount = async (options: Omit<UseVoiceTurnsOptions, 'create'> & { create?: 
 
 test('hook: the first tap asks, once per chat; a second tap switches off and gives the words back', async () => {
   const { hook, made, mode, parts, dialogs } = await mount({})
+  assert.deepEqual(dialogs().filter(Boolean), [], 'no dialog in the page until it is asked for')
   parts().composer!.onToggle()
   await hook.flush()
   assert.equal(made.length, 0, 'nothing starts before the dialog is answered')
@@ -220,4 +221,36 @@ test('hook: the box’s way of sending reaches the mode; with no recognition the
   assert.equal(none.made.length, 0)
   assert.equal(none.dialogs()[1]!.props.open, true)
   await none.hook.unmount()
+})
+
+test('hook: the dialog comes again in a chat when what is agreed to changes (consentKey)', async () => {
+  const made: Made[] = []
+  const mode = fakeMode()
+  const hook = renderHook(
+    (consentKey: string) =>
+      useVoiceTurns({
+        consentKey,
+        create: (choice) => (made.push(choice), mode.session as never),
+      }),
+    'first recogniser',
+  )
+  await hook.flush()
+  const parts = () => hook.result.current.parts({ compact: false, chatId: 'c' })
+  const start = () =>
+    (parts().extra as { props: { children: unknown[] } }).props.children[0] as {
+      props: { open: boolean; onStart: (choice: { autopilot: boolean }) => void }
+    }
+  parts().composer!.onToggle()
+  await hook.flush()
+  start().props.onStart({ autopilot: false })
+  await hook.flush()
+  parts().composer!.onToggle()
+  await hook.flush()
+  await hook.commit('second recogniser')
+  await hook.flush()
+  parts().composer!.onToggle()
+  await hook.flush()
+  assert.equal(made.length, 1, 'asked again: nothing starts')
+  assert.equal(start().props.open, true)
+  await hook.unmount()
 })
