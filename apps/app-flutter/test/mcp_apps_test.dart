@@ -174,11 +174,14 @@ void main() {
     }
   });
 
+  var databases = 0;
   group('GUARD: an app waits for the consent', () {
     late ConsentStore consent;
     setUp(() async {
       consent = ConsentStore(
-        SembastRecords.main(await databaseFactoryMemory.openDatabase('apps-consent')),
+        SembastRecords.main(
+          await databaseFactoryMemory.openDatabase('apps-consent-${databases++}'),
+        ),
       );
       await consent.load();
     });
@@ -223,6 +226,23 @@ void main() {
         throwsA(isA<StateError>().having((e) => e.message, 'message', contains('not allowed'))),
       );
       expect(asked, ['provider:google', 'provider:google']);
+    });
+
+    test('GUARD: a background task sends nothing before the same consent', () async {
+      final asked = <String>[];
+      final refused = controller(false, asked);
+      addTearDown(refused.dispose);
+      await expectLater(
+        refused.taskHost.agentForTask(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('not allowed'))),
+      );
+      expect(asked, ['provider:google']);
+      final allowed = controller(true, asked);
+      addTearDown(allowed.dispose);
+      await expectLater(
+        allowed.taskHost.agentForTask(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('not ready'))),
+      );
     });
 
     test('allowed: the agent is asked (here: not ready, as nothing was built)', () async {

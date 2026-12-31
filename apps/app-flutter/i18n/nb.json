@@ -297,5 +297,9 @@
   "fl.leave.title": "Forlate appen?",
   "fl.drop.title": "Forkaste det skrevne?",
   "fl.drop.text": "Det som er skrevet i andre chatter, går tapt.",
-  "fl.keyRefusedName": "{name} kan ikke angis."
+  "fl.keyRefusedName": "{name} kan ikke angis.",
+  "fl.talk.readDevice": "Enhetens stemmer leser svarene høyt.",
+  "fl.talk.micDenied": "Mikrofonen er blokkert for denne appen. Tillat den i systeminnstillingene, og prøv igjen.",
+  "fl.talk.hintOpening": "Tillat mikrofonen hvis systemet spør",
+  "fl.talk.hintSpeaking": "Den lytter igjen når svaret er ferdig"
 }

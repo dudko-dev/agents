@@ -2,6 +2,9 @@
 // receives a message (`consent.dart`), and Settings → App and data → Your data - what the app
 // keeps and sends, the privacy policy, and the consents given with a way to withdraw each.
 
+import 'dart:async';
+
+import 'package:dudko_agent_flutter/voice_screen.dart' show SettledPress;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,11 +25,16 @@ String consentText(Recipient r) => switch (r.kind) {
   RecipientKind.mcp => tr('fl.priv.mcp', {'name': r.name, 'host': r.host}),
 };
 
+/// A question asked from a conversation's Start opens under the finger that pressed it: its
+/// Continue takes no press for a moment.
+Widget _held(bool held, Widget button) => held ? SettledPress(child: button) : button;
+
 /// Asks about [r] once: true = Continue. Cancel, Escape or a tap outside = false.
 Future<bool> askConsent(
   BuildContext context,
   Recipient r, {
   required void Function(String href) openLink,
+  bool held = false,
 }) async {
   final look = DemoLook.read(context);
   final title = consentTitle(r);
@@ -122,12 +130,15 @@ Future<bool> askConsent(
                               small: true,
                               onPressed: () => Navigator.of(dialogContext).pop(false),
                             ),
-                            AppButton(
-                              key: const ValueKey('consent-continue'),
-                              label: tr('device.continue'),
-                              small: true,
-                              primary: true,
-                              onPressed: () => Navigator.of(dialogContext).pop(true),
+                            _held(
+                              held,
+                              AppButton(
+                                key: const ValueKey('consent-continue'),
+                                label: tr('device.continue'),
+                                small: true,
+                                primary: true,
+                                onPressed: () => Navigator.of(dialogContext).pop(true),
+                              ),
                             ),
                           ],
                         ),
@@ -150,8 +161,11 @@ String get yourDataText => tr('fl.priv.yourData');
 
 /// Settings → App and data → Your data: the facts, the privacy policy, the consents given.
 class PrivacyParts extends StatelessWidget {
-  const PrivacyParts({super.key, required this.consent, required this.openLink});
+  const PrivacyParts({super.key, required this.consent, required this.openLink, this.onWithdraw});
   final ConsentStore consent;
+
+  /// What else goes when a consent is withdrawn.
+  final void Function(String key)? onWithdraw;
   final void Function(String href) openLink;
 
   @override
@@ -185,7 +199,10 @@ class PrivacyParts extends StatelessWidget {
                     label: tr('fl.priv.withdraw'),
                     semanticLabel: tr('fl.priv.withdrawFor', {'name': g.name}),
                     small: true,
-                    onPressed: () => consent.withdraw(g.key),
+                    onPressed: () {
+                      onWithdraw?.call(g.key);
+                      unawaited(consent.withdraw(g.key));
+                    },
                   ),
                 ],
               ),

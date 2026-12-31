@@ -297,5 +297,9 @@
   "fl.leave.title": "Lämna appen?",
   "fl.drop.title": "Kasta det som skrivits?",
   "fl.drop.text": "Det som skrivits i andra chattar går förlorat.",
-  "fl.keyRefusedName": "{name} kan inte anges."
+  "fl.keyRefusedName": "{name} kan inte anges.",
+  "fl.talk.readDevice": "Enhetens röster läser upp svaren.",
+  "fl.talk.micDenied": "Mikrofonen är blockerad för den här appen. Tillåt den i systemets inställningar och försök igen.",
+  "fl.talk.hintOpening": "Tillåt mikrofonen om systemet frågar",
+  "fl.talk.hintSpeaking": "Lyssnar igen när svaret är klart"
 }

@@ -108,6 +108,17 @@ final Map<String, void Function(_Here here)> _carried = {
     // Search by meaning is on the device here (`semanticEngine`).
   },
   'approvalMode': (h) => expect(h.set['approvalMode'], 'ask-all'),
+  // A conversation by voice: the same names and way ids in both apps.
+  'voiceChat': (h) => expect(h.set['voiceChat'], _webSettings()['voiceChat']),
+  'voiceChatWay': (h) => expect(h.set['voiceChatWay'], 'chain'),
+  'voiceChatName': (h) => expect(h.set['voiceChatName'], 'Ada'),
+  'voiceChatSilenceMinutes': (h) => expect(h.set['voiceChatSilenceMinutes'], 5),
+  'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
+  'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
+  'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
+  'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
+  // GUARD: a server's permission is kept under its address here, which an id does not say.
+  'voiceChatConsent': (h) => expect(h.set['voiceChatConsent'], ['provider:google']),
   'imageGeneration': (h) => expect(h.set['imageGeneration'], false),
   'imageEngine': (h) => expect(h.set['imageProvider'], 'device'),
   'deviceImageModel': (h) => expect(h.set['deviceImageModel'], 'sana-sprint-0.6b'),
@@ -204,15 +215,6 @@ const Map<String, String> _notCarried = {
   'cloneModel': 'the model that clones them',
   'deviceEmbeddingModel': 'this app embeds on the device with one model',
   'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
-  'voiceChat': 'this app has no conversation by voice',
-  'voiceChatWay': 'how one is held',
-  'voiceChatName': 'what its assistant is called',
-  'voiceChatSilenceMinutes': 'when one ends for silence',
-  'voiceChatMaxMinutes': 'how long one may be',
-  'voiceChatStrict': 'how a spoken yes is taken',
-  'voiceChatAutopilot': 'what runs without questions in one',
-  'voiceChatAutopilotSeenVersion': 'which warning was seen there',
-  'voiceChatConsent': 'who was agreed to get its sound',
   'voiceChatTasks': 'whether one does several things at once',
   'voiceChatTaskTokens': 'what those may spend',
 };
@@ -286,7 +288,60 @@ void main() {
     expect(await w.io.currentModel(), choice.toStored());
   });
 
+  test('GUARD: a backup of this app grants no server the sound of a conversation', () async {
+    final from = await world();
+    await from.io.writeSettings({
+      'voiceChatConsent': ['provider:google', 'server:https://evil.test'],
+    });
+    final made = await makeBackup(from.io, includeFiles: false);
+    final b = openBackup(made.bytes, builtinSkills: [for (final s in builtinSkills) s.name]);
+    final here = await world();
+    final result = await restoreBackup(b, const RestoreChoice(), here.io);
+    expect(result['settings']!.ok, isTrue);
+    expect((await _storedSettings(here))['voiceChatConsent'], ['provider:google']);
+  });
+
   group('a backup of the web app', () {
+    test('a number no file can write leaves that setting out, not the whole backup', () {
+      final part = webSettings(
+        {..._webSettings(), 'voiceChatSilenceMinutes': double.infinity},
+        null,
+        const [],
+        WebNotes(3),
+      );
+      expect(part.ok, isTrue);
+      expect(part.value!.containsKey('voiceChatSilenceMinutes'), isFalse);
+      expect(part.value!['voiceChatMaxMinutes'], isNotNull);
+    });
+
+    test('a conversation by voice: out of this app\'s bounds is brought within them, and only '
+        'a permission this app can read is taken', () async {
+      final here = await _restoreWeb((set) {
+        set['voiceChatWay'] = 'carrier-pigeon';
+        set['voiceChatName'] = 'Ada ${'a' * 100}';
+        set['voiceChatSilenceMinutes'] = 500;
+        set['voiceChatMaxMinutes'] = 0;
+        set['voiceChatConsent'] = ['google', 'local:srv00001', 'nobody', 'server:https://a.test'];
+      });
+      expect(here.set.containsKey('voiceChatWay'), isFalse);
+      expect((here.set['voiceChatName']! as String).length, lessThanOrEqualTo(40));
+      expect((here.set['voiceChatSilenceMinutes'], here.set['voiceChatMaxMinutes']), (60, 1));
+      // GUARD: nothing but a cloud provider of this app is agreed to by a file.
+      expect(here.set['voiceChatConsent'], ['provider:google']);
+    });
+
+    test('a warning version that is no whole number says no warning was seen', () {
+      for (final odd in [1.5, double.nan]) {
+        final part = webSettings(
+          {..._webSettings(), 'voiceChatAutopilotSeenVersion': odd},
+          null,
+          const [],
+          WebNotes(3),
+        );
+        expect(part.value!.containsKey('voiceChatAutopilotSeenVersion'), isFalse, reason: '$odd');
+      }
+    });
+
     test('every setting of the web app is carried or said not to be', () async {
       final web = _webSettings();
       expect(

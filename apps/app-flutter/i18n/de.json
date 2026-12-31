@@ -297,5 +297,9 @@
   "fl.leave.title": "App verlassen?",
   "fl.drop.title": "Getipptes verwerfen?",
   "fl.drop.text": "Was in anderen Chats getippt ist, geht verloren.",
-  "fl.keyRefusedName": "{name} kann nicht gesetzt werden."
+  "fl.keyRefusedName": "{name} kann nicht gesetzt werden.",
+  "fl.talk.readDevice": "Die Stimmen Ihres Geräts lesen die Antworten vor.",
+  "fl.talk.micDenied": "Das Mikrofon ist für diese App gesperrt. Erlauben Sie es in den Systemeinstellungen und versuchen Sie es erneut.",
+  "fl.talk.hintOpening": "Erlauben Sie das Mikrofon, wenn das System fragt",
+  "fl.talk.hintSpeaking": "Hört wieder zu, sobald die Antwort zu Ende ist"
 }

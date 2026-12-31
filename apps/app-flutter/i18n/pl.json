@@ -307,5 +307,9 @@
   "fl.leave.title": "Opuścić aplikację?",
   "fl.drop.title": "Odrzucić wpisany tekst?",
   "fl.drop.text": "Tekst wpisany w innych czatach przepadnie.",
-  "fl.keyRefusedName": "Nie można ustawić {name}."
+  "fl.keyRefusedName": "Nie można ustawić {name}.",
+  "fl.talk.readDevice": "Odpowiedzi czytają na głos głosy Twojego urządzenia.",
+  "fl.talk.micDenied": "Mikrofon jest zablokowany dla tej aplikacji. Zezwól na niego w ustawieniach systemu i spróbuj ponownie.",
+  "fl.talk.hintOpening": "Zezwól na mikrofon, jeśli system zapyta",
+  "fl.talk.hintSpeaking": "Słucha znowu, gdy odpowiedź się skończy"
 }

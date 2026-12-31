@@ -297,5 +297,9 @@
   "fl.leave.title": "Esẽ tembipuru’ígui?",
   "fl.drop.title": "Emboguéta ehaiva’ekue?",
   "fl.drop.text": "Ehaiva’ekue ambue ñomongetápe okañýta.",
-  "fl.keyRefusedName": "Ndaikatúi oñemoĩ {name}."
+  "fl.keyRefusedName": "Ndaikatúi oñemoĩ {name}.",
+  "fl.talk.readDevice": "Ne mba’e’oka ñe’ẽ omoñe’ẽ hatã umi ñembohovái.",
+  "fl.talk.micDenied": "Ñe’ẽmondoha ojejoko ko apporã. Emoneĩ sistema ñemboheko-pe ha eha’ã jey.",
+  "fl.talk.hintOpening": "Emoneĩ ñe’ẽmondoha sistema oporandúramo",
+  "fl.talk.hintSpeaking": "Ohendu jey opa vove ñembohovái"
 }
