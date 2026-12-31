@@ -6,9 +6,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart' show VoiceListenFor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'helpers/voice_chat.dart' show Chained, until;
 
 Future<void> settle() async {
   for (var i = 0; i < 20; i++) {
@@ -899,5 +902,69 @@ void _lostSessions() {
     // Eight times the events: about 8 times the time when linear, 64 when each is checked
     // against all.
     expect(many, lessThan((few > 20 ? few : 20) * 28), reason: '$few ms -> $many ms');
+  });
+
+  test('a run is under way at once, also while the page context is read', () async {
+    final gw = Gateway();
+    var ids = 1;
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: gw.client,
+      newMessageId: () => 'm${ids++}',
+      pageContextOptions: PageContextOptions(extra: () => {'screen': 'Orders'}),
+    );
+    unawaited(c.run('Go'));
+    expect(c.value.isRunning, isTrue);
+    expect(c.value.messages.first.content, 'Go');
+    await settle();
+    expect(gw.posts.single.body['context'], {'screen': 'Orders'});
+    const turn = {'turn': 1};
+    gw
+      ..frame('1:0:0', {
+        'type': 'turn.started',
+        ...turn,
+        'messageIds': ['m1'],
+        'input': 'Go',
+      })
+      ..frame('1:0:1', {'type': 'turn.ended', ...turn, 'status': 'completed', 'text': 'Done'});
+    await settle();
+    expect(c.value.isRunning, isFalse);
+
+    // Stopped meanwhile: the words are back, and never go.
+    final again = c.run('Again');
+    c.stop();
+    expect(await again, isNull);
+    expect(c.value.undelivered, ['Again']);
+    await settle();
+    expect([for (final p in gw.posts) p.path], ['/sessions', '/sessions/S/stop']);
+
+    // Another chat, or none, meanwhile.
+    for (final leave in [c.reset, c.dispose]) {
+      final left = c.run('Left');
+      expect(c.value.isRunning, isTrue);
+      leave();
+      expect(await left, isNull);
+      await settle();
+      expect(gw.posts, hasLength(2));
+    }
+  });
+
+  test('what is said to an agent on a server is not told as failed while it begins', () async {
+    final gw = Gateway();
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: gw.client,
+      pageContextOptions: PageContextOptions(extra: () => {'screen': 'Orders'}),
+    );
+    addTearDown(c.dispose);
+    final h = Chained(c, listenFor: VoiceListenFor.everything);
+    await h.voice.start();
+    await h.say('send the report');
+    await until(() => gw.posts.isNotEmpty, 'the message');
+    await h.tick(1000);
+    expect(gw.posts.single.body['message'], 'send the report');
+    expect(c.value.isRunning, isTrue);
+    expect(h.spoken, isEmpty);
+    h.voice.dispose();
   });
 }

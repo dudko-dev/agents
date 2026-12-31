@@ -41,6 +41,8 @@ import 'parts.dart';
 import 'prompts.dart' show ApprovalModeSwitch;
 import 'room.dart';
 import 'subagents.dart';
+import 'settled_press.dart';
+import 'voice_slot.dart';
 
 export '../composer/composer_logic.dart'
     show
@@ -161,6 +163,7 @@ List<SlashCommand> agentCommands(
   bool skills = true,
   VoidCallback? onNewChat,
   bool? newChatDisabled,
+  VoidCallback? onVoice,
 }) {
   final out = <SlashCommand>[];
   if (builtins) {
@@ -185,6 +188,15 @@ List<SlashCommand> agentCommands(
           description: l.t(onNewChat == null ? 'cmd.new' : 'newChat'),
           group: cmd,
           run: (_) async => onNewChat == null ? c.reset() : onNewChat(),
+        ),
+      if (onVoice != null)
+        SlashCommand(
+          name: 'voice',
+          description: l.t('cmd.voice'),
+          group: cmd,
+          opensView: true,
+          // (Called before anything is awaited: the microphone may be opened from it.)
+          run: (_) async => onVoice(),
         ),
       SlashCommand(
         name: 'stop',
@@ -305,6 +317,7 @@ class AgentComposer extends StatefulWidget {
     super.key,
     required this.running,
     required this.onSend,
+    this.voiceEntry,
     this.onSteer,
     this.onStop,
     this.enabled = true,
@@ -384,6 +397,10 @@ class AgentComposer extends StatefulWidget {
   final List<QueuedMessageView> queued;
   final List<String> undelivered;
   final VoidCallback? onSendUndelivered;
+
+  /// A conversation by voice can be started here: its button, in Send's place while there is
+  /// nothing to send. ("/voice" is a command: `agentCommands(onVoice: ...)`.)
+  final AgentChatVoiceEntry? voiceEntry;
   final VoidCallback? onDiscardUndelivered;
 
   /// Attachments the HOST keeps (shown as chips beside the composer's own).
@@ -536,6 +553,30 @@ class AgentComposerState extends State<AgentComposer> {
   bool _paletteDismissed = false;
   int _active = 0;
   bool _waiting = false;
+
+  // The conversation's button takes Send's place under a person's finger (a run that ends by
+  // itself takes Stop away), and a press meant for Stop or Send must never open the microphone.
+  // Something a press may be meant for stood there since it was last the conversation's: Stop,
+  // Send, or the End of a conversation, which is about where this button comes back to.
+  bool _voiceMeant = false;
+  // This box has offered a conversation: when it does not, one may be under way.
+  bool _hadVoice = false;
+  // While it runs, a press starts nothing.
+  Timer? _voiceSettle;
+  // Whether the pointer's press under way began on the settled button (null: a key, or a screen
+  // reader).
+  bool? _voicePress;
+  // Messages handed to the host and not answered yet.
+  int _handing = 0;
+
+  void _voiceTap() {
+    final press = _voicePress;
+    _voicePress = null;
+    final entry = widget.voiceEntry;
+    if (entry == null || press == false || _voiceSettle != null) return;
+    entry.onStart();
+  }
+
   // What a limit of chats answered at once refused: said while it still would be, in the chat
   // where it was tried.
   ({String? chat, SlashCommand? command})? _limit;
@@ -863,6 +904,7 @@ class AgentComposerState extends State<AgentComposer> {
     _closeRecorder();
     _text.dispose();
     _focus.dispose();
+    _voiceSettle?.cancel();
     super.dispose();
   }
 
@@ -1008,6 +1050,15 @@ class AgentComposerState extends State<AgentComposer> {
         return;
       }
     }
+    // "/voice" opens a view and sends nothing: at once, inside this Enter, also while the agent
+    // works.
+    if (_slash case final s?) {
+      if (_command(s.name) case final c? when c.opensView) {
+        _setText('');
+        unawaited(c.run?.call(s.args));
+        return;
+      }
+    }
     if (widget.running) {
       final intent = steerIntent(
         raw: raw,
@@ -1091,8 +1142,9 @@ class AgentComposerState extends State<AgentComposer> {
     final shown = widget.chat;
     final sent = widget.onSend(text, attachments);
     if (sent is Future<String?>) {
+      _handing++;
       unawaited(
-        sent.then((refused) {
+        sent.whenComplete(() => _handing--).then((refused) {
           if (!mounted) return;
           if (refused != null) {
             if (refused.isNotEmpty) {
@@ -1624,6 +1676,25 @@ class AgentComposerState extends State<AgentComposer> {
     final count = boxLength(_text.text);
     final hasText = _hasContent;
     final canSend = hasText && !running && !recordingOn;
+    final voice = widget.voiceEntry;
+    // In Send's place: while there is nothing to send and nothing on its way.
+    final talks =
+        voice != null &&
+        !running &&
+        !hasText &&
+        !_waiting &&
+        _handing == 0 &&
+        _addingIn.isEmpty &&
+        !recordingOn &&
+        !(stt?.listening ?? false);
+    _hadVoice = _hadVoice || voice != null;
+    if (!talks) {
+      _voiceMeant = _voiceMeant || _hadVoice || running || canSend;
+    } else if (_voiceMeant) {
+      _voiceMeant = false;
+      _voiceSettle?.cancel();
+      _voiceSettle = Timer(pressSettles, () => _voiceSettle = null);
+    }
     final canSteer = running && widget.onSteer != null && _text.text.trim().isNotEmpty;
     final attachments = _all;
     final showSlash = widget.showCommands && widget.commands.isNotEmpty;
@@ -2046,13 +2117,38 @@ class AgentComposerState extends State<AgentComposer> {
                     stop: true,
                     onPressed: widget.onStop,
                   )
-                : _SendButton(
-                    key: const ValueKey('composer-send'),
-                    icon: _waiting
-                        ? const AwrSpinner(size: 16)
-                        : const AwrIcon(AwrIcons.send, size: 16),
-                    label: l.t('send'),
-                    onPressed: canSend ? _send : null,
+                : Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    // A key held down presses over and over: none of that is a new press.
+                    onKeyEvent: (_, event) =>
+                        talks &&
+                            event is KeyRepeatEvent &&
+                            (event.logicalKey == LogicalKeyboardKey.enter ||
+                                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                                event.logicalKey == LogicalKeyboardKey.space)
+                        ? KeyEventResult.handled
+                        : KeyEventResult.ignored,
+                    child: Listener(
+                      onPointerDown: (_) => _voicePress = talks && _voiceSettle == null,
+                      // (After the tap it may have made: that one still reads it.)
+                      onPointerUp: (_) => scheduleMicrotask(() => _voicePress = null),
+                      onPointerCancel: (_) => _voicePress = null,
+                      child: _SendButton(
+                        // Another button for another use: a press begun on Send ends with it.
+                        key: ValueKey(talks ? 'voice-entry' : 'composer-send'),
+                        focusNode: talks ? voice.focusNode : null,
+                        icon: talks
+                            ? AwrIcon(voice.icon, size: 17)
+                            : _waiting
+                            ? const AwrSpinner(size: 16)
+                            : const AwrIcon(AwrIcons.send, size: 16),
+                        label: talks ? voice.label : l.t('send'),
+                        onPressed: talks
+                            ? (voice.disabled || !widget.enabled ? null : _voiceTap)
+                            : (canSend ? _send : null),
+                      ),
+                    ),
                   ),
           ),
         ];
@@ -2397,11 +2493,13 @@ class _SendButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.stop = false,
+    this.focusNode,
   });
   final Widget icon;
   final String label;
   final VoidCallback? onPressed;
   final bool stop;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -2410,6 +2508,7 @@ class _SendButton extends StatelessWidget {
     final fg = stop ? t.bg : t.accentFg;
     return ChatPressable(
       onPressed: onPressed,
+      focusNode: focusNode,
       tooltip: label,
       semanticLabel: label,
       excludeSemantics: true,
