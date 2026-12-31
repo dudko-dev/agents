@@ -1140,6 +1140,7 @@ export const createGeminiDuplexTransport = (
         handlers.onTurnStart(id)
         const error = new GeminiDuplexError(
           'Gemini Duplex did not hear this, and cannot be told in writing: say it again',
+          'not_heard',
         )
         handlers.onTurnEnd({ id, text: '', spoken: '', interrupted: true, error })
       },

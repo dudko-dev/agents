@@ -137,11 +137,13 @@ export const voiceProblemOf = (error: unknown): VoiceProblem => {
   if (/microphone was lost|sound was stopped/i.test(text)) return 'lost'
   if (name === 'GeminiLiveError' || name === 'NetworkError' || name === 'TimeoutError')
     return 'network'
-  // A connection that failed has no code, a WebSocket's close code or a server's 5xx. A refused
-  // key or request (4xx, the API's own code word) is not the connection.
+  // A connection that failed has no code, a WebSocket's close code or a server's 5xx (OpenAI
+  // says `server_error`). A refused key or request (4xx, the API's own code word) is not the
+  // connection.
   if (name === 'OpenAIRealtimeError' || name === 'GeminiDuplexError') {
     const { code } = error as { code?: unknown }
-    return code === undefined || (typeof code === 'number' && code >= 500) ? 'network' : 'unknown'
+    if (code === undefined || code === 'server_error') return 'network'
+    return typeof code === 'number' && code >= 500 ? 'network' : 'unknown'
   }
   // A `fetch` that never reached its server rejects with a TypeError naming it in each engine.
   if (name === 'TypeError' && /fetch|network|load failed/i.test(text)) return 'network'

@@ -22,7 +22,10 @@ export type GeminiDuplexCredential = { apiKey: string } | { interactionId: strin
 /** Something Google refused, or a connection that failed; never holds the credential. */
 export class GeminiDuplexError extends Error {
   override readonly name = 'GeminiDuplexError'
-  /** Google's error code, the HTTP status or the WebSocket's close code. */
+  /**
+   * Google's error code, the HTTP status or the WebSocket's close code. None only when the
+   * connection itself failed.
+   */
   readonly code?: string | number
   constructor(message: string, code?: string | number) {
     super(message)
@@ -145,10 +148,11 @@ export const connectGeminiDuplex = (
     () => fail(new GeminiDuplexError('Gemini Duplex did not answer in time')),
     CONNECT_MS,
   )
+  // What the API answered always has a code: without one it would read as a lost connection.
   const errorOf = (error: DuplexServerEvent['error'], what: string) =>
     new GeminiDuplexError(
       `${what}${error?.message ? `: ${scrub(String(error.message), secrets)}` : ''}`,
-      typeof error?.code === 'string' ? scrub(error.code, secrets) : error?.code,
+      typeof error?.code === 'string' ? scrub(error.code, secrets) : (error?.code ?? 'api_error'),
     )
 
   /** Ask Google for something with the key. */
@@ -193,13 +197,13 @@ export const connectGeminiDuplex = (
     if (ended) throw new Error('closed')
     const { id } = await post('', secret, body)
     if (typeof id !== 'string' || !id)
-      throw new GeminiDuplexError('Gemini Duplex made no interaction')
+      throw new GeminiDuplexError('Gemini Duplex made no interaction', 'api_error')
     if (ended) throw new Error('closed')
     const { auth_token: token } = await post(`/${encodeURIComponent(id)}/auth_tokens`, secret, {
       expire_time: new Date(Date.now() + TOKEN_MS).toISOString(),
     })
     if (typeof token !== 'string' || !token)
-      throw new GeminiDuplexError('Gemini Duplex gave no token')
+      throw new GeminiDuplexError('Gemini Duplex gave no token', 'api_error')
     keepSecret(token)
     return { id, token, byKey: true }
   }
