@@ -566,7 +566,6 @@ export const flutterSettings = (
     'imageGeneration',
     'webSearch',
     'dictation',
-    'voiceMessages',
     'readAloud',
     'localSearch',
     'runJs',

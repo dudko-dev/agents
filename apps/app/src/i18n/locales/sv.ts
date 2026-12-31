@@ -449,7 +449,7 @@ const sv: Catalog = {
     'Ingen av dina leverantörer gör om tal till text här (Google, OpenAI, OpenRouter och Cloudflare AI Gateway gör det).',
   'voice.sttModel': 'Tal-till-text-modell',
   'voice.sttSends':
-    'En inspelning går till {provider} med din nyckel, bara när du använder mikrofonen. Den sparas inte på enheten om du inte skickar den som röstmeddelande.',
+    'Ljudet går till {provider} med din nyckel, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
   'voice.sttCostOpenai': 'OpenAI debiterar per minut ljud: cirka $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
@@ -462,9 +462,6 @@ const sv: Catalog = {
   'voice.engineBrowser': 'Webbläsarens egen taltjänst',
   'voice.engineBrowserNote':
     'Med webbläsarens tjänst går din röst till webbläsarens tillverkare – Google i Chrome, Apple i Safari – inte till en leverantör du har anslutit.',
-  'voice.messages': 'Röstmeddelanden',
-  'voice.messagesNote':
-    '{provider} gör om ett röstmeddelande till text innan assistenten läser det; inspelningen sparas med dina filer.',
   'voice.readTitle': 'Uppläsning',
   'voice.read': 'En Lyssna-knapp vid varje svar',
   'voice.readBy': 'Läses av',
@@ -489,7 +486,7 @@ const sv: Catalog = {
   'voice.readSendsGateway':
     'Svarets text går genom din Cloudflare AI Gateway varje gång du trycker på Lyssna.',
   'voice.sttSendsGateway':
-    'En inspelning går genom din Cloudflare AI Gateway, bara när du använder mikrofonen. Den sparas inte på den här enheten om du inte skickar den som röstmeddelande.',
+    'Ljudet går genom din Cloudflare AI Gateway, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
   'voice.sttCostCloudflare':
     'Workers AI debiterar per minut ljud: cirka $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -516,7 +513,7 @@ const sv: Catalog = {
   'voice.unreadable': 'Den här webbläsaren kunde inte läsa inspelningen.',
   'voice.tooLong': 'Inspelningen är längre än 5 minuter.',
   'voice.pendingStt':
-    'Tal till text är inställt på {model}, som ännu inte finns på den här enheten: diktering och röstmeddelanden är av tills den har laddats ned.',
+    'Tal till text är inställt på {model}, som ännu inte finns på den här enheten: diktering och läget ”Turvis” är av tills den har laddats ned.',
   'voice.pendingRead':
     'Uppläsning är inställd på {model}, som ännu inte finns på den här enheten: tills den har laddats ned läser enhetens röster.',
   'voice.pendingSetup':
@@ -571,6 +568,9 @@ const sv: Catalog = {
     'Nyckeln för {provider} saknas eller avvisades. Kontrollera den under ”Leverantörer”.',
   'talk.errorOffline': 'Du är offline. Ett samtal kräver anslutning.',
   'talk.errorStart': 'Samtalet kunde inte starta.',
+  'talk.modes':
+    'Varje röstläge slås på med sin egen knapp under meddelandefältet. Här ser du vad vart och ett körs på.',
+  'talk.change': 'Ändra',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
@@ -814,8 +814,7 @@ const sv: Catalog = {
     'Bokstäver, siffror, mellanslag, punkter, bindestreck eller understreck; upp till 40.',
   'own.errTaken': 'Du har redan en röst med det namnet.',
   'own.consent': 'Använd bara din egen röst, eller en vars ägare har gett dig lov att kopiera den.',
-  'own.chatHint':
-    'Eller i chatten: spela in ett röstmeddelande eller bifoga en ljudfil och be om ”gör min röst av det här”.',
+  'own.chatHint': 'Eller i chatten: bifoga en ljudfil och be om ”gör min röst av det här”.',
   'own.madeRecord': 'Rösten {name} gjord av din inspelning på {server}.',
   'own.record': 'Spela in',
   'own.stop': 'Stoppa',
@@ -1133,8 +1132,6 @@ const sv: Catalog = {
   'od.sttModel': 'Modell på den här enheten',
   'od.sttNote':
     'Din röst blir text med Whisper på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. Whisper får appens språk ({language}) och känner inte igen något annat: vill du diktera på ett annat språk, byt appens språk ({where}) eller välj en leverantör. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften så många), men är tre gånger så stor att hämta och att köra.',
-  'od.messagesNote':
-    'Ett röstmeddelande sparas som en fil i din arbetsyta och transkriberas på den här enheten innan assistenten planerar sitt svar: inspelningen stannar här, dess text går till chattens modell.',
   'od.sttMissing': 'modellen finns inte på den här enheten (hämta den under Inställningar → Röst)',
   'od.sttFailed': 'modellen på den här enheten kunde inte köras (webbläsaren saknar kanske minne)',
   'od.sttTimeout': 'modellen på den här enheten tog för lång tid och stoppades',

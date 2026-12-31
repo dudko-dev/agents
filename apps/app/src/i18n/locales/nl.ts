@@ -450,7 +450,7 @@ const nl: Catalog = {
     'Geen van uw aanbieders zet hier spraak om in tekst (Google, OpenAI, OpenRouter en Cloudflare AI Gateway wel).',
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSends':
-    'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
+    'Het geluid gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostOpenai': 'OpenAI rekent per minuut audio: ongeveer $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
@@ -463,9 +463,6 @@ const nl: Catalog = {
   'voice.engineBrowser': 'De eigen spraakdienst van de browser',
   'voice.engineBrowserNote':
     'Met de dienst van de browser gaat uw stem naar de maker van de browser – Google in Chrome, Apple in Safari – niet naar een aanbieder die u hebt gekoppeld.',
-  'voice.messages': 'Spraakberichten',
-  'voice.messagesNote':
-    '{provider} zet een spraakbericht om in tekst voordat de assistent het leest; de opname blijft bij uw bestanden.',
   'voice.readTitle': 'Voorlezen',
   'voice.read': 'Een knop Luisteren bij elk antwoord',
   'voice.readBy': 'Voorgelezen door',
@@ -490,7 +487,7 @@ const nl: Catalog = {
   'voice.readSendsGateway':
     'De tekst van het antwoord gaat via uw Cloudflare AI Gateway, elke keer dat u op Luisteren drukt.',
   'voice.sttSendsGateway':
-    'Een opname gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt. Ze wordt niet op dit apparaat bewaard, tenzij u ze als spraakbericht verstuurt.',
+    'Het geluid gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostCloudflare':
     'Workers AI rekent per minuut audio: ongeveer $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -518,7 +515,7 @@ const nl: Catalog = {
   'voice.unreadable': 'Deze browser kon de opname niet lezen.',
   'voice.tooLong': 'De opname duurt langer dan 5 minuten.',
   'voice.pendingStt':
-    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en spraakberichten staan uit tot het is gedownload.',
+    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en de modus ‘Om de beurt’ staan uit tot het is gedownload.',
   'voice.pendingRead':
     'Voorlezen staat op {model}, dat nog niet op dit apparaat staat: tot het is gedownload, lezen de stemmen van het apparaat voor.',
   'voice.pendingSetup':
@@ -577,6 +574,9 @@ const nl: Catalog = {
     'De sleutel van {provider} ontbreekt of is geweigerd. Controleer hem bij „Aanbieders”.',
   'talk.errorOffline': 'U bent offline. Voor een gesprek is verbinding nodig.',
   'talk.errorStart': 'Het gesprek kon niet beginnen.',
+  'talk.modes':
+    'Elke spraakmodus heeft een eigen knop onder het berichtveld. Hier ziet u waarop elke modus draait.',
+  'talk.change': 'Wijzigen',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':
@@ -823,8 +823,7 @@ const nl: Catalog = {
   'own.errTaken': 'Je hebt al een stem met deze naam.',
   'own.consent':
     'Gebruik alleen je eigen stem, of een stem waarvan de spreker je toestemming gaf om hem te kopiëren.',
-  'own.chatHint':
-    'Of in de chat: neem een spraakbericht op of voeg een audiobestand toe, en vraag „maak mijn stem hiervan”.',
+  'own.chatHint': 'Of in de chat: voeg een audiobestand toe en vraag „maak mijn stem hiervan”.',
   'own.madeRecord': 'Stem {name} gemaakt van je opname op {server}.',
   'own.record': 'Opnemen',
   'own.stop': 'Stoppen',
@@ -1148,8 +1147,6 @@ const nl: Catalog = {
   'od.sttModel': 'Model op dit apparaat',
   'od.sttNote':
     'Je stem wordt door Whisper op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. Whisper krijgt de taal van de app ({language}) en herkent geen andere: wil je in een andere taal dicteren, wissel dan de taal van de app ({where}) of kies een aanbieder. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en om te draaien.',
-  'od.messagesNote':
-    'Een spraakbericht wordt bewaard als bestand van je werkruimte en op dit apparaat getranscribeerd voordat de assistent zijn antwoord plant: de opname blijft hier, de tekst gaat naar het model van de chat.',
   'od.sttMissing': 'het model staat niet op dit apparaat (download het in Instellingen → Spraak)',
   'od.sttFailed':
     'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen)',

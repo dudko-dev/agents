@@ -200,12 +200,11 @@ export interface AppSettings {
   dictation: boolean
   /** Who recognises it (`DICTATION_ENGINES`); default `provider`. */
   dictationEngine: DictationEngine
-  /** Voice messages: recorded, sent as audio, transcribed by `roles.transcription` before planning. */
-  voiceMessages: boolean
   /** The person's speech-to-text model, `{ provider, id }` (as `searchModel`). */
   transcriptionModel?: RoleModel
   /**
-   * Who turns speech into text for dictation (`dictationEngine` `provider`) and voice messages:
+   * Who turns speech into text for dictation (`dictationEngine` `provider`), voice turn by turn
+   * and attached audio:
    * the provider (`roles.transcription`; the default) or `device` - the on-device Whisper
    * `deviceSttModel`, chosen by the person once it is downloaded, never switched by itself.
    */
@@ -485,7 +484,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dictationEngine: 'provider',
   sttEngine: 'provider',
   deviceSttModel: DEFAULT_DEVICE_STT,
-  voiceMessages: true,
   readAloud: true,
   readAloudEngine: 'device',
   ownVoices: [],
@@ -759,7 +757,6 @@ export const parseSettings = (raw: string | null): AppSettings => {
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,
     dictationEngine: value.dictationEngine === 'browser' ? 'browser' : 'provider',
-    voiceMessages: value.voiceMessages !== false,
     sttEngine: value.sttEngine === 'device' ? 'device' : 'provider',
     deviceSttModel: DEVICE_STT_MODELS.includes(value.deviceSttModel as DeviceModelId)
       ? (value.deviceSttModel as DeviceModelId)

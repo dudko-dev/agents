@@ -53,7 +53,7 @@ describe('whether a window may be loaded again', () => {
   const EVERY = [
     '.awr-composer2 .awr-files',
     '.awr-queued',
-    '.awr-recording',
+    '.awr-composer2--turns',
     '.awr-approval',
     '.awr-question',
     '.awr-elicit',

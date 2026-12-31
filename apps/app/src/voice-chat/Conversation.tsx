@@ -29,12 +29,11 @@ import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import type { TaskRuns } from '../agent/runs.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
-import { isFrozen, onFreeze } from '../state/other-tabs.ts'
 import { voiceTaskBoard, voiceTasksGo } from '../state/voice-tasks.ts'
-import { registerWork, until } from '../state/work.ts'
-import { holdAsAnswer } from '../switch/locks.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import type { TalkSettings } from '../ui/settings/ConversationBlock.tsx'
+import { useHeldMicrophone } from './held.ts'
+import { ProblemNotice } from './ProblemNotice.tsx'
 import {
   autopilotFor,
   carries,
@@ -400,9 +399,6 @@ export const Conversation = memo(function Conversation({
     setAsking(undefined)
   }, [covered])
 
-  // Another tab deleted everything or restored a backup: the microphone is let go.
-  useEffect(() => onFreeze(() => current.current?.stop()), [])
-
   // Left (the chat screen gone, or another controller): nothing goes on.
   useEffect(
     () => () => {
@@ -412,37 +408,7 @@ export const Conversation = memo(function Conversation({
     [controller],
   )
 
-  // A conversation is work under way, like an answer: what ends the answers ends it too
-  // (`state/work.ts`), and a move of the storage by another tab waits for it.
-  const activeRef = useRef(active)
-  activeRef.current = active
-  useEffect(
-    () =>
-      registerWork({
-        working: () => activeRef.current,
-        stop: async () => {
-          current.current?.stop()
-          await until(() => !activeRef.current)
-        },
-      }),
-    [],
-  )
-  useEffect(() => (active ? holdAsAnswer() : undefined), [active])
-
-  // Closing or reloading the page asks first while the microphone is on.
-  useEffect(() => {
-    onActive(active)
-    if (!active) return
-    const ask = (event: BeforeUnloadEvent) => {
-      // A window that was replaced reloads without a question.
-      if (isFrozen()) return
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [active, onActive])
-  useEffect(() => () => onActive(false), [onActive])
+  useHeldMicrophone(active, () => current.current?.stop(), onActive)
 
   const offeredHere = way !== undefined || active
   useLayoutEffect(() => {
@@ -456,16 +422,7 @@ export const Conversation = memo(function Conversation({
                     ...parts,
                     dock: (
                       <>
-                        <p className="notice notice--bar" role="status" data-testid="talk-problem">
-                          <span>{problem}</span>
-                          <button
-                            type="button"
-                            className="btn btn--small"
-                            onClick={() => setProblem(undefined)}
-                          >
-                            {t('common.dismiss')}
-                          </button>
-                        </p>
+                        <ProblemNotice words={problem} onDismiss={() => setProblem(undefined)} />
                         {parts.dock}
                       </>
                     ),

@@ -937,7 +937,7 @@ export const SettingsScreen = ({
     model: string | undefined
     onModel: (id: string | undefined) => void
   }
-  /** Voice: dictation, voice messages, read aloud. */
+  /** Voice: speech to text, dictation, read aloud, the voice modes. */
   voice: VoiceSettings
   /** The conversation by voice, where the host offers it. */
   talk?: TalkSettings

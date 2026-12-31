@@ -830,14 +830,13 @@ export const App = ({
   // The chat's voice is the REGISTRY's (`route.ts`): its transcription and speech backends, each
   // only while ready; a chosen one that is not ready is `pending` - the chat offers its download.
   const routedVoice = useRoutedVoice(voice.switches)
-  // A conversation by voice (Settings: Voice) needs speech to text and read aloud of its own,
-  // whatever the chat's microphone and Listen switches say: routed as if both were on.
+  // The voice modes (the conversation and turn by turn) need speech to text and read aloud of
+  // their own, whatever the chat's microphone and Listen switches say: routed as if both were on.
   const talkSwitches = useMemo(
     () => ({
       ...voice.switches,
       dictation: false,
       browserDictation: false,
-      voiceMessages: true,
       readAloud: true,
     }),
     [voice.switches],
@@ -859,7 +858,7 @@ export const App = ({
         tasks: settings.voiceChatTasks,
         taskTokens: settings.voiceChatTaskTokens,
         googleKey,
-        chain: { stt: talkRoute.voiceMessages, tts: talkRoute.readAloud },
+        chain: { stt: talkRoute.transcription, tts: talkRoute.readAloud },
         onChange: update,
       },
     [
@@ -1121,8 +1120,8 @@ export const App = ({
       (running ||
         hiddenDrafts ||
         Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()) ||
-        // Files attached to it, or a recording being made.
-        Boolean(document.querySelector('.awr-composer2 :is(.awr-files, .awr-recording)')))
+        // Files attached to it.
+        Boolean(document.querySelector('.awr-composer2 .awr-files')))
   }
   // Another tab restored a backup while a chat this one could not save is held, and no chat is on
   // screen to save it or to say so (`ChatRoute` does, in the chat): tried from here, else the
@@ -1224,10 +1223,7 @@ export const App = ({
         decision={decision}
         voice={routedVoice.voice}
         voicePending={routedVoice.pending}
-        voiceOn={{
-          speechToText: voice.switches.dictation || voice.switches.voiceMessages,
-          readAloud: voice.switches.readAloud,
-        }}
+        voiceOn={{ readAloud: voice.switches.readAloud }}
         onVoiceSettings={() => {
           setSettingsTab('voice')
           open({ name: 'settings' })

@@ -455,7 +455,7 @@ const cs: Catalog = {
     'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google, OpenAI, OpenRouter a Cloudflare AI Gateway ano).',
   'voice.sttModel': 'Model řeči na text',
   'voice.sttSends':
-    'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
+    'Zvuk jde do {provider} s vaším klíčem, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
   'voice.sttCostOpenai': 'OpenAI účtuje za minutu zvuku: asi $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google účtuje zvuk jako vstupní tokeny modelu (asi 25 za sekundu); bezplatný klíč má denní limit.',
@@ -468,9 +468,6 @@ const cs: Catalog = {
   'voice.engineBrowser': 'Vlastní řečová služba prohlížeče',
   'voice.engineBrowserNote':
     'Se službou prohlížeče jde váš hlas k jeho výrobci – Googlu v Chromu, Applu v Safari – ne k poskytovateli, kterého jste připojili.',
-  'voice.messages': 'Hlasové zprávy',
-  'voice.messagesNote':
-    '{provider} převede hlasovou zprávu na text dřív, než ji asistent přečte; nahrávka se uchová s vašimi soubory.',
   'voice.readTitle': 'Předčítání',
   'voice.read': 'Tlačítko Poslechnout u každé odpovědi',
   'voice.readBy': 'Čte',
@@ -494,7 +491,7 @@ const cs: Catalog = {
   'voice.readSendsGateway':
     'Text odpovědi jde přes váš Cloudflare AI Gateway pokaždé, když stisknete Poslechnout.',
   'voice.sttSendsGateway':
-    'Nahrávka jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon. Na tomto zařízení se neukládá, pokud ji nepošlete jako hlasovou zprávu.',
+    'Zvuk jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
   'voice.sttCostCloudflare':
     'Workers AI účtuje za minutu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -521,7 +518,7 @@ const cs: Catalog = {
   'voice.unreadable': 'Tento prohlížeč nahrávku nedokázal přečíst.',
   'voice.tooLong': 'Nahrávka je delší než 5 minut.',
   'voice.pendingStt':
-    'Převod řeči na text je nastaven na {model}, který v tomto zařízení ještě není: diktování a hlasové zprávy jsou vypnuté, dokud se nestáhne.',
+    'Převod řeči na text je nastaven na {model}, který v tomto zařízení ještě není: diktování a režim „Na střídačku“ jsou vypnuté, dokud se nestáhne.',
   'voice.pendingRead':
     'Předčítání je nastaveno na {model}, který v tomto zařízení ještě není: dokud se nestáhne, čtou hlasy zařízení.',
   'voice.pendingSetup':
@@ -574,6 +571,9 @@ const cs: Catalog = {
     'Klíč {provider} chybí nebo byl odmítnut. Zkontrolujte ho v části „Poskytovatelé“.',
   'talk.errorOffline': 'Jste offline. Rozhovor potřebuje připojení.',
   'talk.errorStart': 'Rozhovor se nepodařilo zahájit.',
+  'talk.modes':
+    'Každý hlasový režim se zapíná vlastním tlačítkem pod polem zprávy. Tady vidíte, na čem který běží.',
+  'talk.change': 'Změnit',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
@@ -812,8 +812,7 @@ const cs: Catalog = {
   'own.errTaken': 'Hlas s tímto názvem už máte.',
   'own.consent':
     'Používejte jen svůj vlastní hlas, nebo hlas toho, kdo vám jeho kopírování dovolil.',
-  'own.chatHint':
-    'Nebo v chatu: nahrajte hlasovou zprávu nebo připojte zvukový soubor a požádejte „udělej z toho můj hlas“.',
+  'own.chatHint': 'Nebo v chatu: připojte zvukový soubor a požádejte „udělej z toho můj hlas“.',
   'own.madeRecord': 'Hlas {name} vytvořen z vaší nahrávky na {server}.',
   'own.record': 'Nahrát',
   'own.stop': 'Zastavit',
@@ -1127,8 +1126,6 @@ const cs: Catalog = {
   'od.sttModel': 'Model v tomto zařízení',
   'od.sttNote':
     'Váš hlas převádí na text Whisper v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. Whisper dostává jazyk aplikace ({language}) a jiný nerozpozná: chcete-li diktovat v jiném jazyce, změňte jazyk aplikace ({where}) nebo zvolte poskytovatele. Whisper base je rychlejší; Whisper small dělá méně chyb (v ruštině zhruba polovinu), ale je třikrát větší ke stažení i k práci.',
-  'od.messagesNote':
-    'Hlasová zpráva se uloží jako soubor vašeho pracovního prostoru a přepíše se v tomto zařízení dřív, než asistent naplánuje odpověď: nahrávka zůstává tady, její text jde modelu chatu.',
   'od.sttMissing': 'model není v tomto zařízení (stáhněte ho v Nastavení → Hlas)',
   'od.sttFailed': 'model v tomto zařízení se nepodařilo spustit (prohlížeči možná chybí paměť)',
   'od.sttTimeout': 'model v tomto zařízení běžel příliš dlouho a byl zastaven',

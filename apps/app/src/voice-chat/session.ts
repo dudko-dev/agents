@@ -7,6 +7,8 @@ import {
   createBrowserVoiceDetector,
   type VoiceChatController,
   type VoiceChatTransport,
+  type VoiceTurnsChat,
+  type VoiceTurnsOptions,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import { deviceSpeakerOf } from '../agent/speaker.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
@@ -53,32 +55,39 @@ export const chatOf = (
   },
 })
 
-export const transportOf = ({
-  way,
-  chain,
-  locale,
-  t,
-  onProblem,
-}: {
-  way: VoiceWay
+/** The shown chat as voice turn by turn drives it. */
+export const turnsChatOf = (
+  controller: AgentController,
+  run: AgentController['run'],
+): VoiceTurnsChat => ({
+  getSnapshot: () => controller.getSnapshot(),
+  subscribe: (listener) => controller.subscribe(listener),
+  run,
+  approve: (id, options) => controller.approve(id, options),
+  deny: (id, reason) => controller.deny(id, reason),
+  askAboutWrites: () => controller.askAboutWrites(),
+  decide: (question, how) => controller.decide(question, how),
+  markHeard: (messageId, offset, sessionId) => controller.markHeard(messageId, offset, sessionId),
+  get disposed() {
+    return controller.disposed
+  },
+})
+
+interface Speech {
   chain: ChainRoute
   locale: Locale
   t: Translate
   /** A call for speech failed, in the app's words; `undefined`: one worked again. */
   onProblem: (words: string | undefined) => void
-}): VoiceChatTransport => {
-  const lang = speechLang(locale, navigator.languages, way)
-  if (way === 'gemini-live')
-    return {
-      kind: 'gemini-live',
-      lang,
-      workletUrl: captureUrl,
-      credentials: async () => {
-        const apiKey = (await getCredential('google'))?.apiKey
-        if (!apiKey) throw new Error(t('talk.errorKey', { provider: PROVIDERS.google.label }))
-        return { apiKey }
-      },
-    }
+}
+
+/** Speech to text and read aloud of their own: a provider's, or this device's. */
+const chainOf = ({
+  chain,
+  locale,
+  t,
+  onProblem,
+}: Speech): Pick<VoiceTurnsOptions, 'input' | 'transcribe' | 'synthesize' | 'speak'> => {
   const { stt, tts } = chain
   if (!stt || !tts) throw new Error(t('talk.errorStart'))
   const models = voiceModelsOf(
@@ -100,9 +109,7 @@ export const transportOf = ({
     }
   const detector = createBrowserVoiceDetector({ workletUrl: detectorUrl })
   return {
-    kind: 'chain',
-    lang,
-    inputs: { detector, record: detector.record },
+    input: { detector, record: detector.record },
     transcribe: told(
       'device' in stt ? transcribeOnDeviceWith(stt.device, locale, t) : transcribeWith(stt, deps),
     ),
@@ -112,3 +119,27 @@ export const transportOf = ({
       : { speak: deviceSpeakerOf(tts, { t, locale, onOtherLanguage: () => {} }) }),
   }
 }
+
+export const transportOf = ({ way, ...speech }: Speech & { way: VoiceWay }): VoiceChatTransport => {
+  const { locale, t } = speech
+  const lang = speechLang(locale, navigator.languages, way)
+  if (way === 'gemini-live')
+    return {
+      kind: 'gemini-live',
+      lang,
+      workletUrl: captureUrl,
+      credentials: async () => {
+        const apiKey = (await getCredential('google'))?.apiKey
+        if (!apiKey) throw new Error(t('talk.errorKey', { provider: PROVIDERS.google.label }))
+        return { apiKey }
+      },
+    }
+  const { input, ...voice } = chainOf(speech)
+  return { kind: 'chain', lang, inputs: input, ...voice }
+}
+
+/** What voice turn by turn hears and speaks with: the chain's. */
+export const turnsAudioOf = (speech: Speech) => ({
+  lang: speechLang(speech.locale, navigator.languages, 'chain'),
+  ...chainOf(speech),
+})

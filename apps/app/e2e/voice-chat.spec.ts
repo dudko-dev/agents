@@ -275,7 +275,8 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await expect(box(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Listen' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Record a voice message' })).toHaveCount(0)
+  // One voice mode at a time: the waveform button is not offered.
+  await expect(page.getByRole('button', { name: 'Turn by turn', exact: true })).toHaveCount(0)
   expect(await asksBeforeLeaving(page)).toBe(true)
   await end(page).click()
   await expect.poll(() => live(page)).toBe(0)

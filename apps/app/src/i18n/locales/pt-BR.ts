@@ -458,7 +458,7 @@ const ptBR: Catalog = {
     'Nenhum dos seus provedores transforma fala em texto aqui (Google, OpenAI, OpenRouter e Cloudflare AI Gateway transformam).',
   'voice.sttModel': 'Modelo de fala para texto',
   'voice.sttSends':
-    'Uma gravação vai para {provider} com a sua chave, só quando você usa o microfone. Ela não fica neste dispositivo, a não ser que você a envie como mensagem de voz.',
+    'O som vai para {provider} com a sua chave, só quando você usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostOpenai': 'A OpenAI cobra por minuto de áudio: cerca de $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'O Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem limite diário.',
@@ -471,9 +471,6 @@ const ptBR: Catalog = {
   'voice.engineBrowser': 'O serviço de voz do próprio navegador',
   'voice.engineBrowserNote':
     'Com o serviço do navegador sua voz vai para o fabricante do navegador — Google no Chrome, Apple no Safari —, não para um provedor que você conectou.',
-  'voice.messages': 'Mensagens de voz',
-  'voice.messagesNote':
-    '{provider} transforma a mensagem de voz em texto antes que o assistente a leia; a gravação fica com os seus arquivos.',
   'voice.readTitle': 'Leitura em voz alta',
   'voice.read': 'Um botão Ouvir em cada resposta',
   'voice.readBy': 'Lido por',
@@ -498,7 +495,7 @@ const ptBR: Catalog = {
   'voice.readSendsGateway':
     'O texto da resposta passa pelo seu Cloudflare AI Gateway cada vez que você toca em Ouvir.',
   'voice.sttSendsGateway':
-    'A gravação passa pelo seu Cloudflare AI Gateway, só quando você usa o microfone. Ela não fica neste dispositivo, a menos que você a envie como mensagem de voz.',
+    'O som passa pelo seu Cloudflare AI Gateway, só quando você usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostCloudflare':
     'O Workers AI cobra por minuto de áudio: cerca de $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -526,7 +523,7 @@ const ptBR: Catalog = {
   'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
   'voice.tooLong': 'A gravação tem mais de 5 minutos.',
   'voice.pendingStt':
-    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e as mensagens de voz ficam desligados até que ele seja baixado.',
+    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e o modo “Por vez” ficam desligados até que ele seja baixado.',
   'voice.pendingRead':
     'A leitura em voz alta usa {model}, que ainda não está neste dispositivo: até que ele seja baixado, as vozes do dispositivo leem.',
   'voice.pendingSetup':
@@ -583,6 +580,9 @@ const ptBR: Catalog = {
     'A chave do {provider} está faltando ou foi recusada. Verifique em “Provedores”.',
   'talk.errorOffline': 'Você está offline. Uma conversa precisa de conexão.',
   'talk.errorStart': 'Não foi possível iniciar a conversa.',
+  'talk.modes':
+    'Cada modo de voz é ligado pelo próprio botão abaixo da caixa de mensagem. Aqui você vê com o que cada um funciona.',
+  'talk.change': 'Alterar',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
   'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',
@@ -824,8 +824,7 @@ const ptBR: Catalog = {
   'own.nameHint': 'Letras, números, espaços, pontos, hífens ou sublinhados; até 40.',
   'own.errTaken': 'Você já tem uma voz com este nome.',
   'own.consent': 'Use apenas a sua própria voz, ou a de alguém que deu permissão para copiá-la.',
-  'own.chatHint':
-    'Ou no chat: grave uma mensagem de voz ou anexe um arquivo de áudio e peça “faça minha voz a partir disto”.',
+  'own.chatHint': 'Ou no chat: anexe um arquivo de áudio e peça “faça minha voz a partir disto”.',
   'own.madeRecord': 'Voz {name} criada a partir da sua gravação em {server}.',
   'own.record': 'Gravar',
   'own.stop': 'Parar',
@@ -1149,8 +1148,6 @@ const ptBR: Catalog = {
   'od.sttModel': 'Modelo neste dispositivo',
   'od.sttNote':
     'Sua voz é transformada em texto pelo Whisper neste dispositivo: a gravação não é enviada e é grátis; depois o texto vai para o modelo da conversa como tudo o que você digita. O Whisper recebe o idioma do aplicativo ({language}) e não detecta outro: para ditar em outro idioma, troque o idioma do aplicativo ({where}) ou escolha um provedor. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas é três vezes maior no download e no trabalho.',
-  'od.messagesNote':
-    'Uma mensagem de voz é guardada como arquivo do seu espaço de trabalho e transcrita neste dispositivo antes que o assistente planeje a resposta: a gravação fica aqui, o texto vai para o modelo da conversa.',
   'od.sttMissing': 'o modelo não está neste dispositivo (baixe-o em Configurações → Voz)',
   'od.sttFailed':
     'o modelo deste dispositivo não conseguiu rodar (talvez falte memória ao navegador)',

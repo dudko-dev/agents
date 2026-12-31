@@ -439,7 +439,7 @@ const ht: Catalog = {
     'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google, OpenAI, OpenRouter ak Cloudflare AI Gateway fè l).',
   'voice.sttModel': 'Modèl vwa an tèks',
   'voice.sttSends':
-    'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+    'Son an ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
   'voice.sttCostOpenai': 'OpenAI fè peye pa minit odyo: anviwon $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
@@ -452,9 +452,6 @@ const ht: Catalog = {
   'voice.engineBrowser': 'Sèvis vwa navigatè a menm',
   'voice.engineBrowserNote':
     'Avèk sèvis navigatè a, vwa ou ale kay moun ki fè navigatè a — Google nan Chrome, Apple nan Safari — pa kay yon founisè ou konekte.',
-  'voice.messages': 'Mesaj vokal',
-  'voice.messagesNote':
-    '{provider} fè yon mesaj vokal tounen tèks anvan asistan an li l; anrejistreman an rete ak fichye ou yo.',
   'voice.readTitle': 'Li awotvwa',
   'voice.read': 'Yon bouton Koute sou chak repons',
   'voice.readBy': 'Ki li li',
@@ -476,7 +473,7 @@ const ht: Catalog = {
   'voice.readSendsGateway':
     'Tèks repons lan pase nan Cloudflare AI Gateway ou chak fwa ou peze Koute.',
   'voice.sttSendsGateway':
-    'Yon anrejistreman pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan. Yo pa kenbe l sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+    'Son an pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
   'voice.sttCostCloudflare':
     'Workers AI fè w peye pa minit odyo: anviwon $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -502,7 +499,7 @@ const ht: Catalog = {
   'voice.unreadable': 'Navigatè sa a pa t ka li anrejistreman an.',
   'voice.tooLong': 'Anrejistreman an pi long pase 5 minit.',
   'voice.pendingStt':
-    'Vwa an tèks se {model}, ki poko sou aparèy sa a: dikte ak mesaj vokal yo fèmen jiskaske ou telechaje l.',
+    'Vwa an tèks se {model}, ki poko sou aparèy sa a: dikte ak mòd «Youn apre lòt» fèmen jiskaske ou telechaje l.',
   'voice.pendingRead':
     'Li awotvwa se {model}, ki poko sou aparèy sa a: jiskaske ou telechaje l, se vwa aparèy la ki li.',
   'voice.pendingSetup':
@@ -555,6 +552,9 @@ const ht: Catalog = {
   'talk.errorKey': 'Kle {provider} a manke oswa yo refize l. Verifye l nan “Founisè”.',
   'talk.errorOffline': 'Ou pa sou entènèt. Yon konvèsasyon bezwen koneksyon.',
   'talk.errorStart': 'Konvèsasyon an pa t ka kòmanse.',
+  'talk.modes':
+    'Chak mòd vwa limen ak pwòp bouton pa l anba bwat mesaj la. Men sou kisa chak ap mache.',
+  'talk.change': 'Chanje',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',
@@ -789,8 +789,7 @@ const ht: Catalog = {
   'own.nameHint': 'Lèt, chif, espas, pwen, tirè oswa soulinyen; jiska 40.',
   'own.errTaken': 'Ou gen yon vwa ak non sa a deja.',
   'own.consent': 'Sèvi ak pwòp vwa ou sèlman, oswa vwa yon moun ki ba w pèmisyon kopye l.',
-  'own.chatHint':
-    'Oswa nan chat la: anrejistre yon mesaj vokal oswa tache yon fichye odyo, epi mande “fè vwa mwen ak sa a”.',
+  'own.chatHint': 'Oswa nan chat la: tache yon fichye odyo epi mande “fè vwa mwen ak sa a”.',
   'own.madeRecord': 'Vwa {name} fèt ak anrejistreman ou sou {server}.',
   'own.record': 'Anrejistre',
   'own.stop': 'Kanpe',
@@ -1102,8 +1101,6 @@ const ht: Catalog = {
   'od.sttModel': 'Modèl sou aparèy sa a',
   'od.sttNote':
     'Whisper sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. Whisper resevwa lang aplikasyon an ({language}) epi li pa rekonèt yon lòt: pou dikte nan yon lòt lang, chanje lang aplikasyon an ({where}) oswa chwazi yon founisè. Whisper base pi rapid; Whisper small fè mwens erè (an ris anviwon mwatye), men li twa fwa pi gwo pou telechaje ak pou travay.',
-  'od.messagesNote':
-    'Yon mesaj vokal rete kòm yon fichye nan espas travay ou epi yo transkri l sou aparèy sa a anvan asistan an planifye repons li: anrejistreman an rete isit la, tèks li ale bay modèl chat la.',
   'od.sttMissing': 'modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa)',
   'od.sttFailed': 'modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa)',
   'od.sttTimeout': 'modèl ki sou aparèy sa a pran twòp tan epi yo kanpe l',

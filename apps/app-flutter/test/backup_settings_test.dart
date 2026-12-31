@@ -153,7 +153,6 @@ final Map<String, void Function(_Here here)> _carried = {
   'searchModel': (h) => expect(h.set['searchModel'], 'gemini-search-fake-1'),
   'dictation': (h) => expect(h.set['dictation'], false),
   'dictationEngine': (h) => expect(h.set['dictationEngine'], 'platform'),
-  'voiceMessages': (h) => expect(h.set['voiceMessages'], false),
   'transcriptionModel': (h) => expect(h.set['sttModel'], 'whisper-fake-1'),
   'sttEngine': (h) => expect(h.set['sttEngine'], 'device'),
   'deviceSttModel': (h) => expect(h.set['deviceSttModel'], 'whisper-small'),
@@ -359,6 +358,12 @@ void main() {
         );
         expect(part.value!.containsKey('voiceChatAutopilotSeenVersion'), isFalse, reason: '$odd');
       }
+    });
+
+    test('an older backup of the web app says whether voice messages were on', () async {
+      // The web app has no such setting now; its backups of before still carry it.
+      final here = await _restoreWeb((set) => set['voiceMessages'] = false);
+      expect(here.set['voiceMessages'], false);
     });
 
     test('every setting of the web app is carried or said not to be', () async {

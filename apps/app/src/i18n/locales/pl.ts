@@ -456,7 +456,7 @@ const pl: Catalog = {
     'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway tak).',
   'voice.sttModel': 'Model mowy na tekst',
   'voice.sttSends':
-    'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+    'Dźwięk trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu lub załączasz nagranie. To, co słyszy mikrofon, nie zostaje na tym urządzeniu.',
   'voice.sttCostOpenai': 'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rozlicza dźwięk jako tokeny wejściowe modelu (ok. 25 na sekundę); darmowy klucz ma dzienny limit.',
@@ -469,9 +469,6 @@ const pl: Catalog = {
   'voice.engineBrowser': 'Własna usługa mowy przeglądarki',
   'voice.engineBrowserNote':
     'Z usługą przeglądarki Twój głos trafia do jej producenta – Google w Chrome, Apple w Safari – a nie do dostawcy, którego połączyłeś.',
-  'voice.messages': 'Wiadomości głosowe',
-  'voice.messagesNote':
-    '{provider} zamienia wiadomość głosową na tekst, zanim asystent ją przeczyta; nagranie zostaje z Twoimi plikami.',
   'voice.readTitle': 'Czytanie na głos',
   'voice.read': 'Przycisk Posłuchaj przy każdej odpowiedzi',
   'voice.readBy': 'Czyta',
@@ -496,7 +493,7 @@ const pl: Catalog = {
   'voice.readSendsGateway':
     'Tekst odpowiedzi przechodzi przez Twój Cloudflare AI Gateway za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.sttSendsGateway':
-    'Nagranie przechodzi przez Twój Cloudflare AI Gateway tylko wtedy, gdy używasz mikrofonu. Nie jest przechowywane na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+    'Dźwięk przechodzi przez Twój Cloudflare AI Gateway, tylko gdy używasz mikrofonu lub załączasz nagranie. To, co słyszy mikrofon, nie zostaje na tym urządzeniu.',
   'voice.sttCostCloudflare':
     'Workers AI rozlicza za minutę dźwięku: około $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -524,7 +521,7 @@ const pl: Catalog = {
   'voice.unreadable': 'Ta przeglądarka nie mogła odczytać nagrania.',
   'voice.tooLong': 'Nagranie jest dłuższe niż 5 minut.',
   'voice.pendingStt':
-    'Zamiana mowy na tekst jest ustawiona na {model}, którego jeszcze nie ma na tym urządzeniu: dyktowanie i wiadomości głosowe są wyłączone, dopóki go nie pobierzesz.',
+    'Zamiana mowy na tekst jest ustawiona na {model}, którego jeszcze nie ma na tym urządzeniu: dyktowanie i tryb „Na zmianę” są wyłączone, dopóki go nie pobierzesz.',
   'voice.pendingRead':
     'Czytanie na głos jest ustawione na {model}, którego jeszcze nie ma na tym urządzeniu: dopóki go nie pobierzesz, czytają głosy urządzenia.',
   'voice.pendingSetup':
@@ -584,6 +581,9 @@ const pl: Catalog = {
   'talk.errorKey': 'Brak klucza {provider} albo został odrzucony. Sprawdź go w sekcji „Dostawcy”.',
   'talk.errorOffline': 'Jesteś offline. Rozmowa wymaga połączenia.',
   'talk.errorStart': 'Nie udało się rozpocząć rozmowy.',
+  'talk.modes':
+    'Każdy tryb głosowy włącza się własnym przyciskiem pod polem wiadomości. Tu widać, na czym działa każdy z nich.',
+  'talk.change': 'Zmień',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
@@ -822,8 +822,7 @@ const pl: Catalog = {
   'own.nameHint': 'Litery, cyfry, spacje, kropki, myślniki lub podkreślenia; do 40.',
   'own.errTaken': 'Masz już głos o tej nazwie.',
   'own.consent': 'Używaj tylko własnego głosu albo głosu osoby, która pozwoliła ci go skopiować.',
-  'own.chatHint':
-    'Albo w czacie: nagraj wiadomość głosową lub dołącz plik audio i poproś „zrób z tego mój głos”.',
+  'own.chatHint': 'Albo w czacie: dołącz plik audio i poproś „zrób z tego mój głos”.',
   'own.madeRecord': 'Utworzono głos {name} z twojego nagrania na {server}.',
   'own.record': 'Nagraj',
   'own.stop': 'Zatrzymaj',
@@ -1146,8 +1145,6 @@ const pl: Catalog = {
   'od.sttModel': 'Model na tym urządzeniu',
   'od.sttNote':
     'Twój głos zamienia na tekst Whisper na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. Whisper dostaje język aplikacji ({language}) i nie rozpoznaje innego: aby dyktować w innym języku, zmień język aplikacji ({where}) albo wybierz dostawcę. Whisper base jest szybszy; Whisper small myli się rzadziej (po rosyjsku mniej więcej o połowę), ale jest trzy razy większy przy pobieraniu i w pracy.',
-  'od.messagesNote':
-    'Wiadomość głosowa jest przechowywana jako plik twojego obszaru roboczego i transkrybowana na tym urządzeniu, zanim asystent zaplanuje odpowiedź: nagranie zostaje tutaj, jego tekst trafia do modelu czatu.',
   'od.sttMissing': 'modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos)',
   'od.sttFailed': 'model na tym urządzeniu nie mógł zadziałać (przeglądarce może brakować pamięci)',
   'od.sttTimeout': 'model na tym urządzeniu działał zbyt długo i został zatrzymany',

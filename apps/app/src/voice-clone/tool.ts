@@ -100,7 +100,7 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
       // The person's own clip of this chat, by its path - before anything is read or sent.
       if (!deps.clips.has(chat, path))
         refuse(
-          'refused: only a voice message or an audio file the user attached or recorded in this chat can become a voice - ask them to record or attach one here',
+          'refused: only a voice message or an audio file the user attached or recorded in this chat can become a voice - ask them to attach one here',
         )
       const file = await deps.read(path)
       if (!file) refuse('refused: that recording is not in the files any more')
@@ -108,7 +108,7 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
       // Unchanged since the person sent it: a file written over it since is not theirs.
       if (!(await deps.clips.holds(chat, path, file!.bytes)))
         refuse(
-          'refused: that file was changed after the user sent it - ask them to record or attach it again',
+          'refused: that file was changed after the user sent it - ask them to attach it again',
         )
       const voices = deps.voices()
       if (voices.some((v) => v.name === voiceName))

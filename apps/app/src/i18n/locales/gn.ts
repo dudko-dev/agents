@@ -445,7 +445,7 @@ const gn: Catalog = {
     "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google, OpenAI, OpenRouter ha Cloudflare AI Gateway ojapo).",
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSends':
-    "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
+    "Ñe'ẽ oho {provider}-pe ne clave reheve, emoporu jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko dispositivo-pe.",
   'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe: $0.0045 rupi (gpt-transcribe).",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
@@ -458,9 +458,6 @@ const gn: Catalog = {
   'voice.engineBrowser': "Kundaharaha ñe'ẽ servicio",
   'voice.engineBrowserNote':
     "Kundaharaha servicio ndive ne ñe'ẽ oho kundaharaha apohára-pe — Google Chrome-pe, Apple Safari-pe — ndaha'éi proveedor nde rembojoajúva-pe.",
-  'voice.messages': "Ñe'ẽ marandu",
-  'voice.messagesNote':
-    "{provider} omoambue ñe'ẽ marandu jehaípe pytyvõhára omoñe'ẽ mboyve; ñe'ẽ ñongatupy opyta ne archivo-kuéra ndive.",
   'voice.readTitle': "Moñe'ẽ hatã",
   'voice.read': 'Votõ Ehendu opa mbohovái-pe',
   'voice.readBy': "Omoñe'ẽ",
@@ -483,7 +480,7 @@ const gn: Catalog = {
   'voice.readSendsGateway':
     'Mbohovái jehai ohasa nde Cloudflare AI Gateway rupi opa jey rejopy jave Ehendu.',
   'voice.sttSendsGateway':
-    'Grabación ohasa nde Cloudflare AI Gateway rupi, reipuru jave añoite micrófono. Noñeñongatúi ko mba’e’okápe, nderemondóiramo ñe’ẽ marandu ramo.',
+    "Ñe'ẽ ohasa nde Cloudflare AI Gateway rupi, reipuru jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko mba'e'okápe.",
   'voice.sttCostCloudflare':
     'Workers AI ombohepyme’ẽ audio aravo’i rehe: amo $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -511,7 +508,7 @@ const gn: Catalog = {
   'voice.unreadable': "Ko kundaharaha ndaikatúi omoñe'ẽ pe grabación.",
   'voice.tooLong': "Pe grabación ipukuve 5 aravo'ívagui.",
   'voice.pendingStt':
-    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha ñe'ẽ marandu oñemboguejy peve ndojapói.",
+    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha modo «Peteĩteĩ» oñemboguejy peve ndojapói.",
   'voice.pendingRead':
     "Moñe'ẽ hatã {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: oñemboguejy peve, mba'e'apo ñe'ẽ omoñe'ẽ.",
   'voice.pendingSetup':
@@ -564,6 +561,9 @@ const gn: Catalog = {
   'talk.errorKey': '{provider} clave ndaipóri térã oñembotove. Ehecha “Me’ẽhára”-pe.',
   'talk.errorOffline': 'Nereimeihína línea-pe. Ñemongeta oikotevẽ ñanduti.',
   'talk.errorStart': 'Ndaikatúi oñepyrũ ñemongeta.',
+  'talk.modes':
+    "Peteĩteĩ modo ñe'ẽ rehegua ojepe'a ibotón teéva rupive marandu koty guýpe. Ko'ápe ojehecha mba'épa oiporu peteĩteĩ.",
+  'talk.change': 'Emoambue',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
@@ -806,7 +806,7 @@ const gn: Catalog = {
   'own.consent':
     'Eipuru ne ñe’ẽ tee añoite, térã peteĩ ñe’ẽ ijára ome’ẽva ndéve tenda ekopia hag̃ua.',
   'own.chatHint':
-    'Térã chat-pe: egrava peteĩ ñe’ẽ marandu térã emoirũ peteĩ marandurenda ñe’ẽ, ha ejerure “ejapo che ñe’ẽ kóvagui”.',
+    'Térã chat-pe: emoirũ peteĩ marandurenda ñe’ẽ ha ejerure “ejapo che ñe’ẽ kóvagui”.',
   'own.madeRecord': 'Ñe’ẽ {name} ojejapo ne ñe’ẽryrúgui {server}-pe.',
   'own.record': 'Egrava',
   'own.stop': 'Epyta',
@@ -1125,8 +1125,6 @@ const gn: Catalog = {
   'od.sttModel': 'Modelo ko mba’e’okápe',
   'od.sttNote':
     'Ne ñe’ẽ oiko moñe’ẽrãramo Whisper rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. Whisper ohupyty aplicación ñe’ẽ ({language}) ha ndoikuaái ambue: remohenda hag̃ua ambue ñe’ẽme, emoambue aplicación ñe’ẽ ({where}) térã eiporavo peteĩ me’ẽhára. Whisper base pya’eve; Whisper small ojavy’ive (rusope mbytere rupi), ha katu tuichave mbohapy jey ñemboguejy ha tembiapópe.',
-  'od.messagesNote':
-    'Peteĩ ñe’ẽ marandu oñeñongatu ne rembiapoha marandurendaramo ha ojehai ko mba’e’okápe pytyvõhára oplanea mboyve imbohovái: ñe’ẽ ñongatupy opyta ko’ápe, imoñe’ẽrã oho ñomongeta modelo-pe.',
   'od.sttMissing': 'pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe)',
   'od.sttFailed':
     'pe modelo ko mba’e’okápe ndaikatúi omba’apo (ikatu kundahára oikotevẽ hetave mandu’a)',

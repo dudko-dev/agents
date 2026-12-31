@@ -13,6 +13,7 @@ import { DEVICE_MODELS } from '../device-models/models.ts'
 import { blockedSite } from '../agent/site-keys.ts'
 import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
+  AgentChatTurns,
   AgentChatVoice,
   ComposerModelOption,
   HostSettingsHandle,
@@ -106,7 +107,7 @@ import { formatTokens, type Translate } from '../i18n/format.ts'
 import { runWindow } from '../models/tiers.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
-import type { Conversation } from '../voice-chat/index.ts'
+import type { Conversation, TurnMode } from '../voice-chat/index.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './html-preview.ts'
@@ -1186,30 +1187,46 @@ export const ChatScreen = ({
       fallback
     )
   }
-  // A conversation by voice: its code is loaded once it is switched on, so that the button is
-  // there only when a tap can start it at once.
-  // Switched off, it stays for the list of what still goes on.
+  // The voice modes (the conversation, and turn by turn): their code is loaded with the chat, so
+  // that a button is there only when a tap can start it at once. The conversation's stays for the
+  // list of what still goes on when it is switched off.
   const talks = Boolean(talk && (talk.on || tasksGo))
-  const loadTalk = talks ? host.voiceConversation?.load : undefined
+  const loadModes = talk ? host.voiceConversation?.load : undefined
   const [Talk, setTalk] = useState<typeof Conversation>()
+  const [Turns, setTurns] = useState<typeof TurnMode>()
   useEffect(() => {
     let live = true
-    void loadTalk?.().then(
-      (m) => live && setTalk(() => m.Conversation),
+    void loadModes?.().then(
+      (m) => {
+        if (!live) return
+        setTalk(() => m.Conversation)
+        setTurns(() => m.TurnMode)
+      },
       // No connection, or an update took the file: offered at the next start.
       () => {},
     )
     return () => {
       live = false
     }
-  }, [loadTalk])
+  }, [loadModes])
+  const [turnsVoice, setTurnsVoice] = useState<AgentChatTurns>()
   const [talkVoice, setTalkVoice] = useState<AgentChatVoice>()
   // While one goes, nothing else reads aloud or records.
   const [talking, setTalking] = useState(false)
+  // Either mode holding the microphone counts as running (no update loads the page under it).
+  const microphones = useRef({ talk: false, turns: false })
   const talkActive = useCallback(
     (active: boolean) => {
+      microphones.current.talk = active
       setTalking(active)
-      onTalking?.(active)
+      onTalking?.(microphones.current.talk || microphones.current.turns)
+    },
+    [onTalking],
+  )
+  const turnsActive = useCallback(
+    (active: boolean) => {
+      microphones.current.turns = active
+      onTalking?.(microphones.current.talk || microphones.current.turns)
     },
     [onTalking],
   )
@@ -1218,6 +1235,7 @@ export const ChatScreen = ({
   const chat = (
     <AgentChat
       {...(talks && talkVoice ? { voice: talkVoice } : {})}
+      {...(turnsVoice ? { voiceTurns: turnsVoice } : {})}
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
@@ -1512,8 +1530,6 @@ export const ChatScreen = ({
           voice.dictation && !talking
             ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
             : false,
-        // A voice message only with a speech-to-text model the core transcribes it with.
-        voiceMessage: Boolean(voice.voiceMessages) && !talking,
         skillCommands: false,
         // The agents chip: the run's agents (helpers, a graph's nodes) with Stop, and its graph.
         showAgents: true,
@@ -1645,6 +1661,21 @@ export const ChatScreen = ({
           onNoWay={onVoiceSettings}
           onVoice={setTalkVoice}
           onActive={talkActive}
+        />
+      )}
+      {talk && Turns && chatController && (
+        <Turns
+          controller={chatController}
+          run={tracked}
+          talk={talk}
+          mode={agent.approvalMode}
+          labels={labels}
+          disabled={!agent.isReady || keeping}
+          covered={covered}
+          talking={talking}
+          onSettings={onVoiceSettings}
+          onTurns={setTurnsVoice}
+          onActive={turnsActive}
         />
       )}
     </>

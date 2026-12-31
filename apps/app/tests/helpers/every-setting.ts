@@ -41,7 +41,6 @@ export const EVERY_SETTING: Required<AppSettings> = {
   searchModel: { provider: 'google', id: 'gemini-search-fake-1' },
   dictation: false,
   dictationEngine: 'browser',
-  voiceMessages: false,
   transcriptionModel: { provider: 'openai', id: 'whisper-fake-1' },
   sttEngine: 'device',
   deviceSttModel: 'whisper-small',

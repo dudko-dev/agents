@@ -454,7 +454,7 @@ const hr: Catalog = {
     'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway to rade).',
   'voice.sttModel': 'Model govora u tekst',
   'voice.sttSends':
-    'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
+    'Zvuk ide na {provider} s vašim ključem, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostOpenai': 'OpenAI naplaćuje po minuti zvuka: oko $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google naplaćuje zvuk kao ulazne tokene modela (oko 25 u sekundi); besplatni ključ ima dnevno ograničenje.',
@@ -467,9 +467,6 @@ const hr: Catalog = {
   'voice.engineBrowser': 'Vlastita govorna usluga preglednika',
   'voice.engineBrowserNote':
     'S uslugom preglednika vaš glas ide proizvođaču preglednika – Googleu u Chromeu, Appleu u Safariju – a ne pružatelju kojeg ste povezali.',
-  'voice.messages': 'Glasovne poruke',
-  'voice.messagesNote':
-    '{provider} pretvara glasovnu poruku u tekst prije nego što je asistent pročita; snimka se čuva s vašim datotekama.',
   'voice.readTitle': 'Čitanje naglas',
   'voice.read': 'Gumb Poslušaj uz svaki odgovor',
   'voice.readBy': 'Čita',
@@ -494,7 +491,7 @@ const hr: Catalog = {
   'voice.readSendsGateway':
     'Tekst odgovora prolazi kroz vaš Cloudflare AI Gateway svaki put kad pritisnete Poslušaj.',
   'voice.sttSendsGateway':
-    'Snimka prolazi kroz vaš Cloudflare AI Gateway, samo kada koristite mikrofon. Ne čuva se na ovom uređaju, osim ako je pošaljete kao glasovnu poruku.',
+    'Zvuk prolazi kroz vaš Cloudflare AI Gateway, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostCloudflare':
     'Workers AI naplaćuje po minuti zvuka: oko $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -522,7 +519,7 @@ const hr: Catalog = {
   'voice.unreadable': 'Ovaj preglednik nije mogao pročitati snimku.',
   'voice.tooLong': 'Snimka je dulja od 5 minuta.',
   'voice.pendingStt':
-    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i glasovne poruke isključeni su dok se ne preuzme.',
+    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i način „Naizmjence” isključeni su dok se ne preuzme.',
   'voice.pendingRead':
     'Čitanje naglas postavljeno je na {model}, kojeg još nema na ovom uređaju: dok se ne preuzme, čitaju glasovi uređaja.',
   'voice.pendingSetup':
@@ -576,6 +573,9 @@ const hr: Catalog = {
     'Ključ za {provider} nedostaje ili je odbijen. Provjerite ga u odjeljku „Pružatelji”.',
   'talk.errorOffline': 'Izvan mreže ste. Za razgovor treba veza.',
   'talk.errorStart': 'Razgovor nije mogao započeti.',
+  'talk.modes':
+    'Svaki glasovni način uključuje se vlastitim gumbom ispod polja za poruku. Ovdje se vidi na čemu koji radi.',
+  'talk.change': 'Promijeni',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
@@ -820,7 +820,7 @@ const hr: Catalog = {
   'own.consent':
     'Koristite samo vlastiti glas ili glas osobe koja vam je dopustila da ga kopirate.',
   'own.chatHint':
-    'Ili u razgovoru: snimite glasovnu poruku ili priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
+    'Ili u razgovoru: priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
   'own.madeRecord': 'Glas {name} izrađen iz vaše snimke na {server}.',
   'own.record': 'Snimi',
   'own.stop': 'Zaustavi',
@@ -1137,8 +1137,6 @@ const hr: Catalog = {
   'od.sttModel': 'Model na ovom uređaju',
   'od.sttNote':
     'Vaš glas u tekst pretvara Whisper na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. Whisper dobiva jezik aplikacije ({language}) i ne prepoznaje drugi: za diktiranje na drugom jeziku promijenite jezik aplikacije ({where}) ili odaberite pružatelja. Whisper base je brži; Whisper small griješi rjeđe (na ruskom otprilike upola), ali je tri puta veći za preuzimanje i za rad.',
-  'od.messagesNote':
-    'Glasovna poruka sprema se kao datoteka vašeg radnog prostora i transkribira na ovom uređaju prije nego što asistent isplanira odgovor: snimka ostaje ovdje, njezin tekst ide modelu razgovora.',
   'od.sttMissing': 'model nije na ovom uređaju (preuzmite ga u Postavke → Glas)',
   'od.sttFailed':
     'model na ovom uređaju nije se mogao pokrenuti (pregledniku možda nedostaje memorije)',
