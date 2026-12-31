@@ -2579,6 +2579,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       tasks: of,
       fast: options.fast,
       messages: () => chat.value.messages,
+      sessionId: () => chat.value.sessionId,
       call: _taskCall,
     );
     return of;

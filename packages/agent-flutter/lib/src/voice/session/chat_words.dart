@@ -86,6 +86,11 @@ class VoiceChatWords {
     this.gaveUp = defaultGaveUp,
     this.startedOnly = defaultStartedOnly,
     this.tasksGoOn = defaultTasksGoOn,
+    this.budgetUsedUp =
+        'The token budget for the background tasks of this conversation is used up, so they ended '
+        'early. Do you want to go on with a new one?',
+    this.budgetMore = 'Yes',
+    this.budgetEnough = 'No',
   });
 
   /// Said before the conversation closes for silence; '' says nothing.
@@ -180,6 +185,13 @@ class VoiceChatWords {
 
   /// The message left in the chat when the conversation ends while these tasks go on.
   final String Function(List<String> titles) tasksGoOn;
+
+  /// The token budget of the tasks is used up: asked, with the two answers after it.
+  final String budgetUsedUp;
+
+  /// Its two answers: a new budget of the same size, or none.
+  final String budgetMore;
+  final String budgetEnough;
 }
 
 String _announce(String action) => 'I am about to $action. Speak now if I should ask first.';

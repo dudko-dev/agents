@@ -198,8 +198,18 @@ class LocalAgentController extends AgentController {
       if (!disposed) changed();
     },
   );
+
+  /// The host's own ([ChatTaskHost.ask]): the core has no time limit for them.
+  late final _hostQuestions = QuestionQueue(
+    now: _now,
+    onChange: (_) {
+      if (!disposed) changed();
+    },
+  );
   final _taskHeld = <String, Object?>{};
   final _taskSignals = <String, AbortController>{};
+  // The chats a task goes in, with how many ([ChatTaskHost.keep]): one that is left stays a lane.
+  final _working = <String, int>{};
   @override
   late final ChatTaskHost taskHost = _TaskHost(this);
 
@@ -300,7 +310,8 @@ class LocalAgentController extends AgentController {
     ..._json(_shown, s),
     if (_taskHeld.isNotEmpty)
       'pendingApprovals': [...pendingApprovalsOf(s), ..._taskHeld.values.nonNulls],
-    if (_taskQuestions.pending() case final asked when asked.isNotEmpty)
+    if ([..._taskQuestions.pending(), ..._hostQuestions.pending()] case final asked
+        when asked.isNotEmpty)
       'pendingQuestions': [..._shown.pendingQuestions, ...asked],
     if (_marks.isNotEmpty)
       'chats': {for (final MapEntry(:key, :value) in _marks.entries) key: value.name},
@@ -320,7 +331,8 @@ class LocalAgentController extends AgentController {
   bool _syncMarks() {
     final next = {..._unseen};
     for (final lane in _lanes) {
-      if (lane == _shown || lane.detached) continue;
+      // (One kept for its tasks is answered by nobody: no mark.)
+      if (lane == _shown || lane.detached || (!lane.busy && _keeps(lane.sessionId))) continue;
       if (lane.busy) {
         next[lane.sessionId] = waitsForPerson(lane.state)
             ? ChatActivity.waiting
@@ -834,12 +846,32 @@ class LocalAgentController extends AgentController {
 
   /// A chat that is not shown has no run left: its mark says how that ended.
   void _retire(_Lane lane, {required bool failed}) {
-    if (!_lanes.remove(lane)) return;
+    if (!_lanes.contains(lane)) return;
+    // (Unless a task of it goes: [ChatTaskHost.keep].)
+    final kept = !lane.detached && _keeps(lane.sessionId);
+    if (!kept) _lanes.remove(lane);
     if (!lane.detached) {
       _unseen[lane.sessionId] = failed ? ChatActivity.failed : ChatActivity.unseen;
-      _feed.followed ? _feed.release(lane.sessionId) : _feed.keep(_viewOf(lane));
+      if (!_feed.followed) {
+        _feed.keep(_viewOf(lane));
+      } else if (!kept) {
+        _feed.release(lane.sessionId);
+      }
     }
     if (_syncMarks()) changed();
+  }
+
+  /// The chat of [session] is held for the tasks that go in it. (With nobody to save it a chat left
+  /// is let go of: what is recorded shows when it is back.)
+  bool _keeps(String session) => _feed.followed && _working.containsKey(session);
+
+  /// The lane of a chat that was left, and that no run and no task needs.
+  void _letLaneGo(String session) {
+    for (final lane in [..._lanes]) {
+      if (lane.sessionId != session || lane == _shown || lane.busy || lane.detached) continue;
+      _lanes.remove(lane);
+      _feed.release(session);
+    }
   }
 
   @override
@@ -993,6 +1025,7 @@ class LocalAgentController extends AgentController {
       QuestionDeclined() => const AskUserDeclined(),
     };
     return _taskQuestions.answer(id, told) ||
+        _hostQuestions.answer(id, told) ||
         [..._lanes].any((lane) => lane.questions.answer(id, told));
   }
 
@@ -1140,7 +1173,11 @@ class LocalAgentController extends AgentController {
     if (!disposed) changed();
   }
 
-  void _endTasksOf(String session) => _taskSignals.remove(session)?.abort();
+  void _endTasksOf(String session) {
+    _taskSignals.remove(session)?.abort();
+    _working.remove(session);
+    _letLaneGo(session);
+  }
 
   /// Before a background task, or the small agent that starts them, sends anything: a host that
   /// asks for consent in front of [run] asks here too, and throws when it is refused.
@@ -1151,7 +1188,7 @@ class LocalAgentController extends AgentController {
   /// could answer or stop it from here on, and nothing more is said to it or shown of it.
   void _leave() {
     final lane = _shown;
-    if (_goesOn(lane)) return;
+    if (_goesOn(lane) || (!lane.busy && _keeps(lane.sessionId))) return;
     if (lane.busy) _halt(lane, 'stopped by the user');
     lane.detached = true;
   }
@@ -1165,7 +1202,8 @@ class LocalAgentController extends AgentController {
     _shown = next;
     if (!_lanes.contains(next)) _lanes.add(next);
     _unseen.remove(next.sessionId);
-    if (left != next && !left.busy) _lanes.remove(left);
+    final kept = !left.detached && _keeps(left.sessionId) && left.sessionId != next.sessionId;
+    if (left != next && !left.busy && !kept) _lanes.remove(left);
     _syncMarks();
     invalidate();
     if (left == next) return;
@@ -1290,10 +1328,13 @@ class LocalAgentController extends AgentController {
   @override
   void loadChat(String sessionId, {List<Json>? messages, Json? totalUsage}) {
     if (disposed) return;
-    // A chat still being answered is shown as it is, not as it was stored.
+    // A chat still being answered, or kept for its tasks, is shown as it is, not as it was stored.
     final live = _lanes
         .where(
-          (l) => l.sessionId == sessionId && l.busy && !l.detached && (l != _shown || _goesOn(l)),
+          (l) =>
+              l.sessionId == sessionId &&
+              !l.detached &&
+              (l.busy ? l != _shown || _goesOn(l) : l != _shown),
         )
         .firstOrNull;
     _leave();
@@ -1349,6 +1390,7 @@ class LocalAgentController extends AgentController {
     _taskSignals.keys.toList().forEach(_endTasksOf);
     _taskApprovals.settleAll(closed);
     _taskQuestions.dispose();
+    _hostQuestions.dispose();
     _build0 += 1;
     _agent = null;
     super.dispose();
@@ -1399,6 +1441,40 @@ class _TaskHost implements ChatTaskHost {
     if (c.disposed) return (AbortController()..abort()).signal;
     return (c._taskSignals[sessionId] ??= AbortController()).signal;
   }
+
+  @override
+  void Function() keep(String sessionId) {
+    c._working[sessionId] = (c._working[sessionId] ?? 0) + 1;
+    final ended = c._taskSignals[sessionId]?.signal;
+    var held = true;
+    return () {
+      if (!held) return;
+      held = false;
+      // What was recorded last lands first. (Of a cleared chat nothing is left to let go of.)
+      unawaited(
+        (c._recording[sessionId] ?? Future<void>.value()).then((_) {
+          if ((ended?.aborted ?? false) || c.disposed) return;
+          final left = (c._working[sessionId] ?? 0) - 1;
+          if (left > 0) {
+            c._working[sessionId] = left;
+            return;
+          }
+          c._working.remove(sessionId);
+          c._letLaneGo(sessionId);
+        }),
+      );
+    };
+  }
+
+  @override
+  void spent(String sessionId, Usage usage) => c._landIn(
+    sessionId,
+    EventAction(UsageEvent('app', usage).toJson(), maxEvents: c.maxEvents, at: c._now()),
+  );
+
+  @override
+  Future<AskUserAnswer> ask(AskUserRequest request, AbortSignal signal) =>
+      c._hostQuestions.handler(request, AskUserContext(signal));
 }
 
 /// A run in a lane.

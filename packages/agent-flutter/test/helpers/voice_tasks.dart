@@ -26,6 +26,9 @@ class RoutedModel extends LanguageModel {
   final calls = <CallInfo>[];
   var begun = 0;
   Completer<void>? _held;
+
+  /// Waited for before the answer to that call.
+  Future<void>? Function(CallInfo info)? gate;
   void hold() => _held = Completer();
   void open() {
     _held?.complete();
@@ -56,6 +59,8 @@ class RoutedModel extends LanguageModel {
                   : jsonEncode(part.output.value),
       ],
     );
+    final held = gate?.call(info);
+    if (held != null) await held;
     calls.add(info);
     final answer = route(info);
     final uses = (answer['toolCalls'] as List?) ?? const [];

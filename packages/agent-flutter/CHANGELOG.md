@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Background tasks by voice**: what a task spends counts in its chat's total; a chat left is
+  kept until its task has put what became of it there; a token budget of the tasks
+  (`VoiceTasksOptions.limits`, or a host's board) that is used up is asked about, and nothing
+  starts until the person says yes. Breaking for a host's own `ChatTaskHost`: `keep`, `spent`,
+  `ask`.
 - `McpServersPanel(approvalMode:)`: each tool and group says what happens to a call now under the
   chat's mode and the person's permission. A tool with an interface is marked, and its row says
   when apps are off for the server.

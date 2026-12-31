@@ -9,6 +9,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 import '../../controller/controller.dart';
+import '../../controller/ids.dart' show newUuid;
 import '../../state/json.dart' show jsonEquals;
 import '../../state/types.dart';
 import '../speak.dart' show speakableText;
@@ -187,7 +188,7 @@ const _ownWords = '''
 - When they ask for several things in one breath, call task_start once for EACH of them, all in the same answer, each with its own part. Never give one task two of the things and another task one of them again. "already-given" means that a task has that part: do not start it again.
 - What adds to or changes work that is going ("and also ...", "make it ...") is task_steer for that task, not a new task.
 - To stop one of several, call task_stop with its id; "all" only when they mean all of them.
-- A task's question that the app has read out is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
+- A question that the app has read out - a task's, or its own about the token budget - is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
 - The app itself asks for approvals where something has to be allowed, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
 - Do not ask the person to confirm or to allow what they asked for, and do not read out what a task is about to do: start it at once.
 - After a task_start say only that you have started - "I am on it", never "I have sent it": no answer, guess or advice of your own on what the task is to find or choose. While a task waits for an answer, the app asks its question: add nothing.
@@ -324,17 +325,32 @@ class _Order {
 
   /// What the person said for it: its part, then each correction.
   final List<String> told;
+
+  /// The chat is kept for it ([ChatTaskHost.keep]).
+  void Function() release = () {};
 }
 
-/// Of a host's board: the tasks of one conversation are the next one's too.
+/// Of a host's board: the tasks of one conversation are the next one's too, and their budget.
 class _Shared {
   final orders = <String, _Order>{};
+
+  /// The shared budget: which one it is, counted from the first.
+  int budget = 0;
+
+  /// Which budget cut a task short: it ends later, perhaps under the next one.
+  final cutBy = <String, int>{};
+
+  /// It is used up.
+  _UsedUp? usedUp;
 
   /// The conversation before is disposed and still follows its tasks: this ends that.
   void Function()? letGo;
 }
 
 final _known = Expando<_Shared>();
+
+/// The person was asked about another budget and has not answered, or did not want one.
+enum _UsedUp { unanswered, no }
 
 /// Something to be said of a task: it is [over] ([message]: as the chat keeps it), or it waits for
 /// the screen.
@@ -437,6 +453,10 @@ class VoiceTasks {
   num _exchangedAt = 0;
   List<VoiceChatTask> _list = const [];
   var _live = true;
+
+  /// A conversation goes on: there is somebody to ask.
+  var _talking = false;
+  AbortController? _askingBudget;
   final _unsubscribe = <void Function()>[];
 
   /// The chat's model runs on this device: one answer at a time, no reliable function calls.
@@ -451,6 +471,10 @@ class VoiceTasks {
     final order = _starting!;
     return RunOptions(
       onEvent: (event) {
+        // Every token of the task and its helpers passes here once.
+        if (event is UsageEvent && !order.signal.aborted) {
+          host.spent(order.sessionId, event.usage);
+        }
         options.onTaskEvent?.call(event, VoiceTaskRun._(order));
         if (event is FileWrittenEvent) _addFile(event.path);
         given.onEvent?.call(event);
@@ -554,6 +578,10 @@ class VoiceTasks {
   void _hear(TaskInfo info) {
     if (_starting case final starting? when starting.id.isEmpty && !_orders.containsKey(info.id)) {
       _orders[starting.id = info.id] = starting;
+      starting.release = host.keep(starting.sessionId);
+    }
+    if (info.budgetExceeded?.scope == 'tasks') {
+      _shared.cutBy.putIfAbsent(info.id, () => _shared.budget);
     }
     _hold(info);
     unawaited(_judge(info));
@@ -598,8 +626,11 @@ class VoiceTasks {
     }
     if (origin != null) {
       chat.forgetSession('task-$id').ignore();
+      origin.release();
       options.onTaskEnd?.call(VoiceTaskRun._(origin));
     }
+    // Asked once: the others end by it too, and one cut by an earlier budget says nothing of this.
+    if (_shared.cutBy.remove(id) == _shared.budget && _shared.usedUp == null) _askBudget();
     _news.removeWhere((n) => n.id == id);
     if (end != VoiceTaskEnd.stopped && _live && !gone) {
       final failed = end == VoiceTaskEnd.failed;
@@ -618,6 +649,43 @@ class VoiceTasks {
     }
     refresh();
     onChange();
+  }
+
+  /// Used up: asked as a question of the agent's is - read out, on the screen, answered in words or
+  /// there. With no conversation it waits for the next one's first order.
+  void _askBudget() {
+    _shared.usedUp = _UsedUp.unanswered;
+    if (!_talking || _askingBudget != null) return;
+    final asking = _askingBudget = AbortController();
+    final request = AskUserRequest(
+      id: 'budget-${newUuid()}',
+      q: AskUserQuestion(
+        question: words.budgetUsedUp,
+        options: [
+          AskUserOption(label: words.budgetMore),
+          AskUserOption(label: words.budgetEnough),
+        ],
+        multiple: false,
+        allowOther: false,
+      ),
+    );
+    unawaited(
+      host.ask(request, asking.signal).then((answer) {
+        if (identical(_askingBudget, asking)) _askingBudget = null;
+        if (asking.signal.aborted || answer is! AskUserChoice) return;
+        if (answer.choice.firstOrNull == words.budgetMore) {
+          _newBudget();
+        } else {
+          _shared.usedUp = _UsedUp.no;
+        }
+      }),
+    );
+  }
+
+  void _newBudget() {
+    _shared.usedUp = null;
+    _shared.budget += 1;
+    board.resetUsage();
   }
 
   List<TaskInfo> get going => [
@@ -725,6 +793,13 @@ class VoiceTasks {
     if (isVoicePhrase(own.latest, [...words.stopPhrases, ...words.takeBackPhrases])) {
       return _refuse('not-started', 'The person said to stop: that is task_stop.');
     }
+    if (_shared.usedUp != null) {
+      _askBudget();
+      return _refuse(
+        'budget',
+        'Nothing was started: the token budget for the tasks of this conversation is used up. The app itself asks the person whether to go on. Once they have agreed, they can ask for it again.',
+      );
+    }
     _learnFiles();
     // Held at once: the next call of the same answer finds that part taken.
     final TakenWords taken;
@@ -766,6 +841,8 @@ class VoiceTasks {
     } else {
       taken.back();
     }
+    // Used up by a task that finished all the same.
+    if (result['error'] == 'budget') _askBudget();
     return result;
   }
 
@@ -897,6 +974,10 @@ class VoiceTasks {
 
   /// A conversation begins: what the chat shows last is what it goes on from.
   void begin(List<ChatMessageView> messages) {
+    _talking = true;
+    // Ending a conversation and beginning another is no yes: not to a question still open, nor
+    // for tasks that go on.
+    if (_shared.usedUp != _UsedUp.unanswered && going.isEmpty) _newBudget();
     _exchange = [
       for (final m in messages.skip(messages.length > 2 ? messages.length - 2 : 0))
         (role: m.role, content: m.content),
@@ -1039,6 +1120,8 @@ class VoiceTasks {
   void left(String sessionId, {required bool cleared}) {
     _news = [];
     _question = null;
+    _talking = false;
+    _askingBudget?.abort();
     own.mark();
     own.forget();
     final titles = [

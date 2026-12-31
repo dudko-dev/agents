@@ -6,7 +6,8 @@ import 'dart:convert';
 
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent/dudko_agent.dart';
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show QuestionChoice;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show AgentSnapshot, HiddenChatFollower, PendingQuestion, QuestionChoice;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -2142,4 +2143,315 @@ void main() {
       end(c, h);
     }
   });
+
+  // ── the chat of a task, and the budget ──
+
+  test('what the tasks spend is in the total of the chat they are from', () async {
+    final c = await taskChat();
+    final h = await liveTasks(c);
+    await h.says('write notes');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
+    await h.until(() => h.task('Notes')!.state.wire == 'done', 'the end');
+    // Every call of the task's: planner, executor twice, replanner or synthesizer.
+    expect(c.chat.value.totalUsage.totalTokens, greaterThanOrEqualTo(4 * 15));
+    expect(c.chat.value.usage.totalTokens, 0, reason: 'no run of the chat');
+    end(c, h);
+  });
+
+  test('a chat left while its task goes keeps what becomes of the task', () async {
+    final c = await taskChat();
+    final saved = Saved();
+    addTearDown(c.chat.followHiddenChats(saved));
+    c.hold('notes');
+    final h = await liveTasks(c);
+    await h.says('write notes');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
+    await h.until(() => c.ran.isNotEmpty, 'at work');
+    c.chat.loadChat('another');
+    await turn();
+    c.release('notes');
+    await h.until(() => h.task('Notes')!.isOver, 'the end');
+    await h.until(
+      () => (saved.of[c.sessionId] ?? const []).any((m) => m.contains('"Notes": finished')),
+      'the record, for the chat it is from',
+    );
+    expect(c.chat.value.messages, isEmpty, reason: 'the chat shown is told nothing of it');
+    // Its task over, the chat is let go of: what is saved of it is what is left.
+    await h.until(() => saved.released.contains(c.sessionId), 'the chat let go');
+    end(c, h);
+  });
+
+  /// One budget that the first task uses up.
+  Future<({TaskChat c, LiveTasks h, PendingQuestion question})> spent() async {
+    final c = await taskChat();
+    final h = await liveTasks(
+      c,
+      tasks: const VoiceTasksOptions(limits: TaskBoardLimits(maxTotalTokens: 5)),
+    );
+    await h.says('write notes');
+    await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
+    await h.answers('On it.');
+    await h.until(() => h.synthesized.any((s) => s.contains('budget')), 'the question');
+    final [question] = c.chat.value.pendingQuestions;
+    expect(question.question, matches(RegExp('token budget .* is used up')));
+    return (c: c, h: h, question: question);
+  }
+
+  test('guard: the shared budget used up: asked, and nothing starts until a yes', () async {
+    final (:c, :h, :question) = await spent();
+    await h.quiet(3000);
+    await h.says('mail Bob');
+    final refused = await h.call('c2', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    expect([refused['ok'], refused['error']], [false, 'budget']);
+    expect(h.task('Mail'), isNull);
+    expect(c.chat.value.pendingQuestions, hasLength(1), reason: 'asked once');
+    expect(c.chat.answerQuestion(question.id, const QuestionChoice(['Yes'])), isTrue);
+    await h.flush();
+    await h.says('mail Bob now');
+    final started = await h.call('c3', 'task_start', {
+      'title': 'Mail',
+      'instructions': 'mail Bob now',
+    });
+    expect(started['ok'], isTrue);
+    end(c, h);
+  });
+
+  test('guard: a spoken yes to the budget is the person’s, said after the question', () async {
+    final (:c, :h, question: _) = await spent();
+    await h.quiet(4000);
+    // The model alone agrees to nothing.
+    expect((await h.call('c2', 'answer_question'))['ok'], isFalse);
+    expect(c.chat.value.pendingQuestions, hasLength(1));
+    await h.says('Yes');
+    expect((await h.call('c3', 'answer_question'))['ok'], isTrue);
+    expect(c.chat.value.pendingQuestions, isEmpty);
+    await h.says('look prices up');
+    final started = await h.call('c4', 'task_start', {
+      'title': 'P',
+      'instructions': 'look prices up',
+    });
+    expect(started['ok'], isTrue);
+    end(c, h);
+  });
+
+  test('guard: a no to the budget holds, and it is asked again only for the next thing', () async {
+    final (:c, :h, :question) = await spent();
+    c.chat.answerQuestion(question.id, const QuestionChoice(['No']));
+    await h.flush();
+    expect(c.chat.value.pendingQuestions, isEmpty);
+    await h.says('mail Bob');
+    final refused = await h.call('c2', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    expect(refused['error'], 'budget');
+    expect(c.chat.value.pendingQuestions, hasLength(1));
+    end(c, h);
+  });
+
+  test('guard: a question about the budget left open is not answered by End and Start', () async {
+    final (:c, :h, :question) = await spent();
+    var calls = 1;
+    Future<Json> again() async {
+      h.voice.stop();
+      await turn();
+      expect(c.chat.value.pendingQuestions, isEmpty, reason: 'taken away');
+      await h.start();
+      await h.says('mail Bob');
+      return h.call('c${++calls}', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    }
+
+    expect(question.id, c.chat.value.pendingQuestions.first.id);
+    expect((await again())['error'], 'budget');
+    // The new conversation asks again, for the order it could not take.
+    final [asked] = c.chat.value.pendingQuestions;
+    expect(asked.question, question.question);
+    // Answered, and nothing goes: the next conversation has a budget of its own.
+    c.chat.answerQuestion(asked.id, const QuestionChoice(['No']));
+    await h.flush();
+    expect((await again())['ok'], isTrue);
+    end(c, h);
+  });
+
+  /// Two tasks that one budget cut short: "Prices" is over, "Trains" still writes its answer.
+  Future<BothCut> bothCut() async {
+    final c = await taskChat();
+    final plans = Completer<void>(), answer = Completer<void>();
+    var planning = 0, closing = 0;
+    c.model.gate = (info) {
+      if (isJudge(info) || isTalk(info)) return null;
+      if (stageOf(info) == 'planner') {
+        planning++;
+        return plans.future;
+      }
+      if (stageOf(info) == 'synthesizer' && ++closing == 2) return answer.future;
+      return null;
+    };
+    final h = await liveTasks(
+      c,
+      tasks: const VoiceTasksOptions(limits: TaskBoardLimits(maxTotalTokens: 30)),
+    );
+    await h.says('look trains up and look prices up');
+    await h.call('c1', 'task_start', {'title': 'Prices', 'instructions': 'look prices up'});
+    await h.call('c2', 'task_start', {'title': 'Trains', 'instructions': 'look trains up'});
+    await h.answers('On it.');
+    await until(() => planning == 2, 'both under way');
+    plans.complete();
+    await until(() => closing == 2, 'both cut');
+    await h.until(() => c.chat.value.pendingQuestions.isNotEmpty, 'the question');
+    return BothCut(c, h, answer);
+  }
+
+  test('guard: a yes to another budget holds when a task cut before ends after it', () async {
+    final of = await bothCut();
+    expect(of.goes, 1);
+    of.c.chat.answerQuestion(of.questions.first.id, const QuestionChoice(['Yes']));
+    await of.h.flush();
+    await of.last();
+    expect(of.questions, isEmpty, reason: 'asked once');
+    expect((await of.order('c3'))['ok'], isTrue);
+    end(of.c, of.h);
+  });
+
+  test('guard: nor across End and Start: the question left open is asked once more', () async {
+    final of = await bothCut();
+    of.h.voice.stop();
+    await turn();
+    await of.h.start();
+    expect((await of.order('c3'))['error'], 'budget', reason: 'no yes was given');
+    expect(of.questions, hasLength(1));
+    of.c.chat.answerQuestion(of.questions.first.id, const QuestionChoice(['Yes']));
+    await of.h.flush();
+    await of.last();
+    expect(of.questions, isEmpty);
+    expect((await of.order('c4'))['ok'], isTrue);
+    end(of.c, of.h);
+  });
+
+  test(
+    'guard: no new budget by End and Start while a task of before goes, also after no',
+    () async {
+      final of = await bothCut();
+      of.c.chat.answerQuestion(of.questions.first.id, const QuestionChoice(['No']));
+      await of.h.flush();
+      of.h.voice.stop();
+      await turn();
+      await of.h.start();
+      expect((await of.order('c3'))['error'], 'budget');
+      of.c.chat.answerQuestion(of.questions.first.id, const QuestionChoice(['No']));
+      await of.last();
+      expect(of.questions, isEmpty);
+      // Nothing goes any more, and it was answered.
+      of.h.voice.stop();
+      await turn();
+      await of.h.start();
+      expect((await of.order('c4'))['ok'], isTrue);
+      end(of.c, of.h);
+    },
+  );
+
+  test('guard: tasks that go on count in the budget of the next conversation', () async {
+    final c = await taskChat();
+    final board = createTaskBoard(
+      agent: () => c.chat.agent!,
+      limits: const TaskBoardLimits(maxTotalTokens: 1000),
+    );
+    c.hold('prices');
+    final h = await liveTasks(c, tasks: VoiceTasksOptions(board: board));
+    await h.says('look prices up');
+    await h.call('c1', 'task_start', {'title': 'Prices', 'instructions': 'look prices up'});
+    await h.until(() => board.usage.totalTokens > 0, 'the plan');
+    final used = board.usage.totalTokens;
+    // The app's retry after an error: another conversation on the same board.
+    h.voice.dispose();
+    final next = await liveTasks(c, tasks: VoiceTasksOptions(board: board));
+    expect(board.usage.totalTokens, used);
+    c.release('prices');
+    await next.until(() => board.list().every((t) => t.state.wire == 'done'), 'the end');
+    next.voice.stop();
+    await turn();
+    expect(board.usage.totalTokens, greaterThan(used));
+    await next.start();
+    expect(board.usage.totalTokens, 0, reason: 'nothing goes: a budget of its own');
+    board.stopAll();
+    end(c, next);
+  });
+
+  test('the budget used up with no conversation: nobody is asked', () async {
+    final c = await taskChat();
+    late final LiveTasks h;
+    h = await liveTasks(
+      c,
+      tasks: VoiceTasksOptions(
+        limits: const TaskBoardLimits(maxTotalTokens: 5),
+        onTaskEvent: (event, _) {
+          if (event.type == 'run.start') h.voice.stop();
+        },
+      ),
+    );
+    await h.says('look prices up');
+    unawaited(
+      h
+          .call('c1', 'task_start', {'title': 'Prices', 'instructions': 'look prices up'})
+          .then((_) {}, onError: (Object _) {}),
+    );
+    await until(() => h.task('Prices')?.trouble ?? false, 'the early end');
+    for (var i = 0; i < 20; i++) {
+      await turn();
+    }
+    expect(c.chat.value.pendingQuestions, isEmpty);
+    end(c, h);
+  });
+
+  test('guard: used up by a task that finished: asked at the next order, which waits', () async {
+    final c = await taskChat();
+    final h = await liveTasks(
+      c,
+      tasks: const VoiceTasksOptions(limits: TaskBoardLimits(maxTotalTokens: 20)),
+    );
+    await h.says('look prices up');
+    await h.call('c1', 'task_start', {'title': 'Prices', 'instructions': 'look prices up'});
+    await h.until(() => h.task('Prices')!.state.wire == 'done', 'the end');
+    expect(c.chat.value.pendingQuestions, isEmpty);
+    await h.says('look trains up');
+    const order = {'title': 'Trains', 'instructions': 'look trains up'};
+    expect((await h.call('c2', 'task_start', order))['error'], 'budget');
+    final [question] = c.chat.value.pendingQuestions;
+    expect(question.question, contains('used up'));
+    c.chat.answerQuestion(question.id, const QuestionChoice(['Yes']));
+    await h.flush();
+    await h.says('look trains up');
+    expect((await h.call('c3', 'task_start', order))['ok'], isTrue);
+    end(c, h);
+  });
+}
+
+/// The two tasks of one budget: one is over, the other is let go by [last].
+class BothCut {
+  BothCut(this.c, this.h, this._answer);
+  final TaskChat c;
+  final LiveTasks h;
+  final Completer<void> _answer;
+  List<PendingQuestion> get questions => c.chat.value.pendingQuestions;
+  int get goes => h.voice.value.tasks.where((t) => !t.isOver).length;
+
+  Future<Json> order(String id) async {
+    await h.says('look flights up');
+    return h.call(id, 'task_start', {'title': 'Flights', 'instructions': 'look flights up'});
+  }
+
+  Future<void> last() async {
+    final before = goes;
+    _answer.complete();
+    await h.until(() => goes == before - 1, 'the end of the other');
+    await h.quiet(4000);
+  }
+}
+
+/// What a saver is told of the chats not shown.
+class Saved implements HiddenChatFollower {
+  final of = <String, List<String>>{};
+  final released = <String>[];
+  @override
+  void update(AgentSnapshot view) =>
+      of[view.sessionId] = [for (final m in view.messages) m.content];
+  @override
+  void release(String id) => released.add(id);
 }
