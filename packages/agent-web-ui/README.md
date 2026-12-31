@@ -1127,7 +1127,8 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
 | `autopilot` | `true` | see below |
 | `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
 | `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`). Show it: people have to know it. A rare, clear one is recognized best |
-| `announceMs` | 4000 | the wait after an announcement |
+| `announce` | `false` | on autopilot, say what cannot be undone before it runs |
+| `announceMs` | 4000 | with `announce`: the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
 | `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
@@ -1139,8 +1140,8 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
   alone at the app needs no name. People talking to each other, a TV, a recording or text read
   aloud start nothing, and when it is unclear, nothing starts. Such words are not added to the chat
   or to memory: `overheard` shows the last one until the next words or the end, and
-  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
-  speech still pauses an announced action, and being spoken to approves nothing.
+  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, and
+  being spoken to approves nothing.
   - Chain: before each utterance one short question goes to a small model (`controller.decide`,
     counted in the chat's usage), with the last lines not said to the assistant beside it. When it
     says neither yes nor no in 5 s (`VOICE_ADDRESSED_MS`), or fails, the words count as said to the
@@ -1176,11 +1177,15 @@ With them and without:
 - **A stop wins at the latest the second time.** A stop phrase answers a question it is an option
   of once. Said again as the next words, any stop phrase is an option of no question: it stops
   everything, whatever is asked by then. Other words in between, and it can be an answer again.
-- **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
-  `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
-  workspace keeps no previous version of a file, so a host that wants writes announced gives its
-  own `undoable`. A change of the app's settings, an app's own call, a server's skill, an explicit
-  rule and a read asked about are always a question.
+- **Autopilot on:** actions run without questions, also ones that cannot be undone, and the model
+  is told not to ask for a confirmation of its own and to say afterwards, in a sentence, what was
+  done. A change of the app's settings, an app's own call, a server's skill, an explicit rule and a
+  read asked about are always a question; so is a write of a background task that uses an address,
+  a link or a long number from the talk around the order that the person did not say.
+  - With `announce: true`, a write that cannot be undone is said aloud first and runs after
+    `announceMs`, unless somebody speaks or the connection is made again: then it is a question.
+    The workspace keeps no previous version of a file, so a host that wants its writes announced
+    gives its own `undoable`.
 - **Autopilot off:** every request is a question: the card, and a spoken yes, whichever answers
   first. "Ask me first" or "turn off autopilot" switches it off; only `setAutopilot(true)` switches
   it on.
@@ -1249,7 +1254,7 @@ voice.getSnapshot().tasks
   the order begins at the utterance the model quotes, or the one with the assistant's name, else
   the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
   silence), which may quote a page: a change that uses an address, a link or a long number from
-  there that the person did not say is asked about, never only announced. They are compared however
+  there that the person did not say is asked about, also on autopilot. They are compared however
   they are written (`mailto:`, percent-encoded, a link's path, the spaces of a number), but not in
   base64 and not spelled out ("user (at) host"): a guard for what a model copies, not a proof.
   Dates, times, the workspace's file names and what can be undone are not asked for that. The
@@ -1267,11 +1272,11 @@ voice.getSnapshot().tasks
   done of is kept for a minute, and tried again when the person next speaks to the assistant.
 - **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
   the autopilot above decide. Requests of several tasks are read out one at a time, each with its
-  task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes
-  that cannot be undone are announced one after another, each with a wait of its own; when somebody
-  speaks in one, what the other tasks already wanted to do is asked too. While words of the person
-  are still with a model, a change is asked about and not announced: they may forbid it. A looser `approvalMode`
-  chosen for the chat does not loosen a task.
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. With
+  `announce`, changes that cannot be undone are announced one after another, each with a wait of
+  its own; when somebody speaks in one, what the other tasks already wanted to do is asked too,
+  and while words of the person are still with a model, a change is asked about and not announced:
+  they may forbid it. A looser `approvalMode` chosen for the chat does not loosen a task.
 - **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
   screen. A question of an MCP server is answered on the screen only.
 - **Stopping** needs words of the person that no task has and no answer has used up, in any

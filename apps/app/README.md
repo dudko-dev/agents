@@ -1151,10 +1151,10 @@ no sound.
 - **It ends** by the End button, a chat change, opening another screen, or after the silence limit
   (3 minutes by default) and the length limit (30 minutes). Closing the page asks first while the
   microphone is on, and an update of the app waits for the conversation to end.
-- **Autopilot in conversations** (on by default): actions run without questions, and the ones that
-  cannot be undone are announced first - "stop" holds one, and any speech pauses it. A chat that
-  asks about changes gets a warning before the first such conversation; a chat stricter than that
-  keeps its strictness. **Strict spoken approval** (off by default) asks you to say a code.
+- **Autopilot in conversations** (on by default): actions run without questions, also ones that
+  cannot be undone, such as sending a message or deleting something on a server. "Stop" stops what
+  has not run yet. A chat that asks about changes gets a warning before the first such
+  conversation; a chat stricter than that keeps its strictness. **Strict spoken approval** (off by default) asks you to say a code.
   Approvals the assistant reads aloud are answered by your voice or a tap, never by the model; the
   model that reads your answer gets your answer alone.
 - The assistant cannot change these settings (`app_settings` does not declare them).

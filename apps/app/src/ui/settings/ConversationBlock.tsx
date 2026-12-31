@@ -26,7 +26,8 @@ export interface TalkSettings {
   strict: boolean
   autopilot: boolean
   /** The warning about autopilot was accepted once. */
-  autopilotSeen: boolean
+  /** The autopilot warning that was accepted (`AUTOPILOT_WARNING`), 0 none. */
+  autopilotSeen: number
   /** The providers the person agreed to send the sound to. */
   consent: readonly ProviderId[]
   /** Several things at once, and the tokens they may spend together (0: no limit). */

@@ -705,7 +705,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Med hodetelefoner virker det sikrere å avbryte.',
   'voice.autopilotWarning': 'Autopiloten er på under samtalen',
   'voice.autopilotWarningNote':
-    'Chatten står nå på «{mode}». I en samtale utføres handlinger uten spørsmål; de som ikke kan angres, sies fra om på forhånd. Slå av med knappen eller ved å si «spør meg».',
+    'Chatten står nå på «{mode}». I en samtale utføres handlinger uten spørsmål, også de som ikke kan angres. Slå av med knappen eller ved å si «spør meg».',
   'voice.begin': 'Start',
   'voice.beginAsking': 'Start uten autopilot',
   'voice.conversation': 'Samtale',

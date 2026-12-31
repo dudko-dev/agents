@@ -555,7 +555,7 @@ const nb: Catalog = {
   'talk.tokensNone': 'Ingen grense',
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
-    'Handlinger kjøres uten spørsmål; de som ikke kan angres, varsles først. En advarsel vises én gang.',
+    'Handlinger kjøres uten spørsmål, også de som ikke kan angres. En advarsel vises én gang.',
   'talk.consentTitle': 'Sende lyden til {provider}?',
   'talk.consentKept': 'Lyden lagres ikke. Det som ble sagt, blir vanlige meldinger i chatten.',
   'talk.consentAllow': 'Tillat og start',

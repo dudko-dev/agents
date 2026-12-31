@@ -715,7 +715,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Kuulokkeilla keskeyttäminen toimii luotettavammin.',
   'voice.autopilotWarning': 'Autopilotti on päällä keskustelun ajan',
   'voice.autopilotWarningNote':
-    'Keskustelu on nyt tilassa ”{mode}”. Puhekeskustelussa toiminnot suoritetaan kysymättä; peruuttamattomista kerrotaan etukäteen. Pois päältä: painikkeella tai sanomalla ”kysy minulta”.',
+    'Keskustelu on nyt tilassa ”{mode}”. Puhekeskustelussa toiminnot suoritetaan kysymättä, myös peruuttamattomat. Pois päältä: painikkeella tai sanomalla ”kysy minulta”.',
   'voice.begin': 'Aloita',
   'voice.beginAsking': 'Aloita ilman autopilottia',
   'voice.conversation': 'Keskustelu',

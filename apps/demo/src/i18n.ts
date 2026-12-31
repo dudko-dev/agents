@@ -182,7 +182,7 @@ export const ES_LABELS: AgentLabels = {
     headphones: 'Con auriculares es más fácil interrumpir.',
     autopilotWarning: 'El piloto automático estará activado durante la conversación',
     autopilotWarningNote: (mode) =>
-      `El chat está ahora en «${mode}». En una conversación las acciones se ejecutan sin preguntar; las irreversibles se anuncian antes. Para desactivarlo: el botón o la frase «pregúnteme».`,
+      `El chat está ahora en «${mode}». En una conversación las acciones se ejecutan sin preguntar, también las irreversibles. Para desactivarlo: el botón o la frase «pregúnteme».`,
     begin: 'Empezar',
     beginAsking: 'Empezar sin piloto automático',
     cancel: 'Cancelar',
@@ -1021,7 +1021,7 @@ export const DE_LABELS: AgentLabels = {
     headphones: 'Mit Kopfhörern klappt das Unterbrechen zuverlässiger.',
     autopilotWarning: 'Der Autopilot ist während des Gesprächs eingeschaltet',
     autopilotWarningNote: (mode) =>
-      `Der Chat steht gerade auf „${mode}“. Im Gespräch laufen Aktionen ohne Rückfragen; unumkehrbare werden vorher angekündigt. Ausschalten: mit der Taste oder dem Satz „Frag mich“.`,
+      `Der Chat steht gerade auf „${mode}“. Im Gespräch laufen Aktionen ohne Rückfragen, auch solche, die sich nicht rückgängig machen lassen. Ausschalten: mit der Taste oder dem Satz „Frag mich“.`,
     begin: 'Starten',
     beginAsking: 'Ohne Autopilot starten',
     cancel: 'Abbrechen',

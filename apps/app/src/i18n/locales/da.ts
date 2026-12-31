@@ -552,7 +552,7 @@ const da: Catalog = {
   'talk.tokensNone': 'Ingen grænse',
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
-    'Handlinger kører uden spørgsmål; uigenkaldelige annonceres først. En advarsel vises én gang.',
+    'Handlinger kører uden spørgsmål, også dem, der ikke kan fortrydes. En advarsel vises én gang.',
   'talk.consentTitle': 'Send lyden til {provider}?',
   'talk.consentKept': 'Lyden gemmes ikke. Det sagte bliver til almindelige beskeder i chatten.',
   'talk.consentAllow': 'Tillad og start',

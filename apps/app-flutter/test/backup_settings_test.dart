@@ -200,7 +200,7 @@ const Map<String, String> _notCarried = {
   'voiceChatMaxMinutes': 'how long one may be',
   'voiceChatStrict': 'how a spoken yes is taken',
   'voiceChatAutopilot': 'what runs without questions in one',
-  'voiceChatAutopilotSeen': 'its warning was seen there',
+  'voiceChatAutopilotSeenVersion': 'which warning was seen there',
   'voiceChatConsent': 'who was agreed to get its sound',
   'voiceChatTasks': 'whether one does several things at once',
   'voiceChatTaskTokens': 'what those may spend',

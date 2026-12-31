@@ -709,7 +709,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Kulaklıkla söz kesmek daha güvenilir çalışır.',
   'voice.autopilotWarning': 'Görüşme boyunca otomatik pilot açık olacak',
   'voice.autopilotWarningNote':
-    'Sohbet şu anda “{mode}” modunda. Görüşmede işlemler sorulmadan yapılır; geri alınamayanlar önceden bildirilir. Kapatmak için düğmeyi kullanın veya “bana sor” deyin.',
+    'Sohbet şu anda “{mode}” modunda. Görüşmede işlemler, geri alınamayanlar da, sorulmadan yapılır. Kapatmak için düğmeyi kullanın veya “bana sor” deyin.',
   'voice.begin': 'Başlat',
   'voice.beginAsking': 'Otomatik pilot olmadan başlat',
   'voice.conversation': 'Görüşme',

@@ -411,10 +411,10 @@ export interface AppSettings {
   voiceChatMaxMinutes: number
   /** A spoken "yes" also has to say a number heard in the question. */
   voiceChatStrict: boolean
-  /** Actions run without questions in a conversation (one that cannot be undone is announced). */
+  /** Actions run without questions in a conversation, also ones that cannot be undone. */
   voiceChatAutopilot: boolean
-  /** The warning about that was accepted once: it is not shown again. */
-  voiceChatAutopilotSeen: boolean
+  /** Which warning about that was accepted (`AUTOPILOT_WARNING`), 0 none. */
+  voiceChatAutopilotSeenVersion: number
   /** The providers the person agreed to send the sound of a conversation to. */
   voiceChatConsent: ProviderId[]
   /** Several things at once, each a background task; off: the chat's one run at a time. */
@@ -511,7 +511,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceChatMaxMinutes: 30,
   voiceChatStrict: false,
   voiceChatAutopilot: true,
-  voiceChatAutopilotSeen: false,
+  voiceChatAutopilotSeenVersion: 0,
   voiceChatConsent: [],
   voiceChatTasks: true,
   voiceChatTaskTokens: VOICE_CHAT_TASK_TOKENS_STANDARD,
@@ -831,7 +831,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     voiceChatMaxMinutes: minutesOf(value.voiceChatMaxMinutes, 120, 30),
     voiceChatStrict: value.voiceChatStrict === true,
     voiceChatAutopilot: value.voiceChatAutopilot !== false,
-    voiceChatAutopilotSeen: value.voiceChatAutopilotSeen === true,
+    voiceChatAutopilotSeenVersion: Number.isSafeInteger(value.voiceChatAutopilotSeenVersion)
+      ? Math.max(0, value.voiceChatAutopilotSeenVersion as number)
+      : 0,
     voiceChatConsent: Array.isArray(value.voiceChatConsent)
       ? [...new Set(value.voiceChatConsent.filter(isProviderId))].slice(0, 40)
       : [],

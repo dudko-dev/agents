@@ -398,7 +398,7 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'voiceChatMaxMinutes',
   'voiceChatStrict',
   'voiceChatAutopilot',
-  'voiceChatAutopilotSeen',
+  'voiceChatAutopilotSeenVersion',
   'voiceChatConsent',
   'voiceChatTasks',
   'voiceChatTaskTokens',

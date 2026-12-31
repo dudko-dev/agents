@@ -757,7 +757,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Com fones de ouvido é mais fácil interromper.',
   'voice.autopilotWarning': 'O piloto automático fica ligado durante a conversa',
   'voice.autopilotWarningNote':
-    'O chat está agora em “{mode}”. Em uma conversa as ações são executadas sem perguntas; as irreversíveis são anunciadas antes. Para desligar: o botão ou a frase “me pergunte”.',
+    'O chat está agora em “{mode}”. Em uma conversa as ações são executadas sem perguntas, inclusive as irreversíveis. Para desligar: o botão ou a frase “me pergunte”.',
   'voice.begin': 'Começar',
   'voice.beginAsking': 'Começar sem piloto automático',
   'voice.conversation': 'Conversa',

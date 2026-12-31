@@ -556,7 +556,7 @@ const sq: Catalog = {
   'talk.tokensNone': 'Pa kufi',
   'talk.autopilot': 'Autopiloti në biseda',
   'talk.autopilotHint':
-    'Veprimet kryhen pa pyetje; ato të pakthyeshme njoftohen më parë. Një paralajmërim shfaqet një herë.',
+    'Veprimet kryhen pa pyetje, edhe ato të pakthyeshme. Një paralajmërim shfaqet një herë.',
   'talk.consentTitle': 'Të dërgohet zëri te {provider}?',
   'talk.consentKept': 'Zëri nuk ruhet. Ajo që u tha bëhet mesazhe të zakonshme të bisedës.',
   'talk.consentAllow': 'Lejo dhe fillo',

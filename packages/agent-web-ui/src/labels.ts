@@ -1819,7 +1819,7 @@ export const defaultLabels: AgentLabels = {
     headphones: 'Interrupting works more reliably with headphones.',
     autopilotWarning: 'Autopilot will be on for this conversation',
     autopilotWarningNote: (mode) =>
-      `The chat is set to “${mode}” now. In a conversation actions run without questions; ones that cannot be undone are announced first. To switch it off, use the button or say “ask me”.`,
+      `The chat is set to “${mode}” now. In a conversation actions run without questions, also ones that cannot be undone. To switch it off, use the button or say “ask me”.`,
     begin: 'Start',
     beginAsking: 'Start without autopilot',
     cancel: 'Cancel',

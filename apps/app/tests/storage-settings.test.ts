@@ -132,7 +132,7 @@ describe('which permission is the stricter', () => {
       voiceChatMaxMinutes: [60, 30, 5],
       voiceChatStrict: [false, true],
       voiceChatAutopilot: [true, false],
-      voiceChatAutopilotSeen: [true, false],
+      voiceChatAutopilotSeenVersion: [2, 0],
       voiceChatConsent: [['google', 'openai'], ['google'], []],
       voiceChatTasks: [true, false],
       // 0 is no budget at all.

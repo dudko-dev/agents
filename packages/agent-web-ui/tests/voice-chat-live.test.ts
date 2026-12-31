@@ -39,6 +39,7 @@ const liveChat = async (
     now: clock.now,
     setTimer: clock.setTimer,
     tasks: false,
+    announce: true,
     ...over,
   })
   await voice.start()
@@ -96,6 +97,8 @@ test('the model is told to report only what happened, and what it may call', asy
   const { setup } = h.socket()
   const text = setup.systemInstruction.parts[0].text as string
   assert.match(text, /Report only what a function's result says/)
+  assert.match(text, /Do not ask the person to confirm/)
+  assert.match(text, /say in one short sentence what was done/)
   assert.ok(text.endsWith('Call me Sam.'))
   assert.deepEqual(
     setup.tools[0].functionDeclarations.map((f: any) => [f.name, f.behavior, !!f.parameters]),

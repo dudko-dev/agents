@@ -575,7 +575,7 @@ export const en = {
   'talk.tokensNone': 'No limit',
   'talk.autopilot': 'Autopilot in conversations',
   'talk.autopilotHint':
-    'Actions run without questions; ones that cannot be undone are announced first. A warning is shown once.',
+    'Actions run without questions, also ones that cannot be undone. A warning is shown once.',
   'talk.consentTitle': 'Send the sound to {provider}?',
   'talk.consentKept':
     'The sound is not stored. What was said becomes ordinary messages of the chat.',

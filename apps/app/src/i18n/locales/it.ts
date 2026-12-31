@@ -569,7 +569,7 @@ const it: Catalog = {
   'talk.tokensNone': 'Nessun limite',
   'talk.autopilot': 'Pilota automatico nelle conversazioni',
   'talk.autopilotHint':
-    'Le azioni vengono eseguite senza domande; quelle irreversibili sono annunciate prima. Un avviso compare una volta.',
+    'Le azioni vengono eseguite senza domande, anche quelle irreversibili. Un avviso compare una volta.',
   'talk.consentTitle': 'Inviare l’audio a {provider}?',
   'talk.consentKept':
     'L’audio non viene conservato. Ciò che è stato detto diventa normali messaggi della chat.',

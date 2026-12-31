@@ -564,7 +564,7 @@ const hr: Catalog = {
   'talk.tokensNone': 'Bez ograničenja',
   'talk.autopilot': 'Autopilot u razgovorima',
   'talk.autopilotHint':
-    'Radnje se izvršavaju bez pitanja, a nepovratne se najavljuju unaprijed. Upozorenje se prikazuje jednom.',
+    'Radnje se izvršavaju bez pitanja, i one nepovratne. Upozorenje se prikazuje jednom.',
   'talk.consentTitle': 'Slati zvuk u {provider}?',
   'talk.consentKept': 'Zvuk se ne pohranjuje. Izgovoreno postaje obične poruke razgovora.',
   'talk.consentAllow': 'Dopusti i pokreni',

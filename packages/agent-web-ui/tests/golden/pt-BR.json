@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "O limite pode ser alterado nas configurações.",
  "voice.headphones": "Com fones de ouvido é mais fácil interromper.",
  "voice.autopilotWarning": "O piloto automático fica ligado durante a conversa",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "O chat está agora em “Ab «1» x”. Em uma conversa as ações são executadas sem perguntas; as irreversíveis são anunciadas antes. Para desligar: o botão ou a frase “me pergunte”.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "O chat está agora em “Ab «1» x”. Em uma conversa as ações são executadas sem perguntas, inclusive as irreversíveis. Para desligar: o botão ou a frase “me pergunte”.",
  "voice.begin": "Começar",
  "voice.beginAsking": "Começar sem piloto automático",
  "voice.cancel": "Cancelar",

@@ -564,8 +564,7 @@ const sk: Catalog = {
   'talk.tokens': '{tokens} tokenov',
   'talk.tokensNone': 'Bez obmedzenia',
   'talk.autopilot': 'Autopilot v rozhovoroch',
-  'talk.autopilotHint':
-    'Akcie bežia bez otázok, nezvratné sa vopred ohlásia. Upozornenie sa zobrazí raz.',
+  'talk.autopilotHint': 'Akcie bežia bez otázok, aj tie nezvratné. Upozornenie sa zobrazí raz.',
   'talk.consentTitle': 'Posielať zvuk do {provider}?',
   'talk.consentKept': 'Zvuk sa neukladá. Čo zaznelo, sa stane bežnými správami čatu.',
   'talk.consentAllow': 'Povoliť a začať',

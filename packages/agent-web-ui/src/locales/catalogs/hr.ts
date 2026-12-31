@@ -737,7 +737,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Sa slušalicama je prekidanje pouzdanije.',
   'voice.autopilotWarning': 'Autopilot će biti uključen tijekom razgovora',
   'voice.autopilotWarningNote':
-    'Razgovor je sada u načinu „{mode}“. U glasovnom razgovoru radnje se izvršavaju bez pitanja, a nepovratne se najavljuju unaprijed. Isključivanje: gumbom ili riječima „pitaj me“.',
+    'Razgovor je sada u načinu „{mode}“. U glasovnom razgovoru radnje se izvršavaju bez pitanja, i one nepovratne. Isključivanje: gumbom ili riječima „pitaj me“.',
   'voice.begin': 'Pokreni',
   'voice.beginAsking': 'Pokreni bez autopilota',
   'voice.conversation': 'Glasovni razgovor',

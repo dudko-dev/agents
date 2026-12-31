@@ -553,7 +553,7 @@ const gn: Catalog = {
   'talk.tokensNone': 'Límite ỹre',
   'talk.autopilot': 'Piloto automático ñemongetápe',
   'talk.autopilotHint':
-    'Tembiapo ojapo porandu’ỹre; ndaikatúiva ojevy oñemombe’u raẽ. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
+    'Tembiapo ojapo porandu’ỹre, avei ndaikatúiva ojevy. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
   'talk.consentTitle': 'Oñemondóta ñe’ẽpu {provider}-pe?',
   'talk.consentKept': 'Ñe’ẽpu noñeñongatúi. Ojejéva oiko chat marandu katuíramo.',
   'talk.consentAllow': 'Emoneĩ ha eñepyrũ',

@@ -26,6 +26,7 @@ const on: VoiceAutopilotContext = {
   mode: 'autopilot',
   undoable: true,
   earlier: false,
+  announce: true,
 }
 const step = (context: Partial<VoiceAutopilotContext> = {}, over: Partial<ApprovalView> = {}) =>
   voiceAutopilotStep(call(over), { ...on, ...context })
@@ -35,6 +36,24 @@ test('on autopilot what can be undone runs, what cannot is announced', () => {
   assert.equal(step({ undoable: false }), 'announce')
   assert.equal(step({ mode: 'ask-writes' }), 'run')
   assert.equal(step({ mode: 'ask-writes', undoable: false }), 'announce')
+})
+
+test('by default nothing is announced: on autopilot a call runs, undoable or not', () => {
+  for (const announce of [undefined, false]) {
+    assert.equal(step({ announce }), 'run')
+    assert.equal(step({ announce, undoable: false }), 'run')
+    assert.equal(step({ announce, undoable: false, mode: 'ask-writes' }), 'run')
+    // What a person decides is asked all the same.
+    for (const context of [
+      { autopilot: false },
+      { earlier: true },
+      { mode: 'ask-all' as const },
+      { mode: 'read-only' as const },
+    ])
+      assert.equal(step({ announce, undoable: false, ...context }), 'ask')
+    for (const over of [{ rule: 'mail__*' }, { readOnly: true }, { mcpSkills: ['s/n'] }])
+      assert.equal(step({ announce, undoable: false }, over), 'ask', JSON.stringify(over))
+  }
 })
 
 test('off, from before the conversation, or a stricter chat: asked', () => {

@@ -753,7 +753,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Cu căști, întreruperea funcționează mai sigur.',
   'voice.autopilotWarning': 'Pilotul automat va fi activ în timpul conversației',
   'voice.autopilotWarningNote':
-    'Chatul este acum în modul „{mode}”. Într-o conversație acțiunile se execută fără întrebări; cele ireversibile sunt anunțate înainte. Dezactivare: cu butonul sau spunând „întreabă-mă”.',
+    'Chatul este acum în modul „{mode}”. Într-o conversație acțiunile se execută fără întrebări, inclusiv cele ireversibile. Dezactivare: cu butonul sau spunând „întreabă-mă”.',
   'voice.begin': 'Începeți',
   'voice.beginAsking': 'Începeți fără pilot automat',
   'voice.conversation': 'Conversație',

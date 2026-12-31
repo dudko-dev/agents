@@ -793,7 +793,7 @@ const Map<String, Object> catalogSk = {
   'voice.headphones': 'So slúchadlami sa dá spoľahlivejšie skočiť do reči.',
   'voice.autopilotWarning': 'Počas rozhovoru bude zapnutý autopilot',
   'voice.autopilotWarningNote':
-      'V chate je teraz režim „{mode}“. V rozhovore akcie prebiehajú bez otázok, nezvratné sa ohlásia vopred. Vypnutie: tlačidlom alebo vetou „pýtaj sa ma“.',
+      'V chate je teraz režim „{mode}“. V rozhovore akcie prebiehajú bez otázok, aj tie nezvratné. Vypnutie: tlačidlom alebo vetou „pýtaj sa ma“.',
   'voice.begin': 'Začať',
   'voice.beginAsking': 'Začať bez autopilota',
   'voice.conversation': 'Rozhovor',

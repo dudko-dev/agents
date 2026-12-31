@@ -739,7 +739,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Mit Kopfhörern klappt das Unterbrechen zuverlässiger.',
   'voice.autopilotWarning': 'Der Autopilot ist während des Gesprächs eingeschaltet',
   'voice.autopilotWarningNote':
-    'Der Chat steht gerade auf „{mode}“. Im Gespräch laufen Aktionen ohne Rückfragen; unumkehrbare werden vorher angekündigt. Ausschalten: mit der Taste oder dem Satz „Frag mich“.',
+    'Der Chat steht gerade auf „{mode}“. Im Gespräch laufen Aktionen ohne Rückfragen, auch solche, die sich nicht rückgängig machen lassen. Ausschalten: mit der Taste oder dem Satz „Frag mich“.',
   'voice.begin': 'Starten',
   'voice.beginAsking': 'Ohne Autopilot starten',
   'voice.conversation': 'Gespräch',

@@ -570,7 +570,7 @@ const ca: Catalog = {
   'talk.tokensNone': 'Sense límit',
   'talk.autopilot': 'Pilot automàtic a les converses',
   'talk.autopilotHint':
-    'Les accions s’executen sense preguntes; les irreversibles s’anuncien abans. Es mostra un avís una vegada.',
+    'Les accions s’executen sense preguntes, també les irreversibles. Es mostra un avís una vegada.',
   'talk.consentTitle': 'Voleu enviar el so a {provider}?',
   'talk.consentKept': 'El so no es desa. El que s’ha dit passa a ser missatges corrents del xat.',
   'talk.consentAllow': 'Permet i comença',

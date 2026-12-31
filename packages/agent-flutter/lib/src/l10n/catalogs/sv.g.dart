@@ -717,7 +717,7 @@ const Map<String, Object> catalogSv = {
   'voice.headphones': 'Med hörlurar går det säkrare att avbryta.',
   'voice.autopilotWarning': 'Autopiloten är på under samtalet',
   'voice.autopilotWarningNote':
-      'Chatten är nu inställd på ”{mode}”. I ett samtal körs åtgärder utan frågor; de som inte går att ångra meddelas i förväg. Stäng av med knappen eller genom att säga ”fråga mig”.',
+      'Chatten är nu inställd på ”{mode}”. I ett samtal körs åtgärder utan frågor, även de som inte går att ångra. Stäng av med knappen eller genom att säga ”fråga mig”.',
   'voice.begin': 'Starta',
   'voice.beginAsking': 'Starta utan autopilot',
   'voice.conversation': 'Samtal',

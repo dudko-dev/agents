@@ -744,7 +744,7 @@ const Map<String, Object> catalogSrLatn = {
   'voice.headphones': 'Sa slušalicama je prekidanje pouzdanije.',
   'voice.autopilotWarning': 'Autopilot će biti uključen tokom razgovora',
   'voice.autopilotWarningNote':
-      'Ćaskanje je sada u režimu „{mode}“. U razgovoru se radnje izvršavaju bez pitanja, a nepovratne se najavljuju unapred. Isključivanje: dugmetom ili rečima „pitaj me“.',
+      'Ćaskanje je sada u režimu „{mode}“. U razgovoru se radnje izvršavaju bez pitanja, i one nepovratne. Isključivanje: dugmetom ili rečima „pitaj me“.',
   'voice.begin': 'Počni',
   'voice.beginAsking': 'Počni bez autopilota',
   'voice.conversation': 'Razgovor',

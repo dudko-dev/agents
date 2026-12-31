@@ -784,7 +784,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Se sluchátky se dá spolehlivěji skočit do řeči.',
   'voice.autopilotWarning': 'Po dobu rozhovoru bude zapnutý autopilot',
   'voice.autopilotWarningNote':
-    'V chatu je teď režim „{mode}“. V rozhovoru akce běží bez dotazů, nevratné se ohlásí předem. Vypnutí: tlačítkem nebo větou „ptej se mě“.',
+    'V chatu je teď režim „{mode}“. V rozhovoru akce běží bez dotazů, i ty nevratné. Vypnutí: tlačítkem nebo větou „ptej se mě“.',
   'voice.begin': 'Začít',
   'voice.beginAsking': 'Začít bez autopilota',
   'voice.conversation': 'Rozhovor',

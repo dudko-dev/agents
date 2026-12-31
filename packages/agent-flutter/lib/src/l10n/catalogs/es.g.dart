@@ -779,7 +779,7 @@ const Map<String, Object> catalogEs = {
   'voice.headphones': 'Con auriculares es más fácil interrumpir.',
   'voice.autopilotWarning': 'El piloto automático estará activado durante la conversación',
   'voice.autopilotWarningNote':
-      'El chat está ahora en «{mode}». En una conversación las acciones se ejecutan sin preguntar; las irreversibles se anuncian antes. Para desactivarlo: el botón o la frase «pregúnteme».',
+      'El chat está ahora en «{mode}». En una conversación las acciones se ejecutan sin preguntar, también las irreversibles. Para desactivarlo: el botón o la frase «pregúnteme».',
   'voice.begin': 'Empezar',
   'voice.beginAsking': 'Empezar sin piloto automático',
   'voice.conversation': 'Conversación',

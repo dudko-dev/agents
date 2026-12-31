@@ -722,7 +722,7 @@ const Map<String, Object> catalogSq = {
   'voice.headphones': 'Me kufje ndërprerja funksionon më mirë.',
   'voice.autopilotWarning': 'Autopiloti do të jetë aktiv gjatë bisedës',
   'voice.autopilotWarningNote':
-      'Biseda tani është në „{mode}“. Në një bisedë me zë veprimet kryhen pa pyetje; ato të pakthyeshme njoftohen më parë. Për ta fikur: me butonin ose duke thënë „më pyet“.',
+      'Biseda tani është në „{mode}“. Në një bisedë me zë veprimet kryhen pa pyetje, edhe ato të pakthyeshme. Për ta fikur: me butonin ose duke thënë „më pyet“.',
   'voice.begin': 'Fillo',
   'voice.beginAsking': 'Fillo pa autopilot',
   'voice.conversation': 'Bisedë',

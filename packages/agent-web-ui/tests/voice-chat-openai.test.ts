@@ -25,6 +25,7 @@ const liveChat = async (c: Awaited<ReturnType<typeof chatOf>>, over: object = {}
     setTimer: clock.setTimer,
     // One run at a time: what the tasks do over a live model is its own test.
     tasks: false,
+    announce: true,
     ...over,
   })
   await voice.start()
