@@ -625,10 +625,13 @@ export default function ChatRoute(props: {
           if (file) await clips.note(chatId, a.path, file.bytes)
         }
       })().catch((err: unknown) => console.error(err))
-      return agentRun(
-        moved.goal,
-        moved.attachments ? { ...options, attachments: moved.attachments } : options,
-      )
+      // A message right after a switch of models waits for the conversation to be fitted to the
+      // run's window - shown, and held for the chat it was written in (the controller's `before`).
+      return agentRun(moved.goal, {
+        ...options,
+        ...(moved.attachments ? { attachments: moved.attachments } : {}),
+        before: prepareFit,
+      })
     },
     [agentRun, files, chatId, prepareFit],
   )

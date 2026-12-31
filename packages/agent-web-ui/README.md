@@ -257,6 +257,8 @@ person opens another one.
 - At most `maxRuns` chats are answered at once (default 3, one that waits for the person counts),
   and only one of them by a model on this device. A run over a limit is refused, not queued:
   `run`'s `onRefused` says why, and `runRefusal()` says it before the text is taken from the person.
+- Work a message must wait for (fitting the history to a smaller window) goes in `run`'s `before`,
+  not before the call: the message is in its chat at once and cannot reach a chat opened meanwhile.
   A compaction and an app's sampling on the device are refused meanwhile (`runRefusal('compact')`,
   `runRefusal('sampling')`).
 - A stricter `setApprovalMode` holds for every chat at once; a looser one for the shown chat and

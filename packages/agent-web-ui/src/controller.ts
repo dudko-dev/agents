@@ -249,6 +249,13 @@ export interface RunGoalOptions {
    * before `run` returns: nothing was sent, and nothing of it is shown.
    */
   onRefused?: (refusal: RunRefusal) => void
+  /**
+   * What must be done before the agent is given this message (the chat's history fitted to a
+   * smaller window, say). The message is shown in its chat meanwhile and the run is that chat's,
+   * whichever chat is open by then. Stop ends the wait and gives the message back. An agent on a
+   * server (`createRemoteAgentController`) has its own history: not called there.
+   */
+  before?: () => Promise<unknown>
 }
 
 /**
@@ -756,6 +763,15 @@ export const createInitialAgentSnapshot = (
 }
 
 // ── the controller ───────────────────────────────────────────────────────
+
+/** `work`, or an earlier abort of `signal` (what `work` then does is nobody's to wait for). */
+const unlessAborted = (work: Promise<unknown>, signal: AbortSignal): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    const stop = () => resolve(undefined)
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort', stop, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
 
 /**
  * Build the agent from `config` and keep its UI state: see {@link AgentController}. The agent is
@@ -1425,6 +1441,61 @@ export const createAgentController = (
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
       // The person's pick for this run (`setThinking`); 'auto' sends nothing.
       running.thinking = carried ? carried.thinking : thinking.runLevel()
+      const heard = (event: AgentEvent): void => {
+        const start = event.type === 'run.start'
+        // Without WebCrypto the core names the run.
+        if (event.type === 'run.start') info.runId ??= event.runId
+        const asked = requestIdOf(event)
+        if (asked !== undefined) running.asked.add(asked)
+        if (event.type === 'error' && event.phase === 'run') {
+          running.failed = true
+          running.error = event.error
+        }
+        // From here the session is this run's: whatever the run before it still sends is late.
+        // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
+        if (start && !lane.detached) {
+          running.started = true
+          began = true
+        }
+        const seen =
+          start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
+        say({
+          type: 'event',
+          event: seen,
+          maxEvents: options.maxEvents,
+          at: Date.now(),
+          // What the user sent waits with the run: shown as queued meanwhile.
+          ...(event.type === 'session.busy' && shownAtAll
+            ? {
+                goal:
+                  shownGoal.trim() || (runOptions?.attachments ?? []).map((a) => a.name).join(', '),
+              }
+            : {}),
+          ...(start && runOptions?.attachments?.length
+            ? { attachments: runOptions.attachments }
+            : {}),
+        })
+        try {
+          options.onEvent?.(event)
+        } catch {
+          /* a bad host handler must not break the run */
+        }
+        try {
+          options.onRunEvent?.(event, info)
+        } catch {
+          /* a bad host handler must not break the run */
+        }
+      }
+      if (runOptions?.before) {
+        await unlessAborted(runOptions.before(), controller.signal)
+        // Stopped (or its chat let go of) while it waited: the run never began.
+        if (controller.signal.aborted) {
+          heard({ type: 'stopped' })
+          left = runControl.pending()
+          stopped = true
+          return undefined
+        }
+      }
       const result = await current.run(goal, {
         signal: controller.signal,
         control: runControl,
@@ -1440,52 +1511,7 @@ export const createAgentController = (
         ...((background() || asks || taskSignals.size > 0) && running.perRunMode
           ? { toolApprovalMode: gateOf(running) }
           : {}),
-        onEvent: (event) => {
-          const start = event.type === 'run.start'
-          // Without WebCrypto the core names the run.
-          if (event.type === 'run.start') info.runId ??= event.runId
-          const asked = requestIdOf(event)
-          if (asked !== undefined) running.asked.add(asked)
-          if (event.type === 'error' && event.phase === 'run') {
-            running.failed = true
-            running.error = event.error
-          }
-          // From here the session is this run's: whatever the run before it still sends is late.
-          // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
-          if (start && !lane.detached) {
-            running.started = true
-            began = true
-          }
-          const seen =
-            start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
-          say({
-            type: 'event',
-            event: seen,
-            maxEvents: options.maxEvents,
-            at: Date.now(),
-            // What the user sent waits with the run: shown as queued meanwhile.
-            ...(event.type === 'session.busy' && shownAtAll
-              ? {
-                  goal:
-                    shownGoal.trim() ||
-                    (runOptions?.attachments ?? []).map((a) => a.name).join(', '),
-                }
-              : {}),
-            ...(start && runOptions?.attachments?.length
-              ? { attachments: runOptions.attachments }
-              : {}),
-          })
-          try {
-            options.onEvent?.(event)
-          } catch {
-            /* a bad host handler must not break the run */
-          }
-          try {
-            options.onRunEvent?.(event, info)
-          } catch {
-            /* a bad host handler must not break the run */
-          }
-        },
+        onEvent: heard,
       })
       left = result.undelivered ?? []
       stopped = result.stopped
