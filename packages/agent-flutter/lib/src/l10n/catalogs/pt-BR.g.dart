@@ -161,7 +161,6 @@ const Map<String, Object> catalogPtBR = {
   'cmd.askAll': 'Perguntar antes de cada chamada de ferramenta',
   'cmd.readOnly': 'Só ler; recusar alterações',
   'cmd.think': 'Definir o raciocínio: {levels}',
-  'cmd.voice': 'Começar uma conversa por voz',
   'thinking': 'Raciocínio',
   'thinking.off': 'Padrão',
   'thinking.none': 'Sem raciocínio',
@@ -777,7 +776,7 @@ const Map<String, Object> catalogPtBR = {
   'voice.headphones': 'Com fones de ouvido é mais fácil interromper.',
   'voice.autopilotWarning': 'O piloto automático fica ligado durante a conversa',
   'voice.autopilotWarningNote':
-      'O chat está agora em “{mode}”. Em uma conversa as ações são executadas sem perguntas, inclusive as irreversíveis. Para desligar: o botão ou a frase “me pergunte”.',
+      'O chat está agora em “{mode}”. Em uma conversa as ações são executadas sem perguntas; as irreversíveis são anunciadas antes. Para desligar: o botão ou a frase “me pergunte”.',
   'voice.begin': 'Começar',
   'voice.beginAsking': 'Começar sem piloto automático',
   'voice.conversation': 'Conversa',
@@ -818,68 +817,34 @@ const Map<String, Object> catalogPtBR = {
   'voice.say': 'Diga “{allow}” ou “{deny}”',
   'voice.sayCode': 'Diga “sim” e o código da pergunta, ou “não”',
   'voice.buttonOnly': 'Só o botão pode permitir. Diga “não” para recusar.',
-  'voice.tasks': 'Tarefas em segundo plano',
-  'voice.taskQueued': 'Na fila',
-  'voice.taskWorking': 'Em andamento',
-  'voice.taskApproval': 'Precisa da sua permissão',
-  'voice.taskAnswer': 'Precisa de uma resposta',
-  'voice.taskDone': 'Concluída',
-  'voice.taskTrouble': 'Concluída, mas com problemas',
-  'voice.taskFailed': 'Falhou',
-  'voice.taskStopped': 'Parada',
-  'voice.taskStopping': 'Parando…',
-  'voice.taskOf': 'Tarefa: {title}',
-  'voice.tasksGoOn': 'A conversa terminou, as tarefas continuam',
-  'voice.taskSteps': {
-    'one': '{done} de {count} etapa',
-    'many': '{done} de {count} de etapas',
-    'other': '{done} de {count} etapas',
-  },
-  'voice.taskStepsDone': {
-    'one': '{count} etapa feita',
-    'many': '{count} de etapas feitas',
-    'other': '{count} etapas feitas',
-  },
-  'voice.tasksWorking': {
-    'one': '{count} em andamento',
-    'many': '{count} em andamento',
-    'other': '{count} em andamento',
-  },
-  'voice.tasksNeedYou': {
-    'one': '{count} esperando você',
-    'many': '{count} esperando você',
-    'other': '{count} esperando você',
-  },
-  'voice.tasksQueued': {
-    'one': '{count} na fila',
-    'many': '{count} na fila',
-    'other': '{count} na fila',
-  },
-  'voice.tasksDone': {
-    'one': '{count} concluída',
-    'many': '{count} concluídas',
-    'other': '{count} concluídas',
-  },
-  'voice.tasksTrouble': {
-    'one': '{count} com problemas',
-    'many': '{count} com problemas',
-    'other': '{count} com problemas',
-  },
-  'voice.tasksFailed': {
-    'one': '{count} falhou',
-    'many': '{count} falharam',
-    'other': '{count} falharam',
-  },
-  'voice.tasksStopped': {
-    'one': '{count} parada',
-    'many': '{count} paradas',
-    'other': '{count} paradas',
-  },
-  'voice.tasksMore': {
-    'one': 'Mais {count} terminada',
-    'many': 'Mais {count} terminadas',
-    'other': 'Mais {count} terminadas',
-  },
+  'mcpPermissionWarn':
+      'Esta ferramenta pode apagar ou alterar dados no servidor. Com “Sempre permitir” ela roda sem perguntar, em qualquer modo.',
+  'mcpPermissionWarnConfirm': 'Permitir mesmo assim',
+  'mcpRemoveConfirm': 'Remover {name} deste dispositivo, com seus cabeçalhos e seu login?',
+  'mcpAppOnly': 'só para o app',
+  'mcpPermission.custom': 'Personalizado',
+  'mcpPermissionWarnMany':
+      'Ferramentas aqui que podem apagar ou alterar dados no servidor: {count}. Com “Sempre permitir” elas rodam sem perguntar, em qualquer modo.',
+  'mcpPermissionForGroup': 'Permissão para cada ferramenta em “{group}”',
+  'mcpPermissionForAll': 'Permissão para cada ferramenta do servidor {name}',
+  'mcpPermissionKept':
+      'Ferramentas que o servidor não lista agora e que mantêm uma permissão: {count}. O “Sempre perguntar” e o “Bloquear” delas voltam a valer se ele as listar; um “Sempre permitir” vai embora com a ferramenta.',
+  'mcpPermissionForget': 'Esquecer',
+  'mcpGroupsNote':
+      'Cada ferramenta fica em um só grupo, o primeiro que serve: “Só para o app”, “Alteram ou apagam dados” (com interface ou sem), “Interativas”, “Somente leitura”. Assim, “Sempre permitir” em “Interativas” ou “Somente leitura” nunca cobre uma ferramenta que grava. A permissão de um grupo é posta em cada uma das suas ferramentas; uma ferramenta alterada sozinha deixa o grupo em “Personalizado”, e uma que o servidor adicionar depois começa em “Conforme o modo”.',
+  'mcpGroup.all': 'Todas as ferramentas',
+  'mcpGroup.app': 'Só para o app',
+  'mcpGroup.write': 'Alteram ou apagam dados',
+  'mcpGroup.interactive': 'Interativas',
+  'mcpGroup.read': 'Somente leitura',
+  'mcpGroupHead': '{group} · {count}',
+  'mcpGroupList': 'Ferramentas deste grupo',
+  'mcpGroupShown': 'Correspondem: {shown} de {count}',
+  'mcpGroupChoiceCount': '{choice}: {count}',
+  'mcpFilter': 'Encontrar uma ferramenta pelo nome',
+  'mcpFilterNote':
+      'O filtro só encurta a lista: a permissão de um grupo, e “Todas as ferramentas”, continuam valendo para cada ferramenta do grupo ou do servidor, mostrada ou não.',
+  'thinkingFallback': 'Padrão ({level} não disponível para estes modelos)',
 };
 
 /// The plural categories of `pt-BR` (`Intl.PluralRules`).

@@ -767,4 +767,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} pa mache', other: '{count} pa mache' },
   'voice.tasksStopped': { one: '{count} kanpe', other: '{count} kanpe' },
   'voice.tasksMore': { one: '{count} lòt fini', other: '{count} lòt fini' },
+  mcpPermissionWarn:
+    'Zouti sa a ka efase oswa chanje done sou sèvè a. Avèk “Toujou pèmèt” li mache san mande, nan tout mòd.',
+  mcpPermissionWarnConfirm: 'Pèmèt kanmenm',
+  mcpRemoveConfirm: 'Retire {name} sou aparèy sa a, ansanm ak antèt li yo ak koneksyon li?',
+  mcpAppOnly: 'pou aplikasyon an sèlman',
+  'mcpPermission.custom': 'Pèsonalize',
+  mcpPermissionWarnMany:
+    'Zouti isit ki ka efase oswa chanje done sou sèvè a: {count}. Avèk “Toujou pèmèt” yo mache san mande, nan tout mòd.',
+  mcpPermissionForGroup: 'Pèmisyon pou chak zouti nan “{group}”',
+  mcpPermissionForAll: 'Pèmisyon pou chak zouti sèvè {name}',
+  mcpPermissionKept:
+    'Zouti sèvè a pa mete nan lis li kounye a ki kenbe yon pèmisyon: {count}. “Toujou mande” ak “Bloke” yo aplike ankò si li mete yo nan lis la; yon “Toujou pèmèt” ale ak zouti li.',
+  mcpPermissionForget: 'Bliye yo',
+  mcpGroupsNote:
+    'Chak zouti nan yon sèl gwoup, premye ki koresponn: “Pou aplikasyon an sèlman”, “Chanje oswa efase done” (avèk yon entèfas oswa san), “Entèaktif”, “Lekti sèlman”. Konsa “Toujou pèmèt” sou “Entèaktif” oswa “Lekti sèlman” pa janm kouvri yon zouti ki ekri. Pèmisyon yon gwoup mete sou chak zouti ladan l; yon zouti ou chanje apa fè gwoup la vin “Pèsonalize”, epi youn sèvè a ajoute pita kòmanse “Selon mòd la”.',
+  'mcpGroup.all': 'Tout zouti yo',
+  'mcpGroup.app': 'Pou aplikasyon an sèlman',
+  'mcpGroup.write': 'Chanje oswa efase done',
+  'mcpGroup.interactive': 'Entèaktif',
+  'mcpGroup.read': 'Lekti sèlman',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Zouti nan gwoup sa a',
+  mcpGroupShown: 'Ki koresponn: {shown} sou {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Chèche yon zouti pa non',
+  mcpFilterNote:
+    'Filt la sèlman fè lis la pi kout: pèmisyon yon gwoup, ak “Tout zouti yo”, toujou mete sou chak zouti nan gwoup la oswa sèvè a, kit li parèt kit li pa parèt.',
+  thinkingFallback: 'Pa defo ({level} pa disponib pou modèl sa yo)',
 }

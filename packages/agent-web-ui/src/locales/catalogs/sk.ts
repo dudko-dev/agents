@@ -901,4 +901,32 @@ export const catalog: AgentLabelCatalog = {
     many: 'Ešte {count} dokončenej',
     other: 'Ešte {count} dokončených',
   },
+  mcpPermissionWarn:
+    'Tento nástroj môže na serveri mazať alebo meniť údaje. S „Vždy povoliť“ sa spustí bez pýtania v každom režime.',
+  mcpPermissionWarnConfirm: 'Napriek tomu povoliť',
+  mcpRemoveConfirm: 'Odstrániť {name} z tohto zariadenia aj s jeho hlavičkami a prihlásením?',
+  mcpAppOnly: 'len pre aplikáciu',
+  'mcpPermission.custom': 'Vlastné',
+  mcpPermissionWarnMany:
+    'Nástroje tu, ktoré môžu na serveri mazať alebo meniť údaje: {count}. S „Vždy povoliť“ sa spustia bez pýtania v každom režime.',
+  mcpPermissionForGroup: 'Povolenie pre každý nástroj v skupine „{group}“',
+  mcpPermissionForAll: 'Povolenie pre každý nástroj servera {name}',
+  mcpPermissionKept:
+    'Nástroje, ktoré server teraz neuvádza, ale majú uložené povolenie: {count}. Ich „Vždy sa pýtať“ a „Zablokovať“ znova platia, ak ich uvedie; „Vždy povoliť“ zmizne so svojím nástrojom.',
+  mcpPermissionForget: 'Zabudnúť ich',
+  mcpGroupsNote:
+    'Každý nástroj je len v jednej skupine, v prvej, ktorá sedí: „Len pre aplikáciu“, „Menia alebo mažú údaje“ (s rozhraním aj bez), „Interaktívne“, „Len na čítanie“. „Vždy povoliť“ pri skupine „Interaktívne“ alebo „Len na čítanie“ preto nikdy nezahrnie nástroj, ktorý zapisuje. Povolenie skupiny sa nastaví každému jej nástroju; nástroj zmenený samostatne urobí zo skupiny „Vlastné“ a ten, ktorý server pridá neskôr, začína na „Podľa režimu“.',
+  'mcpGroup.all': 'Všetky nástroje',
+  'mcpGroup.app': 'Len pre aplikáciu',
+  'mcpGroup.write': 'Menia alebo mažú údaje',
+  'mcpGroup.interactive': 'Interaktívne',
+  'mcpGroup.read': 'Len na čítanie',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Nástroje v tejto skupine',
+  mcpGroupShown: 'Zodpovedá: {shown} z {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Nájsť nástroj podľa názvu',
+  mcpFilterNote:
+    'Filter len zužuje zoznam: povolenie skupiny aj „Všetky nástroje“ sa naďalej nastavia každému nástroju skupiny alebo servera, či je zobrazený, alebo nie.',
+  thinkingFallback: 'Predvolené ({level} nie je pre tieto modely k dispozícii)',
 }

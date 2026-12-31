@@ -861,4 +861,32 @@ export const catalog: AgentLabelCatalog = {
     many: 'Mais {count} terminadas',
     other: 'Mais {count} terminadas',
   },
+  mcpPermissionWarn:
+    'Esta ferramenta pode apagar ou alterar dados no servidor. Com “Sempre permitir” ela roda sem perguntar, em qualquer modo.',
+  mcpPermissionWarnConfirm: 'Permitir mesmo assim',
+  mcpRemoveConfirm: 'Remover {name} deste dispositivo, com seus cabeçalhos e seu login?',
+  mcpAppOnly: 'só para o app',
+  'mcpPermission.custom': 'Personalizado',
+  mcpPermissionWarnMany:
+    'Ferramentas aqui que podem apagar ou alterar dados no servidor: {count}. Com “Sempre permitir” elas rodam sem perguntar, em qualquer modo.',
+  mcpPermissionForGroup: 'Permissão para cada ferramenta em “{group}”',
+  mcpPermissionForAll: 'Permissão para cada ferramenta do servidor {name}',
+  mcpPermissionKept:
+    'Ferramentas que o servidor não lista agora e que mantêm uma permissão: {count}. O “Sempre perguntar” e o “Bloquear” delas voltam a valer se ele as listar; um “Sempre permitir” vai embora com a ferramenta.',
+  mcpPermissionForget: 'Esquecer',
+  mcpGroupsNote:
+    'Cada ferramenta fica em um só grupo, o primeiro que serve: “Só para o app”, “Alteram ou apagam dados” (com interface ou sem), “Interativas”, “Somente leitura”. Assim, “Sempre permitir” em “Interativas” ou “Somente leitura” nunca cobre uma ferramenta que grava. A permissão de um grupo é posta em cada uma das suas ferramentas; uma ferramenta alterada sozinha deixa o grupo em “Personalizado”, e uma que o servidor adicionar depois começa em “Conforme o modo”.',
+  'mcpGroup.all': 'Todas as ferramentas',
+  'mcpGroup.app': 'Só para o app',
+  'mcpGroup.write': 'Alteram ou apagam dados',
+  'mcpGroup.interactive': 'Interativas',
+  'mcpGroup.read': 'Somente leitura',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Ferramentas deste grupo',
+  mcpGroupShown: 'Correspondem: {shown} de {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Encontrar uma ferramenta pelo nome',
+  mcpFilterNote:
+    'O filtro só encurta a lista: a permissão de um grupo, e “Todas as ferramentas”, continuam valendo para cada ferramenta do grupo ou do servidor, mostrada ou não.',
+  thinkingFallback: 'Padrão ({level} não disponível para estes modelos)',
 }

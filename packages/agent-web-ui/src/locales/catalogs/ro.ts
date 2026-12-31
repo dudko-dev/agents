@@ -849,4 +849,33 @@ export const catalog: AgentLabelCatalog = {
     few: 'Încă {count} încheiate',
     other: 'Încă {count} încheiate',
   },
+  mcpPermissionWarn:
+    'Acest instrument poate șterge sau modifica date pe server. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  mcpPermissionWarnConfirm: 'Permite oricum',
+  mcpRemoveConfirm:
+    'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
+  mcpAppOnly: 'doar pentru aplicație',
+  'mcpPermission.custom': 'Personalizat',
+  mcpPermissionWarnMany:
+    'Instrumente de aici care pot șterge sau modifica date pe server: {count}. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  mcpPermissionForGroup: 'Permisiune pentru fiecare instrument din „{group}”',
+  mcpPermissionForAll: 'Permisiune pentru fiecare instrument al serverului {name}',
+  mcpPermissionKept:
+    'Instrumente pe care serverul nu le listează acum și care își păstrează o permisiune: {count}. „Întreabă întotdeauna” și „Blochează” ale lor se aplică iar dacă le listează; un „Permite întotdeauna” dispare odată cu instrumentul său.',
+  mcpPermissionForget: 'Uită-le',
+  mcpGroupsNote:
+    'Fiecare instrument este într-un singur grup, primul care i se potrivește: „Doar pentru aplicație”, „Modifică sau șterg date” (cu interfață sau fără), „Interactive”, „Doar citire”. Astfel, „Permite întotdeauna” pe „Interactive” sau „Doar citire” nu acoperă niciodată un instrument care scrie. Permisiunea unui grup se pune pe fiecare instrument al lui; un instrument schimbat separat face grupul „Personalizat”, iar unul adăugat mai târziu de server pornește cu „După mod”.',
+  'mcpGroup.all': 'Toate instrumentele',
+  'mcpGroup.app': 'Doar pentru aplicație',
+  'mcpGroup.write': 'Modifică sau șterg date',
+  'mcpGroup.interactive': 'Interactive',
+  'mcpGroup.read': 'Doar citire',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Instrumentele din acest grup',
+  mcpGroupShown: 'Se potrivesc: {shown} din {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Găsiți un instrument după nume',
+  mcpFilterNote:
+    'Filtrul doar scurtează lista: permisiunea unui grup, și „Toate instrumentele”, se pun în continuare pe fiecare instrument al grupului sau al serverului, afișat sau nu.',
+  thinkingFallback: 'Implicit ({level} nu este disponibil pentru aceste modele)',
 }

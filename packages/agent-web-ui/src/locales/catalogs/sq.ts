@@ -782,4 +782,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} dështoi', other: '{count} dështuan' },
   'voice.tasksStopped': { one: '{count} u ndal', other: '{count} u ndalën' },
   'voice.tasksMore': { one: 'Edhe {count} e mbaruar', other: 'Edhe {count} të mbaruara' },
+  mcpPermissionWarn:
+    'Ky mjet mund të fshijë ose ndryshojë të dhëna në server. Me «Lejo gjithmonë» ekzekutohet pa pyetur, në çdo mënyrë.',
+  mcpPermissionWarnConfirm: 'Lejo gjithsesi',
+  mcpRemoveConfirm: 'Të hiqet {name} nga kjo pajisje, bashkë me kryet dhe hyrjen e tij?',
+  mcpAppOnly: 'vetëm për aplikacionin',
+  'mcpPermission.custom': 'I personalizuar',
+  mcpPermissionWarnMany:
+    'Mjete këtu që mund të fshijnë ose ndryshojnë të dhëna në server: {count}. Me «Lejo gjithmonë» ekzekutohen pa pyetur, në çdo mënyrë.',
+  mcpPermissionForGroup: 'Leje për çdo mjet te «{group}»',
+  mcpPermissionForAll: 'Leje për çdo mjet të serverit {name}',
+  mcpPermissionKept:
+    'Mjete që serveri nuk i liston tani dhe që ruajnë një leje: {count}. «Pyet gjithmonë» dhe «Blloko» e tyre vlejnë sërish nëse i liston; një «Lejo gjithmonë» ikën bashkë me mjetin e vet.',
+  mcpPermissionForget: 'Harroji',
+  mcpGroupsNote:
+    'Çdo mjet është vetëm në një grup, të parin që i përshtatet: «Vetëm për aplikacionin», «Ndryshojnë ose fshijnë të dhëna» (me ndërfaqe ose pa), «Ndërvepruese», «Vetëm lexim». Ndaj «Lejo gjithmonë» te «Ndërvepruese» ose «Vetëm lexim» nuk mbulon kurrë një mjet që shkruan. Leja e një grupi vendoset te secili prej mjeteve të tij; një mjet i ndryshuar më vete e bën grupin «I personalizuar», dhe një që serveri shton më vonë nis me «Sipas mënyrës».',
+  'mcpGroup.all': 'Të gjitha mjetet',
+  'mcpGroup.app': 'Vetëm për aplikacionin',
+  'mcpGroup.write': 'Ndryshojnë ose fshijnë të dhëna',
+  'mcpGroup.interactive': 'Ndërvepruese',
+  'mcpGroup.read': 'Vetëm lexim',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Mjetet e këtij grupi',
+  mcpGroupShown: 'Përputhen: {shown} nga {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Gjeni një mjet sipas emrit',
+  mcpFilterNote:
+    'Filtri vetëm e ngushton listën: leja e një grupi, dhe «Të gjitha mjetet», vendosen ende te çdo mjet i grupit ose i serverit, i shfaqur apo jo.',
+  thinkingFallback: 'E parazgjedhur ({level} nuk ofrohet për këto modele)',
 }

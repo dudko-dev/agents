@@ -774,4 +774,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} misslyckades', other: '{count} misslyckades' },
   'voice.tasksStopped': { one: '{count} stoppad', other: '{count} stoppade' },
   'voice.tasksMore': { one: '{count} avslutad till', other: '{count} avslutade till' },
+  mcpPermissionWarn:
+    'Det här verktyget kan radera eller ändra data på servern. Med ”Tillåt alltid” körs det utan att fråga, i alla lägen.',
+  mcpPermissionWarnConfirm: 'Tillåt ändå',
+  mcpRemoveConfirm: 'Ta bort {name} från den här enheten, med dess rubriker och inloggning?',
+  mcpAppOnly: 'bara för appen',
+  'mcpPermission.custom': 'Anpassat',
+  mcpPermissionWarnMany:
+    'Verktyg här som kan radera eller ändra data på servern: {count}. Med ”Tillåt alltid” körs de utan att fråga, i alla lägen.',
+  mcpPermissionForGroup: 'Behörighet för varje verktyg i ”{group}”',
+  mcpPermissionForAll: 'Behörighet för varje verktyg på servern {name}',
+  mcpPermissionKept:
+    'Verktyg som servern inte listar nu men som har en behörighet kvar: {count}. Deras ”Fråga alltid” och ”Blockera” gäller igen om den listar dem; ett ”Tillåt alltid” försvinner med sitt verktyg.',
+  mcpPermissionForget: 'Glöm dem',
+  mcpGroupsNote:
+    'Varje verktyg är bara i en grupp, den första som passar: ”Bara för appen”, ”Ändrar eller raderar data” (med gränssnitt eller utan), ”Interaktiva”, ”Skrivskyddade”. Så ”Tillåt alltid” på ”Interaktiva” eller ”Skrivskyddade” täcker aldrig ett verktyg som skriver. En grupps behörighet sätts på vart och ett av dess verktyg; ett verktyg som ändras för sig gör gruppen ”Anpassat”, och ett som servern lägger till senare börjar på ”Enligt läge”.',
+  'mcpGroup.all': 'Alla verktyg',
+  'mcpGroup.app': 'Bara för appen',
+  'mcpGroup.write': 'Ändrar eller raderar data',
+  'mcpGroup.interactive': 'Interaktiva',
+  'mcpGroup.read': 'Skrivskyddade',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Verktyg i den här gruppen',
+  mcpGroupShown: 'Träffar: {shown} av {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Hitta ett verktyg efter namn',
+  mcpFilterNote:
+    'Filtret gör bara listan kortare: en grupps behörighet och ”Alla verktyg” sätts fortfarande på varje verktyg i gruppen eller på servern, visat eller inte.',
+  thinkingFallback: 'Standard ({level} är inte tillgängligt för dessa modeller)',
 }

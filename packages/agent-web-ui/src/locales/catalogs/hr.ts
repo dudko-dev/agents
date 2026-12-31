@@ -837,4 +837,32 @@ export const catalog: AgentLabelCatalog = {
     few: 'Još {count} završena',
     other: 'Još {count} završenih',
   },
+  mcpPermissionWarn:
+    'Ovaj alat može brisati ili mijenjati podatke na poslužitelju. Uz „Uvijek dopusti” radi bez pitanja, u svakom načinu.',
+  mcpPermissionWarnConfirm: 'Ipak dopusti',
+  mcpRemoveConfirm: 'Ukloniti {name} s ovog uređaja, zajedno sa zaglavljima i prijavom?',
+  mcpAppOnly: 'samo za aplikaciju',
+  'mcpPermission.custom': 'Prilagođeno',
+  mcpPermissionWarnMany:
+    'Alati ovdje koji mogu brisati ili mijenjati podatke na poslužitelju: {count}. Uz „Uvijek dopusti” rade bez pitanja, u svakom načinu.',
+  mcpPermissionForGroup: 'Dopuštenje za svaki alat u „{group}”',
+  mcpPermissionForAll: 'Dopuštenje za svaki alat poslužitelja {name}',
+  mcpPermissionKept:
+    'Alati koje poslužitelj sada ne navodi, a koji čuvaju dopuštenje: {count}. Njihovi „Uvijek pitaj” i „Blokiraj” ponovno vrijede ako ih navede; „Uvijek dopusti” nestaje sa svojim alatom.',
+  mcpPermissionForget: 'Zaboravi ih',
+  mcpGroupsNote:
+    'Svaki je alat u samo jednoj skupini, prvoj koja mu odgovara: „Samo za aplikaciju”, „Mijenjaju ili brišu podatke” (sa sučeljem ili bez), „Interaktivni”, „Samo čitanje”. Zato „Uvijek dopusti” za „Interaktivni” ili „Samo čitanje” nikad ne obuhvaća alat koji piše. Dopuštenje skupine postavlja se svakom njezinom alatu; alat promijenjen zasebno čini skupinu „Prilagođeno”, a onaj koji poslužitelj doda kasnije počinje s „Prema načinu”.',
+  'mcpGroup.all': 'Svi alati',
+  'mcpGroup.app': 'Samo za aplikaciju',
+  'mcpGroup.write': 'Mijenjaju ili brišu podatke',
+  'mcpGroup.interactive': 'Interaktivni',
+  'mcpGroup.read': 'Samo čitanje',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Alati u ovoj skupini',
+  mcpGroupShown: 'Odgovara: {shown} od {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Pronađi alat po nazivu',
+  mcpFilterNote:
+    'Filtar samo sužava popis: dopuštenje skupine i „Svi alati” i dalje se postavljaju svakom alatu skupine ili poslužitelja, prikazan ili ne.',
+  thinkingFallback: 'Zadano ({level} nije dostupno za ove modele)',
 }

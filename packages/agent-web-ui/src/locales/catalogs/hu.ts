@@ -786,4 +786,33 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} sikertelen', other: '{count} sikertelen' },
   'voice.tasksStopped': { one: '{count} leállítva', other: '{count} leállítva' },
   'voice.tasksMore': { one: 'Még {count} befejezett', other: 'Még {count} befejezett' },
+  mcpPermissionWarn:
+    'Ez az eszköz adatokat törölhet vagy módosíthat a szerveren. A „Mindig engedélyez” beállítással kérdés nélkül fut, minden módban.',
+  mcpPermissionWarnConfirm: 'Engedélyezés mégis',
+  mcpRemoveConfirm:
+    'Eltávolítja a(z) {name} kiszolgálót erről az eszközről a fejléceivel és a bejelentkezésével együtt?',
+  mcpAppOnly: 'csak az alkalmazásnak',
+  'mcpPermission.custom': 'Egyéni',
+  mcpPermissionWarnMany:
+    'Itt lévő eszközök, amelyek adatokat törölhetnek vagy módosíthatnak a szerveren: {count}. A „Mindig engedélyez” beállítással kérdés nélkül futnak, minden módban.',
+  mcpPermissionForGroup: 'Engedély a(z) „{group}” csoport minden eszközére',
+  mcpPermissionForAll: 'Engedély a(z) {name} kiszolgáló minden eszközére',
+  mcpPermissionKept:
+    'Eszközök, amelyeket a kiszolgáló most nem sorol fel, de engedélyük megmaradt: {count}. A „Mindig kérdez” és a „Letiltás” újra érvényes, ha felsorolja őket; a „Mindig engedélyez” az eszközzel együtt megszűnik.',
+  mcpPermissionForget: 'Elfelejtés',
+  mcpGroupsNote:
+    'Minden eszköz csak egy csoportban van, az elsőben, amely illik rá: „Csak az alkalmazásnak”, „Adatokat módosítanak vagy törölnek” (felülettel vagy anélkül), „Interaktív”, „Csak olvasás”. Így a „Mindig engedélyez” az „Interaktív” vagy a „Csak olvasás” csoporton soha nem vonatkozik író eszközre. Egy csoport engedélye minden eszközére beállítódik; egy külön módosított eszköz „Egyéni” csoportot eredményez, a kiszolgáló által később hozzáadott eszköz pedig „A mód szerint” indul.',
+  'mcpGroup.all': 'Minden eszköz',
+  'mcpGroup.app': 'Csak az alkalmazásnak',
+  'mcpGroup.write': 'Adatokat módosítanak vagy törölnek',
+  'mcpGroup.interactive': 'Interaktív',
+  'mcpGroup.read': 'Csak olvasás',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'A csoport eszközei',
+  mcpGroupShown: 'Egyezik: {shown} / {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Eszköz keresése név szerint',
+  mcpFilterNote:
+    'A szűrő csak szűkíti a listát: a csoport engedélye és a „Minden eszköz” továbbra is a csoport vagy a kiszolgáló minden eszközére vonatkozik, akár látszik, akár nem.',
+  thinkingFallback: 'Alapértelmezett ({level} nem érhető el ezekhez a modellekhez)',
 }

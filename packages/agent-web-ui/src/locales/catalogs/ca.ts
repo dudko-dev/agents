@@ -851,4 +851,33 @@ export const catalog: AgentLabelCatalog = {
     many: '{count} acabades més',
     other: '{count} acabades més',
   },
+  mcpPermissionWarn:
+    'Aquesta eina pot esborrar o canviar dades del servidor. Amb «Permet sempre» s’executa sense preguntar, en qualsevol mode.',
+  mcpPermissionWarnConfirm: 'Permet-ho igualment',
+  mcpRemoveConfirm:
+    'Voleu treure {name} d’aquest dispositiu, amb les seves capçaleres i la seva sessió?',
+  mcpAppOnly: 'només per a l’aplicació',
+  'mcpPermission.custom': 'Personalitzat',
+  mcpPermissionWarnMany:
+    'Eines d’aquí que poden esborrar o canviar dades del servidor: {count}. Amb «Permet sempre» s’executen sense preguntar, en qualsevol mode.',
+  mcpPermissionForGroup: 'Permís per a cada eina de «{group}»',
+  mcpPermissionForAll: 'Permís per a cada eina del servidor {name}',
+  mcpPermissionKept:
+    'Eines que el servidor ara no llista i que conserven un permís: {count}. El seu «Pregunta sempre» i «Bloqueja» tornen a valer si les torna a llistar; un «Permet sempre» se’n va amb la seva eina.',
+  mcpPermissionForget: 'Oblida’ls',
+  mcpGroupsNote:
+    'Cada eina és només en un grup, el primer que li escau: «Només per a l’aplicació», «Canvien o esborren dades» (amb interfície o sense), «Interactives», «Només lectura». Per això «Permet sempre» a «Interactives» o «Només lectura» mai no cobreix una eina que escriu. El permís d’un grup es posa a cadascuna de les seves eines; una eina canviada per separat fa que el grup sigui «Personalitzat», i una que el servidor afegeixi després comença «Segons el mode».',
+  'mcpGroup.all': 'Totes les eines',
+  'mcpGroup.app': 'Només per a l’aplicació',
+  'mcpGroup.write': 'Canvien o esborren dades',
+  'mcpGroup.interactive': 'Interactives',
+  'mcpGroup.read': 'Només lectura',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Les eines d’aquest grup',
+  mcpGroupShown: 'Coincideixen: {shown} de {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Cerca una eina pel nom',
+  mcpFilterNote:
+    'El filtre només redueix la llista: el permís d’un grup, i «Totes les eines», es continuen posant a cada eina del grup o del servidor, es mostri o no.',
+  thinkingFallback: 'Per defecte ({level} no disponible per a aquests models)',
 }

@@ -774,4 +774,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} ndoikói', other: '{count} ndoikói' },
   'voice.tasksStopped': { one: '{count} opyta', other: '{count} opyta' },
   'voice.tasksMore': { one: '{count} opáma avei', other: '{count} opáma avei' },
+  mcpPermissionWarn:
+    'Ko tembipuru ikatu omboguete térã omoambue marandu servidor-pe. “Emoneĩ tapiaite” ndive oiko oporandu’ỹre, opaite reko-pe.',
+  mcpPermissionWarnConfirm: 'Emoneĩ jepeve',
+  mcpRemoveConfirm: '¿Renohẽtapa {name} ko aparato-gui, icabecera ha ijeike reheve?',
+  mcpAppOnly: 'aplicación peguarã añoite',
+  'mcpPermission.custom': 'Ijeheguáva',
+  mcpPermissionWarnMany:
+    'Herramienta ko’ápe ikatúva omboguete térã omoambue marandu servidor-pe: {count}. “Emoneĩ tapiaite” ndive oiko oporandu’ỹre, opaite reko-pe.',
+  mcpPermissionForGroup: 'Ñemoneĩ opaite herramienta “{group}”-pe guarã',
+  mcpPermissionForAll: 'Ñemoneĩ opaite herramienta servidor {name} peguarã',
+  mcpPermissionKept:
+    'Tembipuru servidor nohechaukáiva ko’ág̃a ha oñongatúva permiso: {count}. Hese “Eporandu tapiaite” ha “Ejoko” oiko jey ohechaukáramo chupekuéra; “Emoneĩ tapiaite” oho hembipururendive.',
+  mcpPermissionForget: 'Ehesarái chuguikuéra',
+  mcpGroupsNote:
+    'Peteĩteĩ herramienta oĩ peteĩ aty añóme, tenondegua ohupytýva: “Aplicación peguarã añoite”, “Omoambue térã omboguete marandu” (ojehechakuaáva ndive térã ỹre), “Oñomongetáva”, “Oñemoñe’ẽ añoite”. Upévare “Emoneĩ tapiaite” “Oñomongetáva” térã “Oñemoñe’ẽ añoite”-pe ndohupytymo’ãi herramienta ohaíva. Aty ñemoneĩ oñemoĩ peteĩteĩ herramienta-pe; peteĩ herramienta oñemoambuéva ijehegui ojapo aty “Ijeheguáva”, ha servidor omoĩva upe rire oñepyrũ “Reko rupi”.',
+  'mcpGroup.all': 'Opaite herramienta',
+  'mcpGroup.app': 'Aplicación peguarã añoite',
+  'mcpGroup.write': 'Omoambue térã omboguete marandu',
+  'mcpGroup.interactive': 'Oñomongetáva',
+  'mcpGroup.read': 'Oñemoñe’ẽ añoite',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Ko aty herramienta-kuéra',
+  mcpGroupShown: 'Ojojoguáva: {shown} {count}-gui',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Eheka herramienta héra rupi',
+  mcpFilterNote:
+    'Filtro ombomichĩnte lista: aty ñemoneĩ ha “Opaite herramienta” oñemoĩ gueteri peteĩteĩ herramienta aty térã servidor-pe, ojehechaukáramo jepe térã nahániri.',
+  thinkingFallback: 'Ojepuruva’ekue ({level} ndaipóri ko’ã modelo-pe g̃uarã)',
 }

@@ -765,4 +765,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} mislykket', other: '{count} mislykkede' },
   'voice.tasksStopped': { one: '{count} stoppet', other: '{count} stoppede' },
   'voice.tasksMore': { one: '{count} mere afsluttet', other: '{count} flere afsluttet' },
+  mcpPermissionWarn:
+    'Dette værktøj kan slette eller ændre data på serveren. Med “Tillad altid” kører det uden at spørge, i alle tilstande.',
+  mcpPermissionWarnConfirm: 'Tillad alligevel',
+  mcpRemoveConfirm: 'Fjern {name} fra denne enhed sammen med dens headere og login?',
+  mcpAppOnly: 'kun til appen',
+  'mcpPermission.custom': 'Tilpasset',
+  mcpPermissionWarnMany:
+    'Værktøjer her, der kan slette eller ændre data på serveren: {count}. Med “Tillad altid” kører de uden at spørge, i alle tilstande.',
+  mcpPermissionForGroup: 'Tilladelse for hvert værktøj i “{group}”',
+  mcpPermissionForAll: 'Tilladelse for hvert værktøj på serveren {name}',
+  mcpPermissionKept:
+    'Værktøjer, som serveren ikke viser nu, men som har en tilladelse: {count}. Deres “Spørg altid” og “Bloker” gælder igen, hvis den viser dem; en “Tillad altid” forsvinder med sit værktøj.',
+  mcpPermissionForget: 'Glem dem',
+  mcpGroupsNote:
+    'Hvert værktøj er kun i én gruppe, den første der passer: “Kun til appen”, “Ændrer eller sletter data” (med brugerflade eller uden), “Interaktive”, “Skrivebeskyttede”. Så “Tillad altid” på “Interaktive” eller “Skrivebeskyttede” dækker aldrig et værktøj, der skriver. En gruppes tilladelse sættes på hvert af dens værktøjer; et værktøj ændret for sig selv gør gruppen “Tilpasset”, og et, serveren tilføjer senere, starter “Efter tilstand”.',
+  'mcpGroup.all': 'Alle værktøjer',
+  'mcpGroup.app': 'Kun til appen',
+  'mcpGroup.write': 'Ændrer eller sletter data',
+  'mcpGroup.interactive': 'Interaktive',
+  'mcpGroup.read': 'Skrivebeskyttede',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Værktøjer i denne gruppe',
+  mcpGroupShown: 'Matcher: {shown} af {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Find et værktøj efter navn',
+  mcpFilterNote:
+    'Filteret gør kun listen kortere: en gruppes tilladelse og “Alle værktøjer” sættes stadig på hvert værktøj i gruppen eller på serveren, vist eller ej.',
+  thinkingFallback: 'Standard ({level} er ikke tilgængelig for disse modeller)',
 }

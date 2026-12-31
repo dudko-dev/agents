@@ -163,7 +163,6 @@ const Map<String, Object> catalogFrCA = {
   'cmd.askAll': 'Demander avant chaque appel d’outil',
   'cmd.readOnly': 'Lecture seule; refuser les modifications',
   'cmd.think': 'Régler la réflexion : {levels}',
-  'cmd.voice': 'Démarrer une conversation vocale',
   'thinking': 'Réflexion',
   'thinking.off': 'Par défaut',
   'thinking.none': 'Sans réflexion',
@@ -780,7 +779,7 @@ const Map<String, Object> catalogFrCA = {
   'voice.headphones': 'Avec un casque, il est plus facile d’interrompre.',
   'voice.autopilotWarning': 'Le pilote automatique sera activé pendant la conversation',
   'voice.autopilotWarningNote':
-      'La discussion est actuellement en mode « {mode} ». Pendant une conversation, les actions s’exécutent sans question, y compris celles qui sont irréversibles. Pour le désactiver : le bouton, ou dites « demande-moi ».',
+      'La discussion est actuellement en mode « {mode} ». Pendant une conversation, les actions s’exécutent sans question; celles qui sont irréversibles sont annoncées avant. Pour le désactiver : le bouton, ou dites « demande-moi ».',
   'voice.begin': 'Démarrer',
   'voice.beginAsking': 'Démarrer sans pilote automatique',
   'voice.conversation': 'Conversation',
@@ -821,68 +820,34 @@ const Map<String, Object> catalogFrCA = {
   'voice.say': 'Dites « {allow} » ou « {deny} »',
   'voice.sayCode': 'Dites « oui » et le code de la question, ou « non »',
   'voice.buttonOnly': 'Seul le bouton peut l’autoriser. Dites « non » pour refuser.',
-  'voice.tasks': 'Tâches en arrière-plan',
-  'voice.taskQueued': 'En file d’attente',
-  'voice.taskWorking': 'En cours',
-  'voice.taskApproval': 'A besoin de votre accord',
-  'voice.taskAnswer': 'A besoin d’une réponse',
-  'voice.taskDone': 'Terminée',
-  'voice.taskTrouble': 'Terminée, mais avec des problèmes',
-  'voice.taskFailed': 'Échec',
-  'voice.taskStopped': 'Arrêtée',
-  'voice.taskStopping': 'Arrêt en cours…',
-  'voice.taskOf': 'Tâche : {title}',
-  'voice.tasksGoOn': 'La conversation est finie, les tâches continuent',
-  'voice.taskSteps': {
-    'one': '{done} sur {count} étape',
-    'many': '{done} sur {count} d’étapes',
-    'other': '{done} sur {count} étapes',
-  },
-  'voice.taskStepsDone': {
-    'one': '{count} étape faite',
-    'many': '{count} d’étapes faites',
-    'other': '{count} étapes faites',
-  },
-  'voice.tasksWorking': {
-    'one': '{count} en cours',
-    'many': '{count} en cours',
-    'other': '{count} en cours',
-  },
-  'voice.tasksNeedYou': {
-    'one': '{count} vous attend',
-    'many': '{count} vous attendent',
-    'other': '{count} vous attendent',
-  },
-  'voice.tasksQueued': {
-    'one': '{count} en attente',
-    'many': '{count} en attente',
-    'other': '{count} en attente',
-  },
-  'voice.tasksDone': {
-    'one': '{count} terminée',
-    'many': '{count} terminées',
-    'other': '{count} terminées',
-  },
-  'voice.tasksTrouble': {
-    'one': '{count} avec des problèmes',
-    'many': '{count} avec des problèmes',
-    'other': '{count} avec des problèmes',
-  },
-  'voice.tasksFailed': {
-    'one': '{count} en échec',
-    'many': '{count} en échec',
-    'other': '{count} en échec',
-  },
-  'voice.tasksStopped': {
-    'one': '{count} arrêtée',
-    'many': '{count} arrêtées',
-    'other': '{count} arrêtées',
-  },
-  'voice.tasksMore': {
-    'one': '{count} autre finie',
-    'many': '{count} autres finies',
-    'other': '{count} autres finies',
-  },
+  'mcpPermissionWarn':
+      'Cet outil peut supprimer ou modifier des données sur le serveur. Avec « Toujours autoriser », il s’exécute sans demander, dans tous les modes.',
+  'mcpPermissionWarnConfirm': 'Autoriser quand même',
+  'mcpRemoveConfirm': 'Retirer {name} de cet appareil, avec ses en-têtes et sa connexion ?',
+  'mcpAppOnly': 'pour l’app uniquement',
+  'mcpPermission.custom': 'Personnalisé',
+  'mcpPermissionWarnMany':
+      'Outils ici qui peuvent supprimer ou modifier des données sur le serveur : {count}. Avec « Toujours autoriser », ils s’exécutent sans demander, dans tous les modes.',
+  'mcpPermissionForGroup': 'Autorisation pour chaque outil de « {group} »',
+  'mcpPermissionForAll': 'Autorisation pour chaque outil du serveur {name}',
+  'mcpPermissionKept':
+      'Outils que le serveur ne liste plus et qui gardent une autorisation : {count}. Leurs « Toujours demander » et « Bloquer » s’appliquent de nouveau s’il les liste, alors qu’un « Toujours autoriser » part avec son outil.',
+  'mcpPermissionForget': 'Les oublier',
+  'mcpGroupsNote':
+      'Chaque outil est dans un seul groupe, le premier qui lui convient : « Pour l’app uniquement », « Modifient ou suppriment des données » (avec interface ou sans), « Interactifs », « Lecture seule ». Ainsi, « Toujours autoriser » sur « Interactifs » ou « Lecture seule » ne couvre jamais un outil qui écrit. L’autorisation d’un groupe est posée sur chacun de ses outils ; un outil changé à part rend le groupe « Personnalisé », et un outil que le serveur ajoute plus tard commence « Selon le mode ».',
+  'mcpGroup.all': 'Tous les outils',
+  'mcpGroup.app': 'Pour l’app uniquement',
+  'mcpGroup.write': 'Modifient ou suppriment des données',
+  'mcpGroup.interactive': 'Interactifs',
+  'mcpGroup.read': 'Lecture seule',
+  'mcpGroupHead': '{group} · {count}',
+  'mcpGroupList': 'Les outils de ce groupe',
+  'mcpGroupShown': 'Correspondent : {shown} sur {count}',
+  'mcpGroupChoiceCount': '{choice} : {count}',
+  'mcpFilter': 'Trouver un outil par son nom',
+  'mcpFilterNote':
+      'Le filtre ne fait que raccourcir la liste : l’autorisation d’un groupe, et « Tous les outils », s’appliquent toujours à chaque outil du groupe ou du serveur, affiché ou non.',
+  'thinkingFallback': 'Par défaut ({level} non disponible pour ces modèles)',
 };
 
 /// The plural categories of `fr-CA` (`Intl.PluralRules`).

@@ -907,4 +907,32 @@ export const catalog: AgentLabelCatalog = {
     many: 'Jeszcze {count} zakończonych',
     other: 'Jeszcze {count} zakończonego',
   },
+  mcpPermissionWarn:
+    'To narzędzie może usuwać lub zmieniać dane na serwerze. Z „Zawsze zezwalaj” działa bez pytania, w każdym trybie.',
+  mcpPermissionWarnConfirm: 'Zezwól mimo to',
+  mcpRemoveConfirm: 'Usunąć {name} z tego urządzenia razem z jego nagłówkami i logowaniem?',
+  mcpAppOnly: 'tylko dla aplikacji',
+  'mcpPermission.custom': 'Niestandardowe',
+  mcpPermissionWarnMany:
+    'Narzędzia tutaj, które mogą usuwać lub zmieniać dane na serwerze: {count}. Z „Zawsze zezwalaj” działają bez pytania, w każdym trybie.',
+  mcpPermissionForGroup: 'Uprawnienie dla każdego narzędzia w grupie „{group}”',
+  mcpPermissionForAll: 'Uprawnienie dla każdego narzędzia serwera {name}',
+  mcpPermissionKept:
+    'Narzędzia, których serwer teraz nie podaje, a które mają zapisane uprawnienie: {count}. Ich „Zawsze pytaj” i „Zablokuj” znów obowiązują, jeśli je poda; „Zawsze zezwalaj” znika razem z narzędziem.',
+  mcpPermissionForget: 'Zapomnij je',
+  mcpGroupsNote:
+    'Każde narzędzie jest tylko w jednej grupie, pierwszej pasującej: „Tylko dla aplikacji”, „Zmieniają lub usuwają dane” (z interfejsem lub bez), „Interaktywne”, „Tylko odczyt”. Dlatego „Zawsze zezwalaj” dla „Interaktywne” lub „Tylko odczyt” nigdy nie obejmuje narzędzia, które zapisuje. Uprawnienie grupy ustawia się każdemu jej narzędziu; narzędzie zmienione osobno sprawia, że grupa jest „Niestandardowe”, a to, które serwer doda później, zaczyna od „Według trybu”.',
+  'mcpGroup.all': 'Wszystkie narzędzia',
+  'mcpGroup.app': 'Tylko dla aplikacji',
+  'mcpGroup.write': 'Zmieniają lub usuwają dane',
+  'mcpGroup.interactive': 'Interaktywne',
+  'mcpGroup.read': 'Tylko odczyt',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Narzędzia w tej grupie',
+  mcpGroupShown: 'Pasujące: {shown} z {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Znajdź narzędzie po nazwie',
+  mcpFilterNote:
+    'Filtr tylko zawęża listę: uprawnienie grupy i „Wszystkie narzędzia” nadal ustawiają się każdemu narzędziu grupy lub serwera, widocznemu czy nie.',
+  thinkingFallback: 'Domyślnie ({level} niedostępne dla tych modeli)',
 }

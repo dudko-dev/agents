@@ -863,4 +863,32 @@ export const catalog: AgentLabelCatalog = {
     many: '{count} autres finies',
     other: '{count} autres finies',
   },
+  mcpPermissionWarn:
+    'Cet outil peut supprimer ou modifier des données sur le serveur. Avec « Toujours autoriser », il s’exécute sans demander, dans tous les modes.',
+  mcpPermissionWarnConfirm: 'Autoriser quand même',
+  mcpRemoveConfirm: 'Retirer {name} de cet appareil, avec ses en-têtes et sa connexion ?',
+  mcpAppOnly: 'pour l’app uniquement',
+  'mcpPermission.custom': 'Personnalisé',
+  mcpPermissionWarnMany:
+    'Outils ici qui peuvent supprimer ou modifier des données sur le serveur : {count}. Avec « Toujours autoriser », ils s’exécutent sans demander, dans tous les modes.',
+  mcpPermissionForGroup: 'Autorisation pour chaque outil de « {group} »',
+  mcpPermissionForAll: 'Autorisation pour chaque outil du serveur {name}',
+  mcpPermissionKept:
+    'Outils que le serveur ne liste plus et qui gardent une autorisation : {count}. Leurs « Toujours demander » et « Bloquer » s’appliquent de nouveau s’il les liste, alors qu’un « Toujours autoriser » part avec son outil.',
+  mcpPermissionForget: 'Les oublier',
+  mcpGroupsNote:
+    'Chaque outil est dans un seul groupe, le premier qui lui convient : « Pour l’app uniquement », « Modifient ou suppriment des données » (avec interface ou sans), « Interactifs », « Lecture seule ». Ainsi, « Toujours autoriser » sur « Interactifs » ou « Lecture seule » ne couvre jamais un outil qui écrit. L’autorisation d’un groupe est posée sur chacun de ses outils ; un outil changé à part rend le groupe « Personnalisé », et un outil que le serveur ajoute plus tard commence « Selon le mode ».',
+  'mcpGroup.all': 'Tous les outils',
+  'mcpGroup.app': 'Pour l’app uniquement',
+  'mcpGroup.write': 'Modifient ou suppriment des données',
+  'mcpGroup.interactive': 'Interactifs',
+  'mcpGroup.read': 'Lecture seule',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Les outils de ce groupe',
+  mcpGroupShown: 'Correspondent : {shown} sur {count}',
+  mcpGroupChoiceCount: '{choice} : {count}',
+  mcpFilter: 'Trouver un outil par son nom',
+  mcpFilterNote:
+    'Le filtre ne fait que raccourcir la liste : l’autorisation d’un groupe, et « Tous les outils », s’appliquent toujours à chaque outil du groupe ou du serveur, affiché ou non.',
+  thinkingFallback: 'Par défaut ({level} non disponible pour ces modèles)',
 }

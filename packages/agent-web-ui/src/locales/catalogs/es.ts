@@ -860,4 +860,32 @@ export const catalog: AgentLabelCatalog = {
     many: '{count} terminadas más',
     other: '{count} terminadas más',
   },
+  mcpPermissionWarn:
+    'Esta herramienta puede borrar o cambiar datos en el servidor. Con «Permitir siempre» se ejecuta sin preguntar, en cualquier modo.',
+  mcpPermissionWarnConfirm: 'Permitir de todos modos',
+  mcpRemoveConfirm: '¿Quitar {name} de este dispositivo, con sus cabeceras y su sesión?',
+  mcpAppOnly: 'solo para la app',
+  'mcpPermission.custom': 'Personalizado',
+  mcpPermissionWarnMany:
+    'Herramientas de aquí que pueden borrar o cambiar datos en el servidor: {count}. Con «Permitir siempre» se ejecutan sin preguntar, en cualquier modo.',
+  mcpPermissionForGroup: 'Permiso para cada herramienta de «{group}»',
+  mcpPermissionForAll: 'Permiso para cada herramienta del servidor {name}',
+  mcpPermissionKept:
+    'Herramientas que el servidor no lista ahora y que conservan un permiso: {count}. Su «Preguntar siempre» y «Bloquear» vuelven a valer si las lista; un «Permitir siempre» se va con su herramienta.',
+  mcpPermissionForget: 'Olvidarlos',
+  mcpGroupsNote:
+    'Cada herramienta está en un solo grupo, el primero que le corresponde: «Solo para la app», «Cambian o borran datos» (con interfaz o sin ella), «Interactivas», «Solo lectura». Por eso «Permitir siempre» en «Interactivas» o «Solo lectura» nunca cubre una herramienta que escribe. El permiso de un grupo se pone en cada una de sus herramientas; una herramienta cambiada por separado deja el grupo en «Personalizado», y una que el servidor añada después empieza «Según el modo».',
+  'mcpGroup.all': 'Todas las herramientas',
+  'mcpGroup.app': 'Solo para la app',
+  'mcpGroup.write': 'Cambian o borran datos',
+  'mcpGroup.interactive': 'Interactivas',
+  'mcpGroup.read': 'Solo lectura',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Herramientas de este grupo',
+  mcpGroupShown: 'Coinciden: {shown} de {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Buscar una herramienta por nombre',
+  mcpFilterNote:
+    'El filtro solo acorta la lista: el permiso de un grupo, y «Todas las herramientas», se siguen poniendo en cada herramienta del grupo o del servidor, se muestre o no.',
+  thinkingFallback: 'Predeterminado ({level} no disponible para estos modelos)',
 }

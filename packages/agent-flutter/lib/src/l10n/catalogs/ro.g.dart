@@ -161,7 +161,6 @@ const Map<String, Object> catalogRo = {
   'cmd.askAll': 'Întreabă înainte de fiecare apel de instrument',
   'cmd.readOnly': 'Doar citire; schimbările sunt refuzate',
   'cmd.think': 'Setează gândirea: {levels}',
-  'cmd.voice': 'Începeți o conversație vocală',
   'thinking': 'Gândire',
   'thinking.off': 'Implicit',
   'thinking.none': 'Fără gândire',
@@ -767,7 +766,7 @@ const Map<String, Object> catalogRo = {
   'voice.headphones': 'Cu căști, întreruperea funcționează mai sigur.',
   'voice.autopilotWarning': 'Pilotul automat va fi activ în timpul conversației',
   'voice.autopilotWarningNote':
-      'Chatul este acum în modul „{mode}”. Într-o conversație acțiunile se execută fără întrebări, inclusiv cele ireversibile. Dezactivare: cu butonul sau spunând „întreabă-mă”.',
+      'Chatul este acum în modul „{mode}”. Într-o conversație acțiunile se execută fără întrebări; cele ireversibile sunt anunțate înainte. Dezactivare: cu butonul sau spunând „întreabă-mă”.',
   'voice.begin': 'Începeți',
   'voice.beginAsking': 'Începeți fără pilot automat',
   'voice.conversation': 'Conversație',
@@ -808,64 +807,35 @@ const Map<String, Object> catalogRo = {
   'voice.say': 'Spuneți „{allow}” sau „{deny}”',
   'voice.sayCode': 'Spuneți „da” și codul din întrebare, sau „nu”',
   'voice.buttonOnly': 'Doar butonul poate permite. Spuneți „nu” pentru a refuza.',
-  'voice.tasks': 'Sarcini în fundal',
-  'voice.taskQueued': 'În așteptare',
-  'voice.taskWorking': 'În lucru',
-  'voice.taskApproval': 'Are nevoie de aprobare',
-  'voice.taskAnswer': 'Are nevoie de un răspuns',
-  'voice.taskDone': 'Gata',
-  'voice.taskTrouble': 'Gata, dar cu probleme',
-  'voice.taskFailed': 'Nu a reușit',
-  'voice.taskStopped': 'Oprită',
-  'voice.taskStopping': 'Se oprește…',
-  'voice.taskOf': 'Sarcină: {title}',
-  'voice.tasksGoOn': 'Conversația s-a încheiat, sarcinile continuă',
-  'voice.taskSteps': {
-    'one': '{done} din {count} pas',
-    'few': '{done} din {count} pași',
-    'other': '{done} din {count} de pași',
-  },
-  'voice.taskStepsDone': {
-    'one': '{count} pas făcut',
-    'few': '{count} pași făcuți',
-    'other': '{count} de pași făcuți',
-  },
-  'voice.tasksWorking': {
-    'one': '{count} în lucru',
-    'few': '{count} în lucru',
-    'other': '{count} în lucru',
-  },
-  'voice.tasksNeedYou': {
-    'one': '{count} vă așteaptă',
-    'few': '{count} vă așteaptă',
-    'other': '{count} vă așteaptă',
-  },
-  'voice.tasksQueued': {
-    'one': '{count} în așteptare',
-    'few': '{count} în așteptare',
-    'other': '{count} în așteptare',
-  },
-  'voice.tasksDone': {'one': '{count} gata', 'few': '{count} gata', 'other': '{count} gata'},
-  'voice.tasksTrouble': {
-    'one': '{count} cu probleme',
-    'few': '{count} cu probleme',
-    'other': '{count} cu probleme',
-  },
-  'voice.tasksFailed': {
-    'one': '{count} nereușită',
-    'few': '{count} nereușite',
-    'other': '{count} nereușite',
-  },
-  'voice.tasksStopped': {
-    'one': '{count} oprită',
-    'few': '{count} oprite',
-    'other': '{count} oprite',
-  },
-  'voice.tasksMore': {
-    'one': 'Încă {count} încheiată',
-    'few': 'Încă {count} încheiate',
-    'other': 'Încă {count} încheiate',
-  },
+  'mcpPermissionWarn':
+      'Acest instrument poate șterge sau modifica date pe server. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  'mcpPermissionWarnConfirm': 'Permite oricum',
+  'mcpRemoveConfirm':
+      'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
+  'mcpAppOnly': 'doar pentru aplicație',
+  'mcpPermission.custom': 'Personalizat',
+  'mcpPermissionWarnMany':
+      'Instrumente de aici care pot șterge sau modifica date pe server: {count}. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  'mcpPermissionForGroup': 'Permisiune pentru fiecare instrument din „{group}”',
+  'mcpPermissionForAll': 'Permisiune pentru fiecare instrument al serverului {name}',
+  'mcpPermissionKept':
+      'Instrumente pe care serverul nu le listează acum și care își păstrează o permisiune: {count}. „Întreabă întotdeauna” și „Blochează” ale lor se aplică iar dacă le listează; un „Permite întotdeauna” dispare odată cu instrumentul său.',
+  'mcpPermissionForget': 'Uită-le',
+  'mcpGroupsNote':
+      'Fiecare instrument este într-un singur grup, primul care i se potrivește: „Doar pentru aplicație”, „Modifică sau șterg date” (cu interfață sau fără), „Interactive”, „Doar citire”. Astfel, „Permite întotdeauna” pe „Interactive” sau „Doar citire” nu acoperă niciodată un instrument care scrie. Permisiunea unui grup se pune pe fiecare instrument al lui; un instrument schimbat separat face grupul „Personalizat”, iar unul adăugat mai târziu de server pornește cu „După mod”.',
+  'mcpGroup.all': 'Toate instrumentele',
+  'mcpGroup.app': 'Doar pentru aplicație',
+  'mcpGroup.write': 'Modifică sau șterg date',
+  'mcpGroup.interactive': 'Interactive',
+  'mcpGroup.read': 'Doar citire',
+  'mcpGroupHead': '{group} · {count}',
+  'mcpGroupList': 'Instrumentele din acest grup',
+  'mcpGroupShown': 'Se potrivesc: {shown} din {count}',
+  'mcpGroupChoiceCount': '{choice}: {count}',
+  'mcpFilter': 'Găsiți un instrument după nume',
+  'mcpFilterNote':
+      'Filtrul doar scurtează lista: permisiunea unui grup, și „Toate instrumentele”, se pun în continuare pe fiecare instrument al grupului sau al serverului, afișat sau nu.',
+  'thinkingFallback': 'Implicit ({level} nu este disponibil pentru aceste modele)',
 };
 
 /// The plural categories of `ro` (`Intl.PluralRules`).
