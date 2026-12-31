@@ -67,7 +67,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
       PlannerPromptContext(
         pageContext: pageContextOf(ctx),
         goal: effectiveGoal,
-        attachments: ctx.attachmentsNote,
+        attachments: ctx.messageNote,
         state: state,
         toolCatalog: ctx.toolCatalog,
         mode: mode,

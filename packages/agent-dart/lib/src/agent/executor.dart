@@ -112,7 +112,7 @@ Future<StepOutcome> executeStep(
     ExecutorPromptContext(
       pageContext: pageContextOf(ctx),
       goal: goal,
-      attachments: ctx.attachmentsNote,
+      attachments: ctx.messageNote,
       state: state,
       step: step.description,
       direct: step.direct,

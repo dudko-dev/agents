@@ -109,6 +109,8 @@ class RunOptions {
     this.thinking,
     this.context,
     this.toolApprovalMode,
+    this.byVoice,
+    this.readAloudUpTo,
   });
 
   /// This run's consent mode, its own: in place of the agent's, and without changing the agent's.
@@ -169,6 +171,15 @@ class RunOptions {
   /// This run with or without the planner (true | false | 'auto'), whatever `config.planning`
   /// says.
   final Object? planning;
+
+  /// The goal is what the person SAID, turned into text by speech recognition, not what they
+  /// typed: the stages are told so (the words may be misheard). Not kept for a resume.
+  final bool? byVoice;
+
+  /// The previous answer was being read aloud and the person stopped it: the last words they
+  /// heard ('' for none of it). The stages are told, so "what was next" means that place. Null:
+  /// it was not cut. Not kept for a resume.
+  final String? readAloudUpTo;
 }
 
 /// What [Agent.compact] did.
@@ -1777,12 +1788,18 @@ class Agent implements HelperAgent, TaskAgent {
               tools: learning!.tools.keys.toList(),
             ),
       images: images.isNotEmpty ? images : null,
-      // No file now, but one in an earlier turn: the model is told, or it answers about a
-      // picture it only read the name of.
-      attachmentsNote:
-          images.isEmpty && history.any((m) => m.role == 'user' && hasAttachedMark(m.content))
-          ? noAttachmentNote
-          : null,
+      messageNote: _messageNoteOf([
+        // No file now, but one in an earlier turn: the model is told, or it answers about a
+        // picture it only read the name of.
+        images.isEmpty && history.any((m) => m.role == 'user' && hasAttachedMark(m.content))
+            ? noAttachmentNote
+            : '',
+        opts.byVoice == true ? spokenRequestNote : '',
+        switch (opts.readAloudUpTo) {
+          final heard? => readAloudNote(heard),
+          null => '',
+        },
+      ]),
     );
     // Memory is text: an image is remembered by its name, not its pixels.
     if (resumed == null) {
@@ -2830,7 +2847,15 @@ RunOptions _withSignal(RunOptions o, AbortSignal signal) => RunOptions(
   thinking: o.thinking,
   toolApprovalMode: o.toolApprovalMode,
   context: o.context,
+  byVoice: o.byVoice,
+  readAloudUpTo: o.readAloudUpTo,
 );
+
+/// What the stages are told of the message, a line each; null when there is nothing to tell.
+String? _messageNoteOf(List<String> notes) {
+  final note = notes.where((n) => n.isNotEmpty).join('\n');
+  return note.isEmpty ? null : note;
+}
 
 /// `splitComplexityTag` with the parse module's shape.
 ({String description, String? complexity}) splitComplexityTagOf(String step) {

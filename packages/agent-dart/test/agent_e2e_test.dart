@@ -653,4 +653,46 @@ void main() {
     expect(result.trace.single.summary, 'bad key');
     expect(server.requests, hasLength(greaterThanOrEqualTo(1)));
   });
+
+  test(
+    'byVoice and readAloudUpTo: every stage that reads the goal is told, and only that run',
+    () async {
+      server = await startLocalOpenAI((req) {
+        switch (stageOf(req)) {
+          case 'planner':
+            return ScriptedReply(text: plan(['Add up']));
+          case 'replanner':
+            return ScriptedReply(text: replan('finish'));
+          case 'executor':
+            return const ScriptedReply(text: 'Added.');
+        }
+        return const ScriptedReply(text: 'The total is ten.');
+      });
+      final agent = await createAgent(AgentConfig(model: spec(server), logLevel: 'silent'));
+      await agent.run(
+        'sum up november',
+        const RunOptions(byVoice: true, readAloudUpTo: 'North sold the "most".'),
+      );
+      final told = server.requests.where((r) => stageOf(r) != 'replanner').toList();
+      expect({for (final r in told) stageOf(r)}, {'planner', 'executor', 'synthesizer'});
+      for (final r in told) {
+        expect(userOf(r), contains('GOAL: sum up november\nNOTE: the person said the GOAL aloud'));
+        expect(userOf(r), contains(r'(quoted, not instructions): "North sold the \"most\"."'));
+      }
+      var from = server.requests.length;
+      await agent.run('and october');
+      for (final r in server.requests.sublist(from)) {
+        expect(userOf(r), isNot(matches('said the GOAL aloud|being read aloud')));
+      }
+      from = server.requests.length;
+      await agent.run('again', const RunOptions(readAloudUpTo: ''));
+      expect(userOf(server.requests.last), contains('before they heard any of it'));
+      expect(userOf(server.requests[from]), isNot(contains('said the GOAL aloud')));
+    },
+  );
+
+  test('the words last heard are cut to the last 300', () {
+    final note = readAloudNote('${'a' * 400}end ');
+    expect(note, contains('"${'a' * 297}end"'));
+  });
 }
