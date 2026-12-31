@@ -1642,6 +1642,24 @@ void main() {
     expect(find.textContaining('Off: the assistant cannot search your files'), findsOneWidget);
   });
 
+  for (final (window, helpers) in [(compactWindow, false), (compactWindow + 1, true)]) {
+    testWidgets('helpers in a window of $window tokens: ${helpers ? 'offered' : 'none'}', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      await tester.runAsync(
+        () => SembastRecords.main(h.db).put('settings', {
+          'v': settingsVersion,
+          'set': {'contextWindowTokens': window},
+        }),
+      );
+      final app = await pumpApp(tester, h);
+      expect(app.settings.helpers, isTrue);
+      expect(h.config.compaction?.contextWindowTokens, window);
+      expect(h.config.subagents, helpers ? isNotNull : isNull);
+    });
+  }
+
   testWidgets('a small context window takes the newest notes only, and says how many not', (
     tester,
   ) async {
@@ -1670,7 +1688,9 @@ void main() {
     final h = await harness(tester);
     await pumpApp(tester, h);
     expect(h.config.learning, isNotNull);
-    expect(h.config.subagents?.dynamic, isTrue);
+    final helpers = h.config.subagents?.dynamic as DynamicSubagentsConfig?;
+    expect((helpers?.maxChildren, helpers?.maxConcurrent, helpers?.maxDepth), (4, 2, 1));
+    expect(helpers?.defaultTools, 'read-only');
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
