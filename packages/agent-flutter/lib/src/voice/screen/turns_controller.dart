@@ -270,6 +270,7 @@ class VoiceTurnsController extends ChangeNotifier implements AgentChatTurns {
       header: on && (o.showTimer || (o.showAutopilot && now.autopilot))
           ? _Head(controller: this, compact: compact)
           : null,
+      clocked: on && o.showTimer,
       composer: !composer
           ? null
           : ComposerVoiceTurns(

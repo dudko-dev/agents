@@ -392,11 +392,13 @@ void main() {
   group('a turn', () {
     _turnsTest('listen, countdown, send as spoken, work, read, listen: one height', (r) async {
       await r.pump();
+      expect(find.byType(StatusDot), findsOneWidget);
       await r.on();
       final height = r.composerHeight;
       void same() => expect(r.composerHeight, height, reason: '${r.status}');
 
       expect(_key('turns-face'), findsOneWidget);
+      expect(find.byType(StatusDot), findsNothing, reason: 'the clock says what it would');
       expect(_key('turns-timer'), findsOneWidget);
       expect(find.text('Turn by turn'), findsWidgets);
       await r.say('Sum up November');
@@ -438,6 +440,7 @@ void main() {
       expect(r.announced, 'Turn by turn is off');
       expect(_key('turns-face'), findsNothing);
       expect(_key('turns-timer'), findsNothing);
+      expect(find.byType(StatusDot), findsOneWidget);
     });
 
     _turnsTest('Cancel keeps the words from going', (r) async {
@@ -694,6 +697,7 @@ void main() {
         expect(r.turns.state.value.autopilot, isTrue);
         expect(_key('turns-timer'), findsNothing);
         expect(_key('turns-autopilot'), findsNothing);
+        expect(find.byType(StatusDot), findsOneWidget, reason: 'no clock to say it instead');
       },
     );
 

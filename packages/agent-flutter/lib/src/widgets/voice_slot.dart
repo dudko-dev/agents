@@ -201,6 +201,7 @@ class AgentChatTurnsParts {
   const AgentChatTurnsParts({
     this.active = false,
     this.header,
+    this.clocked = false,
     this.composer,
     this.reading,
     this.dock,
@@ -213,6 +214,10 @@ class AgentChatTurnsParts {
 
   /// The mode's indicator in the header (autopilot and the clock).
   final Widget? header;
+
+  /// [header] shows the clock: it says what the chat's status would, which gives way to it - and,
+  /// on a phone, so does the conversation's total.
+  final bool clocked;
   final ComposerVoiceTurns? composer;
   final ChatTurnsReading? reading;
 

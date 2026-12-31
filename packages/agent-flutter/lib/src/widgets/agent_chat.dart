@@ -2553,6 +2553,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 head: head,
                 low: lowHeader,
                 voiceBelow: below,
+                clocked: turns?.clocked ?? false,
               )
             : null;
         return Column(
@@ -2696,10 +2697,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     required Widget? head,
     required bool low,
     required bool voiceBelow,
+    // Voice turn by turn shows its clock in the header.
+    required bool clocked,
   }) {
     final status = s.isRunning ? 'running' : s.status;
     final talking = talk?.active ?? false;
-    final usage = widget.showTotalUsage && !(talking && (narrow || low));
+    // A voice mode's clock says what the status would.
+    final indicated = talking || clocked;
+    final usage = widget.showTotalUsage && !(indicated && (narrow || low));
     // The chats that are not shown and wait for the person, for the list's button and what a
     // screen reader is told.
     final activity = history && _several && widget.showChatActivity;
@@ -2776,9 +2781,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       ),
       // A narrow header keeps the dot and drops the word.
       // While a conversation by voice is on, its indicator says what the status would.
-      if (widget.showStatus && !talking) StatusDot(status: status, showText: false),
+      if (widget.showStatus && !indicated) StatusDot(status: status, showText: false),
       // ... and so does a chat between two panels, once the usage has given way.
-      if (widget.showStatus && !narrow && !talking)
+      if (widget.showStatus && !narrow && !indicated)
         HeaderPart(
           fit: HeaderFit.drop,
           joined: true,
