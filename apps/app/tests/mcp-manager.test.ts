@@ -189,6 +189,36 @@ describe('MCP manager: the person’s per-tool permissions, wired', () => {
     assert.deepEqual(readRecords()[0].toolPermissions, { temp_deny: 'deny' })
   })
 
+  test('guard: a restored "Block" filed under a tool’s key name holds at the first listing', async () => {
+    const server = await serve()
+    server.addTool('read.all')
+    server.addTool('list (x)')
+    local.clear()
+    // What a restore of a Flutter backup writes (`backup/flutter.ts`).
+    writeRecords([
+      {
+        id: 'flutter-mcp-1',
+        name: 'docs',
+        url: server.url,
+        auth: 'none',
+        headerNames: [],
+        enabled: true,
+        skills: false,
+        apps: false,
+        toolPermissions: { read_all: 'deny', list__x_: 'allow' },
+      },
+    ])
+    const manager = (current = new McpManager())
+    await manager.refresh('flutter-mcp-1')
+    assert.equal(viewOf(manager, 'flutter-mcp-1').status, 'connected')
+    assert.deepEqual(manager.getSnapshot().rules, {
+      docs__read_all: 'deny',
+      docs__list__x_: 'allow',
+    })
+    assert.ok(!Object.hasOwn(manager.getSnapshot().tools, 'docs__read_all'))
+    assert.deepEqual(readRecords()[0].toolPermissions, { 'read.all': 'deny', 'list (x)': 'allow' })
+  })
+
   test('guard: "Block" takes a tool out of its app’s reach - unknown to it, its call refused before anything is sent', async () => {
     const server = await serve({ appTools: true })
     // A model tool whose name sanitizes like the app-only `flights.refresh`'s: one key each.

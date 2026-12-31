@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mcpToolKey(server, tool)`: the key a server's tool is mounted under, for a rule or a choice
+  filed about it.
 - **`limits.whenThinking: 'ceiling'` never asks for more than half the context window.** On a
   server with a small window the stage's largest default cap was more than a request can hold, and
   the server refused it.

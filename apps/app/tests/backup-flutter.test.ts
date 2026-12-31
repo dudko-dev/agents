@@ -715,14 +715,19 @@ describe('guard: a Flutter backup is somebody else’s bytes', () => {
     assert.equal(opened.chats?.ok, true)
   })
 
-  test('guard: an MCP tool name with `__` in it fails the list', async () => {
+  test('guard: a rule for a tool whose key has `__` is restored, not a reason to fail', async () => {
     const opened = await open(
       await edited('v1.zip', ENTRY.mcp, (list) => [
-        { ...list[0], toolPermissions: { maps__a__b: 'allow' } },
+        // `list (all)` as the Flutter app files it, and a name with `__` of its own.
+        { ...list[0], toolPermissions: { maps__list__all_: 'deny', maps__a__b: 'ask' } },
         ...list.slice(1),
       ]),
     )
-    assert.equal(opened.mcp?.ok, false)
+    assert.equal(opened.mcp?.ok, true)
+    const maps = (opened.mcp as { value: { name: string; toolPermissions: unknown }[] }).value.find(
+      (s) => s.name === 'maps',
+    )
+    assert.deepEqual(maps?.toolPermissions, { list__all_: 'deny', a__b: 'ask' })
   })
 
   test('guard: an MCP rule of another value fails the list', async () => {

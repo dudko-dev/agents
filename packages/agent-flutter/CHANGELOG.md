@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServers.add` and `load` take a permission filed under a tool's own name (`docs__read.all`)
+  as the one for the key the tool is mounted by (`docs__read_all`).
 - `McpServers`: a tool a server no longer lists loses its "Always allow"; "Ask" and "Never" are
   kept, shown in `McpServersPanel` and can be forgotten (`unlistedChoices`, `forgetUnlisted`).
 - `McpServersPanel`: the tools are grouped (for the app only, changes or deletes data,

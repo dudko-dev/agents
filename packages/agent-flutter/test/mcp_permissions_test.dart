@@ -309,4 +309,59 @@ void main() {
     expect(rules(servers), {'files__look': ToolPermission.allow});
     expect(find.text('Forget them'), findsNothing);
   });
+
+  testWidgets('guard: a rule filed under a tool\'s own name moves to the key it is mounted by, '
+      'added or read from the vault; two that meet take the stricter', (tester) async {
+    final fake = FakeMcp([toolOf('read.all'), toolOf('list (x)')]);
+    final vault = MemoryVaultForTests();
+    final servers = McpServers(
+      vault: vault,
+      redirectUrl: 'dudkoagent://oauth',
+      httpClient: fake.client,
+    );
+    addTearDown(servers.dispose);
+    await tester.runAsync(
+      () => servers.add(
+        McpServerSpec(
+          name: 'files',
+          url: 'https://mcp.example/mcp',
+          toolPermissions: const {
+            'files__read.all': ToolPermission.deny,
+            'files__list__x_': ToolPermission.allow,
+            'files__list (x)': ToolPermission.ask,
+            'files__old*': ToolPermission.ask,
+          },
+        ),
+      ),
+    );
+    final moved = {
+      'files__read_all': ToolPermission.deny,
+      'files__list__x_': ToolPermission.ask,
+      'files__old*': ToolPermission.ask,
+    };
+    expect(rules(servers), moved);
+
+    // What an earlier write left in the vault is read the same way.
+    final listKey = (await tester.runAsync(vault.listSecretIds))!.single;
+    await tester.runAsync(
+      () => vault.setSecret(
+        listKey,
+        jsonEncode([
+          {
+            'name': 'files',
+            'url': 'https://mcp.example/mcp',
+            'toolPermissions': {'files__read.all': 'deny'},
+          },
+        ]),
+      ),
+    );
+    final again = McpServers(
+      vault: vault,
+      redirectUrl: 'dudkoagent://oauth',
+      httpClient: fake.client,
+    );
+    addTearDown(again.dispose);
+    await tester.runAsync(again.load);
+    expect(rules(again), {'files__read_all': ToolPermission.deny});
+  });
 }
