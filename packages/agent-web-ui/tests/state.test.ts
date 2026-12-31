@@ -283,6 +283,18 @@ test('consent requests are tracked until resolved; policy denials are recorded t
   })
   assert.equal(ruled.approvals[1].rule, 'add_*')
   assert.equal(ruled.approvals[1].summary, undefined)
+  // Outside what a schedule's run was allowed (a field a newer core sends).
+  const beyond = (beyondGrant: unknown) =>
+    event(s, {
+      type: 'tool.approval-requested',
+      id: 'a2',
+      name: 'add_note',
+      input: {},
+      readOnly: false,
+      beyondGrant,
+    } as never).approvals[1]
+  assert.equal(beyond(true).beyondGrant, true)
+  for (const other of [false, 'yes', undefined]) assert.equal('beyondGrant' in beyond(other), false)
   // The tool's own words about the call are kept as text, capped.
   const summed = event(s, {
     type: 'tool.approval-requested',

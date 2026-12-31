@@ -22,7 +22,8 @@ export interface ToolApprovalPromptProps {
    * (`approval.rule`): the core asks it every time, and no "always allow" answers a rule, so it
    * is not offered there. `false` offers it nowhere; a function decides per request (it may offer
    * it on a rule's request too - the grant is kept, and the rule still asks). Never offered on a
-   * change of the app (`approval.change`): that is asked every time.
+   * change of the app (`approval.change`): that is asked every time - nor on a request beyond what
+   * a schedule's run was allowed (`approval.beyondGrant`).
    */
   allowRemember?: boolean | ((approval: ApprovalView) => boolean)
   /**
@@ -439,8 +440,10 @@ export const ToolApprovalPrompt = ({
 }: ToolApprovalPromptProps) => {
   const L = useLabels(labels)
   if (approvals.length === 0) return null
+  // (Beyond what a schedule's run was allowed: once only, whatever the host says.)
   const mayRemember = (a: ApprovalView): boolean =>
-    typeof allowRemember === 'function' ? allowRemember(a) : allowRemember && !a.rule
+    !a.beyondGrant &&
+    (typeof allowRemember === 'function' ? allowRemember(a) : allowRemember && !a.rule)
   return (
     <div className={['awr-approvals', className].filter(Boolean).join(' ')} role="alert">
       {approvals.map((a) => {

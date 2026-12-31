@@ -421,6 +421,12 @@ export interface ApprovalView {
    */
   mcpSkills?: string[]
   /**
+   * Set when a run of a schedule asks for a tool outside what was allowed for it
+   * (`ToolApprovalRequest.beyondGrant` of a core that has it): a person decides, on autopilot too,
+   * and `<ToolApprovalPrompt>` offers no "Always allow" on it.
+   */
+  beyondGrant?: true
+  /**
    * Set when the call would change the app itself (the core's `change`): the card shows it in
    * place of the input, and offers no "always allow" - such a call is asked every time.
    */
