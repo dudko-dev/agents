@@ -297,5 +297,9 @@
   "fl.drop.title": "Vols descartar el que has escrit?",
   "fl.drop.text": "El que has escrit en altres xats es perd.",
   "fl.keyRefusedName": "No es pot definir {name}.",
-  "fl.appearanceNote": "El vidre es torna opac tot sol quan el dispositiu demana més contrast."
+  "fl.appearanceNote": "El vidre es torna opac tot sol quan el dispositiu demana més contrast.",
+  "fl.talk.readDevice": "Les veus del vostre dispositiu llegeixen les respostes en veu alta.",
+  "fl.talk.micDenied": "El micròfon està bloquejat per a aquesta aplicació. Permeteu-lo a la configuració del sistema i torneu-ho a provar.",
+  "fl.talk.hintOpening": "Permeteu el micròfon si el sistema ho demana",
+  "fl.talk.hintSpeaking": "Torna a escoltar quan acaba la resposta"
 }

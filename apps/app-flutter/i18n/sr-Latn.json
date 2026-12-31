@@ -297,5 +297,9 @@
   "fl.drop.title": "Odbaciti ukucano?",
   "fl.drop.text": "Ono što je ukucano u drugim razgovorima se gubi.",
   "fl.keyRefusedName": "{name} ne može da se postavi.",
-  "fl.appearanceNote": "Staklo samo postaje puno kada uređaj traži više kontrasta."
+  "fl.appearanceNote": "Staklo samo postaje puno kada uređaj traži više kontrasta.",
+  "fl.talk.readDevice": "Glasovi vašeg uređaja čitaju odgovore naglas.",
+  "fl.talk.micDenied": "Mikrofon je blokiran za ovu aplikaciju. Dozvolite ga u podešavanjima sistema i pokušajte ponovo.",
+  "fl.talk.hintOpening": "Dozvolite mikrofon ako sistem pita",
+  "fl.talk.hintSpeaking": "Ponovo sluša kad se odgovor završi"
 }

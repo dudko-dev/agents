@@ -292,5 +292,9 @@
   "fl.drop.title": "Elveti a beírtakat?",
   "fl.drop.text": "A többi csevegésben beírt szöveg elvész.",
   "fl.keyRefusedName": "A(z) {name} nem állítható be.",
-  "fl.appearanceNote": "Az üveg magától tömörré válik, ha az eszközöd nagyobb kontrasztot kér."
+  "fl.appearanceNote": "Az üveg magától tömörré válik, ha az eszközöd nagyobb kontrasztot kér.",
+  "fl.talk.readDevice": "Az eszköz hangjai olvassák fel a válaszokat.",
+  "fl.talk.micDenied": "A mikrofon le van tiltva ennél az alkalmazásnál. Engedélyezze a rendszer beállításaiban, majd próbálja újra.",
+  "fl.talk.hintOpening": "Engedélyezze a mikrofont, ha a rendszer kéri",
+  "fl.talk.hintSpeaking": "Újra figyel, amint a válasz véget ér"
 }

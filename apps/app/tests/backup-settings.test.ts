@@ -170,6 +170,16 @@ const CARRIED: Record<string, Check> = {
   approvalMode: is('approvalMode', 'ask-all'),
   thinking: is('thinking', 'low'),
   maxTotalTokens: pref('maxTotalTokens', 500000),
+  // A conversation by voice: the same names and way ids.
+  voiceChat: is('voiceChat', false),
+  voiceChatWay: is('voiceChatWay', 'chain'),
+  voiceChatName: is('voiceChatName', 'Friend'),
+  voiceChatSilenceMinutes: is('voiceChatSilenceMinutes', 5),
+  voiceChatMaxMinutes: is('voiceChatMaxMinutes', 60),
+  voiceChatStrict: is('voiceChatStrict', true),
+  voiceChatAutopilot: is('voiceChatAutopilot', false),
+  voiceChatAutopilotSeenVersion: is('voiceChatAutopilotSeenVersion', 2),
+  voiceChatConsent: is('voiceChatConsent', ['google']),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
@@ -315,6 +325,17 @@ describe('a backup of the Flutter app: its settings', () => {
       assert.doesNotThrow(() => check(settings), `${key} did not come back`)
   })
 
+  test("guard: of its permissions for sound, only a cloud provider's is taken", async () => {
+    const settings = await restored(
+      await withSettings((set) => {
+        set.voiceChatConsent = ['server:https://a.test', 'mcp:https://b.test', 'provider:google']
+        set.voiceChatWay = ''
+      }),
+    )
+    assert.deepStrictEqual(settings.voiceChatConsent, ['google'])
+    assert.equal(settings.voiceChatWay, undefined)
+  })
+
   test('decisions: chosen there, chosen here; a default there changes nothing here', async () => {
     const google = {
       engine: 'provider',
@@ -421,15 +442,6 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'cloneVoice',
   'cloneModel',
   'deviceEmbeddingModel',
-  'voiceChat',
-  'voiceChatWay',
-  'voiceChatName',
-  'voiceChatSilenceMinutes',
-  'voiceChatMaxMinutes',
-  'voiceChatStrict',
-  'voiceChatAutopilot',
-  'voiceChatAutopilotSeenVersion',
-  'voiceChatConsent',
   'voiceChatTasks',
   'voiceChatTaskTokens',
 ]

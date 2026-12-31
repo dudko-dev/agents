@@ -1,0 +1,152 @@
+// The microphone of a conversation through speech-to-text (`VoiceChatChain`): ONE open microphone
+// (`platformLiveAudio`, as the streamed way opens it), judged by the package's energy detector
+// frame by frame and recorded from.
+//
+// Nothing is opened before `start`, which the transport calls inside the person's tap, and `stop`
+// lets it go. No sound is written to disk: a recording stays in memory until it is sent to be
+// written down, or is thrown away.
+//
+// Off the web the answers are read by another player than the one the system's echo cancellation
+// listens to, so while the agent is heard - and a moment after - what the microphone hears is
+// silence: the agent does not stop itself. Headphones on Android need none of that.
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:dudko_agent/dudko_agent.dart' show pcmToWav;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart';
+
+import '../engines/live_audio/headphones.dart';
+import '../engines/live_audio/live_audio.dart';
+
+/// How long the room and the loudspeaker's buffer go on after the agent's last word.
+const voiceEchoTailMs = 400;
+
+/// Whether what the loudspeaker says stays out of the microphone here: the browser cancels it;
+/// on Android, headphones keep it apart.
+Future<bool> platformEchoStaysOut() async {
+  if (kIsWeb) return true;
+  if (defaultTargetPlatform != TargetPlatform.android) return false;
+  return headphonesConnected();
+}
+
+class ChainMicrophone implements VoiceActivityDetector {
+  ChainMicrophone({
+    GeminiLiveAudio Function()? audio,
+    bool Function()? agentSpeaks,
+    Future<bool> Function()? echoStaysOut,
+    int Function()? now,
+  }) : _make = audio ?? platformLiveAudio,
+       _agentSpeaks = agentSpeaks ?? (() => false),
+       _echoStaysOut = echoStaysOut ?? platformEchoStaysOut,
+       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
+
+  final GeminiLiveAudio Function() _make;
+  final bool Function() _agentSpeaks;
+  final Future<bool> Function() _echoStaysOut;
+  final int Function() _now;
+
+  _Open? _open;
+
+  @override
+  Future<void> start(
+    void Function(VoiceFrame frame) onFrame,
+    void Function(Object error) onError,
+  ) async {
+    if (_open != null) throw StateError('The microphone is already open');
+    final open = _Open(_make());
+    _open = open;
+    final detector = EnergyVoiceDetector(sampleRate: geminiLiveInputRate);
+    // Until it is known that the agent's voice stays out, it is taken as coming in.
+    var apart = false;
+    var spokeAt = -voiceEchoTailMs;
+    // Inside the tap: nothing is awaited before the microphone is asked for.
+    final opening = open.audio.open(
+      onAudio: (heard) {
+        if (open.closed) return;
+        var pcm = heard;
+        if (!apart) {
+          final now = _now();
+          if (_agentSpeaks()) spokeAt = now;
+          if (now - spokeAt < voiceEchoTailMs) pcm = Int16List(heard.length);
+        }
+        detector.push(pcm).forEach(onFrame);
+        for (final tap in open.taps) {
+          tap.add(pcm);
+        }
+      },
+      onLost: (error) {
+        if (!open.closed) onError(error);
+      },
+    );
+    unawaited(_echoStaysOut().then((out) => apart = out, onError: (Object _) => false));
+    try {
+      await opening;
+    } catch (_) {
+      _close(open);
+      if (identical(_open, open)) _open = null;
+      rethrow;
+    }
+  }
+
+  @override
+  void stop() {
+    final open = _open;
+    _open = null;
+    if (open != null) _close(open);
+  }
+
+  static void _close(_Open open) {
+    open.closed = true;
+    open.taps.clear();
+    open.audio.close();
+  }
+
+  /// A recording of the same microphone, from now on.
+  Future<Recording> record() => startRecording(
+    capture: () {
+      final open = _open;
+      if (open == null) throw MicError('failed', 'The microphone is not open');
+      return _Tap(open);
+    },
+  );
+}
+
+class _Open {
+  _Open(this.audio);
+  final GeminiLiveAudio audio;
+  final taps = <_Tap>{};
+  var closed = false;
+}
+
+/// One recording: what the open microphone hears between `start` and `stop`.
+class _Tap implements AudioCaptureLike {
+  _Tap(this._open);
+  final _Open _open;
+  final _bytes = BytesBuilder();
+
+  void add(Int16List pcm) =>
+      _bytes.add(pcm.buffer.asUint8List(pcm.offsetInBytes, pcm.lengthInBytes));
+
+  @override
+  Future<void> start() async => _open.taps.add(this);
+
+  @override
+  Future<CapturedAudio> stop() async {
+    _open.taps.remove(this);
+    if (_open.closed) throw MicError('failed', 'The microphone is not open');
+    final pcm = _bytes.takeBytes();
+    return CapturedAudio(
+      bytes: pcm.isEmpty ? pcm : pcmToWav(pcm, sampleRate: geminiLiveInputRate),
+      mediaType: 'audio/wav',
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    _open.taps.remove(this);
+    _bytes.clear();
+  }
+}

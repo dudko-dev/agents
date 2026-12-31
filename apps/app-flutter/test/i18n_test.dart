@@ -444,6 +444,13 @@ void main() {
         'Nemotron',
       ],
       'lib/tts/tts_catalog.dart': ['Supertonic', 'Kokoro', 'Kitten TTS', 'Phonon'],
+      // What a quick model is asked about a spoken answer (the web app's words): no person reads
+      // it.
+      'lib/voice_chat/logic.dart': [
+        'It plainly allows the action.',
+        'It refuses, or asks to stop or to wait.',
+        'Anything else: another request',
+      ],
       // Interpolations whose words are `tr` / `labels.t` inside.
       'lib/app/roles_screen.dart': [r'${named ? '],
       'lib/app/search_ui.dart': [r' ${r.host}'],
