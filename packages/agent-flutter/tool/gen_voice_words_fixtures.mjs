@@ -231,7 +231,7 @@ const task = (states) => ({
 for (const tag of ['', ...TAGS]) {
   const w = words[tag]
   for (const [key, of] of Object.entries(w))
-    if (typeof of !== 'function' && !key.startsWith('budget')) add('value', [tag, key], of)
+    if (typeof of !== 'function') add('value', [tag, key], of)
   const say = (key, ...args) => add('say', [tag, key, args], w[key](...args))
   say('announce', 'A{code}')
   say('mayI', '{code}')

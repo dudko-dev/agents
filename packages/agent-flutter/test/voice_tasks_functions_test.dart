@@ -68,6 +68,13 @@ class FailsOnce implements ChatTaskHost {
   void Function() hold(String id, AgentEvent event) => inner.hold(id, event);
   @override
   AbortSignal signal(String sessionId) => inner.signal(sessionId);
+  @override
+  void Function() keep(String sessionId) => inner.keep(sessionId);
+  @override
+  void spent(String sessionId, Usage usage) => inner.spent(sessionId, usage);
+  @override
+  Future<AskUserAnswer> ask(AskUserRequest request, AbortSignal signal) =>
+      inner.ask(request, signal);
 }
 
 Future<T> ready<T extends CountingChat>(T chat) async {
@@ -246,6 +253,7 @@ void main() {
         host: chat.taskHost,
         tasks: of,
         messages: () => const [],
+        sessionId: () => chat.value.sessionId,
         call: (_, _, _) async => null,
         fast: VoiceTasksModel(model: fast),
       );
@@ -265,6 +273,7 @@ void main() {
         host: host,
         tasks: functionsOf(c.chat),
         messages: () => c.chat.value.messages,
+        sessionId: () => c.chat.value.sessionId,
         call: (_, _, _) async => null,
         fast: VoiceTasksModel(model: fast, toolMode: 'native'),
       );

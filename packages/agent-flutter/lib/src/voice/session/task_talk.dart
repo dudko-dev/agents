@@ -23,6 +23,7 @@ class TaskTalk {
     required this.host,
     required this.tasks,
     required this.messages,
+    required this.sessionId,
     required this.call,
     this.fast,
   });
@@ -30,6 +31,9 @@ class TaskTalk {
   final VoiceTasks tasks;
   final VoiceTasksModel? fast;
   final List<ChatMessageView> Function() messages;
+
+  /// The chat shown: what this agent spends counts there.
+  final String Function() sessionId;
   final Future<Object?> Function(String name, Object? args, AbortSignal signal) call;
 
   ({Object of, String prompt, Future<Agent> agent})? _made;
@@ -86,12 +90,14 @@ class TaskTalk {
     await host.agentForTask();
     final agent = await _agentOf();
     var error = '';
+    final chat = sessionId();
     final result = await agent.run(
       [text, tasks.tasksNow()].where((t) => t.isNotEmpty).join('\n\n'),
       RunOptions(
         signal: signal,
         onEvent: (event) {
           if (event is ErrorEvent) error = event.error;
+          if (event is UsageEvent) host.spent(chat, event.usage);
         },
       ),
     );

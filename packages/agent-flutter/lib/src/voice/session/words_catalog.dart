@@ -6,8 +6,7 @@ import 'chat_words.dart';
 import 'task_words.dart';
 
 /// What a voice conversation says and listens for in English: agent-web-ui's `locales/voice/en.ts`,
-/// held to it by a test - but for the token budget of background tasks, which this package has not.
-/// Strings with `{placeholders}`; the keys that end in `Phrases`, and `please`, are lists with
+/// held to it by a test. Strings with `{placeholders}`; the keys that end in `Phrases`, and `please`, are lists with
 /// commas. `{title}` and `{titles}` come in the language's quotes (`quote`).
 const Map<String, String> englishVoiceCatalog = {
   'silence': 'It has been quiet for a while, so I will stop listening.',
@@ -79,6 +78,11 @@ const Map<String, String> englishVoiceCatalog = {
   'tasksGoOn':
       'Still working in the background: {titles}. A change that needs your approval waits for it on '
       'the screen.',
+  'budgetUsedUp':
+      'The token budget for the background tasks of this conversation is used up, so they ended '
+      'early. Do you want to go on with a new one?',
+  'budgetMore': 'Yes',
+  'budgetEnough': 'No',
 };
 
 final _placeholder = RegExp(r'\{(\w+)\}');
@@ -201,6 +205,9 @@ VoiceChatWords voiceWordsFromCatalog(Map<String, String> catalog) {
         kept ? say('gaveUpKept', {'back': quoted(takeBack.firstOrNull ?? '')}) : say('gaveUp'),
     startedOnly: (asked) => say('startedOnly', all(asked)),
     tasksGoOn: (titles) => say('tasksGoOn', all(titles)),
+    budgetUsedUp: say('budgetUsedUp'),
+    budgetMore: say('budgetMore'),
+    budgetEnough: say('budgetEnough'),
     // English too: the words most people say to a machine in any language.
     stopPhrases: phrases('stopPhrases', 'stop'),
     takeBackPhrases: takeBack,

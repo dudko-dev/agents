@@ -41,6 +41,9 @@ String value(VoiceChatWords w, Object? key) => switch (key) {
   'failed' => w.failed,
   'onScreen' => w.onScreen,
   'stillThinking' => w.stillThinking,
+  'budgetUsedUp' => w.budgetUsedUp,
+  'budgetMore' => w.budgetMore,
+  'budgetEnough' => w.budgetEnough,
   _ => throw StateError('$key'),
 };
 
@@ -144,11 +147,8 @@ void main() {
     expect({for (final c in cases) c['fn']}, functions.keys.toSet());
   });
 
-  test('the English of the package is the web’s, without the token budget of the tasks', () {
-    expect(englishVoiceCatalog, {
-      for (final e in catalogs['en']!.entries)
-        if (!e.key.startsWith('budget')) e.key: e.value,
-    });
+  test('the English of the package is the web’s', () {
+    expect(englishVoiceCatalog, catalogs['en']);
   });
 
   test('a key a catalog lacks is English', () {

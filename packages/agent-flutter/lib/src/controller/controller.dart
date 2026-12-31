@@ -7,7 +7,17 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart'
-    show AbortSignal, Agent, AgentConfig, AgentEvent, CompactResult, ClosedQuestion, RunFile;
+    show
+        AbortSignal,
+        Agent,
+        AgentConfig,
+        AgentEvent,
+        AskUserAnswer,
+        AskUserRequest,
+        CompactResult,
+        ClosedQuestion,
+        RunFile,
+        Usage;
 import 'package:flutter/foundation.dart';
 
 import '../page_context/page_context.dart';
@@ -173,6 +183,17 @@ abstract interface class ChatTaskHost {
 
   /// Aborted when that conversation is cleared or deleted, or the controller disposed.
   AbortSignal signal(String sessionId);
+
+  /// A task of that chat goes: left for another one, the chat is kept until this is taken back (the
+  /// function returned), so that what is recorded in it meanwhile is saved then, not when it is
+  /// opened again.
+  void Function() keep(String sessionId);
+
+  /// What a run that is not the chat's spent, counted in that chat's `totalUsage`.
+  void spent(String sessionId, Usage usage);
+
+  /// The host's own question, in `pendingQuestions` until it is answered or [signal] aborts.
+  Future<AskUserAnswer> ask(AskUserRequest request, AbortSignal signal);
 }
 
 /// What a view calls. Both controllers implement it.
