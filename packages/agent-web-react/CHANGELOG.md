@@ -1,4 +1,4 @@
-# Unreleased
+# 1.15.0 / 2026-12-31
 
 ### :tada: Enhancements
 - **Voice turn by turn**: `useVoiceTurns` (`./voice`) for `<AgentChat voiceTurns>`. The waveform button, the message box as the mode's face (bars, flowing lines or dots by whose turn it is), "read up to here" and "Finish reading" in the transcript, the header's indicator and the dialogs; each part can be hidden or replaced

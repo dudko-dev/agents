@@ -1,4 +1,4 @@
-# Unreleased
+# 1.10.0 / 2026-12-31
 
 ### :tada: Enhancements
 - The controller underneath also has `markHeard(messageId, offset)` of `@dudko.dev/agent-web-ui`: where a reading aloud of an answer stopped, its text left whole
