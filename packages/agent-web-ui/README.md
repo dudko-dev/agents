@@ -932,9 +932,6 @@ a function called while they spoke waits until it was heard. `reconnecting` is `
 After several failed attempts the session ends with `error`. So it does when the browser or the
 system stops the sound for more than 5 seconds.
 
-This transport is written from OpenAI's documentation and tested against a stand-in of its server.
-It has **not yet been tried with OpenAI itself**, nor in Safari, iOS or Firefox.
-
 ### The Gemini duplex transport
 
 `createGeminiDuplexTransport` holds the conversation with `gemini-live-duplex-1`, a model that
@@ -1035,9 +1032,6 @@ the answer is "no" (`not-spoken`): show your card.
 transport does it in a pause, to the same conversation. When the conversation is gone (after a
 minute without a connection, or 24 hours), a new one begins with the last 20,000 characters of the
 old one as text. Functions still running then get `function-call-cancelled`.
-
-This transport is written from Google's documentation and tested against a stand-in of its server.
-It has **not been tried with Google itself**, nor in Safari, iOS or Firefox.
 
 ### Approvals by voice
 
