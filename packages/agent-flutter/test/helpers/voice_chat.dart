@@ -439,6 +439,40 @@ class NotingChat extends FakeController {
   ];
 }
 
+/// A run whose questions have stop phrases among their options; [done] is what came of each.
+class StopOptions extends NotingChat {
+  StopOptions({bool isRunning = true}) : super({'isReady': true, 'isRunning': isRunning});
+  final done = <String>[];
+  bool get waits => value.pendingQuestions.isNotEmpty;
+
+  void question(String id) => set({
+    'pendingQuestions': [
+      {
+        'id': id,
+        'question': '$id?',
+        'options': [
+          for (final label in ['Go on', 'Ask me first', 'Stop', 'Cancel']) {'label': label},
+        ],
+        'multiple': false,
+        'allowOther': false,
+      },
+    ],
+  });
+
+  @override
+  bool answerQuestion(String id, QuestionAnswer answer) {
+    done.add('$id: ${answer is QuestionChoice ? answer.choice.single : answer.toJson()}');
+    set({'pendingQuestions': <Json>[]});
+    return true;
+  }
+
+  @override
+  void stop() {
+    done.add('stopped');
+    set({'isRunning': false, 'pendingQuestions': <Json>[]});
+  }
+}
+
 Json request(String id, [String name = 'mail__send']) => {
   'id': id,
   'name': name,

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers/gemini_live.dart' hide Json;
 import 'helpers/voice_chat.dart';
 import 'helpers/voice_clock.dart';
+import 'helpers/voice_sound.dart';
 
 String _toldOf(FakeSocket socket) =>
     ((socket.setup['systemInstruction']! as Json)['parts']! as List).cast<Json>().first['text']!
@@ -25,6 +26,8 @@ class _Live {
     VoiceListenFor listenFor = VoiceListenFor.addressed,
     String? assistantName,
     GeminiLiveThinking? thinkingLevel,
+    VoiceChatWords words = const VoiceChatWords(),
+    bool reads = false,
   }) {
     voice = VoiceChat(
       chat: chat,
@@ -36,7 +39,13 @@ class _Live {
         instructions: instructions,
         source: source,
         thinkingLevel: thinkingLevel,
+        // What the app itself says is made by a call, and heard at once.
+        synthesize: reads
+            ? (text, {lang, required signal}) async =>
+                  soundOf(text.substring(0, text.length < 20 ? text.length : 20))
+            : null,
       ),
+      words: words,
       listenFor: listenFor,
       assistantName: assistantName,
       autopilot: autopilot,
@@ -55,6 +64,8 @@ class _Live {
     VoiceListenFor listenFor = VoiceListenFor.addressed,
     String? assistantName,
     GeminiLiveThinking? thinkingLevel,
+    VoiceChatWords words = const VoiceChatWords(),
+    bool reads = false,
   }) => over(
     chat.chat,
     autopilot: autopilot,
@@ -63,6 +74,8 @@ class _Live {
     listenFor: listenFor,
     assistantName: assistantName,
     thinkingLevel: thinkingLevel,
+    words: words,
+    reads: reads,
   );
 
   static Future<_Live> over(
@@ -73,6 +86,8 @@ class _Live {
     VoiceListenFor listenFor = VoiceListenFor.addressed,
     String? assistantName,
     GeminiLiveThinking? thinkingLevel,
+    VoiceChatWords words = const VoiceChatWords(),
+    bool reads = false,
   }) async {
     final h = _Live._(
       chat,
@@ -82,6 +97,8 @@ class _Live {
       listenFor: listenFor,
       assistantName: assistantName,
       thinkingLevel: thinkingLevel,
+      words: words,
+      reads: reads,
     );
     await h.voice.start();
     h.socket.say({
@@ -131,6 +148,12 @@ class _Live {
       await turn();
     }
     await settled();
+  }
+
+  /// What the app says is heard to its end. (The server dates speech by the sound it was sent.)
+  Future<void> reading() async {
+    await live.hear(3000);
+    await flush();
   }
 
   /// The person says something; the server hears it.
@@ -777,6 +800,120 @@ void main() {
       h.voice.dispose();
     }
   });
+
+  test(
+    'guard: an option that is a stop phrase answers the question, whatever the model calls',
+    () async {
+      for (final name in ['request', 'stop']) {
+        final c = await TestChat.open(askUser: true);
+        final h = await _Live.open(
+          c,
+          reads: true,
+          words: const VoiceChatWords(stopPhrases: ['stop', 'london']),
+        );
+        await h.ask('choose a city');
+        await h.call('c1', 'request');
+        await until(() => c.chat.value.pendingQuestions.length == 1, 'the question');
+        await h.reading();
+        await h.ask('London');
+        expect(c.chat.value.isRunning, isTrue, reason: '$name: the run goes on');
+        await h.call('c2', name);
+        expect(h.result('c2')!['note'], 'The answer was passed to the task.', reason: name);
+        expect((await h.resultOf('c1'))['state'], 'finished', reason: name);
+        expect(c.model.calls.any((call) => call.results.any((r) => r.contains('London'))), isTrue);
+        h.voice.dispose();
+      }
+    },
+  );
+
+  test('guard: live: a stop phrase answers one question: said again it stops at once', () async {
+    // Also when the model did nothing with the first one.
+    for (final calls in [true, false]) {
+      final chat = StopOptions();
+      addTearDown(chat.dispose);
+      final h = await _Live.over(chat, reads: true);
+      chat.question('q1');
+      await h.reading();
+      await h.ask('stop');
+      if (calls) {
+        await h.call('c1', 'request');
+        chat.question('q2');
+        await h.reading();
+      }
+      expect(chat.done, calls ? ['q1: Stop'] : isEmpty);
+      await h.ask('stop');
+      await h.flush();
+      expect(chat.done, calls ? ['q1: Stop', 'stopped'] : ['stopped']);
+      h.voice.dispose();
+    }
+  });
+
+  test('guard: live: nor does a function answer another question with a stop phrase', () async {
+    for (final name in ['request', 'stop']) {
+      // No run of the chat goes: "stop" is not taken before the model calls.
+      final chat = StopOptions(isRunning: false);
+      addTearDown(chat.dispose);
+      final h = await _Live.over(chat, reads: true);
+      Future<void> asks(String id) {
+        chat.question(id);
+        return h.reading();
+      }
+
+      await asks('q1');
+      await h.ask('stop');
+      await h.call('c1', name);
+      await asks('q2');
+      await h.ask('stop');
+      await h.call('c2', name);
+      expect(chat.done, ['q1: Stop'], reason: name);
+      expect(h.result('c2')!['state'], 'nothing running', reason: name);
+      await h.answer('Nothing is running.');
+      // Other words, and it is an answer again.
+      await h.ask('go on');
+      await h.call('c3', 'request');
+      await asks('q3');
+      await h.ask('stop');
+      await h.call('c4', name);
+      expect(chat.done, ['q1: Stop', 'q2: Go on', 'q3: Stop'], reason: name);
+      h.voice.dispose();
+    }
+  });
+
+  test(
+    'guard: live: a stop phrase said before a question was read out is no answer to it',
+    () async {
+      for (final name in ['request', 'stop']) {
+        final chat = StopOptions();
+        addTearDown(chat.dispose);
+        final h = await _Live.over(chat, reads: true);
+        chat.question('q1');
+        await h.reading();
+        await h.ask('stop');
+        // Answered on the screen before the model calls, and another one is asked.
+        chat
+          ..set({'pendingQuestions': <Json>[]})
+          ..question('q2');
+        await h.reading();
+        await h.call('c1', name);
+        expect(chat.done, ['stopped'], reason: name);
+        h.voice.dispose();
+      }
+    },
+  );
+
+  test(
+    'guard: with a question waiting, a stop phrase that is no option of it stops at once',
+    () async {
+      final c = await TestChat.open(askUser: true);
+      final h = await _Live.open(c);
+      await h.ask('choose a city');
+      await h.call('c1', 'request');
+      await until(() => c.chat.value.pendingQuestions.length == 1, 'the question');
+      await h.flush();
+      await h.ask('stop');
+      await until(() => !c.chat.value.isRunning, 'the stop');
+    },
+  );
 
   test('guard: the end lets go of the host’s sound, also of one that is broken', () async {
     final c = await TestChat.open();

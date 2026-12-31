@@ -109,7 +109,8 @@ const textInput = {
 var _ids = 0;
 
 /// "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
-/// the person; "fail" fails. A call for "contracts" fails, and the answer says that they are sent.
+/// the person ("choose twice" two times, "choose freely" takes words of their own too); "fail" fails.
+/// A call for "contracts" fails, and the answer says that they are sent.
 class TaskChat {
   TaskChat._(this.talk, this.judge);
   final Reply Function(CallInfo info) talk;
@@ -128,10 +129,17 @@ class TaskChat {
     description: 'The tool $name.',
     readOnly: readOnly,
     inputSchema: textInput,
-    execute: (input, _) async {
+    execute: (input, options) async {
       final text = (input as Map)['text'];
       ran.add('$name $text');
-      await _gates[text]?.future;
+      if (_gates[text] case final gate?) {
+        // Told to stop it ends at once: else the core gives it half a second, of real time.
+        final stopped = Completer<void>();
+        final off = options.abortSignal?.addListener(stopped.complete);
+        await Future.any([gate.future, stopped.future]);
+        off?.call();
+        options.abortSignal?.throwIfAborted();
+      }
       if (text == 'contracts') throw StateError('no connection');
       return 'ok';
     },
@@ -153,7 +161,9 @@ class TaskChat {
           }),
         };
       case 'executor':
-        if (info.results.isNotEmpty) return {'text': 'Step done.'};
+        if (info.results.length >= (RegExp(r'\btwice\b').hasMatch(goal) ? 2 : 1)) {
+          return {'text': 'Step done.'};
+        }
         final match = RegExp(r'\b(write|mail|look)\s+(\w+)').firstMatch(goal);
         if (match != null) {
           final word = match[2]!;
@@ -185,7 +195,7 @@ class TaskChat {
                   'options': [
                     for (final label in options) {'label': label},
                   ],
-                  'allowOther': false,
+                  'allowOther': RegExp(r'\bfreely\b').hasMatch(goal),
                 },
               },
             ],

@@ -19,6 +19,11 @@ import 'helpers/voice_clock.dart';
 List<Object?> read(String name) =>
     jsonDecode(File('test/generated/$name').readAsStringSync()) as List<Object?>;
 
+/// Whether the web the traces were recorded from said when an utterance began.
+final _dated = RegExp(
+  r'"type":"user"[^{}]*"at":',
+).hasMatch(File('test/generated/voice_traces.json').readAsStringSync());
+
 EndpointerOptions endpointerOptions(Json o) {
   const d = EndpointerOptions();
   num of(String key, num otherwise) => o[key] as num? ?? otherwise;
@@ -199,7 +204,9 @@ class Trace {
       setTimer: clock.setTimer,
       onPartial: (p) => write(['partial', p.fromUser ? 'user' : 'agent', p.id, p.text]),
       onEvent: (event) {
-        write(['event', wireEvent(event)]);
+        final wire = wireEvent(event);
+        if (!_dated) wire.remove('at');
+        write(['event', wire]);
         if (event is VoiceClosing && options['goodbye'] == true) event.say('Закрываю.');
       },
     );

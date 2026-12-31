@@ -34,6 +34,11 @@
   side panels leave a wide chat's column too thin for them (a tablet), the header's button and
   indicator have a row of their own under it. It draws a
   `VoiceViewState` and opens no microphone. `AgentChatVoice` is the slot for a screen of your own.
+- **A stop wins at the latest the second time** (`VoiceChat`). While a question waits, the words of
+  an option answer it, also when the option is called "Stop" or "Cancel" - once: a stop phrase said
+  again right after it stops everything, and so does the second "stop" in a row when several tasks
+  go. With one run at a time such an option counts only when the person began to say it after the
+  question was read out. `VoiceUserSaid.at` says when an utterance began.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
   works once the server has given the chat a session.

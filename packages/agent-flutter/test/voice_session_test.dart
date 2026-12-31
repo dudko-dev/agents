@@ -188,7 +188,7 @@ void main() {
     expect(h.now.status, VoiceSessionStatus.listening);
     final all = [
       {'type': 'started'},
-      {'type': 'user', 'id': 'u', 'source': 'owner', 'text': 'Hi', 'forApproval': false},
+      {'type': 'user', 'id': 'u', 'source': 'owner', 'text': 'Hi', 'at': 900, 'forApproval': false},
       {'type': 'agent', 'id': 't', 'text': 'Hello. More.', 'spoken': 'Hello.', 'interrupted': true},
       {'type': 'barge-in'},
     ];

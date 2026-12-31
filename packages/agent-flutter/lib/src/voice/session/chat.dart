@@ -504,6 +504,12 @@ class _Talk {
   /// Words the person sent by hand: not judged.
   String? pressed;
 
+  /// Without tasks: the question that was read out last, and when that was over.
+  ({String id, num at})? read;
+
+  /// When the person began to say their last words.
+  num began = 0;
+
   /// The words nobody has taken yet, once; the first [count] of them.
   String takeUnsent([int? count]) {
     final to = math.min(count ?? unsent.length, unsent.length);
@@ -614,7 +620,7 @@ extension on List<ChatMessageView> {
 }
 
 /// The answer to the model's question in the person's words, or nothing: ask again.
-QuestionAnswer? _answerOf(PendingQuestion question, String words) {
+QuestionAnswer? _answerTo(PendingQuestion question, String words) {
   final labels = [for (final o in question.options) o.label];
   final exact = labels.where((label) => isVoicePhrase(words, [label])).toList();
   if (exact.length == 1) return QuestionChoice(exact);
@@ -793,6 +799,14 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   var _ids = 0;
   ({VoiceChatCloseReason reason, Object? error})? _closed;
   var _wasHearing = false;
+
+  /// The person's last words were a stop phrase, and something goes on: an option, or one of
+  /// several.
+  var _goesOn = false;
+
+  /// Their words now are a stop phrase right after such a one: it stops everything, and is no
+  /// option.
+  var _insists = false;
   late VoiceChatSnapshot _snapshot;
 
   /// The state now; the same object until something changes.
@@ -1205,11 +1219,15 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     Future<void> read() async {
       final said = await _say(text);
       final tasks = t.tasks;
-      if (_talk != t || tasks == null) return;
+      if (_talk != t) return;
       // Words answer it only once it was heard.
       if (said.spoken.isNotEmpty) {
-        tasks.questionRead(question.id);
-      } else if (t.asked.add('${question.id} again')) {
+        if (tasks == null) {
+          t.read = (id: question.id, at: now());
+        } else {
+          tasks.questionRead(question.id);
+        }
+      } else if (tasks != null && t.asked.add('${question.id} again')) {
         t.asked.remove(question.id);
       }
     }
@@ -1241,9 +1259,52 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
 
   // ── what the person says ──
 
+  bool _isStop(String said) => isVoicePhrase(said, words.stopPhrases);
+
+  QuestionAnswer? _answerOf(PendingQuestion question, String said) =>
+      _insists && _isStop(said) ? null : _answerTo(question, said);
+
+  /// Whether the words are an option of the question that waits: its answer, "stop" too.
+  bool _isChoice(_Talk t, String said) {
+    final tasks = t.tasks;
+    final waits = tasks != null ? tasks.asked : chat.value.pendingQuestions.firstOrNull;
+    if (waits == null || _answerOf(waits, said) is! QuestionChoice) return false;
+    // (With tasks no other question is `asked`.) A stop said before it was heard is not about it.
+    if (tasks != null || !_isStop(said)) return true;
+    final read = t.read;
+    return read != null && read.id == waits.id && t.began >= read.at;
+  }
+
+  /// The person has spoken.
+  void _hearStop(String text) {
+    _insists = _goesOn && _isStop(text);
+    // "I said stop!" is none by itself, but no other matter either.
+    if (!hasVoicePhrase(text, words.stopPhrases)) _goesOn = false;
+  }
+
+  /// The same, to the assistant: the option of a question that waits, or a bare "stop".
+  ({bool choice, bool stop}) _hear(_Talk t, String text) {
+    _hearStop(text);
+    final choice = _isChoice(t, text);
+    final stop = _isStop(text);
+    if (choice && stop) _goesOn = true;
+    return (choice: choice, stop: stop && !choice);
+  }
+
+  int _goingNow(_Talk t) => (t.tasks?.going.length ?? 0) + (chat.value.isRunning ? 1 : 0);
+
+  /// Whether a "stop" stops all that goes: which of several is meant is asked, once.
+  bool _stopsAll(_Talk t) {
+    if (_goingNow(t) < 2 || _insists) return true;
+    _goesOn = true;
+    return false;
+  }
+
   /// What an utterance that answered a question for approval also says: "stop".
-  void _stopByReply(_Talk t, String text, String? taskId) {
-    if (taskId != null) {
+  void _stopByReply(_Talk t, String text, String? taskId, {required bool all}) {
+    if (all) {
+      t.tasks!.stopAll();
+    } else if (taskId != null) {
       if (!(t.tasks?.stop(taskId) ?? false)) return;
     } else {
       if (!chat.value.isRunning) return;
@@ -1402,20 +1463,26 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       return fixed(assistant);
     }
 
+    final (:choice, :stop) = text.isEmpty ? (choice: false, stop: false) : _hear(t, text);
     if (hasVoicePhrase(text, words.autopilotOffPhrases)) {
       setAutopilot(false);
-      if (isVoicePhrase(text, words.autopilotOffPhrases)) {
+      if (!choice && isVoicePhrase(text, words.autopilotOffPhrases)) {
         yield answered(words.autopilotOff);
         return;
       }
     }
     if (t.tasks case final tasks?) {
-      yield* _converse(t, tasks, text, signal, pressed: pressed);
+      yield* _converse(t, tasks, (
+        text: text,
+        choice: choice,
+        stop: stop,
+        pressed: pressed,
+      ), signal);
       return;
     }
     final s = chat.value;
-    // A bare "stop" is taken at once: neither a name nor a question is waited for.
-    if (isVoicePhrase(text, words.stopPhrases)) {
+    // A bare "stop" is taken at once: no name is waited for.
+    if (stop) {
       t.stops++;
       if (!s.isRunning) return;
       chat.stop();
@@ -1445,17 +1512,13 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   Stream<String> _converse(
     _Talk t,
     VoiceTasks of,
-    String text,
-    AbortSignal signal, {
-    required bool pressed,
-  }) async* {
-    final s = chat.value;
+    ({String text, bool choice, bool stop, bool pressed}) said,
+    AbortSignal signal,
+  ) async* {
+    final (:text, :choice, :stop, :pressed) = said;
     final hushed = t.hushed;
     final waits = of.asked;
-    // The words of an option are the answer, "leave it" too.
-    final option = waits != null && _answerOf(waits, text) is QuestionChoice;
-    final stop = !option && isVoicePhrase(text, words.stopPhrases);
-    if (!option && isVoicePhrase(text, words.takeBackPhrases) && _takenBack(t, of)) {
+    if (!choice && isVoicePhrase(text, words.takeBackPhrases) && _takenBack(t, of)) {
       t.asking = text;
       if (t.begun.isNotEmpty) yield words.stopped;
       return;
@@ -1468,9 +1531,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       of.own
         ..mark()
         ..forget();
-      final going = of.going.length + (s.isRunning ? 1 : 0);
-      // Which of several is the model's to ask.
-      if (going < 2) {
+      final going = _goingNow(t);
+      if (_stopsAll(t)) {
         t.asking = text;
         of.stopAll();
         if (going > 0) yield words.stopped;
@@ -1502,7 +1564,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     }
 
     // The very words of an option need no judge and no model.
-    if (option) {
+    if (choice) {
       act(_For.answer);
     } else if (text.isNotEmpty && _takesPart && !pressed && !stop) {
       if (await _judge(t, text, act, waits) == _Judged.dropped) return;
@@ -1821,9 +1883,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     }
     final s = chat.value;
     // A bare "stop" takes back what was said before it: a call still on its way starts nothing.
-    final waits = tasks?.asked;
-    final option = waits != null && _answerOf(waits, text) is QuestionChoice;
-    final stop = !option && isVoicePhrase(text, words.stopPhrases);
+    final (choice: _, :stop) = _hear(t, text);
     if (tasks != null && (stop || isVoicePhrase(text, words.takeBackPhrases))) {
       tasks.own
         ..mark()
@@ -1834,9 +1894,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     t.halted = null;
     // It is taken at once: neither a name nor the model's call is waited for.
     if (tasks != null) {
-      // Which of several is the model's to ask.
-      final going = tasks.going.length + (s.isRunning ? 1 : 0);
-      if (going == 1 && stop) _later(t, tasks.stopAll, 0);
+      if (stop && _goingNow(t) > 0 && _stopsAll(t)) _later(t, tasks.stopAll, 0);
     } else if (s.isRunning && stop) {
       t.halted = math.max(0, s.messages.length - 1);
       // Not from inside the session's event.
@@ -1977,7 +2035,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
 
   /// What was heard was not said to the agent: not kept, not answered, never a task's.
   Json _letPass(_Talk t, VoiceTasks of) {
-    if (isVoicePhrase(of.own.latest, words.stopPhrases)) {
+    if (_isStop(of.own.latest)) {
       return {'ok': false, 'message': 'They said to stop: that is always for you.'};
     }
     // What a task has got was said to the agent, whatever came after it.
@@ -2102,7 +2160,9 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         if (!t.spoke) {
           return reply({'state': 'not stopped', 'reason': 'The person has not said to stop.'});
         }
-        return halt();
+        final latest = t.unsent.isNotEmpty ? t.unsent.join(' ') : (t.answered?.user ?? '');
+        if (!_isChoice(t, latest)) return halt();
+      // Those words answer the question that waits.
       case 'request':
         break;
       default:
@@ -2114,7 +2174,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       if (t.halted != null) return halt();
       return reply({'state': 'not started', 'reason': 'The person has said nothing new.'});
     }
-    if (isVoicePhrase(said, words.stopPhrases)) {
+    if (!_isChoice(t, said) && _isStop(said)) {
       chat.record(user: said, sessionId: t.sessionId);
       return halt();
     }
@@ -2232,13 +2292,14 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         t.startedAt = now();
         _tick(t);
         _onChat(t);
-      case VoiceUserSaid(:final text, :final source, :final forApproval):
+      case VoiceUserSaid(:final text, :final source, :final at, :final forApproval):
         _heard = text;
         // The next words: what was not for the assistant before them is gone.
         _overheard = null;
         t.hearings++;
         t.current?.spoke = true;
         if (source == VoiceSource.owner) {
+          t.began = at;
           if (!forApproval) t.silent = false;
           // A clear phrase works also when no model calls for it (the chain's own words are read
           // in `_respond`).
@@ -2246,9 +2307,11 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
             setAutopilot(false);
           }
           if (forApproval) {
-            if (isVoicePhrase(text, words.stopPhrases)) {
+            _hearStop(text);
+            if (_isStop(text)) {
               final taskId = t.current?.taskId;
-              _later(t, () => _stopByReply(t, text, taskId), 0);
+              final all = _stopsAll(t) && t.tasks != null && _goingNow(t) > 1;
+              _later(t, () => _stopByReply(t, text, taskId, all: all), 0);
             }
           } else if (!_chained) {
             _liveHeard(t, text);

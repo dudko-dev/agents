@@ -108,18 +108,20 @@ class VoiceStarted extends VoiceSessionEvent {
   const VoiceStarted();
 }
 
-/// `user`: somebody said something. [forApproval]: it answered a request for approval, not the
-/// agent.
+/// `user`: somebody said something, and began to at [at] (the session's clock, `now`).
+/// [forApproval]: it answered a request for approval, not the agent.
 class VoiceUserSaid extends VoiceSessionEvent {
   const VoiceUserSaid({
     required this.id,
     required this.source,
     required this.text,
+    required this.at,
     required this.forApproval,
   });
   final String id;
   final VoiceSource source;
   final String text;
+  final num at;
   final bool forApproval;
 }
 
@@ -189,7 +191,7 @@ class _Run {
   var ending = false;
   var speaking = false;
   var reconnecting = false;
-  final talking = <String, VoiceSource>{};
+  final talking = <String, ({VoiceSource source, num at})>{};
 
   /// Utterances whose words are being recognized.
   final recognizing = <String>{};
@@ -500,8 +502,9 @@ class _Handlers implements VoiceTransportHandlers {
   @override
   void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) {
     if (!live) return;
-    r.talking[id] = source;
-    r.approvals.utteranceStarted(id: id, source: source, at: s.now() - math.max(0, agoMs));
+    final at = s.now() - math.max(0, agoMs);
+    r.talking[id] = (source: source, at: at);
+    r.approvals.utteranceStarted(id: id, source: source, at: at);
     s._update();
   }
 
@@ -529,13 +532,14 @@ class _Handlers implements VoiceTransportHandlers {
   @override
   void onTranscript(String id, String text, {bool incomplete = false}) {
     if (!live) return;
-    final source = r.talking.remove(id);
-    if (source == null) return;
+    final utterance = r.talking.remove(id);
+    if (utterance == null) return;
+    final (:source, :at) = utterance;
     r.recognizing.remove(id);
     final words = text.trim();
     final forApproval = r.approvals.utteranceEnded(id, words, incomplete: incomplete);
     if (words.isNotEmpty) {
-      s._emit(VoiceUserSaid(id: id, source: source, text: words, forApproval: forApproval));
+      s._emit(VoiceUserSaid(id: id, source: source, text: words, at: at, forApproval: forApproval));
       if (!forApproval && live && r.closing == null) {
         s.transport.respond(id: id, text: words, source: source);
       }

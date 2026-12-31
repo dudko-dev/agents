@@ -359,6 +359,123 @@ void main() {
     expect(c.said.last, startsWith('assistant: It is done.'));
   });
 
+  test('guard: an option that is a command answers the question; no option of it stops', () async {
+    // [options, said, what came of it]
+    const cases = <(List<String>, String, String)>[
+      (['Keep', 'Cancel'], 'Cancel', '{choice: [Cancel]}'),
+      (['Go on', 'Stop'], 'stop', '{choice: [Stop]}'),
+      (['Keep it', 'Forget it'], 'Forget it', '{choice: [Forget it]}'),
+      (['Ask me', 'Go on'], 'Ask me', '{choice: [Ask me]}'),
+      (['Paris', 'London'], 'Cancel', 'stopped'),
+      // A question that takes the person's own words: a command is none of them.
+      ([], 'the red one', '{other: the red one}'),
+      ([], 'Stop.', 'stopped'),
+    ];
+    for (final (labels, said, expected) in cases) {
+      final chat = NotingChat({'isReady': true, 'isRunning': true});
+      addTearDown(chat.dispose);
+      final h = Chained(chat);
+      await h.voice.start();
+      chat.set({
+        'pendingQuestions': [
+          {
+            'id': 'q',
+            'question': '?',
+            'options': [
+              for (final label in labels) {'label': label},
+            ],
+            'multiple': false,
+            'allowOther': labels.isEmpty,
+          },
+        ],
+      });
+      await h.tick();
+      await h.say(said);
+      await h.tick();
+      expect(
+        [
+          for (final c in chat.calls)
+            if (c.startsWith('answer:q:')) c.substring(9) else if (c == 'stop') 'stopped',
+        ],
+        [expected],
+        reason: '$labels: $said',
+      );
+      h.voice.dispose();
+    }
+  });
+
+  test(
+    'guard: a stop phrase answers one question: said again it stops, whatever is asked',
+    () async {
+      const cases = <(List<String>, List<String>)>[
+        (['stop', 'cancel'], ['q1: Stop', 'stopped']),
+        // Other words between them: it is an answer again, once.
+        (['stop', 'go on', 'stop', 'stop'], ['q1: Stop', 'q2: Go on', 'q3: Stop', 'stopped']),
+        // These are no answer, and no other matter.
+        (['stop', 'I said stop!', 'stop'], ['q1: Stop', 'stopped']),
+      ];
+      for (final (said, expected) in cases) {
+        final chat = StopOptions();
+        addTearDown(chat.dispose);
+        final h = Chained(chat);
+        await h.voice.start();
+        for (final (i, words) in said.indexed) {
+          if (!chat.waits) chat.question('q${i + 1}');
+          await h.tick();
+          await h.say(words);
+          await h.tick();
+        }
+        expect(chat.done, expected, reason: said.join(', '));
+        h.voice.dispose();
+      }
+    },
+  );
+
+  test('guard: a stop phrase begun before its question was read out stops', () async {
+    const cases = <(String, String, String)>[
+      ('stop', 'before', 'stopped'),
+      ('stop', 'over', 'stopped'),
+      ('stop', 'unread', 'stopped'),
+      ('stop', 'after', 'q: Stop'),
+      ('go on', 'before', 'q: Go on'),
+      ('go on', 'over', 'q: Go on'),
+      ('ask me first', 'before', 'q: Ask me first'),
+    ];
+    for (final (said, at, expected) in cases) {
+      final chat = StopOptions();
+      addTearDown(chat.dispose);
+      final h = Chained(chat);
+      await h.voice.start();
+      if (at == 'unread') h.broken = RegExp('.');
+      if (at == 'before') {
+        await h.feed(true, 200);
+        h.mic.say(said);
+        chat.question('q');
+        await h.feed(true, 400);
+        await h.feed(false, 800);
+      } else {
+        h.sound.auto = at != 'over';
+        chat.question('q');
+        await h.tick();
+        if (at == 'over') {
+          // The question was heard, and its options are being read.
+          await h.sound.end();
+          await h.tick();
+          h.sound.part = 0.5;
+        }
+        expect(
+          h.now.session.status,
+          at == 'over' ? VoiceSessionStatus.speaking : VoiceSessionStatus.listening,
+          reason: '$said, $at',
+        );
+        await h.say(said);
+      }
+      await h.tick();
+      expect(chat.done, [expected], reason: '$said, $at');
+      h.voice.dispose();
+    }
+  });
+
   test('silence closes it with the host’s words; a run under way is not silence', () async {
     final c = await TestChat.open();
     final h = Chained(

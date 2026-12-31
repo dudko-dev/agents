@@ -531,8 +531,10 @@ focus never into the message box by itself; nothing moving with reduced motion -
 groups of `test/voice_screen_test.dart`), background tasks by voice
 (an order only of the person's words, one part once; a change with an address they did not say
 asked; nothing started by words for somebody else; "never mind" taking back the latest request only;
-an option's words before the stop words; a turn that only started tasks told by the app; no change
-announced while words are with a model; a task's requests answered by nothing but their own answer -
+an option's words before the stop words, but a stop phrase only once: the next one in a row is no
+option and stops everything, several tasks too, and without tasks only when it was begun after the
+question was read out (`_goesOn`, `_insists`, `_Talk.read` / `began` in `chat.dart`); a turn that only started tasks told
+by the app; no change announced while words are with a model; a task's requests answered by nothing but their own answer -
 the `guard:` tests of `test/voice_chat_tasks_test.dart`, `test/voice_tasks_words_test.dart`,
 `test/voice_own_words_test.dart`, `test/voice_addresses_test.dart`,
 `test/controller_tasks_test.dart`) and the session lock's

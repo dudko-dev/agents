@@ -81,11 +81,12 @@ Map<String, Object?>? wirePending(PendingVoiceApproval? p) => p == null
 /// An event as agent-web-ui tells it.
 Map<String, Object?> wireEvent(VoiceSessionEvent event) => switch (event) {
   VoiceStarted() => {'type': 'started'},
-  VoiceUserSaid(:final id, :final source, :final text, :final forApproval) => {
+  VoiceUserSaid(:final id, :final source, :final text, :final at, :final forApproval) => {
     'type': 'user',
     'id': id,
     'source': source.name,
     'text': text,
+    'at': at,
     'forApproval': forApproval,
   },
   VoiceAgentSaid(:final turn) => {

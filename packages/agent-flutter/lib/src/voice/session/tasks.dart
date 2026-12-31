@@ -723,11 +723,28 @@ class VoiceTasks {
     return result;
   }
 
+  /// What was said to the question that was read out: only words said after it.
+  ({PendingQuestion? asked, ({String text, void Function() given})? said, QuestionAnswer? picked})
+  _replied() {
+    final asked = chat.value.pendingQuestions.firstOrNull;
+    final read = _question;
+    final said = asked != null && read != null && read.id == asked.id
+        ? own.answer(read.mark)
+        : null;
+    return (asked: asked, said: said, picked: said == null ? null : answerOf(asked!, said.text));
+  }
+
   Future<_Result> _stop(Map<Object?, Object?> args, AbortSignal signal) async {
     // On words of the person only, whatever they are: a model, or a text it read, does not stop a
     // task on its own.
     if (!own.fresh && !hasVoicePhrase(own.latest, words.stopPhrases)) {
       return _refuse('not-stopped', 'The person has not said to stop.');
+    }
+    if (_replied().picked is QuestionChoice) {
+      return _refuse(
+        'not-stopped',
+        'They chose an option of the question: that is answer_question.',
+      );
     }
     final id = args['id'];
     final all = args['all'] == true;
@@ -743,15 +760,11 @@ class VoiceTasks {
   }
 
   _Result _answer() {
-    final asked = chat.value.pendingQuestions.firstOrNull;
+    final (:asked, :said, :picked) = _replied();
     if (asked == null) return _refuse('no-question', 'No question is waiting.');
-    // Only the question that was read out, and only words said after it.
-    final read = _question;
-    final said = read != null && read.id == asked.id ? own.answer(read.mark) : null;
     if (said == null) {
       return _refuse('no-words', 'The person has not answered the question yet.');
     }
-    final picked = answerOf(asked, said.text);
     if (picked == null) {
       return {
         ..._refuse('unclear', 'Their words are none of the options.'),

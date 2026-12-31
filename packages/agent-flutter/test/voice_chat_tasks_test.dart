@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show QuestionChoice;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,6 +61,9 @@ Future<Timed> timed({
     await liveTasks(c, announceMs: 4000, autopilot: autopilot, reads: reads, words: words),
   );
 }
+
+/// "London" is an option and a stop phrase.
+const _london = VoiceChatWords(stopPhrases: ['stop', 'london']);
 
 void main() {
   test('by default the live model gets the task functions, in Google’s spelling', () async {
@@ -997,6 +1001,228 @@ void main() {
     },
   );
 
+  test('guard: an option that is a stop phrase is an answer: no task is stopped on it', () async {
+    final c = await taskChat(askUser: true);
+    final h = await liveTasks(c, words: _london);
+    await h.says('choose Paris or London');
+    await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose'});
+    await h.answers('On it.');
+    await h.until(() => h.synthesized.isNotEmpty, 'the question');
+    await h.quiet(3000);
+    await h.says('London');
+    await h.quiet(500);
+    expect(h.task('Trip')!.state.wire, 'waiting-for-answer');
+    expect((await h.call('c2', 'task_stop', {'all': true}))['error'], 'not-stopped');
+    expect((await h.call('c3', 'answer_question'))['ok'], isTrue);
+    await h.until(() => h.task('Trip')!.state.wire == 'done', 'the answer');
+    end(c, h);
+  });
+
+  test('guard: a stop phrase answers one question of a task: said again it stops it', () async {
+    // [what they say to the second question, whether the task goes on]
+    for (final (between, goesOn) in [('', false), ('how is it going', true)]) {
+      final c = await taskChat(askUser: true);
+      final h = await liveTasks(c, words: _london);
+      await h.says('choose Paris or London twice');
+      await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose twice'});
+      await h.answers('On it.');
+      await h.until(() => h.synthesized.length == 1, 'the question');
+      await h.quiet(3000);
+      await h.says('London');
+      expect((await h.call('c2', 'answer_question'))['ok'], isTrue);
+      await h.answers('Okay.');
+      await h.until(() => h.synthesized.length == 2, 'the second question');
+      await h.quiet(3000);
+      if (between.isNotEmpty) {
+        await h.says(between);
+        await h.answers('Well.');
+        await h.quiet(3000);
+      }
+      await h.says('London');
+      await h.quiet(500);
+      expect(h.task('Trip')!.state.wire, goesOn ? 'waiting-for-answer' : 'stopped');
+      if (goesOn) expect((await h.call('c3', 'answer_question'))['ok'], isTrue);
+      end(c, h);
+    }
+  });
+
+  test('guard: the functions take a stop phrase said again for a stop too', () async {
+    for (final (name, ok) in [('task_stop', true), ('answer_question', false)]) {
+      final c = await taskChat(askUser: true);
+      final h = await liveTasks(c, words: _london);
+      await h.says('choose Paris or London');
+      await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose'});
+      await h.answers('On it.');
+      await h.until(() => h.synthesized.length == 1, 'the question');
+      await h.quiet(3000);
+      await h.says('London');
+      expect((await h.call('c2', 'task_stop', {'all': true}))['error'], 'not-stopped');
+      await h.answers('Okay.');
+      // The call comes with the words: before they stop the task by themselves.
+      await h.begins();
+      h.socket().end('London');
+      expect((await h.call('c3', name, {'all': true}))['ok'], ok, reason: name);
+      await h.until(() => h.task('Trip')!.state.wire == 'stopped', 'the stop');
+      end(c, h);
+    }
+  });
+
+  test('guard: only words after the reading answer a question, whatever was called', () async {
+    final c = await taskChat(askUser: true);
+    final h = await liveTasks(c);
+    await h.says('choose Paris or London');
+    h.socket()
+      ..call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose Paris or London'})
+      ..done();
+    await h.begins();
+    await h.ends('London');
+    expect(h.synthesized, isEmpty, reason: 'not read out yet');
+    await h.call('c2', 'task_status');
+    await h.quiet(8000);
+    expect(h.synthesized, hasLength(1), reason: 'read out');
+    expect((await h.call('c3', 'answer_question'))['error'], 'no-words');
+    expect(h.task('Trip')!.state.wire, 'waiting-for-answer');
+    end(c, h);
+  });
+
+  test('guard: words said after one question was read out answer no other one', () async {
+    final c = await taskChat(askUser: true);
+    final h = await liveTasks(c);
+    await h.says('choose Paris or London twice');
+    await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose twice'});
+    await h.answers('On it.');
+    await h.until(() => h.synthesized.length == 1, 'the question');
+    await h.quiet(3000);
+    // It is answered on the screen while they speak, and the task asks the next one.
+    await h.begins();
+    final [first] = c.chat.value.pendingQuestions;
+    c.chat.answerQuestion(first.id, const QuestionChoice(['Paris']));
+    bool another() => c.chat.value.pendingQuestions.any((q) => q.id != first.id);
+    await h.until(another, 'the next question');
+    await h.ends('London');
+    expect((await h.call('c2', 'answer_question'))['error'], 'no-words');
+    expect(another(), isTrue);
+    end(c, h);
+  });
+
+  test('guard: several tasks: the second "stop" in a row stops them all', () async {
+    final c = await taskChat();
+    const texts = ['notes', 'prices', 'letters'];
+    texts.forEach(c.hold);
+    final h = await liveTasks(c);
+    int running() => states(h).where((s) => s.contains('running')).length;
+    await h.says('look notes, look prices and look letters');
+    for (final text in texts) {
+      await h.call(text, 'task_start', {'title': text, 'instructions': 'look $text'});
+    }
+    await h.answers('On it.');
+    await h.says('stop');
+    await h.quiet(500);
+    expect(running(), 3, reason: 'which one?');
+    await h.answers('Which one?');
+    // An answer to that is no second stop.
+    await h.says('the notes');
+    await h.answers('Those?');
+    await h.says('stop');
+    await h.quiet(500);
+    expect(running(), 3, reason: 'asked again');
+    await h.answers('Which one?');
+    await h.says('Cancel!');
+    await h.quiet(500);
+    expect(states(h), ['notes: stopped', 'prices: stopped', 'letters: stopped']);
+    end(c, h);
+  });
+
+  test('guard: "stop" to a question for approval counts as the first and as the second', () async {
+    for (final second in ['bare', 'to another question']) {
+      final c = await taskChat();
+      c
+        ..hold('prices')
+        ..hold('letters');
+      final h = await liveTasks(c, autopilot: false);
+      await h.says('look prices, look letters, mail Bob and mail Ann');
+      await h.call('p', 'task_start', {'title': 'P', 'instructions': 'look prices'});
+      await h.call('l', 'task_start', {'title': 'L', 'instructions': 'look letters'});
+      await h.call('b', 'task_start', {'title': 'B', 'instructions': 'mail Bob'});
+      if (second != 'bare') {
+        await h.call('a', 'task_start', {'title': 'A', 'instructions': 'mail Ann'});
+      }
+      await h.answers('On it.');
+      await h.asked('the first question');
+      await h.says('stop');
+      await h.until(() => h.task('B')!.state.wire == 'stopped', 'its task');
+      expect(h.task('P')!.state.wire, 'running');
+      expect(h.task('L')!.state.wire, 'running');
+      second != 'bare' ? await h.asked('the second question') : await h.quiet(3000);
+      await h.says('stop');
+      await h.quiet(500);
+      expect(states(h), everyElement(contains('stopped')), reason: second);
+      expect(c.ran.where((r) => r.contains('mail')), isEmpty);
+      end(c, h);
+    }
+  });
+
+  test(
+    'guard: with a question that takes own words, a wish to stop still stops the task',
+    () async {
+      final c = await taskChat(askUser: true);
+      final h = await liveTasks(c);
+      await h.says('choose freely');
+      await h.call('c1', 'task_start', {'title': 'Trip', 'instructions': 'choose freely'});
+      await h.answers('On it.');
+      await h.until(() => h.synthesized.isNotEmpty, 'the question');
+      await h.quiet(3000);
+      await h.says('no, end the whole thing');
+      expect((await h.call('c2', 'task_stop', {'all': true}))['ok'], isTrue);
+      await h.until(() => h.task('Trip')!.state.wire == 'stopped', 'the stop');
+      end(c, h);
+    },
+  );
+
+  test(
+    'guard: over the chain: the second "stop" in a row stops all, whatever came first',
+    () async {
+      // [the request, its tasks, whether a question waits when "stop" is said the first time]
+      for (final (request, parts, asks) in [
+        ('choose a word twice', ['choose a word twice'], true),
+        ('choose a word twice and look notes', ['choose a word twice', 'look notes'], true),
+        ('look notes and look prices', ['look notes', 'look prices'], false),
+      ]) {
+        final Chain(:c, :h) = await chain(
+          reply: (info) {
+            if (goalLine(info).toLowerCase() == 'stop') return {'text': 'Which one?'};
+            if (info.results.isNotEmpty) return {'text': 'On it.'};
+            return {'toolCalls': parts.map(startOf).toList()};
+          },
+          askUser: true,
+        );
+        c
+          ..hold('notes')
+          ..hold('prices');
+        await h.say(request);
+        int questions() => h.spoken.where((s) => s.contains('Which city')).length;
+        await until(() => asks ? questions() == 1 : c.ran.length == 2, 'both at work');
+        for (var i = 0; i < 10; i++) {
+          await h.tick(300);
+        }
+        await h.say('stop');
+        await until(
+          () => asks ? questions() == 2 : h.spoken.contains('Which one?'),
+          'the next question',
+        );
+        for (var i = 0; i < 10; i++) {
+          await h.tick(300);
+        }
+        expect(states(h), everyElement(isNot(matches(RegExp('stopped|done')))), reason: request);
+        await h.say('stop');
+        await h.tick();
+        expect(states(h), [for (final part in parts) '$part: stopped']);
+        expect(h.spoken.last, 'Stopped.');
+        end(c, h);
+      }
+    },
+  );
+
   test('guard: words said before a question was read out do not answer it', () async {
     final c = await taskChat(askUser: true);
     final h = await liveTasks(c);
@@ -1011,6 +1237,12 @@ void main() {
     await h.ends('London');
     expect((await h.call('c2', 'answer_question'))['error'], 'no-words');
     expect(h.synthesized, []);
+    expect(h.task('Trip')!.state.wire, 'waiting-for-answer');
+    // Nor once it was read out.
+    await h.answers('Well.');
+    await h.until(() => h.synthesized.isNotEmpty, 'the question read out');
+    await h.quiet(3000);
+    expect((await h.call('c3', 'answer_question'))['error'], 'no-words');
     expect(h.task('Trip')!.state.wire, 'waiting-for-answer');
     end(c, h);
   });

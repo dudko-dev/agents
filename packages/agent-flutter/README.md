@@ -745,12 +745,18 @@ ended), `overheard` (the last words not taken as said to the assistant, with an 
 - **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
   agent, and the answer is read sentence by sentence as it is written. Speaking over the voice stops
   the voice, never a run. With one run at a time, an utterance during it steers it, and "stop" stops
-  it.
+  it. While its question waits, the words of an option are the answer; a stop phrase that is an
+  option ("Cancel") only when the person began to say it after the question was read out.
 - **Gemini Live**: the live model only talks; the agent does the work. Its functions start, correct
   and stop tasks (with one run at a time: send the person's own words to the agent, each once, ask
-  how the run goes and stop it, only when the person has spoken since), switch autopilot off and say
-  that words were not for it. What the model answers by itself is added to the chat, and to the
+  how the run goes and stop it, only when the person has spoken since; words that are an option of a
+  waiting question answer it, as with the chain), switch autopilot off and say that words were not
+  for it. What the model answers by itself is added to the chat, and to the
   agent's memory marked as said with no tool.
+- **A stop wins at the latest the second time**, with background tasks and without. A stop phrase
+  answers a question it is an option of once. Said again as the next words, any stop phrase is an
+  option of no question: it stops everything, whatever is asked by then. Other words in between, and
+  it can be an answer again.
 - **Autopilot on** (the default; show it): a write that can be undone runs - the workspace's
   `fs_write` and `fs_delete`, or what your `undoable` says. The workspace keeps no previous version
   of a file: give your own `undoable` to have those announced as well. Any other write is said
@@ -822,13 +828,13 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
   chain's model; with Gemini Live they become a task of their own, or the answer to a question read
   out.
 - **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
-  or picks which.
+  or picks which; the second "stop" in a row stops them all.
 - **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
   take back only what the person asked just before: a request that is not handled yet or was kept,
   and the one task started from it when they spoke before its answer was over. Another task goes on.
   With nothing to take back they are words like any others: the model may take them as a wish to
   stop something. A Gemini Live model always decides that itself. While a task's question waits, the
-  words of an option are its answer, "leave it" and "stop" too.
+  words of an option are its answer, "leave it" and "stop" too - a stop phrase once, as above.
 - **What a task is asked** are the person's own words: all they said at once is the order. When that
   is several requests, each task also gets a note of which part is its own, and the notes of the
   tasks started with it as "done by others". The model that talks picks the part, but the note holds
