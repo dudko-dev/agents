@@ -4928,6 +4928,21 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// Removing an MCP server asks, in the app's words; what answers is stopped with it.
+  Future<bool> _askRemoveMcp(BuildContext context, McpServerSpec server) async {
+    final go = await confirmDialog(
+      context,
+      title: tr('mcp.remove'),
+      text: _andStops(tr('mcp.removeConfirm', {'name': server.name})),
+      confirm: tr('mcp.remove'),
+      danger: true,
+    );
+    if (!go || !mounted) return false;
+    // A run keeps the agent it started with: none goes on with the server's tools.
+    _stopAllChats();
+    return true;
+  }
+
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -4941,6 +4956,7 @@ class DemoAppState extends State<DemoApp> {
       onPrefillUsed: () => _mcpPrefill = null,
       // The whole Settings screen scrolls, not a list under fixed tabs and switches.
       scrolls: false,
+      confirmRemove: _askRemoveMcp,
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [

@@ -395,6 +395,7 @@ const appWordKeys = <String>[
   'mcp.name',
   'mcp.questionsNote',
   'mcp.remove',
+  'mcp.removeConfirm',
   'mcp.title',
   'mcp.url',
   'mem.add',

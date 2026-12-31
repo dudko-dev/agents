@@ -3384,6 +3384,36 @@ void main() {
     expect(seen.where((p) => p.contains('/sessions/sess-1/')), isNotEmpty);
   });
 
+  testWidgets("removing an MCP server asks, in the app's words", (tester) async {
+    final h = await harness(tester);
+    final servers = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+      httpClient: MockClient((_) async => http.Response('', 500)),
+    );
+    await tester.runAsync(() async {
+      try {
+        await servers.add(const McpServerSpec(name: 'notes', url: 'https://mcp.example/mcp'));
+      } on Object catch (_) {}
+    });
+    await pumpApp(tester, h, servers: servers);
+    await openSettings(tester, 'mcp');
+    final dialog = find.byKey(const ValueKey('confirm-dialog'));
+    await tap(tester, find.text('Remove this server'));
+    expect(
+      find.descendant(
+        of: dialog,
+        matching: find.text('Remove notes from this device, with its headers and sign-in?'),
+      ),
+      findsOneWidget,
+    );
+    await tap(tester, find.descendant(of: dialog, matching: find.text('Cancel')));
+    expect(servers.server('notes'), isNotNull);
+    await tap(tester, find.text('Remove this server'));
+    await tap(tester, find.descendant(of: dialog, matching: find.text('Remove')).last);
+    expect(servers.server('notes'), isNull);
+  });
+
   testWidgets('every feature of the chat has a switch in its tab that takes it away', (
     tester,
   ) async {
