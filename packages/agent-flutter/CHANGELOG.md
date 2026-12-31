@@ -20,6 +20,17 @@
   `confirmRemove` asks in the host's own way instead.
 - `McpServersPanel`: "Always allow" on a tool that may delete or change data is warned first and
   kept only on the second press.
+- **The button into a conversation stands in the message box**, in Send's place while there is
+  nothing to send, and "/voice" starts the same. A press begun before the button took Stop's or
+  Send's place, and any within 700 ms of it, opens no microphone; a key held down is one press. The
+  same after a conversation, under the finger that pressed End. The start dialog's buttons that
+  start, a request's Allow, Retry and an overheard line's Send take no press for their first 700 ms,
+  so a double tap accepts nothing (`SettledPress`, exported for a host's own question).
+  `VoiceScreenOptions.buttonPlace` (`VoiceButtonPlace.send` / `header`). Breaking for a host's own
+  `AgentChatVoice`: `parts` takes `composer`, `AgentChatVoiceParts.header` may be null and has
+  `entry`.
+- Deleting the chat on screen opens the new one before the agent's memory of the old one is
+  cleared, so what is written as it is left (a conversation by voice had not kept it yet) goes too.
 - `pickerRows`, `PickerModel`, `togglePin`, `withRecent`, `pinnedMax` and `recentMax` are exported:
   a host's own model picker lists models as the chat's does, the pinned and recent ones on top.
 - `AgentChat.showFilesPanel` and `showElicitation`: the web's names for the Files panel and for an
@@ -31,6 +42,62 @@
   drawn as a warning, an agent on a server offers no "Always", the activity row names the host and
   the method, and a writing `web_fetch` is previewed by its method and address
   (`toolInputPreview`).
+- `describeVoiceCall(VoiceCallPhrases(...))` says a call that waits for approval in the person's
+  language: the sentences of a setting, a skill, a tool, and a tool's own where the host has one.
+  It is what `VoiceChatWords(describe:)` takes; without it the call is said in English. Said aloud
+  it is short - what is done and the one argument that tells which, by the tool's `title` -, and
+  with `full: true` it is all of it, for a card (`VoiceApprovalRequest.detail`).
+- **The words of a voice conversation from a catalog**: `voiceWordsFromCatalog(map)` makes
+  `VoiceChatWords` from strings with the keys of the web package's 33 catalogs
+  (`@dudko.dev/agent-web-ui/locales/voice/<tag>`). `englishVoiceCatalog` is the English one, the
+  only one in this package.
+- **The assistant's first sentence is said to its end**: for its first 2.5 s of sound the
+  microphone is taken for silent (`openingGuardMs` of both transports and of `VoiceChatChain` /
+  `VoiceChatGeminiLive`; 0 turns it off). `VoiceLead` says when a host's player starts each piece of
+  a streamed voice.
+- **Voice session** (`package:dudko_agent_flutter/voice_session.dart`): the logic of a hands-free
+  conversation, as in the web package. `VoiceSession` (a `ValueListenable`) listens only from
+  `start()` to its end, closes itself after a silence and at its longest, and asks for approvals by
+  voice; `GeminiLiveTransport` holds the conversation with Google's Live API. The microphone and the
+  loudspeaker are the host's (`GeminiLiveAudio`). `Endpointer` and `SentenceSegmenter` work on
+  their own. New dependency: `unorm_dart` (MIT).
+- **A voice conversation that drives a chat** (`VoiceChat`, same entry): what is said runs the
+  chat's agent, its answer is read aloud, both are messages of the chat. By Google's Live API or by
+  a chain of speech-to-text, the agent and text-to-speech (`ChainedTransport`, `SpeechQueue`), with
+  the host's microphone and player. It acts only when it is spoken to (`listenFor`,
+  `assistantName`, `sendOverheard`). On autopilot a write runs at once, also one that cannot be undone;
+  `announce: true` has that one said aloud first and asked about when somebody speaks. Off, every
+  request is asked. A yes said too early or too late has the question asked once more and never
+  reaches the agent. With it `EnergyVoiceDetector`,
+  `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
+  (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
+  `RunOptions.toolApprovalMode` and `agent.decide`.
+- **Several tasks at once, by voice** (`VoiceChat`, on by default; `tasks: null` for one run at a
+  time): each request becomes a background task, with its status asked and told by voice, `tasks`
+  in the snapshot and `stopTask`. New: `createApprovalReader` and the reply verdict `none` (words
+  for somebody else leave the question waiting), `LocalAgentController.beforeTask` (a host's consent
+  for tasks) and `taskHost`. The chain now waits 5 s to learn whether words were for the assistant,
+  and then goes by its name and the talk. What a task of another chat asks for is always a
+  question; `VoiceTasksOptions.onTaskEvent` / `onTaskEnd` tell a host of each task's run and what the
+  person said for it (`VoiceTaskRun`); the next conversation on a host's board takes its tasks over.
+  Needs the core release that has the task dispatcher.
+- **The screen of a voice conversation** (`package:dudko_agent_flutter/voice_screen.dart`,
+  `AgentChat(voice: VoiceScreenController(...))`, off unless given): a button into it, the
+  dialog before a start with its price, limits and the autopilot warning, the microphone's
+  indicator with the time wherever you are in the chat, a bar in the message box's place and, on a
+  narrow or low chat, a screen of its own; approvals on a card, a failure with Retry. Where both
+  side panels leave a wide chat's column too thin for them (a tablet), the header's button and
+  indicator have a row of their own under it. It draws a
+  `VoiceViewState` and opens no microphone. `AgentChatVoice` is the slot for a screen of your own.
+- **A stop wins at the latest the second time** (`VoiceChat`). While a question waits, the words of
+  an option answer it, also when the option is called "Stop" or "Cancel" - once: a stop phrase said
+  again right after it stops everything, and so does the second "stop" in a row when several tasks
+  go. With one run at a time such an option counts only when the person began to say it after the
+  question was read out. `VoiceUserSaid.at` says when an utterance began. Accents count: "annulé" is
+  no "annule", and of two options an accent apart the one that was said is taken.
+- `LocalAgentController.run` shows the run as under way at once, also while the page context is
+  still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
+  works once the server has given the chat a session.
 - **The card for a site the assistant asks to read** (the core's `EgressPolicy(ask: true)`):
   `ToolApprovalPrompt` draws `SiteConsentCard` - the host and the whole address, with Once, Always
   (that host) and No; `showSiteNote` (on `AgentChat` and `ToolApprovalPrompt`) hides the line

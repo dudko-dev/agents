@@ -180,6 +180,38 @@ void main() {
     expect(identical(asLoaded(read.json), read.json), true);
   });
 
+  test('guard: a call beyond its run\'s grant says so, its own and a helper\'s', () {
+    Map<String, Object?> asks(String id, Object? beyond) => {
+      'type': 'tool.approval-requested',
+      'id': id,
+      'name': 'write',
+      'input': <String, Object?>{},
+      'readOnly': false,
+      'step': step,
+      'beyondGrant': ?beyond,
+    };
+    final s = fold([
+      ...running(),
+      asks('a1', true),
+      asks('a2', null),
+      asks('a3', 'yes'),
+      {
+        'type': 'subagent.event',
+        'id': 'h',
+        'name': 'research',
+        'depth': 1,
+        'event': {
+          ...asks('a4', true),
+          'subagent': {'id': 'h', 'depth': 1},
+        },
+      },
+    ]);
+    expect(
+      [for (final a in AgentUiState(s).messages.last.approvals) a.json['beyondGrant']],
+      [true, null, null, true],
+    );
+  });
+
   test('a call that waits for consent had not begun: read again it has no row', () {
     final input = <String, Object?>{'code': '1 + 2'};
     final call = {'type': 'step.tool-call', 'step': step, 'name': 'run_js', 'input': input};

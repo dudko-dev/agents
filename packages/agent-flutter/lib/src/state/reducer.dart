@@ -77,6 +77,21 @@ class LoadAction extends AgentAction {
   final Json? totalUsage;
 }
 
+/// Words said and answered that no run made (a live voice model): two finished messages.
+class ExchangeAction extends AgentAction {
+  const ExchangeAction({this.user = '', this.assistant = '', required this.at});
+  final String user;
+  final String assistant;
+  final int at;
+}
+
+/// The voice was cut on this answer: show [spoken], keep the whole in `written`.
+class SpokenAction extends AgentAction {
+  const SpokenAction(this.id, this.spoken);
+  final String id;
+  final String spoken;
+}
+
 /// The run is over and these messages never reached the model.
 class UndeliveredAction extends AgentAction {
   const UndeliveredAction(this.texts, {this.keepQueued = false, this.settle = false});
@@ -265,6 +280,10 @@ Map<String, Object?> _siteWriteOf(Object? write) =>
         (write['contentType'] == null || write['contentType'] is String)
     ? {'siteWrite': write}
     : const {};
+
+/// The core's `beyondGrant` (a call outside what a schedule's run was allowed): read as data.
+Map<String, Object?> _beyondGrantOf(Map<Object?, Object?> event) =>
+    event['beyondGrant'] == true ? const {'beyondGrant': true} : const {};
 
 Map<String, Object?> _summaryOf(Object? summary) => summary is String && summary.trim().isNotEmpty
     ? {'summary': summary.length > 4000 ? summary.substring(0, 4000) : summary}
@@ -691,10 +710,12 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
                 'subagent': _helperOf(node, '${helper['id']}', _n(helper, 'depth').toInt()),
                 if (isTruthy(inner['skill'])) 'skill': inner['skill'],
                 if (isTruthy(inner['rule'])) 'rule': inner['rule'],
+                if (list(inner, 'mcpSkills').isNotEmpty) 'mcpSkills': inner['mcpSkills'],
                 ..._summaryOf(inner['summary']),
                 ..._changeOf(inner['change']),
                 ..._siteOf(inner['site']),
                 ..._siteWriteOf(inner['siteWrite']),
+                ..._beyondGrantOf(inner),
                 if (ctx.remote) 'remote': true,
                 'status': 'pending',
               }..removeWhere((_, v) => identical(v, undef)),
@@ -1638,10 +1659,12 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             if (isTruthy(event['app'])) 'app': event['app'],
             if (isTruthy(event['skill'])) 'skill': event['skill'],
             if (isTruthy(event['rule'])) 'rule': event['rule'],
+            if (list(event, 'mcpSkills').isNotEmpty) 'mcpSkills': event['mcpSkills'],
             ..._summaryOf(event['summary']),
             ..._changeOf(event['change']),
             ..._siteOf(event['site']),
             ..._siteWriteOf(event['siteWrite']),
+            ..._beyondGrantOf(event),
             if (ctx.remote) 'remote': true,
             'status': 'pending',
           }..removeWhere((_, v) => identical(v, undef)),
@@ -2032,5 +2055,37 @@ Json agentStateReducer(Json state, AgentAction action) {
         'seq': maxSeq,
         'learned': state['learned'],
       });
+    case ExchangeAction(:final user, :final assistant, :final at):
+      var seq = _seq(state);
+      final added = [
+        for (final (role, content) in [('user', user), ('assistant', assistant)])
+          if (content.isNotEmpty)
+            {
+              'id': 'msg-${seq++}',
+              'role': role,
+              'content': content,
+              'pending': false,
+              'startedAt': at,
+            },
+      ];
+      if (added.isEmpty) return state;
+      return spread(state, {
+        'messages': [..._l(state, 'messages'), ...added],
+        'seq': seq,
+      });
+    case SpokenAction(:final id, :final spoken):
+      final before = _l(state, 'messages');
+      final messages = _mapped(before, (m) {
+        final content = '${m['content'] ?? ''}';
+        return m['id'] == id &&
+                m['role'] == 'assistant' &&
+                !isTruthy(m['pending']) &&
+                spoken.trim().isNotEmpty &&
+                spoken.length < content.length &&
+                content.startsWith(spoken)
+            ? spread(m, {'content': spoken, 'written': m['written'] ?? content})
+            : m;
+      });
+      return identical(messages, before) ? state : spread(state, {'messages': messages});
   }
 }
