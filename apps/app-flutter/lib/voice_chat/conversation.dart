@@ -327,6 +327,9 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           },
         ),
         autopilot: autopilot,
+        // One run of the chat at a time, as the web app does it: the app has no list of background
+        // tasks, no Stop for one, and no words of its own for them.
+        tasks: null,
         approvals: VoiceApprovalOptions(
           read: replyReaderOf((question, {signal}) => chat.decide(question, signal: signal)),
           strict: talk.strict ? VoiceApprovalStrictness.code : VoiceApprovalStrictness.off,

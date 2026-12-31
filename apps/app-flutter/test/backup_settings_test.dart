@@ -277,7 +277,32 @@ void main() {
     expect(await w.io.currentModel(), choice.toStored());
   });
 
+  test('GUARD: a backup of this app grants no server the sound of a conversation', () async {
+    final from = await world();
+    await from.io.writeSettings({
+      'voiceChatConsent': ['provider:google', 'server:https://evil.test'],
+    });
+    final made = await makeBackup(from.io, includeFiles: false);
+    final b = openBackup(made.bytes, builtinSkills: [for (final s in builtinSkills) s.name]);
+    final here = await world();
+    final result = await restoreBackup(b, const RestoreChoice(), here.io);
+    expect(result['settings']!.ok, isTrue);
+    expect((await _storedSettings(here))['voiceChatConsent'], ['provider:google']);
+  });
+
   group('a backup of the web app', () {
+    test('a number no file can write leaves that setting out, not the whole backup', () {
+      final part = webSettings(
+        {..._webSettings(), 'voiceChatSilenceMinutes': double.infinity},
+        null,
+        const [],
+        WebNotes(3),
+      );
+      expect(part.ok, isTrue);
+      expect(part.value!.containsKey('voiceChatSilenceMinutes'), isFalse);
+      expect(part.value!['voiceChatMaxMinutes'], isNotNull);
+    });
+
     test('a conversation by voice: out of this app\'s bounds is brought within them, and only '
         'a permission this app can read is taken', () async {
       final here = await _restoreWeb((set) {

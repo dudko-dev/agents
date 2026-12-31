@@ -248,8 +248,6 @@ Object? webChat(Object? value, WebNotes notes) {
 
 // ── settings and models ───────────────────────────────────────────────────────────────────────
 
-/// A web field of the settings checked for its kind as the web's `SettingsSchema` declares it:
-/// a field of another kind fails the whole part (as it fails the web app's own check).
 /// The kinds of the web's settings of a conversation by voice.
 bool _voiceChatKinds(Map<Object?, Object?> s) {
   bool opt(String k, bool Function(Object?) ok) => !s.containsKey(k) || ok(s[k]);
@@ -267,6 +265,8 @@ bool _voiceChatKinds(Map<Object?, Object?> s) {
       opt('voiceChatConsent', (v) => v is List && v.length <= 40 && v.every((p) => str(p, 64)));
 }
 
+/// A web field of the settings checked for its kind as the web's `SettingsSchema` declares it:
+/// a field of another kind fails the whole part (as it fails the web app's own check).
 bool _webSettingsKinds(Map<Object?, Object?> s) {
   bool opt(String k, bool Function(Object?) ok) => !s.containsKey(k) || ok(s[k]);
   bool str(Object? v, int max) => v is String && v.length <= max;
@@ -376,10 +376,10 @@ void _voiceChat(Map<Object?, Object?> s, Map<String, Object?> out) {
   if (s['voiceChatName'] case final String name) {
     out['voiceChatName'] = cleanAssistantName(name) ?? '';
   }
-  if (s['voiceChatSilenceMinutes'] case final num minutes) {
+  if (s['voiceChatSilenceMinutes'] case final num minutes when minutes.isFinite) {
     out['voiceChatSilenceMinutes'] = minutes.round().clamp(1, 60);
   }
-  if (s['voiceChatMaxMinutes'] case final num minutes) {
+  if (s['voiceChatMaxMinutes'] case final num minutes when minutes.isFinite) {
     out['voiceChatMaxMinutes'] = minutes.round().clamp(1, 120);
   }
   if (s['voiceChatConsent'] case final List<Object?> agreed) {

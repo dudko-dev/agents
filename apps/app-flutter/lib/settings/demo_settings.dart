@@ -425,7 +425,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'ttsModel': '',
   'ttsVoice': '',
   'deviceVoice': '',
-  // A conversation by voice: off, and nothing agreed to.
+  // A conversation by voice: offered from the start, and nothing agreed to.
   'voiceChat': true,
   'voiceChatWay': '',
   'voiceChatName': '',

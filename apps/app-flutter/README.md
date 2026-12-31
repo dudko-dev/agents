@@ -1308,26 +1308,22 @@ Two ways, chosen there:
 The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
 counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
 two switches: **autopilot** (on: actions run without questions while you talk, ones that cannot be
-undone are announced first, a badge says so, and there is one warning if the chat's own mode was
-different) and **a spoken yes needs a number** (to allow an action by voice you say yes and the
+undone are announced first - writing or deleting a file of the app's workspace counts as one that
+can be, though no earlier version is kept -, a badge says so, and there is one warning if the chat's
+own mode was different) and **a spoken yes needs a number** (to allow an action by voice you say yes and the
 number you hear). With autopilot off, a request to allow something is asked aloud and you answer
 aloud.
 
-You can ask for several things at once: each becomes a task of its own that works while you talk,
-you can ask how one is going or stop it, and you are told when it is done. Requests to allow
-something are asked one at a time, aloud with the task's name. Tasks go on after the conversation
-ends, and then nothing of theirs is allowed without you: a change waits for you in the chat. The
-app shows no list of them yet. A chat on a model on this device takes one request at a time with
-recognition and read aloud.
+One request runs at a time, as the chat's own run: the app does not run background tasks by voice.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent
 for your messages; for your own server it holds for its address only. It is forgotten when you
 switch the conversation off, or withdraw that provider under Your data.
 
-The conversation's settings go into a backup and come back from one, those permissions included,
-between this app and the web app in both directions. A permission for your own server is kept
-under its address and is asked again in the other app. The app still asks its own consent before
+The conversation's settings go into a backup and come back from one, between this app and the web
+app in both directions, the permissions for cloud providers included. A permission for your own
+server is never taken from a backup: it is asked again. The app still asks its own consent before
 your messages go to a provider.
 
 It ends when you press End, when you open Settings or another screen over the chat, and - on

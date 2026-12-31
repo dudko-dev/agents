@@ -2,12 +2,13 @@
 // scripted microphone: what may open it, what must be agreed before, and what ends it. The sound
 // itself is `live_audio_test.dart`'s; the conversation's own rules are the package's.
 //
-// GUARDs, each mutation-checked: off until switched on; no microphone before the person agreed to
-// where the sound goes; a "no" opens nothing; Settings over the chat, the switch, leaving the app
-// and a model that would send to someone not allowed end it; no words go to such a one; the
-// permission is forgotten with the switch or a withdrawn consent, and never restored from a backup.
-// And a spoken request runs the app's own agent, with its consent in front.
+// GUARDs, each mutation-checked: the microphone opens by a tap only; no microphone before the person
+// agreed to where the sound goes; a "no" opens nothing; Settings over the chat, the switch, leaving
+// the app and a model that would send to someone not allowed end it; no words go to such a one; the
+// permission is forgotten with the switch or a withdrawn consent. And a spoken request runs the
+// app's own agent, with its consent in front, as the chat's one run.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -172,6 +173,12 @@ class _Said implements SpeechPlayback {
 class _Model extends LanguageModel {
   final prompts = <String>[];
 
+  /// The names of the tools a call offered it.
+  final tools = <String>{};
+
+  /// Set: an answer (not the question about the heard words) waits for it.
+  Completer<void>? hold;
+
   @override
   String get provider => 'test';
   @override
@@ -185,6 +192,10 @@ class _Model extends LanguageModel {
         if (m.role == 'user') m.text,
     ].join('\n');
     prompts.add(asked);
+    for (final tool in options.tools ?? const <ToolSpec>[]) {
+      tools.add(tool.name);
+    }
+    if (!asked.contains('The new words')) await hold?.future;
     yield TextDeltaPart(switch (system) {
       _ when asked.contains('The new words') => 'addressed',
       _ when system.contains('you are the replanner') => '{"decision":"finish","reason":"done"}',
@@ -312,6 +323,30 @@ void main() {
       ['user: $_question', 'assistant: Paris is the capital of France.'],
     );
     expect(asked, isEmpty);
+  });
+
+  test('GUARD: a spoken request is the chat\'s one run, never a task nobody can see', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FakeLiveAudio.made.clear();
+    final (:chat, :model, :asked) = await _consented(['google', 'two']);
+    final held = model.hold = Completer<void>();
+    final conversation = _conversation(chat, said: []);
+    addTearDown(() {
+      conversation.dispose();
+      chat.dispose();
+    });
+    conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final mic = FakeLiveAudio.listening.single;
+    await mic.hear(500, loud: false);
+    await mic.hear(700, loud: true);
+    await mic.hear(1500, loud: false);
+    for (var i = 0; i < 400 && !chat.value.isRunning; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(chat.value.isRunning, isTrue);
+    expect(model.tools.where((name) => name.startsWith('task_')), isEmpty);
+    held.complete();
   });
 
   test('GUARD: the words go to nobody who is not allowed, a question about them either', () async {
