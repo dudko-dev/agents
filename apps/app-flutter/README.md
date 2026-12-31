@@ -1351,7 +1351,8 @@ app in both directions, the permissions for cloud providers included. A permissi
 server is never taken from a backup: it is asked again. The app still asks its own consent before
 your messages go to a provider.
 
-It ends when you press End, when you open Settings or another screen over the chat, and - on
+It ends when you press End, when you open Settings or another screen over the chat, when you open
+or start another chat (a request still being answered goes on in the chat you left), and - on
 Android, iOS, macOS, Linux and Windows - when you leave the app, which includes a phone locking its
 screen: the app does not keep the screen on. The web build keeps it while the tab is hidden. A model
 picked from the chat's menu keeps it going, unless the new one would get your words or your voice

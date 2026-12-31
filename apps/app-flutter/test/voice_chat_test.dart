@@ -215,8 +215,9 @@ const _question = 'What is the capital of France?';
 /// The app's own agent, its consent in front, over a scripted model; [allowed]: whom the person
 /// allowed of the two it sends to.
 Future<({ConsentedAgentController chat, _Model model, List<String> asked})> _consented(
-  List<String> allowed,
-) async {
+  List<String> allowed, {
+  BackgroundRuns? backgroundRuns,
+}) async {
   final store = ConsentStore(
     SembastRecords.main(await databaseFactoryMemory.openDatabase('talk-consent-${_stores++}')),
   );
@@ -228,6 +229,7 @@ Future<({ConsentedAgentController chat, _Model model, List<String> asked})> _con
   final asked = <String>[];
   final chat = ConsentedAgentController(
     AgentConfig(model: model),
+    backgroundRuns: backgroundRuns,
     gate: ConsentGate(
       store: store,
       recipients: () => [Recipient.provider('google', 'google'), Recipient.provider('two', 'two')],
@@ -408,6 +410,48 @@ void main() {
     expect(conversation.active, isFalse);
     expect(FakeLiveAudio.listening, isEmpty);
   });
+
+  test(
+    'GUARD: another chat opened while talking ends it, and the run left goes on by itself',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      FakeLiveAudio.made.clear();
+      final (:chat, :model, :asked) = await _consented([
+        'google',
+        'two',
+      ], backgroundRuns: const BackgroundRuns());
+      final held = model.hold = Completer<void>();
+      final conversation = _conversation(chat, said: []);
+      addTearDown(() {
+        conversation.dispose();
+        chat.dispose();
+      });
+      conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final mic = FakeLiveAudio.listening.single;
+      await mic.hear(500, loud: false);
+      await mic.hear(700, loud: true);
+      await mic.hear(1500, loud: false);
+      for (var i = 0; i < 400 && !chat.value.isRunning; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(chat.value.isRunning, isTrue);
+      final left = chat.value.sessionId;
+      // One with words of its own: an empty one would look like a chat cleared.
+      chat.loadChat(
+        'another',
+        messages: [
+          {'id': 'm', 'role': 'user', 'content': 'stored'},
+        ],
+      );
+      expect(conversation.active, isFalse);
+      expect(FakeLiveAudio.listening, isEmpty);
+      // The other chat is free, and the one left is still being answered.
+      expect(chat.value.isRunning, isFalse);
+      expect(chat.value.chats[left], ChatActivity.working);
+      held.complete();
+    },
+  );
 
   testWidgets('GUARD: a request a voice cannot ask about brings the chat\'s card forward', (
     tester,
