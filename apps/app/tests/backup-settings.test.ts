@@ -400,6 +400,8 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'voiceChatAutopilot',
   'voiceChatAutopilotSeen',
   'voiceChatConsent',
+  'voiceChatTasks',
+  'voiceChatTaskTokens',
 ]
 
 /** A backup of this app of a device with nothing changed, its settings record edited. */
