@@ -27,6 +27,7 @@ import '../servers/own_server.dart';
 import '../servers/plain_http.dart';
 import '../servers/server_secrets.dart' show serverRefPattern;
 import '../settings/demo_settings.dart';
+import '../settings/site_keys.dart';
 import '../skills/import.dart';
 import 'format.dart';
 import 'read.dart';
@@ -40,6 +41,13 @@ abstract class RestoreTarget {
   Future<void> setMemory(String id, List<StoredMessage> messages);
 
   Future<void> writeSettings(Map<String, Object?> set);
+
+  /// The sites with keys as the settings here have them; their header values, in the vault.
+  Future<List<SiteKeyRecord>> siteKeys();
+  Future<bool> hasSiteValues(SiteKeyRecord record);
+  Future<void> saveSiteValues(String host, Map<String, String> values);
+  Future<void> deleteSiteValues(String host);
+
   Future<void> writeModel(Map<String, Object?> stored);
 
   /// The model choice as stored here, or null: none yet.
@@ -103,6 +111,7 @@ class RestoreChoice {
     this.replaceSkills = false,
     this.keys,
     this.modelPatch = const {},
+    this.siteHeaders = const {},
   });
   final bool chats;
   final bool settings;
@@ -121,6 +130,10 @@ class RestoreChoice {
   /// regions of Qwen and Kimi (`regions`, each written only with its key: a key kept here keeps
   /// its own region) and the person's servers (`servers`, added beside the ones here).
   final Map<String, Object?> modelPatch;
+
+  /// The header values of the sites with keys, by host, checked (`checkSiteValues`): restored
+  /// with [keys].
+  final Map<String, Map<String, String>> siteHeaders;
 }
 
 /// One part's outcome: its counts, or failed (nothing of it kept).
@@ -463,6 +476,28 @@ Future<RestoreResult> restoreBackup(
         await target.saveKey(key);
         c['added'] = c['added']! + 1;
       }
+      // A site's values go to the site as it will be here: the one kept, or the backup's where
+      // its settings are restored (written after this). One with no record, or that sends other
+      // headers, takes none, and a key already here stays.
+      final sites = choice.siteHeaders.isEmpty
+          ? const <SiteKeyRecord>[]
+          : mergeSites(
+              await target.siteKeys(),
+              choice.settings && (backup.settings?.ok ?? false)
+                  ? parseSiteKeys(backup.settings!.value!['siteKeys']) ?? const []
+                  : const [],
+            );
+      for (final e in choice.siteHeaders.entries) {
+        final record = sites.where((s) => s.host == e.key).firstOrNull;
+        if (record == null || !fitsRecord(record, e.value)) continue;
+        if (await target.hasSiteValues(record)) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        undo(() => target.deleteSiteValues(record.host));
+        await target.saveSiteValues(record.host, e.value);
+        c['added'] = c['added']! + 1;
+      }
       final patch = choice.modelPatch;
       if (patch.isNotEmpty) {
         final added = {
@@ -570,12 +605,23 @@ Future<RestoreResult> restoreBackup(
               .toStored(),
         );
       }
+      // The sites with keys as the servers: a key here is kept, so its record stays as it is.
+      final sites = mergeSites(
+        await target.siteKeys(),
+        parseSiteKeys(settings.value!['siteKeys']) ?? const [],
+      );
       await target.writeSettings({
         for (final e in settings.value!.entries)
           e.key: switch (e.value) {
             final String v => providerHere(v),
+            // GUARD: a file grants no server its sound: only the person does, on this device.
+            final List<Object?> v when e.key == 'voiceChatConsent' => [
+              for (final k in v)
+                if (k is String && k.startsWith('provider:')) k,
+            ],
             final v => v,
           },
+        if (sites.isNotEmpty) 'siteKeys': [for (final k in sites) k.toJson()],
       });
       return {'restored': 1};
     });

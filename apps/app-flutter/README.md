@@ -70,7 +70,7 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
 gear at the end), the model menu in the composer, as the app's: Auto (the chat provider's
 three roles), Auto across providers (with more than one connected), one model of any connected
 provider for everything (planner, every step, the answer - until an Auto is chosen again; kept
-across a restart), All models… (every model of every connected provider, your servers among them, searchable: one pressed answers), then the model on the device.
+across a restart), All models… (every model of every connected provider, your servers among them, searchable, with the pinned and recently chosen ones on top: one pressed answers), then the model on the device.
 Switching keeps the conversation; the next run is on the choice.
 
 **Several chats at once**: a chat goes on answering while you read another. Up to three chats
@@ -90,7 +90,7 @@ goes on), quitting on a computer (closing the window too), Android's Back from t
 closing or reloading the web page (the browser's own question). Connecting a server and turning
 saved chats off ask about text typed in the other chats too, answers or none. An agent on a server
 goes on without the app, so quitting does not ask about it. An update and a newer web build wait
-until no chat answers, the one on screen from a server too, and nothing is typed and unsent in any
+until no chat answers, the one on screen from a server too, no conversation by voice is on, and nothing is typed and unsent in any
 chat. While
 everything is deleted the app takes no press. A backup has every chat with what it has so far. On
 a phone the chats run in the background as the one on the screen does, and what each has answered
@@ -99,7 +99,7 @@ is saved as the app leaves the screen.
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill under review) is asked about first. The tabs of what this app
-has (the app's Voice is not here yet):
+has:
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server); your servers, each its own row.
@@ -111,13 +111,18 @@ has (the app's Voice is not here yet):
   Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
   app's rule), and the chat says which model, in which role, is not available with this key, with
   "Choose another model"; nothing is switched by itself. What the agent can do: start helper
-  agents (`spawn_subagent`: at most 4 per answer, 2 at once, and none when the context window is
-  16,384 tokens or less), and Google's small decision model for the replanner's continue /
-  finish (in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
-  device", a classifier downloaded to the device (see
+  agents (`spawn_subagent`: at most 4 per answer, 2 at once), and a decision model for the agent's
+  closed questions - does a message need a plan, is the work done (off until turned on; answered
+  by any connected provider that has one - Google, OpenAI, OpenRouter, or a model of your own
+  server read through token logprobs - or by a classifier downloaded to the device, see
   [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
-  tool calls / run, steps / run, rounds / step, the context window, auto-compact, and "skip the
-  replanner and the final answer".
+  tool calls / run, steps / run, rounds / step, the steps of a plan and its revisions, other
+  models asked per answer, a step's time limit, the context window, auto-compact with the share
+  of the window it starts at and who writes the summaries (a chosen provider is allowed first),
+  and "skip the replanner and the final answer". In a window of 16,384 tokens or less the
+  instructions are shorter and there are no helper agents, lessons notebook or `web_fetch`; and a
+  chat too long for the window of a model you switched to is summarised to fit it, by a model
+  that can read it, before your next message - the transcript stays whole.
 - **Images**: which connected provider makes pictures (Off, one that can, or a model on this
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
@@ -242,7 +247,15 @@ has (the app's Voice is not here yet):
   pasted address kept as its host name, the last row never removed - `en.wikipedia.org` and
   `api.github.com` to start with, or "Any" public site, said with a warning; with a list, another
   public `https` site is asked about in the chat, in every mode, with "Once", "Always" and "No",
-  and "Always" adds the exact host to the list, marked "added from chat"); "Run JavaScript",
+  and "Always" adds the exact host to the list, marked "added from chat"); a site with a key
+  ("Add a key" on its row, or "Add a site with a key"): a "Bearer token" or "My own header"
+  (several), sent to that exact host only and over `https` only; a saved value is kept where the
+  model keys are (the vault; the settings hold the header names) and is never shown again, and
+  "Allow changing data" (off to start with) lets the assistant send changes there, confirmed by
+  the chat's approval mode on a card that names the headers; under "Any" the sites with keys have
+  a list of their own, and removing one deletes its key. Only you set a key up: the assistant
+  neither can nor sees its value (in a browser, a site that accepts no requests from other sites'
+  pages refuses them, and the chat says so); "Run JavaScript",
   "SQL tables" and "Files" (below); "Questions to you" (`ask_user`, a question with buttons) -
   each on until you switch it off: off, the assistant does not get the tool at all; "Approvals",
   the chat's own consent modes (Auto / Ask / Ask always / Read only: one setting, applied at once,
@@ -263,7 +276,7 @@ has (the app's Voice is not here yet):
   on the web from the build's `version.json`).
 - **Backup**, as the app's: one `.zip` with the chats, the settings, the model choice, your
   skills, the MCP servers, the notes, the lessons and - unless "Include files" is unticked - the
-  files. The keys (and the MCP servers' header values) go in ONLY under a passphrase of at least
+  files. The keys (and the header values of MCP servers and of sites with keys) go in ONLY under a passphrase of at least
   12 characters, typed twice: PBKDF2-SHA256 with 600,000 rounds, AES-GCM-256, the backup's id in
   the authenticated data; without one, an MCP server keeps only its header NAMES. MCP sign-ins
   (OAuth tokens) are never in a backup. "Restore from a backup" (in Settings, and on the start
@@ -273,22 +286,24 @@ has (the app's Voice is not here yet):
   all or nothing, by the app's rules: a chat in both stays in its newer version, a file never
   replaces one (a free name beside it, `notes-2.md`; the very same bytes are skipped), a skill of
   your own is replaced only when you tick it, an MCP server already here (by its address) is
-  kept, a key this device has is kept; the settings and the model choice are replaced. Then
+  kept, a key this device has is kept; the settings and the model choice are replaced, but a site
+  with a key already here stays as it is (a site's values go only to the same site with the same
+  header names). Then
   "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`),
   which the web app (agent.dudko.dev/app) restores too - its parts mapped and checked by the web
   app's own rules (its README's "Backup and restore").
   A backup of the WEB app (agent.dudko.dev/app, `agent.dudko.dev/app-backup` versions 1 to 4) is
   restored here too: its chats, settings (read through the web's own migrations), model choice
   and role choices, skills, MCP servers (a tool's rule under this app's `<server>__<tool>`), notes,
-  lessons, files and - with its passphrase - its keys (the web's scheme, bound to the web format
+  lessons, files, the sites with keys and - with its passphrase - their values and its keys (the web's scheme, bound to the web format
   and the backup's id; each key bound to its provider's address here, Qwen and Kimi to their
   region's; your servers with their keys and extra headers, beside the ones already here (their
   addresses are with the keys, so they come only with the passphrase); MCP header values bound to
   the server's address). Each part is mapped, then checked whole by this app's own rules; a part
   that fails is left out whole. What this app does not have - MCP App views in chats, a skill
   named as a built-in one, role choices on the device, the web's "Chat on this device",
-  cloned voices, sites with keys, a search-by-meaning provider it does not embed with, the web's
-  fine settings - is left out and said in the restore's preview. A web backup from a newer version is refused in
+  cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
+  is left out and said in the restore's preview. A web backup from a newer version is refused in
   words. The passphrase is NFC-normalised in both apps (one typed with accents composed
   differently opens the same keys). The key derivation runs off the UI thread while the dialog
   says "Working…": on a device on an isolate of its own, in Dart (600,000 rounds took about 9 s in
@@ -994,8 +1009,9 @@ WebAssembly thread will take many minutes), nor on a phone.
 
 ## Decisions on this device
 
-"Use a decision model" → "Answered by": Google's small decision model (with its key, as before) or
-"On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
+"Use a decision model" → "Answered by": a connected provider with a decision model (its key is
+read at each question; one the chat is not on is allowed first - `lib/decisions/decision_models.dart`)
+or "On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
 as pictures: 338.6 MB, MIT, MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7). On the
 device it is the app's Decisions role: the core's `decisionModel` is the classifier
 (`lib/decisions/classifier.dart`), `planning` is `auto` (the triage - does a message need a plan -
@@ -1276,6 +1292,101 @@ What the platforms need for it (already in this app):
   iOS's also has `NSLocalNetworkUsageDescription` (an MCP or agent server on the local network)
   and `NSPhotoLibraryUsageDescription` (the picker of pictures).
 - macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
+
+### The sound of a voice conversation
+
+`lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
+`package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
+`platformLiveAudio()`). Only [a conversation by voice](#a-conversation-by-voice) opens the
+microphone through it.
+
+No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
+only, so what the agent says goes to each system's own player for raw samples:
+
+| Platform   | Microphone                                      | Echo cancelled by                                  | Loudspeaker (24 kHz)                              |
+| ---------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| Web        | `getUserMedia` and an AudioWorklet              | the browser                                        | Web Audio                                         |
+| Android    | `record_android`, the source and mode of a call | the system (`AcousticEchoCanceler`)                | AAudio by `dart:ffi`; Android 8.0 or newer        |
+| iOS, macOS | `record_darwin`                                 | Apple's voice processing                           | Audio Queue Services by `dart:ffi`                |
+| Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
+| Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
+
+- **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
+  the microphone would hear the agent and stop it: there what is heard while the agent sounds is
+  replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
+- **An open microphone hears, and the agent is heard.** Five seconds without a sound from the
+  microphone (a phone call, another program that took it), or with a loudspeaker that stands still
+  in the middle of an answer, end the session. A shorter interruption is waited out.
+- Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
+- Android: the sound stays in headphones that are there when the conversation starts, and comes from
+  the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
+  conversation on: until then it stays on the loudspeaker.
+  `MODIFY_AUDIO_SETTINGS` (`AndroidManifest.xml`) is for that and for the mode of a call; it is
+  granted with the app. A voice message is recorded by a Bluetooth headset from Android 12 on; before
+  it that would take this permission, and the recorder does not use it.
+- iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
+  for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
+- A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
+## A conversation by voice
+
+Speak to the agent and hear it answer, with the chat going on underneath: your words and its
+answers are ordinary messages of the chat. It is on from the start: wherever one of the two ways
+below can work, its button stands in the message box in Send's place while there is nothing to
+send ("/voice" does the same), and Settings → Voice → Conversation switches it off. Nothing
+listens before you press it, a press meant for Stop or Send never counts, a bar says that it
+listens for as long as it does, and no sound is stored. It works with an agent on this device, not with a server
+you connected.
+
+Two ways, chosen there:
+
+- **Streaming** (with your Google key): the microphone goes to Google's live model, which hears,
+  answers and speaks in one voice.
+- **Recognition and read aloud**: your speech to text turns what you say into words (a provider
+  with your key, your own server, or a model on this device, which sends nothing), the chat's
+  agent answers, and your read aloud choice reads the answer (the device's voices, a model on
+  this device, or a provider, which receives the text).
+
+The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
+counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
+two switches: **autopilot** (on: actions run at once while you talk, ones that cannot be undone
+too - writing or deleting a file of the app's workspace keeps no earlier version -, a badge says
+so, and a warning is shown before the first time if the chat's own mode asks) and **a spoken yes
+needs a number** (to allow an action by voice you say yes and the number you hear).
+
+Still asked on autopilot: a change of the app's own settings, a site off your list, a server's
+skill and code run under it, an action you have a rule for, and a request older than the
+conversation. A question is short - what will be done and the one thing that tells which - and the
+card on screen has everything. A "yes" said over the question has it asked once more, words that
+only say yes are never taken for a request, and the question heard back through the microphone is
+no answer. The first 2.5 seconds of the assistant's sound cannot be spoken over (the echo canceller
+needs them), and a streamed voice starts 0.2 s later, up to 0.4 s where it keeps running out.
+
+One request runs at a time, as the chat's own run: the app does not run background tasks by voice.
+
+Before the first conversation that sends sound to a provider the app asks, naming who gets the
+sound and who reads the answers. That permission is kept in this setting, apart from the consent
+for your messages; for your own server it holds for its address only. It is forgotten when you
+switch the conversation off, or withdraw that provider under Your data.
+
+The conversation's settings go into a backup and come back from one, between this app and the web
+app in both directions, the permissions for cloud providers included. A permission for your own
+server is never taken from a backup: it is asked again. The app still asks its own consent before
+your messages go to a provider.
+
+It ends when you press End, when you open Settings or another screen over the chat, when you open
+or start another chat (a request still being answered goes on in the chat you left), and - on
+Android, iOS, macOS, Linux and Windows - when you leave the app, which includes a phone locking its
+screen: the app does not keep the screen on. The web build keeps it while the tab is hidden. A model
+picked from the chat's menu keeps it going, unless the new one would get your words or your voice
+without your permission: then the conversation ends, and starting it again asks first. Other programs' sound is not paused for a
+conversation. Where nothing cancels the echo (see
+[The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
+button instead of speaking over it.
+
+Android needs 8.0 or newer for it: on Android 7 the button shows and starting fails.
+
+**Not yet run on a device with a microphone**, nor against Google's servers.
 
 ## Voice
 
@@ -1612,15 +1723,15 @@ always the newest. A window left open asks the server when it is shown again and
 while it is: the site's build names itself in the page (`<meta name="app-build">`, written by
 `apps/site/scripts/flutter-app.mjs`). A newer build is loaded at once when nothing would be lost;
 while something would (an answer being written, a draft, a typed field, a dialog, a recording, a
-download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
+conversation by voice, a download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
 
 **What the person sees.** At each launch the app asks
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
 switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**
 downloads, verifies, unpacks, quits and starts the new version. It does not quit while a chat (any
-of them) is being answered, something is typed or attached and not sent in any chat, or a model is
-downloading: the band says so and waits for **Restart now**.
+of them) is being answered, a conversation by voice is on, something is typed or attached and not
+sent in any chat, or a model is downloading: the band says so and waits for **Restart now**.
 
 **What the server publishes.** `/api/version` answers
 `{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, `url` on the same

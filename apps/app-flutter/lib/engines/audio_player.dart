@@ -25,11 +25,19 @@ Future<({Source source, Future<void> Function()? release})> bytesSource(SpeechAu
     (source: BytesSource(audio.bytes, mimeType: audio.mediaType), release: null);
 
 class AudioPlayersSpeech extends SpeechAudioPlayer {
-  AudioPlayersSpeech({AudioPlayer? player, AudioSourceOf sourceOf = bytesSource})
-    : _player = player ?? AudioPlayer(),
-      _sourceOf = sourceOf;
+  AudioPlayersSpeech({
+    AudioPlayer? player,
+    AudioSourceOf sourceOf = bytesSource,
+    Future<AudioContext> Function()? context,
+  }) : _player = player ?? AudioPlayer(),
+       _sourceOf = sourceOf,
+       _context = context;
   final AudioPlayer _player;
   final AudioSourceOf _sourceOf;
+
+  /// How this player stands beside what else makes and takes sound (a conversation's: see
+  /// `platformTalkPlayer`); set once, before the first piece. Null: the plugin's own.
+  Future<AudioContext> Function()? _context;
   StreamSubscription<void>? _ended;
   Future<void> Function()? _release;
   bool _stopped = false;
@@ -50,6 +58,13 @@ class AudioPlayersSpeech extends SpeechAudioPlayer {
   }) async {
     if (_stopped) return;
     await _over();
+    if (_context case final context?) {
+      _context = null;
+      // A platform that refuses it plays as it would without it.
+      try {
+        await _player.setAudioContext(await context());
+      } catch (_) {}
+    }
     final made = await _sourceOf(audio);
     _release = made.release;
     if (_stopped) {

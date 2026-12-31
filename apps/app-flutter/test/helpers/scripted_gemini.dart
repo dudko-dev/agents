@@ -60,6 +60,9 @@ class ScriptedGemini {
   /// The models answered with an ordinary rate limit.
   final Set<String> limited;
 
+  /// The answer in place of the scripted one.
+  String? answer;
+
   /// Each model call: the model and the stage.
   final calls = <({String model, String stage})>[];
 
@@ -73,7 +76,7 @@ class ScriptedGemini {
     return 'other';
   }
 
-  static String _answer(String stage, bool json) => switch (stage) {
+  String _answer(String stage, bool json) => switch (stage) {
     'planner' when json => jsonEncode({
       'thought': 'One step.',
       'steps': [
@@ -82,8 +85,8 @@ class ScriptedGemini {
     }),
     'planner' => 'One step.\n1. Answer the question',
     'replanner' => jsonEncode({'decision': 'finish', 'reason': 'done'}),
-    'synthesizer' => 'Paris is the capital of France.',
-    _ => 'The capital of France is Paris.',
+    'synthesizer' => answer ?? 'Paris is the capital of France.',
+    _ => answer ?? 'The capital of France is Paris.',
   };
 
   late final http.Client client = MockClient((request) async {

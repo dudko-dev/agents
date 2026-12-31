@@ -30,6 +30,7 @@ import 'package:dudko_agent_app/memory/facts.dart';
 import 'package:dudko_agent_app/memory/store.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/settings/site_keys.dart';
 import 'package:dudko_agent_app/skills/import.dart';
 import 'package:dudko_agent_app/skills/store.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
@@ -43,6 +44,8 @@ import 'helpers/sqlite_backend.dart';
 final fakeKey = 'AIza${'Kq81' * 9}';
 final fakeHeader = 'hdr-${'Zx3v' * 6}';
 final fakeToken = 'oauth-${'Tt5u' * 6}';
+final fakeSite = 'site-${'Mn2p' * 6}';
+const _site = SiteKeyRecord(host: 'api.example.com', headers: ['X-Site-Key'], write: true);
 const passphrase = 'correct horse battery staple';
 
 /// A fast derivation for the tests (one round); one test runs the real 600,000.
@@ -108,7 +111,11 @@ Json _msg(String role, String content) => {'id': 'msg-${_n++}', 'role': role, 'c
 Future<World> filled() async {
   final w = await world();
   await w.chats.save('chat-1', [_msg('user', 'Plan my trip'), _msg('assistant', 'Sure.')]);
-  await w.io.writeSettings({'lang': 'de'});
+  await w.io.writeSettings({
+    'lang': 'de',
+    'siteKeys': [_site.toJson()],
+  });
+  await w.io.saveSiteValues(_site.host, {'X-Site-Key': fakeSite});
   await w.skills.save(
     const SkillDraft(name: 'tone', description: 'Write in a calm tone.', content: 'Be calm.'),
   );
@@ -190,7 +197,12 @@ void main() {
           derive: fastDerive,
         );
         final keys = checkKeys(plain.providers, plain.mcpHeaders, opened.mcp!.value!);
-        final result = await restoreBackup(opened, RestoreChoice(keys: keys), to.io);
+        final sites = parseSiteKeys(opened.settings!.value!['siteKeys'])!;
+        final result = await restoreBackup(
+          opened,
+          RestoreChoice(keys: keys, siteHeaders: checkSiteValues(plain.siteHeaders, sites)),
+          to.io,
+        );
         for (final part in [
           'chats',
           'files',
@@ -217,6 +229,8 @@ void main() {
         expect(await to.io.lessonNames(), ['csv-totals']);
         expect((await to.files.read('/notes/plan.md'))!.content, contains('Lisbon in May.'));
         expect(await to.keys.keyFor('google', providerType: 'google'), fakeKey);
+        expect((await to.io.siteKeys()).single.toJson(), _site.toJson());
+        expect(await readSiteHeaders(to.vault, _site), {'X-Site-Key': fakeSite});
       });
 
       test('guard: without a passphrase no key or header value is in the file', () async {
@@ -225,9 +239,11 @@ void main() {
         final all = everything(made.bytes);
         expect(all, isNot(contains(fakeKey)));
         expect(all, isNot(contains(fakeHeader)));
+        expect(all, isNot(contains(fakeSite)));
         expect(entries(made.bytes).keys, isNot(contains(Entry.keys)));
         // The header's NAME is kept, so the person knows what to type again.
         expect(all, contains('X-Api-Key'));
+        expect(all, contains('X-Site-Key'));
         final opened = openBackup(made.bytes, builtinSkills: builtin);
         expect(opened.manifest['keys'], 0);
         final to = await world();
@@ -248,11 +264,73 @@ void main() {
         final all = everything(made.bytes);
         expect(all, isNot(contains(fakeKey)));
         expect(all, isNot(contains(fakeHeader)));
+        expect(all, isNot(contains(fakeSite)));
         expect(all, isNot(contains(base64Encode(utf8.encode(fakeKey)))));
         final env = jsonDecode(utf8.decode(entries(made.bytes)[Entry.keys]!)) as Map;
         final data = utf8.decode(base64Decode(env['data']! as String), allowMalformed: true);
         expect(data, isNot(contains(fakeKey)));
         expect(data, isNot(contains(fakeHeader)));
+        expect(data, isNot(contains(fakeSite)));
+      });
+
+      test('guard: a site\'s values go only to the same site here, and never over one', () async {
+        final made = await makeBackup(
+          (await filled()).io,
+          includeFiles: false,
+          passphrase: passphrase,
+          derive: fastDerive,
+        );
+        final opened = openBackup(made.bytes, builtinSkills: builtin);
+        final plain = await decryptKeys(
+          opened.keys!.value,
+          passphrase,
+          opened.manifest.id,
+          backupFormat: backupFormat,
+          derive: fastDerive,
+        );
+        // Values that do not fit the backup's own list are refused whole.
+        expect(() => checkSiteValues(plain.siteHeaders, const []), throwsA(isA<BackupError>()));
+        expect(
+          () => checkSiteValues(plain.siteHeaders, const [
+            SiteKeyRecord(host: 'api.example.com', headers: ['X-Other']),
+          ]),
+          throwsA(isA<BackupError>()),
+        );
+        final values = checkSiteValues(plain.siteHeaders, const [_site]);
+        Future<World> restored({bool settings = true, List<Object?>? here, String? kept}) async {
+          final to = await world();
+          if (here != null) await to.io.writeSettings({'siteKeys': here});
+          if (kept != null) await to.io.saveSiteValues(_site.host, {'X-Site-Key': kept});
+          await restoreBackup(
+            opened,
+            RestoreChoice(
+              settings: settings,
+              keys: (keys: const [], headers: const {}),
+              siteHeaders: values,
+            ),
+            to.io,
+          );
+          return to;
+        }
+
+        // The settings not chosen and no such site here: no values.
+        var to = await restored(settings: false);
+        expect(to.vault.raw.keys, isNot(contains('site-headers:api.example.com')));
+        // The same host here with other headers: its record stays, and takes none.
+        final other = const SiteKeyRecord(host: 'api.example.com', headers: ['X-Other']).toJson();
+        to = await restored(here: [other]);
+        expect((await to.io.siteKeys()).single.toJson(), other);
+        expect(to.vault.raw.keys, isNot(contains('site-headers:api.example.com')));
+        // A key here stays.
+        to = await restored(here: [_site.toJson()], kept: 'here-first');
+        expect(await readSiteHeaders(to.vault, _site), {'X-Site-Key': 'here-first'});
+        // Settings from a backup without the site do not drop one here.
+        final none = const SiteKeyRecord(host: 'mine.example.org', headers: ['X-Mine']).toJson();
+        to = await restored(here: [none]);
+        expect(
+          [for (final s in await to.io.siteKeys()) s.host],
+          ['mine.example.org', 'api.example.com'],
+        );
       });
 
       test('guard: a passphrase under $passphraseMin characters makes no backup', () async {

@@ -10,21 +10,30 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
+    show
+        agentLabelLocales,
+        chatPresetIds,
+        credentialOriginOf,
+        pinnedMax,
+        recentMax,
+        thinkingChoices;
 
 import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/tuning.dart' show parseRoleTuning, storedRoleTuning;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
+import '../decisions/decision_models.dart' show decisionModels;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../distribution.dart';
 import '../servers/gateway.dart';
 import '../servers/own_server.dart';
+import '../voice_chat/logic.dart' show voiceNameChars, voiceWayChain, voiceWayLive;
 import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../storage/records.dart' show Records;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
+import 'site_keys.dart' show SiteKeyRecord, parseSiteKeys;
 import 'sites.dart' show chatSitesMax, isChatSite;
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -107,6 +116,22 @@ class DemoSettings {
   /// Tool-calling rounds inside one step.
   int get maxStepsPerTask => _v('maxStepsPerTask');
   bool get autoCompact => _v('autoCompact');
+
+  /// The share of the window a conversation fills before it is summarised, in percent.
+  int get compactionThreshold => _v('compactionThreshold');
+
+  /// The model that writes the summaries; null: the one that writes the answers.
+  RoleModel? get summariser => parseModelList([_set['summariser']], 1).firstOrNull;
+
+  /// The steps of a plan, and the revisions of one answer's plan.
+  int get maxPlanSteps => _v('maxPlanSteps');
+  int get maxRevisions => _v('maxRevisions');
+
+  /// Other models asked (`ask_model`) per answer; 0: none.
+  int get helpersPerRun => _v('helpersPerRun');
+
+  /// One step's time limit, in seconds.
+  int get stepTimeoutSec => _v('stepTimeoutSec');
 
   /// No replanning and no separate final answer.
   bool get fastAnswers => _v('fastAnswers');
@@ -196,6 +221,20 @@ class DemoSettings {
   /// platform does not run is kept (a backup from another device) and LCM-Dreamshaper used here.
   String get deviceImageModel => _v('deviceImageModel');
 
+  /// Settings → Voice → Conversation, as the app's: talking hands free. OFF until the person
+  /// turns it on; the way ('' : the first that works), the assistant's name, the two limits, and
+  /// what approvals do while talking. [voiceChatConsent]: whom the person agreed to send
+  /// the SOUND to (asked before the first sound, forgotten when the conversation is switched off).
+  bool get voiceChat => _v('voiceChat');
+  String get voiceChatWay => _v('voiceChatWay');
+  String get voiceChatName => _v('voiceChatName');
+  int get voiceChatSilenceMinutes => _v('voiceChatSilenceMinutes');
+  int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
+  bool get voiceChatStrict => _v('voiceChatStrict');
+  bool get voiceChatAutopilot => _v('voiceChatAutopilot');
+  int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
+  List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
+
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
   /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
   /// model before the assistant reads it); a Listen button on each answer, read by this device's
@@ -253,20 +292,33 @@ class DemoSettings {
   /// The hosts of [egressAllow] that "Always" in a chat added: Settings → Tools says so by each.
   List<String> get egressFromChat => List<String>.from(_v<List<Object?>>('egressFromChat'));
 
+  /// The sites with access set up (Settings → Tools): names and permissions, never a value (the
+  /// values are in the vault, `site_keys.dart`).
+  List<SiteKeyRecord> get siteKeys => parseSiteKeys(_v<List<Object?>>('siteKeys')) ?? const [];
+
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
 
   /// The model may ask ONE closed question with buttons (`ask_user`).
   bool get askUser => _v('askUser');
 
-  /// The decision model answers the replanner's continue / finish. Needs a Google key - or, with
-  /// [decisionBy] 'device', the classifier on this device (nothing sent; it also answers the
-  /// triage, `planning: 'auto'`).
+  /// A decision model answers the agent's closed questions (does a message need a plan, continue
+  /// or finish): see [decisionBy].
   bool get decision => _v('decision');
 
-  /// Who answers the decisions: 'google' (Google's small decision model, with its key) or
-  /// 'device' (the classifier downloaded to this device).
+  /// Who answers them: a connected provider that has a decision model ('google', 'openai',
+  /// 'openrouter', or one of the person's servers, `local:<id>`), or 'device' (the classifier
+  /// downloaded to this device: nothing sent).
   String get decisionBy => _v('decisionBy');
+
+  /// The model of a server's listing that answers, where [decisionBy] is one of the person's
+  /// servers (a cloud provider has its one decision model).
+  String get decisionModel => _v('decisionModel');
+
+  /// The models pinned in the picker, newest first, and the ones chosen there last (the app's
+  /// `pinnedModels` / `recentModels`).
+  List<RoleModel> get pinnedModels => parseModelList(_v<Object>('pinnedModels'), pinnedMax);
+  List<RoleModel> get recentModels => parseModelList(_v<Object>('recentModels'), recentMax);
 
   bool get showToolCalls => _v('showToolCalls');
   bool get showUsage => _v('showUsage');
@@ -338,9 +390,16 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'showThoughts': true,
   'maxTotalTokens': 0,
   'maxToolCalls': 0,
-  'maxIterations': 6,
+  // Steps run per answer and the fine settings below: the web app's "Auto" values (`BOUNDS`).
+  'maxIterations': 8,
   'maxStepsPerTask': 4,
   'autoCompact': true,
+  'compactionThreshold': 85,
+  'summariser': '',
+  'maxPlanSteps': 8,
+  'maxRevisions': 2,
+  'helpersPerRun': 4,
+  'stepTimeoutSec': 120,
   'fastAnswers': false,
   'contextWindowTokens': 0,
   'enabledSkills': [for (final s in builtinSkills) s.name],
@@ -355,10 +414,16 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'egress': true,
   'egressAllow': defaultEgressAllow,
   'egressFromChat': const <Object?>[],
+  // Sites with keys: what is not secret of each. Only a person sets one up.
+  'siteKeys': const <Object?>[],
   'helpers': true,
   'askUser': true,
-  'decision': true,
+  // Off until turned on, as in the web app (a record from before keeps it: [SettingsStore.load]).
+  'decision': false,
   'decisionBy': 'google',
+  'decisionModel': '',
+  'pinnedModels': const <Object?>[],
+  'recentModels': const <Object?>[],
   'showToolCalls': true,
   'showUsage': true,
   'history': true,
@@ -410,6 +475,16 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'ttsModel': '',
   'ttsVoice': '',
   'deviceVoice': '',
+  // A conversation by voice: offered from the start, and nothing agreed to.
+  'voiceChat': true,
+  'voiceChatWay': '',
+  'voiceChatName': '',
+  'voiceChatSilenceMinutes': 3,
+  'voiceChatMaxMinutes': 30,
+  'voiceChatStrict': false,
+  'voiceChatAutopilot': true,
+  'voiceChatAutopilotSeenVersion': 0,
+  'voiceChatConsent': const <String>[],
   'lang': 'en',
   // Glass is the look of a first start (`Appearance.glass`: this skin, no preset, dark). Only what
   // the person changed is stored, so someone who never picked a look gets Glass too; a look picked
@@ -477,7 +552,14 @@ bool _valid(String key, Object? value) => switch (key) {
   'roleTuning' => value is Map,
   'maxTotalTokens' => _intIn(value, 0, 100000000),
   'maxToolCalls' => _intIn(value, 0, 10000),
-  'maxIterations' => _intIn(value, 1, 20),
+  'maxIterations' => _intIn(value, 1, 50),
+  'compactionThreshold' => _intIn(value, 50, 95),
+  // A model, or '' (Auto): judged where it is read.
+  'summariser' => value == '' || value is Map,
+  'maxPlanSteps' => _intIn(value, 1, 30),
+  'maxRevisions' => _intIn(value, 0, 10),
+  'helpersPerRun' => _intIn(value, 0, 10),
+  'stepTimeoutSec' => _intIn(value, 30, 1800),
   'maxStepsPerTask' => _intIn(value, 1, 12),
   'contextWindowTokens' => _intIn(value, 0, 100000000),
   'enabledSkills' =>
@@ -492,13 +574,18 @@ bool _valid(String key, Object? value) => switch (key) {
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => isEgressAllow(value),
   'egressFromChat' => value is List && value.length <= chatSitesMax && value.every(isChatSite),
+  // Each entry is judged where it is read (`parseSiteKeys`).
+  'siteKeys' => value is List,
+  // Likewise (`parseModelList`).
+  'pinnedModels' || 'recentModels' => value is List,
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
   // A provider of pictures, or 'device': the model of pictures on this device.
   'imageProvider' =>
     value == '' || value == 'device' || isServerProvider(value) || _oneOf(value, imageProviderIds),
-  'decisionBy' => _oneOf(value, const ['google', 'device']),
+  'decisionBy' => value == 'device' || decisionModels.containsKey(value) || isServerProvider(value),
+  'decisionModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticProvider' => value == '' || value == 'device' || _oneOf(value, embeddingProviderIds),
   'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticOff' => value is String && value.length <= 300 && findSecret(value) == null,
@@ -520,12 +607,46 @@ bool _valid(String key, Object? value) => switch (key) {
   'ttsModel' ||
   'ttsVoice' ||
   'deviceVoice' => value is String && value.length <= 200 && findSecret(value) == null,
+  'voiceChatWay' => _oneOf(value, const ['', voiceWayLive, voiceWayChain]),
+  'voiceChatName' => value is String && value.length <= voiceNameChars && findSecret(value) == null,
+  'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
+  'voiceChatMaxMinutes' => _intIn(value, 1, 120),
+  'voiceChatAutopilotSeenVersion' => _intIn(value, 0, 1000),
+  'voiceChatConsent' =>
+    value is List &&
+        value.length <= 16 &&
+        value.every((p) => p is String && p.length <= 300 && findSecret(p) == null),
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),
   'theme' => _oneOf(value, chatThemes),
   _ => defaultSettings[key] is bool && value is bool,
 };
+
+/// A list of models as stored: each a provider and an id; anything else is left out.
+List<RoleModel> parseModelList(Object? raw, int max) => raw is! List
+    ? const []
+    : [
+        for (final m in raw)
+          if (m case {
+            'provider': final String provider,
+            'id': final String id,
+          } when _modelPart(provider, 64) && _modelPart(id, 200))
+            (provider: provider, id: id),
+      ].take(max).toList();
+
+/// [models] as written.
+List<Map<String, String>> storedModels(Iterable<RoleModel> models) => [
+  for (final m in models) {'provider': m.provider, 'id': m.id},
+];
+
+bool _modelPart(String text, int max) =>
+    text.isNotEmpty &&
+    text.length <= max &&
+    !text.contains(_controlChars) &&
+    findSecret(text) == null;
+
+final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 
 Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
   for (final key in defaultSettings.keys)
@@ -539,6 +660,16 @@ Map<String, Object?> storableSettings(Map<String, Object?> set) {
   final known = _knownOnly(set);
   if (known['roleTuning'] case final roles?) {
     known['roleTuning'] = storedRoleTuning(parseRoleTuning(roles));
+  }
+  for (final (key, max) in const [('pinnedModels', pinnedMax), ('recentModels', recentMax)]) {
+    if (known[key] case final list?) known[key] = storedModels(parseModelList(list, max));
+  }
+  if (known['summariser'] case final chosen?) {
+    known['summariser'] = storedModels(parseModelList([chosen], 1)).firstOrNull ?? '';
+  }
+  // Of a site with a key, only its host, its headers' names and its two choices are written.
+  if (known['siteKeys'] case final sites?) {
+    known['siteKeys'] = [for (final k in parseSiteKeys(sites)!) k.toJson()];
   }
   final skills = known['customSkills'];
   if (skills is List) {
@@ -708,13 +839,20 @@ class SettingsStore {
   SettingsStore(this.records);
   final Records records;
 
+  /// Beside a record's `set`: written since the decision model is off by default. A record without
+  /// it was saved while that model was on, and keeps it unless it says otherwise.
+  static const _decisionMark = 'decisionDefault';
+
   Future<DemoSettings> load() async {
     final raw = await records.get('settings');
     final set = migrateSettings(raw);
-    return set == null ? DemoSettings() : DemoSettings(set);
+    if (set == null) return DemoSettings();
+    if ((raw! as Map)[_decisionMark] != 'off') set.putIfAbsent('decision', () => true);
+    return DemoSettings(set);
   }
 
-  Future<void> save(DemoSettings settings) => records.put('settings', settings.toStored());
+  Future<void> save(DemoSettings settings) =>
+      records.put('settings', {...settings.toStored(), _decisionMark: 'off'});
 
   Future<ModelChoice> loadModel() async => ModelChoice.fromStored(await records.get('model'));
 

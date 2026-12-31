@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   The app's privacy manifest. No tracking and no tracking domains. No data types collected: the
-  app has no server of its own; what the person writes goes from the device straight to the
+  app has no server of its own; what the person writes or says goes from the device straight to the
   provider or server they connected, with their own key, after a consent in the app.
   Required-reason APIs used by the app's own code and the C it compiles in:
   - File timestamp: stat / fstat / lstat in the vendored SQLite (packages/agent-dart-sqlite,
