@@ -2031,6 +2031,18 @@ void main() {
     await tester.pump(const Duration(minutes: 3));
   });
 
+  testWidgets('an answer that says it saved a file it never wrote is marked', (tester) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini()..answer = 'I saved the bicycle to /media/bicycle.svg.';
+    await pumpApp(tester, h, modelClient: gemini.client);
+    await runTo(tester, chatOf(tester).controller, 'Draw a bicycle and save it');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('no-file-written')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
   testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);

@@ -102,6 +102,7 @@ const appWordsEn =
     'The window of {model} (~{window} tokens) is too small for the assistant’s instructions and tools alone (about {tokens} tokens). Pick a model with a larger window.\u0001'
     'The window of {model} (~{window} tokens) is too small for the assistant’s instructions and tools on this device (about {tokens} tokens). Pick a model with a larger window.\u0001'
     'Switched to {model} (window ~{window} tokens): even summarised by {by}, this conversation is too long for it. Start a new chat, or pick a model with a larger window.\u0001'
+    'No file was written in this answer.\u0001'
     'Describe the task for the graph of agents.\u0001'
     'Provider\u0001'
     'Settings\u0001'

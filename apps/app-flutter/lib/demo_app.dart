@@ -48,6 +48,7 @@ import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/solid.dart';
 import 'app/tune_screen.dart';
+import 'app/unwritten_claim.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
 import 'app/unsaved.dart';
@@ -5760,13 +5761,23 @@ class DemoAppState extends State<DemoApp> {
               : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
           final failed = _searchFailures[run];
-          if ((failed == null || failed.isEmpty) && above == null) return content;
+          // It says it saved a file this answer never wrote (`app/unwritten_claim.dart`).
+          final claimed =
+              !m.isUser &&
+              !m.pending &&
+              !m.error &&
+              unwrittenClaims(m.content, writtenPaths(m)).isNotEmpty;
+          if ((failed == null || failed.isEmpty) && above == null && !claimed) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (above != null) ...[above, const SizedBox(height: 8)],
               content,
+              if (claimed) ...[
+                const SizedBox(height: 8),
+                Note(tr('chat.noFileWritten'), key: const ValueKey('no-file-written')),
+              ],
               if (failed != null && failed.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SearchFailedNotice(
