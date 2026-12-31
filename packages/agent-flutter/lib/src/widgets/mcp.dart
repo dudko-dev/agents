@@ -949,7 +949,8 @@ class _ServerCard extends StatelessWidget {
               value: s.apps,
               onChanged: (v) => unawaited(servers.setApps(s.name, v)),
             ),
-          if (connected && view.tools.isNotEmpty) ...[
+          if (connected &&
+              (view.tools.isNotEmpty || servers.unlistedChoices(s.name).isNotEmpty)) ...[
             SizedBox(height: t.gap(6)),
             ChatDisclosure(
               key: ValueKey('mcp-tools-${s.name}'),

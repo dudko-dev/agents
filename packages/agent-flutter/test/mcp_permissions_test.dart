@@ -276,4 +276,37 @@ void main() {
     await permit(tester, 'group-read', 'Never');
     expect(rules(servers), hasLength(21));
   });
+
+  testWidgets('guard: a tool that is gone loses its "Always allow", and keeps "Ask" and '
+      '"Never", which can be forgotten', (tester) async {
+    final fake = FakeMcp([toolOf('look'), toolOf('send'), toolOf('wipe')]);
+    final servers = await connected(tester, fake);
+    await tester.runAsync(
+      () => servers.setToolPermissions('files', {
+        'files__look': ToolPermission.allow,
+        'files__send': ToolPermission.allow,
+        'files__wipe': ToolPermission.deny,
+      }),
+    );
+    fake.tools = [toolOf('look')];
+    await tester.runAsync(() => servers.refresh('files'));
+    expect(rules(servers), {
+      'files__look': ToolPermission.allow,
+      'files__wipe': ToolPermission.deny,
+    });
+    // A tool of that name listed again starts as the consent mode says.
+    fake.tools = [toolOf('look'), toolOf('send')];
+    await tester.runAsync(() => servers.refresh('files'));
+    expect(rules(servers).containsKey('files__send'), isFalse);
+
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('2 tools'));
+    expect(
+      find.textContaining('Tools the server does not list now that keep a permission: 1.'),
+      findsOneWidget,
+    );
+    await press(tester, find.text('Forget them'));
+    expect(rules(servers), {'files__look': ToolPermission.allow});
+    expect(find.text('Forget them'), findsNothing);
+  });
 }

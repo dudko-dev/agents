@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServers`: a tool a server no longer lists loses its "Always allow"; "Ask" and "Never" are
+  kept, shown in `McpServersPanel` and can be forgotten (`unlistedChoices`, `forgetUnlisted`).
 - `McpServersPanel`: the tools are grouped (for the app only, changes or deletes data,
   interactive, read-only), with a permission for each group and for all of them, and a filter by
   name for a long list. `McpServers.setToolPermissions` sets several at once.
