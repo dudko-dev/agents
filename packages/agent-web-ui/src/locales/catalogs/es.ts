@@ -887,5 +887,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Buscar una herramienta por nombre',
   mcpFilterNote:
     'El filtro solo acorta la lista: el permiso de un grupo, y «Todas las herramientas», se siguen poniendo en cada herramienta del grupo o del servidor, se muestre o no.',
+  mcpHasApp: 'tiene una interfaz',
+  mcpAppOff: 'Su interfaz no se muestra: las apps están desactivadas para este servidor.',
+  mcpNowAssistant: 'Ahora, para el asistente: {what}',
+  mcpNowApp: 'Ahora, para su app: {what}',
+  'mcpEffect.runs': 'se ejecuta sin preguntar',
+  'mcpEffect.asks': 'te pregunta antes',
+  'mcpEffect.blocked': 'bloqueada',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Predeterminado ({level} no disponible para estos modelos)',
 }

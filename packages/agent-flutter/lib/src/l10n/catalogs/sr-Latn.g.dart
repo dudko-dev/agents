@@ -812,6 +812,14 @@ const Map<String, Object> catalogSrLatn = {
   'mcpFilter': 'Pronađi alat po nazivu',
   'mcpFilterNote':
       'Filter samo sužava spisak: dozvola grupe i „Svi alati” i dalje se postavljaju svakom alatu grupe ili servera, prikazan ili ne.',
+  'mcpHasApp': 'ima interfejs',
+  'mcpAppOff': 'Njegov interfejs se ne prikazuje: aplikacije su isključene za ovaj server.',
+  'mcpNowAssistant': 'Sada, za asistenta: {what}',
+  'mcpNowApp': 'Sada, za njegovu aplikaciju: {what}',
+  'mcpEffect.runs': 'radi bez pitanja',
+  'mcpEffect.asks': 'prvo vas pita',
+  'mcpEffect.blocked': 'blokiran',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Podrazumevano ({level} nije dostupno za ove modele)',
 };
 

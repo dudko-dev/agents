@@ -808,6 +808,14 @@ const Map<String, Object> catalogDe = {
   'mcpFilter': 'Tool nach Namen suchen',
   'mcpFilterNote':
       'Der Filter kürzt nur die Liste: Die Berechtigung einer Gruppe und „Alle Tools“ werden weiter bei jedem Tool der Gruppe oder des Servers gesetzt, ob angezeigt oder nicht.',
+  'mcpHasApp': 'hat eine Oberfläche',
+  'mcpAppOff': 'Seine Oberfläche wird nicht gezeigt: Apps sind für diesen Server aus.',
+  'mcpNowAssistant': 'Jetzt, für den Assistenten: {what}',
+  'mcpNowApp': 'Jetzt, für seine App: {what}',
+  'mcpEffect.runs': 'läuft ohne Nachfrage',
+  'mcpEffect.asks': 'fragt Sie zuerst',
+  'mcpEffect.blocked': 'gesperrt',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Standard ({level} für diese Modelle nicht verfügbar)',
 };
 

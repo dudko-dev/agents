@@ -775,6 +775,14 @@ const Map<String, Object> catalogDa = {
   'mcpFilter': 'Find et værktøj efter navn',
   'mcpFilterNote':
       'Filteret gør kun listen kortere: en gruppes tilladelse og “Alle værktøjer” sættes stadig på hvert værktøj i gruppen eller på serveren, vist eller ej.',
+  'mcpHasApp': 'har en brugerflade',
+  'mcpAppOff': 'Dens brugerflade vises ikke: apps er slået fra for denne server.',
+  'mcpNowAssistant': 'Nu, for assistenten: {what}',
+  'mcpNowApp': 'Nu, for dens app: {what}',
+  'mcpEffect.runs': 'kører uden at spørge',
+  'mcpEffect.asks': 'spørger dig først',
+  'mcpEffect.blocked': 'blokeret',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Standard ({level} er ikke tilgængelig for disse modeller)',
 };
 

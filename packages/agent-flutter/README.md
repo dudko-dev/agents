@@ -1243,8 +1243,10 @@ connects what is on.
   Mac); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
   `timeZone` is the platform's name for it, not always an IANA id.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
-  as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
-  Remove, and the form that adds one (a header's value straight to the vault). `builtIn` is drawn
+  as text, read-only / may change things, has an interface) with a rule each, Sign in / Sign out,
+  Connect again, Remove, and the form that adds one (a header's value straight to the vault). With
+  `approvalMode` (the chat's mode), each tool and group also says what happens to a call now:
+  runs without asking, asks first or blocked. `builtIn` is drawn
   first, before the person's servers ([the "App settings" card](#the-agent-sets-up-your-app)); no
   server is given the card's name or its tools' names (`isReservedServerName`).
 

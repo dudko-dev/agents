@@ -842,6 +842,15 @@ const Map<String, Object> catalogCa = {
   'mcpFilter': 'Cerca una eina pel nom',
   'mcpFilterNote':
       'El filtre només redueix la llista: el permís d’un grup, i «Totes les eines», es continuen posant a cada eina del grup o del servidor, es mostri o no.',
+  'mcpHasApp': 'té una interfície',
+  'mcpAppOff':
+      'La seva interfície no es mostra: les aplicacions d’aquest servidor estan desactivades.',
+  'mcpNowAssistant': 'Ara, per a l’assistent: {what}',
+  'mcpNowApp': 'Ara, per a la seva aplicació: {what}',
+  'mcpEffect.runs': 's’executa sense preguntar',
+  'mcpEffect.asks': 'primer et pregunta',
+  'mcpEffect.blocked': 'bloquejada',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Per defecte ({level} no disponible per a aquests models)',
 };
 

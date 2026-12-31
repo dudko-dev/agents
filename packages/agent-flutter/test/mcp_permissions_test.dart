@@ -61,13 +61,20 @@ Future<McpServers> connected(WidgetTester tester, FakeMcp fake, {bool apps = fal
   return servers;
 }
 
-Future<void> pumpPanel(WidgetTester tester, McpServers servers, {double width = 400}) async {
+Future<void> pumpPanel(
+  WidgetTester tester,
+  McpServers servers, {
+  double width = 400,
+  ToolApprovalMode? mode,
+}) async {
   tester.view.physicalSize = Size(width, 1200) * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      home: Scaffold(body: McpServersPanel(servers: servers)),
+      home: Scaffold(
+        body: McpServersPanel(servers: servers, approvalMode: mode),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -308,6 +315,71 @@ void main() {
     await press(tester, find.text('Forget them'));
     expect(rules(servers), {'files__look': ToolPermission.allow});
     expect(find.text('Forget them'), findsNothing);
+  });
+
+  testWidgets('with the chat\'s mode, each tool and group says what happens now; a tool with an '
+      'interface is marked, and it is said when apps are off', (tester) async {
+    final fake = FakeMcp([
+      toolOf('look', readOnly: true),
+      toolOf('send'),
+      toolOf('wipe'),
+      {
+        ...toolOf('show', readOnly: true),
+        '_meta': {
+          'ui': {'resourceUri': 'ui://files/show'},
+        },
+      },
+    ]);
+    final servers = await connected(tester, fake);
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('4 tools'));
+    expect(find.textContaining('Now, for'), findsNothing);
+    expect(find.text('has an interface'), findsOneWidget);
+    expect(find.text('Its interface is not shown: apps are off for this server.'), findsOneWidget);
+
+    String now(String of) => tester.widget<Text>(find.byKey(ValueKey('mcp-now-$of'))).data!;
+    await pumpPanel(tester, servers, mode: ToolApprovalMode.askWrites);
+    expect(now('files__look'), 'Now, for the assistant: runs without asking');
+    expect(now('files__send'), 'Now, for the assistant: asks you first');
+    expect(now('group-write'), 'Now, for the assistant: asks you first');
+    expect(now('group-all'), 'Now, for the assistant: runs without asking (2), asks you first (2)');
+
+    // The person's rule is over the mode; a group of two choices counts them instead.
+    await tester.runAsync(
+      () => servers.setToolPermission('files', 'files__wipe', ToolPermission.deny),
+    );
+    await tester.pumpAndSettle();
+    expect(now('files__wipe'), 'Now, for the assistant: blocked');
+    expect(find.byKey(const ValueKey('mcp-now-group-write')), findsNothing);
+    await pumpPanel(tester, servers, mode: ToolApprovalMode.autopilot);
+    expect(now('files__send'), 'Now, for the assistant: runs without asking');
+    expect(now('files__wipe'), 'Now, for the assistant: blocked');
+    await pumpPanel(tester, servers, mode: ToolApprovalMode.readOnly);
+    expect(now('files__send'), 'Now, for the assistant: blocked');
+    expect(now('files__look'), 'Now, for the assistant: runs without asking');
+  });
+
+  testWidgets('a tool for the app alone says what happens to its app\'s call', (tester) async {
+    final fake = FakeMcp([
+      {
+        ...toolOf('pick'),
+        '_meta': {
+          'ui': {
+            'resourceUri': 'ui://files/pick',
+            'visibility': ['app'],
+          },
+        },
+      },
+    ]);
+    final servers = await connected(tester, fake, apps: true);
+    await pumpPanel(tester, servers, mode: ToolApprovalMode.askAll);
+    await press(tester, find.text('1 tool'));
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('mcp-now-files__pick'))).data,
+      'Now, for its app: asks you first',
+    );
+    // Apps are on: nothing to say of them.
+    expect(find.textContaining('apps are off'), findsNothing);
   });
 
   testWidgets('guard: a rule filed under a tool\'s own name moves to the key it is mounted by, '

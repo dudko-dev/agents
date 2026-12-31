@@ -780,6 +780,14 @@ const Map<String, Object> catalogGn = {
   'mcpFilter': 'Eheka herramienta héra rupi',
   'mcpFilterNote':
       'Filtro ombomichĩnte lista: aty ñemoneĩ ha “Opaite herramienta” oñemoĩ gueteri peteĩteĩ herramienta aty térã servidor-pe, ojehechaukáramo jepe térã nahániri.',
+  'mcpHasApp': 'oguereko ojehechakuaáva',
+  'mcpAppOff': 'Ijehechakuaáva ndojehechaukái: ko servidor aplicación oñemboguepyre.',
+  'mcpNowAssistant': 'Ko’ágã, pytyvõhára peguarã: {what}',
+  'mcpNowApp': 'Ko’ágã, iaplicación peguarã: {what}',
+  'mcpEffect.runs': 'oiko oporandu’ỹre',
+  'mcpEffect.asks': 'eporandu ndéve raẽ',
+  'mcpEffect.blocked': 'jejokopyre',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Ojepuruva’ekue ({level} ndaipóri ko’ã modelo-pe g̃uarã)',
 };
 

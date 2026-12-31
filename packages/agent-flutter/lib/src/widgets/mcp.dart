@@ -674,6 +674,7 @@ class McpServersPanel extends StatefulWidget {
     this.onPrefillUsed,
     this.scrolls = true,
     this.confirmRemove,
+    this.approvalMode,
   });
   final McpServers servers;
   final bool showAdd;
@@ -707,6 +708,11 @@ class McpServersPanel extends StatefulWidget {
   /// Asks before a server is removed, with its headers and sign-in; true removes it. The panel
   /// asks by itself: a host gives this to ask in its own way (to stop what is answering first).
   final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+
+  /// The chat's consent mode: with it, each tool and group also says what happens to a call now,
+  /// under the person's rules and this mode (a host's own rules are not counted). Null: it says
+  /// nothing of it.
+  final ToolApprovalMode? approvalMode;
 
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
@@ -808,6 +814,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
                   view: s,
                   offerApps: widget.offerApps,
                   confirmRemove: widget.confirmRemove,
+                  approvalMode: widget.approvalMode,
                 ),
               ),
             if (formOpen && _prefill == null)
@@ -838,8 +845,10 @@ class _ServerCard extends StatelessWidget {
     required this.view,
     required this.offerApps,
     this.confirmRemove,
+    this.approvalMode,
   });
   final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+  final ToolApprovalMode? approvalMode;
 
   Future<void> _remove(BuildContext context) async {
     final spec = view.spec;
@@ -958,7 +967,7 @@ class _ServerCard extends StatelessWidget {
                 l.n('mcpTools', view.tools.length),
                 style: t.text(weight: FontWeight.w600),
               ),
-              child: _ToolsPanel(servers: servers, spec: s, tools: view.tools),
+              child: _ToolsPanel(servers: servers, spec: s, tools: view.tools, mode: approvalMode),
             ),
           ],
           SizedBox(height: t.gap(8)),

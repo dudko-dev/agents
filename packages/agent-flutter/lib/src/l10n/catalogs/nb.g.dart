@@ -774,6 +774,14 @@ const Map<String, Object> catalogNb = {
   'mcpFilter': 'Finn et verktøy etter navn',
   'mcpFilterNote':
       'Filteret gjør bare listen kortere: en gruppes tillatelse og «Alle verktøy» settes fortsatt på hvert verktøy i gruppen eller på serveren, vist eller ikke.',
+  'mcpHasApp': 'har et grensesnitt',
+  'mcpAppOff': 'Grensesnittet vises ikke: apper er slått av for denne serveren.',
+  'mcpNowAssistant': 'Nå, for assistenten: {what}',
+  'mcpNowApp': 'Nå, for appen dens: {what}',
+  'mcpEffect.runs': 'kjører uten å spørre',
+  'mcpEffect.asks': 'spør deg først',
+  'mcpEffect.blocked': 'blokkert',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Standard ({level} er ikke tilgjengelig for disse modellene)',
 };
 

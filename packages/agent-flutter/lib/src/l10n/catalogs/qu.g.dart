@@ -804,6 +804,14 @@ const Map<String, Object> catalogQu = {
   'mcpFilter': 'Sutinwan herramientata maskay',
   'mcpFilterNote':
       'Filtroqa listallatam huch’uyachin: huñup saqillaynin, “Tukuy herramientakuna” nisqapas, huñup utaq servidorpa sapa herramientanpim churakullanku, rikukuptinpas mana rikukuptinpas.',
+  'mcpHasApp': 'rikuchikuyniyuq',
+  'mcpAppOff': 'Rikuchikuynin mana rikuchisqachu: kay servidorpa aplicacionninkuna wañuchisqa.',
+  'mcpNowAssistant': 'Kunan, yanapaqpaq: {what}',
+  'mcpNowApp': 'Kunan, aplicacionninpaq: {what}',
+  'mcpEffect.runs': 'mana tapuspa llamk’an',
+  'mcpEffect.asks': 'ñawpaqta tapusunki',
+  'mcpEffect.blocked': 'hark’asqa',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Ñawpaqmanta ({level} mana kay modelokunapaq kanchu)',
 };
 

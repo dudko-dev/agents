@@ -801,5 +801,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Hitta ett verktyg efter namn',
   mcpFilterNote:
     'Filtret gör bara listan kortare: en grupps behörighet och ”Alla verktyg” sätts fortfarande på varje verktyg i gruppen eller på servern, visat eller inte.',
+  mcpHasApp: 'har ett gränssnitt',
+  mcpAppOff: 'Dess gränssnitt visas inte: appar är avstängda för den här servern.',
+  mcpNowAssistant: 'Nu, för assistenten: {what}',
+  mcpNowApp: 'Nu, för dess app: {what}',
+  'mcpEffect.runs': 'körs utan att fråga',
+  'mcpEffect.asks': 'frågar dig först',
+  'mcpEffect.blocked': 'blockerat',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Standard ({level} är inte tillgängligt för dessa modeller)',
 }

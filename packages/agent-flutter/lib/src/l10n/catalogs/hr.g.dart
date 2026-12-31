@@ -815,6 +815,14 @@ const Map<String, Object> catalogHr = {
   'mcpFilter': 'Pronađi alat po nazivu',
   'mcpFilterNote':
       'Filtar samo sužava popis: dopuštenje skupine i „Svi alati” i dalje se postavljaju svakom alatu skupine ili poslužitelja, prikazan ili ne.',
+  'mcpHasApp': 'ima sučelje',
+  'mcpAppOff': 'Njegovo sučelje se ne prikazuje: aplikacije su isključene za ovaj poslužitelj.',
+  'mcpNowAssistant': 'Sada, za asistenta: {what}',
+  'mcpNowApp': 'Sada, za njegovu aplikaciju: {what}',
+  'mcpEffect.runs': 'radi bez pitanja',
+  'mcpEffect.asks': 'prvo vas pita',
+  'mcpEffect.blocked': 'blokiran',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Zadano ({level} nije dostupno za ove modele)',
 };
 

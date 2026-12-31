@@ -806,5 +806,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Намерете инструмент по име',
   mcpFilterNote:
     'Филтърът само стеснява списъка: разрешението на група и „Всички инструменти“ пак се задават на всеки инструмент от групата или сървъра, показан или не.',
+  mcpHasApp: 'има интерфейс',
+  mcpAppOff: 'Интерфейсът му не се показва: приложенията на този сървър са изключени.',
+  mcpNowAssistant: 'Сега за асистента: {what}',
+  mcpNowApp: 'Сега за приложението му: {what}',
+  'mcpEffect.runs': 'изпълнява се без питане',
+  'mcpEffect.asks': 'първо ви пита',
+  'mcpEffect.blocked': 'блокиран',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'По подразбиране ({level} не е налично за тези модели)',
 }
