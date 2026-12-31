@@ -12,6 +12,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/distribution.dart';
+import 'package:dudko_agent_app/app/mac_menu.dart';
 import 'package:dudko_agent_app/app/runs.dart';
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
@@ -21,6 +23,8 @@ import 'package:dudko_agent_app/voice_chat/logic.dart' show voiceWayChain;
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
@@ -328,6 +332,8 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
   WidgetTester tester, {
   void Function()? Function(bool Function() losing)? askBeforeLeaving,
   String? look,
+  // Without saved chats, on a Mac (its menu has a "New chat").
+  bool mac = false,
 }) async {
   FakeLiveAudio.made.clear();
   final model = _Hangs();
@@ -341,6 +347,7 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
     audioPlayer: SilentPlayer.new,
     capture: FakeCapture.new,
     askBeforeLeaving: askBeforeLeaving,
+    distribution: mac ? const Distribution(store: false, platform: TargetPlatform.macOS) : null,
     alter: (c) => c.copyWith(
       model: model,
       planner: model,
@@ -350,9 +357,10 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
       clear: const {'executorTiers'},
     ),
   );
-  if (look != null) {
+  if (look != null || mac) {
     await openSettings(tester, 'app');
-    await tap(tester, _key('look-$look'));
+    if (look != null) await tap(tester, _key('look-$look'));
+    if (mac) await tap(tester, _key('check-history'));
   }
   await openSettings(tester, 'voice');
   await tap(tester, _key('talk-way-chain'));
@@ -586,6 +594,30 @@ void main() {
     await settle(tester);
     expect(app.settings.history, isFalse);
     expect(_listed(talk, task).state, TaskState.stopped);
+  });
+
+  testWidgets('GUARD: a new chat without saved chats leaves no task of the old one', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    const menu = MethodChannel(macMenuChannel);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(menu, (_) async => null);
+    try {
+      final (:h, :app, :talk, :task, :model) = await _app(tester, mac: true);
+      talk.stop();
+      await settle(tester);
+      await messenger.handlePlatformMessage(
+        macMenuChannel,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('pick', 'newChat')),
+        (_) {},
+      );
+      await settle(tester);
+      expect(_listed(talk, task).state, TaskState.stopped);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(menu, null);
+    }
   });
 
   testWidgets('GUARD: while a task goes, leaving asks, and an update waits', (tester) async {

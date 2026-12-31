@@ -3877,6 +3877,8 @@ class DemoAppState extends State<DemoApp> {
           // With no saved chats there is no way back to this one: its answer is stopped.
           if (!_settings.history) _controller?.stop();
           _chatActions.newChat();
+          // And its background tasks, for the same reason.
+          if (!_settings.history) _talk?.stopTasksElsewhere();
         }
       case 'stop':
         _controller?.stop();
