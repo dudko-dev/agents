@@ -1213,7 +1213,8 @@ With them and without:
   or another conversation of the page. A run under way goes on in the chat.
 - **With `backgroundRuns`** ([several chats at once](#several-chats-at-once)) opening another chat
   ends the conversation too; its run goes on in its own chat, still asking about its writes, and
-  what the conversation has yet to record lands there. No other chat's run is touched.
+  what the conversation has yet to record lands there. No other chat's run is touched, and none
+  asks the conversation anything or changes its mode.
 
 ### Several tasks at once, by voice
 
@@ -1292,6 +1293,8 @@ voice.getSnapshot().tasks
   they may forbid it. A looser `approvalMode` chosen for the chat does not loosen a task.
 - **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
   screen. A question of an MCP server is answered on the screen only.
+- **A task of another chat**, taken over by a conversation, asks about its calls on autopilot too:
+  a conversation's autopilot is for the chat it began in.
 - **Stopping** needs words of the person that no task has and no answer has used up, in any
   wording. The words that named what was stopped do not start it again. The same function stops a
   run the person started by typing.
