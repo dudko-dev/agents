@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import {
   connectGoogle,
   mockAnthropic,
@@ -227,6 +227,13 @@ test('a phrase is sent as a message after the countdown, the answer is read, spe
   await expect.poll(() => live(page)).toBeGreaterThan(0)
   const listening = await height(page)
   await shot(page, '02-listening')
+  // The border says whose turn it is, though the focus is on a button inside the box.
+  await mode(page).focus()
+  const colour = (locator: Locator, property: 'borderTopColor' | 'backgroundColor') =>
+    locator.evaluate((el, name) => getComputedStyle(el)[name], property)
+  expect(await colour(page.locator('.awr-composer2'), 'borderTopColor')).toBe(
+    await colour(mode(page), 'backgroundColor'),
+  )
 
   hold()
   await say(page, 'plan my trip')
