@@ -8,9 +8,13 @@
 // - everything the chat's run sends to is allowed before the microphone opens, so a conversation
 //   never waits on a question in the middle;
 // - the conversation ends when the chat is left or hidden.
+//
+// What the person asks for is worked on as background tasks (`tasks.dart`), which go on when the
+// conversation ends: the list of them stays, with a Stop for each.
 
 import 'dart:async';
 
+import 'package:dudko_agent/dudko_agent.dart' show AgentEvent, TaskAgent;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
@@ -19,6 +23,7 @@ import 'package:flutter/widgets.dart';
 import '../app/controls.dart';
 import '../app/i18n.dart';
 import 'logic.dart';
+import 'tasks.dart';
 import 'words.dart';
 
 /// Settings → Voice → Conversation, and what of the chat a conversation asks.
@@ -33,6 +38,8 @@ typedef ConversationSettings = ({
   int autopilotSeenVersion,
   List<String> consent,
   String approvalMode,
+  bool tasks,
+  int taskTokens,
 });
 
 /// What a conversation runs on now: the ways' providers and voices.
@@ -52,7 +59,15 @@ class ConversationHost {
     required this.askSound,
     required this.transport,
     required this.toolTitle,
+    required this.taskAgent,
+    required this.onTaskEvent,
   });
+
+  /// The agent of a background task, asked at each start (`ConsentedAgentController.taskAgent`).
+  final Future<TaskAgent> Function() taskAgent;
+
+  /// Every event of a task's run, heard in that run: what is one run's is kept for it.
+  final void Function(AgentEvent event, VoiceTaskRun task) onTaskEvent;
 
   final ConversationSettings Function() settings;
 
@@ -93,6 +108,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     screen = VoiceScreenController(
       state: state,
       levels: level,
+      tasks: tasks,
+      onStopTask: (id) => _voice?.stopTask(id) ?? false,
       onStart: _start,
       onEnd: stop,
       // The person's tap, and nothing else, answers on the screen.
@@ -113,6 +130,12 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   final AgentController chat;
   final ConversationHost host;
   late final VoiceScreenController screen;
+
+  /// The chat's background tasks: one board for all its conversations.
+  late final taskBoard = VoiceTaskBoard(chat: chat, agent: host.taskAgent);
+
+  /// The tasks listed: of the conversation that goes, and of the last one while they are there.
+  final ValueNotifier<List<VoiceChatTask>> tasks = ValueNotifier(const []);
 
   /// What the screen is drawn from.
   final ValueNotifier<VoiceViewState> state = ValueNotifier(_idle);
@@ -138,6 +161,24 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
 
   /// A conversation holds the microphone.
   bool get active => state.value.microphone != VoiceMicrophone.off;
+
+  /// A background task goes or waits, whether a conversation does or not.
+  bool get tasksGo => taskBoard.isGoing;
+
+  /// What ends the chats' answers ends the tasks too.
+  void stopTasks() => taskBoard.stopAll();
+
+  /// The background tasks going that were started in another chat than the one shown.
+  Iterable<VoiceChatTask> get tasksElsewhere {
+    final shown = chat.value.sessionId;
+    return tasks.value.where((task) => !task.isOver && task.sessionId != shown);
+  }
+
+  void stopTasksElsewhere() {
+    for (final task in [...tasksElsewhere]) {
+      _voice?.stopTask(task.id);
+    }
+  }
 
   /// Why the last conversation failed, where the app knows better than the screen: 'key' - the
   /// provider refused it; 'start' - it did not begin, for no reason the screen can name.
@@ -169,6 +210,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       header: parts.header,
       entry: parts.entry,
       screen: parts.screen,
+      side: parts.side,
       dock: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,6 +259,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   void refresh() {
     if (_disposed) return;
     final talk = host.settings();
+    taskBoard.limit(talk.taskTokens);
     final route = host.route();
     final ways = _ways;
     final snapshot = chat.value;
@@ -313,12 +356,15 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   }
 
   void _begin(String way, bool autopilot, bool warned) {
-    _end();
+    // Until the next one is made it keeps the list of its tasks.
+    _voice?.stop();
     problem.value = null;
     kind.value = null;
     _listened = false;
     _begun = (way: way, autopilot: autopilot);
     final talk = host.settings();
+    // Those that go are still asked after and stopped in it with the switch off.
+    final board = talk.tasks || tasksGo ? taskBoard.of(talk.taskTokens) : null;
     VoiceChat? made;
     final VoiceChat voice;
     try {
@@ -332,9 +378,10 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           },
         ),
         autopilot: autopilot,
-        // One run of the chat at a time, as the web app does it: the app has no list of background
-        // tasks, no Stop for one, and no words of its own for them.
-        tasks: null,
+        // Null: one run of the chat at a time.
+        tasks: board == null
+            ? null
+            : VoiceTasksOptions(board: board, onTaskEvent: host.onTaskEvent),
         approvals: VoiceApprovalOptions(
           read: replyReaderOf((question, {signal}) => chat.decide(question, signal: signal)),
           strict: talk.strict ? VoiceApprovalStrictness.code : VoiceApprovalStrictness.off,
@@ -351,6 +398,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       notifyListeners();
       return;
     }
+    // The one before lets its tasks go to this one.
+    _end();
     _voice = voice;
     voice.addListener(_show);
     unawaited(
@@ -374,6 +423,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     if (voice == null || _disposed) return;
     final s = voice.value;
     final talk = host.settings();
+    tasks.value = s.tasks;
     if (s.session.status == VoiceSessionStatus.listening) _listened = true;
     level.value = s.level;
     var next = voiceViewStateOf(
@@ -439,7 +489,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     }
   }
 
-  /// End the conversation: the person's button, or the chat left, hidden or switched.
+  /// End the conversation: the person's button, or the chat left, hidden or switched. Its tasks
+  /// go on.
   void stop() => _voice?.stop();
 
   void _dismiss() {
@@ -456,12 +507,13 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     voice?.dispose();
   }
 
-  /// The microphone closed and the chat no longer listened to, at once and with nobody told:
-  /// [dispose] is for after the chat that draws this conversation has let go of it.
+  /// The microphone closed, the tasks stopped and the chat no longer listened to, at once and with
+  /// nobody told: [dispose] is for after the chat that draws this conversation has let go of it.
   void close() {
     if (_disposed) return;
     _disposed = true;
     chat.removeListener(_chatChanged);
+    taskBoard.close();
     _end();
   }
 
@@ -470,6 +522,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     close();
     screen.removeListener(notifyListeners);
     screen.dispose();
+    taskBoard.dispose();
+    tasks.dispose();
     state.dispose();
     level.dispose();
     problem.dispose();

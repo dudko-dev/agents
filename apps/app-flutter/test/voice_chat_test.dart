@@ -6,7 +6,8 @@
 // agreed to where the sound goes; a "no" opens nothing; Settings over the chat, the switch, leaving
 // the app and a model that would send to someone not allowed end it; no words go to such a one; the
 // permission is forgotten with the switch or a withdrawn consent. And a spoken request runs the
-// app's own agent, with its consent in front, as the chat's one run.
+// app's own agent, with its consent in front: as the chat's one run where several things at once
+// are switched off (the background tasks: `voice_tasks_app_test.dart`).
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -299,6 +300,8 @@ Conversation _conversation(
       autopilotSeenVersion: 0,
       consent: consent,
       approvalMode: 'ask-writes',
+      tasks: false,
+      taskTokens: 0,
     ),
     save: (_) {},
     route: () => (
@@ -316,6 +319,8 @@ Conversation _conversation(
     soundKey: (provider) => provider,
     askSound: (_, _) async => true,
     toolTitle: (_) => null,
+    taskAgent: () => throw StateError('no task here'),
+    onTaskEvent: (_, _) {},
     transport: (way, agentSpeaks, onProblem) => chainTransport(
       transcribe: (_, {required lang, required signal}) async => transcript,
       speak: (text, {lang, required onState}) {
@@ -358,7 +363,7 @@ void main() {
     expect(asked, isEmpty);
   });
 
-  test('GUARD: a spoken request is the chat\'s one run, never a task nobody can see', () async {
+  test('GUARD: with tasks switched off, a spoken request is the chat\'s one run', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     FakeLiveAudio.made.clear();
     final (:chat, :model, :asked) = await _consented(['google', 'two']);

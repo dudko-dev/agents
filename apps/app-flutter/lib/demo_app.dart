@@ -640,6 +640,10 @@ class DemoAppState extends State<DemoApp> {
   ModelChoice get choice => _choice;
   AgentController? get controller => _controller;
 
+  /// The conversation by voice of the chat shown, once it was offered (a test reads it).
+  @visibleForTesting
+  Conversation? get talk => _talk;
+
   ModelOption get _model =>
       _options.firstWhere((m) => m.id == _choice.id, orElse: () => _options.first);
 
@@ -1501,14 +1505,16 @@ class DemoAppState extends State<DemoApp> {
 
   /// Every chat answered on this device is stopped; the chat hears what each had answered, and
   /// saves it. (A controller's disposal does the same.) An agent on a server is not stopped: it
-  /// goes on without the app.
+  /// goes on without the app. The background tasks are stopped with them.
   void _stopAllChats() {
+    _talk?.stopTasks();
     final c = _controller;
     if (c is LocalAgentController) c.stopAll();
   }
 
-  /// Every run of the chats on this device stopped, and waited for: nothing of theirs is written
-  /// after. (A tool that does not end by itself is not waited for.)
+  /// Every run of the chats on this device stopped, and waited for, the background tasks among
+  /// them: nothing of theirs is written after. (A tool that does not end by itself is not waited
+  /// for.)
   Future<void> _stopChats() async {
     final c = _controller;
     if (c is! LocalAgentController) return;
@@ -1517,9 +1523,11 @@ class DemoAppState extends State<DemoApp> {
       for (final e in c.value.chats.entries)
         if (_goesOn(e.value)) e.key,
     ];
+    final tasks = _talk?.taskBoard.ended();
     _stopAllChats();
     await Future.wait([
       for (final id in going) c.stopSession(id),
+      ?tasks,
     ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
   }
 
@@ -1536,14 +1544,17 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// A chat is answered on this device, or a background task goes.
+  bool get _working => _chatsAnswering > 0 || _tasksGo;
+
   /// [text] of a dialog that stops the answers, saying so while one is being written.
-  String _andStops(String text) => _chatsAnswering == 0 ? text : '$text ${tr('fl.stop.also')}';
+  String _andStops(String text) => _working ? '$text ${tr('fl.stop.also')}' : text;
 
   /// Before a restore writes: asks while a chat is answered; then every chat is saved with what
   /// it has, nothing of them is written any more, and every run is stopped. Returns what takes the
   /// saves back, for a restore that wrote nothing; null when the person said no.
   Future<void Function()?> _holdChats() async {
-    if (_chatsAnswering > 0 && !await _askToStop(tr('bk.restoreNow'))) return null;
+    if (_working && !await _askToStop(tr('bk.restoreNow'))) return null;
     await _chatActions.save();
     final back = _chatActions.freeze();
     await _stopChats();
@@ -1762,7 +1773,8 @@ class DemoAppState extends State<DemoApp> {
           // SQL tables, unless switched off in Settings → Tools.
           if (_settings.runSql) ..._sql.tools,
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
-          if (_settings.localSearch) ...createLocalSearchTools(_searchIndex),
+          if (_settings.localSearch)
+            ...createLocalSearchTools(_searchIndex, chatOf: () => _runs.current?.chat),
         }, on: _settings.workspace),
       ),
       settings: _settings,
@@ -3033,7 +3045,7 @@ class DemoAppState extends State<DemoApp> {
     // None of the server's models in use can answer (not chosen yet, or switched off): the agent
     // built on one of them before is not asked again.
     if (stage == null && _activeId == model.id && _chatWaitsOn != null) {
-      if ((_controller?.value.isRunning ?? false) || _chatsAnswering > 0) {
+      if ((_controller?.value.isRunning ?? false) || _working) {
         _pending = true;
         return;
       }
@@ -3172,9 +3184,11 @@ class DemoAppState extends State<DemoApp> {
   }
 
   void _update(Map<String, Object?> patch, {bool apply = true, bool asked = false}) {
-    // Without saved chats no other chat can be opened: what goes on there, and what is typed
-    // there, is asked about first.
-    final others = _controller?.value.chats.values.any(_goesOn) ?? false;
+    // Without saved chats no other chat can be opened: what goes on there, its background tasks
+    // too, and what is typed there, is asked about first.
+    final others =
+        (_controller?.value.chats.values.any(_goesOn) ?? false) ||
+        (_talk?.tasksElsewhere.isNotEmpty ?? false);
     if (patch['history'] == false &&
         _settings.history &&
         !asked &&
@@ -3188,8 +3202,14 @@ class DemoAppState extends State<DemoApp> {
     setState(() => _settings = _settings.update(patch));
     if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
-    // Switched off in Settings: what goes on ends.
-    if (!_settings.voiceChat) _endTalk();
+    // Switched off in Settings: what goes on ends - but its tasks, listed until they are over.
+    if (!_settings.voiceChat) {
+      if (_tasksGo) {
+        _talk?.stop();
+      } else {
+        _endTalk();
+      }
+    }
     if (apply) _apply();
   }
 
@@ -3210,6 +3230,7 @@ class DemoAppState extends State<DemoApp> {
     // The list is still there: each chat left is told what its run has answered, and saves it.
     // The one shown goes on.
     _controller?.stopHiddenChats();
+    _talk?.stopTasksElsewhere();
     _update(patch, apply: apply, asked: true);
   }
 
@@ -3300,10 +3321,10 @@ class DemoAppState extends State<DemoApp> {
   bool _browserWouldAsk() => !(_webUpdate?.leaving ?? false) && (_talking || _wouldLoseSomething());
 
   /// Whether quitting now would lose something: a chat being answered on this device (any of
-  /// them; an agent on a server goes on without the app), a model half downloaded, anything typed
-  /// or attached and not sent (in any chat).
+  /// them; an agent on a server goes on without the app), a background task, a model half
+  /// downloaded, anything typed or attached and not sent (in any chat).
   bool _wouldLoseSomething() {
-    if (_chatsAnswering > 0) return true;
+    if (_working) return true;
     if (_unsaved.any) return true;
     if (_deps.models?.device.loading ?? false) return true;
     for (final c in <DeviceFilesController?>[
@@ -3645,7 +3666,7 @@ class DemoAppState extends State<DemoApp> {
   /// answers and what is typed in the chats not shown - asked first. (Neither: all at once.)
   Future<void> _useServer(String address) async {
     final url = address.trim();
-    final stops = _chatsAnswering > 0;
+    final stops = _working;
     final drops = _chatActions.hiddenDrafts;
     if ((stops || drops) && serverOriginOf(url) != null) {
       final go = await _askToStop(
@@ -4489,7 +4510,7 @@ class DemoAppState extends State<DemoApp> {
       theme: ThemeData(colorScheme: colors, brightness: chat.brightness),
       // The system's Back (the Android gesture) goes one level up, as the Back button does.
       home: PopScope(
-        canPop: _stack.isEmpty && _chatsAnswering == 0,
+        canPop: _stack.isEmpty && !_working,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_back());
         },
@@ -5265,10 +5286,27 @@ class DemoAppState extends State<DemoApp> {
             .where((tool) => tool.key == name)
             .firstOrNull
             ?.title,
+        // A conversation is offered only over such a controller (`build`).
+        taskAgent: (chat as ConsentedAgentController).taskAgent,
+        onTaskEvent: (event, task) => _runs.observe(event, chat: task.sessionId),
       ),
     );
     talk.kind.addListener(_changed);
+    talk.taskBoard.going.addListener(_tasksChanged);
     return _talk = talk;
+  }
+
+  /// A background task goes (a conversation by voice started it).
+  bool get _tasksGo => _talk?.tasksGo ?? false;
+
+  /// The first task began, or the last one is over.
+  void _tasksChanged() {
+    if (!mounted) return;
+    // Switched off: the conversation was kept only for the tasks that went.
+    if (!_settings.voiceChat && !_tasksGo) _endTalk();
+    // A build that waited for them.
+    if (_pending) scheduleMicrotask(_apply);
+    setState(() {});
   }
 
   /// What a conversation says where the chat's own words are a browser's, or too vague. [child]
@@ -5289,6 +5327,7 @@ class DemoAppState extends State<DemoApp> {
     if (talk == null) return;
     _talk = null;
     talk.kind.removeListener(_changed);
+    talk.taskBoard.going.removeListener(_tasksChanged);
     talk.close();
     if (now) return talk.dispose();
     // The chat that draws it lets go of it first.
@@ -5308,6 +5347,8 @@ class DemoAppState extends State<DemoApp> {
     autopilotSeenVersion: _settings.voiceChatAutopilotSeenVersion,
     consent: _settings.voiceChatConsent,
     approvalMode: _settings.approvalMode,
+    tasks: _settings.voiceChatTasks,
+    taskTokens: _settings.voiceChatTaskTokens,
   );
 
   /// The ways of a conversation that can work with what is connected now.
@@ -5365,8 +5406,10 @@ class DemoAppState extends State<DemoApp> {
   /// gateway by its address, as the consent for messages is.
   String _soundKey(String provider) => _recipientOf(provider)?.key ?? provider;
 
-  /// A consent withdrawn in Settings takes the permission for that one's sound with it.
-  void _forgetSound(String key) {
+  /// A consent withdrawn in Settings: the background tasks stop (they would go on sending with
+  /// nobody asked again), and the permission for that one's sound goes with it.
+  void _withdrawn(String key) {
+    _talk?.stopTasks();
     final kept = _settings.voiceChatConsent;
     if (kept.contains(key)) {
       _update({
@@ -6129,7 +6172,7 @@ class DemoAppState extends State<DemoApp> {
           AppSection(
             title: tr('set.data'),
             children: [
-              PrivacyParts(consent: _consent, openLink: _openLink, onWithdraw: _forgetSound),
+              PrivacyParts(consent: _consent, openLink: _openLink, onWithdraw: _withdrawn),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -6285,10 +6328,10 @@ class DemoAppState extends State<DemoApp> {
           };
     // A conversation by voice with an agent on this device, where one of its ways can work here
     // and Settings → Voice has not switched it off. Its button only offers: a tap starts it.
+    // While its background tasks go it stays, whatever the settings say now: they are listed.
     final talk =
         c is ConsentedAgentController &&
-            _settings.voiceChat &&
-            (_talk?.active == true || _talkWays.isNotEmpty)
+            (_tasksGo || _settings.voiceChat && (_talk?.active == true || _talkWays.isNotEmpty))
         ? _talkOf(c)
         : null;
     if (talk != null) {

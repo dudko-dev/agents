@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
 import '../app/i18n.dart';
+import '../app/words.dart' show compactTokens;
+import '../settings/demo_settings.dart' show voiceChatTaskTokenChoices;
 import '../settings/look.dart';
 import '../settings/controls.dart';
 import 'conversation.dart';
@@ -143,6 +145,38 @@ class _ConversationBlockState extends State<ConversationBlock> {
               voiceLengthChoices,
               'voiceChatMaxMinutes',
             ),
+            SwitchRow(
+              key: const ValueKey('talk-tasks'),
+              label: tr('talk.tasks'),
+              lead: tr('talk.tasksHint'),
+              value: talk.tasks,
+              onChanged: (on) => onChange({'voiceChatTasks': on}),
+            ),
+            if (talk.tasks)
+              Gapped(
+                gap: 6,
+                children: [
+                  Text(tr('talk.taskTokens'), style: strong),
+                  SelectBox<int>(
+                    key: const ValueKey('talk-task-tokens'),
+                    app: true,
+                    value: talk.taskTokens,
+                    semanticLabel: tr('talk.taskTokens'),
+                    // Another device's budget that the list lacks is listed too.
+                    options: [
+                      for (final n in {...voiceChatTaskTokenChoices, talk.taskTokens})
+                        SelectOption(
+                          n,
+                          n == 0
+                              ? tr('talk.tokensNone')
+                              : tr('talk.tokens', {'tokens': compactTokens(n)}),
+                        ),
+                    ],
+                    onChanged: (n) => onChange({'voiceChatTaskTokens': n}),
+                  ),
+                  Text(tr('talk.taskTokensHint'), style: small),
+                ],
+              ),
             SwitchRow(
               key: const ValueKey('talk-autopilot'),
               label: tr('talk.autopilot'),

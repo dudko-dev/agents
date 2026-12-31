@@ -12,6 +12,10 @@ class AppRun {
   /// Its id (`run.start`), null until it began. Its question and its answer carry it.
   String? id;
 
+  /// The chat it is for, where that is not the session it runs in: a background task runs in a
+  /// memory session of its own. Null for a chat's own run.
+  String? chat;
+
   /// Its own run id and its helpers': what is opened under one of them ends with this run.
   final ids = <String>{};
 
@@ -62,10 +66,12 @@ class AppRuns {
     run.unavailable.clear();
   }
 
-  /// The core's events, heard in the run's zone: its id and its helpers'.
-  void observe(AgentEvent event) {
+  /// The core's events, heard in the run's zone: its id and its helpers'. [chat]: of a
+  /// background task, the chat it was started from.
+  void observe(AgentEvent event, {String? chat}) {
     final run = current;
     if (run == null) return;
+    run.chat ??= chat;
     var inner = event;
     while (inner is SubagentEventEvent) {
       inner = inner.event;

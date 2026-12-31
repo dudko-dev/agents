@@ -414,6 +414,17 @@ void main() {
       expect(await found('now'), {'c1'});
     });
 
+    test('guard: a background task leaves out the chat it was asked in', () async {
+      // A task runs in a memory session of its own: the app says which chat it is for.
+      final scoped = createLocalSearchTools(LocalSearchIndex(w.sources), chatOf: () => 'now');
+      final r = await _call(scoped, searchChatsTool, {'query': 'invoice'}, 'task-a1') as Map;
+      expect({for (final h in r['hits'] as List) h['chatId']}, {'c1'});
+      await expectLater(
+        _call(scoped, readChatTool, {'chatId': 'now', 'message': 0}, 'task-a1'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
     test('guard: a chat id is checked, and a missing chat or message refused', () async {
       // Even an id the store holds is refused when it is not one: the store is never asked.
       for (final id in ['../x', 'a b', 'x' * 129]) {
